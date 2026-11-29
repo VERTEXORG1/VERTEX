@@ -24,7 +24,7 @@ Express y base de datos SQL Server.
 | E0 · Semestre 2026 (plan, tablero, pruebas, entrega del 30/11) | Cerrada, sustentada | `docs/fases/E0_semestre_2026/ESTADO.md` |
 | F00 · Diagnóstico del repositorio (Etapa A/B) | Aprobada (28/11/2026) | `docs/fases/F00_diagnostico/ESTADO.md` |
 | F01 · Evaluación de captura: A (dispositivo por CERO) frente a B (nodo por caja de inversores) | Aprobada (28/11/2026); F01b aprobada (29/11): elegida B, solo sonda en el CERO, Wi-Fi de planta, fuente 110→5 V por caja; ver `11_aclaraciones_y_decisiones.md` §1c | `docs/fases/F01_evaluacion_captura/ESTADO.md` |
-| F02a · Investigación BI/UX y migraciones propuestas para la consola de administrador | Por hacer | (se creará) |
+| F02a · Investigación BI/UX y migraciones propuestas para la consola de administrador | Aprobada (29/11/2026): investigación BI/UX y migraciones V011–V014 en papel; decisiones del 29/11 incorporadas (purga 80/50 %, avisos de 24 h por color, SQL 2025 Express, copia fija de la Opción A antes de F03) | `docs/fases/F02a_investigacion_bi_ux/ESTADO.md` |
 | F02b · Cinco propuestas HTML del dashboard de administrador | Por hacer | (se creará) |
 | F03 · Plan de implementación de la propuesta elegida | Por hacer | (se creará) |
 
