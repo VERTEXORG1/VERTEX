@@ -2,6 +2,8 @@
 
 Fecha: 28/11/2026. Reúno aquí los nueve informes por rol (`01_…` a `09_…`). No elijo ninguna opción: la decisión es mía como usuario y administrador del sistema, y la tomaré con esta tabla y los pendientes del final. Las cifras marcadas como "estimado" no tienen cotización ni medición en planta; las fuentes de internet están citadas en cada informe.
 
+> **Corrección F01b (29/11/2026).** Elegí la **Opción B**. En el CERO va solo la sonda DS18B20, sin vibración. Por eso, en B ya no aplican las filas de vibración (criterios 3 y 4, en lo que toca a la vibración) ni el sensor de vibración del §1. Tampoco aplica el estado SIN_DATOS del §5: el ESP32 guarda 24 h con su RTC y reenvía los datos al volver la red. Los costos de B quedan reemplazados por los de `11_09c_fuente_baliza_costos_F01b.md`, que usan el Wi-Fi de la compañía y una fuente de 110 V a 5 V por caja, sin baterías ni mano de obra externa: con imprevistos, ~144 M COP de inversión y ~205 M a 3 años (estimado). Las decisiones y los pendientes P1–P4 están en `11_aclaraciones_y_decisiones.md`. Dejo el resto como registro de la comparación.
+
 ## 1. Las dos opciones en una línea
 
 - **A:** cada CERO lleva su propio dispositivo (ESP32, RTC, sonda de temperatura, vibración, pinza de corriente, power bank, caja IP65 con imanes, microSD, Wi-Fi). El dato viaja con el equipo.

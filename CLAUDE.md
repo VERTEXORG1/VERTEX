@@ -23,7 +23,7 @@ Express y base de datos SQL Server.
 |---|---|---|
 | E0 · Semestre 2026 (plan, tablero, pruebas, entrega del 30/11) | Cerrada, sustentada | `docs/fases/E0_semestre_2026/ESTADO.md` |
 | F00 · Diagnóstico del repositorio (Etapa A/B) | Aprobada (28/11/2026) | `docs/fases/F00_diagnostico/ESTADO.md` |
-| F01 · Evaluación de captura: A (dispositivo por CERO) frente a B (nodo por caja de inversores) | Aprobada (28/11/2026); decisión A/B del usuario pendiente | `docs/fases/F01_evaluacion_captura/ESTADO.md` |
+| F01 · Evaluación de captura: A (dispositivo por CERO) frente a B (nodo por caja de inversores) | Aprobada (28/11/2026); F01b aprobada (29/11): elegida B, solo sonda en el CERO, Wi-Fi de planta, fuente 110→5 V por caja; ver `11_aclaraciones_y_decisiones.md` §1c | `docs/fases/F01_evaluacion_captura/ESTADO.md` |
 | F02a · Investigación BI/UX y migraciones propuestas para la consola de administrador | Por hacer | (se creará) |
 | F02b · Cinco propuestas HTML del dashboard de administrador | Por hacer | (se creará) |
 | F03 · Plan de implementación de la propuesta elegida | Por hacer | (se creará) |
@@ -72,7 +72,8 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 
 **Regla de inicio de conversación (28/11/2026)**
 - Leer solo el `ESTADO.md` de la fase en curso (`docs/fases/<fase>/`) y los archivos que lista.
-- Primer mensaje, breve y en este orden: 1) qué agentes intervienen; 2) qué fase o parte de la fase se ejecutará; 3) cómo se ejecutará. Esperar la aprobación o las correcciones del usuario antes de hacer nada.
+- Primer mensaje, breve y en este orden: 1) qué agentes intervienen; 2) qué fase o parte de la fase se ejecutará; 3) cómo se ejecutará; 4) modelo. Esperar la aprobación o las correcciones del usuario antes de hacer nada.
+- **Modelo (29/11/2026):** el primer mensaje indica qué modelo debe elegir el usuario en el selector de la app para esa conversación y qué modelo usará cada agente. Claude asigna el modelo a cada agente al lanzarlo; el usuario no selecciona nada para los agentes.
 - Antes de cualquier cambio, pedir información y aprobación. En el frontend, además, mostrar los cambios en local para validarlos.
 
 **Regla de traspaso**
