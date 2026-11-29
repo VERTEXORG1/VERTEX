@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P5 · Recorrido de planta · boceto F02b</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#E8E8E8;color:#1A1A1A;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px}
+h1{margin:0 0 8px;font-size:22px;color:#1F3864}
+h2{margin:36px 0 4px;font-size:17px;color:#1F3864}
+.ficha{max-width:900px;background:#fff;border:1px solid #E0E0E0;border-radius:8px;padding:14px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08);line-height:1.5}
+.ficha p{margin:4px 0}
+.nota{color:#757575;margin:0 0 10px;font-size:13px}
+.frame{position:relative;background:#F5F5F5;overflow:hidden;border:1px solid #BDBDBD;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.desk{width:1280px;height:800px;border-radius:8px}
+.phone{width:375px;height:760px;border-radius:36px;border:8px solid #1A1A1A;background:#F5F5F5}
+.top{height:56px;background:#1F3864;color:#fff;display:flex;align-items:center;padding:0 16px;gap:18px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:1px}
+.logo i{display:block;width:40px;height:40px;border-radius:8px;background:#2E75B6;font-style:normal;line-height:40px;text-align:center;font-size:15px}
+.menu{display:flex;gap:2px;margin-left:8px}
+.menu span{padding:8px 12px;border-radius:8px;font-size:13px;color:#D6E4F0}
+.menu .on{background:#D6E4F0;color:#1F3864;font-weight:700}
+.esp{margin-left:auto;text-align:right;font-size:12px;line-height:1.3}
+.bar{display:block;width:150px;height:6px;border-radius:3px;background:#3d5a8f;margin-top:3px;margin-left:auto;position:relative}
+.bar b{position:absolute;left:0;top:0;height:6px;width:62%;background:#FF9800;border-radius:3px}
+.bar u{position:absolute;left:50%;top:-2px;height:10px;border-left:1px solid #fff}
+.bar s{position:absolute;left:80%;top:-2px;height:10px;border-left:1px solid #fff}
+.rail{display:flex;gap:12px;padding:12px 16px;align-items:stretch}
+.pc{flex:1;background:#fff;border:1px solid #E0E0E0;border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:6px solid #9E9E9E}
+.pc.r{border-left-color:#E53935}.pc.o{border-left-color:#FF9800}.pc.g{border-left-color:#9E9E9E}
+.pc h3{margin:0;font-size:13px;display:flex;gap:6px;align-items:center}
+.pc h3 em{font-style:normal;background:#1F3864;color:#fff;border-radius:50%;width:20px;height:20px;text-align:center;font-size:12px;line-height:20px}
+.pc strong{font-size:22px}
+.pc p{margin:2px 0 0;font-size:12px;color:#757575}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #2E75B6;background:#fff;color:#1F3864;font-weight:600;font-size:14px;gap:6px}
+.btn.p{background:#2E75B6;color:#fff}
+.btn.d{background:#E53935;border-color:#E53935;color:#fff}
+.btn.w{background:#FF9800;border-color:#FF9800;color:#1A1A1A}
+.btn.s{min-height:44px;padding:0 12px}
+.exp{align-self:center;white-space:nowrap}
+.mapa{padding:0 16px}
+.mapa svg{display:block;background:#fff;border:1px solid #E0E0E0;border-radius:8px}
+svg text{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+.t{font-size:15px;font-weight:700;fill:#fff}
+.lbl{font-size:14px;font-weight:700;fill:#1F3864}
+.st{font-size:12px;font-weight:600}
+.st.ok{fill:#2E7D32}.st.w{fill:#B26A00}.st.d{fill:#C62828}
+.tm{font-size:11px;fill:#757575}
+.cr{font-size:13px;font-weight:700;fill:#1A1A1A}
+.m text{font-size:11px;font-weight:700;fill:#fff}
+.m.r rect{fill:#E53935}.m.o rect{fill:#FF9800}.m.o text{fill:#1A1A1A}.m.g rect{fill:#9E9E9E}.m.v rect{fill:#6A1B9A}
+.okt{font-size:12px;font-weight:700;fill:#2E7D32}
+.band{fill:#D6E4F0;stroke:#2E75B6}
+.cb{stroke:#2E75B6;stroke-width:2}
+.sel{fill:none;stroke:#2E75B6;stroke-width:4}
+.call{position:absolute;background:#2E75B6;color:#fff;font-size:12px;font-weight:700;padding:5px 10px;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.call.b{background:#1F3864}
+/* panel B */
+.split{display:flex;height:744px}
+.izq{width:470px;padding:16px;opacity:.6}
+.der{flex:1;background:#fff;border-left:1px solid #E0E0E0;padding:18px 22px;overflow:hidden}
+.der h2{margin:0 0 2px;font-size:20px}
+.cad{display:flex;align-items:center;gap:8px;margin:8px 0}
+.nd{border:1px solid #E0E0E0;border-radius:8px;padding:8px 10px;background:#F5F5F5;font-size:12px;line-height:1.35;min-width:110px}
+.nd b{display:block;font-size:14px}
+.nd.hi{background:#D6E4F0;border-color:#2E75B6}
+.ar{color:#2E75B6;font-weight:700;font-size:18px}
+.tag{display:inline-block;border-radius:12px;padding:2px 9px;font-size:12px;font-weight:700;color:#fff}
+.tag.r{background:#E53935}.tag.o{background:#FF9800;color:#1A1A1A}.tag.g{background:#9E9E9E}.tag.ok{background:#2E7D32}
+.box2{border:1px solid #E0E0E0;border-radius:8px;padding:10px 12px;margin:10px 0;background:#fff}
+.box2 h4{margin:0 0 6px;font-size:13px;color:#1F3864}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #E0E0E0}
+th{color:#757575;font-weight:600}
+.scrim{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(26,26,26,.45)}
+.dlg{position:absolute;left:380px;top:210px;width:520px;background:#fff;border-radius:8px;padding:20px 22px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.dlg h3{margin:0 0 8px;font-size:17px;color:#1F3864}
+.dlg .adv{background:#FFF3E0;border:1px solid #FF9800;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.45;margin:8px 0}
+.dlg .fila{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.campo{border:1px solid #BDBDBD;border-radius:8px;min-height:44px;padding:10px 12px;color:#1A1A1A;background:#fff;font-size:14px}
+.lab{font-size:12px;color:#757575;margin:8px 0 3px;display:block}
+/* celular */
+.ptop{height:52px;background:#1F3864;color:#fff;display:flex;align-items:center;padding:0 12px;gap:10px}
+.ptop .logo i{width:40px;height:40px}
+.ham{margin-left:auto;font-size:22px;width:44px;height:44px;text-align:center;line-height:44px}
+.pesp{background:#D6E4F0;padding:6px 12px;font-size:12px;color:#1F3864;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.pesp .bar{width:80px;margin:0}
+.cnt{height:calc(760px - 16px - 52px - 30px);overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.chip{flex:0 0 118px;background:#fff;border:1px solid #E0E0E0;border-left:6px solid #9E9E9E;border-radius:8px;padding:6px 8px;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.chip.r{border-left-color:#E53935}.chip.o{border-left-color:#FF9800}
+.chip strong{font-size:18px;display:block}
+.acc{margin:0 12px 8px;background:#fff;border:1px solid #E0E0E0;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ah{min-height:48px;padding:8px 12px;display:flex;align-items:center;gap:8px;font-weight:700;color:#1F3864}
+.ah small{margin-left:auto;font-weight:600;color:#757575;font-size:12px}
+.ah.l{background:#1F3864;color:#fff}.ah.l small{color:#D6E4F0}
+.ah.c{background:#F5F5F5;font-size:14px}
+.tr{min-height:56px;padding:8px 12px;display:flex;align-items:center;gap:8px;border-top:1px solid #E0E0E0;font-size:13px}
+.tr b{font-size:14px}
+.tr .sp{margin-left:auto;text-align:right}
+.sub{padding:0 0 0 14px}
+.back{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px;background:#1F3864;color:#fff;font-weight:700}
+.back span{font-size:22px;width:44px;line-height:44px;text-align:center}
+.sec{margin:10px 12px;background:#fff;border:1px solid #E0E0E0;border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:13px}
+.sec h4{margin:0 0 6px;font-size:13px;color:#1F3864}
+.vc{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.vc .ar{margin-left:18px;line-height:1}
+.fix{display:flex;gap:8px;margin-top:8px}
+.fix .btn{flex:1}
+</style>
+</head>
+<body>
+
+<h1>P5 · Recorrido de planta</h1>
+<div class="ficha">
+<p><b>Yo propongo</b> un esquema de la línea de esmaltado visto desde arriba, con las cajas de inversores (L3-C01…) dibujadas en su lugar y sus dos tomas con el CERO conectado.</p>
+<p>La idea es que el técnico piense en dónde están las cosas (línea, caja, toma), no en listas: los avisos aparecen como marcas sobre la caja que tiene el problema.</p>
+<p><b>Está pensada para</b> el ingeniero o técnico que va caminando con el celular: allí el esquema se vuelve una lista por línea y caja, y cada toma abre su detalle a pantalla completa.</p>
+<p><b>Se diferencia</b> de las otras en que el mapa es la pantalla de inicio y los Pendientes son solo un riel superior; ordenar por prioridad queda en el riel, ordenar por lugar queda en el esquema.</p>
+</div>
+
+<!-- ============ A ============ -->
+<h2>A · Pantalla principal en el computador</h2>
+<p class="nota">Esquema de la línea con marcas de aviso; el riel de Pendientes arriba. Clic en una caja → cuadro B.</p>
+<div class="frame desk">
+  <div class="top">
+    <div class="logo"><i>VX</i>VERTEX</div>
+    <div class="menu"><span class="on">Pendientes</span><span>CEROS</span><span>Sondas</span><span>Cajas</span><span>Sesiones huérfanas</span><span>Auditoría</span></div>
+    <div class="esp">Espacio: 62 % de 50 GB · última purga 12/10/2026<span class="bar"><b></b><u></u><s></s></span></div>
+  </div>
+  <div class="rail">
+    <div class="pc r"><h3><em>1</em>■ Baliza encendida</h3><strong>1</strong><p>L3-C02 · toma 2 · motor marcha sin sonda</p></div>
+    <div class="pc o"><h3><em>2</em>? Sesiones huérfanas</h3><strong>1</strong><p>L3-C04 · toma 1 · 3 h 10 min sin dueño</p></div>
+    <div class="pc g"><h3><em>3</em>▲ Avisos de 24 h sin señal</h3><strong>3</strong><p>1 para mantenimiento · 1 algo pasó · 1 sin eventos</p></div>
+    <span class="btn exp">⭳ Exportar lista</span>
+  </div>
+  <div class="mapa">
+  <svg width="1240" height="574" viewBox="0 0 1240 574" role="img" aria-label="Esquema de las líneas L3 y L4 con cajas y tomas">
+    <defs>
+      <symbol id="caja" viewBox="0 0 210 140" width="210" height="140">
+        <rect x="1" y="1" width="208" height="138" rx="8" fill="#fff" stroke="#2E75B6" stroke-width="2"/>
+        <path d="M1 9a8 8 0 0 1 8-8h192a8 8 0 0 1 8 8v22H1z" fill="#1F3864"/>
+        <rect x="10" y="52" width="90" height="78" rx="6" fill="#F5F5F5" stroke="#E0E0E0"/>
+        <rect x="110" y="52" width="90" height="78" rx="6" fill="#F5F5F5" stroke="#E0E0E0"/>
+      </symbol>
+    </defs>
+
+    <text class="lbl" x="10" y="18">LÍNEA L3 · esmaltado · 5 de 18 cajas  →  sentido de la producción</text>
+    <!-- L3-C01 -->
+    <use href="#caja" x="10" y="30"/><g transform="translate(10,30)"><text class="t" x="12" y="21">L3-C01</text><text class="st ok" x="12" y="46">● En línea · hace 2 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-001</text><text class="okt" x="16" y="108">✓ Sin avisos</text>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-002</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <!-- L3-C02 baliza -->
+    <use href="#caja" x="250" y="30"/><g transform="translate(250,30)"><text class="t" x="12" y="21">L3-C02</text><text class="st ok" x="12" y="46">● En línea · hace 4 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-003</text><text class="okt" x="16" y="108">✓ Sin avisos</text>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">sin sonda</text>
+      <g class="m r" transform="translate(114,96)"><rect width="82" height="24" rx="5"/><text x="6" y="16">◉ Baliza</text></g></g>
+    <!-- L3-C03 24h rojo -->
+    <use href="#caja" x="490" y="30"/><g transform="translate(490,30)"><text class="t" x="12" y="21">L3-C03</text><text class="st w" x="12" y="46">▲ Retrasado · hace 12 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-005</text>
+      <g class="m r" transform="translate(14,96)"><rect width="84" height="24" rx="5"/><text x="5" y="16">■ 26 h Mant.</text></g>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-006</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <!-- L3-C04 huérfana -->
+    <use href="#caja" x="730" y="30"/><g transform="translate(730,30)"><text class="t" x="12" y="21">L3-C04</text><text class="st ok" x="12" y="46">● En línea · hace 1 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">¿CERO?</text>
+      <g class="m v" transform="translate(14,96)"><rect width="84" height="24" rx="5"/><text x="5" y="16">? Huérfana</text></g>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-008</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <!-- L3-C05 sin contacto -->
+    <use href="#caja" x="970" y="30"/><g transform="translate(970,30)"><text class="t" x="12" y="21">L3-C05</text><text class="st d" x="12" y="46">■ Sin contacto · 74 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-009</text><text class="tm" x="16" y="108">dato: hace 74 min</text>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-010</text><text class="tm" x="116" y="108">dato: hace 74 min</text></g>
+    <rect class="band" x="10" y="190" width="1180" height="26" rx="4"/><text class="tm" x="20" y="207">cinta de la línea L3 →  (los CEROS están sobre la cinta)</text>
+    <g class="cb"><line x1="55" y1="170" x2="55" y2="190"/><line x1="155" y1="170" x2="155" y2="190"/><line x1="295" y1="170" x2="295" y2="190"/><line x1="395" y1="170" x2="395" y2="190"/><line x1="535" y1="170" x2="535" y2="190"/><line x1="635" y1="170" x2="635" y2="190"/><line x1="775" y1="170" x2="775" y2="190"/><line x1="875" y1="170" x2="875" y2="190"/><line x1="1015" y1="170" x2="1015" y2="190"/><line x1="1115" y1="170" x2="1115" y2="190"/></g>
+
+    <text class="lbl" x="10" y="256">LÍNEA L4 · esmaltado · 4 de 17 cajas  →  sentido de la producción</text>
+    <!-- L4-C01 -->
+    <use href="#caja" x="10" y="268"/><g transform="translate(10,268)"><text class="t" x="12" y="21">L4-C01</text><text class="st ok" x="12" y="46">● En línea · hace 3 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-011</text>
+      <g class="m o" transform="translate(14,96)"><rect width="84" height="24" rx="5"/><text x="5" y="16">▲ 26 h Algo pasó</text></g>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-012</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <rect class="sel" x="8" y="266" width="214" height="144" rx="10"/>
+    <!-- L4-C02 -->
+    <use href="#caja" x="250" y="268"/><g transform="translate(250,268)"><text class="t" x="12" y="21">L4-C02</text><text class="st ok" x="12" y="46">● En línea · hace 5 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-013</text>
+      <g class="m g" transform="translate(14,96)"><rect width="84" height="24" rx="5"/><text x="5" y="16">● 25 h Sin eventos</text></g>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-014</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <!-- L4-C03 -->
+    <use href="#caja" x="490" y="268"/><g transform="translate(490,268)"><text class="t" x="12" y="21">L4-C03</text><text class="st ok" x="12" y="46">● En línea · hace 2 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-015</text><text class="okt" x="16" y="108">✓ Sin avisos</text>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-016</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <!-- L4-C04 -->
+    <use href="#caja" x="730" y="268"/><g transform="translate(730,268)"><text class="t" x="12" y="21">L4-C04</text><text class="st ok" x="12" y="46">● En línea · hace 4 min</text>
+      <text class="tm" x="16" y="68">TOMA 1</text><text class="cr" x="16" y="85">CERO-017</text><text class="okt" x="16" y="108">✓ Sin avisos</text>
+      <text class="tm" x="116" y="68">TOMA 2</text><text class="cr" x="116" y="85">CERO-018</text><text class="okt" x="116" y="108">✓ Sin avisos</text></g>
+    <rect class="band" x="10" y="428" width="1180" height="26" rx="4"/><text class="tm" x="20" y="445">cinta de la línea L4 →</text>
+    <g class="cb"><line x1="55" y1="408" x2="55" y2="428"/><line x1="155" y1="408" x2="155" y2="428"/><line x1="295" y1="408" x2="295" y2="428"/><line x1="395" y1="408" x2="395" y2="428"/><line x1="535" y1="408" x2="535" y2="428"/><line x1="635" y1="408" x2="635" y2="428"/><line x1="775" y1="408" x2="775" y2="428"/><line x1="875" y1="408" x2="875" y2="428"/></g>
+
+    <text class="lbl" x="10" y="492">Cómo leer las marcas</text>
+    <g class="m r" transform="translate(10,502)"><rect width="110" height="24" rx="5"/><text x="6" y="16">◉ Baliza / ■ Mant.</text></g>
+    <g class="m v" transform="translate(130,502)"><rect width="100" height="24" rx="5"/><text x="6" y="16">? Sesión huérfana</text></g>
+    <g class="m o" transform="translate(240,502)"><rect width="86" height="24" rx="5"/><text x="6" y="16">▲ Algo pasó</text></g>
+    <g class="m g" transform="translate(336,502)"><rect width="96" height="24" rx="5"/><text x="6" y="16">● Sin eventos</text></g>
+    <text class="tm" x="450" y="519">Contacto del nodo:  ● En línea   ▲ Retrasado (10 min)   ■ Sin contacto (60 min).  Cada marca lleva ícono, color y texto.</text>
+    <text class="tm" x="10" y="556">Líneas L1, L2, L5… : selector «Línea» a la izquierda del título (no se dibujan en este boceto).</text>
+  </svg>
+  </div>
+  <span class="call" style="left:36px;top:620px">clic en la caja L4-C01 → cuadro B</span>
+  <span class="call b" style="left:880px;top:-30px">el riel ordena por prioridad; el esquema, por lugar</span>
+</div>
+
+<!-- ============ B ============ -->
+<h2>B · Al hacer clic en una caja: caja → toma → inverter → CERO y sonda</h2>
+<p class="nota">Se abre un panel a la derecha sin salir del esquema. El traslado de la sonda pide confirmación y motivo.</p>
+<div class="frame desk">
+  <div class="top">
+    <div class="logo"><i>VX</i>VERTEX</div>
+    <div class="menu"><span class="on">Pendientes</span><span>CEROS</span><span>Sondas</span><span>Cajas</span><span>Sesiones huérfanas</span><span>Auditoría</span></div>
+    <div class="esp">Espacio: 62 % de 50 GB · última purga 12/10/2026<span class="bar"><b></b><u></u><s></s></span></div>
+  </div>
+  <div class="split">
+    <div class="izq">
+      <div class="nota" style="font-weight:700;color:#1F3864">Línea L4 (mapa reducido)</div>
+      <svg width="438" height="90" viewBox="0 0 438 90">
+        <rect x="2" y="10" width="96" height="60" rx="6" fill="#fff" stroke="#2E75B6" stroke-width="2"/><text class="cr" x="10" y="32">L4-C01</text><text class="tm" x="10" y="52">▲ 26 h</text>
+        <rect class="sel" x="0" y="8" width="100" height="64" rx="8"/>
+        <rect x="112" y="10" width="96" height="60" rx="6" fill="#fff" stroke="#2E75B6" stroke-width="2"/><text class="cr" x="120" y="32">L4-C02</text><text class="tm" x="120" y="52">● 25 h</text>
+        <rect x="222" y="10" width="96" height="60" rx="6" fill="#fff" stroke="#2E75B6" stroke-width="2"/><text class="cr" x="230" y="32">L4-C03</text><text class="okt" x="230" y="52">✓</text>
+        <rect x="332" y="10" width="96" height="60" rx="6" fill="#fff" stroke="#2E75B6" stroke-width="2"/><text class="cr" x="340" y="32">L4-C04</text><text class="okt" x="340" y="52">✓</text>
+      </svg>
+      <p class="nota">El resto del esquema queda atenuado detrás. Volver: clic fuera del panel o «Cerrar».</p>
+    </div>
+    <div class="der">
+      <h2>Caja L4-C01 · línea L4</h2>
+      <div class="nota">Nodo ESP32 · último contacto hace 3 min · <span class="tag ok">● En línea</span> (Retrasado 10 min · Sin contacto 60 min)</div>
+
+      <div class="box2"><h4>TOMA 1 · puerto 1</h4>
+        <div class="cad"><div class="nd">Caja<b>L4-C01</b></div><span class="ar">→</span><div class="nd">Toma<b>Puerto 1</b></div><span class="ar">→</span><div class="nd">Inverter<b>GA500</b>marcha</div><span class="ar">→</span><div class="nd hi">CERO<b>CERO-011</b><span class="tag o">▲ 26 h Algo pasó</span></div><span class="ar">→</span><div class="nd">Sonda<b>28-3C01…A1</b>visible</div></div>
+        <div class="fix" style="display:flex;gap:8px"><span class="btn w s">Mantenimiento</span><span class="btn s" style="border-color:#FF9800">Apagado</span><span class="btn p s">Trasladar sonda…</span></div>
+      </div>
+      <div class="box2"><h4>TOMA 2 · puerto 2</h4>
+        <div class="cad"><div class="nd">Caja<b>L4-C01</b></div><span class="ar">→</span><div class="nd">Toma<b>Puerto 2</b></div><span class="ar">→</span><div class="nd">Inverter<b>GA500</b>marcha</div><span class="ar">→</span><div class="nd">CERO<b>CERO-012</b><span class="tag ok">✓ Sin avisos</span></div><span class="ar">→</span><div class="nd">Sonda<b>28-7F22…C4</b>visible</div></div>
+      </div>
+      <div class="box2"><h4>Historial de la sonda 28-3C01…A1</h4>
+        <table><tr><th>CERO</th><th>Desde</th><th>Hasta</th><th>Quién</th><th>Motivo</th></tr>
+        <tr><td>CERO-011</td><td>03/11/2026</td><td>— (actual)</td><td>m.rojas</td><td>Montaje inicial</td></tr>
+        <tr><td>CERO-009</td><td>14/09/2026</td><td>03/11/2026</td><td>m.rojas</td><td>Cambio de motor</td></tr></table>
+      </div>
+    </div>
+  </div>
+  <div class="scrim" style="top:56px"></div>
+  <div class="dlg">
+    <h3>Confirmar traslado de sonda</h3>
+    <div class="adv">⚠ La sonda <b>28-3C01…A1</b> deja <b>CERO-011</b> y pasa a <b>CERO-012</b>.<br><b>CERO-011 queda sin sonda.</b></div>
+    <span class="lab">Motivo (obligatorio)</span>
+    <div class="campo">Se cambió el motor de la toma 1 y la sonda se movió al CERO-012…</div>
+    <div class="fila"><span class="btn">Cancelar</span><span class="btn p">Trasladar sonda</span></div>
+  </div>
+  <span class="call" style="left:20px;top:120px">viene del clic en L4-C01 (cuadro A)</span>
+</div>
+
+<!-- ============ C ============ -->
+<h2>C · Pantalla principal en el celular</h2>
+<p class="nota">El esquema se vuelve una lista por línea; cada caja es un acordeón. Tocar una toma → cuadro D.</p>
+<div class="frame phone">
+  <div class="ptop"><div class="logo"><i>VX</i>VERTEX</div><span class="ham">☰</span></div>
+  <div class="pesp"><span>62 % de 50 GB · purga 12/10/2026</span><span class="bar"><b></b><u></u><s></s></span></div>
+  <div class="cnt">
+    <div class="chips">
+      <div class="chip r"><strong>1</strong>◉ Baliza</div>
+      <div class="chip o"><strong>1</strong>? Huérfanas</div>
+      <div class="chip"><strong>3</strong>▲ Avisos 24 h</div>
+    </div>
+    <div style="padding:0 12px 8px"><span class="btn" style="width:100%">⭳ Exportar lista</span></div>
+    <div class="acc">
+      <div class="ah l">Línea L3 <small>5 cajas · 3 con aviso</small></div>
+      <div class="ah c">▸ L3-C01 <small>● En línea · ✓</small></div>
+      <div class="ah c">▸ L3-C02 <small><span class="tag r">◉ Baliza</span></small></div>
+      <div class="ah c" style="background:#D6E4F0">▾ L3-C03 <small><span class="tag r">■ Mant.</span></small></div>
+      <div class="tr"><div><b>Toma 1 · CERO-005</b><br><span class="tag r">■ 26 h Para mantenimiento</span></div><span class="sp" style="font-size:22px;color:#2E75B6">›</span></div>
+      <div class="tr"><div><b>Toma 2 · CERO-006</b><br><span style="color:#2E7D32;font-weight:700">✓ Sin avisos</span></div><span class="sp" style="font-size:22px;color:#2E75B6">›</span></div>
+      <div class="ah c">▸ L3-C04 <small><span class="tag" style="background:#6A1B9A">? Huérfana</span></small></div>
+      <div class="ah c">▸ L3-C05 <small><span class="tag r">■ Sin contacto</span></small></div>
+    </div>
+    <div class="acc"><div class="ah l">Línea L4 <small>4 cajas · 2 con aviso ▸</small></div></div>
+  </div>
+  <span class="call" style="left:150px;top:456px">toque → cuadro D</span>
+</div>
+
+<!-- ============ D ============ -->
+<h2>D · Al tocar una toma en el celular: detalle a pantalla completa</h2>
+<p class="nota">Cadena caja → toma → inverter → CERO → sonda, aviso con sus botones y traslado de sonda con confirmación.</p>
+<div class="frame phone">
+  <div class="back"><span>←</span>L3-C03 · Toma 1</div>
+  <div class="cnt" style="height:calc(760px - 16px - 52px)">
+    <div class="sec"><h4>Nodo de la caja</h4>● En línea · último contacto hace 12 min <span class="tag o">▲ Retrasado</span></div>
+    <div class="sec"><h4>Cadena</h4>
+      <div class="vc"><div class="nd" style="width:100%">Caja <b>L3-C03</b></div><span class="ar">↓</span>
+      <div class="nd" style="width:100%">Toma 1 → inverter <b>GA500</b> · marcha</div><span class="ar">↓</span>
+      <div class="nd hi" style="width:100%">CERO <b>CERO-005</b></div><span class="ar">↓</span>
+      <div class="nd" style="width:100%">Sonda <b>28-5B10…D7</b> · visible</div></div></div>
+    <div class="sec"><h4>Aviso abierto</h4><span class="tag r">■ Para mantenimiento</span><br>CERO-005 · 26 h sin señal · 38 % de eventos
+      <div class="fix"><span class="btn w">Mantenimiento</span><span class="btn">Apagado</span></div></div>
+    <div class="sec"><h4>Trasladar sonda</h4>
+      <div class="adv" style="background:#FFF3E0;border:1px solid #FF9800;border-radius:8px;padding:8px;line-height:1.4">⚠ La sonda <b>28-5B10…D7</b> deja <b>CERO-005</b> y pasa a <b>CERO-006</b>. <b>CERO-005 queda sin sonda.</b></div>
+      <span class="lab">Motivo (obligatorio)</span><div class="campo">Escribir el motivo…</div>
+      <div class="fix"><span class="btn">Cancelar</span><span class="btn p">Trasladar sonda</span></div></div>
+  </div>
+  <span class="call" style="left:150px;top:62px">viene del toque en C</span>
+</div>
+
+</body>
+</html>

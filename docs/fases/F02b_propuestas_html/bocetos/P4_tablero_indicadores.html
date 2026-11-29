@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P4 · Tablero de indicadores · Boceto F02b</title>
+<style>
+:root{--pri:#1F3864;--sec:#2E75B6;--acc:#D6E4F0;--ok:#2E7D32;--bad:#E53935;--warn:#FF9800;--gray:#9E9E9E;--tx:#1A1A1A;--mute:#757575;--bd:#E0E0E0;--bg:#F5F5F5}
+*{box-sizing:border-box}
+body{margin:0;background:#E9ECEF;color:var(--tx);font:14px/1.4 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;padding:24px}
+h1,h2,h3,h4,p{margin:0}
+.ficha{max-width:1280px;margin:0 auto 24px;background:#fff;border-left:6px solid var(--sec);border-radius:8px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ficha h1{font-size:20px;color:var(--pri);margin-bottom:6px}
+.ficha p{margin:3px 0}
+.bloque{max-width:1280px;margin:0 auto 36px}
+.bloque>h2{font-size:16px;color:var(--pri);margin-bottom:8px}
+.nota{font-size:13px;color:var(--pri);background:var(--acc);border-radius:8px;padding:6px 10px;margin:8px 0;display:inline-block}
+.dev{width:1280px;height:800px;background:var(--bg);border:1px solid #bbb;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.tel{width:375px;height:760px;background:var(--bg);border:8px solid #222;border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.par{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+/* barra */
+.top{background:var(--pri);color:#fff;display:flex;align-items:center;height:56px;padding:0 20px;gap:20px;flex:none}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:1px}
+.logo b{width:40px;height:40px;background:var(--sec);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tabs{display:flex;height:100%;margin-left:12px}
+.tabs span{display:flex;align-items:center;padding:0 14px;color:#cfd9ea;border-bottom:4px solid transparent;white-space:nowrap}
+.tabs span.on{color:#fff;border-color:#fff;font-weight:700}
+.tabs em{font-style:normal;background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;margin-left:6px;font-size:12px}
+.who{margin-left:auto;font-size:13px;color:#cfd9ea}
+.cont{padding:16px 20px;display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}
+.card{background:#fff;border:1px solid var(--bd);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.fila1{display:grid;grid-template-columns:1fr 290px;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.kpi{padding:10px 12px;border-top:6px solid var(--c);min-height:148px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.kpi .ic{font-size:22px;color:var(--c);line-height:1}
+.kpi .n{font-size:54px;font-weight:700;line-height:1;color:var(--tx)}
+.kpi .t{font-size:13px;font-weight:700;color:var(--tx)}
+.kpi .s{font-size:12px;color:var(--mute)}
+.kpi.sel{background:var(--acc);outline:3px solid var(--sec)}
+.baliza{--c:#B71C1C}.huer{--c:#6A1B9A}.rojo{--c:var(--bad)}.amar{--c:var(--warn)}.gris{--c:var(--gray)}.nodo{--c:var(--pri)}
+.medidor{padding:10px 14px;text-align:center}
+.medidor h3{font-size:13px;color:var(--mute);text-align:left}
+.medidor .big{font-size:22px;font-weight:700;margin-top:-34px}
+.medidor .p{font-size:12px;color:var(--mute)}
+.fila2{display:grid;grid-template-columns:1fr 400px;gap:14px;flex:1;min-height:0}
+.bl{padding:12px 14px;display:flex;flex-direction:column;min-height:0}
+.bl h3{font-size:15px;color:var(--pri);display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bl h3 .btn{margin-left:auto}
+.chips{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);border-radius:16px;padding:4px 12px;font-size:12px;background:#fff}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.item{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--bd);padding:8px 2px}
+.item:last-child{border:0}
+.badge{flex:none;display:inline-flex;align-items:center;gap:5px;color:#fff;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;background:var(--c);min-width:128px;justify-content:center}
+.badge.amar{color:#1A1A1A}
+.item .tx{flex:1;min-width:0}
+.item .tx b{display:block}
+.item .tx small{color:var(--mute);font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--sec);background:#fff;color:var(--sec);font-weight:700;font-size:13px;white-space:nowrap}
+.btn.p{background:var(--sec);color:#fff}
+.btn.d{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.s{min-height:36px;padding:0 10px}
+.cajas{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cajas i{font-style:normal;height:44px;border-radius:6px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;border:2px solid var(--c);background:#fff;color:var(--tx)}
+.cajas i::after{content:var(--g);font-size:14px;color:var(--c)}
+.cajas .o{--c:var(--ok);--g:"✓"}.cajas .r{--c:var(--warn);--g:"◔"}.cajas .x{--c:var(--bad);--g:"✕";background:#FDECEA}
+.leyenda{display:flex;gap:12px;font-size:12px;color:var(--mute);margin:8px 0 6px;flex-wrap:wrap}
+.leyenda b{color:var(--tx)}
+.pie{margin-top:auto;font-size:12px;color:var(--mute);border-top:1px solid var(--bd);padding-top:6px}
+/* detalle B */
+.mig{padding:10px 20px;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.mig u{color:var(--sec)}
+.det{display:grid;grid-template-columns:1fr 430px;gap:14px;flex:1;min-height:0}
+.cab{display:flex;align-items:center;gap:12px}
+.cab h2{font-size:22px;color:var(--pri)}
+.linea{position:relative;margin:6px 0 0 10px;padding-left:22px;border-left:3px solid var(--bd)}
+.hito{position:relative;padding:0 0 14px}
+.hito::before{content:"";position:absolute;left:-31px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--gray)}
+.hito.act::before{border-color:var(--ok);background:var(--ok)}
+.hito.nvo::before{border-color:var(--sec);border-style:dashed}
+.hito b{font-family:Consolas,monospace;font-size:14px}
+.hito .rg{font-size:12px;color:var(--mute)}
+.hito .tag{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:var(--ok);color:#fff;margin-left:6px}
+.conf{padding:14px;border-top:6px solid var(--warn)}
+.conf h3{font-size:16px;color:var(--pri);margin-bottom:8px}
+.alerta{background:#FFF3E0;border:1px solid var(--warn);border-radius:8px;padding:10px 12px;margin:8px 0}
+.campo{margin:10px 0}
+.campo label{display:block;font-size:12px;font-weight:700;margin-bottom:4px}
+.campo div{min-height:44px;border:1px solid var(--bd);border-radius:8px;padding:10px;background:#fff;color:var(--mute)}
+.campo div.v{color:var(--tx)}
+.acc{display:flex;gap:8px;margin-top:12px}
+.acc .btn{flex:1}
+.ult{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.ult div{padding:8px 10px}
+.ult small{display:block;color:var(--mute);font-size:11px}
+.ult b{font-size:17px}
+/* teléfono */
+.ptop{background:var(--pri);color:#fff;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+.ptop .logo b{width:32px;height:32px;font-size:12px}
+.ptop .t{margin-left:auto;font-size:12px;color:#cfd9ea}
+.pc{padding:10px 12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:hidden}
+.scrollx{display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;grid-auto-columns:128px;gap:8px;overflow-x:auto;margin:0 -12px;padding:0 12px 2px;scroll-snap-type:x mandatory}
+.scrollx .kpi{min-height:0;height:84px;padding:6px 10px;scroll-snap-align:start;flex-direction:row;align-items:center;gap:8px;border-top-width:5px}
+.scrollx .kpi .n{font-size:34px}
+.scrollx .kpi .w{display:flex;flex-direction:column;gap:2px}
+.scrollx .kpi .t{font-size:12px;line-height:1.1}
+.mini{display:flex;align-items:center;gap:10px;padding:6px 12px}
+.mini svg{flex:none}
+.mini .t{font-size:13px}
+.mini .t b{font-size:16px;display:block}
+.mini .t small{color:var(--mute);font-size:11px}
+.pit{padding:8px 10px;display:flex;flex-direction:column;gap:6px;border-left:6px solid var(--c)}
+.pit .r1{display:flex;align-items:center;gap:6px;font-weight:700}
+.pit .r1 small{margin-left:auto;font-weight:400;color:var(--mute);font-size:11px}
+.pit .bs{display:flex;gap:6px}
+.pit .bs .btn{flex:1;min-height:44px;padding:0 4px}
+.bar{background:#fff;border-top:1px solid var(--bd);display:flex;height:60px;flex:none}
+.bar span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--mute)}
+.bar span.on{color:var(--pri);font-weight:700;background:var(--acc)}
+.bar span i{font-style:normal;font-size:18px;line-height:1}
+.cajasm{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.cajasm i{height:18px;border-radius:3px;border:2px solid var(--c);font-size:0;display:flex;align-items:center;justify-content:center;background:#fff}
+.cajasm i::after{content:var(--g);font-size:10px;font-weight:700;color:var(--c)}
+.cajasm .o{--c:var(--ok);--g:"✓"}.cajasm .r{--c:var(--warn);--g:"◔"}.cajasm .x{--c:var(--bad);--g:"✕"}
+.dtop{background:var(--pri);color:#fff;height:56px;display:flex;align-items:center;gap:8px;padding:0 8px;flex:none}
+.dtop .btn{background:transparent;color:#fff;border-color:#fff}
+.dtop b{font-size:16px}
+.dc{padding:12px;overflow:hidden;flex:1;display:flex;flex-direction:column;gap:8px}
+.dfoot{background:#fff;border-top:1px solid var(--bd);padding:10px 12px;display:flex;gap:8px;flex:none}
+.dfoot .btn{flex:1}
+.flecha{color:var(--sec);font-weight:700}
+</style>
+</head>
+<body>
+
+<header class="ficha">
+  <h1>P4 · Tablero de indicadores</h1>
+  <p><b>Idea:</b> primero el panorama en números (seis contadores grandes y un medidor del espacio) y después el detalle: una lista de pendientes y el estado de las 35 cajas en un vistazo.</p>
+  <p><b>Para quién:</b> el ingeniero que abre la sección y quiere saber en 3 segundos "cuánto tengo pendiente y de qué tipo", y el técnico que, en el celular, toca un contador y ve solo esos casos.</p>
+  <p><b>En qué se diferencia:</b> el centro es el conteo, no la lista. Cada contador es un filtro; la lista y la franja de cajas quedan debajo, como detalle.</p>
+  <p><b>Recorrido:</b> contador (filtra la lista) → CERO o aviso → detalle con la línea de tiempo de sondas y la confirmación del traslado. Esto es un modelo de distribución, no una página que funcione.</p>
+</header>
+
+<!-- ============ A ============ -->
+<section class="bloque">
+  <h2>A · Pantalla principal en el computador (1280 × 800)</h2>
+  <p class="nota">Clic en un contador → filtra la lista de abajo (aquí está elegido "Rojo"). Clic en una fila o en "Mantenimiento" / "Apagado" → cuadro B.</p>
+  <div class="dev">
+    <div class="top">
+      <div class="logo"><b>VX</b>VERTEX</div>
+      <nav class="tabs">
+        <span class="on">Pendientes<em>13</em></span><span>CEROS</span><span>Sondas</span><span>Cajas</span><span>Sesiones huérfanas<em>2</em></span><span>Auditoría</span>
+      </nav>
+      <div class="who">Administrador · Ing. Mantenimiento</div>
+    </div>
+    <div class="cont">
+      <div class="fila1">
+        <div class="kpis">
+          <div class="card kpi baliza"><span class="ic">◉</span><span class="n">1</span><span><span class="t">Baliza encendida</span><br><span class="s">motor marcha sin sonda</span></span></div>
+          <div class="card kpi huer"><span class="ic">?</span><span class="n">2</span><span><span class="t">Sesiones huérfanas</span><br><span class="s">asignar a mano</span></span></div>
+          <div class="card kpi rojo sel"><span class="ic">▲</span><span class="n">3</span><span><span class="t">Rojo · Para mantenimiento</span><br><span class="s">ciclo ≥ 30 % eventos</span></span></div>
+          <div class="card kpi amar"><span class="ic">!</span><span class="n">4</span><span><span class="t">Amarillo · Algo pasó</span><br><span class="s">eventos &lt; 30 %</span></span></div>
+          <div class="card kpi gris"><span class="ic">■</span><span class="n">2</span><span><span class="t">Gris · Sin eventos</span><br><span class="s">24 h sin señal</span></span></div>
+          <div class="card kpi nodo"><span class="ic">✕</span><span class="n">1</span><span><span class="t">Nodos sin contacto</span><br><span class="s">más de 60 min</span></span></div>
+        </div>
+        <div class="card medidor">
+          <h3>Espacio en la base de datos</h3>
+          <svg viewBox="0 0 200 124" width="250" height="155" role="img" aria-label="62 % de 50 GB usados">
+            <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#E0E0E0" stroke-width="18"/>
+            <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#2E75B6" stroke-width="18" stroke-dasharray="155.8 251.3"/>
+            <line x1="100" y1="8" x2="100" y2="32" stroke="#1A1A1A" stroke-width="2"/>
+            <line x1="156.6" y1="58.8" x2="172.8" y2="47.1" stroke="#E53935" stroke-width="3"/>
+            <text x="100" y="5" font-size="9" text-anchor="middle" fill="#757575">50 % baja a</text>
+            <text x="176" y="42" font-size="9" fill="#E53935" font-weight="700">80 % purga</text>
+            <text x="20" y="116" font-size="9" fill="#757575" text-anchor="middle">0</text>
+            <text x="180" y="116" font-size="9" fill="#757575" text-anchor="middle">50 GB</text>
+          </svg>
+          <div class="big">62 %</div>
+          <div class="p">31 GB de 50 GB · última purga 12/10/2026</div>
+        </div>
+      </div>
+      <div class="fila2">
+        <div class="card bl">
+          <h3>Lista de pendientes <span class="chip on">Rojo (3)</span><button class="btn s">⤓ Exportar lista</button></h3>
+          <div class="chips"><span class="chip">Todos 13</span><span class="chip">Baliza 1</span><span class="chip">Huérfanas 2</span><span class="chip on">Rojo 3</span><span class="chip">Amarillo 4</span><span class="chip">Gris 2</span><span class="chip">Nodos 1</span></div>
+          <div class="item"><span class="badge rojo">▲ Para mantenimiento</span><div class="tx"><b>CERO-011 · 26 h sin señal</b><small>Caja L3-C07 · toma 2 · último dato 28/11 10:15</small></div><button class="btn s p">Mantenimiento</button><button class="btn s">Apagado</button></div>
+          <div class="item"><span class="badge rojo">▲ Para mantenimiento</span><div class="tx"><b>CERO-024 · 31 h sin señal</b><small>Caja L3-C12 · toma 1 · último dato 28/11 05:40</small></div><button class="btn s p">Mantenimiento</button><button class="btn s">Apagado</button></div>
+          <div class="item"><span class="badge rojo">▲ Para mantenimiento</span><div class="tx"><b>CERO-052 · 25 h sin señal</b><small>Caja L4-C03 · toma 1 · último dato 28/11 11:02</small></div><button class="btn s p">Mantenimiento</button><button class="btn s">Apagado</button></div>
+          <p class="pie">Mostrando 3 de 13 pendientes · el orden por defecto es baliza → huérfanas → avisos de 24 h.</p>
+        </div>
+        <div class="card bl">
+          <h3>Estado de las 35 cajas</h3>
+          <div class="leyenda"><span><b>✓ En línea</b> 31</span><span><b>◔ Retrasado</b> 3 (10 min)</span><span><b>✕ Sin contacto</b> 1 (60 min)</span></div>
+          <div class="cajas">
+            <i class="o">01</i><i class="o">02</i><i class="o">03</i><i class="o">04</i><i class="o">05</i><i class="o">06</i><i class="r">07</i>
+            <i class="o">08</i><i class="o">09</i><i class="o">10</i><i class="o">11</i><i class="r">12</i><i class="o">13</i><i class="o">14</i>
+            <i class="o">15</i><i class="o">16</i><i class="o">17</i><i class="x">18</i><i class="o">19</i><i class="o">20</i><i class="o">21</i>
+            <i class="o">22</i><i class="o">23</i><i class="r">24</i><i class="o">25</i><i class="o">26</i><i class="o">27</i><i class="o">28</i>
+            <i class="o">29</i><i class="o">30</i><i class="o">31</i><i class="o">32</i><i class="o">33</i><i class="o">34</i><i class="o">35</i>
+          </div>
+          <p class="pie">Clic en un cuadro → abre esa caja con sus 2 tomas e inverters. Caja 18 (L4-C06): último contacto hace 2 h 10 min.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ B ============ -->
+<section class="bloque">
+  <h2>B · Detalle de un CERO en el computador (1280 × 800)</h2>
+  <p class="nota">Se llega desde la fila de CERO-011 del cuadro A. "← Volver al tablero" regresa con el filtro Rojo conservado.</p>
+  <div class="dev">
+    <div class="top">
+      <div class="logo"><b>VX</b>VERTEX</div>
+      <nav class="tabs">
+        <span class="on">Pendientes<em>13</em></span><span>CEROS</span><span>Sondas</span><span>Cajas</span><span>Sesiones huérfanas<em>2</em></span><span>Auditoría</span>
+      </nav>
+      <div class="who">Administrador · Ing. Mantenimiento</div>
+    </div>
+    <div class="mig"><u>Tablero</u> › <u>Rojo (3)</u> › <b>CERO-011</b></div>
+    <div class="cont" style="padding-top:0">
+      <div class="cab"><h2>CERO-011</h2><span class="badge rojo" style="--c:var(--bad)">▲ Para mantenimiento</span><span style="color:var(--mute)">26 h sin señal · abierto desde 28/11 10:15</span><button class="btn s p" style="margin-left:auto">Mantenimiento</button><button class="btn s">Apagado</button></div>
+      <div class="ult">
+        <div class="card"><small>Caja y toma</small><b>L3-C07 · toma 2</b></div>
+        <div class="card"><small>Último dato</small><b>28/11 10:15</b></div>
+        <div class="card"><small>Sonda actual</small><b style="font-family:Consolas,monospace">28-3C01…A1</b></div>
+      </div>
+      <div class="det">
+        <div class="card bl">
+          <h3>Historial de sondas · línea de tiempo</h3>
+          <div class="linea">
+            <div class="hito act"><b>28-3C01…A1</b><span class="tag">ACTUAL</span><div class="rg">Desde 14/09/2026 08:30 · hasta hoy · Asignó: M. Rojas · Motivo: instalación inicial</div></div>
+            <div class="hito"><b>28-7F42…0C</b><div class="rg">Desde 02/06/2026 07:10 · hasta 14/09/2026 08:25 · Asignó: M. Rojas · Motivo: sonda dañada, se cambió</div></div>
+            <div class="hito"><b>28-91AB…5E</b><div class="rg">Desde 11/03/2026 09:00 · hasta 02/06/2026 07:05 · Asignó: L. Pardo · Motivo: puesta en marcha</div></div>
+            <div class="hito nvo"><b>Sin sonda</b><div class="rg">Antes del 11/03/2026 · CERO sin captura</div></div>
+          </div>
+          <p class="pie">Cada cambio queda en Auditoría con quién, cuándo y por qué.</p>
+        </div>
+        <div class="card conf">
+          <h3>Trasladar la sonda 28-3C01…A1</h3>
+          <div class="campo"><label>Sonda</label><div class="v" style="font-family:Consolas,monospace">28-3C01…A1</div></div>
+          <div class="campo"><label>Pasa al CERO</label><div class="v">CERO-012</div></div>
+          <div class="alerta"><b>⚠ Confirma el traslado.</b><br>La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. <b>CERO-011 queda sin sonda.</b></div>
+          <div class="campo"><label>Motivo (obligatorio)</label><div class="v">Se movió el motor a la toma 1 de L3-C08</div></div>
+          <div class="acc"><button class="btn p">⇄ Trasladar sonda</button><button class="btn">Cancelar</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ C y D ============ -->
+<section class="bloque">
+  <h2>C · Pantalla principal en el celular (375 × 760) &nbsp;·&nbsp; D · Detalle en el celular (375 × 760)</h2>
+  <p class="nota">C: los contadores van en cuadrícula 2 × 3 desplazable hacia los lados; el medidor se reduce. Tocar un contador filtra · tocar un CERO <span class="flecha">→ cuadro D</span> (pantalla completa).</p>
+  <div class="par">
+    <div class="tel">
+      <div class="ptop"><div class="logo"><b>VX</b>VERTEX</div><span class="t">Administrador</span></div>
+      <div class="pc">
+        <div class="scrollx">
+          <div class="card kpi baliza"><span class="ic">◉</span><div class="w"><span class="n">1</span><span class="t">Baliza</span></div></div>
+          <div class="card kpi huer"><span class="ic">?</span><div class="w"><span class="n">2</span><span class="t">Huérfanas</span></div></div>
+          <div class="card kpi rojo sel"><span class="ic">▲</span><div class="w"><span class="n">3</span><span class="t">Rojo</span></div></div>
+          <div class="card kpi amar"><span class="ic">!</span><div class="w"><span class="n">4</span><span class="t">Amarillo</span></div></div>
+          <div class="card kpi gris"><span class="ic">■</span><div class="w"><span class="n">2</span><span class="t">Gris</span></div></div>
+          <div class="card kpi nodo"><span class="ic">✕</span><div class="w"><span class="n">1</span><span class="t">Nodo sin contacto</span></div></div>
+        </div>
+        <div class="card mini">
+          <svg viewBox="0 0 100 58" width="90" height="52" role="img" aria-label="62 % de 50 GB">
+            <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="#E0E0E0" stroke-width="10"/>
+            <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="#2E75B6" stroke-width="10" stroke-dasharray="77.9 125.7"/>
+            <line x1="50" y1="6" x2="50" y2="18" stroke="#1A1A1A" stroke-width="1.5"/>
+            <line x1="78.3" y1="26.4" x2="86.4" y2="20.6" stroke="#E53935" stroke-width="2"/>
+          </svg>
+          <div class="t"><b>62 % de 50 GB</b><small>Purga al 80 % · última 12/10/2026</small></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px"><b style="color:var(--pri)">Rojo · Para mantenimiento</b><button class="btn s" style="margin-left:auto;min-height:44px">⤓ Exportar</button></div>
+        <div class="card pit rojo"><div class="r1"><span style="color:var(--bad)">▲</span> CERO-011 <small>26 h sin señal</small></div><small style="color:var(--mute)">Caja L3-C07 · toma 2 · <span class="flecha">toca para abrir → D</span></small><div class="bs"><button class="btn p">Mantenimiento</button><button class="btn">Apagado</button></div></div>
+        <div class="card pit rojo"><div class="r1"><span style="color:var(--bad)">▲</span> CERO-024 <small>31 h sin señal</small></div><small style="color:var(--mute)">Caja L3-C12 · toma 1</small><div class="bs"><button class="btn p">Mantenimiento</button><button class="btn">Apagado</button></div></div>
+        <div style="font-size:12px;color:var(--mute)">Cajas: <b style="color:var(--ok)">✓ 31</b> · <b style="color:var(--warn)">◔ 3</b> · <b style="color:var(--bad)">✕ 1</b></div>
+        <div class="cajasm"><i class="o">1</i><i class="o">2</i><i class="o">3</i><i class="o">4</i><i class="o">5</i><i class="o">6</i><i class="r">7</i><i class="o">8</i><i class="o">9</i><i class="o">10</i><i class="o">11</i><i class="r">12</i><i class="o">13</i><i class="o">14</i><i class="o">15</i><i class="o">16</i><i class="o">17</i><i class="x">18</i><i class="o">19</i><i class="o">20</i><i class="o">21</i><i class="o">22</i><i class="o">23</i><i class="r">24</i><i class="o">25</i><i class="o">26</i><i class="o">27</i><i class="o">28</i><i class="o">29</i><i class="o">30</i><i class="o">31</i><i class="o">32</i><i class="o">33</i><i class="o">34</i><i class="o">35</i></div>
+      </div>
+      <div class="bar"><span class="on"><i>▦</i>Pendientes</span><span><i>⚙</i>CEROS</span><span><i>〜</i>Sondas</span><span><i>▣</i>Cajas</span><span><i>⋯</i>Más</span></div>
+    </div>
+
+    <div class="tel">
+      <div class="dtop"><button class="btn s">← Tablero</button><b>CERO-011</b><span class="badge rojo" style="--c:var(--bad);min-width:0;margin-left:auto">▲ Rojo</span></div>
+      <div class="dc">
+        <div style="font-size:12px;color:var(--mute)">26 h sin señal · Caja L3-C07 · toma 2 · último dato 28/11 10:15</div>
+        <h4 style="color:var(--pri)">Historial de sondas</h4>
+        <div class="linea" style="margin-top:0">
+          <div class="hito act"><b>28-3C01…A1</b><span class="tag">ACTUAL</span><div class="rg">Desde 14/09/2026 · hasta hoy · M. Rojas · instalación inicial</div></div>
+          <div class="hito"><b>28-7F42…0C</b><div class="rg">Desde 02/06 hasta 14/09/2026 · M. Rojas · sonda dañada</div></div>
+          <div class="hito"><b>28-91AB…5E</b><div class="rg">Desde 11/03 hasta 02/06/2026 · L. Pardo · puesta en marcha</div></div>
+        </div>
+        <div class="card conf" style="padding:10px">
+          <h3 style="font-size:14px;margin-bottom:4px">Trasladar sonda a CERO-012</h3>
+          <div class="alerta" style="margin:4px 0;font-size:13px">La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. <b>CERO-011 queda sin sonda.</b></div>
+          <div class="campo" style="margin:6px 0 0"><label>Motivo (obligatorio)</label><div class="v">Se movió el motor a la toma 1 de L3-C08</div></div>
+        </div>
+      </div>
+      <div class="dfoot"><button class="btn p">⇄ Trasladar sonda</button><button class="btn">Cancelar</button></div>
+    </div>
+  </div>
+  <p class="nota">D: pantalla completa, botones grandes fijos al pie para usar con guantes; "← Tablero" vuelve con el filtro conservado.</p>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>P3 · Bandeja de avisos · VERTEX</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--pri:#1F3864;--sec:#2E75B6;--acc:#D6E4F0;--ok:#2E7D32;--bad:#E53935;--warn:#FF9800;--txt:#1A1A1A;--mute:#757575;--bd:#E0E0E0;--gray:#9E9E9E}
+*{box-sizing:border-box}
+body{margin:0;background:#F5F5F5;color:var(--txt);font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.35}
+.ficha{max-width:1280px;margin:0 auto;padding:20px 16px 8px}
+.ficha h1{margin:0 0 6px;font-size:22px;color:var(--pri)}
+.ficha p{margin:3px 0;color:var(--txt)}
+h2.t{max-width:1280px;margin:28px auto 6px;padding:0 16px;font-size:16px;color:var(--pri)}
+.nota{max-width:1280px;margin:0 auto 8px;padding:0 16px;color:var(--sec);font-size:13px;font-weight:600}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px 8px}
+/* marcos */
+.pc{width:1280px;height:800px;background:#F5F5F5;border:1px solid var(--bd);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;flex-direction:column;overflow:hidden}
+.ph{width:375px;height:760px;background:#F5F5F5;border:10px solid #222;border-radius:36px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top{background:var(--pri);color:#fff;height:56px;flex:none;display:flex;align-items:center;padding:0 16px;gap:12px}
+.logo{width:40px;height:40px;background:var(--sec);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+.brand{font-weight:700;letter-spacing:1px}
+.top .sp{flex:1}
+.top .usr{font-size:13px;opacity:.9}
+.body3{flex:1;display:flex;min-height:0}
+/* carpetas */
+.fol{width:230px;flex:none;background:#fff;border-right:1px solid var(--bd);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.fol .h{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px;padding:8px 8px 4px}
+.f{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:8px}
+.f.on{background:var(--acc);font-weight:700;color:var(--pri)}
+.f .n{margin-left:auto;background:#eee;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700}
+.f .n.r{background:var(--bad);color:#fff}.f .n.o{background:var(--warn);color:#1A1A1A}.f .n.g{background:var(--gray);color:#fff}
+.f.sub{min-height:36px;color:var(--mute);font-size:13px}
+.esp{margin-top:auto;border-top:1px solid var(--bd);padding:10px 8px 4px;font-size:12px;color:var(--mute)}
+.bar{height:8px;background:#e5e5e5;border-radius:4px;margin:6px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:62%;background:var(--sec)}
+/* lista */
+.lst{width:430px;flex:none;border-right:1px solid var(--bd);background:#fff;display:flex;flex-direction:column;overflow:hidden}
+.lst .bh{padding:10px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px}
+.lst .bh b{font-size:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--sec);background:#fff;color:var(--sec);font-weight:600;font-size:14px}
+.btn.p{background:var(--sec);color:#fff}.btn.d{background:var(--bad);border-color:var(--bad);color:#fff}.btn.k{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.g{border-color:var(--bd);color:var(--txt)}
+.btn.sm{min-height:36px;padding:0 10px;font-size:13px}
+.row{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--bd);min-height:64px;align-items:flex-start;border-left:4px solid transparent}
+.row.sel{background:var(--acc)}
+.row .ic{font-size:18px;width:24px;text-align:center;flex:none;line-height:1.2}
+.row .tx{flex:1;min-width:0}
+.row .tx b{display:block;font-size:14px}
+.row .tx span{color:var(--mute);font-size:12px}
+.row .tm{font-size:12px;color:var(--mute);white-space:nowrap;text-align:right}
+.row.rj{border-left-color:var(--bad)}.row.am{border-left-color:var(--warn)}.row.gr{border-left-color:var(--gray)}.row.az{border-left-color:var(--sec)}
+.rj .ic{color:var(--bad)}.am .ic{color:var(--warn)}.gr .ic{color:var(--gray)}.az .ic{color:var(--sec)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;color:#fff;margin-top:3px}
+.tag.rj{background:var(--bad)}.tag.am{background:var(--warn);color:#1A1A1A}.tag.gr{background:var(--gray)}.tag.az{background:var(--sec)}.tag.ok{background:var(--ok)}
+/* detalle */
+.det{flex:1;padding:16px 20px;overflow:hidden;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:#fff;border:1px solid var(--bd);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:12px 14px}
+.card h4{margin:0 0 8px;font-size:13px;color:var(--pri);text-transform:uppercase;letter-spacing:.4px}
+.det h3{margin:0;font-size:19px}
+.det .sub{color:var(--mute);font-size:13px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.hist{margin:0;padding:0;list-style:none}
+.hist li{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--bd);font-size:13px}
+.hist li:last-child{border:0}
+.hist time{color:var(--mute);width:96px;flex:none}
+.cerrado{background:#E8F5E9;border:1px solid var(--ok);color:var(--ok);border-radius:8px;padding:10px 12px;font-weight:700}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:13px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.in{min-height:44px;border:1px solid var(--bd);border-radius:8px;background:#fff;padding:11px 12px;font-size:14px;color:var(--txt)}
+.in.ph{color:var(--mute)}
+.lbl{font-size:12px;color:var(--mute);margin:8px 0 3px;display:block}
+.conf{border:2px solid var(--warn);background:#FFF8EC;border-radius:8px;padding:12px 14px}
+.conf p{margin:4px 0}
+.estado{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700}
+.estado.ok{color:var(--ok)}.estado.wa{color:#B26A00}.estado.ba{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;color:var(--mute);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--bd)}
+td{padding:6px;border-bottom:1px solid var(--bd)}
+/* celular */
+.ph .top{height:52px}
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--bd);flex:none}
+.tabs div{flex:1;text-align:center;min-height:44px;line-height:44px;font-weight:600;color:var(--mute)}
+.tabs div.on{color:var(--pri);border-bottom:3px solid var(--sec)}
+.ph .scroll{flex:1;overflow:hidden;background:#fff}
+.ph .row{min-height:68px}
+.ph .gh{background:#F5F5F5;font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;padding:6px 12px}
+.nav{flex:none;display:flex;background:#fff;border-top:1px solid var(--bd)}
+.nav div{flex:1;text-align:center;font-size:11px;padding:6px 0;min-height:52px;color:var(--mute)}
+.nav div.on{color:var(--pri);font-weight:700}
+.nav div span{display:block;font-size:18px}
+.back{background:var(--pri);color:#fff;display:flex;align-items:center;gap:10px;height:52px;padding:0 8px;flex:none}
+.back .btn{background:transparent;border-color:#fff;color:#fff;min-height:44px}
+.pad{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:hidden}
+.full{width:100%}
+.flecha{color:var(--sec);font-weight:700}
+.dos{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.lat{max-width:340px;font-size:13px;color:var(--sec);font-weight:600;padding-top:20px}
+</style>
+</head>
+<body>
+
+<div class="ficha">
+  <h1>P3 · Bandeja de avisos</h1>
+  <p>Yo trato cada aviso como un correo: llega a una bandeja, alguien lo abre, lo atiende y queda archivado en "Atendidos" con quién, cuándo y por qué.</p>
+  <p>Está pensada para el técnico que reparte el trabajo y necesita dejar rastro de cada decisión, desde la oficina o caminando por la planta.</p>
+  <p>Me diferencio de las demás porque no hay un tablero de cifras: el centro es una lista de tareas con carpetas por tipo, estado abierto/atendido y un historial en cada aviso.</p>
+</div>
+
+<!-- ===================== A ===================== -->
+<h2 class="t">A · Pantalla principal en el computador (1280 × 800)</h2>
+<div class="nota">Clic en una fila de la lista → cuadro B (aviso abierto con sus acciones)</div>
+<div class="wrap">
+<div class="pc">
+  <div class="top"><div class="logo">VX</div><span class="brand">VERTEX</span><span style="opacity:.8">· Administrador</span><span class="sp"></span><span class="usr">J. Pérez · Mantenimiento</span></div>
+  <div class="body3">
+    <div class="fol">
+      <div class="h">Bandeja · Abiertos</div>
+      <div class="f"><span style="color:var(--bad)">●</span> Baliza encendida <span class="n r">1</span></div>
+      <div class="f"><span style="color:var(--sec)">■</span> Sesiones huérfanas <span class="n">2</span></div>
+      <div class="f on"><span style="color:var(--bad)">▲</span> 24 h · Rojo <span class="n r">2</span></div>
+      <div class="f"><span style="color:var(--warn)">▲</span> 24 h · Amarillo <span class="n o">1</span></div>
+      <div class="f"><span style="color:var(--gray)">▲</span> 24 h · Gris <span class="n g">1</span></div>
+      <div class="h">Cerrados</div>
+      <div class="f"><span style="color:var(--ok)">✔</span> Atendidos <span class="n">37</span></div>
+      <div class="h">Otras secciones</div>
+      <div class="f sub">CEROS</div>
+      <div class="f sub">Sondas</div>
+      <div class="f sub">Cajas · tomas · inverters</div>
+      <div class="f sub">Auditoría</div>
+      <div class="esp"><b style="color:var(--txt)">Espacio</b><div class="bar"><i></i></div>62 % de 50 GB<br>última purga 12/10/2026<br>la purga empieza al 80 % y baja al 50 %</div>
+    </div>
+    <div class="lst">
+      <div class="bh"><b>24 h · Rojo (2)</b><span style="flex:1"></span><span class="btn sm">⇩ Exportar lista</span></div>
+      <div class="row rj sel"><span class="ic">▲</span><div class="tx"><b>CERO-011 · 26 h sin señal</b><span>Caja L3-C07 · toma 1</span><br><span class="tag rj">Para mantenimiento</span></div><div class="tm">abierto<br>26 h</div></div>
+      <div class="row rj"><span class="ic">▲</span><div class="tx"><b>CERO-034 · 31 h sin señal</b><span>Caja L2-C03 · toma 2</span><br><span class="tag rj">Para mantenimiento</span></div><div class="tm">abierto<br>31 h</div></div>
+      <div class="bh" style="border-top:1px solid var(--bd)"><b style="color:var(--mute);font-size:13px">También abiertos en otras carpetas</b></div>
+      <div class="row rj"><span class="ic">●</span><div class="tx"><b>Baliza encendida · L3-C07 toma 2</b><span>Motor marcha y no hay sonda</span></div><div class="tm">abierto<br>40 min</div></div>
+      <div class="row az"><span class="ic">■</span><div class="tx"><b>Sesión huérfana · L1-C12 toma 1</b><span>Marcha de 3 h 10 min sin sonda</span></div><div class="tm">abierto<br>5 h</div></div>
+      <div class="row am"><span class="ic">▲</span><div class="tx"><b>CERO-052 · 25 h sin señal</b><span>Caja L4-C01 · toma 1</span><br><span class="tag am">Algo pasó</span></div><div class="tm">abierto<br>25 h</div></div>
+      <div class="row gr"><span class="ic">▲</span><div class="tx"><b>CERO-008 · 48 h sin señal</b><span>Caja L1-C04 · toma 2</span><br><span class="tag gr">Sin eventos</span></div><div class="tm">abierto<br>2 d</div></div>
+    </div>
+    <div class="det">
+      <div><h3>CERO-011 · 26 h sin señal</h3><div class="sub">Abierto desde 28/11 08:10 · Caja L3-C07, toma 1 · último dato 28/11 08:05</div></div>
+      <div><span class="tag rj" style="font-size:12px">▲ Para mantenimiento</span> <span class="sub">ciclo con 34 % de eventos (≥ 30 %)</span></div>
+      <div class="card"><h4>Cerrar este aviso</h4>
+        <div class="acts"><span class="btn k">Mantenimiento</span><span class="btn d">Apagado</span><span class="btn g">Dejar nota</span></div>
+        <div class="sub" style="margin-top:8px">Al cerrarlo pasa a "Atendidos" con su nombre, la hora y el motivo.</div></div>
+      <div class="card"><h4>Historial del aviso</h4>
+        <ul class="hist">
+          <li><time>28/11 08:10</time><span>Aviso abierto automáticamente (24 h sin señal)</span></li>
+          <li><time>29/11 07:30</time><span>Lo vio J. Pérez</span></li>
+        </ul></div>
+      <div class="sub flecha">→ Los avisos ya cerrados quedan así (carpeta Atendidos):</div>
+      <div class="cerrado">✔ Atendido por J. Pérez · 29/11 10:15 · Mantenimiento</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ===================== B ===================== -->
+<h2 class="t">B · Aviso abierto en el computador: sesión huérfana y traslado de sonda (1280 × 800)</h2>
+<div class="nota">Se llega con clic en "Sesión huérfana · L1-C12 toma 1" del cuadro A. Abajo, la confirmación del traslado.</div>
+<div class="wrap">
+<div class="pc">
+  <div class="top"><div class="logo">VX</div><span class="brand">VERTEX</span><span style="opacity:.8">· Administrador</span><span class="sp"></span><span class="usr">J. Pérez · Mantenimiento</span></div>
+  <div class="body3">
+    <div class="fol">
+      <div class="h">Bandeja · Abiertos</div>
+      <div class="f"><span style="color:var(--bad)">●</span> Baliza encendida <span class="n r">1</span></div>
+      <div class="f on"><span style="color:var(--sec)">■</span> Sesiones huérfanas <span class="n">2</span></div>
+      <div class="f"><span style="color:var(--bad)">▲</span> 24 h · Rojo <span class="n r">2</span></div>
+      <div class="f"><span style="color:var(--warn)">▲</span> 24 h · Amarillo <span class="n o">1</span></div>
+      <div class="f"><span style="color:var(--gray)">▲</span> 24 h · Gris <span class="n g">1</span></div>
+      <div class="h">Cerrados</div>
+      <div class="f"><span style="color:var(--ok)">✔</span> Atendidos <span class="n">37</span></div>
+      <div class="h">Otras secciones</div>
+      <div class="f sub">CEROS</div><div class="f sub">Sondas</div><div class="f sub">Cajas · tomas · inverters</div><div class="f sub">Auditoría</div>
+      <div class="esp"><b style="color:var(--txt)">Espacio</b><div class="bar"><i></i></div>62 % de 50 GB<br>última purga 12/10/2026</div>
+    </div>
+    <div class="lst" style="width:330px">
+      <div class="bh"><b>Sesiones huérfanas (2)</b></div>
+      <div class="row az sel"><span class="ic">■</span><div class="tx"><b>L1-C12 · toma 1</b><span>Marcha de 3 h 10 min sin sonda</span></div><div class="tm">abierto<br>5 h</div></div>
+      <div class="row az"><span class="ic">■</span><div class="tx"><b>L2-C09 · toma 2</b><span>Marcha de 55 min sin sonda</span></div><div class="tm">abierto<br>1 d</div></div>
+    </div>
+    <div class="det" style="padding:12px 16px;gap:8px">
+      <div><h3>Sesión huérfana · L1-C12 · toma 1</h3><div class="sub">Abierta 29/11 05:20 · inverter GA500 · motor marchó de 05:20 a 08:30 sin sonda reconocida</div></div>
+      <div class="card" style="padding:8px 14px"><h4>Asociar esta sesión</h4>
+        <label class="lbl" style="margin-top:0">CERO o sonda al que pertenece</label>
+        <div class="in">CERO-012 · sonda 28-3C01…A1 ▾</div>
+        <label class="lbl">Motivo (obligatorio)</label>
+        <div class="in">La sonda se cayó del CERO al limpiar</div>
+      </div>
+      <div class="conf">
+        <b>▲ Confirmar traslado de sonda</b>
+        <p>La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. <b>CERO-011 queda sin sonda.</b></p>
+        <div class="acts" style="margin-top:6px"><span class="btn d">Trasladar sonda</span><span class="btn g">Cancelar</span></div>
+      </div>
+      <div class="card" style="padding:8px 14px"><h4>Historial de la sonda 28-…A1</h4>
+        <table><tr><th>CERO</th><th>Desde</th><th>Hasta</th><th>Quién</th><th>Motivo</th></tr>
+        <tr><td>CERO-011</td><td>03/09/2026</td><td>ahora</td><td>L. Ríos</td><td>Instalación</td></tr>
+        <tr><td>CERO-009</td><td>14/05/2026</td><td>03/09/2026</td><td>J. Pérez</td><td>CERO en reparación</td></tr></table></div>
+      <div class="card" style="padding:8px 14px"><h4>Historial del aviso</h4>
+        <ul class="hist"><li><time>29/11 05:20</time><span>Aviso abierto automáticamente</span></li><li><time>29/11 09:02</time><span>Lo abrió J. Pérez</span></li></ul></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ===================== C y D ===================== -->
+<h2 class="t">C · Pantalla principal en el celular (375 × 760) y D · lo que se abre al tocar un aviso</h2>
+<div class="nota">Tocar "CERO-011 · 26 h sin señal" en C → pantalla completa en D. "← Volver" regresa a la lista.</div>
+<div class="wrap">
+<div class="dos">
+  <div>
+    <div class="ph">
+      <div class="top"><div class="logo" style="width:36px;height:36px">VX</div><span class="brand">VERTEX</span><span class="sp"></span><span class="usr">J. Pérez</span></div>
+      <div class="tabs"><div class="on">Abiertos (6)</div><div>Atendidos (37)</div></div>
+      <div class="scroll">
+        <div class="gh">Baliza</div>
+        <div class="row rj"><span class="ic">●</span><div class="tx"><b>Baliza · L3-C07 toma 2</b><span>Motor marcha, sin sonda</span></div><div class="tm">40 min</div></div>
+        <div class="gh">Sesiones huérfanas</div>
+        <div class="row az"><span class="ic">■</span><div class="tx"><b>L1-C12 · toma 1</b><span>Marcha 3 h 10 min sin sonda</span></div><div class="tm">5 h</div></div>
+        <div class="gh">24 h sin señal</div>
+        <div class="row rj"><span class="ic">▲</span><div class="tx"><b>CERO-011 · 26 h sin señal</b><span class="tag rj">Para mantenimiento</span></div><div class="tm">26 h</div></div>
+        <div class="row am"><span class="ic">▲</span><div class="tx"><b>CERO-052 · 25 h sin señal</b><span class="tag am">Algo pasó</span></div><div class="tm">25 h</div></div>
+        <div class="row gr"><span class="ic">▲</span><div class="tx"><b>CERO-008 · 48 h sin señal</b><span class="tag gr">Sin eventos</span></div><div class="tm">2 d</div></div>
+      </div>
+      <div class="nav"><div class="on"><span>✉</span>Pendientes</div><div><span>◉</span>CEROS</div><div><span>◍</span>Sondas</div><div><span>▦</span>Cajas</div><div><span>≡</span>Más</div></div>
+    </div>
+    <div class="sub" style="margin-top:8px;color:var(--mute);font-size:12px;max-width:375px">"Más" reúne Sesiones huérfanas, Auditoría, Exportar lista y el espacio (62 % de 50 GB).</div>
+  </div>
+  <div class="lat flecha">→ toque aquí<br><br>Se abre en pantalla completa; sin menú, solo el aviso.</div>
+  <div>
+    <div class="ph">
+      <div class="back"><span class="btn">← Volver</span><b>Aviso</b></div>
+      <div class="pad">
+        <div><b style="font-size:18px">CERO-011 · 26 h sin señal</b><div class="sub">Abierto desde 28/11 08:10 · Caja L3-C07, toma 1</div></div>
+        <div><span class="tag rj" style="font-size:12px">▲ Para mantenimiento</span> <span class="sub">34 % de eventos</span></div>
+        <div class="acts"><span class="btn k full">Mantenimiento</span><span class="btn d full">Apagado</span></div>
+        <div class="card" style="padding:8px 12px"><h4>Historial</h4>
+          <ul class="hist"><li><time style="width:80px">28/11 08:10</time><span>Aviso abierto</span></li><li><time style="width:80px">29/11 07:30</time><span>Lo vio J. Pérez</span></li></ul></div>
+        <div class="sub flecha">Así queda al cerrarlo:</div>
+        <div class="cerrado">✔ Atendido por J. Pérez · 29/11 10:15 · Mantenimiento</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div style="height:32px"></div>
+</body>
+</html>

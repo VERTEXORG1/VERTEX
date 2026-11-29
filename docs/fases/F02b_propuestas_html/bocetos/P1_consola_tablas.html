@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VERTEX · P1 Consola de tablas (boceto)</title>
+<style>
+:root{--pri:#1F3864;--sec:#2E75B6;--acc:#D6E4F0;--ok:#2E7D32;--dan:#E53935;--war:#FF9800;--txt:#1A1A1A;--dim:#757575;--bor:#E0E0E0;--gry:#9E9E9E;--bg:#F5F5F5;--sh:0 1px 3px rgba(0,0,0,.08)}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--txt);font:14px/1.4 -apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+h1{font-size:22px;margin:0 0 6px;color:var(--pri)}
+h2{font-size:16px;margin:36px 0 8px;color:var(--pri)}
+.ficha{max-width:900px;background:#fff;border:1px solid var(--bor);border-radius:8px;box-shadow:var(--sh);padding:16px 20px}
+.ficha p{margin:4px 0}
+.nota{color:var(--sec);font-weight:600;margin:0 0 8px;font-size:13px}
+.nota.der{text-align:right;max-width:1280px}
+
+/* ---------- Marco de escritorio ---------- */
+.frame{width:1280px;height:800px;display:flex;overflow:hidden;background:var(--bg);border:1px solid var(--bor);border-radius:8px;box-shadow:var(--sh);position:relative}
+.side{width:220px;background:var(--pri);color:#fff;display:flex;flex-direction:column;flex:none}
+.logo{display:flex;align-items:center;gap:10px;padding:16px;font-weight:700;font-size:18px;letter-spacing:.5px}
+.logo b{width:40px;height:40px;border-radius:8px;background:var(--sec);display:flex;align-items:center;justify-content:center;font-size:15px}
+.nav{list-style:none;margin:8px 0;padding:0;flex:1}
+.nav li{display:flex;align-items:center;gap:10px;padding:0 16px;height:44px;color:#C9D6EA;border-left:4px solid transparent}
+.nav li.on{background:rgba(255,255,255,.12);color:#fff;border-left-color:#fff;font-weight:600}
+.nav .ic{width:20px;text-align:center}
+.nav .cnt{margin-left:auto;background:var(--dan);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700}
+.nav .cnt.s{background:var(--war);color:#1A1A1A}
+.espacio{padding:14px 16px 16px;border-top:1px solid rgba(255,255,255,.2);font-size:12px;color:#C9D6EA}
+.espacio strong{color:#fff;font-size:13px}
+.barra{position:relative;height:10px;background:rgba(255,255,255,.25);border-radius:5px;margin:8px 0 6px}
+.barra i{display:block;height:100%;width:62%;background:#fff;border-radius:5px}
+.barra u{position:absolute;left:80%;top:-3px;width:2px;height:16px;background:var(--war)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:56px;background:#fff;border-bottom:1px solid var(--bor);display:flex;align-items:center;padding:0 20px;gap:12px;flex:none}
+.top h3{margin:0;font-size:18px;color:var(--pri)}
+.top .quien{margin-left:auto;color:var(--dim);font-size:13px}
+.cont{padding:16px 20px;overflow:hidden;flex:1}
+.filtros{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.fil{height:34px;border:1px solid var(--bor);background:#fff;border-radius:8px;padding:0 12px;display:flex;align-items:center;color:var(--dim);font-size:13px}
+.fil.on{background:var(--acc);color:var(--pri);border-color:var(--sec);font-weight:600}
+.fil.q{width:220px}
+.sp{flex:1}
+
+/* ---------- Tablas ---------- */
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--bor);border-radius:8px;box-shadow:var(--sh);font-size:13px}
+th{background:#EEF2F8;color:var(--pri);text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.3px;padding:0 10px;height:34px;border-bottom:1px solid var(--bor)}
+td{padding:0 10px;height:46px;border-bottom:1px solid var(--bor)}
+tr:last-child td{border-bottom:0}
+tr.sel td{background:var(--acc)}
+tr.sel td:first-child{box-shadow:inset 4px 0 0 var(--sec)}
+td small{display:block;color:var(--dim);font-size:12px}
+.tit{font-size:13px;font-weight:700;color:var(--pri);margin:16px 0 6px;display:flex;gap:8px;align-items:center}
+.mono{font-family:Consolas,'Courier New',monospace;font-size:12px}
+
+/* ---------- Chips y botones ---------- */
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.r{background:#FDECEA;color:#B71C1C;border:1px solid var(--dan)}
+.chip.y{background:#FFF3E0;color:#8A4B00;border:1px solid var(--war)}
+.chip.g{background:#EEEEEE;color:#424242;border:1px solid var(--gry)}
+.chip.ok{background:#E8F5E9;color:var(--ok);border:1px solid var(--ok)}
+.chip.az{background:var(--acc);color:var(--pri);border:1px solid var(--sec)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--sec);background:#fff;color:var(--sec);font-weight:600;font-size:13px;white-space:nowrap}
+.btn.p{background:var(--sec);color:#fff}
+.btn.d{background:var(--dan);border-color:var(--dan);color:#fff}
+.btn.gr{border-color:var(--bor);color:var(--dim)}
+.acc{display:flex;gap:6px}
+
+/* ---------- Panel de detalle (cuadro B) ---------- */
+.panel{width:470px;flex:none;background:#fff;border-left:1px solid var(--bor);box-shadow:-2px 0 6px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--bor)}
+.ph h3{margin:0;font-size:18px;color:var(--pri)}
+.x{margin-left:auto;width:34px;height:34px;border:1px solid var(--bor);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:18px}
+.pb{padding:14px 18px;overflow:hidden;flex:1}
+.dl{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;margin:0 0 12px;font-size:13px}
+.dl dt{color:var(--dim)}
+.dl dd{margin:0}
+.hist{font-size:12px}
+.hist td{height:36px;padding:0 6px}
+.hist th{height:28px;padding:0 6px}
+.conf{border:2px solid var(--war);background:#FFF8EC;border-radius:8px;padding:12px 14px;margin-top:14px}
+.conf h4{margin:0 0 6px;font-size:14px;color:#8A4B00}
+.conf p{margin:4px 0;font-size:13px}
+.campo{border:1px solid var(--bor);background:#fff;border-radius:8px;padding:6px 10px;margin:4px 0 8px;font-size:13px;min-height:34px}
+.campo.req{border-color:var(--sec)}
+.lbl{font-size:12px;color:var(--dim);font-weight:600}
+.dim{opacity:.55}
+
+/* ---------- Marco de celular ---------- */
+.phone{width:375px;height:760px;border:10px solid #1A1A1A;border-radius:36px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:var(--sh)}
+.mh{height:52px;background:var(--pri);color:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;font-weight:700}
+.mh b{width:30px;height:30px;border-radius:6px;background:var(--sec);display:flex;align-items:center;justify-content:center;font-size:12px}
+.mh span.r{margin-left:auto;font-size:12px;font-weight:600;color:#C9D6EA}
+.mesp{background:#fff;border-bottom:1px solid var(--bor);padding:6px 12px;font-size:12px;color:var(--dim);flex:none}
+.mesp .barra{background:var(--bor);margin:4px 0 0;height:8px}
+.mesp .barra i{background:var(--sec)}
+.mc{flex:1;overflow:hidden;padding:8px 10px}
+.mf{display:flex;gap:6px;margin-bottom:8px}
+.mf .fil{height:36px;font-size:12px;padding:0 10px}
+.fila{display:grid;grid-template-columns:1fr auto;gap:2px 8px;background:#fff;border:1px solid var(--bor);border-radius:8px;box-shadow:var(--sh);padding:8px 10px;margin-bottom:6px;min-height:56px;align-items:center}
+.fila .a{font-weight:700;font-size:14px;color:var(--pri)}
+.fila .b{font-size:12px;color:var(--dim)}
+.fila .c{text-align:right}
+.fila .go{color:var(--sec);font-size:18px}
+.fila.sel{border-color:var(--sec);background:var(--acc)}
+.mg{font-size:12px;font-weight:700;color:var(--pri);margin:8px 2px 4px;text-transform:uppercase}
+.bnav{height:64px;background:#fff;border-top:1px solid var(--bor);display:flex;flex:none}
+.bnav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--dim);position:relative;min-height:44px}
+.bnav div.on{color:var(--pri);font-weight:700;background:var(--acc)}
+.bnav .ic{font-size:18px;line-height:1}
+.bnav .cnt{position:absolute;top:6px;left:56%;background:var(--dan);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-weight:700}
+.mback{height:52px;background:var(--pri);color:#fff;display:flex;align-items:center;gap:10px;padding:0 12px;font-weight:700;flex:none}
+.mback i{font-style:normal;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.mbtns .btn,.mbig{height:44px;font-size:14px}
+.mbig{display:flex;align-items:center;justify-content:center;border-radius:8px;font-weight:700}
+.mbar{padding:8px 10px;background:#fff;border-top:1px solid var(--bor);display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.wrap{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+</style>
+</head>
+<body>
+
+<div class="ficha">
+  <h1>P1 · Consola de tablas</h1>
+  <p>Yo propongo una consola de sala de control: menú lateral azul fijo con las 6 secciones y sus contadores, y todo el contenido en tablas densas con filtros arriba.</p>
+  <p>Al hacer clic en una fila se abre a la derecha un panel de detalle (el CERO, su historial de sondas y el traslado con su confirmación) sin salir de la lista.</p>
+  <p>Está pensada para el ingeniero en la oficina, que quiere ver muchas cosas a la vez y resolverlas rápido; en el celular el menú pasa a una barra inferior y el detalle ocupa toda la pantalla.</p>
+  <p>Se diferencia de las otras propuestas en que prioriza la densidad: más datos por pantalla, menos desplazamiento y nada oculto tras tarjetas.</p>
+</div>
+
+<!-- ======================= A ======================= -->
+<h2>A · Pantalla principal en el computador (1280 × 800)</h2>
+<p class="nota der">Clic en una fila (p. ej. CERO-011) → cuadro B</p>
+<div class="frame">
+  <div class="side">
+    <div class="logo"><b>VX</b>VERTEX</div>
+    <ul class="nav">
+      <li class="on"><span class="ic">▲</span>Pendientes<span class="cnt">6</span></li>
+      <li><span class="ic">■</span>CEROS</li>
+      <li><span class="ic">◆</span>Sondas</li>
+      <li><span class="ic">▣</span>Cajas<span class="cnt s">1</span></li>
+      <li><span class="ic">?</span>Sesiones huérfanas<span class="cnt">2</span></li>
+      <li><span class="ic">≡</span>Auditoría</li>
+    </ul>
+    <div class="espacio">
+      <strong>Espacio: 62 % de 50 GB</strong>
+      <div class="barra"><i></i><u></u></div>
+      Última purga 12/10/2026<br>La purga empieza al 80 % y baja al 50 %
+    </div>
+  </div>
+  <div class="main">
+    <div class="top"><h3>Pendientes</h3><span class="chip r">▲ 6 por atender</span><span class="quien">Administrador · Ing. Mantenimiento</span></div>
+    <div class="cont">
+      <div class="filtros">
+        <span class="fil q">Buscar CERO, caja o sonda…</span>
+        <span class="fil on">Todos (6)</span><span class="fil">Baliza (1)</span><span class="fil">Huérfanas (2)</span><span class="fil">Avisos 24 h (3)</span>
+        <span class="fil">Línea: todas ▾</span>
+        <span class="sp"></span>
+        <span class="btn p">Exportar lista</span>
+      </div>
+      <table>
+        <tr><th style="width:40px">#</th><th style="width:150px">Tipo</th><th style="width:130px">Elemento</th><th>Detalle</th><th style="width:130px">Abierto desde</th><th style="width:230px">Acción</th></tr>
+        <tr><td>1</td><td><span class="chip r">● Baliza encendida</span></td><td><b>L3-C07</b><small>Toma 2</small></td><td>Motor marcha y el nodo no ve sonda</td><td>hace 2 h 10 min</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Asignar sonda</span><span class="btn">Ver caja</span></td></tr>
+        <tr><td>2</td><td><span class="chip y">■ Sesión huérfana</span></td><td><b>L2-C03</b><small>Toma 1</small></td><td>Marcha de 3 h 40 min sin sonda reconocida</td><td>hace 5 h</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Asignar CERO</span><span class="btn">Ver sesión</span></td></tr>
+        <tr><td>3</td><td><span class="chip y">■ Sesión huérfana</span></td><td><b>L1-C01</b><small>Toma 2</small></td><td>Marcha de 55 min sin sonda reconocida</td><td>hace 1 d</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Asignar CERO</span><span class="btn">Ver sesión</span></td></tr>
+        <tr class="sel"><td>4</td><td><span class="chip r">▲ Para mantenimiento</span></td><td><b>CERO-011</b><small>L3-C07 · Toma 2</small></td><td>26 h sin señal · ciclo con 41 % de eventos</td><td>hace 26 h</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Mantenimiento</span><span class="btn">Apagado</span></td></tr>
+        <tr><td>5</td><td><span class="chip y">▲ Algo pasó</span></td><td><b>CERO-024</b><small>L2-C12 · Toma 1</small></td><td>31 h sin señal · eventos 18 %</td><td>hace 31 h</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Mantenimiento</span><span class="btn">Apagado</span></td></tr>
+        <tr><td>6</td><td><span class="chip g">● Sin eventos</span></td><td><b>CERO-038</b><small>L1-C19 · Toma 2</small></td><td>25 h sin señal · sin eventos</td><td>hace 25 h</td><td class="acc" style="height:46px;align-items:center"><span class="btn p">Mantenimiento</span><span class="btn">Apagado</span></td></tr>
+      </table>
+
+      <div class="tit">Cajas · último contacto del nodo <span class="chip az">35 cajas</span><span class="sp"></span><span class="fil on" style="height:26px">Solo con problema</span></div>
+      <table>
+        <tr><th>Caja</th><th>Contacto</th><th>Último mensaje</th><th>Toma 1 · inverter</th><th>Toma 2 · inverter</th></tr>
+        <tr><td><b>L3-C07</b></td><td><span class="chip y">▲ Retrasado (10 min)</span></td><td>hace 14 min</td><td>CERO-010 · GA500 #A07 · marcha</td><td>CERO-011 · GA500 #A08 · parado</td></tr>
+        <tr><td><b>L2-C03</b></td><td><span class="chip ok">● En línea</span></td><td>hace 2 min</td><td>sin sonda · GA500 #B03 · marcha</td><td>CERO-031 · GA500 #B04 · parado</td></tr>
+        <tr><td><b>L1-C19</b></td><td><span class="chip r">■ Sin contacto (60 min)</span></td><td>hace 1 h 35 min</td><td>CERO-037 · GA500 #C19</td><td>CERO-038 · GA500 #C20</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= B ======================= -->
+<h2>B · Qué se abre en el computador al hacer clic en CERO-011 (1280 × 800)</h2>
+<p class="nota der">La tabla se queda a la izquierda; el panel se abre a la derecha. Clic en × o en otra fila para cambiar.</p>
+<div class="frame">
+  <div class="side">
+    <div class="logo"><b>VX</b>VERTEX</div>
+    <ul class="nav">
+      <li class="on"><span class="ic">▲</span>Pendientes<span class="cnt">6</span></li>
+      <li><span class="ic">■</span>CEROS</li>
+      <li><span class="ic">◆</span>Sondas</li>
+      <li><span class="ic">▣</span>Cajas<span class="cnt s">1</span></li>
+      <li><span class="ic">?</span>Sesiones huérfanas<span class="cnt">2</span></li>
+      <li><span class="ic">≡</span>Auditoría</li>
+    </ul>
+    <div class="espacio">
+      <strong>Espacio: 62 % de 50 GB</strong>
+      <div class="barra"><i></i><u></u></div>
+      Última purga 12/10/2026
+    </div>
+  </div>
+  <div class="main">
+    <div class="top"><h3>Pendientes</h3><span class="chip r">▲ 6 por atender</span><span class="quien">Administrador · Ing. Mantenimiento</span></div>
+    <div class="cont">
+      <div class="filtros"><span class="fil q">Buscar…</span><span class="fil on">Todos (6)</span><span class="fil">Baliza</span><span class="fil">Huérfanas</span><span class="fil">Avisos 24 h</span></div>
+      <table>
+        <tr><th>Tipo</th><th>Elemento</th><th>Abierto</th></tr>
+        <tr><td><span class="chip r">● Baliza</span></td><td><b>L3-C07</b> · T2</td><td>2 h</td></tr>
+        <tr><td><span class="chip y">■ Huérfana</span></td><td><b>L2-C03</b> · T1</td><td>5 h</td></tr>
+        <tr><td><span class="chip y">■ Huérfana</span></td><td><b>L1-C01</b> · T2</td><td>1 d</td></tr>
+        <tr class="sel"><td><span class="chip r">▲ Para mant.</span></td><td><b>CERO-011</b></td><td>26 h</td></tr>
+        <tr><td><span class="chip y">▲ Algo pasó</span></td><td><b>CERO-024</b></td><td>31 h</td></tr>
+        <tr><td><span class="chip g">● Sin eventos</span></td><td><b>CERO-038</b></td><td>25 h</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>CERO-011</h3><span class="chip r">▲ Para mantenimiento</span><span class="x">×</span></div>
+    <div class="pb">
+      <dl class="dl">
+        <dt>Aviso</dt><dd>26 h sin señal · ciclo con 41 % de eventos</dd>
+        <dt>Último dato</dt><dd>28/11/2026 09:35 · 78 °C</dd>
+        <dt>Visto en</dt><dd>Caja L3-C07 · Toma 2 · GA500 #A08</dd>
+        <dt>Sonda actual</dt><dd class="mono">28-3C01…A1</dd>
+      </dl>
+      <div class="acc" style="margin-bottom:12px"><span class="btn p">Mantenimiento</span><span class="btn">Apagado</span></div>
+
+      <div class="lbl">Historial de sondas</div>
+      <table class="hist">
+        <tr><th>Sonda</th><th>Desde</th><th>Hasta</th><th>Quién</th><th>Motivo</th></tr>
+        <tr><td class="mono">28-3C01…A1</td><td>03/11</td><td>—</td><td>jperez</td><td>Reposición</td></tr>
+        <tr><td class="mono">28-77B2…4F</td><td>14/08</td><td>03/11</td><td>mrojas</td><td>Sonda dañada</td></tr>
+        <tr><td class="mono">28-91D0…07</td><td>02/03</td><td>14/08</td><td>mrojas</td><td>Instalación</td></tr>
+      </table>
+
+      <div class="conf">
+        <h4>▲ Confirmar traslado de sonda</h4>
+        <div class="lbl">Pasar la sonda a</div>
+        <div class="campo">CERO-012 ▾</div>
+        <div class="lbl">Motivo (obligatorio)</div>
+        <div class="campo req">Se movió el motor a la toma de la caja L3-C08</div>
+        <p><b>La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. CERO-011 queda sin sonda.</b></p>
+        <div class="acc" style="margin-top:8px"><span class="btn p">Trasladar sonda</span><span class="btn gr">Cancelar</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= C y D ======================= -->
+<h2>C · Pantalla principal en el celular (375 × 760) &nbsp;·&nbsp; D · Detalle al tocar una fila (375 × 760)</h2>
+<p class="nota">Tocar la fila de CERO-011 en C → pantalla D. El menú lateral pasa a la barra inferior; "Más" abre Sesiones huérfanas y Auditoría.</p>
+<div class="wrap">
+
+  <div class="phone">
+    <div class="mh"><b>VX</b>VERTEX<span class="r">Pendientes</span></div>
+    <div class="mesp">Espacio: <b>62 % de 50 GB</b> · última purga 12/10/2026<div class="barra"><i></i></div></div>
+    <div class="mc">
+      <div class="mf"><span class="fil on">Todos 6</span><span class="fil">Baliza</span><span class="fil">Huérfanas</span><span class="fil">24 h</span></div>
+      <div class="fila"><span class="a">L3-C07 · Toma 2</span><span class="c"><span class="chip r">● Baliza</span></span><span class="b">Marcha sin sonda · 2 h</span><span class="c go">›</span></div>
+      <div class="fila"><span class="a">L2-C03 · Toma 1</span><span class="c"><span class="chip y">■ Huérfana</span></span><span class="b">3 h 40 min sin sonda · 5 h</span><span class="c go">›</span></div>
+      <div class="fila"><span class="a">L1-C01 · Toma 2</span><span class="c"><span class="chip y">■ Huérfana</span></span><span class="b">55 min sin sonda · 1 d</span><span class="c go">›</span></div>
+      <div class="mg">Avisos de 24 h</div>
+      <div class="fila sel"><span class="a">CERO-011</span><span class="c"><span class="chip r">▲ Para mant.</span></span><span class="b">26 h sin señal · L3-C07</span><span class="c go">›</span></div>
+      <div class="fila"><span class="a">CERO-024</span><span class="c"><span class="chip y">▲ Algo pasó</span></span><span class="b">31 h sin señal · L2-C12</span><span class="c go">›</span></div>
+      <div class="fila"><span class="a">CERO-038</span><span class="c"><span class="chip g">● Sin eventos</span></span><span class="b">25 h sin señal · L1-C19</span><span class="c go">›</span></div>
+      <div class="btn p" style="width:100%;height:44px;margin-top:6px">Exportar lista</div>
+    </div>
+    <div class="bnav">
+      <div class="on"><span class="ic">▲</span>Pendientes<span class="cnt">6</span></div>
+      <div><span class="ic">■</span>CEROS</div>
+      <div><span class="ic">◆</span>Sondas</div>
+      <div><span class="ic">▣</span>Cajas<span class="cnt" style="background:var(--war);color:#1A1A1A">1</span></div>
+      <div><span class="ic">≡</span>Más<span class="cnt">2</span></div>
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="mback"><i>‹</i>CERO-011</div>
+    <div class="mc">
+      <div class="fila" style="grid-template-columns:1fr"><span><span class="chip r">▲ Para mantenimiento</span></span><span class="a" style="margin-top:4px">26 h sin señal</span><span class="b">Ciclo con 41 % de eventos · último dato 28/11 09:35</span></div>
+      <div class="fila" style="grid-template-columns:90px 1fr"><span class="b">Caja y toma</span><span>L3-C07 · Toma 2</span><span class="b">Inverter</span><span>GA500 #A08 · parado</span><span class="b">Sonda actual</span><span class="mono">28-3C01…A1</span></div>
+      <div class="mg">Historial de sondas</div>
+      <div class="fila"><span class="a mono">28-3C01…A1</span><span class="c b">desde 03/11 · actual</span><span class="b">jperez · Reposición</span><span></span></div>
+      <div class="fila"><span class="a mono">28-77B2…4F</span><span class="c b">14/08 – 03/11</span><span class="b">mrojas · Sonda dañada</span><span></span></div>
+      <div class="conf" style="margin-top:6px;padding:10px">
+        <h4>▲ Confirmar traslado</h4>
+        <div class="campo" style="margin:2px 0 6px">Pasar a: CERO-012 ▾</div>
+        <div class="campo req" style="margin:2px 0 6px">Motivo (obligatorio): se movió el motor…</div>
+        <p style="font-size:12px"><b>La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. CERO-011 queda sin sonda.</b></p>
+        <div class="mbtns" style="margin-bottom:0"><span class="btn p">Trasladar sonda</span><span class="btn gr">Cancelar</span></div>
+      </div>
+    </div>
+    <div class="mbar"><span class="btn p" style="height:44px">Mantenimiento</span><span class="btn" style="height:44px">Apagado</span></div>
+  </div>
+
+</div>
+</body>
+</html>
