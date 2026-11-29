@@ -35,6 +35,7 @@ Lo que tomaron de internet va en **negrilla**; las referencias están al final.
 | Backend | Exigir token en `/api/equipos/*`, que hoy no lo pide. Esto incluye ajustar el frontend y `start-vertex.ps1`. |
 | Frontend | Añadir un enrutado para que la consola tenga dirección propia (ver decisión D2). Guardar `.claude/launch.json` en git. |
 | Docs | Corregir `docs/OPERACION.md`: Express 2025 admite 50 GB por base, no 10. |
+| Respaldo | Revisado el 29/11/2026: GitHub guarda solo el código, no la base. En el servidor hay un único `.bak`, hecho a mano el 24/11 (414 MB), y ningún respaldo automático de la base. El respaldo diario de Hetzner, si está contratado, es una foto del disco entera y solo se ve en el panel de Hetzner. **Plan:** 1) el usuario confirma en el panel de Hetzner que los respaldos están activos; 2) un `.bak` automático cada noche en el servidor, guardando los últimos 7; 3) una copia semanal al Google Drive del correo de respaldo del usuario (el correo no se escribe en el repositorio; la autorización la da el usuario); 4) una copia a USB, que hace el usuario; 5) ubicar el `.bak` del 12/11 que quedó en otro correo, posiblemente el de la universidad. |
 | Pruebas | `npm test`, `typecheck`, `lint` y `build` en verde. El dashboard sigue igual con token. |
 | Cloudflare | Sí lo afecta (el enrutado). Revisar en local con `VITE_DEMO_MODE=true`. |
 
@@ -88,7 +89,7 @@ Lo que tomaron de internet va en **negrilla**; las referencias están al final.
 
 | Capa | Qué se hace |
 |---|---|
-| Migración | **V014**: cambia la clave de `Mediciones` con partición diaria; añade `ResumenVariableHora`, `ResumenVariableDia` y `EjecucionesMantenimiento`. **No es reversible de forma simple:** se hace en una ventana y con un `.bak` previo. Solo se aplica a `VERTEX_REAL`. |
+| Migración | **V014**: solo añade las tablas `ResumenVariableHora`, `ResumenVariableDia`, `EjecucionesMantenimiento` y la compilación mensual con su nota de eventos críticos. Es aditiva y reversible. **La reorganización de `Mediciones` (nueva clave y partición diaria) se aplaza:** la limpieza empieza en "nunca" y hay un solo CERO, así que hoy no hace falta. Se hará cuando el volumen lo pida, como migración aparte. |
 | Procedimientos | `sp_vx_espacio_obtener`, `sp_vx_purga_ejecutar` (con Auditoria) y `sp_vx_resumenes_calcular`. |
 | Backend | `GET /api/admin/espacio` y una tarea diaria de purga. |
 | Frontend | `IndicadorEspacio`, una barra con marcas al 50 % y al 80 %. |
@@ -227,16 +228,20 @@ Si dos cajas tienen el mismo inverter, la consola permite copiar la configuraci�
 - **D7, decidida:** el intervalo de envío del nodo será un parámetro que el administrador cambia desde la consola (1, 2, 3, 5 o 10 min, entre otros). Vale 5 min por defecto.
   - Base de datos: una clave en `ConfiguracionCalculo`, cambiada por un `sp_vx_*` con Auditoria.
   - Backend: el nodo no recibe órdenes, así que conoce el valor en la respuesta a cada lote que envía. El cambio se aplica desde el siguiente envío.
-  - Cálculos: los umbrales de atraso (10 y 15 min) y la tolerancia de huecos se calculan a partir del intervalo, no con valores fijos.
+  - Cálculos: los umbrales de atraso (hoy 10 y 15 min) y la tolerancia de huecos parten de un valor inicial calculado con el intervalo. **Todos son modificables por el administrador desde la consola**, por CERO, con Auditoria (ver "Umbrales y parámetros, todos ajustables").
   - El reloj sigue siempre con su batería.
-- **Requisito nuevo (E8):** distinguir si el nodo quedó sin energía por un corte de luz o porque lo desconectaron, lo que también desconecta la sonda. Pendiente de ideas.
+- **E8, decidida (detalle en la Etapa 8):** cuando un CERO deja de consumir energía, se revisa si los demás CEROS están en operación.
+  1. Primero se mira el otro CERO de la misma caja.
+  2. Si también está apagado, se miran los CEROS de las otras cajas.
+
+  Si alguno está en operación, ese CERO se apagó. Si todos están apagados, es un corte de energía. No requiere hardware nuevo.
 
 ## Riesgos principales
 - **No hay base local.** La única copia viva está en el servidor, así que hay que sacar un `.bak` antes de cada migración y usar la base de ensayo.
-- **V014 es lenta.** Bloquea `Mediciones` y no se revierte fácil.
-- **Recursos del servidor.** Tiene 4 GB compartidos y un límite de 400 MB para el servicio, así que el backend de ensayo debe ser corto y apagarse después.
-- **Datos reales del CERO-011.** Recibe lecturas reales del ESP32; las pruebas usan datos sembrados y marcados para no mezclarlos.
-- **Chrome headless.** Si queda abierto agota la memoria; hay que cerrar sus procesos al terminar.
+- **Una sola base para A y B.** La copia fija de la Opción A es del código. La base del servidor es una sola y la usan las dos opciones. Por eso todo cambio de la base debe ser aditivo (tablas y columnas nuevas, sin tocar lo que usa A) y llevar un `.bak` previo. La reorganización de `Mediciones` era la única que no cumplía esto, y por eso se aplazó.
+- **Memoria del servidor.** El servidor tiene 4 GB de memoria, que comparte con otra aplicación. El servicio de VERTEX tiene un tope de 400 MB. Para probar una migración se enciende una segunda copia del backend contra la base de ensayo, que también gasta memoria. Por eso esa copia se enciende solo mientras dura la prueba y se apaga al terminar, para no afectar a la aplicación en producción.
+- **Datos de prueba.** Las pruebas usan datos generados (como la minería de datos de CERO-010), marcados como de prueba, para no mezclarlos con las lecturas reales que el ESP32 envía del CERO-011.
+- **Navegador de verificación.** Para revisar las pantallas, Claude abre un navegador oculto (Chrome headless) o el navegador de la app. Si el oculto queda abierto, agota la memoria del PC; hay que cerrarlo al terminar.
 
 ## Referencias
 
