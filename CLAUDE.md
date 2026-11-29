@@ -22,8 +22,8 @@ Express y base de datos SQL Server.
 | Fase | Estado | Documento |
 |---|---|---|
 | E0 · Semestre 2026 (plan, tablero, pruebas, entrega del 30/11) | Cerrada, sustentada | `docs/fases/E0_semestre_2026/ESTADO.md` |
-| F00 · Diagnóstico del repositorio (Etapa A/B) | Terminada, espera aprobación | `docs/fases/F00_diagnostico/ESTADO.md` |
-| F01 · Evaluación de captura: A (dispositivo por CERO) frente a B (nodo por caja de inversores) | Por hacer | `docs/fases/F01_evaluacion_captura/ESTADO.md` |
+| F00 · Diagnóstico del repositorio (Etapa A/B) | Aprobada (28/11/2026) | `docs/fases/F00_diagnostico/ESTADO.md` |
+| F01 · Evaluación de captura: A (dispositivo por CERO) frente a B (nodo por caja de inversores) | Aprobada (28/11/2026); decisión A/B del usuario pendiente | `docs/fases/F01_evaluacion_captura/ESTADO.md` |
 | F02a · Investigación BI/UX y migraciones propuestas para la consola de administrador | Por hacer | (se creará) |
 | F02b · Cinco propuestas HTML del dashboard de administrador | Por hacer | (se creará) |
 | F03 · Plan de implementación de la propuesta elegida | Por hacer | (se creará) |
@@ -69,6 +69,15 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 **Regla de contexto**
 - Al iniciar una sesión nueva (primera conversación del día), leer CLAUDE.md una sola vez y confirmar que se leyó.
 - Durante la sesión NO volver a leerlo salvo que el usuario lo pida.
+
+**Regla de inicio de conversación (28/11/2026)**
+- Leer solo el `ESTADO.md` de la fase en curso (`docs/fases/<fase>/`) y los archivos que lista.
+- Primer mensaje, breve y en este orden: 1) qué agentes intervienen; 2) qué fase o parte de la fase se ejecutará; 3) cómo se ejecutará. Esperar la aprobación o las correcciones del usuario antes de hacer nada.
+- Antes de cualquier cambio, pedir información y aprobación. En el frontend, además, mostrar los cambios en local para validarlos.
+
+**Regla de traspaso**
+- Lo único automático: cuando la conversación esté pesada, pasar a una nueva sin preguntar, dejando antes el `ESTADO.md` de la fase al día.
+- El resumen para la nueva conversación indica la ruta exacta que debe leer (ese `ESTADO.md` y solo los archivos que lista).
 
 **Regla de actualización**
 - Al completar una tarea aprobada, preguntar: "¿Apruebas guardar estos cambios en CLAUDE.md?"
