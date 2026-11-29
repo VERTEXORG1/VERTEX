@@ -1,0 +1,96 @@
+# VERTEX · Operación: servidor, demo, variables y comandos
+
+> Movido desde el `CLAUDE.md` raíz el 28/11/2026. Se lee cuando hay que desplegar, arrancar el entorno o tocar el servidor.
+
+## Servidor de producción (Hetzner, desde el 12/11/2026)
+- **`https://vertex.sinerbyte.com` es VERTEX completo** (login real, backend y SQL Server con `VERTEX_DEMO`), en el servidor Hetzner `servidor-sinerbyte` (CX23: 2 núcleos x86, 4 GB + 2 GB de swap, Helsinki, Ubuntu 24.04), compartido con Synerbot. La IP y el acceso SSH están en la memoria local de Claude (`servidor-hetzner-acceso`), no en el repositorio. Instalado en la conv. 42 del proyecto Synerbot.
+- **SQL Server 2025 Express** (17.0, gratis: 10 GB por base, ~1,4 GB de buffer): `memory.memorylimitmb` = 1800, solo escucha en `127.0.0.1:1433`. Contraseña de `sa` en `/root/.vertex-sql-sa` (solo root; no mostrarla). Herramientas en `/opt/mssql-tools18/bin/sqlcmd` (usar `-C`).
+- Bases restauradas desde copias del PC (12/11/2026): `VERTEX_DEMO` (654.470 mediciones, 13/07–14/10/2026) y `VERTEX_REAL` (vacía), nivel de compatibilidad 160, dueño `sa`. Logins `app_demo_user`, `app_real_user` y `vertex_seed_user` con el mismo SID y contraseña que en el PC.
+- Código en `/opt/vertex/apps/{backend,frontend}` (usuario de sistema `vertex`):
+  - Servicio `vertex` (systemd): `node --env-file=.env dist/main.js`, puerto **3010** (`PORT` en `.env`; el 3000 es de Synerbot), `MemoryMax=400M`.
+  - `.env` del servidor: el del PC con `DB_SERVER=127.0.0.1`, `CORS_ORIGIN=https://vertex.sinerbyte.com`, `PORT=3010` y un `JWT_SECRET` propio. Para pasar a datos reales: `DB_NAME=VERTEX_REAL` y `DB_USER=app_real_user` (+ su contraseña) y `systemctl restart vertex`.
+  - Frontend compilado con `VITE_API_URL=https://vertex.sinerbyte.com` y `VITE_DEMO_MODE=false`, servido por **nginx** en `127.0.0.1:3011` (`/etc/nginx/sites-available/vertex`), que también reenvía `/api/` y `/health` al 3010 y pasa la IP real (`CF-Connecting-IP` → `X-Forwarded-For`).
+  - Registro de tiempos por petición: `/var/log/nginx/vertex-tiempos.log` (`total=` y `backend=` en segundos).
+  - Actualizar: copiar el código (sin `node_modules`, `dist` ni `.env`), `npm ci` y `npm run build` como usuario `vertex`, y `systemctl restart vertex`.
+- **Túnel de Cloudflare propio** `vertex` (separado del de Synerbot): `/opt/vertex/tunel.yml`, servicio `vertex-tunel`, CNAME `vertex.sinerbyte.com`. Reiniciarlo no afecta al bot.
+- Código para el servidor (en GitHub desde el 18/11/2026): `apps/backend/src/main.ts` lee `PORT` (3000 por defecto) y `HOST` (`0.0.0.0` por defecto; en el servidor `HOST=127.0.0.1`, solo nginx llega a la API), y `apps/backend/src/app.ts` usa `trust proxy = loopback`, para que el bloqueo por IP vea la IP del visitante y no la de nginx.
+- **Velocidad medida el 12/11/2026** (registro de nginx, `bloques` = `sp_vx_resumen_estados`): 7 d 2,0 s, 15 d 2,5 s, 30 d 3,1 s, Todo 6,3 s; `mediciones` 0,1–0,8 s. El servidor calcula ~2× más lento que el portátil en los períodos cortos. El tablero pide equipo → mediciones → bloques en serie (~3,5–7 s percibidos). No hay calentamiento en el servidor (solo existe en `start-vertex.ps1`).
+- **Caché de estados (en desarrollo, V008):** el estado de cada registro solo depende de la historia desde el último mantenimiento, no del período: los bloques se calculan una vez y `sp_vx_resumen_estados_cache` solo recorta y suma. Falta aplicarla, comprobarla con `npm run comparar:estados` (resultados idénticos) y que la API la use; también que el tablero pida en paralelo.
+- **24/11/2026:** desplegados V010, sus procedimientos y el backend del repositorio (con `/api/captura/lotes` y `/bateria`; antes el servidor tenía el backend anterior a la batería). Respaldos previos: `/opt/vertex/respaldo-backend-20261124-0957.tgz` y `/var/opt/mssql/backup/VERTEX_DEMO-antes-V010-20261124-0957.bak`. El ESP32 envía a `https://vertex.sinerbyte.com` y sus lecturas del CERO-011 quedan en `VERTEX_DEMO`.
+- **24/11/2026 (commit `3835322`):** desplegado el complemento PRUEBA-CERO011 (backend y frontend). Respaldo previo: `/opt/vertex/respaldo-app-20261124-1039.tgz`. **El frontend del servidor es anterior al del repositorio** (sin panel de batería): se le aplicó solo este cambio; al desplegar el frontend completo aparecerá la batería.
+- **25/11/2026: el servidor es la única copia viva de las bases.** Su `VERTEX_DEMO` tenía 654.712 mediciones (las 654.470 originales, CERO-011 y las lecturas del ESP32).
+
+## Base local del PC (retirada el 25/11/2026)
+- Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
+- Lo dicho más arriba sobre migraciones aplicadas "en `VERTEX_DEMO` local" es historial: hoy no hay base local.
+- Respaldo fuera del repositorio: `.bak` del 12/11/2026 (antes de V010 y sin las lecturas del ESP32), guardado en un correo; falta copiarlo a un segundo correo y a una USB, y después se borra del PC. Para un respaldo al día, sacarlo del servidor.
+- Para volver a trabajar en local: restaurar un `.bak` (mejor uno reciente del servidor) con `RESTORE DATABASE … WITH MOVE`, volver a crear los logins (`app_demo_user`, `app_real_user`, `vertex_seed_user`) si faltan y aplicar las migraciones pendientes. Sin eso, `start-vertex.ps1` no pasa de la espera de `db: "conectada"`.
+- Pendientes antes de `VERTEX_REAL`: las rutas `/api/equipos/...` no exigen token; V010 y el registro del dispositivo en `VERTEX_REAL`. La base ya separa `event_time` (hora de la lectura en la fuente) de `received_time`.
+
+## Sitio de demostración (Cloudflare)
+- GitHub: `https://github.com/VERTEXORG1/VERTEX` (rama `main`), conectado a Cloudflare Workers. **Netlify se desvinculó el 18/11/2026**: ya no hace falta `[skip netlify]` ni avisar de Netlify.
+- **Worker `vertex` de Cloudflare** (modo demo, archivos estáticos sin script): desde el 12/11/2026 **ya no tiene el dominio `vertex.sinerbyte.com`** (pasó al servidor); sigue en su dirección `workers.dev` (cuenta `islenderalfonso`).
+  - Debe llamarse igual que el `name` de `apps/frontend/wrangler.jsonc`, que define `assets.directory = "./dist/"` y `not_found_handling = "single-page-application"`.
+  - Root directory `apps/frontend`; build command `npm run build`; deploy command `npx wrangler deploy`.
+  - Variables **de build** (no de runtime): `VITE_DEMO_MODE`, `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD`. Sus valores están solo en el panel de Cloudflare.
+  - Build watch paths `apps/frontend/*`: Cloudflare solo compila cuando un push cambia `apps/frontend`.
+- Sirve el frontend en **modo demo**, sin backend: solo entra el usuario demo (`VITE_DEMO_EMAIL` / `VITE_DEMO_PASSWORD`); los usuarios de `dbo.Usuarios` no funcionan. Si se olvida la contraseña demo, está en el panel de Cloudflare o en el JavaScript publicado; al cambiarla hay que lanzar un despliegue nuevo.
+- Vite copia las variables `VITE_*` dentro del JavaScript público. La contraseña demo debe ser desechable.
+- **Reglas de publicación:** antes de cualquier push, indicar qué cambios afectan al sitio (`apps/frontend`). Todo push solo cuando el usuario diga "aprobado", después de revisar los cambios en local (`localhost:5173`).
+
+## Variables de entorno
+
+Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example`.
+
+**`apps/backend/.env`**
+
+| Variable | Uso |
+|---|---|
+| `DB_SERVER`, `DB_PORT` | SQL Server (por defecto `localhost`, `1433`) |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `app_demo_user` sobre `VERTEX_DEMO` |
+| `DB_TRUST_SERVER_CERTIFICATE` | `true` por defecto (certificado autofirmado local) |
+| `SEED_DB_USER`, `SEED_DB_PASSWORD` | Solo `npm run seed:mediciones`: login de escritura creado con `database/scripts/04_crear_login_seed.sql` |
+| `JWT_SECRET` | Obligatorio. Generar con `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
+| `JWT_EXPIRES_IN` | `8h` |
+| `CORS_ORIGIN` | `http://localhost:5173` (lista separada por comas) |
+
+**`apps/frontend/.env`**
+
+| Variable | Uso |
+|---|---|
+| `VITE_API_URL` | `http://localhost:3000` |
+| `VITE_DEMO_MODE` | `false` en local y en el servidor, `true` en Cloudflare |
+| `VITE_DEMO_EMAIL`, `VITE_DEMO_PASSWORD` | Solo en el panel de Cloudflare (variables de build), nunca en el repo |
+
+**`.env` raíz:** instalador y `scripts/create_demo_users.ts` (`VERTEX_DEMO_*`, `DEMO_PWD_*`).
+
+## Comandos de desarrollo
+
+> Desde el 25/11/2026 el PC no tiene base local (ver **Base local del PC**): antes de usar el arranque rápido hay que restaurarla.
+
+**Arranque rápido:** doble clic en el acceso directo "Iniciar VERTEX" del escritorio, que ejecuta
+`powershell -ExecutionPolicy Bypass -File start-vertex.ps1`. El script:
+- comprueba que el servicio `MSSQLSERVER` está en marcha y, si no, lo arranca (pide permisos de administrador si hacen falta);
+- verifica el puerto `DB_PORT`;
+- ejecuta `npm install` si falta `node_modules`;
+- abre dos terminales ("VERTEX Backend" y "VERTEX Frontend") con `npm run dev`, sin duplicarlas si el 3000 o el 5173 ya están ocupados;
+- espera hasta 90 s a que `GET /health` diga `db: "conectada"` y a que Vite (5173) responda, con un aviso cada 15 s. Si no lo logra, **no abre el navegador** y explica si falla el backend o la base (revisar la ventana "VERTEX Backend", que muestra cada intento de conexión);
+- calienta las consultas del dashboard (`/bloques` y `/mediciones` de CERO-010, 30 días, una tras otra, con su tiempo; si fallan solo avisa) y abre `http://localhost:5173`.
+  - Si el dashboard aun así recibe un error, lo reintenta solo y ofrece "Reintentar"; no hace falta cerrar sesión.
+  - Si el calentamiento agota los 30 s, falta memoria en SQL Server (ver **Memoria de SQL Server**).
+
+```bash
+# Backend (requiere SQL Server con VERTEX_DEMO instalada)
+cd apps/backend
+npm install
+npm run dev          # tsx watch, http://localhost:3000
+npm run typecheck
+npm run build && npm start
+
+# Frontend
+cd apps/frontend
+npm install
+npm run dev          # Vite, http://localhost:5173
+npm run build        # tsc -b && vite build → dist/
+npm run lint         # oxlint
+```

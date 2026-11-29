@@ -1,0 +1,104 @@
+# VERTEX · Frontend
+
+> Detalle técnico de esta carpeta, movido desde el `CLAUDE.md` raíz el 28/11/2026. Claude Code lo carga solo al trabajar aquí; lo general (reglas, fases, servidor) está en el `CLAUDE.md` raíz.
+
+## Frontend (`apps/frontend`) — React 19 + TypeScript + Vite 8, CSS Modules
+- **Login** (`src/modules/auth/`)
+  - `AuthFlow.tsx`: panel de marca (desktop) + tarjeta de login.
+    - **Emblema de la marca** (`src/assets/vertex-emblema.jpg`, 320 × 320, 24 KB; reducido del PNG de 512 px que eligió el usuario): centrado arriba del panel de marca en lugar de "VX VERTEX" (`.brandEmblema`, `min(220px, 34vh)`, esquinas de 16 px; a 501 px de alto mide 170 px y el panel no se desplaza). En la tarjeta del teléfono va en el recuadro pequeño (`.logoMark`) junto a "VERTEX".
+    - En el dashboard el mismo emblema ocupa el recuadro de 40 px del Sidebar (`.logoMark`) y de la cabecera móvil (`.mobileLogo`), con "VERTEX" al lado.
+  - `LoginForm.tsx`: campo "Usuario o correo" + contraseña con botón mostrar/ocultar, estados de carga y error.
+  - `auth.service.ts`: `login()`, `getStoredToken()` (descarta tokens vencidos) y `logout()`. Token en `sessionStorage` con clave `vx_token`: es de la pestaña, así que F5 conserva la sesión, pero **cada pestaña o ventana nueva (acceso directo "Iniciar VERTEX", otra pestaña, tras cerrar el navegador) pide login**. "Duplicar pestaña" de Chrome copia la sesión.
+    - `getStoredToken()` borra las claves `vx_` que versiones anteriores dejaron en `localStorage` (ya no se guarda nada ahí).
+    - `logout()` borra todas las claves `vx_` (token y `vx_ruta`) de `sessionStorage` y `localStorage`; un token vencido también llama a `logout()`. Al volver a entrar, el árbol empieza en las cinco áreas cerradas y el dashboard en su estado inicial (período, variable y Resumen / Detalle no se guardan en el navegador).
+  - Dos modos:
+    - **Normal:** `POST {VITE_API_URL}/api/identity/login`.
+    - **Demo** (`VITE_DEMO_MODE=true`, para el sitio de demostración en Cloudflare): valida contra `VITE_DEMO_EMAIL` / `VITE_DEMO_PASSWORD` sin backend y genera un token local `{ demo: true, exp: +8h }` sin firma real.
+  - `App.tsx`: vista `'login' | 'dashboard'`. Si la pestaña tiene un token vigente (p. ej. tras F5), entra directo al dashboard.
+- **Dashboard** (`src/modules/dashboard/`): en modo normal, la dona, el estado del motor, la tendencia y la tabla de eventos leen la base; el resto sigue simulado (`mockData.ts`, `donutSimulation.ts`). En modo demo todo es simulado.
+  - **Árbol de equipos** (`ArbolEquipos.tsx`) en lugar de las antiguas pestañas (Resumen / Motores / Mantenimiento / Producción) y del selector de CERO: Área → Sección → Grupo → Equipo → Componente.
+    - **⚠ DEMO:** la estructura está en `jerarquiaDemo.ts` (`DEFINICION`); se reemplazará por tablas en la base. Solo los CERO-010…013 tienen datos (`cero`) y solo su Motor tiene sensores (`sensores`).
+    - Estilo explorador de VS Code. Dos estados separados: `ruta` (lo elegido, alimenta el dashboard y `vx_ruta`) y `expandidos` (qué nodos están abiertos, local al árbol). Elegir o abrir un nodo nunca oculta otros: hermanos e hijos siguen visibles.
+    - Acordeón solo en las áreas: abrir una cierra las demás con todos sus niveles. Dentro del área abierta cada nodo se abre y cierra libremente y conserva sus hijos abiertos.
+    - Flecha (chevron, SVG de 16 px): clic solo abre / cierra, sin cambiar la ruta. Nombre: elige el nodo y lo abre; el nombre del nodo elegido y abierto lo cierra. Las hojas conservan el hueco de la flecha.
+    - Letra de 13 px, filas de 22 px (36 px en el panel del teléfono), sangría de 8 px por nivel (`--arbol-sangria`). La flecha gira 90° con `transition` (sin animación con `prefers-reduced-motion`).
+    - Líneas guía de 1 px (`.arbolGrupo::before`) bajo la flecha del padre, del primer hijo al último, una por nivel abierto; color `--arbol-guia`: `rgba(255,255,255,0.1)` en el Sidebar, `rgba(0,0,0,0.1)` en el panel del teléfono.
+    - Nombres largos con "…" y `title`; fila completa del nodo elegido (cualquier nivel) resaltada con `--vx-accent`, niveles de la ruta en negrita. Botones nativos (Tab / Enter). Si se cierra el área del nodo elegido, el dashboard lo sigue mostrando.
+    - Desktop y teléfono horizontal: en el Sidebar (que conserva Cerrar sesión). Teléfono vertical: `ArbolMovil`, una línea con la ruta bajo la cabecera que se despliega al tocarla y se pliega sola al elegir un equipo o componente.
+    - La ruta se guarda en `sessionStorage` (`vx_ruta`): se restaura al recargar (F5) en la misma pestaña, con su camino abierto (también al reabrir el panel del teléfono); una pestaña nueva empieza en el nivel cero. Si un nivel ya no existe, vuelve a la raíz. Cerrar sesión la borra.
+    - `seleccionDe()` (`DashboardPage.tsx`): sin equipo, "Elige un equipo para ver su información"; componente sin sensores, "Sin mediciones para este componente"; equipo sin datos, "Sin mediciones para este equipo" (en las cuatro tarjetas). Un CERO o su Motor cargan el dashboard de ese CERO con los mismos servicios y endpoints.
+    - Verificación del CERO elegido (`GET /api/equipos/:codigo` con `useBackend`, también al restaurar la ruta): spinner, ✓ verde o "!" rojo con el mensaje bajo el equipo en el árbol. En modo demo no se consulta.
+    - Arriba del dashboard solo el título "Resumen operativo" (la ruta ya está en el árbol); en teléfono vertical la ruta se ve en la línea del panel plegado.
+  - **Período compartido** (`periodo.ts`: `{ dias }` o `{ desde, hasta }` AAAA-MM-DD, por defecto 30 días): uno solo para la dona, la tabla de eventos y la tendencia. Lo cambian los campos de fecha y los botones de la tabla.
+  - `PeriodoSelector.tsx`: "📅 Desde [fecha] → Hasta [fecha]", dos `<input type="date">` nativos en una caja del ancho de la tarjeta de la dona, siempre en una línea (≤ 340 px de ancho: sin ícono y letra menor).
+    - Clic o Enter abren el calendario del navegador (`showPicker`). Límites = primer y último registro; "Hasta" ≥ "Desde".
+    - Un cambio válido se aplica al momento (sin botón). Rango inválido: caja en rojo y mensaje, sin aplicar. Campo vacío (p. ej. "Borrar"): al salir vuelve la fecha anterior.
+    - Sigue al período de los botones de la tabla (`fechasDelPeriodo`) y conserva las fechas mientras carga. El rango con datos va en el `title` de la caja (sin texto debajo).
+    - Sin margen inferior: la tarjeta de la dona empieza a la misma altura que la de la tendencia (mismo alto en desktop).
+  - Selector de Variable: las opciones nunca se cortan; si no caben, pasan a la línea siguiente.
+  - Panel de la dona (`DonutPanel.tsx`): fila superior de períodos, info del motor, unidades h/d/sem/mes y leyenda en una sola fila.
+    - **Dona por ciclos entre mantenimientos:** un sector igual por cada ciclo completo que toca el período (`ciclos` de `/bloques`), del más antiguo al más reciente, en sentido horario desde las 9 (`INICIO = 270`, el eje X). 1 ciclo: dona entera sin corte; 2: partida por el eje X (arriba el ciclo I, abajo el II); 4: cruz con el ciclo I arriba a la izquierda.
+    - Dentro de cada sector solo colores: Encendido, Apagado, Evento y Mantenimiento en proporción al tiempo de ese ciclo; el mantenimiento que lo cierra va pegado al eje siguiente y mide al menos 4° (`MIN_MTTO`), y los demás estados se reparten el resto en su proporción. `title` de cada sector con fechas y porcentajes.
+    - Ejes entre sectores: corte del anillo en naranja de mantenimiento (`.donutCorte`) y línea en el hueco del mismo naranja tenue (`.donutEje`). Sin total en el centro.
+    - **Con varios ciclos ("Todo")**: solo el número romano de cada ciclo (I, II, III…; `romano()`, `.donutNumero`, 18 de 200 unidades), en el centroide de su cuña del hueco (`radioNumero(paso)`: 2 ciclos 32, 3 → 42, 4 → 46). Sin fechas en los ejes.
+    - **Con un solo ciclo** (o el elegido): sin número; sus dos fechas **dd/mm/aaaa** a lo largo del eje (`FechaEje`, como etiqueta de eje: paralelas a él, leídas desde el centro hacia afuera y giradas media vuelta donde quedarían al revés; `R_FECHA = 44`, comprobado que caben en el hueco). Antes del eje el inicio del mantenimiento que cerró el ciclo (`finCiclo`; el último registro si sigue en curso); después, su inicio (= fin del mantenimiento anterior).
+    - **Fila superior "Período:"** (`.donutPeriodos`, alineada con Producto / Estado): un botón por ciclo con su número romano (`title` "Ciclo II: 11/09/2026 – 28/09/2026") y "Todo" al extremo derecho (`title` con el rango de todos los ciclos y el período consultado). Con más ciclos los botones pasan a la línea siguiente.
+    - **La selección vive en `DashboardPage`** (`seleccionCiclo`, solo para la lista de ciclos actual: un período nuevo vuelve a "Todo"). Elegir un ciclo cambia la dona (solo ese ciclo), su leyenda, el **estado**, la tabla y la tendencia (`vista` = `bloquesDelCiclo()`: los `tramos` del ciclo, sin nueva petición para la tabla).
+    - Leyenda en la unidad elegida (`enUnidad`): con un ciclo, sus horas; con **"Todo", la suma de los valores mostrados de cada ciclo** (I + II + III a mano da lo mismo; comprobado en las cuatro unidades); sin ciclos (cargando), las horas del período.
+      - Por qué: "30 días" empieza en el último registro − 30 d (p. ej. 14/09 03:59), pero el ciclo I empieza al terminar el mantenimiento anterior (11/09 08:00). Antes "Todo" sumaba solo el período y los ciclos incluían esos días de más (0,92 d encendido, 1,92 d apagado).
+    - **Estado** (izquierda): con "Todo", `estado_actual` (último registro del período consultado); con un ciclo, el último segmento del ciclo ("Mantenimiento" si lo cerró uno). Producto: "Sin asignación" solo con Apagado.
+    - Una sola petición `GET /api/equipos/:codigo/bloques` (`fetchBloques`) alimenta la dona (`ciclos`, `horas`), el estado del motor (`estado_actual`) y la tabla: siempre coinciden. Debajo de la leyenda solo "Cargando…", "Sin mediciones…" o el error.
+    - El fin del período se muestra como el último día incluido (`ultimoDia`); "(última medición)" solo si el período llega al último registro.
+    - Modo demo: `demoBloquesData` (`bloques.service.ts`) devuelve la misma forma con bloques simulados, para días o rangos de fechas, y `demoCiclos` los ciclos completos cortados al fin de cada mantenimiento del perfil. El período termina en el último registro simulado (14/10).
+    - El prototipo 2 (`CiclosPanel.tsx`, una fila por ciclo con línea de tiempo) se descartó porque obligaba a desplazarse; se borró el 18/11/2026 y queda en el historial de git.
+    - Producto y línea siguen simulados.
+  - **Tendencia** (`TrendChart.tsx`, SVG puro) con selector de variable (corriente, vibración, temperatura, voltaje y producción). Dibuja el **máximo** de cada intervalo con el motor encendido frente a una línea roja de referencia.
+    - Título "Tendencia — Variable" y, en la misma línea a la derecha, el control **Resumen | Detalle** (por defecto Resumen; "Res." / "Det." si la tarjeta mide ≤ 300 px, por container query).
+    - Eje Y fijo pegado al borde izquierdo de la tarjeta, con el valor de la línea en rojo como una marca más de la escala; la unidad va dentro de la gráfica, arriba a la izquierda. Sin títulos de ejes ni aviso de intervalo; carga / vacío / error salen sobre la gráfica.
+    - Forma (`curva` en `mockData.ts`): temperatura y vibración, curva monótona (Fritsch–Carlson: pasa por cada punto sin salirse de sus vecinos); corriente y voltaje, rectas.
+    - **Episodio** = puntos consecutivos con el máximo ≥ la línea (una parada o un mantenimiento lo cortan). Cada episodio, un solo punto rojo en su pico.
+    - **Resumen**: solo tiempo encendido (cada punto ocupa sus minutos encendidos; apagados y mantenimientos no ocupan espacio), todo el período sin scroll, fechas de inicio de cada día sin solaparse. Con más puntos que ancho se agrupan quedándose con el más alto. Episodios sin valor ni fecha. Usa `GET /mediciones` del período (intervalo del SP: 15 min, 1 h, 4 h o diario).
+    - **Detalle**: línea de tiempo continua con scroll horizontal solo en el área de trazado (abre al final); encendido = máximo del intervalo, apagado = línea tenue al fondo, mantenimiento = sobre el eje X con "Mantenimiento" en vertical, y bandas Evento (rosa pastel #FFEBEE) / MTTO (verde pastel #E3F2E1, misma claridad; se distinguen mejor que el crema #FFF3E0 de antes: ΔE 16 frente a 12). Estados de `GET /bloques` (los mismos de la dona y la tabla).
+    - **Con un ciclo elegido** en la dona: eje = el ciclo; Resumen pide `/mediciones` de los días que toca (`periodoTrend`) y se queda con los intervalos que empiezan dentro; Detalle usa `fetchMedicionesDetalle` con las horas exactas del ciclo; bandas = `tramos` del ciclo. Con "Todo", el período consultado.
+      - Hasta 50 marcas con fecha: primero los picos de episodio (con su valor; si hay más de 50, los más altos repartidos), luego los cambios (sube / pico / baja sobre una media móvil de ~2 h, se apaga / vuelve a encender). Si dos fechas chocan, se omite la del pico más bajo (su punto rojo queda).
+      - Intervalos más cortos sin tocar el backend (`fetchMedicionesDetalle` en `operacion.service.ts`): pide el período en tramos de 2 días (15 min) si dura ≤ 16 días, o de 16 días (1 h), 3 peticiones a la vez, y los reagrupa. Ancho: 2 px por intervalo de 15 min o 4 px por hora, más si los episodios lo necesitan (máx. 24 000 px). "Todo" ≈ 6 peticiones.
+    - **Se dibuja al tamaño real de su caja** (`ResizeObserver`, 1 unidad SVG = 1 px), letra de 11 px. Teléfono: caja 3:2 (máx. 320 px de alto); desktop: el alto que queda en la tarjeta. Leyenda en una fila: Máximo · Nominal · Evento · MTTO, solo lo que aparece.
+    - Mientras carga un período nuevo solo usa datos del período actual (no mezcla el eje de uno con los datos de otro). Producción sigue simulada y lo indica.
+  - **⚠ Líneas de referencia DEMO** (`src/modules/dashboard/referenciasTendencia.ts`, único lugar): los datos de `VERTEX_DEMO` son simulados y estas líneas también; solo existen en el frontend (no se tocó `ConfiguracionVariables`).
+    - `USAR_REFERENCIAS_DEMO = true` y `REFERENCIAS_DEMO`: corriente **6,3 A**, vibración **3,4 mm/s**, temperatura **64 °C**, voltaje **225 V**, producción 100.
+    - Elegidas con las 68 072 lecturas encendidas de CERO-010 (13/07 – 14/10): justo por encima del máximo de la operación normal (6,23 A, 3,31 mm/s, 63,86 °C, 224,5 V). Todos los episodios caen en las ventanas de anomalías del seed: corriente 43, temperatura 39, vibración 7; voltaje 0 (el seed no tiene anomalías de voltaje). Las anomalías son solo el 0,02–0,14 % de las lecturas, así que una línea por percentil (p98) marcaba > 1 000 episodios de ruido por variable.
+    - **Al pasar a datos reales**: poner `USAR_REFERENCIAS_DEMO = false` y borrar los valores DEMO. La línea pasa a ser `UMBRAL_MAX` de `ConfiguracionVariables` (el `umbral` que ya devuelve `/mediciones`); sin umbral no hay línea, y los episodios solo se marcan si el umbral está habilitado. Revisar antes los umbrales de la base (hoy corriente 2,5 A y voltaje 396–484 V, deshabilitados).
+    - Pendiente (propuesto, no implementado): para usar `NOMINAL`, `sp_vx_tendencia_variable` debería devolverlo junto a `umbral_min` / `umbral_max` y `findMediciones` (`equipos.service.ts`) incluirlo en la respuesta. `UMBRAL_MIN` llega pero la gráfica todavía no lo dibuja.
+    - Modo demo: `demoMedicionesData` (`operacion.service.ts`) simula lecturas por minuto en los bloques ENCENDIDO del período demo, agrupadas como el SP, con los mismos umbrales que la base (temperatura que sube de 40 a 62 °C en el turno). La marca de evento simulada (10 min: vibración en CERO-010 el 21/09 06:11, temperatura en CERO-012 el 09/10 09:30) sale igual en la gráfica y en las `marcas` de los bloques.
+  - `operacion.service.ts` (fetch de mediciones y su simulación demo) y `useBackend.ts` (hook genérico con cancelación por clave).
+  - **Reintentos:** los servicios lanzan `ErrorTemporal` (`shared/api.ts`) ante falla de red o 502 / 503 / 504; `useBackend` los reintenta 2 veces (a los 2 y 5 s) mostrando "Cargando…". 400, 404 y 500 nunca se reintentan. Si sigue fallando, el estado de error trae `reintentar` y aparece el botón **"Reintentar"** (`BotonReintentar.tsx`) junto al mensaje en la dona, la tabla y la tendencia. En Detalle, si falla un tramo no se piden los demás.
+  - **Resumen del período (N)** (`EventsSummary.tsx`, `bloques.service.ts`), en el lugar de las antiguas barras por turno; N = filas de la tabla (55 en 30 días, 30 con el ciclo I):
+    - tabla # / Inicio / Fin / Duración / Estado con los bloques de estado del CERO seleccionado (el mismo cálculo que la dona), y botones 7 / 15 / 30 días / Todo que cambian el período compartido;
+    - con un ciclo elegido en la dona, sus bloques completos (incluido el mantenimiento que lo cierra); con "Todo", los del período consultado;
+    - # numera las filas en el orden mostrado: 1 es el bloque más reciente; la regla que decidió cada bloque sale como `title` de la fila;
+    - Encendido / Apagado / Evento / Mantenimiento; las horas se muestran en UTC, tal como están guardadas;
+    - modo normal: `GET /api/equipos/:codigo/bloques`;
+    - modo demo: bloques simulados minuto a minuto con los turnos del seed (CERO-010/011/012), y CERO-013 devuelve "Equipo no encontrado" para probar el error.
+    - Teléfono (todo lo que no es desktop): Estado con etiqueta corta ("Encend.", "Apagado", "Evento", "Mtto."; la completa en `title`) y celdas con menos relleno; ≤ 340 px, letra 11 px. Cabe sin desplazamiento horizontal en 360 px (304/304), 320 px (264/264) y teléfono horizontal.
+  - **Batería del dispositivo de captura** (`BateriaPrototipo.tsx`, `bateria.service.ts`), arriba del placeholder del mapa en la columna derecha: barra con el último nivel (`GET /api/equipos/:codigo/bateria`) y la hora de la lectura; aviso "Cargar o cambiar la batería" si el nivel ≤ `BATERIA_AVISO_PCT`. Sin lecturas (hoy siempre: V009 no está aplicada) y en modo demo dice "Pendiente".
+  - **⚠ PRUEBA-CERO011** (24/11/2026, complemento provisional): para los equipos de `EQUIPOS_PRUEBA` (`apps/backend/src/domains/equipos/lecturasPrueba.ts`, hoy solo CERO-011) la tendencia muestra **todas** las lecturas del período, con el motor encendido o apagado (la sonda envía temperatura y la corriente va en 0, así que el SP no devolvía nada), y encima un aviso verde "Datos reales del dispositivo de prueba · <dispositivo> · último contacto …" (`.pruebaAviso`). Solo lectura, sin cambios en la base. Para retirarlo: borrar `lecturasPrueba.ts` y las líneas marcadas `PRUEBA-CERO011` (`equipos.controller.ts`, `DashboardPage.tsx`, `operacion.service.ts`, `dashboard.module.css`).
+  - Placeholder del mapa.
+  - Cerrar sesión en el Sidebar (desktop y teléfono horizontal) y en la cabecera móvil (teléfono vertical).
+- **Modos de layout** (los mismos en `dashboard.module.css` y `auth.module.css`):
+  - teléfono por defecto (cabecera + panel del árbol);
+  - teléfono horizontal: `(orientation: landscape) and (max-height: 500px)`; Sidebar de 150 px con el árbol, sin cabecera; con menos de 640 px de contenido las tarjetas van en una columna (container query `vx-main`);
+  - desktop: `(min-width: 768px) and (min-height: 501px)`, fijo a 100vh;
+  - desktop compacto: alto ≤ 760;
+  - desktop grande: ≥ 1440×860.
+- `src/shared/api.ts`: `API_URL` (`VITE_API_URL`) y `DEMO_MODE` (`VITE_DEMO_MODE`), compartidos por los servicios.
+- Variables de color para validación en `dashboard.module.css`: `--vx-ok` (#2E7D32) y `--vx-danger` (#E53935). `--vx-success` es azul, por eso no se usa para "ok".
+- **Identidad (ADR 0007):** "¿Olvidaste tu contraseña?" en `LoginForm.tsx` solo muestra un mensaje (en demo, "En la demostración, contacta al administrador"); `CambiarPassword.tsx` es el cambio obligatorio tras una contraseña temporal; `modules/admin/UsersRolesPage.tsx` es la pantalla "Usuarios" (listar, crear, restablecer) para ADMINISTRADOR e ING_MANTENIMIENTO, nunca en demo; `ReauthModal.tsx` pide la contraseña propia. Pruebas: `npm test` (Vitest + Testing Library).
+- **Limpieza del 18/11/2026:** se borraron los archivos vacíos (`LoginPage.tsx`, `modules/reporting`, `shared/components`, `shared/contexts`, `shared/hooks`), los componentes sin uso (`DonutChart.tsx`, `CiclosPanel.tsx`, `KpiRow.tsx`, `HorizontalBars.tsx`), `mockData.kpis` / `mockData.bars` con sus tipos y los recursos de la plantilla de Vite (`hero.png`, `react.svg`, `vite.svg`, `public/icons.svg`). Siguen en el historial de git.
+
+## Cambios por fase
+
+Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y qué cambió. Para corregir una fase, leer solo su línea y esos archivos.
+
+| Fase | Fecha | Archivos | Cambio |
+|---|---|---|---|
+| E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |

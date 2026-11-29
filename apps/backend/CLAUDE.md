@@ -1,0 +1,65 @@
+# VERTEX · Backend
+
+> Detalle técnico de esta carpeta, movido desde el `CLAUDE.md` raíz el 28/11/2026. Claude Code lo carga solo al trabajar aquí; lo general (reglas, fases, servidor) está en el `CLAUDE.md` raíz.
+
+## Backend (`apps/backend`) — Express 5 + TypeScript, `mssql`, `bcrypt`, `jsonwebtoken`
+- `src/main.ts`: abre el puerto **3000** enseguida y conecta el pool global de `mssql` con `conectarConReintentos` (`src/shared/db.ts`): nunca se rinde, espera 2, 4, 8, 16, 32 s y luego 60 s entre intentos, y muestra cada intento en su ventana. Mientras no conecta, las rutas de datos responden 503.
+- `src/app.ts`: JSON, CORS (`CORS_ORIGIN`) y `GET /health` → `{ status: "ok", db: "conectada" | "sin conexión" }` (`estadoBase()`: `SELECT 1` real con límite de 3 s).
+- **`POST /api/identity/login`**
+  - Body: `{ credential, password }`, donde `credential` es el email **o** el `username`.
+  - Busca un usuario activo en `dbo.Usuarios` y sus roles en `dbo.UsuarioRoles` / `dbo.Roles`, y compara con bcrypt.
+  - Respuestas: 200 `{ token }`, 400 si faltan datos, 401 `{ error: "Credenciales inválidas" }`.
+  - JWT: `{ userId, email, username, rol: string[] }`, vence en `JWT_EXPIRES_IN` (8h).
+  - Si el usuario no existe también ejecuta bcrypt, para que el tiempo de respuesta no delate qué usuarios existen.
+- **`GET /api/equipos/:codigo`** (`src/domains/equipos/`): busca un equipo activo en `dbo.EquiposCero` junto con su área.
+  - 200 `{ encontrado: true, codigo, nombre, area }`.
+  - 404 `{ encontrado: false, mensaje: "Equipo no encontrado" }`.
+  - 503 `{ encontrado: false, mensaje: "Sin conexión a la base de datos" }` si SQL Server no responde.
+  - Sin autenticación por ahora; es una prueba de conexión dashboard → backend → base de datos.
+- **El cálculo de estados vive en `dbo.sp_vx_resumen_estados`** (ver Base de datos); Node solo lo ejecuta (`ejecutarResumenEstados` en `equipos.service.ts`). No hay lógica de estados en Node ni en el frontend.
+- **Período** (`leerPeriodo` en el controller, tipo `Periodo` en el service) en `/resumen`, `/bloques` y `/mediciones`:
+  - `?dias=N` (1 a 3650): de `MAX(event_time) - N días` al último registro;
+  - `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`: días UTC con los dos extremos incluidos (hasta las 24:00 de `hasta`), recortado al último registro;
+  - sin parámetros: toda la historia (`/resumen` exige uno de los dos).
+  - 400 si no son válidos; 404 / 503 / 500 con `{ mensaje }`. Nunca se usa el reloj del servidor.
+- **`GET /api/equipos/:codigo/bloques`**: lo usa el dashboard para la dona y la tabla (una sola ejecución del SP).
+  - 200 `{ fecha_referencia, desde, primer_registro, ultimo_registro, horas: { ENCENDIDO, APAGADO, EVENTO, MANTENIMIENTO }, estado_actual, bloques: [{ inicio, fin, duracion_min, segmento, regla, marcas }], ciclos: [{ inicio, fin, completo, horas, tramos: [{ inicio, fin, segmento, regla, marcas }] }] }`, bloques del más reciente al más antiguo.
+  - `ciclos`: los ciclos **completos** que toca el período (del fin del mantenimiento anterior al fin del que lo cierra, o al último registro si sigue en curso, `completo: false`), del más antiguo al más reciente, con sus horas y bloques sin recortar. El SP se ejecuta con `@ciclos = 1`.
+- **`GET /api/equipos/:codigo/resumen`**: horas por estado más el detalle de cálculo (el dashboard ya no lo usa).
+  - 200 `{ fecha_referencia, desde, primer_registro, ultimo_registro, horas, estado_actual, ciclos, mantenimientos }`.
+  - `ciclos`: `{ inicio, ultimo_registro, registros_encendido, registros_encendido_con_evento, porcentaje, estado_evento, estado_evento_desde, primera_marca }`; `mantenimientos`: `{ inicio, fin, duracion_min }`.
+  - Sin mediciones (CERO-011): `fecha_referencia: null`, horas en cero y listas vacías.
+- `GET /api/equipos/:codigo/intervalos` ya no existe (leía `IntervalosFuncionamiento`).
+- **`GET /api/equipos/:codigo/bateria`**: `{ nivel, event_time, aviso_pct }`, la última lectura de `NIVEL_BATERIA` del CERO (`equipo_id` del CERO, no del motor) y `ConfiguracionSistema.BATERIA_AVISO_PCT`; `nivel: null` sin lecturas o sin V009; 404 si el equipo no existe.
+- **`GET /api/equipos/:codigo/mediciones?variable=CODIGO`** + período: estadísticas por intervalo de una variable, solo con el motor encendido. Solo ejecuta `dbo.sp_vx_tendencia_variable`.
+  - Equipos de prueba (`PRUEBA-CERO011`): tras el SP, `conLecturasPrueba` sustituye `puntos` por una consulta directa a `Mediciones` sin filtro de encendido (mismo intervalo y umbral) y añade `dispositivo: { codigo, ultimo_contacto }` (`Dispositivos`).
+  - `variable`: CORRIENTE_MOTOR, TEMPERATURA_MOT, VIBRACION_MOT, VOLTAJE_MOTOR, FRECUENCIA_RED, POTENCIA_MOT o RPM_MOTOR; si no, 400.
+  - 200 `{ variable, unidad, fecha_referencia, desde, minutos_punto, umbral: { min, max, habilitado } | null, puntos: [{ inicio, dia, promedio, minimo, maximo, lecturas, marcas }] }`.
+- `requestTimeout` de `mssql`: 30 s (`main.ts`); "Todo" puede tardar varios segundos.
+- Errores de base (`errorDeBase` en `equipos.service.ts`), ambos 503: sin conexión → "Sin conexión a la base de datos"; consulta que agota el `requestTimeout` (`RequestError` con `ETIMEOUT`) → "La base de datos tardó demasiado en responder".
+- **Identidad (Fase B, ADR 0007, commits `9a475da` y `6ddee65`):**
+  - middlewares `authenticate`, `authorize` y `reauthenticate` (`src/shared/middleware/`), usados en las rutas de identidad;
+  - el login devuelve `{ token, debe_cambiar }`; con contraseña temporal el token solo sirve para `POST /api/identity/password/cambiar`;
+  - bloqueo de 15 minutos tras 5 fallos, por usuario y por IP (contados en `Auditoria.ip_origen`); 429 solo por IP, 401 genérico en los demás casos;
+  - `GET /usuarios` y `/roles`, `POST /usuarios` y `POST /usuarios/:id/restablecer` solo para ADMINISTRADOR e ING_MANTENIMIENTO, con reautenticación; contraseña temporal generada por el servidor y mostrada una sola vez;
+  - reglas en los procedimientos de V007 (`sp_vx_login_*`, `sp_vx_password_*`, `sp_vx_usuario_crear`); bcrypt de 12 rondas en Node, también en el `DUMMY_HASH`;
+  - pruebas: `npm test` (Vitest + Supertest, repositorio en memoria en `identity/tests/fakeRepositorio.ts`).
+- **`POST /api/captura/lotes`** (`src/domains/captura/`, 24/11/2026): recibe los lotes del dispositivo de captura (ESP32).
+  - Autenticación del dispositivo, no de usuario: `X-Dispositivo: <codigo>` y `Authorization: Bearer <clave>`; Node compara el SHA-256 de la clave con `Dispositivos.clave_hash` (`sp_vx_dispositivo_credencial`, `timingSafeEqual`). Dispositivo inexistente o clave errónea: el mismo 401.
+  - Body: lista de 1 a 120 lecturas `{ equipo, seq, event_time: "…Z", lecturas: { CODIGO: número | null } }`, todas del CERO del dispositivo (si no, 400).
+  - Lecturas imposibles de guardar (hora < 2026, > 10 min en el futuro o inválida, variable fuera del catálogo, valor no numérico) cuentan como `rechazadas` pero se responde 200: el dispositivo solo borra su memoria con un 2xx y, si no, reenviaría para siempre.
+  - 200 `{ recibidas, nuevas, duplicadas, rechazadas, mediciones }`; 503 sin base (el dispositivo reintenta).
+  - Guarda con `sp_vx_captura_lote_recibir`; Node no tiene lógica de duplicados. Pruebas en `captura/tests/captura.spec.ts`.
+- Pendiente:
+  - las rutas de datos (`/api/equipos/...`) todavía no exigen el token (habría que enviarlo desde el frontend y desde `start-vertex.ps1`);
+  - V007 y sus cinco procedimientos están aplicados en `VERTEX_DEMO`, no en `VERTEX_REAL`;
+  - el resto de dominios (mantenimiento, auditoría): sus archivos vacíos se borraron el 18/11/2026 (también los 6 `*.spec.ts` vacíos, `packages/shared` y `docker-compose.yml`, vacíos); se crearán al implementarlos.
+- La autenticación final será contra el Directorio Activo corporativo; la tabla de usuarios es para la demo.
+
+## Cambios por fase
+
+Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y qué cambió. Para corregir una fase, leer solo su línea y esos archivos.
+
+| Fase | Fecha | Archivos | Cambio |
+|---|---|---|---|
+| E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
