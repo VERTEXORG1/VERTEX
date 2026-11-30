@@ -4,7 +4,7 @@
 
 ## Servidor de producción (Hetzner, desde el 12/11/2026)
 - **`https://vertex.sinerbyte.com` es VERTEX completo** (login real, backend y SQL Server con `VERTEX_DEMO`), en el servidor Hetzner `servidor-sinerbyte` (CX23: 2 núcleos x86, 4 GB + 2 GB de swap, Helsinki, Ubuntu 24.04), compartido con Synerbot. La IP y el acceso SSH están en la memoria local de Claude (`servidor-hetzner-acceso`), no en el repositorio. Instalado en la conv. 42 del proyecto Synerbot.
-- **SQL Server 2025 Express** (17.0, gratis: 10 GB por base, ~1,4 GB de buffer): `memory.memorylimitmb` = 1800, solo escucha en `127.0.0.1:1433`. Contraseña de `sa` en `/root/.vertex-sql-sa` (solo root; no mostrarla). Herramientas en `/opt/mssql-tools18/bin/sqlcmd` (usar `-C`).
+- **SQL Server 2025 Express** (17.0, gratis: **50 GB por base** (Microsoft, 2025), ~1,4 GB de buffer): `memory.memorylimitmb` = 1800, solo escucha en `127.0.0.1:1433`. Contraseña de `sa` en `/root/.vertex-sql-sa` (solo root; no mostrarla). Herramientas en `/opt/mssql-tools18/bin/sqlcmd` (usar `-C`).
 - Bases restauradas desde copias del PC (12/11/2026): `VERTEX_DEMO` (654.470 mediciones, 13/07–14/10/2026) y `VERTEX_REAL` (vacía), nivel de compatibilidad 160, dueño `sa`. Logins `app_demo_user`, `app_real_user` y `vertex_seed_user` con el mismo SID y contraseña que en el PC.
 - Código en `/opt/vertex/apps/{backend,frontend}` (usuario de sistema `vertex`):
   - Servicio `vertex` (systemd): `node --env-file=.env dist/main.js`, puerto **3010** (`PORT` en `.env`; el 3000 es de Synerbot), `MemoryMax=400M`.
@@ -94,3 +94,7 @@ npm run dev          # Vite, http://localhost:5173
 npm run build        # tsc -b && vite build → dist/
 npm run lint         # oxlint
 ```
+
+## Referencias
+
+Microsoft. (2025). *Editions and supported features of SQL Server 2025*. Microsoft Learn. https://learn.microsoft.com/en-us/sql/sql-server/editions-and-components-of-sql-server-2025

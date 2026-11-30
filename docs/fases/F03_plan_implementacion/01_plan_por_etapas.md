@@ -33,11 +33,11 @@ Lo que tomaron de internet va en **negrilla**; las referencias están al final.
 | Git | Copia fija de la Opción A: la marca `opcion-A` sobre el commit actual (pendiente del 29/11). |
 | Base | Restaurar `VERTEX_ENSAYO` desde un `.bak`. Confirmar en el servidor qué migraciones están aplicadas (V008, V009, V010). Aplicar V010 en `VERTEX_REAL` si falta. |
 | Backend | Exigir token en `/api/equipos/*`, que hoy no lo pide. Esto incluye ajustar el frontend y `start-vertex.ps1`. |
-| Frontend | Añadir un enrutado para que la consola tenga dirección propia (ver decisión D2). Guardar `.claude/launch.json` en git. |
+| Frontend | Sin dirección propia (D2): la consola se abre dentro de VERTEX, desde el menú, con el selector Opción A / Opción B (se construye en la Etapa 1). Guardar `.claude/launch.json` en git. |
 | Docs | Corregir `docs/OPERACION.md`: Express 2025 admite 50 GB por base, no 10. |
 | Respaldo | Revisado el 29/11/2026: GitHub guarda solo el código, no la base. En el servidor hay un único `.bak`, hecho a mano el 24/11 (414 MB), y ningún respaldo automático de la base. El respaldo diario de Hetzner, si está contratado, es una foto del disco entera y solo se ve en el panel de Hetzner. **Plan:** 1) el usuario confirma en el panel de Hetzner que los respaldos están activos; 2) un `.bak` automático cada noche en el servidor, guardando los últimos 7; 3) una copia semanal al Google Drive del correo de respaldo del usuario (el correo no se escribe en el repositorio; la autorización la da el usuario); 4) una copia a USB, que hace el usuario; 5) ubicar el `.bak` del 12/11 que quedó en otro correo, posiblemente el de la universidad. |
 | Pruebas | `npm test`, `typecheck`, `lint` y `build` en verde. El dashboard sigue igual con token. |
-| Cloudflare | Sí lo afecta (el enrutado). Revisar en local con `VITE_DEMO_MODE=true`. |
+| Cloudflare | Sí lo afecta (el token en las llamadas a `/api/equipos`). Revisar en local con `VITE_DEMO_MODE=true`. |
 
 ## Etapa 1 · Sondas (V011) y esqueleto de la consola
 

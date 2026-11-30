@@ -1,7 +1,12 @@
 import { Router } from 'express';
+import { authenticate } from '../../shared/middleware/authenticate';
 import { getBateria, getBloques, getEquipo, getMediciones, getResumen } from './equipos.controller';
 
 export const equiposRouter = Router();
+
+// Every data route needs a signed-in user. The ESP32 does not use this router:
+// it sends its data to /api/captura/lotes with its own device key.
+equiposRouter.use(authenticate);
 
 equiposRouter.get('/:codigo', getEquipo);
 equiposRouter.get('/:codigo/bateria', getBateria);

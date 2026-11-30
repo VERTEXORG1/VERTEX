@@ -1,3 +1,4 @@
+import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
 
 /** GET /api/equipos/:codigo/bateria: battery of the CERO's capture prototype */
@@ -22,14 +23,14 @@ const GENERIC_ERROR = 'No se pudo consultar la batería';
 export async function fetchBateria(codigo: string, signal?: AbortSignal): Promise<BateriaData> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}/bateria`, { signal });
+    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}/bateria`, { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);
   }
 
-  const body = (await res.json().catch(() => null)) as (Partial<BateriaData> & { mensaje?: string }) | null;
-  if (!res.ok || !body) throw errorDeRespuesta(res.status, body?.mensaje || GENERIC_ERROR);
+  const body = (await res.json().catch(() => null)) as (Partial<BateriaData> & { mensaje?: string; error?: string }) | null;
+  if (!res.ok || !body) throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   return {
     nivel: num(body.nivel),

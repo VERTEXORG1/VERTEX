@@ -1,6 +1,6 @@
 # F04 · Implementación de P6 por etapas
 
-**Estado:** por hacer. Se abrió el 29/11/2026.
+**Estado:** en curso. Se abrió el 29/11/2026. Etapa 0 hecha.
 
 ## Para empezar
 - Leer solo este archivo y luego:
@@ -16,13 +16,26 @@
 
   Después, esperar la aprobación del usuario.
 
-## Por dónde empezar: Etapa 0 (preparación)
-- Copia fija de la Opción A con una marca de git (por ejemplo, `opcion-A`).
-- Base de ensayo `VERTEX_ENSAYO`, restaurada de un `.bak` del servidor. Confirmar en el servidor qué migraciones están aplicadas (V008, V009, V010).
-- Token obligatorio en `/api/equipos/*`, con el ajuste correspondiente en el frontend y en `start-vertex.ps1`.
-- Respaldo nocturno de la base en el servidor, guardando los últimos 7, y copia semanal al Google Drive del usuario. **Requiere el visto bueno del usuario.**
-- Corregir `docs/OPERACION.md`: 50 GB por base, no 10.
-- Guardar `.claude/launch.json` en git cuando se toque el frontend.
+## Etapa 0 (preparación): hecha y aprobada el 29/11/2026
+Agentes (Sonnet 5.5; coordinador Opus 5.5): base de datos, backend, frontend (detenido), pruebas, servidor.
+- **Opción A:** marca de git `opcion-A` sobre d0ba46a.
+- **`VERTEX_ENSAYO`:** creada en el servidor desde `VERTEX_DEMO-antes-V010-20261124-0957.bak` (654 470 mediciones). Migraciones por objetos (la tabla `schema_migrations` está vacía en las tres bases):
+
+  | Base | V008 | V009 | V010 |
+  |---|---|---|---|
+  | VERTEX_DEMO | falta | falta | aplicada |
+  | VERTEX_REAL (vacía) | falta | falta | falta |
+  | VERTEX_ENSAYO | falta | falta | falta |
+- **Token en `/api/equipos/*`:** `equipos.routes.ts` usa `authenticate`; pruebas en `domains/equipos/tests/`; el frontend envía `cabeceraAuth()` en `equipos`, `bateria`, `bloques` y `operacion.service.ts`. `start-vertex.ps1` ya no hace el calentamiento a `/api/equipos`. El ESP32 no se afecta (`/api/captura/lotes`, con su clave).
+- **Dirección propia de la consola:** descartada (D2). Corregida la fila de la Etapa 0 en `F03/01_plan_por_etapas.md`.
+- **Respaldo nocturno:** scripts `database/scripts/respaldo_nocturno.sh` y `copia_semanal_drive.sh`, y la guía `respaldo_nocturno.md`. **Sin activar, por decisión del usuario:** se activa cuando empiece la captura real de planta. Mientras tanto, `.bak` manual antes de cada migración.
+- **`docs/OPERACION.md`:** 50 GB por base, con su referencia.
+- **`.claude/launch.json`:** guardado en git.
+- **Pruebas:** 30 en el backend y 7 en el frontend; typecheck, lint y build sin errores. Modo demo sin errores a 1360 y 375 px. No se probó el modo normal con sesión iniciada: no hay credenciales de prueba ni base local.
+
+## Pendientes para la Etapa 1
+- Ensayar V008 y V009 en `VERTEX_ENSAYO` antes de V011 (requiere aprobación).
+- `apps/backend/CLAUDE.md` todavía dice que `/api/equipos` va sin autenticación (falta la aprobación para actualizar CLAUDE.md).
 
 ## Pendientes del usuario
 - Confirmar en el panel de Hetzner si el respaldo diario está activo. El 29/11 la consola no abría desde la red de su casa, aunque sí desde el servidor; se le sugirió probar con datos móviles.

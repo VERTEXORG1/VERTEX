@@ -151,6 +151,11 @@ export function leerSesion(): Sesion | null {
   }
 }
 
+/** Authorization header of the data requests (/api/equipos/*), with the token of this tab */
+export function cabeceraAuth(): { Authorization: string } {
+  return { Authorization: `Bearer ${getStoredToken() ?? ''}` };
+}
+
 /**
  * Authenticated JSON request to the backend (Authorization: Bearer). Rejects
  * with the server's message on 4xx and with a generic message otherwise.

@@ -24,11 +24,6 @@ $FrontendPort = 5173
 $FrontendUrl  = "http://localhost:$FrontendPort"
 $HealthUrl    = "http://localhost:$BackendPort/health"
 $EsperaMaxima = 90
-# Calentamiento: las mismas consultas que hace el dashboard al elegir CERO-010
-$Calentamiento = @(
-    "http://localhost:$BackendPort/api/equipos/CERO-010/bloques?dias=30",
-    "http://localhost:$BackendPort/api/equipos/CERO-010/mediciones?variable=CORRIENTE_MOTOR&dias=30"
-)
 
 $Host.UI.RawUI.WindowTitle = 'VERTEX - Inicio'
 
@@ -201,18 +196,8 @@ if (-not $viteOk) {
     Exit-WithError "Vite no respondio en el puerto $FrontendPort. Revisa la ventana 'VERTEX Frontend'."
 }
 
-# La primera consulta tras un rato sin uso es la mas lenta (SQL Server vuelve
-# a cargar los datos en memoria): que la pague el script y no el dashboard
-Write-Step 'Calentando las consultas del dashboard'
-foreach ($url in $Calentamiento) {
-    $t = [Diagnostics.Stopwatch]::StartNew()
-    try {
-        Invoke-RestMethod -Uri $url -TimeoutSec 60 | Out-Null
-        Write-Ok ("{0} ({1:N1} s)" -f ($url -replace '^.*/api/equipos/', ''), $t.Elapsed.TotalSeconds)
-    } catch {
-        Write-Warn ("{0} fallo ({1}); el dashboard lo reintentara." -f ($url -replace '^.*/api/equipos/', ''), $_.Exception.Message)
-    }
-}
+# Las rutas /api/equipos/* piden sesion: el script no la tiene (ni guarda claves),
+# asi que ya no calienta esas consultas; la primera del dashboard puede tardar mas.
 
 Start-Process $FrontendUrl
 Write-Ok 'Navegador abierto'

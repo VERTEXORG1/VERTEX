@@ -1,3 +1,4 @@
+import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
 import type { TrendVariable } from '../../contracts/dashboard';
 import { demoMarca } from './bloques.service';
@@ -52,14 +53,14 @@ const NETWORK_ERROR = 'Sin conexión con el servidor';
 async function getJson<T>(codigo: string, ruta: string, genericError: string, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}/${ruta}`, { signal });
+    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}/${ruta}`, { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);
   }
-  const body = (await res.json().catch(() => null)) as (T & { mensaje?: string }) | null;
+  const body = (await res.json().catch(() => null)) as (T & { mensaje?: string; error?: string }) | null;
   if (res.ok && body) return body;
-  throw errorDeRespuesta(res.status, body?.mensaje || genericError);
+  throw errorDeRespuesta(res.status, body?.mensaje || body?.error || genericError);
 }
 
 /** GET /api/equipos/:codigo/mediciones for the shared period */

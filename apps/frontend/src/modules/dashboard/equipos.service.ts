@@ -1,3 +1,4 @@
+import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
 
 export interface EquipoInfo {
@@ -17,18 +18,18 @@ const GENERIC_ERROR = 'No se pudo consultar el equipo';
 export async function fetchEquipo(codigo: string, signal?: AbortSignal): Promise<EquipoInfo> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}`, { signal });
+    res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}`, { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);
   }
 
   const body = (await res.json().catch(() => null)) as
-    | ({ encontrado?: boolean; mensaje?: string } & Partial<EquipoInfo>)
+    | ({ encontrado?: boolean; mensaje?: string; error?: string } & Partial<EquipoInfo>)
     | null;
 
   if (res.ok && body?.encontrado && body.codigo && body.nombre) {
     return { codigo: body.codigo, nombre: body.nombre, area: body.area ?? '' };
   }
-  throw errorDeRespuesta(res.status, body?.mensaje || GENERIC_ERROR);
+  throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
 }

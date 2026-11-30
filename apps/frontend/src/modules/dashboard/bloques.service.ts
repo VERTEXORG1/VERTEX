@@ -1,3 +1,4 @@
+import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
 import type { ValidationStatus } from '../../contracts/dashboard';
 import { esRango, periodoQuery } from './periodo';
@@ -76,16 +77,17 @@ export async function fetchBloques(codigo: string, periodo: Periodo, signal?: Ab
   try {
     res = await fetch(`${API_URL}/api/equipos/${encodeURIComponent(codigo)}/bloques${query ? `?${query}` : ''}`, {
       signal,
+      headers: cabeceraAuth(),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);
   }
 
-  const body = (await res.json().catch(() => null)) as (BloquesData & { mensaje?: string }) | null;
+  const body = (await res.json().catch(() => null)) as (BloquesData & { mensaje?: string; error?: string }) | null;
 
   if (res.ok && body && Array.isArray(body.bloques) && Array.isArray(body.ciclos)) return body;
-  throw errorDeRespuesta(res.status, body?.mensaje || GENERIC_ERROR);
+  throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
 }
 
 // ── Demo mode (Netlify, no backend) ─────────────────────────
