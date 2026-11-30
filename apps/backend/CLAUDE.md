@@ -63,3 +63,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
 | F04 | 29/11/2026 | `src/domains/equipos/equipos.routes.ts`, `src/domains/equipos/tests/equipos.spec.ts`, `vitest.config.mts` | Etapa 0: token obligatorio en `/api/equipos/*`. |
+| F04 | 29/11/2026 | `src/domains/admin-sondas/` (routes, controller, service, tests), `src/app.ts`, `vitest.config.mts` | Etapa 1: rutas `/api/admin/*` (opción A/B y sondas), solo ADMINISTRADOR (D1); 409 si el traslado no se confirma. |

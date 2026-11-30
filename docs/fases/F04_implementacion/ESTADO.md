@@ -1,6 +1,6 @@
 # F04 · Implementación de P6 por etapas
 
-**Estado:** en curso. Se abrió el 29/11/2026. Etapa 0 hecha.
+**Estado:** en curso. Se abrió el 29/11/2026. Etapas 0 y 1 hechas; sigue la Etapa 2.
 
 ## Para empezar
 - Leer solo este archivo y luego:
@@ -33,8 +33,33 @@ Agentes (Sonnet 5.5; coordinador Opus 5.5): base de datos, backend, frontend (de
 - **`.claude/launch.json`:** guardado en git.
 - **Pruebas:** 30 en el backend y 7 en el frontend; typecheck, lint y build sin errores. Modo demo sin errores a 1360 y 375 px. No se probó el modo normal con sesión iniciada: no hay credenciales de prueba ni base local.
 
-## Pendientes para la Etapa 1
-- Ensayar V008 y V009 en `VERTEX_ENSAYO` antes de V011 (requiere aprobación).
+## Etapa 1 (sondas V011 y esqueleto de la consola): hecha y aprobada el 29/11/2026 (commit 1469117)
+- **Base:**
+  - V008, V009 y V010 aplicadas en `VERTEX_ENSAYO` sin errores; las cifras de septiembre de CERO-010 coinciden con las de hoy.
+  - `database/migrations/V011__sondas.sql`: tablas `Sondas` y `AsignacionSondaCero`, y la clave `OPCION_CAPTURA` = 'A'.
+  - Procedimientos `R__sp_vx_sonda_*`, `R__sp_vx_sondas_listar`, `R__sp_vx_opcion_captura_*` y `R__sp_vx_actor_admin_verificar`.
+  - `scripts/08_revertir_V011.sql` y `tests/V011_sondas_pruebas.sql` (51 pruebas en verde; se probó revertir y volver a aplicar).
+  - Aplicado solo en `VERTEX_ENSAYO`; `VERTEX_DEMO` y `VERTEX_REAL` siguen sin V008, V009 ni V011 (se suben en la Etapa 6).
+- **Backend:** dominio `src/domains/admin-sondas/`, montado en `app.ts`, con las 8 rutas `/api/admin/*`. Leer y escribir: **solo ADMINISTRADOR** (D1). 39 pruebas en verde.
+- **Frontend:**
+  - `src/modules/consola/`: `ConsolaPage`, `SelectorOpcion` (pide un motivo), `RequiereAdmin`, `puedeVerConsola`, `consola.service.ts` y sus pruebas.
+  - La entrada "Consola" va en `Sidebar.tsx`, en la cabecera móvil de `DashboardPage.tsx` y en `App.tsx`.
+  - **En demo la consola no se ve** (pedido del usuario: el usuario de la demo solo mira).
+  - 11 pruebas en verde.
+- **Plan de F03:** la regla de roles (línea 23) ahora dice lo mismo que D1, y la fila de la dirección propia sigue lo que decidió D2.
+- **Usuarios de prueba (solo en `VERTEX_ENSAYO`):** `admin.vertex` (ADMINISTRADOR) y `consulta.vertex` (CONSULTA), con contraseña temporal que se cambia en el primer ingreso. Las contraseñas no están en el repositorio: el usuario las tiene en un archivo local.
+- **Prueba en local contra `VERTEX_ENSAYO`:**
+  - Conexión por túnel SSH al 1433; las variables van en un archivo temporal, nunca en el `.env` del repositorio.
+  - `consulta.vertex` ve solo el dashboard y recibe 403 en `/api/admin/*`.
+  - `admin.vertex` pasa primero por el cambio obligatorio de contraseña y luego ve Consola y Usuarios.
+  - Las 8 rutas funcionaron contra los procedimientos reales: el 409 del traslado sin confirmar, el 400 sin motivo y el 404 de una sonda inexistente.
+  - Revisado a 1360 y 375 px. En demo no aparece la consola.
+  - Se borró la sonda de prueba.
+
+## Pendientes para la Etapa 2 (cajas, nodos y tomas, V012)
+- Reautenticación al trasladar una sonda: el middleware `reauthenticate` existe, pero la consola todavía no envía `password_actual`.
+- La fecha "desde" de la consola sale en UTC; está pendiente mostrarla en hora de Colombia.
+- Para probar en local contra `VERTEX_ENSAYO`, repetir lo de la Etapa 1: túnel SSH y backend en el puerto 3100 con un archivo `.env` temporal fuera del repositorio. Se piden `DB_USER` y `DB_PASSWORD` al `.env` del servidor sin mostrarlos.
 
 ## Pendientes del usuario
 - Confirmar en el panel de Hetzner si el respaldo diario está activo. El 29/11 la consola no abría desde la red de su casa, aunque sí desde el servidor; se le sugirió probar con datos móviles.
