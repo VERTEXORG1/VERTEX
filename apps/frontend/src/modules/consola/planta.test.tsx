@@ -1,0 +1,439 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* Consola copia del boceto D4: Distribución, vista de una caja y diálogos. Cada prueba importa los módulos de nuevo para poder cambiar el modo demo. */
+
+const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+const exp = () => Math.floor(Date.now() / 1000) + 3600;
+const tokenAdmin = () => `${b64({ alg: 'none' })}.${b64({ userId: '1', username: 'u', rol: ['ADMINISTRADOR'], exp: exp() })}.x`;
+const tokenDemo = () => `${b64({ alg: 'none' })}.${b64({ demo: true, exp: exp() })}.demo`;
+
+function modoDemo() {
+  vi.stubEnv('VITE_DEMO_MODE', 'true');
+  sessionStorage.setItem('vx_token', tokenDemo());
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.resetModules();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+async function datos() {
+  const demo = await import('./plantaDemo');
+  const sondas = new Map(demo.sondasDemo().map((s) => [s.rom, s]));
+  return { lineas: demo.plantaDemo(), sondas, demo };
+}
+
+const respuesta = (cuerpo: unknown, status = 200) => ({ ok: status < 400, status, json: async () => cuerpo });
+
+/** Responde a /api/admin/* con los datos de ejemplo; las escrituras devuelven `escritura` */
+async function simularApi(...escrituras: ReturnType<typeof respuesta>[]) {
+  const { demo } = await datos();
+  const salidas = escrituras.length ? escrituras : [respuesta({ ok: true })];
+  let escritas = 0;
+  const fetchMock = vi.fn(async (entrada: string, init?: { method?: string }) => {
+    const ruta = new URL(entrada).pathname.replace('/api/admin/', '');
+    if ((init?.method ?? 'GET') !== 'GET') return salidas[Math.min(escritas++, salidas.length - 1)];
+    if (ruta === 'distribucion') return respuesta({ lineas: demo.plantaDemo() });
+    if (ruta === 'sondas') return respuesta({ sondas: demo.sondasDemo() });
+    const hist = /^sondas\/([^/]+)\/historial$/.exec(ruta);
+    if (hist) return respuesta({ historial: demo.historialSondaDemo(hist[1]) });
+    const caja = /^cajas\/([^/]+)$/.exec(ruta);
+    if (caja) {
+      const d = demo.detalleDemo(caja[1]);
+      return d ? respuesta(d) : respuesta({ error: 'Caja no encontrada' }, 404);
+    }
+    return respuesta({ error: 'Sin datos' }, 404);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  sessionStorage.setItem('vx_token', tokenAdmin());
+  return fetchMock;
+}
+
+async function pintarConsola() {
+  const { ConsolaPage } = await import('./ConsolaPage');
+  const onVolver = vi.fn();
+  render(<ConsolaPage onVolver={onVolver} onLogout={vi.fn()} />);
+  await screen.findByRole('img', { name: /Línea L1: 5 cajas/ });
+  return { onVolver };
+}
+
+describe('hora de Colombia', () => {
+  it('muestra las fechas en UTC-5', async () => {
+    const { fechaHoraColombia, fechaColombia } = await import('./fechaColombia');
+    expect(fechaHoraColombia('2026-11-29T03:30:00Z')).toBe('28/11/2026 22:30');
+    expect(fechaHoraColombia('2026-11-29T15:05:00Z')).toBe('29/11/2026 10:05');
+    expect(fechaColombia('2026-11-01T00:00:00Z')).toBe('31/10/2026');
+    expect(fechaColombia('2026-10-05')).toBe('05/10/2026');
+    expect(fechaHoraColombia(null)).toBe('—');
+  });
+});
+
+describe('modo demo', () => {
+  it('la consola no se ve nunca en la demo', async () => {
+    modoDemo();
+    const { puedeVerConsola } = await import('./puedeVerConsola');
+    expect(puedeVerConsola()).toBe(false);
+    sessionStorage.setItem('vx_token', tokenAdmin());
+    expect(puedeVerConsola()).toBe(false);
+  });
+
+  it('los botones de escritura de la caja están deshabilitados con su título', async () => {
+    modoDemo();
+    const planta = await datos();
+    const { CajaPage } = await import('./caja/CajaPage');
+    const caja = planta.lineas[0].cajas[0];
+    render(<CajaPage caja={caja} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
+    for (const nombre of ['Cambiar nodo', 'Editar', '+ Toma', '− Toma', 'Apagar caja']) {
+      const b = screen.getByRole('button', { name: nombre }) as HTMLButtonElement;
+      expect(b.disabled).toBe(true);
+      expect(b.getAttribute('title')).toBe('Solo lectura en la demo');
+    }
+  });
+});
+
+describe('Distribución', () => {
+  it('dibuja las 10 posiciones de cada línea: las activas como caja y las apagadas como fantasma con "Activar"', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const onAbrir = vi.fn();
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={onAbrir} />);
+    expect(screen.getByRole('img', { name: 'Línea L1: 5 cajas' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Línea L3: 3 cajas' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Abrir caja L1-C05' })).toBeTruthy();
+    // 33 cajas activas (5+7+3+6+8+4) y 27 deshabilitadas: 60 posiciones, ninguna "LIBRE"
+    expect(screen.getAllByRole('link', { name: /^Abrir caja/ })).toHaveLength(33);
+    expect(screen.getAllByRole('button', { name: /^Activar caja/ })).toHaveLength(27);
+    expect(screen.getAllByRole('group', { name: /deshabilitada$/ })).toHaveLength(27);
+    expect(screen.queryByText(/LIBRE/)).toBeNull();
+    for (let p = 1; p <= 10; p++) {
+      const c = `L3-C${String(p).padStart(2, '0')}`;
+      expect(screen.getByLabelText(new RegExp(`^(Abrir caja ${c}|Caja ${c} deshabilitada)$`))).toBeTruthy();
+    }
+    // El cajetín de la línea
+    expect(screen.getAllByText('CAJAS ACTIVAS')).toHaveLength(6);
+    expect(screen.getAllByText('3 / 10').length).toBeGreaterThan(0);
+    // "Activar" pide abrir la caja con el formulario de activación
+    fireEvent.click(screen.getByRole('button', { name: 'Activar caja L1-C06' }));
+    expect(onAbrir).toHaveBeenLastCalledWith(expect.objectContaining({ caja: 'L1-C06' }), true);
+  });
+
+  it('una caja deshabilitada no tiene cables ni conectores hacia la cinta', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const { container } = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    // L3: 3 cajas activas con 3 cables cada una (ESP32, T1, T2) = 9 conectores; las 7 apagadas, ninguno
+    expect(container.querySelectorAll('#vx-linea-3 circle[cy="228"]')).toHaveLength(9);
+  });
+
+  it('el nodo lleva el código de la caja y su punto es verde solo con nodo y algún CERO; la sonda, verde o roja', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    expect(screen.getByText('Nodo L1-C01')).toBeTruthy();
+    expect(screen.queryByText(/ESP32-L1-C01/)).toBeNull();
+    const punto = (codigo: string) => screen.getByLabelText(`Abrir caja ${codigo}`).querySelector('circle')!.getAttribute('fill');
+    expect(punto('L1-C01')).toBe('#2FBF6B');
+    expect(punto('L3-C03')).toBe('#9AA9B3'); // con nodo pero sin ningún CERO
+    expect(punto('L2-C07')).toBe('#9AA9B3'); // sin nodo
+    const c1 = screen.getByLabelText('Abrir caja L1-C01');
+    expect(c1.textContent).toContain('sonda');
+    expect(c1.textContent).not.toContain('sin sonda');
+    expect(c1.querySelectorAll('circle[fill="#2FBF6B"]')).toHaveLength(3); // nodo + 2 sondas
+    const c2 = screen.getByLabelText('Abrir caja L1-C02');
+    expect(c2.textContent).toContain('sin sonda');
+    expect(c2.querySelectorAll('circle[fill="#E5483D"]')).toHaveLength(1);
+  });
+
+  it('la marca de cada toma calcula sus pendientes y abre un globo que se cierra con X, clic fuera y Esc', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    // L1-C04 T2: sin CERO, sin sonda y sin inversor
+    fireEvent.click(screen.getByRole('button', { name: 'Pendientes de T2 en L1-C04: 3' }));
+    const globo = screen.getByRole('dialog', { name: 'Pendientes de la toma 2 de L1-C04' });
+    expect(within(globo).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['CERO desconectado', 'Sonda sin conectar', 'Inversor sin asignar']);
+    fireEvent.click(within(globo).getByRole('button', { name: 'Cerrar pendientes' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // solo la demo trae sondas irregulares
+    fireEvent.click(screen.getByRole('button', { name: 'Pendientes de T2 en L1-C03: 1' }));
+    expect(within(screen.getByRole('dialog')).getByText('La sonda envía datos de forma irregular')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pendientes de T2 en L1-C02: 1' }));
+    expect(within(screen.getByRole('dialog')).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Sonda sin conectar']);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // una toma completa no tiene pendientes: "Sin eventos" y no es un botón
+    expect(screen.queryByRole('button', { name: /Pendientes de T1 en L1-C01/ })).toBeNull();
+    expect(screen.getAllByText('Sin eventos').length).toBeGreaterThan(0);
+  });
+
+  it('pendientesToma solo devuelve lo calculable; lo irregular existe solo si la demo lo marca', async () => {
+    const { pendientesToma } = await import('./pendientes');
+    const completa = { toma: 1, conectada: true, inversor: { serie: 'S', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-001', sonda: { rom: 'R', alias: null } };
+    expect(pendientesToma(completa)).toEqual([]);
+    expect(pendientesToma({ ...completa, sonda: null })).toEqual(['Sonda sin conectar']);
+    expect(pendientesToma({ ...completa, cero: null, inversor: null })).toEqual(['CERO desconectado', 'Inversor sin asignar']);
+    expect(pendientesToma({ ...completa, sonda_irregular: true })).toEqual(['La sonda envía datos de forma irregular']);
+    const { CAJAS_DEMO } = await import('./plantaDemo');
+    const irregulares = CAJAS_DEMO.flatMap((c) => c.tomas).filter((t) => t.sonda_irregular);
+    expect(irregulares.length).toBeGreaterThanOrEqual(1);
+    expect(irregulares.length).toBeLessThanOrEqual(2);
+  });
+
+  it('la leyenda de las marcas va arriba del riel de avisos y de las líneas', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    const leyenda = screen.getByText(/CÓMO LEER/);
+    const riel = screen.getByText('Baliza encendida');
+    const linea = screen.getByRole('img', { name: 'Línea L1: 5 cajas' });
+    expect(leyenda.compareDocumentPosition(riel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(riel.compareDocumentPosition(linea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Exportar lista/ })).toBeTruthy();
+  });
+
+  it('el clic y la tecla Enter en una caja avisan cuál se abre', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const onAbrir = vi.fn();
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={onAbrir} />);
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C02' }));
+    expect(onAbrir).toHaveBeenLastCalledWith(expect.objectContaining({ caja: 'L1-C02' }));
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Abrir caja L1-C03' }), { key: 'Enter' });
+    expect(onAbrir).toHaveBeenLastCalledWith(expect.objectContaining({ caja: 'L1-C03' }));
+  });
+
+  it('los cables pulsan solo en las cajas con algún CERO y, por toma, solo si la toma tiene CERO', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const { container } = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    const pulsos = (n: number) => container.querySelectorAll(`#vx-linea-${n} path[class*="pulse"]`).length;
+    // L3: C01 y C02 completas (3 cables cada una) y C03 con nodo pero sin ningún CERO: ninguno
+    expect(pulsos(3)).toBe(6);
+    // L1: C01, C02, C03 y C05 con 3; C04 tiene un solo CERO: ESP32 y T1 = 2
+    expect(pulsos(1)).toBe(3 * 4 + 2);
+  });
+
+  it('una caja sin ningún CERO conectado no muestra pulso y sus cables quedan grises', async () => {
+    const planta = await datos();
+    planta.lineas[0].cajas[0].tomas.forEach((t) => (t.cero = null));
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const { container } = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    const linea = container.querySelector('#vx-linea-1')!;
+    // L1: C02, C03 y C05 con 3 pulsos y C04 con 2; la C01 ya no tiene ninguno
+    expect(linea.querySelectorAll('path[class*="pulse"]')).toHaveLength(11);
+    // conectores grises: los 3 de la C01 y el T2 de la C04
+    expect(linea.querySelectorAll('circle[cy="228"][fill="#E8EEF3"]')).toHaveLength(4);
+  });
+});
+
+describe('Navegación de la consola', () => {
+  it('la barra solo tiene Dashboard y Distribución en la Distribución', async () => {
+    await simularApi();
+    const { onVolver } = await pintarConsola();
+    const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución']);
+    expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Dashboard' }));
+    expect(onVolver).toHaveBeenCalled();
+  });
+
+  it('el clic en una caja muestra solo esa caja y las migas vuelven', async () => {
+    await simularApi();
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    const migas = await screen.findByRole('navigation', { name: 'Camino' });
+    expect(within(migas).getAllByRole('button').map((b) => b.textContent)).toEqual(['← Volver', 'Distribución', 'Línea L1']);
+    // La barra muestra Dashboard, Distribución y Detalle (la activa)
+    const barra = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle']);
+    expect(within(barra).getByRole('button', { name: 'Detalle' }).getAttribute('aria-current')).toBe('page');
+    expect(within(barra).getByRole('button', { name: 'Distribución' }).getAttribute('aria-current')).toBeNull();
+    expect(within(migas).getByText('L1-C01')).toBeTruthy();
+    // Solo esa caja: ya no se ven las otras
+    expect(screen.queryByRole('link', { name: /^Abrir caja/ })).toBeNull();
+    expect(screen.getByRole('img', { name: /Figura de la caja L1-C01/ })).toBeTruthy();
+    const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
+    expect(within(arbol).getByText('Nodo ESP32')).toBeTruthy();
+    expect(within(arbol).getByText('Toma 1')).toBeTruthy();
+    expect(within(arbol).getByText('Toma 2')).toBeTruthy();
+    expect(within(arbol).getAllByText('Inversor GA500')).toHaveLength(2);
+    expect(within(arbol).getByText('CERO-001 (motor)')).toBeTruthy();
+    expect(within(arbol).getAllByText('Sonda').length).toBeGreaterThan(0);
+    for (const nombre of ['Cambiar nodo', 'Editar', '+ Toma', 'Apagar caja']) expect(screen.getByRole('button', { name: nombre })).toBeTruthy();
+
+    fireEvent.click(within(migas).getByRole('button', { name: 'Línea L1' }));
+    expect(await screen.findByRole('img', { name: 'Línea L1: 5 cajas' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Camino' })).toBeNull();
+  });
+
+  it('la ficha cambia al elegir un punto de la figura o un nombre del árbol', async () => {
+    await simularApi();
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    const ficha = await screen.findByRole('complementary', { name: 'Ficha técnica' });
+    expect(within(ficha).getByText('FICHA TÉCNICA · MOTOR')).toBeTruthy();
+    expect(within(ficha).getByRole('heading', { name: 'CERO-001' })).toBeTruthy();
+    expect(within(ficha).getByText('Llega en la Etapa 4')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir motor CERO-002' }));
+    expect(within(ficha).getByRole('heading', { name: 'CERO-002' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir conexión de la sonda de la toma 1' }));
+    expect(within(ficha).getByText('FICHA TÉCNICA · SONDA')).toBeTruthy();
+    expect(await within(ficha).findByText('HISTORIAL DE LA SONDA')).toBeTruthy();
+    expect(within(ficha).getByRole('button', { name: 'Mover sonda' })).toBeTruthy();
+
+    const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
+    fireEvent.click(within(arbol).getByText('Nodo ESP32'));
+    expect(within(ficha).getByText('FICHA TÉCNICA · NODO ESP32')).toBeTruthy();
+  });
+
+  it('una toma sin inversor, CERO ni sonda se ve vacía con "—"', async () => {
+    const planta = await datos();
+    const caja = planta.lineas[0].cajas[0];
+    caja.tomas = [...caja.tomas, { toma: 3, conectada: true, inversor: null, cero: null, sonda: null }];
+    const { CajaPage } = await import('./caja/CajaPage');
+    render(<CajaPage caja={caja} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
+    const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
+    expect(within(arbol).getByText('Toma 3')).toBeTruthy();
+    expect(within(arbol).getByText('Sin inversor')).toBeTruthy();
+    expect(within(arbol).getByText('Sin CERO')).toBeTruthy();
+    expect(within(arbol).getByText('Sin sonda')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /3 tomas/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Elegir el motor de la toma 3 (sin CERO)' })).toBeTruthy();
+  });
+
+  it('"← Volver" regresa a la Distribución y "Detalle" desaparece de la barra', async () => {
+    await simularApi();
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    const migas = await screen.findByRole('navigation', { name: 'Camino' });
+    fireEvent.click(within(migas).getByRole('button', { name: '← Volver' }));
+    expect(await screen.findByRole('img', { name: 'Línea L1: 5 cajas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
+    // La pestaña "Distribución" de la barra también vuelve
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    await screen.findByRole('navigation', { name: 'Camino' });
+    const barra = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    fireEvent.click(within(barra).getByRole('button', { name: 'Distribución' }));
+    expect(await screen.findByRole('img', { name: 'Línea L1: 5 cajas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
+  });
+
+  it('en la vista de la caja las señales de la sonda solo salen si la toma tiene sonda', async () => {
+    await simularApi();
+    const { demo } = await datos();
+    const { CajaPage } = await import('./caja/CajaPage');
+    const planta = await datos();
+    const completa = demo.CAJAS_DEMO.find((c) => c.caja === 'L1-C01')!;
+    const r1 = render(<CajaPage caja={completa} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
+    // consulta (rombo ámbar) y respuesta (punto cian) de las dos tomas
+    expect(r1.container.querySelectorAll('svg[role="img"] animateMotion').length).toBeGreaterThanOrEqual(4);
+    r1.unmount();
+    const sinSonda = { ...completa, tomas: completa.tomas.map((t) => ({ ...t, sonda: null })) };
+    const r2 = render(<CajaPage caja={sinSonda} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
+    expect(r2.container.querySelectorAll('svg[role="img"] animateMotion')).toHaveLength(0);
+  });
+
+  it('"Activar" en una caja deshabilitada abre su vista ya con el formulario de activación', async () => {
+    await simularApi();
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('button', { name: 'Activar caja L1-C06' }));
+    expect(await screen.findByRole('dialog', { name: 'Activar L1-C06' })).toBeTruthy();
+    expect(await screen.findByText(/L1-C06 está apagada/)).toBeTruthy();
+  });
+});
+
+describe('Diálogos', () => {
+  async function abrirEditar() {
+    await simularApi();
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    return screen.getByRole('dialog', { name: 'Editar L1-C01' });
+  }
+
+  it('la X de arriba a la derecha cierra el diálogo', async () => {
+    const dialogo = await abrirEditar();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar (Esc)' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Esc cierra el diálogo', async () => {
+    await abrirEditar();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Esc cierra solo el diálogo de encima (la confirmación con contraseña)', async () => {
+    // La primera escritura (registrar el inversor) sale bien; la segunda pide confirmar con la contraseña
+    await simularApi(respuesta({ ok: true }), respuesta({ error: 'x', mensaje: 'La toma ya tiene otro inversor.', codigo: 'REEMPLAZO_REQUIERE_CONFIRMACION' }, 409));
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar motor' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Asignar inversor en L1-C01' });
+    fireEvent.change(within(dialogo).getByLabelText('Motivo (obligatorio)'), { target: { value: 'Cambio de motor' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Asignar inversor' }));
+    await screen.findByLabelText('Tu contraseña');
+    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.queryByLabelText('Tu contraseña')).toBeNull();
+  });
+
+  it('un 409 de caja con nodo se traduce en "Primero retira el nodo"', async () => {
+    await simularApi(respuesta({ error: 'x', mensaje: 'La caja tiene nodo.', codigo: 'CAJA_CON_NODO' }, 409));
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apagar caja' }));
+    const dialogo = within(screen.getByRole('dialog'));
+    fireEvent.change(dialogo.getByLabelText('Motivo'), { target: { value: 'Prueba' } });
+    fireEvent.click(dialogo.getByRole('button', { name: 'Apagar caja' }));
+    expect(await screen.findByText('Primero retira el nodo')).toBeTruthy();
+  });
+});
+
+describe('ConfirmarTraslado', () => {
+  it('reintenta con la contraseña y sin guardarla', async () => {
+    sessionStorage.setItem('vx_token', tokenAdmin());
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ error: 'La sonda está en CERO-010.', requiereConfirmacion: true, ceroActual: 'CERO-010' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ rom: 'X' }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const onHecho = vi.fn();
+    const { TrasladarSonda } = await import('./caja/TrasladarSonda');
+    render(<TrasladarSonda rom="28FF641E8C160471" ceroActual="CERO-010" ceros={['CERO-010', 'CERO-012']} onHecho={onHecho} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mover sonda' }));
+    fireEvent.change(screen.getByLabelText('Pasar la sonda a'), { target: { value: 'CERO-012' } });
+    fireEvent.change(screen.getByLabelText('Motivo (obligatorio)'), { target: { value: 'Cambio de motor' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Trasladar sonda' }));
+
+    const campo = await screen.findByLabelText('Tu contraseña');
+    expect(screen.getByText('La sonda está en CERO-010.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Confirmar cambio' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(campo, { target: { value: 'Clave-De-Prueba-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cambio' }));
+
+    await waitFor(() => expect(onHecho).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const primera = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(primera.confirmarTraslado).toBeUndefined();
+    expect(primera.password_actual).toBeUndefined();
+    const segunda = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(segunda).toMatchObject({ rom: '28FF641E8C160471', confirmarTraslado: true, password_actual: 'Clave-De-Prueba-1' });
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/admin/ceros/CERO-012/sonda');
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('Clave-De-Prueba-1');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Clave-De-Prueba-1');
+  });
+});

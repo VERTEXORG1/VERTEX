@@ -56,6 +56,57 @@ Agentes (Sonnet 5.5; coordinador Opus 5.5): base de datos, backend, frontend (de
   - Revisado a 1360 y 375 px. En demo no aparece la consola.
   - Se borró la sonda de prueba.
 
+## Etapa 2: decisiones del usuario (29/11/2026, aprobadas)
+- **Planta fija:** 6 líneas con 10 cajas cada una (60 cajas). La línea y la posición vienen fijas en cada caja; el código se genera solo (`L2-C04`).
+- **Encender o apagar:** el administrador enciende o apaga cada caja desde la consola, con un motivo que queda en Auditoria. Una caja sin nodo queda apagada. Para apagar una caja con nodo, primero se retira el nodo; el historial no se borra.
+- **Al activar una caja se registra:**
+  - de la caja: la ubicación en planta y las observaciones;
+  - del nodo (ESP32) que la gobierna: su huella única (MAC), el nombre, la fecha de instalación, el intervalo de envío (5 min por defecto) y la versión del programa (la informa el ESP32);
+  - de cada toma: el número, el inversor (modelo y serie), el CERO que mueve y la sonda (de la Etapa 1). Hay **2 tomas por caja por defecto, editables**.
+  - Las variables salen del modelo del inversor (perfil); son las de hoy. Las 14 nuevas del GA500 se dejan para la Etapa 7, y la red Wi-Fi y la clave también.
+- **Reglas:** un ESP32 gobierna una sola caja a la vez. Cambiarlo de caja pide confirmación y la contraseña, y queda en Auditoria. D3: el ESP32 pertenece a la caja.
+- **Datos de prueba (`VERTEX_ENSAYO` y demo de Cloudflare):** cajas activas por línea, con un nodo ficticio: L1 = 5, L2 = 7, L3 = 3, L4 = 6, L5 = 8, L6 = 4 (33 activas y 27 apagadas). `VERTEX_REAL` arranca con todas apagadas.
+- **Demo de Cloudflare:** la consola aparece con las cajas ficticias, solo para mirar, con los botones deshabilitados (esto cambia lo de la Etapa 1, en la que la consola se ocultaba en la demo).
+- **Agentes (Sonnet 5.5; coordinador Opus 5.5):** 1 base de datos, 2 backend, 3 frontend, 4 pruebas, uno después del otro.
+
+## Etapa 2: avance (29/11/2026, sin commit)
+- **Base (hecho):** `V012__cajas_nodos_tomas.sql`, 15 `R__sp_vx_*` (caja, nodo, toma, inversor, distribución, árbol, detalle, historial, auxiliar `planta_auditar`), `scripts/09_revertir_V012.sql`, `seeds/04_prueba_cajas_ensayo.sql` (solo ensayo) y `tests/V012_cajas_pruebas.sql`. En `VERTEX_ENSAYO`: `.bak` `VERTEX_ENSAYO-antes-V012-20261129.bak`, 68/68 pruebas, revertir y volver a aplicar sin errores, semilla 5/7/3/6/8/4 con CERO-010 y CERO-011 en tomas. Aplicado con `sa` (autorizado por el usuario solo para ensayo); las cuentas del `.env` no pueden crear tablas ni hacer BACKUP. Express no admite `BACKUP … WITH COMPRESSION`.
+- **Backend (hecho):** dominio `admin-planta` (rutas de distribución, árbol, cajas, nodos, tomas e inversores), `reautenticarSiConfirma` en `reauthenticate.ts` (traslado de nodo, inversor y sonda). 64 pruebas en verde. Se omitieron `/lineas/:linea/*` y `/ceros/:codigo/especificacion` (sin procedimiento que las respalde). Contrato de la API en la nota de la sesión (fuera del repo).
+- **Frontend (hecho, sin revisar en el navegador):** Distribución y Detalle en `consola/distribucion/` y `consola/detalle/`, `ConfirmarTraslado` con contraseña, `TrasladarSonda`, `fechaColombia.ts` (UTC−5), `plantaDemo.ts` y `dashboard/ArbolGenerico.tsx` (lo usa también `ArbolEquipos`). En demo la consola aparece en solo lectura. 22 pruebas, `tsc -b`, `oxlint` y build en verde.
+- **Falta:** prueba en local contra `VERTEX_ENSAYO` y en demo a 1360 y 375 px; mostrarla al usuario; actualizar los `CLAUDE.md` de carpeta con su aprobación; commit con "aprobado".
+
+## Etapa 2: correcciones pedidas por el usuario (29/11/2026, aprobadas) — HACER PRIMERO
+Revisó las capturas y rechazó el frontend. El error fue del coordinador: el brief no exigía copiar el boceto y no se comparó con él.
+1. **Se quita el selector A/B de la interfaz.** Decide el rol:
+   - Demo, consulta, ingenieros y operativos ven **solo el dashboard de VERTEX**, como hoy (= Opción A).
+   - El ADMINISTRADOR ve el dashboard **y además** la entrada "Consola" (= Opción B).
+   - La consola **no aparece en la demo** (el usuario demo no es administrador). Esto anula la línea "Demo de Cloudflare" de las decisiones de arriba y deja otra vez `puedeVerConsola` en `false` con `DEMO_MODE`.
+   - La copia exacta de la Opción A sigue en la marca de git `opcion-A`. La clave `OPCION_CAPTURA` de V011 se queda en la base sin uso en la interfaz; no se borra nada.
+2. **Rehacer Distribución y Detalle copiando fielmente el boceto aprobado** `docs/fases/F02b_propuestas_html/bocetos/P6_distribucion_detalle.html`: la misma imagen, distribución y formato. Solo se cambian sus datos fijos por los de la API. Antes de mostrarlo al usuario, comparar lado a lado con el boceto (capturas de los dos a 1360 y 375 px). El usuario eligió P6 por la estética del esquema de planta de P5.
+3. **Se mantienen sin cambios:** la base (V012, ya en ensayo) y el backend `admin-planta` (contrato de la API en `docs/fases/F04_implementacion/etapa2_contrato_api.md`). La reautenticación con contraseña en los traslados está bien (el usuario la aprueba).
+4. **Pendiente que pidió el usuario, después de las correcciones:** un **arrancador automático** (script `.ps1`) para que él pruebe en local su usuario `admin.vertex` contra `VERTEX_ENSAYO`: túnel SSH, backend en el puerto 3100 con un `.env` temporal fuera del repositorio, frontend y navegador. VERTEX le pedirá cambiar la contraseña temporal en el primer ingreso. El script no debe guardar ni mostrar contraseñas ni la IP en el repositorio.
+
+## Etapa 2: avance del 30/11/2026 (sin commit) — SIGUIENTE PASO
+- **Hecho:**
+  - Selector A/B quitado (`SelectorOpcion.tsx` borrado). `puedeVerConsola` devuelve `false` en demo; si no, solo ADMINISTRADOR.
+  - `start-ensayo.ps1` en la raíz: túnel SSH, backend 3100 con `.env` temporal en `%TEMP%`, Vite y navegador. El destino SSH va en `%USERPROFILE%\.vertex\ensayo.json`, fuera del repo. Hay entrada en `docs/OPERACION.md`. Se ejecuta con la ruta completa. Probado: `/health` conectado a `VERTEX_ENSAYO`.
+  - Consola rehecha como copia de P6 (`modules/consola/p6.module.css`, `distribucion/`, `detalle/`, `dialogos/`). La vista previa solo de desarrollo es `apps/frontend/preview-consola.html` + `src/preview/`; **se borra antes del commit**. 20 pruebas, tsc, lint y build en verde.
+- **El usuario revisó en local y pidió (aprobado):**
+  - **Diseño:** el boceto aprobado es `docs/fases/F04_implementacion/bocetos_etapa2/D4_combinado.html`. Toma la base D3 "Plano en relieve" (cuadrícula, cajas 2.5D, cintas que ganan intensidad hacia la derecha, pulso que baja por los cables de los nodos encendidos). La vista de la caja usa la figura de D2 en los tonos de D3, con estas señales animadas: motor→inversor, motor→sonda, inversor→ESP32 (cian), ESP32 consulta a la sonda (rombo ámbar) y la sonda responde (punto cian). D1, D2 y D3 quedan como referencia.
+  - **Navegación:** la barra solo tiene "Dashboard" (vuelve a VERTEX) y "Distribución". Se quita la pestaña "Detalle".
+  - **Clic en una caja:** se ve SOLO esa caja, con migas Distribución › Línea › Caja. A la izquierda va el árbol de la caja (Nodo ESP32; Toma n › Inversor, CERO (motor), Sonda). En el centro, la figura con puntos clicables y las acciones (Cambiar nodo, Editar, + Toma, Apagar caja). A la derecha, la ficha técnica del elemento elegido. Antes un clic abría toda la línea, y eso estaba mal.
+  - "Cómo leer las marcas" va ARRIBA.
+  - Todos los diálogos llevan una X para cerrar (y Esc).
+  - Dona, tendencia y datos en vivo: **Etapa 4**, no ahora.
+  - `admin.demo` es ADMINISTRADOR desde E0 y se queda así. Cuando el usuario lo pida, se fuerza el cambio de usuario y contraseña.
+- **Falta:**
+  - Implementar D4 y todo lo anterior en `modules/consola/`.
+  - Comparar las capturas lado a lado con D4 a 1280 y 375 px.
+  - Mostrarlo al usuario en local.
+  - Borrar la vista previa.
+  - Actualizar los `CLAUDE.md` con su aprobación.
+  - Commit `F04:` cuando diga "aprobado", sin push.
+
 ## Pendientes para la Etapa 2 (cajas, nodos y tomas, V012)
 - Reautenticación al trasladar una sonda: el middleware `reauthenticate` existe, pero la consola todavía no envía `password_actual`.
 - La fecha "desde" de la consola sale en UTC; está pendiente mostrarla en hora de Colombia.
@@ -73,3 +124,14 @@ Agentes (Sonnet 5.5; coordinador Opus 5.5): base de datos, backend, frontend (de
 - Sin contraseñas, IP ni valores de `.env`. El correo del usuario no se escribe en el repositorio.
 - Lo tomado de internet va en **negrilla**, con (Autor, año) y referencias APA 7 al final.
 - Primera persona y respuestas muy concisas; el usuario no es programador.
+
+## Etapa 2: datos de prueba para ver la consola (aprobado por el usuario el 30/11/2026, sin ejecutar)
+Motivo: en `VERTEX_ENSAYO` no hay sondas ni CEROS activos fuera del CERO-010, así que la consola no muestra señales ni marcas.
+- **Dónde:** primero en `VERTEX_ENSAYO` (servidor Hetzner, vía `start-ensayo.ps1`). Tras la aprobación del usuario se pasa a `VERTEX_DEMO` (respaldo antes) y luego se BORRA `VERTEX_ENSAYO` y lo hecho para el ensayo: queda solo `VERTEX_DEMO` con todo cargado.
+- **Esquema:** aplicar las migraciones de la Etapa 2 (V012 cajas/nodos/tomas y procedimientos `R__sp_vx_*`) si faltan.
+- **Planta:** al menos 2 cajas activas por línea (L1–L6) y al menos 3 CEROS activos por línea, con nodo, inversor y sonda; además variedad (cajas apagadas, tomas sin sonda, algún pendiente). CEROS y cajas los elige Claude.
+- **Minado:** periodo 20/09/2026 → 30/11/2026. El contador de mantenimiento arranca el 20/09; cada CERO tiene UN mantenimiento en fecha aleatoria dentro del periodo. Regla de eventos: solo la del 30 %.
+- **Método para ahorrar trabajo:** NO reminar desde cero. Copiar las lecturas existentes del CERO-010 a los demás CEROS, recortadas al periodo, con variaciones (desfase de tiempos, ruido, distintos periodos de eventos, alertas y fecha de mantenimiento) para que no queden iguales; luego recalcular estados y eventos con los procedimientos existentes.
+- **No tocar:** datos actuales del CERO-010 ni las lecturas reales del ESP32 en CERO-011.
+- **Agentes:** 2 en serie (Sonnet 5.5): 1) migraciones + cajas/nodos/tomas/inversores/sondas; 2) copia/variación de mediciones + recálculo. Claude (Opus 5.5) revisa.
+- **Pendiente aparte:** el usuario aún no aprueba los 9 ajustes de la consola (vista previa `preview-consola.html` y `src/preview/` siguen sin borrar; sin commit).

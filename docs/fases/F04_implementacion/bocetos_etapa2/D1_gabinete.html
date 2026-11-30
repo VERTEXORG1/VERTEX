@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D1 · Gabinete de planta · boceto Etapa 2</title><style>
+:root{--p9:#061A26;--p8:#082535;--p7:#0E3A50;--p6:#14506B;--cy:#19D3E6;--cy2:#7BEBF6;--ink:#14232B;--ink2:#46565F;--ok:#17692B;--wr:#7A4D00;--bd:#B3261E;--vi:#6A1B9A}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 24px 60px;background:#C9C5BC;color:var(--ink);font-family:Bahnschrift,'DIN Alternate','Segoe UI',Roboto,Arial,sans-serif;font-size:14px}
+h1{margin:0 0 8px;font-size:24px;color:var(--p7);letter-spacing:.5px}
+h2{margin:34px 0 6px;font-size:17px;color:var(--p7)}
+.ficha{max-width:960px;background:#F6F4EE;border:1px solid #A9A395;border-radius:6px;padding:12px 18px;line-height:1.5;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(30,40,48,.2)}
+.ficha p{margin:0}
+.nt{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.call{background:var(--p7);color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:4px;border-left:4px solid var(--cy)}
+.frame{position:relative;overflow:hidden;border:1px solid #7E8A91;box-shadow:0 6px 16px rgba(30,40,48,.3);
+ background:repeating-linear-gradient(0deg,transparent 0 119px,rgba(60,50,30,.055) 119px 120px),repeating-linear-gradient(90deg,transparent 0 239px,rgba(60,50,30,.04) 239px 240px),linear-gradient(180deg,#F0EEE9 0,#E3E0D9 55%,#D8D4CB 100%)}
+.desk{width:1280px;height:800px;border-radius:6px}
+.phone{width:375px;height:760px;border-radius:36px;border:8px solid #10171C}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+
+/* iconos y marcas */
+.ic{display:inline-block;width:10px;height:10px;flex:none;background:currentColor;vertical-align:-1px}
+.ic.c{border-radius:50%}.ic.t{clip-path:polygon(50% 0,100% 100%,0 100%)}.ic.s{border-radius:1px}
+.ic.b{background:none;border:2px solid currentColor;border-radius:50%;position:relative}
+.ic.b::after{content:'';position:absolute;inset:1px;background:currentColor;border-radius:50%}
+.ic.q{background:none;border:1.5px solid currentColor;border-radius:50%;font-style:normal;font-size:9px;font-weight:800;line-height:8px;text-align:center;width:11px;height:11px}
+.mk{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:3px;font-size:11.5px;font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)}
+.mk.r{background:#C62828;color:#fff}.mk.v{background:#6A1B9A;color:#fff}.mk.o{background:#FFB300;color:#1B1B1B}.mk.g{background:#5B676F;color:#fff}
+.t-ok{color:var(--ok)}.t-w{color:var(--wr)}.t-d{color:var(--bd)}
+
+/* barra superior */
+.top{position:relative;height:56px;display:flex;align-items:center;gap:22px;padding:0 18px;color:#fff;background:linear-gradient(180deg,#0F4058 0,#082535 100%);border-bottom:2px solid var(--cy);box-shadow:0 3px 12px rgba(25,211,230,.3),0 7px 8px rgba(20,35,43,.3);z-index:5;overflow:hidden}
+.top::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cg fill='none' stroke='%2319D3E6' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/%3E%3Cpath d='M28 0L28 -34M0 50L-28 66M56 50L84 66M28 100L0 116M28 100L56 116'/%3E%3C/g%3E%3C/svg%3E");opacity:.13;pointer-events:none}
+.top::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 45% 130% at 88% 150%,rgba(25,211,230,.42),transparent 65%);pointer-events:none}
+.top>*{position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:3px;font-size:17px}
+.marca svg{width:38px;height:36px;filter:drop-shadow(0 0 6px rgba(25,211,230,.75))}
+.nav{display:flex;gap:8px}
+.nb{height:36px;padding:0 16px;border-radius:5px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;color:#D9F1F5;background:linear-gradient(#1D5972,#0F3A4F);border:1px solid #2F7F9A;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 0 #041621;white-space:nowrap}
+.nb.on{background:linear-gradient(#051722,#0A2A3B);color:#fff;box-shadow:inset 0 3px 6px rgba(0,0,0,.65);border-color:var(--cy);transform:translateY(1px)}
+.nb.on::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.esp{margin-left:auto;font-size:12px;line-height:1.3;text-align:right;color:#CFE9EE}
+.gauge{display:block;position:relative;width:170px;height:8px;border-radius:4px;background:#041621;box-shadow:inset 0 1px 3px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.18);margin:3px 0 0 auto}
+.gauge b{position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:4px;background:linear-gradient(#FFD24D,#E09100)}
+.gauge u{position:absolute;top:-2px;height:12px;border-left:1px solid #fff}
+.usr{font-size:12.5px;color:#fff;white-space:nowrap}
+.salir{width:34px;height:34px;border-radius:5px;display:flex;align-items:center;justify-content:center;border:1px solid #2F7F9A;background:linear-gradient(#1D5972,#0F3A4F);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 0 #041621}
+
+/* botones físicos */
+.bt{height:40px;padding:0 15px;border-radius:5px;border:1px solid #6F7C84;background:linear-gradient(#FFFFFF,#C9D1D6);box-shadow:inset 0 1px 0 #fff,0 2px 0 #8B979E,0 5px 6px rgba(30,40,48,.2);color:var(--ink);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;white-space:nowrap;font-family:inherit}
+.bt.p{background:linear-gradient(#1F819B,#0E4A60);border-color:#06303F;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 0 #041D29,0 5px 6px rgba(30,40,48,.3)}
+.bt.d{color:#8F1D16;border-color:#B3261E;background:linear-gradient(#FFFFFF,#EBCFCB);box-shadow:inset 0 1px 0 #fff,0 2px 0 #B98D88,0 5px 6px rgba(30,40,48,.2)}
+
+/* leyenda */
+.ley{margin:12px 16px 0;padding:7px 14px;background:linear-gradient(#FDFCF8,#EEEBE2);border:1px solid #A9A395;border-radius:5px;box-shadow:inset 0 1px 0 #fff,0 2px 3px rgba(30,40,48,.2);display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+.ley h3{margin:0;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--p7);line-height:1.2;padding:5px 8px;border-radius:3px;background:linear-gradient(#0A2331,#103A4E);color:#BFF3F9;box-shadow:inset 0 2px 3px rgba(0,0,0,.6),0 1px 0 #fff;text-shadow:0 -1px 0 rgba(0,0,0,.7)}
+.ley .fl{display:flex;flex-wrap:wrap;gap:5px 18px;align-items:center;font-size:12px;color:var(--ink2);margin:1px 0}
+.ley .it{display:inline-flex;align-items:center;gap:6px}
+
+/* riel de avisos */
+.rail{display:flex;gap:12px;margin:10px 16px 0;align-items:stretch}
+.pa{position:relative;flex:1;display:flex;align-items:center;gap:12px;padding:7px 14px 7px 12px;border-radius:6px;background:linear-gradient(#F7F9FA,#CCD4D9);border:1px solid #7E8A91;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.14),0 4px 7px -1px rgba(30,40,48,.3)}
+.pa .lamp{width:22px;height:22px;border-radius:50%;flex:none;padding:3px;background:linear-gradient(#8E999F,#EEF2F3);box-shadow:inset 0 1px 2px rgba(0,0,0,.5),0 1px 0 #fff}
+.pa .lamp i{display:block;width:100%;height:100%;border-radius:50%}
+.pa .tx{flex:1;min-width:0}
+.pa h3{margin:0;font-size:13px;color:var(--ink);display:flex;gap:7px;align-items:center}
+.pa p{margin:1px 0 0;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa .num{font-family:Consolas,'Courier New',monospace;font-size:28px;font-weight:700;color:var(--ink);padding:0 10px;border-radius:3px;background:linear-gradient(#0A2331,#103A4E);color:#BFF3F9;box-shadow:inset 0 2px 3px rgba(0,0,0,.6),0 1px 0 #fff;text-shadow:0 0 8px rgba(25,211,230,.6);line-height:38px}
+.exp{align-self:center}
+
+/* gabinete */
+.lineas{padding:11px 16px 0}
+.linea{margin-bottom:12px}
+.lt{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.6px;color:var(--p7);text-transform:uppercase}
+.lt small{font-weight:500;color:var(--ink2);text-transform:none;letter-spacing:0;font-size:12px}
+.lt .fl2{width:26px;height:4px;border-radius:2px;background:var(--cy);box-shadow:0 0 6px var(--cy)}
+.cabs{display:flex;gap:17px}
+.cell{position:relative;width:236px;padding-bottom:26px;flex:none}
+.gab{position:relative;display:block;padding:9px;border-radius:7px;background:linear-gradient(180deg,#F8FAFB 0%,#D6DDE1 40%,#B5BFC5 100%);border:1px solid #76828A;
+ box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.2),0 6px 8px -2px rgba(30,40,48,.4),0 16px 16px -10px rgba(30,40,48,.3);z-index:1;color:inherit;text-decoration:none}
+.gab.sel{outline:3px solid var(--cy);outline-offset:3px}
+.tor{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#A2ADB3 55%,#5F6B72);box-shadow:0 1px 1px rgba(0,0,0,.45)}
+.tor::after{content:'';position:absolute;left:1px;right:1px;top:3px;height:1px;background:#4B565D;transform:rotate(38deg)}
+.tor.a{left:1px;top:1px}.tor.b{right:1px;top:1px}.tor.c{left:1px;bottom:1px}.tor.d{right:1px;bottom:1px}
+.puerta{position:relative;border-radius:4px;padding:6px;background:linear-gradient(180deg,#EDF1F3 0%,#D3DADE 100%);border:1px solid #8D99A0;border-top-color:#fff;border-left-color:#E9EEF0;box-shadow:inset 0 1px 2px #fff,inset 0 -2px 3px rgba(0,0,0,.18),0 1px 1px rgba(0,0,0,.3)}
+.puerta::before{content:'';position:absolute;inset:3px;border-radius:2px;border:1px solid rgba(0,0,0,.1);box-shadow:0 1px 0 rgba(255,255,255,.85);pointer-events:none}
+.cab{display:flex;align-items:center;gap:8px;position:relative}
+.placa{flex:1;display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 10px;border-radius:3px;background:linear-gradient(#0A2331,#124259);box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 1px 0 #fff;border:1px solid #05141D}
+.cod{font-size:16px;font-weight:700;letter-spacing:1.4px;color:#C4F5FA;text-shadow:0 -1px 0 rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.12)}
+.go{color:var(--cy2);font-size:18px;font-weight:700;line-height:1}
+.lw{width:22px;height:22px;border-radius:50%;padding:3px;flex:none;background:linear-gradient(#7F8B92,#EEF2F3);box-shadow:inset 0 1px 3px rgba(0,0,0,.55),0 1px 0 #fff}
+.led{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#C9FFDA,#2FD772 50%,#0C7A37);box-shadow:0 0 9px 2px rgba(47,215,114,.75);animation:resp 2.6s ease-in-out infinite}
+.led.w{background:radial-gradient(circle at 35% 30%,#FFF0B5,#FFB300 50%,#8A5C00);box-shadow:0 0 9px 2px rgba(255,179,0,.7);animation-duration:3.6s}
+.led.d{background:radial-gradient(circle at 35% 30%,#8B5D5D,#4B2323 55%,#2B1010);box-shadow:none;animation:none}
+@keyframes resp{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1)}}
+.est{display:flex;align-items:center;gap:7px;height:22px;margin:7px 0 6px;font-size:12px;font-weight:700;position:relative}
+.tomas{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:relative}
+.toma{padding:5px 6px 0;border-radius:4px;background:linear-gradient(#C1CACF,#DCE2E5);border:1px solid #96A2A9;box-shadow:inset 0 2px 4px rgba(0,0,0,.24),0 1px 0 rgba(255,255,255,.9);display:flex;flex-direction:column;gap:2px;min-width:0;min-height:100px}
+.toma .th{font-size:11px;font-weight:700;letter-spacing:.8px;color:var(--p7)}
+.toma .cr{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.2}
+.toma .iv{font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px}
+.toma .dat{font-size:11px;color:var(--ink2);line-height:1.2}
+.toma .mkw{margin-top:1px}
+.born{margin:auto -6px 0;height:15px;border-radius:0 0 3px 3px;background:linear-gradient(#2E3C45,#16212A);display:flex;justify-content:center;gap:9px;align-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.born i{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF1BF,#C9A24A 55%,#7A5F1F)}
+.off .puerta{filter:saturate(.55) brightness(.96)}
+/* cables */
+.cables{position:absolute;left:0;right:0;bottom:0;height:27px;z-index:0}
+.cb{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;border-radius:0 0 2px 2px;overflow:hidden;background:linear-gradient(90deg,#26323A,#5B6E78 45%,#26323A)}
+.cb.c{width:6px;margin-left:-3px}
+.cb.l{left:65.5px}.cb.c{left:118px}.cb.r{left:170.5px}
+.on .cb{background:linear-gradient(90deg,#0B3C47,#27A4B5 45%,#0B3C47)}
+.on .cb::after{content:'';position:absolute;left:0;right:0;top:-16px;height:16px;background:linear-gradient(180deg,transparent,#8CF2FB 60%,#fff);animation:baja 1.4s linear infinite;animation-delay:var(--d,0s)}
+@keyframes baja{from{transform:translateY(0)}to{transform:translateY(46px)}}
+/* cinta */
+.cinta{position:relative;height:34px;border-radius:17px;padding:5px 24px;background:linear-gradient(#D3DADE,#8E9AA1);border:1px solid #5F6B72;box-shadow:inset 0 1px 0 #fff,0 6px 8px -2px rgba(30,40,48,.45)}
+.banda{position:relative;height:22px;border-radius:11px;background:#222D35;overflow:hidden;box-shadow:inset 0 4px 5px rgba(0,0,0,.65),inset 0 -2px 3px rgba(255,255,255,.1)}
+.banda::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='24'%3E%3Cpath d='M9 5l8 7-8 7' fill='none' stroke='%2362DDE9' stroke-opacity='.4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") repeat-x 0 center;animation:avanza .9s linear infinite}
+@keyframes avanza{to{background-position-x:28px}}
+.cinta .rod{position:absolute;top:3px;width:26px;height:26px;border-radius:50%;background:conic-gradient(#E4EAED,#7D8990,#E4EAED,#7D8990,#E4EAED,#7D8990,#E4EAED);border:1px solid #4F5B62;box-shadow:inset 0 0 0 4px rgba(255,255,255,.18),0 1px 2px rgba(0,0,0,.4);animation:gira 1.2s linear infinite}
+.cinta .rod.i{left:5px}.cinta .rod.d{right:5px}
+@keyframes gira{to{transform:rotate(360deg)}}
+.cinta .rt{position:absolute;left:34px;top:0;bottom:0;display:flex;align-items:center;z-index:2}
+.cinta .rt span{font-size:11.5px;font-weight:700;letter-spacing:.8px;color:#CFF7FB;background:#0E3A50;border-radius:3px;padding:1px 8px;box-shadow:0 1px 2px rgba(0,0,0,.4);text-transform:uppercase}
+.rodillos{height:12px;margin:0 22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12'%3E%3Ccircle cx='14' cy='6' r='4.6' fill='%23DDE4E7' stroke='%236B777E' stroke-width='1'/%3E%3Ccircle cx='14' cy='6' r='1.4' fill='%236B777E'/%3E%3C/svg%3E") repeat-x 0 0;opacity:.95}
+
+/* vista caja (B) */
+.crumb{height:42px;display:flex;align-items:center;gap:8px;padding:0 18px;background:linear-gradient(#FAF9F5,#E9E6DE);border-bottom:1px solid #B8B2A4;font-size:13.5px;color:var(--ink2);box-shadow:0 2px 3px rgba(30,40,48,.12);position:relative;z-index:3}
+.crumb a{color:#0A5F70;font-weight:600}
+.crumb b{color:var(--p7)}
+.crumb .sep{color:#8A949A}
+.cuerpo{display:flex;height:calc(800px - 56px - 42px)}
+.arbol{width:248px;flex:none;position:relative;color:#CFE9EE;background:linear-gradient(180deg,#0B3146,#071E2B);border-right:1px solid #03121B;box-shadow:inset -3px 0 6px rgba(0,0,0,.3);padding:14px 10px;font-size:13.5px;overflow:hidden}
+.arbol::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cg fill='none' stroke='%2319D3E6' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/%3E%3Cpath d='M28 0L28 -34M0 50L-28 66M56 50L84 66M28 100L0 116M28 100L56 116'/%3E%3C/g%3E%3C/svg%3E");opacity:.07;pointer-events:none}
+.arbol>*{position:relative}
+.arbol h5{margin:0 0 8px 6px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#7FD6E2}
+.tn{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:4px;white-space:nowrap;position:relative}
+.tn.root{font-weight:700;color:#fff}
+.tn .cv{width:12px;height:12px;flex:none;color:#7FD6E2}.tn .cv.o{transform:rotate(90deg)}
+.tn .pt{width:9px;height:9px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#FFF1BF,#C9A24A 55%,#7A5F1F)}
+.tn.on{background:linear-gradient(90deg,rgba(25,211,230,.28),rgba(25,211,230,.08));color:#fff;font-weight:700;box-shadow:inset 3px 0 0 var(--cy)}
+.ch{margin-left:13px;padding-left:9px;border-left:1px solid rgba(127,214,226,.3)}
+.volver{position:absolute !important;left:10px;right:10px;bottom:14px}
+.volver span{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:5px;border:1px solid #2F7F9A;background:linear-gradient(#134A63,#0A2D3F);color:#D9F1F5;font-weight:600;font-size:13px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 0 #041621}
+.centro{flex:1;min-width:0;padding:14px 18px 0;display:flex;flex-direction:column;align-items:center}
+.mandos{display:flex;gap:10px;align-items:center;width:640px;margin-bottom:16px;padding:8px 10px;border-radius:6px;background:linear-gradient(#F5F3ED,#DDD9CF);border:1px solid #A9A395;box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(30,40,48,.2)}
+.mandos .sp{margin-left:auto}
+.bigw{position:relative;width:640px}
+.gb{padding:12px}
+.gb .puerta{padding:16px}
+.gh{display:flex;align-items:center;gap:14px}
+.gh .placa{height:50px;padding:0 16px;justify-content:flex-start;gap:16px}
+.gh .cod{font-size:26px;letter-spacing:2.4px}
+.gh .sub{font-size:13px;color:#9FD9E3;font-weight:500}
+.gh .nst{display:flex;align-items:center;gap:10px;font-size:13px;white-space:nowrap}
+.gh .lw{width:30px;height:30px;padding:4px}
+.gh .nst small{display:block;color:var(--ink2);font-size:12px}
+.nodo{display:flex;align-items:center;gap:16px;margin:14px 0 14px;padding:10px 12px;border-radius:5px;background:linear-gradient(#C1CACF,#DDE3E6);border:1px solid #96A2A9;box-shadow:inset 0 2px 5px rgba(0,0,0,.24),0 1px 0 rgba(255,255,255,.9)}
+.nodo .txt b{font-size:15px;display:block}
+.nodo .txt span{display:block;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.nodo .txt .mono{font-family:Consolas,'Courier New',monospace;font-size:12px}
+.nodo .pt{margin-left:auto;width:24px;height:24px;border-radius:50%;flex:none;border:3px solid #2C3A43;background:radial-gradient(circle at 35% 30%,#FFF1BF,#C9A24A 55%,#7A5F1F);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tbig{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tp{position:relative;padding:8px 10px 12px;border-radius:5px;background:linear-gradient(#C1CACF,#DDE3E6);border:1px solid #96A2A9;box-shadow:inset 0 2px 5px rgba(0,0,0,.24),0 1px 0 rgba(255,255,255,.9)}
+.tp h4{margin:0 0 6px;font-size:12px;letter-spacing:1.4px;color:var(--p7);display:flex;align-items:center;gap:8px}
+.tp h4::after{content:'';flex:1;height:2px;background:linear-gradient(#8F9BA2,#F5F8F9);border-radius:1px}
+.tp .bus{position:absolute;left:32px;top:46px;bottom:36px;width:4px;margin-left:-2px;background:linear-gradient(90deg,#26323A,#5B6E78 45%,#26323A);border-radius:2px}
+.fila{position:relative;display:flex;align-items:center;gap:10px;height:54px;padding:0 8px;margin:4px 0;border-radius:4px;border:1px solid transparent;font-family:inherit;width:100%;text-align:left;background:none}
+.fila .pto{width:24px;height:24px;border-radius:50%;flex:none;border:3px solid #2C3A43;background:radial-gradient(circle at 35% 30%,#FFF1BF,#C9A24A 55%,#7A5F1F);box-shadow:0 1px 2px rgba(0,0,0,.5);position:relative;z-index:1}
+.fila .tx{flex:1;min-width:0}
+.fila b{display:block;font-size:14.5px;color:var(--ink);line-height:1.2}
+.fila small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink2);line-height:1.35;white-space:nowrap}
+.fila.sel{background:linear-gradient(#EAFBFD,#CDEFF4);border-color:#0C93A6;box-shadow:0 0 0 2px rgba(25,211,230,.55),0 0 14px rgba(25,211,230,.5)}
+.fila.sel .pto{box-shadow:0 0 0 3px var(--cy),0 0 10px 2px var(--cy)}
+.ficha2{width:360px;flex:none;margin:14px 16px 0 0;align-self:flex-start;border-radius:6px;background:linear-gradient(#F7F9FA,#D4DBDF);border:1px solid #7E8A91;box-shadow:inset 0 1px 0 #fff,0 6px 10px -2px rgba(30,40,48,.35);padding:12px;position:relative}
+.ficha2 .placa{height:44px;padding:0 14px}
+.ficha2 .cod{font-size:22px}
+.ficha2 .ps{font-size:12.5px;color:#9FD9E3}
+.dl{margin:12px 2px 0;font-size:13.5px}
+.dl div{display:grid;grid-template-columns:104px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14);box-shadow:0 1px 0 rgba(255,255,255,.7)}
+.dl dt{color:var(--ink2);font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.dl dd{margin:0;font-weight:600;color:var(--ink)}
+.vivo{margin-top:14px;padding:10px 12px 12px;border-radius:5px;border:2px dashed #7B8890;background:rgba(255,255,255,.35)}
+.vivo h4{margin:0 0 8px;font-size:13px;color:var(--p7);display:flex;align-items:center;gap:8px}
+.vivo .tag{margin-left:auto;font-size:11.5px;font-weight:700;color:#064A59;border:1px solid #0C93A6;background:#D7F5F9;border-radius:3px;padding:1px 7px}
+.vivo .esq{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.vivo .esq i{display:block;height:46px;border-radius:4px;background:linear-gradient(#C8D0D5,#DDE3E6);box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+
+/* diálogo */
+.dlgfr{height:560px}
+.vel{position:absolute;inset:0;background:rgba(6,26,38,.62)}
+.dlg{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:540px;padding:12px;border-radius:8px;background:linear-gradient(180deg,#F8FAFB 0%,#D6DDE1 40%,#B5BFC5 100%);border:1px solid #76828A;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.2),0 24px 28px -10px rgba(0,0,0,.6)}
+.dlg .puerta{padding:16px 18px 18px}
+.dh{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.dh .placa{height:42px;padding:0 14px;justify-content:flex-start;gap:12px}
+.dh .cod{font-size:18px;letter-spacing:1.2px}
+.x{width:42px;height:42px;border-radius:5px;border:1px solid #6F7C84;background:linear-gradient(#FFFFFF,#C9D1D6);box-shadow:inset 0 1px 0 #fff,0 2px 0 #8B979E;display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink)}
+.dlg p.ayu{margin:0 0 12px;font-size:13px;color:var(--ink2)}
+.cm{margin:0 0 12px}
+.cm label{display:block;font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--p7);margin-bottom:4px}
+.cm label em{font-style:normal;color:var(--bd)}
+.inp{min-height:42px;padding:10px 12px;border-radius:4px;background:#FBFCFC;border:1px solid #7E8A91;box-shadow:inset 0 2px 4px rgba(0,0,0,.2);font-size:14px;color:var(--ink)}
+.inp.mono{font-family:Consolas,'Courier New',monospace;letter-spacing:.5px}
+.inp.foco{border-color:#0C93A6;box-shadow:inset 0 2px 4px rgba(0,0,0,.2),0 0 0 3px rgba(25,211,230,.45)}
+.inp.ta{min-height:66px;line-height:1.4}
+.cm small{display:block;margin-top:3px;font-size:11.5px;color:var(--ink2)}
+.av{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:4px;background:#FFF3D6;border:1px solid #D99A00;border-left:5px solid #FFB300;font-size:12.5px;color:#4D3200;margin-bottom:14px;line-height:1.4}
+.pie{display:flex;gap:10px;justify-content:flex-end;align-items:center}
+.pie .esc{margin-right:auto;font-size:12px;color:var(--ink2)}
+kbd{font-family:Consolas,monospace;font-size:11.5px;border:1px solid #7E8A91;border-bottom-width:2px;border-radius:3px;padding:0 5px;background:#fff}
+
+/* celular */
+.ptop{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;color:#fff;position:relative;overflow:hidden;background:linear-gradient(180deg,#0F4058,#082535);border-bottom:2px solid var(--cy);box-shadow:0 3px 10px rgba(25,211,230,.3)}
+.ptop::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cg fill='none' stroke='%2319D3E6' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/%3E%3Cpath d='M28 0L28 -34M0 50L-28 66M56 50L84 66M28 100L0 116M28 100L56 116'/%3E%3C/g%3E%3C/svg%3E");opacity:.13}
+.ptop>*{position:relative}
+.ptop .marca svg{width:34px;height:32px}
+.ptop .ham{margin-left:auto;width:44px;height:40px;border-radius:5px;border:1px solid #2F7F9A;background:linear-gradient(#1D5972,#0F3A4F);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 0 #041621;display:flex;align-items:center;justify-content:center}
+.pnav{display:flex;gap:8px;padding:8px 10px 8px;background:linear-gradient(#0A2C3F,#082535)}
+.pnav .nb{flex:1;height:42px}
+.pley{margin:10px 10px 0;padding:7px 9px;border-radius:5px;background:linear-gradient(#FDFCF8,#EEEBE2);border:1px solid #A9A395;box-shadow:inset 0 1px 0 #fff,0 2px 3px rgba(30,40,48,.2)}
+.pley h3{margin:0 0 6px;font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;display:inline-block;padding:3px 8px;border-radius:3px;background:linear-gradient(#0A2331,#103A4E);color:#BFF3F9;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.pley .fl{display:flex;flex-wrap:wrap;gap:5px 6px}
+.pley p{margin:6px 0 0;font-size:11.5px;color:var(--ink2);line-height:1.35}
+.prail{display:flex;gap:6px;margin:8px 10px 0}
+.pm{flex:1;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:5px;background:linear-gradient(#F7F9FA,#CCD4D9);border:1px solid #7E8A91;box-shadow:inset 0 1px 0 #fff,0 3px 5px -1px rgba(30,40,48,.3);font-size:12px;font-weight:700}
+.pm .lamp{width:16px;height:16px;border-radius:50%;padding:2px;background:linear-gradient(#8E999F,#EEF2F3);box-shadow:inset 0 1px 2px rgba(0,0,0,.5);flex:none}
+.pm .lamp i{display:block;height:100%;border-radius:50%}
+.pm strong{font-family:Consolas,monospace;font-size:17px}
+.pex{margin:8px 10px 0}.pex .bt{width:100%;height:40px}
+.plin{position:relative;margin:12px 10px 0 10px;padding-left:44px}
+.plt{font-size:12.5px;font-weight:700;letter-spacing:.5px;color:var(--p7);text-transform:uppercase;margin:0 0 8px -34px;display:flex;align-items:center;gap:8px}
+.plt small{margin-left:auto;font-weight:500;color:var(--ink2);text-transform:none;letter-spacing:0;font-size:11.5px}
+.vb{position:absolute;left:0;top:26px;bottom:-400px;width:26px;border-radius:13px;background:linear-gradient(90deg,#D3DADE,#8E9AA1);border:1px solid #5F6B72;padding:5px 4px;box-shadow:inset 1px 0 0 #fff,4px 0 6px -2px rgba(30,40,48,.4)}
+.vb .banda{height:100%;border-radius:8px}
+.vb .banda::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='28'%3E%3Cpath d='M5 9l7 8 7-8' fill='none' stroke='%2362DDE9' stroke-opacity='.4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") repeat-y center 0;animation:avanzav .9s linear infinite}
+@keyframes avanzav{to{background-position-y:28px}}
+.pc{position:relative;margin-bottom:14px}
+.pc .gab{padding:8px}
+.pc .puerta{padding:6px}
+.pc .est{margin:6px 0 6px}
+.pq{position:relative;display:flex;align-items:center;gap:6px;padding:5px 8px;margin-bottom:5px;border-radius:4px;background:linear-gradient(#C1CACF,#DDE3E6);border:1px solid #96A2A9;box-shadow:inset 0 2px 4px rgba(0,0,0,.24),0 1px 0 rgba(255,255,255,.9);min-height:46px}
+.pq .l{flex:1;min-width:0}
+.pq .th{font-size:11px;font-weight:700;letter-spacing:.6px;color:var(--p7)}
+.pq .cr{font-size:13.5px;font-weight:700;line-height:1.2}
+.pq .iv{font-size:11px;font-weight:600;display:flex;gap:5px;align-items:center;color:var(--ink2)}
+.pcb{position:absolute;top:50%;right:calc(100% + 17px);width:26px;height:4px;margin-top:-2px;border-radius:2px;overflow:hidden;background:linear-gradient(#26323A,#5B6E78 45%,#26323A)}
+.on .pcb{background:linear-gradient(#0B3C47,#27A4B5 45%,#0B3C47)}
+.on .pcb::after{content:'';position:absolute;top:0;bottom:0;left:100%;width:14px;background:linear-gradient(90deg,#fff,#8CF2FB 40%,transparent);animation:fluye 1.2s linear infinite;animation-delay:var(--d,0s)}
+@keyframes fluye{from{transform:translateX(0)}to{transform:translateX(-44px)}}
+
+@media (prefers-reduced-motion:reduce){
+ .led,.banda::before,.cinta .rod,.vb .banda::before{animation:none}
+ .on .cb::after{animation:none;top:6px}
+ .on .pcb::after{animation:none;left:6px}
+}
+</style></head><body>
+<h1>D1 · Gabinete de planta</h1>
+<div class="ficha"><p><b>Concepto: «Gabinete de planta».</b> Cada caja es un gabinete eléctrico real visto de frente: puerta de chapa con bisel y tornillos, placa grabada con el código, luz piloto que respira cuando el nodo está encendido y las tomas como borneras. Los cables bajan a una cinta transportadora con rodillos: si el nodo está vivo, por el cable baja un pulso de datos y la cinta avanza hacia la derecha; si no, todo queda quieto y apagado. Luz desde arriba, pared de planta clara y barra en azul petróleo con el cian del emblema.</p></div>
+
+<h2>A · Distribución en el computador (1280 × 800)</h2>
+<div class="nt"><span class="call">Clic en la placa L1-C01 (resaltada) → cuadro B</span><span class="call">Animación solo con CSS; se apaga con «reducir movimiento»</span></div>
+<div class="frame desk"><div class="top"><div class="marca"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M15 3H3L24 41L45 3H33" fill="none" stroke="#19D3E6" stroke-width="3.4" stroke-linejoin="miter"/><path d="M17 12l7 13 7-13" fill="none" stroke="#7BEBF6" stroke-width="2.6" stroke-linejoin="round"/></svg>VERTEX</div><div class="nav"><span class="nb">Dashboard</span><span class="nb on">Distribución</span></div>
+ <div class="esp">Espacio: 62 % de 50 GB · última purga 12/10/2026<span class="gauge"><b></b><u style="left:50%"></u><u style="left:80%"></u></span></div>
+ <div class="usr">Administrador · admin</div><span class="salir" title="Cerrar sesión"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9F1F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></svg></span></div><div class="ley"><h3>Cómo leer las marcas</h3><div>
+ <div class="fl"><span class="it"><span class="mk r"><i class="ic b"></i>Baliza</span> <span class="mk r"><i class="ic s"></i>Para mant.</span> rojo: motor marcha sin sonda / para mantenimiento</span><span class="it"><span class="mk v"><i class="ic q">?</i>Huérfana</span> sesión sin dueño</span><span class="it"><span class="mk o"><i class="ic t"></i>Algo pasó</span> evento reciente</span><span class="it"><span class="mk g"><i class="ic c"></i>Sin eventos</span> gris</span></div>
+ <div class="fl"><span class="it t-ok" style="font-weight:700"><i class="ic c"></i>En línea / envía señal</span><span class="it t-w" style="font-weight:700"><i class="ic t"></i>Retrasado (10 min)</span><span class="it t-d" style="font-weight:700"><i class="ic s"></i>Sin contacto (60 min)</span><span class="it"><span class="lw" style="width:18px;height:18px;padding:3px"><i class="led"></i></span>luz del nodo: respira = encendido · pulso que baja = datos fluyendo</span></div></div></div><div class="rail">
+ <div class="pa"><span class="lamp"><i style="background:radial-gradient(circle at 35% 30%,#FFB4B0,#C62828 55%,#6E1010);box-shadow:0 0 8px rgba(198,40,40,.7)"></i></span><div class="tx"><h3><i class="ic b"></i> Baliza encendida</h3><p>L1-C02 · toma 2 · motor marcha sin sonda</p></div><span class="num">1</span></div>
+ <div class="pa"><span class="lamp"><i style="background:radial-gradient(circle at 35% 30%,#E0B5F5,#6A1B9A 55%,#34084F);box-shadow:0 0 8px rgba(106,27,154,.6)"></i></span><div class="tx"><h3><i class="ic q">?</i> Sesiones huérfanas</h3><p>L1-C04 · toma 1 · 3 h 10 min sin dueño</p></div><span class="num">1</span></div>
+ <div class="pa"><span class="lamp"><i style="background:radial-gradient(circle at 35% 30%,#FFF0B5,#FFB300 55%,#8A5C00);box-shadow:0 0 8px rgba(255,179,0,.6)"></i></span><div class="tx"><h3><i class="ic t"></i> Avisos de 24 h sin señal</h3><p>1 para mantenimiento · 1 algo pasó · 1 sin contacto</p></div><span class="num">3</span></div>
+ <span class="bt exp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M5 20h14"/></svg>Exportar lista</span></div>
+<div class="lineas">
+ <div class="linea"><div class="lt"><i class="fl2"></i>Línea L1 <small>esmaltado · 5 de 10 cajas</small></div><div class="cabs"><div class="cell on">
+ <a class="gab sel" href="#" title="Ver la caja L1-C01"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C01</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L1-C01"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 2 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-001</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-002</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0s"></i><i class="cb c" style="--d:0.45s"></i><i class="cb r" style="--d:0.2s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L1-C02"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C02</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L1-C02"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 4 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-003</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-004</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk r"><i class="ic b"></i>Baliza</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0.28s"></i><i class="cb c" style="--d:0.73s"></i><i class="cb r" style="--d:0.48000000000000004s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L1-C03"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C03</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L1-C03"><i class="led w"></i></span></div>
+  <div class="est t-w"><i class="ic t"></i>Retrasado · hace 12 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-005</span><span class="iv t-w"><i class="ic t"></i>retrasado</span><span class="mkw"><span class="mk o"><i class="ic t"></i>Algo pasó</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-006</span><span class="iv t-w"><i class="ic t"></i>retrasado</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0.56s"></i><i class="cb c" style="--d:1.01s"></i><i class="cb r" style="--d:0.76s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L1-C04"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C04</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L1-C04"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 1 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">¿CERO?</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk v"><i class="ic q">?</i>Huérfana</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-008</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0.8400000000000001s"></i><i class="cb c" style="--d:1.29s"></i><i class="cb r" style="--d:1.04s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L1-C05"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C05</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L1-C05"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 3 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-009</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-010</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:1.12s"></i><i class="cb c" style="--d:1.57s"></i><i class="cb r" style="--d:1.32s"></i></div></div></div><div class="cinta"><i class="rod i"></i><i class="rod d"></i><div class="banda"></div><div class="rt"><span>Cinta de la línea L1 → sentido de la producción</span></div></div><div class="rodillos"></div></div>
+ <div class="linea"><div class="lt"><i class="fl2"></i>Línea L2 <small>esmaltado · 4 de 10 cajas</small></div><div class="cabs"><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L2-C01"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L2-C01</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L2-C01"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 2 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-011</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-012</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0.56s"></i><i class="cb c" style="--d:1.01s"></i><i class="cb r" style="--d:0.76s"></i></div></div><div class="cell off">
+ <a class="gab " href="#" title="Ver la caja L2-C02"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L2-C02</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L2-C02"><i class="led d"></i></span></div>
+  <div class="est t-d"><i class="ic s"></i>Sin contacto · 74 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-013</span><span class="iv t-d"><i class="ic s"></i>sin señal</span><span class="dat">74 min</span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-014</span><span class="iv t-d"><i class="ic s"></i>sin señal</span><span class="dat">74 min</span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0.8400000000000001s"></i><i class="cb c" style="--d:1.29s"></i><i class="cb r" style="--d:1.04s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L2-C03"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L2-C03</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L2-C03"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 5 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-015</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk r"><i class="ic s"></i>Para mant.</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-016</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:1.12s"></i><i class="cb c" style="--d:1.57s"></i><i class="cb r" style="--d:1.32s"></i></div></div><div class="cell on">
+ <a class="gab " href="#" title="Ver la caja L2-C04"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i>
+  <div class="puerta"><div class="cab"><div class="placa"><span class="cod">L2-C04</span><span class="go">›</span></div><span class="lw" title="Nodo ESP32-L2-C04"><i class="led "></i></span></div>
+  <div class="est t-ok"><i class="ic c"></i>En línea · hace 2 min</div>
+  <div class="tomas"><div class="toma"><span class="th">T1 · GA500</span><span class="cr">CERO-017</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div><div class="toma"><span class="th">T2 · GA500</span><span class="cr">CERO-018</span><span class="iv t-ok"><i class="ic c"></i>envía señal</span><span class="mkw"><span class="mk g"><i class="ic c"></i>Sin eventos</span></span><div class="born"><i></i><i></i><i></i></div></div></div></div></a>
+ <div class="cables"><i class="cb l" style="--d:0s"></i><i class="cb c" style="--d:0.45s"></i><i class="cb r" style="--d:0.2s"></i></div></div></div><div class="cinta"><i class="rod i"></i><i class="rod d"></i><div class="banda"></div><div class="rt"><span>Cinta de la línea L2 → sentido de la producción</span></div></div><div class="rodillos"></div></div>
+</div></div>
+
+<h2>B · Vista de la caja L1-C01 en el computador (1280 × 800), con CERO-001 elegido</h2>
+<div class="frame desk"><div class="top"><div class="marca"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M15 3H3L24 41L45 3H33" fill="none" stroke="#19D3E6" stroke-width="3.4" stroke-linejoin="miter"/><path d="M17 12l7 13 7-13" fill="none" stroke="#7BEBF6" stroke-width="2.6" stroke-linejoin="round"/></svg>VERTEX</div><div class="nav"><span class="nb">Dashboard</span><span class="nb on">Distribución</span></div>
+ <div class="esp">Espacio: 62 % de 50 GB · última purga 12/10/2026<span class="gauge"><b></b><u style="left:50%"></u><u style="left:80%"></u></span></div>
+ <div class="usr">Administrador · admin</div><span class="salir" title="Cerrar sesión"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9F1F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></svg></span></div>
+<div class="crumb"><a>Distribución</a><span class="sep">›</span><a>Línea L1</a><span class="sep">›</span><b>L1-C01</b></div>
+<div class="cuerpo"><div class="arbol"><h5>Caja L1-C01</h5>
+ <div class="tn root"><svg class="cv o" viewBox="0 0 10 10"><path d="M3 1.5l3.5 3.5L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>L1-C01</div>
+ <div class="ch">
+  <div class="tn"><span class="pt"></span>Nodo ESP32</div>
+  <div class="tn"><svg class="cv o" viewBox="0 0 10 10"><path d="M3 1.5l3.5 3.5L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Toma 1</div><div class="ch"><div class="tn"><span class="pt"></span>Inversor GA500</div><div class="tn on"><span class="pt"></span>CERO-001 (motor)</div><div class="tn"><span class="pt"></span>Sonda</div></div>
+  <div class="tn"><svg class="cv o" viewBox="0 0 10 10"><path d="M3 1.5l3.5 3.5L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Toma 2</div><div class="ch"><div class="tn"><span class="pt"></span>Inversor GA500</div><div class="tn"><span class="pt"></span>CERO-002 (motor)</div><div class="tn"><span class="pt"></span>Sonda</div></div>
+ </div>
+ <div class="volver"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver a la distribución</span></div></div>
+ <div class="centro">
+  <div class="mandos"><span class="bt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Cambiar nodo</span><span class="bt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar</span><span class="bt">+ toma</span><span class="bt d sp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></svg>Apagar caja</span></div>
+  <div class="bigw on">
+   <div class="gab gb"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i><div class="puerta">
+    <div class="gh"><div class="placa"><span class="cod">L1-C01</span><span class="sub">Línea L1 · esmaltado</span></div><div class="nst"><span class="lw"><i class="led"></i></span><div><b class="t-ok">En línea</b><small>último dato hace 2 min</small></div></div></div>
+    <div class="nodo"><div><svg width="230" height="78" viewBox="0 0 230 78" role="img" aria-label="Tarjeta ESP32"><defs><linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17565A"/><stop offset="1" stop-color="#0B2F36"/></linearGradient><linearGradient id="shd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1F4F5"/><stop offset="1" stop-color="#A8B3B9"/></linearGradient></defs>
+<rect x="1" y="1" width="228" height="76" rx="5" fill="url(#pcb)" stroke="#051D22" stroke-width="2"/>
+<rect x="1" y="1" width="228" height="3" fill="#fff" opacity=".18"/>
+<g fill="#D5AE55"><rect x="12" y="6" width="5" height="5" rx="1"/><rect x="12" y="67" width="5" height="5" rx="1"/><rect x="22" y="6" width="5" height="5" rx="1"/><rect x="22" y="67" width="5" height="5" rx="1"/><rect x="32" y="6" width="5" height="5" rx="1"/><rect x="32" y="67" width="5" height="5" rx="1"/><rect x="42" y="6" width="5" height="5" rx="1"/><rect x="42" y="67" width="5" height="5" rx="1"/><rect x="52" y="6" width="5" height="5" rx="1"/><rect x="52" y="67" width="5" height="5" rx="1"/><rect x="62" y="6" width="5" height="5" rx="1"/><rect x="62" y="67" width="5" height="5" rx="1"/><rect x="72" y="6" width="5" height="5" rx="1"/><rect x="72" y="67" width="5" height="5" rx="1"/><rect x="82" y="6" width="5" height="5" rx="1"/><rect x="82" y="67" width="5" height="5" rx="1"/><rect x="92" y="6" width="5" height="5" rx="1"/><rect x="92" y="67" width="5" height="5" rx="1"/><rect x="102" y="6" width="5" height="5" rx="1"/><rect x="102" y="67" width="5" height="5" rx="1"/><rect x="112" y="6" width="5" height="5" rx="1"/><rect x="112" y="67" width="5" height="5" rx="1"/><rect x="122" y="6" width="5" height="5" rx="1"/><rect x="122" y="67" width="5" height="5" rx="1"/><rect x="132" y="6" width="5" height="5" rx="1"/><rect x="132" y="67" width="5" height="5" rx="1"/><rect x="142" y="6" width="5" height="5" rx="1"/><rect x="142" y="67" width="5" height="5" rx="1"/></g>
+<rect x="14" y="18" width="104" height="42" rx="3" fill="url(#shd)" stroke="#6B777E"/><text x="66" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#1A2A32" font-family="Bahnschrift,Segoe UI,Arial">ESP32</text><text x="66" y="52" text-anchor="middle" font-size="11" fill="#33454E" font-family="Bahnschrift,Segoe UI,Arial">WROOM-32</text>
+<path d="M128 56V24h10v26h10V24h10v26h10V24h10v26h10V24h10" fill="none" stroke="#D5AE55" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="206" cy="58" r="4.5" fill="#2FD772"><animate attributeName="opacity" values=".5;1;.5" dur="2.6s" repeatCount="indefinite"/></circle><circle cx="218" cy="58" r="4.5" fill="#19D3E6"/>
+</svg></div><div class="txt"><b>Nodo ESP32-L1-C01</b><span class="mono">MAC 24:6F:28:A1:3C:10</span><span>Wi-Fi de planta · señal buena</span></div><span class="pto pt" title="Punto de conexión del nodo"></span></div>
+    <div class="tbig"><div class="tp"><h4>TOMA 1</h4><i class="bus"></i>
+  <button class="fila " type="button"><span class="pto"></span><span class="tx"><b>Inversor GA500</b><small>serie YA-0451 · <span class="t-ok" style="display:inline-flex;gap:4px;align-items:center"><i class="ic c"></i>envía señal</span></small></span></button>
+  <button class="fila sel" type="button"><span class="pto"></span><span class="tx"><b>CERO-001 <span style="font-weight:500;color:#46565F;font-size:12.5px">(motor)</span></b><small><span class="mk g"><i class="ic c"></i>Sin eventos</span></small></span></button>
+  <button class="fila " type="button"><span class="pto"></span><span class="tx"><b>Sonda</b><small>ROM 28-3C01…A1 · conectada</small></span></button></div><div class="tp"><h4>TOMA 2</h4><i class="bus"></i>
+  <button class="fila " type="button"><span class="pto"></span><span class="tx"><b>Inversor GA500</b><small>serie YA-0452 · <span class="t-ok" style="display:inline-flex;gap:4px;align-items:center"><i class="ic c"></i>envía señal</span></small></span></button>
+  <button class="fila " type="button"><span class="pto"></span><span class="tx"><b>CERO-002 <span style="font-weight:500;color:#46565F;font-size:12.5px">(motor)</span></b><small><span class="mk g"><i class="ic c"></i>Sin eventos</span></small></span></button>
+  <button class="fila " type="button"><span class="pto"></span><span class="tx"><b>Sonda</b><small>ROM 28-3C02…A1 · conectada</small></span></button></div></div>
+   </div></div>
+   <div class="cables" style="position:relative;height:34px;margin-top:-2px"><i class="cb" style="left:155px;--d:0s"></i><i class="cb c" style="left:320px;--d:.5s"></i><i class="cb" style="left:485px;--d:.25s"></i></div>
+   <div class="cinta"><i class="rod i"></i><i class="rod d"></i><div class="banda"></div><div class="rt"><span>Cinta de la línea L1 → sentido de la producción</span></div></div><div class="rodillos"></div>
+  </div>
+ </div>
+ <div class="ficha2"><div class="placa"><span class="cod">CERO-001</span><span class="ps">Motor · ficha técnica</span></div>
+  <dl class="dl"><div><dt>Código</dt><dd>CERO-001</dd></div><div><dt>Caja · toma</dt><dd>L1-C01 · Toma 1</dd></div><div><dt>Inversor</dt><dd>GA500 · serie YA-0451</dd></div><div><dt>Sonda</dt><dd style="font-family:Consolas,monospace">28-3C01…A1</dd></div><div><dt>Desde</dt><dd>03/11/2026</dd></div><div><dt>Marca</dt><dd><span class="mk g"><i class="ic c"></i>Sin eventos</span></dd></div></dl>
+  <div class="vivo"><h4>Datos en vivo <span class="tag">Llega en la Etapa 4</span></h4><div class="esq"><i></i><i></i><i></i></div></div>
+ </div></div></div>
+
+<h2>C · Diálogo «Cambiar nodo» (X arriba a la derecha y Esc)</h2>
+<div class="frame dlgfr"><div class="vel"></div>
+<div class="dlg" role="dialog" aria-label="Cambiar nodo"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i><div class="puerta">
+ <div class="dh"><div class="placa"><span class="cod">Cambiar nodo</span><span class="sub" style="font-size:13px;color:#9FD9E3">L1-C01</span></div><span class="x" title="Cerrar (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></span></div>
+ <p class="ayu">Se reemplaza el ESP32 de la caja L1-C01. Las tomas y sus CEROS se conservan.</p>
+ <div class="cm"><label>Dirección MAC del nodo nuevo</label><div class="inp mono foco">24:6F:28:B7:51:9C</div><small>Seis pares de letras y números, como está impreso en la tarjeta.</small></div>
+ <div class="cm"><label>Nombre del nodo</label><div class="inp">ESP32-L1-C01</div></div>
+ <div class="cm"><label>Motivo del cambio <em>(obligatorio)</em></label><div class="inp ta">Se quemó la fuente del nodo anterior; se instaló una tarjeta nueva.</div></div>
+ <div class="av"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A5C00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg><span>El nodo anterior queda desvinculado. Sus lecturas se conservan en el historial.</span></div>
+ <div class="pie"><span class="esc"><kbd>Esc</kbd> cierra sin guardar</span><span class="bt">Cancelar</span><span class="bt p">Guardar</span></div>
+</div></div></div>
+
+<h2>D · Distribución en el celular (375 × 760)</h2>
+<div class="row"><div class="phone frame">
+ <div class="ptop"><div class="marca" style="font-size:16px"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M15 3H3L24 41L45 3H33" fill="none" stroke="#19D3E6" stroke-width="3.4" stroke-linejoin="miter"/><path d="M17 12l7 13 7-13" fill="none" stroke="#7BEBF6" stroke-width="2.6" stroke-linejoin="round"/></svg>VERTEX</div><span class="ham"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></div>
+ <div class="pnav"><span class="nb">Dashboard</span><span class="nb on">Distribución</span></div>
+ <div class="pley"><h3>Cómo leer las marcas</h3><div class="fl"><span class="mk r"><i class="ic b"></i>Baliza</span><span class="mk r"><i class="ic s"></i>Para mant.</span><span class="mk v"><i class="ic q">?</i>Huérfana</span><span class="mk o"><i class="ic t"></i>Algo pasó</span><span class="mk g"><i class="ic c"></i>Sin eventos</span></div><p>Rojo: baliza o para mantenimiento · morado: huérfana · ámbar: algo pasó · gris: sin eventos. Nodo: <i class="ic c"></i> en línea, <i class="ic t"></i> retrasado, <i class="ic s"></i> sin contacto.</p></div>
+ <div class="prail"><div class="pm"><span class="lamp"><i style="background:#C62828"></i></span><strong>1</strong>Baliza</div><div class="pm"><span class="lamp"><i style="background:#6A1B9A"></i></span><strong>1</strong>Huérf.</div><div class="pm"><span class="lamp"><i style="background:#FFB300"></i></span><strong>3</strong>24 h</div></div>
+ <div class="pex"><span class="bt"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M5 20h14"/></svg>Exportar lista</span></div>
+ <div class="plin"><div class="plt"><i class="fl2" style="width:22px;height:4px;border-radius:2px;background:var(--cy);box-shadow:0 0 6px var(--cy)"></i>Línea L1 <small>5 de 10 cajas · producción ↓</small></div><div class="vb"><div class="banda"></div></div>
+ <div class="pc on"><a class="gab"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i><div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C01</span><span class="go">›</span></div><span class="lw"><i class="led "></i></span></div>
+ <div class="est t-ok"><i class="ic c"></i>En línea · hace 2 min</div><div class="pq" style="--d:0s"><i class="pcb"></i><div class="l"><span class="th">TOMA 1 · GA500</span><div class="cr">CERO-001</div><span class="iv t-ok"><i class="ic c"></i>envía señal</span></div><span class="mk g"><i class="ic c"></i>Sin eventos</span></div><div class="pq" style="--d:0.3s"><i class="pcb"></i><div class="l"><span class="th">TOMA 2 · GA500</span><div class="cr">CERO-002</div><span class="iv t-ok"><i class="ic c"></i>envía señal</span></div><span class="mk g"><i class="ic c"></i>Sin eventos</span></div></div></a></div><div class="pc on"><a class="gab"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i><div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C02</span><span class="go">›</span></div><span class="lw"><i class="led "></i></span></div>
+ <div class="est t-ok"><i class="ic c"></i>En línea · hace 4 min</div><div class="pq" style="--d:0.3s"><i class="pcb"></i><div class="l"><span class="th">TOMA 1 · GA500</span><div class="cr">CERO-003</div><span class="iv t-ok"><i class="ic c"></i>envía señal</span></div><span class="mk g"><i class="ic c"></i>Sin eventos</span></div><div class="pq" style="--d:0.6s"><i class="pcb"></i><div class="l"><span class="th">TOMA 2 · GA500</span><div class="cr">CERO-004</div><span class="iv t-ok"><i class="ic c"></i>envía señal</span></div><span class="mk r"><i class="ic b"></i>Baliza</span></div></div></a></div><div class="pc on"><a class="gab"><i class="tor a"></i><i class="tor b"></i><i class="tor c"></i><i class="tor d"></i><div class="puerta"><div class="cab"><div class="placa"><span class="cod">L1-C03</span><span class="go">›</span></div><span class="lw"><i class="led w"></i></span></div>
+ <div class="est t-w"><i class="ic t"></i>Retrasado · hace 12 min</div><div class="pq" style="--d:0.6s"><i class="pcb"></i><div class="l"><span class="th">TOMA 1 · GA500</span><div class="cr">CERO-005</div><span class="iv t-w"><i class="ic t"></i>retrasado</span></div><span class="mk o"><i class="ic t"></i>Algo pasó</span></div><div class="pq" style="--d:0.8999999999999999s"><i class="pcb"></i><div class="l"><span class="th">TOMA 2 · GA500</span><div class="cr">CERO-006</div><span class="iv t-w"><i class="ic t"></i>retrasado</span></div><span class="mk g"><i class="ic c"></i>Sin eventos</span></div></div></a></div></div>
+</div></div>
+</body></html>

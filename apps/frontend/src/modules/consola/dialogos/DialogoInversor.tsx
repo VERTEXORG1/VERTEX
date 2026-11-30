@@ -1,0 +1,101 @@
+import { useId, useState } from 'react';
+import type { FormEvent } from 'react';
+import { asignarInversor, registrarInversor } from '../planta.service';
+import type { Caja } from '../planta.types';
+import { Modal } from './Modal';
+import { OperacionCancelada } from './OperacionCancelada';
+import { useConfirmarTraslado } from './useConfirmarTraslado';
+import styles from '../d4.module.css';
+
+interface DialogoInversorProps {
+  caja: Caja;
+  /** Toma que se abre elegida */
+  toma?: number;
+  onHecho: () => void;
+  onCancelar: () => void;
+}
+
+/** Asigna un inversor (y el CERO que mueve) a una toma de la caja; un reemplazo pide la contraseña */
+export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }: DialogoInversorProps) {
+  const id = useId();
+  const inicial = caja.tomas.find((t) => t.toma === tomaInicial) ?? caja.tomas[0];
+  const [toma, setToma] = useState(String(inicial?.toma ?? 1));
+  const [modelo, setModelo] = useState(inicial?.inversor?.modelo ?? 'GA500');
+  const [serie, setSerie] = useState(inicial?.inversor?.serie ?? '');
+  const [cero, setCero] = useState(inicial?.cero ?? '');
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const { ejecutar, dialogo } = useConfirmarTraslado();
+  const listo = !!serie.trim() && !!modelo.trim() && !!motivo.trim();
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!listo || enviando) return;
+    setEnviando(true);
+    setError('');
+    const m = motivo.trim();
+    try {
+      await registrarInversor(modelo.trim(), serie.trim(), m);
+      await ejecutar((c) => asignarInversor(caja.caja, Number(toma), serie.trim(), cero.trim() || null, m, c));
+      onHecho();
+    } catch (err) {
+      if (!(err instanceof OperacionCancelada)) setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <>
+      <Modal
+        rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
+        titulo={`Asignar inversor en ${caja.caja}`}
+        onCerrar={onCancelar}
+        onEnviar={enviar}
+        pie={
+          <>
+            <button type="button" className={styles.btn} onClick={onCancelar} disabled={enviando}>
+              Cancelar
+            </button>
+            <button type="submit" className={`${styles.btn} ${styles.pr}`} disabled={!listo || enviando}>
+              {enviando ? 'Guardando…' : 'Asignar inversor'}
+            </button>
+          </>
+        }
+      >
+        <label htmlFor={`${id}-to`} className={styles.etiqueta}>
+          Toma
+        </label>
+        <select id={`${id}-to`} className={styles.campo} value={toma} onChange={(e) => setToma(e.target.value)}>
+          {caja.tomas.map((t) => (
+            <option key={t.toma} value={t.toma}>
+              Toma {t.toma}
+            </option>
+          ))}
+        </select>
+        <label htmlFor={`${id}-mo`} className={styles.etiqueta}>
+          Modelo del inversor
+        </label>
+        <input id={`${id}-mo`} className={styles.campo} value={modelo} onChange={(e) => setModelo(e.target.value)} />
+        <label htmlFor={`${id}-se`} className={styles.etiqueta}>
+          Serie del inversor
+        </label>
+        <input id={`${id}-se`} className={styles.campo} value={serie} onChange={(e) => setSerie(e.target.value)} autoFocus />
+        <label htmlFor={`${id}-ce`} className={styles.etiqueta}>
+          CERO que mueve
+        </label>
+        <input id={`${id}-ce`} className={styles.campo} value={cero} onChange={(e) => setCero(e.target.value)} placeholder="CERO-010" />
+        <label htmlFor={`${id}-mt`} className={styles.etiqueta}>
+          Motivo (obligatorio)
+        </label>
+        <textarea id={`${id}-mt`} className={styles.campo} rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+      </Modal>
+      {dialogo}
+    </>
+  );
+}

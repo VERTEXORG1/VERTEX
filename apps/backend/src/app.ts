@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { adminPlantaRouter } from './domains/admin-planta/admin-planta.routes';
 import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
@@ -32,6 +33,7 @@ export function createApp() {
   app.use('/api/equipos', equiposRouter);
   app.use('/api/captura', capturaRouter);
   app.use('/api/admin', adminSondasRouter);
+  app.use('/api/admin', adminPlantaRouter);
 
   return app;
 }

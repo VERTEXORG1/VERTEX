@@ -27,3 +27,17 @@ export async function reauthenticate(req: Request, res: Response, next: NextFunc
   }
   next();
 }
+
+/**
+ * Reauthenticates only when the body confirms a transfer (confirmar_traslado
+ * or the older confirmarTraslado is true); otherwise the request passes, so
+ * the first attempt still answers 409 without asking for the password.
+ */
+export function reautenticarSiConfirma(req: Request, res: Response, next: NextFunction) {
+  const b = (req.body ?? {}) as { confirmar_traslado?: unknown; confirmarTraslado?: unknown };
+  if (b.confirmar_traslado === true || b.confirmarTraslado === true) {
+    void reauthenticate(req, res, next);
+    return;
+  }
+  next();
+}

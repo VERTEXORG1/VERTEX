@@ -21,6 +21,17 @@ vi.mock('../admin-sondas.service', async (importOriginal) => {
   };
 });
 
+// La reautenticación real consulta la base: se sustituye por una comparación simple.
+vi.mock('../../identity/identity.service', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../identity/identity.service')>();
+  return {
+    ...real,
+    verificarPasswordPropia: vi.fn(async (_id: string, password: string) => {
+      if (password !== 'clave-buena') throw new real.PasswordActualError();
+    }),
+  };
+});
+
 const app = createApp();
 const auth = (rol: string[]) => ({
   Authorization: `Bearer ${jwt.sign({ userId: '1', username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
@@ -74,7 +85,12 @@ describe('/api/admin', () => {
     const res = await request(app).post('/api/admin/ceros/CERO-011/sonda').set(a).send({ rom: ROM, motivo: 'm' });
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ requiereConfirmacion: true, ceroActual: 'CERO-010' });
-    const ok = await request(app).post('/api/admin/ceros/CERO-011/sonda').set(a).send({ rom: ROM, motivo: 'm', confirmarTraslado: true });
+    const url = '/api/admin/ceros/CERO-011/sonda';
+    const base = { rom: ROM, motivo: 'm', confirmarTraslado: true };
+    // Confirmar el traslado exige la contraseña propia
+    expect((await request(app).post(url).set(a).send(base)).status).toBe(400);
+    expect((await request(app).post(url).set(a).send({ ...base, password_actual: 'mala' })).status).toBe(403);
+    const ok = await request(app).post(url).set(a).send({ ...base, password_actual: 'clave-buena' });
     expect(ok.status).toBe(200);
   });
 

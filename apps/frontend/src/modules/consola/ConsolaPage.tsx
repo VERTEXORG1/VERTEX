@@ -1,146 +1,74 @@
-import { useEffect, useState } from 'react';
-import emblema from '../../assets/vertex-emblema.jpg';
-import { DEMO_MODE } from '../../shared/api';
-import { LogoutIcon } from '../dashboard/LogoutIcon';
-import { leerOpcion, listarSondas } from './consola.service';
-import type { OpcionActiva, Sonda } from './consola.service';
+import { useCallback, useState } from 'react';
+import { leerSesion } from '../auth/auth.service';
+import { CajaPage } from './caja/CajaPage';
+import { Cabecera, CabeceraCelular } from './comun';
+import { Simbolos } from './Iconos';
+import { DistribucionPage } from './distribucion/DistribucionPage';
+import type { Caja } from './planta.types';
 import { RequiereAdmin } from './RequiereAdmin';
-import { SelectorOpcion } from './SelectorOpcion';
-import styles from './consola.module.css';
+import { useCelular } from './useCelular';
+import { usePlanta } from './usePlanta';
+import styles from './d4.module.css';
 
 interface ConsolaPageProps {
   onVolver: () => void;
   onLogout: () => void;
+  /** Solo para la vista previa de desarrollo: abre directo la vista de esta caja */
+  cajaInicial?: string | null;
 }
 
-type Pestana = 'distribucion' | 'detalle';
+/**
+ * Consola de administrador, copia fiel del boceto D4: "Dashboard" vuelve a VERTEX y "Distribución" muestra el plano de la planta.
+ * Un clic en una caja abre SOLO esa caja (árbol, figura y ficha); la barra muestra entonces "Detalle" y un botón "← Volver" regresa a la Distribución. Nunca se ve en la demo.
+ */
+export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaPageProps) {
+  const [codigo, setCodigo] = useState<string | null>(cajaInicial);
+  const [foco, setFoco] = useState<number | null>(null);
+  const [activar, setActivar] = useState(false);
+  const [version, setVersion] = useState(0);
+  const alCambiar = useCallback(() => setVersion((v) => v + 1), []);
+  const { planta, error } = usePlanta(version);
+  const celular = useCelular();
 
-/** dd/mm/aaaa hh:mm UTC, as the rest of the dashboard */
-function fechaUtc(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  const dos = (n: number) => String(n).padStart(2, '0');
-  return `${dos(d.getUTCDate())}/${dos(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())} UTC`;
-}
+  const abrirCaja = (c: Caja, conActivacion = false) => {
+    setFoco(null);
+    setActivar(conActivacion);
+    setCodigo(c.caja);
+  };
+  const aDistribucion = (linea?: number) => {
+    setFoco(linea ?? null);
+    setActivar(false);
+    setCodigo(null);
+  };
 
-function Detalle() {
-  const [sondas, setSondas] = useState<Sonda[] | null>(null);
-  const [error, setError] = useState('');
+  const sesion = leerSesion();
+  const rol = `Administrador${sesion?.username ? ` · ${sesion.username}` : ''}`;
+  const caja = codigo && planta ? planta.lineas.flatMap((l) => l.cajas).find((c) => c.caja === codigo) : undefined;
 
-  useEffect(() => {
-    let vigente = true;
-    listarSondas().then(
-      (s) => vigente && setSondas(s),
-      (err: unknown) => vigente && setError(err instanceof Error ? err.message : 'No se pudo cargar la lista de sondas.'),
-    );
-    return () => {
-      vigente = false;
-    };
-  }, []);
-
-  if (error)
-    return (
-      <p className={styles.error} role="alert">
-        {error}
+  const enDetalle = !!(planta && codigo && caja);
+  let cuerpo;
+  if (!planta) {
+    cuerpo = (
+      <p className={styles.nota} style={{ padding: 16 }} role={error ? 'alert' : undefined}>
+        {error || 'Cargando…'}
       </p>
     );
-  if (!sondas) return <p className={styles.vacio}>Cargando…</p>;
-  if (sondas.length === 0) return <p className={styles.vacio}>No hay sondas registradas.</p>;
-
-  return (
-    <div className={styles.tablaCaja}>
-      <table className={styles.tabla}>
-        <thead>
-          <tr>
-            <th>ROM</th>
-            <th>Alias</th>
-            <th>Estado</th>
-            <th>CERO asignado</th>
-            <th>Desde</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sondas.map((s) => (
-            <tr key={s.rom}>
-              <td className={styles.rom}>{s.rom}</td>
-              <td>{s.alias ?? '—'}</td>
-              <td>
-                <span className={s.estado === 'activa' ? styles.estadoActiva : styles.estadoBaja}>
-                  {s.estado === 'activa' ? 'Activa' : 'Baja'}
-                </span>
-              </td>
-              <td>{s.cero ?? 'Sin asignar'}</td>
-              <td>{fechaUtc(s.desde)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Administrator console (F04 stage 1): capture option selector and probe list; the plant layout comes in stage 2 */
-export function ConsolaPage({ onVolver, onLogout }: ConsolaPageProps) {
-  const [opcion, setOpcion] = useState<OpcionActiva | null>(null);
-  const [errorOpcion, setErrorOpcion] = useState('');
-  const [pestana, setPestana] = useState<Pestana>('distribucion');
-
-  useEffect(() => {
-    let vigente = true;
-    leerOpcion().then(
-      (o) => vigente && setOpcion(o),
-      (err: unknown) => vigente && setErrorOpcion(err instanceof Error ? err.message : 'No se pudo leer la opción.'),
-    );
-    return () => {
-      vigente = false;
-    };
-  }, []);
+  } else if (codigo && caja) {
+    cuerpo = <CajaPage key={caja.caja} caja={caja} planta={planta} version={version} onCambio={alCambiar} onDistribucion={aDistribucion} celular={celular} activarInicial={activar} />;
+  } else {
+    cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} />;
+  }
 
   return (
     <RequiereAdmin>
-      <div className={styles.page}>
-        <header className={styles.header}>
-          <button type="button" className={styles.volver} onClick={onVolver} aria-label="Volver al dashboard" title="Volver al dashboard">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-          <div className={styles.logoMark}>
-            <img src={emblema} alt="" />
-          </div>
-          <h1 className={styles.titulo}>Consola</h1>
-          <button type="button" className={styles.volver} onClick={onLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
-            <LogoutIcon />
-          </button>
-        </header>
-
-        <main className={styles.contenido}>
-          {errorOpcion && (
-            <p className={styles.error} role="alert">
-              {errorOpcion}
-            </p>
-          )}
-          {opcion && <SelectorOpcion actual={opcion} soloLectura={DEMO_MODE} onCambio={setOpcion} />}
-
-          <div className={styles.pestanas} role="tablist" aria-label="Secciones de la consola">
-            {(['distribucion', 'detalle'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="tab"
-                aria-selected={pestana === p}
-                className={`${styles.pestana} ${pestana === p ? styles.pestanaActiva : ''}`}
-                onClick={() => setPestana(p)}
-              >
-                {p === 'distribucion' ? 'Distribución' : 'Detalle'}
-              </button>
-            ))}
-          </div>
-
-          <div role="tabpanel">
-            {pestana === 'distribucion' ? <p className={styles.marcador}>Se construye en la Etapa 2</p> : <Detalle />}
-          </div>
-        </main>
+      <div className={`${styles.root} ${celular ? styles.movil : ''}`}>
+        <Simbolos />
+        {celular ? (
+          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} />
+        ) : (
+          <Cabecera rol={rol} onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} />
+        )}
+        {cuerpo}
       </div>
     </RequiereAdmin>
   );

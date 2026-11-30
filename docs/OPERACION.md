@@ -79,6 +79,12 @@ Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example
   - Si el dashboard aun así recibe un error, lo reintenta solo y ofrece "Reintentar"; no hace falta cerrar sesión.
   - Si el calentamiento agota los 30 s, falta memoria en SQL Server (ver **Memoria de SQL Server**).
 
+**Ensayo local contra `VERTEX_ENSAYO` del servidor:** `powershell -ExecutionPolicy Bypass -File start-ensayo.ps1` (F04).
+- La primera vez pide el destino SSH (y, si usa uno, el archivo de clave) y lo guarda en `%USERPROFILE%\.vertex\ensayo.json`, fuera del repositorio; para cambiarlo, borrar ese archivo.
+- Abre un túnel SSH al SQL Server del servidor (puerto local libre desde 14330), lee por SSH el `.env` del backend del servidor sin mostrarlo y crea un `.env` temporal en `%TEMP%\vertex-ensayo\` (base `VERTEX_ENSAYO`, backend en el 3100). Arranca el backend con `tsx --env-file=<temporal>` y Vite en el 5173 con `VITE_API_URL=http://localhost:3100` y `VITE_DEMO_MODE=false`; abre el navegador cuando `/health` dice `db: "conectada"`.
+- Se entra con `admin.vertex`; VERTEX pide cambiar la contraseña temporal en el primer ingreso.
+- Al pulsar una tecla en la ventana del script se cierran túnel, backend y frontend y se borra el `.env` temporal. `-Prueba` solo verifica el arranque y cierra solo.
+
 ```bash
 # Backend (requiere SQL Server con VERTEX_DEMO instalada)
 cd apps/backend
