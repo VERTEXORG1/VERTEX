@@ -10,6 +10,8 @@ interface DonutPanelProps {
   /** Whole cycles touching the period, oldest first: one sector each */
   ciclos: CicloCompleto[];
   motorInfo: MotorInfo;
+  /** Color of the "Sonda" dot (null: still loading, no dot) */
+  sonda?: SondaColor | null;
   /** Period asked for, e.g. "del 14/09 al 14/10 2026": in the title of the "Todo" button */
   periodo?: string;
   /** Cycle chosen with the "Período" buttons (null: "Todo"); the dashboard keeps it */
@@ -51,6 +53,15 @@ function useIsMobile() {
     () => false,
   );
 }
+
+/** Dot of the "Sonda" row: green = Encendido, grey = Apagado, red = anything else */
+export type SondaColor = 'verde' | 'gris' | 'rojo';
+
+const SONDA_DISPLAY: Record<SondaColor, string> = {
+  verde: 'Encendido: envía datos sin problema',
+  gris: 'Apagado',
+  rojo: 'Evento, mantenimiento u otra anomalía',
+};
 
 const STATUS_DISPLAY: Record<ValidationStatus, { label: string; color: string }> = {
   ENCENDIDO: { label: 'Encendido', color: '#1F3864' },
@@ -185,7 +196,7 @@ function formatValue(valor: number, unit: (typeof TIME_UNITS)[number]) {
  * or all of them ("Todo"); the dashboard also shows that cycle in the
  * events table and the trend.
  */
-export function DonutPanel({ segments, ciclos, motorInfo, periodo, elegido, onElegir, notice }: DonutPanelProps) {
+export function DonutPanel({ segments, ciclos, motorInfo, sonda = null, periodo, elegido, onElegir, notice }: DonutPanelProps) {
   const [unitId, setUnitId] = useState<TimeUnit>('horas');
   const unit = TIME_UNITS.find((u) => u.id === unitId) ?? TIME_UNITS[0];
   const legendSuffix = useIsMobile() ? unit.mobileSuffix : unit.suffix;
@@ -285,6 +296,13 @@ export function DonutPanel({ segments, ciclos, motorInfo, periodo, elegido, onEl
           <div className={styles.motorInfoRow}>
             <dt>Línea:</dt>
             <dd>{motorInfo.linea}</dd>
+          </div>
+          <div className={`${styles.motorInfoRow} ${styles.sondaFila}`} title={sonda ? SONDA_DISPLAY[sonda] : undefined}>
+            <dt className={styles.sondaTexto}>
+              <span className={`${styles.sondaPunto} ${sonda ? styles[`sonda_${sonda}`] : ''}`} aria-hidden="true" />
+              Sonda
+            </dt>
+            <dd className={styles.srOnlySonda}>{sonda ? SONDA_DISPLAY[sonda] : 'Cargando'}</dd>
           </div>
         </dl>
 

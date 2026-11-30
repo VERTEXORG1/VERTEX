@@ -23,7 +23,8 @@ export type LineaProduccion =
 export interface MotorInfo {
   producto: Producto;
   estado: ValidationStatus;
-  linea: LineaProduccion;
+  /** Box the CERO is connected to ("L4-C03"), or a simulated line in demo mode */
+  linea: LineaProduccion | string;
 }
 
 /** Unit used to display the donut values (stored values are always hours) */

@@ -12,6 +12,8 @@ interface SidebarProps {
   ruta: string[];
   onRutaChange: (ruta: string[], elegido?: NodoArbol) => void;
   verificacion: CeroCheck;
+  ceroBuscado: string | null;
+  onBuscar: (codigo: string) => void;
   onLogout: () => void;
   /** Opens the user administration; absent for roles without access */
   onUsuarios?: () => void;
@@ -19,7 +21,7 @@ interface SidebarProps {
 }
 
 /** Left panel (desktop and phone landscape): logo, equipment tree, users and logout */
-export function Sidebar({ arbol, ruta, onRutaChange, verificacion, onLogout, onUsuarios, onConsola }: SidebarProps) {
+export function Sidebar({ arbol, ruta, onRutaChange, verificacion, ceroBuscado, onBuscar, onLogout, onUsuarios, onConsola }: SidebarProps) {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.sidebarLogo}>
@@ -29,7 +31,7 @@ export function Sidebar({ arbol, ruta, onRutaChange, verificacion, onLogout, onU
         <span className={styles.logoText}>VERTEX</span>
       </div>
       <nav className={styles.sidebarArbol} aria-label="Equipos">
-        <ArbolEquipos nodos={arbol} ruta={ruta} onRutaChange={onRutaChange} verificacion={verificacion} />
+        <ArbolEquipos nodos={arbol} ruta={ruta} onRutaChange={onRutaChange} verificacion={verificacion} ceroBuscado={ceroBuscado} onBuscar={onBuscar} />
       </nav>
       {onConsola && (
         <button type="button" className={`${styles.sidebarItem} ${styles.sidebarConsola}`} onClick={onConsola}>

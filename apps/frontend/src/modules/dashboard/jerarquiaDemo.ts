@@ -6,15 +6,16 @@ import type { EquipoArbol } from './equipos.service';
 //  ⚠ DEMO — plant hierarchy of the equipment tree
 // ═══════════════════════════════════════════════════════════════════
 // Área → Sección → Grupo → Equipo → Componente. "Línea de esmaltado" is
-// built from GET /api/equipos (the CEROS with readings, under the line of
-// the box they are connected to today; "Sin línea" when they are in no
-// outlet). The other areas are example branches defined here; change
+// built from GET /api/equipos: first the "CEROS" search row (any CERO by
+// its number), then Línea 1…6 with the CEROS connected to each one today
+// directly under it ("Sin línea" when they are in no outlet). The other areas are example branches defined here; change
 // names or add branches in `definicion`. Demo mode (Cloudflare, no backend)
 // keeps the fixed list CERO-010…013 in Línea 1. Only the CERO equipment
 // has data (`cero`), and only their Motor has sensors (`sensores`).
 // ═══════════════════════════════════════════════════════════════════
 
-export type NivelArbol = 'area' | 'seccion' | 'grupo' | 'equipo' | 'componente';
+/** 'buscador': the "CEROS" row of "Línea de esmaltado", with its search box */
+export type NivelArbol = 'area' | 'seccion' | 'grupo' | 'equipo' | 'componente' | 'buscador';
 
 export interface NodoArbol {
   /** Unique in the whole tree: the parent's id plus the name, e.g. "semielaborados/pasta" */
@@ -45,26 +46,39 @@ const COMPONENTES_EXTRA: Record<string, Definicion[]> = {
   'CERO-010': [componente('Poleas'), componente('Correas')],
 };
 
-const grupoCeros = (codigos: string[]) =>
-  grupo('CEROS', codigos.map((c) => ceroEquipo(c, COMPONENTES_EXTRA[c])));
+const ceros = (codigos: string[]) => codigos.map((c) => ceroEquipo(c, COMPONENTES_EXTRA[c]));
+
+/** The "CEROS" search row: it shows the CERO whose number is typed in it */
+const BUSCADOR: Definicion = { nombre: 'CEROS', nivel: 'buscador' };
+
+/** Number typed in the search box → CERO code: "18" or "018" → "CERO-018"; null if it is not a number */
+export function codigoDeNumero(texto: string): CeroId | null {
+  const n = Number.parseInt(texto.trim(), 10);
+  if (!/^\d{1,3}$/.test(texto.trim()) || !n) return null;
+  return `CERO-${String(n).padStart(3, '0')}`;
+}
+
+/** "CERO-018" → "18" (the number as the user types it) */
+export const numeroDeCodigo = (codigo: string) => String(Number.parseInt(codigo.replace(/\D/g, ''), 10) || '');
 
 /**
- * Sections of "Línea de esmaltado": Línea 1…6 with the CEROS connected to
- * each one (lines without CEROS are left out) and "Sin línea" at the end.
- * null: demo mode, the fixed CERO-010…013 in Línea 1.
+ * Sections of "Línea de esmaltado": the "CEROS" search row, then Línea 1…6
+ * with the CEROS connected to each one directly under it (lines without
+ * CEROS are left out) and "Sin línea" at the end. null: demo mode, the
+ * fixed CERO-010…013 in Línea 1.
  */
 function seccionesEsmaltado(equipos: EquipoArbol[] | null): Definicion[] {
-  if (!equipos) return [seccion('Línea 1', [grupoCeros([...CERO_OPTIONS])])];
+  if (!equipos) return [BUSCADOR, seccion('Línea 1', ceros([...CERO_OPTIONS]))];
   const porLinea = new Map<number | null, string[]>();
   for (const e of [...equipos].sort((a, b) => a.codigo.localeCompare(b.codigo))) {
     const linea = e.linea ?? null;
     porLinea.set(linea, [...(porLinea.get(linea) ?? []), e.codigo]);
   }
   const lineas = [...porLinea.keys()].filter((l): l is number => l !== null).sort((a, b) => a - b);
-  const secciones = lineas.map((l) => seccion(`Línea ${l}`, [grupoCeros(porLinea.get(l) ?? [])]));
+  const secciones = lineas.map((l) => seccion(`Línea ${l}`, ceros(porLinea.get(l) ?? [])));
   const sinLinea = porLinea.get(null);
-  if (sinLinea) secciones.push(seccion('Sin línea', [grupoCeros(sinLinea)]));
-  return secciones;
+  if (sinLinea) secciones.push(seccion('Sin línea', ceros(sinLinea)));
+  return [BUSCADOR, ...secciones];
 }
 
 /** The five areas, in this order */
@@ -112,6 +126,9 @@ function construir(definiciones: Definicion[], padre: string): NodoArbol[] {
 export function construirJerarquia(equipos: EquipoArbol[] | null): NodoArbol[] {
   return construir(definicion(equipos), '');
 }
+
+/** Route of the "CEROS" search row (the same in every tree) */
+export const RUTA_BUSCADOR = ['linea-de-esmaltado', 'linea-de-esmaltado/ceros'];
 
 /** Demo mode (no backend): the fixed CERO-010…013 */
 export const JERARQUIA_DEMO: NodoArbol[] = construirJerarquia(null);

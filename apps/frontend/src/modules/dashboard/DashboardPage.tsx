@@ -7,13 +7,14 @@ import { ArbolMovil } from './ArbolEquipos';
 import type { CeroCheck } from './ArbolEquipos';
 import { DonutFilters } from './DonutFilters';
 import { DonutPanel } from './DonutPanel';
+import type { SondaColor } from './DonutPanel';
 import type { PeriodoFechas } from './PeriodoSelector';
 import { fetchEquipo, fetchEquipos } from './equipos.service';
 import { BATERIA_PENDIENTE, fetchBateria } from './bateria.service';
 import type { BateriaData } from './bateria.service';
 import { BateriaPrototipo } from './BateriaPrototipo';
 import type { CeroId, DonutData } from './donutSimulation';
-import { construirJerarquia, JERARQUIA_DEMO, resolverRuta } from './jerarquiaDemo';
+import { codigoDeNumero, construirJerarquia, JERARQUIA_DEMO, numeroDeCodigo, resolverRuta, RUTA_BUSCADOR } from './jerarquiaDemo';
 import type { NodoArbol } from './jerarquiaDemo';
 import { demoBloquesData, fetchBloques } from './bloques.service';
 import type { BloquesData, CicloCompleto } from './bloques.service';
@@ -152,12 +153,32 @@ function rutaGuardada(): string[] {
   return [];
 }
 
+/** sessionStorage key of the CERO searched in the "CEROS" row (same life as vx_ruta) */
+const BUSCADO_KEY = 'vx_cero_buscado';
+
+/** Searched CERO kept in the tab, or null */
+function ceroGuardado(): string | null {
+  try {
+    const codigo = sessionStorage.getItem(BUSCADO_KEY);
+    return codigo ? codigoDeNumero(numeroDeCodigo(codigo)) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What the chosen route shows: the dashboard of a CERO (its equipment or its
- * Motor), or a message instead of the cards.
+ * Motor, or the one searched in the "CEROS" row), or a message instead of the cards.
  */
-function seleccionDe(ruta: string[], arbol: NodoArbol[]): { cero: CeroId } | { cero: null; aviso: string } {
+function seleccionDe(
+  ruta: string[],
+  arbol: NodoArbol[],
+  ceroBuscado: string | null,
+): { cero: CeroId } | { cero: null; aviso: string } {
   const nodos = resolverRuta(ruta, arbol) ?? [];
+  if (nodos.at(-1)?.nivel === 'buscador') {
+    return ceroBuscado ? { cero: ceroBuscado } : { cero: null, aviso: 'Escribe el número del CERO en la casilla "CEROS"' };
+  }
   const equipo = nodos.find((n) => n.nivel === 'equipo');
   const componente = nodos.find((n) => n.nivel === 'componente');
   if (!equipo) return { cero: null, aviso: 'Elige un equipo para ver su información' };
@@ -195,6 +216,8 @@ interface DashboardPageProps {
 export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPageProps) {
   // Route chosen in the equipment tree, kept across reloads
   const [rutaElegida, setRuta] = useState<string[]>(rutaGuardada);
+  // CERO searched in the "CEROS" row, kept across reloads like the route
+  const [ceroBuscado, setCeroBuscado] = useState<string | null>(ceroGuardado);
 
   // The tree: "Línea de esmaltado" is built from the CEROS of GET /api/equipos
   // each time the dashboard opens or reloads. Demo mode: the fixed tree.
@@ -219,8 +242,19 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
     }
   }
 
+  /** A number typed in the "CEROS" row: its CERO fills the dashboard */
+  function buscarCero(codigo: string) {
+    setCeroBuscado(codigo);
+    try {
+      sessionStorage.setItem(BUSCADO_KEY, codigo);
+    } catch {
+      // storage blocked: the search just is not kept
+    }
+    cambiarRuta(RUTA_BUSCADOR);
+  }
+
   // The CERO of the route (null: no equipment with data chosen)
-  const seleccionArbol = seleccionDe(ruta, arbol);
+  const seleccionArbol = seleccionDe(ruta, arbol, ceroBuscado);
   const seleccion: ReturnType<typeof seleccionDe> =
     seleccionArbol.cero !== null || arbolListo
       ? seleccionArbol
@@ -347,7 +381,18 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
     : bloques.status === 'data'
       ? bloques.data.estado_actual
       : null;
-  const motorInfo = estadoMostrado ? { ...mockData.motorInfo, estado: estadoMostrado } : mockData.motorInfo;
+  // Línea: the box the CERO is connected to today ("L4-C03"); demo mode keeps the simulated one
+  const linea = DEMO_MODE
+    ? mockData.motorInfo.linea
+    : equiposLista
+      ? (equiposLista.find((e) => e.codigo === cero)?.caja ?? 'Sin conexión')
+      : '…';
+  const motorInfo = { ...mockData.motorInfo, linea, ...(estadoMostrado ? { estado: estadoMostrado } : {}) };
+  // Sonda: green = Encendido, grey = Apagado, red = anything else (Evento,
+  // Mantenimiento, or the CERO could not be read); no dot while loading
+  const estadoSonda = bloques.status === 'data' ? bloques.data.estado_actual : null;
+  const sonda: SondaColor | null =
+    estadoSonda === 'ENCENDIDO' ? 'verde' : estadoSonda === 'APAGADO' ? 'gris' : estadoSonda || bloques.status === 'error' ? 'rojo' : null;
 
   // Trend X axis = the period of the events table (or the chosen cycle). Only
   // data of the current period counts: while its blocks load, the trend's own
@@ -397,7 +442,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   return (
     <div className={styles.dashboard}>
       {/* Desktop sidebar */}
-      <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
+      <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
 
       {/* Phone portrait: header, then the tree as a folding panel */}
       <header className={styles.mobileHeader}>
@@ -437,7 +482,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
           <LogoutIcon />
         </button>
       </header>
-      <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} />
+      <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} />
 
       <main className={styles.main}>
         <div className={styles.pageTitle}>
@@ -458,6 +503,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
                   elegido={cicloElegido}
                   onElegir={(c) => setSeleccionCiclo(c && ciclosActuales ? { ciclos: ciclosActuales, inicio: c.inicio } : null)}
                   motorInfo={motorInfo}
+                  sonda={sonda}
                   periodo={donut.periodo}
                   notice={donut.notice}
                 />

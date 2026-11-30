@@ -371,6 +371,31 @@ button.arbolBoton::after {
   outline-offset: -1px;
 }
 
+/* Search box of the "CEROS" row: the number of a CERO, watermark "Ej.: 18, 20" */
+.arbolBuscador {
+  flex: 0 0 auto;
+  width: 72px;
+  height: calc(var(--arbol-fila) - 6px);
+  margin: 0 4px 0 2px;
+  padding: 0 6px;
+  border: 1px solid rgba(127, 127, 127, 0.45);
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.12);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
+.arbolBuscador::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+
+.arbolBuscador:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 0;
+}
+
 .arbolCheck {
   flex: 0 0 auto;
   width: 16px;
@@ -1136,6 +1161,74 @@ button.arbolBoton::after {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Index mark of Producto, Estado and Línea: a small chevron in the same
+   8px slot as the Sonda dot, so the four titles line up; their values sit
+   under the title text */
+.motorInfoRow dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.motorInfoRow dt:not(.sondaTexto)::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 0 0;
+  border-top: 1.5px solid var(--vx-secondary);
+  border-right: 1.5px solid var(--vx-secondary);
+  transform: rotate(45deg);
+}
+
+.motorInfoRow dd {
+  padding-left: 14px;
+}
+
+/* "Sonda" row under Línea: a dot (green = Encendido, grey = Apagado, red = anything else) */
+.motorInfoRow dt.sondaTexto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--vx-primary);
+}
+
+.sondaPunto {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--vx-border);
+  background: transparent;
+}
+
+.sonda_verde {
+  background: var(--vx-ok);
+  border-color: var(--vx-ok);
+}
+
+.sonda_gris {
+  background: #90a4ae;
+  border-color: #90a4ae;
+}
+
+.sonda_rojo {
+  background: var(--vx-danger);
+  border-color: var(--vx-danger);
+}
+
+/* The dot's meaning, for screen readers only (sighted users see the color and the title) */
+.motorInfoRow dd.srOnlySonda {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .donutWrap {

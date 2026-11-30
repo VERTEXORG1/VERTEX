@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from 'react';
-import { textoRuta } from './jerarquiaDemo';
+import { useEffect, useId, useRef, useState } from 'react';
+import { codigoDeNumero, numeroDeCodigo, RUTA_BUSCADOR, textoRuta } from './jerarquiaDemo';
 import type { NodoArbol } from './jerarquiaDemo';
 import { ArbolGenerico } from './ArbolGenerico';
 import styles from './dashboard.module.css';
@@ -20,6 +20,56 @@ interface ArbolEquiposProps {
   onRutaChange: (ruta: string[], elegido?: NodoArbol) => void;
   /** Check of the CERO equipment in the route, shown next to it */
   verificacion: CeroCheck;
+  /** CERO searched in the "CEROS" row (null: none yet) */
+  ceroBuscado: string | null;
+  /** A number typed in the "CEROS" row: show that CERO */
+  onBuscar: (codigo: string) => void;
+}
+
+/** Wait after the last key before searching (Enter searches at once) */
+const ESPERA_BUSQUEDA_MS = 700;
+
+/**
+ * Search box of the "CEROS" row: the number of a CERO ("18", "6"…). It
+ * searches on Enter or a moment after the last key; only digits, up to 3.
+ */
+function BuscadorCeros({ ceroBuscado, onBuscar }: Pick<ArbolEquiposProps, 'ceroBuscado' | 'onBuscar'>) {
+  const [texto, setTexto] = useState(() => (ceroBuscado ? numeroDeCodigo(ceroBuscado) : ''));
+  const ultimo = useRef(ceroBuscado);
+
+  const buscar = (valor: string) => {
+    const codigo = codigoDeNumero(valor);
+    if (codigo && codigo !== ultimo.current) {
+      ultimo.current = codigo;
+      onBuscar(codigo);
+    }
+  };
+
+  useEffect(() => {
+    const t = window.setTimeout(() => buscar(texto), ESPERA_BUSQUEDA_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new text starts the wait
+  }, [texto]);
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      className={styles.arbolBuscador}
+      placeholder="Ej.: 18, 20"
+      aria-label="Número del CERO"
+      title="Escribe el número del CERO"
+      maxLength={3}
+      value={texto}
+      onChange={(e) => setTexto(e.target.value.replace(/\D/g, '').slice(0, 3))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          ultimo.current = null;
+          buscar(texto);
+        }
+      }}
+    />
+  );
 }
 
 function Verificacion({ estado }: { estado: CeroCheck }) {
@@ -47,7 +97,9 @@ function Verificacion({ estado }: { estado: CeroCheck }) {
  * Árbol de equipos (Área → Sección → Grupo → Equipo → Componente) sobre `ArbolGenerico`:
  * acordeón solo en las áreas y, junto al CERO de la ruta, el resultado de verificarlo.
  */
-export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion }: ArbolEquiposProps) {
+export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion, ceroBuscado, onBuscar }: ArbolEquiposProps) {
+  // The CERO shown by a node: its own, or the searched one for the "CEROS" row
+  const conCero = (o: NodoArbol) => !!o.cero || (o.nivel === 'buscador' && !!ceroBuscado);
   return (
     <ArbolGenerico
       nodos={nodos}
@@ -55,9 +107,14 @@ export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion }: ArbolE
       onRutaChange={onRutaChange}
       ariaLabel="Equipos de la planta"
       acordeonRaiz
-      // La verificación es del CERO de la ruta (el equipo o su Motor elegido)
-      adorno={(o, enRuta) => (o.cero && enRuta ? <Verificacion estado={verificacion} /> : null)}
-      mensaje={(o, enRuta) => (o.cero && enRuta && verificacion.status === 'error' ? verificacion.message : null)}
+      // La verificación es del CERO de la ruta (el equipo o su Motor elegido, o el buscado)
+      adorno={(o, enRuta) => (
+        <>
+          {o.nivel === 'buscador' && <BuscadorCeros ceroBuscado={ceroBuscado} onBuscar={onBuscar} />}
+          {conCero(o) && enRuta && <Verificacion estado={verificacion} />}
+        </>
+      )}
+      mensaje={(o, enRuta) => (conCero(o) && enRuta && verificacion.status === 'error' ? verificacion.message : null)}
     />
   );
 }
@@ -70,7 +127,9 @@ export function ArbolMovil(props: ArbolEquiposProps) {
   const [abierto, setAbierto] = useState(false);
   const panelId = useId();
   const boton = useRef<HTMLButtonElement>(null);
-  const texto = textoRuta(props.ruta, props.nodos);
+  // The "CEROS" row adds the searched CERO to the route text
+  const enBuscador = props.ruta.at(-1) === RUTA_BUSCADOR.at(-1);
+  const texto = textoRuta(props.ruta, props.nodos) + (enBuscador && props.ceroBuscado ? ` › ${props.ceroBuscado}` : '');
 
   return (
     <div className={styles.arbolMovil}>
@@ -94,6 +153,11 @@ export function ArbolMovil(props: ArbolEquiposProps) {
         <div id={panelId} className={styles.arbolMovilPanel}>
           <ArbolEquipos
             {...props}
+            onBuscar={(codigo) => {
+              props.onBuscar(codigo);
+              setAbierto(false);
+              boton.current?.focus();
+            }}
             onRutaChange={(ruta, elegido) => {
               props.onRutaChange(ruta, elegido);
               if (elegido?.nivel === 'equipo' || elegido?.nivel === 'componente') {
