@@ -19,6 +19,7 @@
 - **24/11/2026:** desplegados V010, sus procedimientos y el backend del repositorio (con `/api/captura/lotes` y `/bateria`; antes el servidor tenía el backend anterior a la batería). Respaldos previos: `/opt/vertex/respaldo-backend-20261124-0957.tgz` y `/var/opt/mssql/backup/VERTEX_DEMO-antes-V010-20261124-0957.bak`. El ESP32 envía a `https://vertex.sinerbyte.com` y sus lecturas del CERO-011 quedan en `VERTEX_DEMO`.
 - **24/11/2026 (commit `3835322`):** desplegado el complemento PRUEBA-CERO011 (backend y frontend). Respaldo previo: `/opt/vertex/respaldo-app-20261124-1039.tgz`. **El frontend del servidor es anterior al del repositorio** (sin panel de batería): se le aplicó solo este cambio; al desplegar el frontend completo aparecerá la batería.
 - **25/11/2026: el servidor es la única copia viva de las bases.** Su `VERTEX_DEMO` tenía 654.712 mediciones (las 654.470 originales, CERO-011 y las lecturas del ESP32).
+- **30/11/2026 (F04, Etapa 2):** desplegados backend y frontend de la Etapa 2 (consola de administrador) copiando el código de git (`git archive` + `rsync` sin `.env`, `node_modules` ni `dist`), `npm ci` y `npm run build` como `vertex`, y `systemctl restart vertex`. Respaldo previo: `/opt/vertex/respaldo-app-20261130-etapa2.tgz`. No hace falta push para actualizar el servidor. Se borró `VERTEX_ENSAYO` y sus `.bak`; quedan `VERTEX_DEMO-antes-V010-20261124-0957.bak` y `VERTEX_DEMO-antes-etapa2-20261130.bak`.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
@@ -78,12 +79,6 @@ Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example
 - calienta las consultas del dashboard (`/bloques` y `/mediciones` de CERO-010, 30 días, una tras otra, con su tiempo; si fallan solo avisa) y abre `http://localhost:5173`.
   - Si el dashboard aun así recibe un error, lo reintenta solo y ofrece "Reintentar"; no hace falta cerrar sesión.
   - Si el calentamiento agota los 30 s, falta memoria en SQL Server (ver **Memoria de SQL Server**).
-
-**Ensayo local contra `VERTEX_ENSAYO` del servidor:** `powershell -ExecutionPolicy Bypass -File start-ensayo.ps1` (F04).
-- La primera vez pide el destino SSH (y, si usa uno, el archivo de clave) y lo guarda en `%USERPROFILE%\.vertex\ensayo.json`, fuera del repositorio; para cambiarlo, borrar ese archivo.
-- Abre un túnel SSH al SQL Server del servidor (puerto local libre desde 14330), lee por SSH el `.env` del backend del servidor sin mostrarlo y crea un `.env` temporal en `%TEMP%\vertex-ensayo\` (base `VERTEX_ENSAYO`, backend en el 3100). Arranca el backend con `tsx --env-file=<temporal>` y Vite en el 5173 con `VITE_API_URL=http://localhost:3100` y `VITE_DEMO_MODE=false`; abre el navegador cuando `/health` dice `db: "conectada"`.
-- Se entra con `admin.vertex`; VERTEX pide cambiar la contraseña temporal en el primer ingreso.
-- Al pulsar una tecla en la ventana del script se cierran túnel, backend y frontend y se borra el `.env` temporal. `-Prueba` solo verifica el arranque y cierra solo.
 
 ```bash
 # Backend (requiere SQL Server con VERTEX_DEMO instalada)

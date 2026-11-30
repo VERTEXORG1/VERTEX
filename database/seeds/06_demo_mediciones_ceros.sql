@@ -34,7 +34,7 @@ GO
 -- Re-ejecutable: borra primero (por lotes) las mediciones, intervalos, intervenciones y ciclos
 -- de CERO-012..029 y vuelve a generar. Nunca toca CERO-010 ni CERO-011.
 -- Ejecutar con una cuenta con escritura (hace falta -I por los indices de Mediciones):
---   sqlcmd -b -I -f 65001 -d VERTEX_ENSAYO -i 06_demo_mediciones_ceros.sql
+--   sqlcmd -b -I -f 65001 -d VERTEX_DEMO -i 06_demo_mediciones_ceros.sql
 -- Para quitarlo: solo el bloque "Borrado" de abajo (o restaurar el respaldo previo).
 -- Despues: database/scripts/99_verificar_integridad_variables.sql (debe decir OK).
 -- ============================================================
@@ -42,8 +42,8 @@ GO
 SET NOCOUNT ON;
 GO
 
-IF DB_NAME() NOT IN ('VERTEX_ENSAYO','VERTEX_DEMO')
-    RAISERROR (N'Estos datos de prueba solo se aplican en VERTEX_ENSAYO o VERTEX_DEMO.', 20, 1) WITH LOG;
+IF DB_NAME() <> 'VERTEX_DEMO'
+    RAISERROR (N'Estos datos de prueba solo se aplican en VERTEX_DEMO.', 20, 1) WITH LOG;
 GO
 
 SET XACT_ABORT ON;

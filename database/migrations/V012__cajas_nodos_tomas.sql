@@ -25,11 +25,11 @@ GO
 --   dbo.TomaPresencia          si la toma tiene algo conectado (estado actual).
 --
 -- Sin datos de ejemplo: solo las 60 cajas (apagadas), sus 2 tomas y el perfil GA500.
--- La semilla de prueba esta en database/seeds/04_prueba_cajas_ensayo.sql.
+-- La semilla de demostracion esta en database/seeds/04b_demo_cajas.sql.
 -- Aditiva y re-ejecutable. NO toca tablas existentes.
 -- Requiere V010 (Dispositivos) y V011 (los procedimientos usan sp_vx_actor_admin_verificar).
 -- Revertir: database/scripts/09_revertir_V012.sql
--- Aplica a: VERTEX_DEMO, VERTEX_REAL y VERTEX_ENSAYO
+-- Aplica a: VERTEX_DEMO y VERTEX_REAL
 -- ============================================================
 
 SET NOCOUNT ON;

@@ -5,8 +5,8 @@ GO
 -- ============================================================
 -- V012_cajas_pruebas.sql
 -- Pruebas de V012 (cajas, nodos, tomas, inversores) y sus procedimientos.
--- Ejecutar SOLO en VERTEX_ENSAYO (o una base de pruebas), con una cuenta con
--- escritura:  sqlcmd -b -I -f 65001 -d VERTEX_ENSAYO -i V012_cajas_pruebas.sql
+-- Ejecutar SOLO en una base de pruebas (copia restaurada de VERTEX_DEMO), con una cuenta con
+-- escritura:  sqlcmd -b -I -f 65001 -d <BASE_DE_PRUEBAS> -i V012_cajas_pruebas.sql
 -- Necesita un usuario ADMINISTRADOR y las cajas L6-C09 y L6-C10 apagadas y sin nodo
 -- (la semilla solo activa L6-C01..C04). Usa nodos FFFFFFFFFF.. e inversores FFFF-TEST-..
 -- y al terminar borra lo que creo (asignaciones, nodos, inversores, Auditoria de la

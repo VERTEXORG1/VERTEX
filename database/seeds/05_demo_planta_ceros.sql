@@ -13,12 +13,12 @@ GO
 -- 15 de los 18 nuevos. Quedan SIN sonda CERO-017 (L2), CERO-023 (L4) y CERO-029 (L6).
 -- Variedad: se retira el nodo de L5-C08 y L2-C07 (cajas ACTIVA_SIN_NODO); las cajas apagadas
 -- y las tomas con inversor sin CERO ya existen por la semilla 04.
--- Requiere antes: V008-V012 y la semilla 04_prueba_cajas_ensayo.sql (ENSAYO) o 04b_demo_cajas.sql (DEMO).
+-- Requiere antes: V008-V012 y la semilla 04b_demo_cajas.sql.
 -- NO carga mediciones (eso lo hace otro script). No toca CERO-010 ni CERO-011 (solo les asigna sonda).
 -- Escrituras de planta por los sp_vx_* (motivo 'DATOS DE PRUEBA', actor admin.vertex, o admin.demo en VERTEX_DEMO).
 -- Re-ejecutable: si algo ya existe, no lo duplica.
 -- Ejecutar con una cuenta con escritura:
---   sqlcmd -b -I -f 65001 -d VERTEX_ENSAYO -i 05_demo_planta_ceros.sql
+--   sqlcmd -b -I -f 65001 -d VERTEX_DEMO -i 05_demo_planta_ceros.sql
 -- Para quitarlo (con sus mediciones ya borradas, usando -I): dejar sin CERO sus tomas
 --   (sp_vx_inversor_asignar_toma con @cero_codigo NULL), DELETE de AsignacionSondaCero de
 --   esos CEROS, de Sensores / EquipoMotorHistorial / Motores / EquiposCero de CERO-012..029
@@ -28,8 +28,8 @@ GO
 SET NOCOUNT ON;
 GO
 
-IF DB_NAME() NOT IN ('VERTEX_ENSAYO','VERTEX_DEMO')
-    RAISERROR (N'Estos datos de prueba solo se aplican en VERTEX_ENSAYO o VERTEX_DEMO.', 20, 1) WITH LOG;
+IF DB_NAME() <> 'VERTEX_DEMO'
+    RAISERROR (N'Estos datos de prueba solo se aplican en VERTEX_DEMO.', 20, 1) WITH LOG;
 GO
 
 DECLARE @admin UNIQUEIDENTIFIER = COALESCE(  -- en VERTEX_DEMO el administrador es admin.demo

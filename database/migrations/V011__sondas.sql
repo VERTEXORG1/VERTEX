@@ -22,7 +22,7 @@ GO
 --
 -- Aditiva y re-ejecutable. NO toca tablas existentes.
 -- Revertir: database/scripts/08_revertir_V011.sql
--- Aplica a: VERTEX_DEMO, VERTEX_REAL y VERTEX_ENSAYO
+-- Aplica a: VERTEX_DEMO y VERTEX_REAL
 -- ============================================================
 
 SET NOCOUNT ON;

@@ -4,7 +4,7 @@ GO
 
 -- ============================================================
 -- 04b_demo_cajas.sql
--- *** SEMILLA DE DEMOSTRACION *** (F04, Etapa 2). Equivalente a 04_prueba_cajas_ensayo.sql para VERTEX_DEMO. NUNCA en VERTEX_REAL.
+-- *** SEMILLA DE DEMOSTRACION *** (F04, Etapa 2). Cajas, nodos y tomas de demostracion para VERTEX_DEMO. NUNCA en VERTEX_REAL.
 -- Activa cajas por linea (L1 = 5, L2 = 7, L3 = 3, L4 = 6, L5 = 8, L6 = 4; 33 en total),
 -- cada una con un nodo FICTICIO (MAC FACE0000LLPP), 2 inversores FICTICIOS GA500 en
 -- sus tomas, y CERO-010 y CERO-011 en las dos tomas de L1-C01. El resto de las tomas

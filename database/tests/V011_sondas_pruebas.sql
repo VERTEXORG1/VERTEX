@@ -5,8 +5,8 @@ GO
 -- ============================================================
 -- V011_sondas_pruebas.sql
 -- Pruebas de V011 (sondas, asignaciones, OPCION_CAPTURA) y sus procedimientos.
--- Ejecutar SOLO en VERTEX_ENSAYO (o una base de pruebas), con una cuenta con
--- escritura:  sqlcmd -b -I -f 65001 -d VERTEX_ENSAYO -i V011_sondas_pruebas.sql
+-- Ejecutar SOLO en una base de pruebas (copia restaurada de VERTEX_DEMO), con una cuenta con
+-- escritura:  sqlcmd -b -I -f 65001 -d <BASE_DE_PRUEBAS> -i V011_sondas_pruebas.sql
 -- Necesita CERO-010 y CERO-011 sin sondas asignadas y un usuario ADMINISTRADOR.
 -- Usa sondas con ROM FFFFFFFF........ y al terminar borra lo que creo
 -- (sondas, asignaciones, Auditoria de la prueba) y deja OPCION_CAPTURA como estaba.
