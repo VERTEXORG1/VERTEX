@@ -29,6 +29,7 @@ import { TrendChart } from './TrendChart';
 import type { TrendEstado, TrendModo, TrendSeriesPoint } from './TrendChart';
 import { TrendVariablePicker } from './TrendVariablePicker';
 import { lineaReferencia } from './referenciasTendencia';
+import { ConsolaIcon } from '../consola/ConsolaIcon';
 import { UsuariosIcon } from './UsuariosIcon';
 import styles from './dashboard.module.css';
 
@@ -186,9 +187,10 @@ interface DashboardPageProps {
   onLogout: () => void;
   /** Opens the user administration; absent for roles without access */
   onUsuarios?: () => void;
+  onConsola?: () => void;
 }
 
-export function DashboardPage({ onLogout, onUsuarios }: DashboardPageProps) {
+export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPageProps) {
   // Route chosen in the equipment tree, kept across reloads
   const [ruta, setRuta] = useState<string[]>(rutaGuardada);
   // One period for the donut, the events table and the trend chart
@@ -377,7 +379,7 @@ export function DashboardPage({ onLogout, onUsuarios }: DashboardPageProps) {
   return (
     <div className={styles.dashboard}>
       {/* Desktop sidebar */}
-      <Sidebar ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} onLogout={onLogout} onUsuarios={onUsuarios} />
+      <Sidebar ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
 
       {/* Phone portrait: header, then the tree as a folding panel */}
       <header className={styles.mobileHeader}>
@@ -385,6 +387,17 @@ export function DashboardPage({ onLogout, onUsuarios }: DashboardPageProps) {
           <img src={emblema} alt="" />
         </div>
         <span className={styles.mobileTitle}>VERTEX</span>
+        {onConsola && (
+          <button
+            type="button"
+            className={styles.mobileLogout}
+            onClick={onConsola}
+            aria-label="Consola"
+            title="Consola"
+          >
+            <ConsolaIcon />
+          </button>
+        )}
         {onUsuarios && (
           <button
             type="button"

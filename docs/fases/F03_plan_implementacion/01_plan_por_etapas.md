@@ -20,7 +20,7 @@ Lo que tomaron de internet va en **negrilla**; las referencias están al final.
 - Monolito modular: carpetas nuevas en `apps/backend/src/domains/<dominio>` y `apps/frontend/src/modules/consola/`.
 - Toda escritura en la base va por un `sp_vx_*`, con transacción y `THROW`.
 - Cada cambio del administrador deja una fila en `Auditoria`, con el antes y el después.
-- Las rutas nuevas exigen token. Leer: Administrador e Ing. de Mantenimiento (ver decisión D1). Escribir: solo Administrador, con reautenticación en el traslado de sonda y en las marcas de mantenimiento.
+- Las rutas nuevas exigen token. Leer y escribir: solo el Administrador (decisión D1), con reautenticación en el traslado de sonda y en las marcas de mantenimiento.
 - Las migraciones se prueban primero en una base de ensayo (`VERTEX_ENSAYO`, restaurada de un `.bak` en el servidor), nunca primero en `VERTEX_DEMO`.
 - Cada etapa termina con pruebas en verde, revisión visual en `localhost:5173` (a 1360 px y a 375 px), tu aprobación y un commit `F03:`.
 

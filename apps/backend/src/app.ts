@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
@@ -30,6 +31,7 @@ export function createApp() {
   app.use('/api/identity', identityRouter);
   app.use('/api/equipos', equiposRouter);
   app.use('/api/captura', capturaRouter);
+  app.use('/api/admin', adminSondasRouter);
 
   return app;
 }

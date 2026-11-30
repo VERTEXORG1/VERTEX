@@ -131,10 +131,14 @@
 }
 
 /* "Usuarios" (admin roles only) goes right above "Cerrar sesión" */
-.sidebarUsuarios {
+.sidebarUsuarios,
+.sidebarConsola {
   margin: auto 12px 0;
 }
 
+/* "Consola" (Administrador only) goes above "Usuarios" and "Cerrar sesión" */
+.sidebarConsola + .sidebarUsuarios,
+.sidebarConsola + .sidebarLogout,
 .sidebarUsuarios + .sidebarLogout {
   margin-top: 0;
 }

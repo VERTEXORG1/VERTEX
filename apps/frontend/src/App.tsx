@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { AuthFlow } from './modules/auth/AuthFlow';
 import { leerSesion, logout, ROLES_ADMIN_USUARIOS } from './modules/auth/auth.service';
 import { UsersRolesPage } from './modules/admin/UsersRolesPage';
+import { ConsolaPage } from './modules/consola/ConsolaPage';
+import { puedeVerConsola } from './modules/consola/puedeVerConsola';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { DEMO_MODE } from './shared/api';
 
-type View = 'login' | 'cambiar' | 'dashboard' | 'usuarios';
+type View = 'login' | 'cambiar' | 'dashboard' | 'usuarios' | 'consola';
 
 /** A valid token of this tab (e.g. after F5) skips the login; a temporary password goes to the change */
 function vistaInicial(): View {
@@ -35,7 +37,20 @@ function App() {
     return <UsersRolesPage onVolver={() => setView('dashboard')} onLogout={salir} />;
   }
 
-  return <DashboardPage onLogout={salir} onUsuarios={puedeAdministrar ? () => setView('usuarios') : undefined} />;
+  // The console is for the Administrador only (the demo site shows it with simulated data)
+  const puedeConsola = puedeVerConsola();
+
+  if (view === 'consola' && puedeConsola) {
+    return <ConsolaPage onVolver={() => setView('dashboard')} onLogout={salir} />;
+  }
+
+  return (
+    <DashboardPage
+      onLogout={salir}
+      onUsuarios={puedeAdministrar ? () => setView('usuarios') : undefined}
+      onConsola={puedeConsola ? () => setView('consola') : undefined}
+    />
+  );
 }
 
 export default App;
