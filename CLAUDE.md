@@ -27,7 +27,7 @@ Express y base de datos SQL Server.
 | F02a · Investigación BI/UX y migraciones propuestas para la consola de administrador | Aprobada (29/11/2026): investigación BI/UX y migraciones V011–V014 en papel; decisiones del 29/11 incorporadas (purga 80/50 %, avisos de 24 h por color, SQL 2025 Express, copia fija de la Opción A antes de F03) | `docs/fases/F02a_investigacion_bi_ux/ESTADO.md` |
 | F02b · Cinco propuestas HTML del dashboard de administrador | Aprobada (29/11/2026): P6 = Distribución (esquema de planta, de P5) + Detalle (árbol tipo VS Code, tabla y especificación, de P1) + ficha del CERO en la misma página (datos técnicos editables, dona, paquetes del ESP32 en vivo, tendencia); bocetos en `bocetos/` | `docs/fases/F02b_propuestas_html/ESTADO.md` |
 | F03 · Plan de implementación de la propuesta elegida | Aprobada (29/11/2026): plan de 9 etapas (0–8) con D1–D12 respondidas. Consola solo para el usuario, selector de Opción A/B, umbrales y parámetros ajustables, programación del ESP32 desde la consola, cortes de energía y falta de red internos, y estudio del GA500 | `docs/fases/F03_plan_implementacion/ESTADO.md` |
-| F04 · Implementación de P6 por etapas | Por hacer | (se creará) |
+| F04 · Implementación de P6 por etapas | En curso: Etapa 0 hecha (29/11/2026): marca `opcion-A`, `VERTEX_ENSAYO`, token en `/api/equipos`, respaldo preparado sin activar | `docs/fases/F04_implementacion/ESTADO.md` |
 
 **Regla de fases:**
 - Cada fase tiene su carpeta `docs/fases/<fase>/` con un `ESTADO.md`: estado, conversación, entregables, archivos tocados, pruebas y cómo corregirla. Al aprobarla, se marca aquí y se hace commit solo con "aprobado".

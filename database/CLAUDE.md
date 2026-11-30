@@ -101,3 +101,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | Fase | Fecha | Archivos | Cambio |
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
+| F04 | 29/11/2026 | `scripts/respaldo_nocturno.sh`, `scripts/copia_semanal_drive.sh` | Etapa 0: respaldo nocturno (7 copias) y copia semanal a Drive, preparados **sin activar**; se activan al empezar la captura real. `VERTEX_ENSAYO` creada en el servidor; V008 y V009 faltan en todas las bases, V010 solo en `VERTEX_DEMO`. |

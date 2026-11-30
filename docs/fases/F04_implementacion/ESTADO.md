@@ -35,7 +35,6 @@ Agentes (Sonnet 5.5; coordinador Opus 5.5): base de datos, backend, frontend (de
 
 ## Pendientes para la Etapa 1
 - Ensayar V008 y V009 en `VERTEX_ENSAYO` antes de V011 (requiere aprobación).
-- `apps/backend/CLAUDE.md` todavía dice que `/api/equipos` va sin autenticación (falta la aprobación para actualizar CLAUDE.md).
 
 ## Pendientes del usuario
 - Confirmar en el panel de Hetzner si el respaldo diario está activo. El 29/11 la consola no abría desde la red de su casa, aunque sí desde el servidor; se le sugirió probar con datos móviles.

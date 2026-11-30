@@ -102,3 +102,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | Fase | Fecha | Archivos | Cambio |
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
+| F04 | 29/11/2026 | `modules/auth/auth.service.ts`, `modules/dashboard/{equipos,bateria,bloques,operacion}.service.ts` | Etapa 0: `cabeceraAuth()` envía el token a `/api/equipos`; el modo demo no cambia. |

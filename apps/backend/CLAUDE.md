@@ -15,7 +15,7 @@
   - 200 `{ encontrado: true, codigo, nombre, area }`.
   - 404 `{ encontrado: false, mensaje: "Equipo no encontrado" }`.
   - 503 `{ encontrado: false, mensaje: "Sin conexión a la base de datos" }` si SQL Server no responde.
-  - Sin autenticación por ahora; es una prueba de conexión dashboard → backend → base de datos.
+  - Todas las rutas `/api/equipos/*` exigen token (`authenticate` en `equipos.routes.ts`, desde F04): 401 sin token o con token inválido, 403 con contraseña temporal. Pruebas en `equipos/tests/equipos.spec.ts`.
 - **El cálculo de estados vive en `dbo.sp_vx_resumen_estados`** (ver Base de datos); Node solo lo ejecuta (`ejecutarResumenEstados` en `equipos.service.ts`). No hay lógica de estados en Node ni en el frontend.
 - **Período** (`leerPeriodo` en el controller, tipo `Periodo` en el service) en `/resumen`, `/bloques` y `/mediciones`:
   - `?dias=N` (1 a 3650): de `MAX(event_time) - N días` al último registro;
@@ -51,7 +51,6 @@
   - 200 `{ recibidas, nuevas, duplicadas, rechazadas, mediciones }`; 503 sin base (el dispositivo reintenta).
   - Guarda con `sp_vx_captura_lote_recibir`; Node no tiene lógica de duplicados. Pruebas en `captura/tests/captura.spec.ts`.
 - Pendiente:
-  - las rutas de datos (`/api/equipos/...`) todavía no exigen el token (habría que enviarlo desde el frontend y desde `start-vertex.ps1`);
   - V007 y sus cinco procedimientos están aplicados en `VERTEX_DEMO`, no en `VERTEX_REAL`;
   - el resto de dominios (mantenimiento, auditoría): sus archivos vacíos se borraron el 18/11/2026 (también los 6 `*.spec.ts` vacíos, `packages/shared` y `docker-compose.yml`, vacíos); se crearán al implementarlos.
 - La autenticación final será contra el Directorio Activo corporativo; la tabla de usuarios es para la demo.
@@ -63,3 +62,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | Fase | Fecha | Archivos | Cambio |
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
+| F04 | 29/11/2026 | `src/domains/equipos/equipos.routes.ts`, `src/domains/equipos/tests/equipos.spec.ts`, `vitest.config.mts` | Etapa 0: token obligatorio en `/api/equipos/*`. |
