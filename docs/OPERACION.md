@@ -22,6 +22,7 @@
 - **30/11/2026 (F04, Etapa 2):** desplegados backend y frontend de la Etapa 2 (consola de administrador) copiando el código de git (`git archive` + `rsync` sin `.env`, `node_modules` ni `dist`), `npm ci` y `npm run build` como `vertex`, y `systemctl restart vertex`. Respaldo previo: `/opt/vertex/respaldo-app-20261130-etapa2.tgz`. No hace falta push para actualizar el servidor. Se borró `VERTEX_ENSAYO` y sus `.bak`; quedan `VERTEX_DEMO-antes-V010-20261124-0957.bak` y `VERTEX_DEMO-antes-etapa2-20261130.bak`.
 
 - **30/11/2026 (F04, árbol con los CEROS reales, commit `4f76f34`):** desplegado igual que la Etapa 2, sin copia previa del código (regla nueva: git guarda cada versión; la base se respalda solo si cambian tablas o datos). `sp_vx_equipos_listar` aplicado antes en `VERTEX_DEMO`. Comprobado: `/health` conectada, `GET /api/equipos` 401 sin sesión, frontend nuevo servido.
+- **30/11/2026 (F04, punto 1: buscador de CEROS y Sonda en la dona, commit `b1cbe66`):** solo frontend, desplegado igual (`git archive` de `apps/frontend` + `rsync`, `npm ci`, `npm run build` como `vertex`). Comprobado: paquete nuevo servido, `/health` conectada.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
