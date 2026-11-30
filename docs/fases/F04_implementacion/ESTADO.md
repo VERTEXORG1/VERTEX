@@ -125,7 +125,7 @@ Revisó las capturas y rechazó el frontend. El error fue del coordinador: el br
 - Lo tomado de internet va en **negrilla**, con (Autor, año) y referencias APA 7 al final.
 - Primera persona y respuestas muy concisas; el usuario no es programador.
 
-## Etapa 2: datos de prueba para ver la consola (aprobado por el usuario el 30/11/2026, sin ejecutar)
+## Etapa 2: datos de prueba para ver la consola (aprobado el 30/11/2026; hecho en VERTEX_ENSAYO)
 Motivo: en `VERTEX_ENSAYO` no hay sondas ni CEROS activos fuera del CERO-010, así que la consola no muestra señales ni marcas.
 - **Dónde:** primero en `VERTEX_ENSAYO` (servidor Hetzner, vía `start-ensayo.ps1`). Tras la aprobación del usuario se pasa a `VERTEX_DEMO` (respaldo antes) y luego se BORRA `VERTEX_ENSAYO` y lo hecho para el ensayo: queda solo `VERTEX_DEMO` con todo cargado.
 - **Esquema:** aplicar las migraciones de la Etapa 2 (V012 cajas/nodos/tomas y procedimientos `R__sp_vx_*`) si faltan.
@@ -134,4 +134,10 @@ Motivo: en `VERTEX_ENSAYO` no hay sondas ni CEROS activos fuera del CERO-010, as
 - **Método para ahorrar trabajo:** NO reminar desde cero. Copiar las lecturas existentes del CERO-010 a los demás CEROS, recortadas al periodo, con variaciones (desfase de tiempos, ruido, distintos periodos de eventos, alertas y fecha de mantenimiento) para que no queden iguales; luego recalcular estados y eventos con los procedimientos existentes.
 - **No tocar:** datos actuales del CERO-010 ni las lecturas reales del ESP32 en CERO-011.
 - **Agentes:** 2 en serie (Sonnet 5.5): 1) migraciones + cajas/nodos/tomas/inversores/sondas; 2) copia/variación de mediciones + recálculo. Claude (Opus 5.5) revisa.
-- **Pendiente aparte:** el usuario aún no aprueba los 9 ajustes de la consola (vista previa `preview-consola.html` y `src/preview/` siguen sin borrar; sin commit).
+
+## Etapa 2: cierre (30/11/2026) — commit 685f4be, sin push
+- **Aprobado por el usuario:** consola D4 con los 9 ajustes (scroll en todas las líneas, cabecera clara, "Nodo L1-C01" con punto verde, sonda verde / sin sonda rojo, pulso solo con CERO, "Pendiente" que late y abre sus pendientes, 10 posiciones con las deshabilitadas en gris punteado y "Activar", Dashboard/Distribución/Detalle y "← Volver") y la vista de la caja en una sola pantalla en el computador (sin la leyenda de señales; la figura se escala al alto disponible). Vista previa de desarrollo borrada.
+- **Datos de prueba en VERTEX_ENSAYO (hecho):** respaldo `VERTEX_ENSAYO-antes-datos-20261130.bak`; semillas `05_demo_planta_ceros.sql` (CERO-012…029, 3 por línea, 17 sondas, sin sonda 017/023/029, L2-C07 y L5-C08 sin nodo) y `06_demo_mediciones_ceros.sql` (cada 5 min, 20/09–30/11, 1 836 775 mediciones, un mantenimiento de 4–26 h por CERO, evento sostenido en 015/018/024/027, CERO-020 y 026 desconectados al final). La base pasó de 592 MB a 2,3 GB (25 GB libres). Acceso: `sa` con la clave leída en el servidor (`/root/.vertex-sql-sa`, autorizado por el usuario solo para ensayo); SQL Server escucha en 127.0.0.1,1433.
+- **Siguiente paso (confirmar con el usuario justo antes, toca producción):** respaldo de `VERTEX_DEMO`; aplicar V012 + procedimientos + una semilla de cajas para DEMO (la 04 solo admite ENSAYO) + 05 + 06, sin tocar CERO-010 ni las lecturas reales de CERO-011; probar `vertex.sinerbyte.com`; después borrar `VERTEX_ENSAYO` y lo hecho solo para el ensayo.
+- **Pendiente pedido por el usuario (sin diseñar):** el hueco de mantenimiento (> 30 min) debe ser configurable; un CERO sin lecturas se compara con sus vecinos para distinguir corte de energía de apagado; el mantenimiento se confirma a mano desde la lista de pendientes (el CERO puede desconectarse con su sonda para usar la toma con otro).
+- **Prueba frágil:** `planta.test.tsx` "Esc cierra solo el diálogo de encima" falló una vez por tiempo (5 s) con la máquina cargada; luego pasó.
