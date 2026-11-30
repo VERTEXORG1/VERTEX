@@ -21,6 +21,8 @@
 - **25/11/2026: el servidor es la única copia viva de las bases.** Su `VERTEX_DEMO` tenía 654.712 mediciones (las 654.470 originales, CERO-011 y las lecturas del ESP32).
 - **30/11/2026 (F04, Etapa 2):** desplegados backend y frontend de la Etapa 2 (consola de administrador) copiando el código de git (`git archive` + `rsync` sin `.env`, `node_modules` ni `dist`), `npm ci` y `npm run build` como `vertex`, y `systemctl restart vertex`. Respaldo previo: `/opt/vertex/respaldo-app-20261130-etapa2.tgz`. No hace falta push para actualizar el servidor. Se borró `VERTEX_ENSAYO` y sus `.bak`; quedan `VERTEX_DEMO-antes-V010-20261124-0957.bak` y `VERTEX_DEMO-antes-etapa2-20261130.bak`.
 
+- **30/11/2026 (F04, árbol con los CEROS reales, commit `4f76f34`):** desplegado igual que la Etapa 2, sin copia previa del código (regla nueva: git guarda cada versión; la base se respalda solo si cambian tablas o datos). `sp_vx_equipos_listar` aplicado antes en `VERTEX_DEMO`. Comprobado: `/health` conectada, `GET /api/equipos` 401 sin sesión, frontend nuevo servido.
+
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
 - Lo dicho más arriba sobre migraciones aplicadas "en `VERTEX_DEMO` local" es historial: hoy no hay base local.

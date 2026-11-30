@@ -62,7 +62,7 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 - Las variables CSS `--vx-*` están definidas en `dashboard.module.css` y no se redefinen.
 - No hay dependencias de gráficos: la dona y la tendencia son SVG puro. Los íconos son SVG inline.
 - Nunca guardar contraseñas, tokens ni hashes en archivos versionados.
-- Commits y push solo cuando el usuario lo apruebe explícitamente ("aprobado"). Antes de cualquier push, indicar qué cambios afectan al sitio de Cloudflare (`apps/frontend`) y revisarlos en local (`localhost:5173`). Netlify ya no está vinculado (desde el 18/11/2026).
+- **Commits y respaldos (30/11/2026):** cada avance funcional que el usuario aprueba ("aprobado") se guarda en un commit, para tener un punto de regreso. El push sigue necesitando su permiso cada vez. Antes de desplegar no se copia el código (git guarda cada versión); la base se respalda solo cuando cambian tablas o datos (un procedimiento se revierte aplicando su versión anterior de git). Antes de cualquier push, indicar qué cambios afectan al sitio de Cloudflare (`apps/frontend`) y revisarlos en local (`localhost:5173`). Netlify ya no está vinculado (desde el 18/11/2026).
 - Al probar en el navegador con Chrome headless, cerrar todos sus procesos (perfil temporal) al terminar: si quedan abiertos agotan la memoria y SQL Server deja de responder.
 
 ## Reglas de trabajo con Claude
@@ -73,7 +73,8 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 
 **Regla de inicio de conversación (28/11/2026)**
 - Leer solo el `ESTADO.md` de la fase en curso (`docs/fases/<fase>/`) y los archivos que lista.
-- Primer mensaje, breve y en este orden: 1) qué agentes intervienen; 2) qué fase o parte de la fase se ejecutará; 3) cómo se ejecutará; 4) modelo. Esperar la aprobación o las correcciones del usuario antes de hacer nada.
+- Primer mensaje, breve y en este orden: 1) qué se entendió; 2) qué agentes intervienen y con qué modelo; 3) qué fase o parte se ejecutará y qué se toca; 4) cómo se ejecutará. Esperar la aprobación o las correcciones del usuario antes de hacer nada.
+- **Obligatorio en cada tema nuevo, no solo al empezar (30/11/2026):** cada vez que el usuario pide algo distinto o corrige lo entendido, se repite ese mensaje y se espera su visto bueno; se mejora el plan juntos y solo después se ejecuta. Así no se pierden trabajos ni tokens.
 - **Modelo (29/11/2026):** el primer mensaje indica qué modelo debe elegir el usuario en el selector de la app para esa conversación y qué modelo usará cada agente. Claude asigna el modelo a cada agente al lanzarlo; el usuario no selecciona nada para los agentes.
 - Antes de cualquier cambio, pedir información y aprobación. En el frontend, además, mostrar los cambios en local para validarlos.
 
