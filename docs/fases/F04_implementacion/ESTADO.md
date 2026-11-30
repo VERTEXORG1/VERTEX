@@ -18,7 +18,7 @@ Lo hecho y en producción (`vertex.sinerbyte.com`, commits `4f76f34` y `8fb43d5`
 
 **Reglas:** no hacen falta reglas nuevas en `CLAUDE.md` (decisión del 30/11/2026: el error de traspaso fue no nombrar este archivo en el resumen, y la regla ya lo exige). Cada conversación nueva lee primero este archivo y el `CLAUDE.md` de la carpeta que toca, y su primer mensaje es el plan (qué entendió, agentes y modelo, qué se toca, cómo).
 
-**Herramientas de prueba en el PC (borrar al terminar la parte 1):** túnel SSH de solo lectura (puerto local 14330), `.env` temporal en `%LOCALAPPDATA%\Temp\vertex-arbol\`, configuración `backend-tunel` en `.claude/launch.json` (no se sube) y sesión de administrador de prueba en el navegador del panel (token local de 8 h, sin contraseña). Acceso al servidor: `%USERPROFILE%\.vertex\ensayo.json` (utf-8-sig, nunca mostrarlo); ayudante SQL `sqlrun.ps1 <archivo.sql> -Base VERTEX_DEMO` (copia en `%LOCALAPPDATA%\Tempertex-arbol\sqlrun.ps1`; lee la clave de `sa` en el servidor).
+**Herramientas de prueba en el PC (borrar al terminar la parte 1):** túnel SSH de solo lectura (puerto local 14330), `.env` temporal en `%LOCALAPPDATA%\Temp\vertex-arbol\`, configuración `backend-tunel` en `.claude/launch.json` (no se sube) y sesión de administrador de prueba en el navegador del panel (token local de 8 h, sin contraseña). Acceso al servidor: `%USERPROFILE%\.vertex\ensayo.json` (utf-8-sig, nunca mostrarlo); ayudante SQL `sqlrun.ps1 <archivo.sql> -Base VERTEX_DEMO` (copia en `%LOCALAPPDATA%\Temp\vertex-arbol\sqlrun.ps1`; lee la clave de `sa` en el servidor).
 
 ## Para empezar
 - Leer solo este archivo y luego:
