@@ -4,6 +4,7 @@ import {
   findBateria,
   findBloques,
   findEquipo,
+  findEquipos,
   findMediciones,
   findResumen,
   VARIABLES_TENDENCIA,
@@ -78,6 +79,14 @@ async function responder(res: Response, que: string, consulta: () => Promise<unk
     console.error(`Error consultando ${que}:`, err instanceof Error ? err.message : err);
     res.status(500).json({ mensaje: 'Error interno del servidor' });
   }
+}
+
+/**
+ * GET /api/equipos → { equipos: [{ codigo, nombre, linea, caja, toma }] }:
+ * CEROS with readings and where they are connected today (dashboard tree).
+ */
+export async function getEquipos(_req: Request, res: Response) {
+  await responder(res, 'equipos', async () => ({ equipos: await findEquipos() }));
 }
 
 /** GET /api/equipos/:codigo → { encontrado, codigo, nombre, area } */

@@ -8,6 +8,7 @@ import { UsuariosIcon } from './UsuariosIcon';
 import styles from './dashboard.module.css';
 
 interface SidebarProps {
+  arbol: NodoArbol[];
   ruta: string[];
   onRutaChange: (ruta: string[], elegido?: NodoArbol) => void;
   verificacion: CeroCheck;
@@ -18,7 +19,7 @@ interface SidebarProps {
 }
 
 /** Left panel (desktop and phone landscape): logo, equipment tree, users and logout */
-export function Sidebar({ ruta, onRutaChange, verificacion, onLogout, onUsuarios, onConsola }: SidebarProps) {
+export function Sidebar({ arbol, ruta, onRutaChange, verificacion, onLogout, onUsuarios, onConsola }: SidebarProps) {
   return (
     <aside className={styles.sidebar}>
       <div className={styles.sidebarLogo}>
@@ -28,7 +29,7 @@ export function Sidebar({ ruta, onRutaChange, verificacion, onLogout, onUsuarios
         <span className={styles.logoText}>VERTEX</span>
       </div>
       <nav className={styles.sidebarArbol} aria-label="Equipos">
-        <ArbolEquipos ruta={ruta} onRutaChange={onRutaChange} verificacion={verificacion} />
+        <ArbolEquipos nodos={arbol} ruta={ruta} onRutaChange={onRutaChange} verificacion={verificacion} />
       </nav>
       {onConsola && (
         <button type="button" className={`${styles.sidebarItem} ${styles.sidebarConsola}`} onClick={onConsola}>

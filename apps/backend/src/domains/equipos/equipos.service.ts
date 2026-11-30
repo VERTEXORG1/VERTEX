@@ -72,6 +72,34 @@ export async function findEquipo(codigo: string): Promise<Equipo | null> {
   }
 }
 
+/** A CERO for the dashboard tree, with the place it is connected to today */
+export interface EquipoArbol {
+  codigo: string;
+  nombre: string;
+  /** Plant line 1..6 (null: not connected to any outlet) */
+  linea: number | null;
+  /** Inverter box code, e.g. L1-C01 (null: not connected) */
+  caja: string | null;
+  /** Outlet number in the box (null: not connected) */
+  toma: number | null;
+}
+
+/**
+ * Active CEROS with at least one reading and their current line, box and
+ * outlet (dbo.sp_vx_equipos_listar). Throws DbUnavailableError when SQL
+ * Server cannot be reached or does not answer in time.
+ */
+export async function findEquipos(): Promise<EquipoArbol[]> {
+  try {
+    const result = await new sql.Request().execute<EquipoArbol>('dbo.sp_vx_equipos_listar');
+    return result.recordset;
+  } catch (err) {
+    const errorBase = errorDeBase(err);
+    if (errorBase) throw errorBase;
+    throw err;
+  }
+}
+
 /**
  * Period of a query: the last `dias` days up to the latest record (null: all
  * the data), or a date range [desde, hasta). The stored procedures clip it

@@ -11,6 +11,10 @@ vi.mock('../equipos.service', async (importOriginal) => {
     findEquipo: vi.fn(async (codigo: string) =>
       codigo === 'CERO-010' ? { codigo, nombre: 'Equipo de prueba', area: 'Area de prueba' } : null,
     ),
+    findEquipos: vi.fn(async () => [
+      { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null },
+    ]),
   };
 });
 
@@ -51,5 +55,29 @@ describe('/api/equipos exige sesión', () => {
   it('con token válido y equipo inexistente responde 404', async () => {
     const res = await request(app).get('/api/equipos/NO-EXISTE').set('Authorization', `Bearer ${token()}`);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/equipos (lista para el árbol)', () => {
+  it('sin token responde 401', async () => {
+    const res = await request(app).get('/api/equipos');
+    expect(res.status).toBe(401);
+  });
+
+  it('con token de cualquier rol devuelve los CEROS con su línea, caja y toma', async () => {
+    const res = await request(app).get('/api/equipos').set('Authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(200);
+    expect(res.body.equipos).toEqual([
+      { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null },
+    ]);
+  });
+
+  it('sin base responde 503', async () => {
+    const servicio = await import('../equipos.service');
+    vi.mocked(servicio.findEquipos).mockRejectedValueOnce(new servicio.DbUnavailableError(null));
+    const res = await request(app).get('/api/equipos').set('Authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ mensaje: 'Sin conexión a la base de datos' });
   });
 });

@@ -8,12 +8,13 @@ import type { CeroCheck } from './ArbolEquipos';
 import { DonutFilters } from './DonutFilters';
 import { DonutPanel } from './DonutPanel';
 import type { PeriodoFechas } from './PeriodoSelector';
-import { fetchEquipo } from './equipos.service';
+import { fetchEquipo, fetchEquipos } from './equipos.service';
 import { BATERIA_PENDIENTE, fetchBateria } from './bateria.service';
 import type { BateriaData } from './bateria.service';
 import { BateriaPrototipo } from './BateriaPrototipo';
 import type { CeroId, DonutData } from './donutSimulation';
-import { resolverRuta } from './jerarquiaDemo';
+import { construirJerarquia, JERARQUIA_DEMO, resolverRuta } from './jerarquiaDemo';
+import type { NodoArbol } from './jerarquiaDemo';
 import { demoBloquesData, fetchBloques } from './bloques.service';
 import type { BloquesData, CicloCompleto } from './bloques.service';
 import { demoMedicionesData, fetchMediciones, fetchMedicionesDetalle, minutosDetalle } from './operacion.service';
@@ -137,13 +138,14 @@ function fechasDelPeriodo(periodo: Periodo, ultimos: BloquesData | null): Period
 const RUTA_KEY = 'vx_ruta';
 
 /**
- * Saved route, if every level still exists in the tree data; otherwise the
- * root (empty route). sessionStorage may be unavailable: then also the root.
+ * Saved route (ids from the root down), or the root (empty route) when it is
+ * unreadable or sessionStorage is unavailable. Whether every level still
+ * exists is checked once the tree is loaded (see `rutaVigente`).
  */
 function rutaGuardada(): string[] {
   try {
     const ruta: unknown = JSON.parse(sessionStorage.getItem(RUTA_KEY) ?? '[]');
-    if (Array.isArray(ruta) && ruta.every((id) => typeof id === 'string') && resolverRuta(ruta)) return ruta;
+    if (Array.isArray(ruta) && ruta.every((id) => typeof id === 'string')) return ruta;
   } catch {
     // unreadable or blocked storage: start at the root
   }
@@ -154,8 +156,8 @@ function rutaGuardada(): string[] {
  * What the chosen route shows: the dashboard of a CERO (its equipment or its
  * Motor), or a message instead of the cards.
  */
-function seleccionDe(ruta: string[]): { cero: CeroId } | { cero: null; aviso: string } {
-  const nodos = resolverRuta(ruta) ?? [];
+function seleccionDe(ruta: string[], arbol: NodoArbol[]): { cero: CeroId } | { cero: null; aviso: string } {
+  const nodos = resolverRuta(ruta, arbol) ?? [];
   const equipo = nodos.find((n) => n.nivel === 'equipo');
   const componente = nodos.find((n) => n.nivel === 'componente');
   if (!equipo) return { cero: null, aviso: 'Elige un equipo para ver su información' };
@@ -192,7 +194,17 @@ interface DashboardPageProps {
 
 export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPageProps) {
   // Route chosen in the equipment tree, kept across reloads
-  const [ruta, setRuta] = useState<string[]>(rutaGuardada);
+  const [rutaElegida, setRuta] = useState<string[]>(rutaGuardada);
+
+  // The tree: "Línea de esmaltado" is built from the CEROS of GET /api/equipos
+  // each time the dashboard opens or reloads. Demo mode: the fixed tree.
+  const equiposBackend = useBackend(DEMO_MODE ? null : 'equipos', (signal) => fetchEquipos(signal));
+  const equiposLista = equiposBackend.status === 'data' ? equiposBackend.data : null;
+  const arbol = useMemo(() => (DEMO_MODE ? JERARQUIA_DEMO : construirJerarquia(equiposLista ?? [])), [equiposLista]);
+  const arbolListo = DEMO_MODE || equiposBackend.status === 'data';
+  // A saved route whose levels no longer exist goes back to the root, but
+  // only once the tree is loaded (until then its CERO is not in it yet)
+  const ruta = !arbolListo || resolverRuta(rutaElegida, arbol) ? rutaElegida : [];
   // One period for the donut, the events table and the trend chart
   const [periodo, setPeriodo] = useState<Periodo>(PERIODO_INICIAL);
   const [variableId, setVariableId] = useState<TrendVariableId>('corriente');
@@ -208,7 +220,13 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   }
 
   // The CERO of the route (null: no equipment with data chosen)
-  const seleccion = seleccionDe(ruta);
+  const seleccionArbol = seleccionDe(ruta, arbol);
+  const seleccion: ReturnType<typeof seleccionDe> =
+    seleccionArbol.cero !== null || arbolListo
+      ? seleccionArbol
+      : equiposBackend.status === 'error'
+        ? { cero: null, aviso: `No se pudo cargar la lista de equipos: ${equiposBackend.message}` }
+        : { cero: null, aviso: 'Cargando equipos…' };
   const cero = seleccion.cero;
 
   // The chosen CERO is checked against the database; a newer choice cancels
@@ -379,7 +397,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   return (
     <div className={styles.dashboard}>
       {/* Desktop sidebar */}
-      <Sidebar ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
+      <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
 
       {/* Phone portrait: header, then the tree as a folding panel */}
       <header className={styles.mobileHeader}>
@@ -419,7 +437,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
           <LogoutIcon />
         </button>
       </header>
-      <ArbolMovil ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} />
+      <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} />
 
       <main className={styles.main}>
         <div className={styles.pageTitle}>

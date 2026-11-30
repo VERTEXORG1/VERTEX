@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middleware/authenticate';
-import { getBateria, getBloques, getEquipo, getMediciones, getResumen } from './equipos.controller';
+import { getBateria, getBloques, getEquipo, getEquipos, getMediciones, getResumen } from './equipos.controller';
 
 export const equiposRouter = Router();
 
@@ -8,6 +8,7 @@ export const equiposRouter = Router();
 // it sends its data to /api/captura/lotes with its own device key.
 equiposRouter.use(authenticate);
 
+equiposRouter.get('/', getEquipos);
 equiposRouter.get('/:codigo', getEquipo);
 equiposRouter.get('/:codigo/bateria', getBateria);
 equiposRouter.get('/:codigo/bloques', getBloques);

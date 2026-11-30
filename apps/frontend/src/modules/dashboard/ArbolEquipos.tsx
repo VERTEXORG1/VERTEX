@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { JERARQUIA_DEMO, textoRuta } from './jerarquiaDemo';
+import { textoRuta } from './jerarquiaDemo';
 import type { NodoArbol } from './jerarquiaDemo';
 import { ArbolGenerico } from './ArbolGenerico';
 import styles from './dashboard.module.css';
@@ -12,6 +12,8 @@ export type CeroCheck =
   | { status: 'error'; message: string };
 
 interface ArbolEquiposProps {
+  /** The tree (built from GET /api/equipos, or the fixed demo tree) */
+  nodos: NodoArbol[];
   /** Ids from the root down: the chosen route */
   ruta: string[];
   /** `elegido`: the node just added to the route (only when going down) */
@@ -45,10 +47,10 @@ function Verificacion({ estado }: { estado: CeroCheck }) {
  * Árbol de equipos (Área → Sección → Grupo → Equipo → Componente) sobre `ArbolGenerico`:
  * acordeón solo en las áreas y, junto al CERO de la ruta, el resultado de verificarlo.
  */
-export function ArbolEquipos({ ruta, onRutaChange, verificacion }: ArbolEquiposProps) {
+export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion }: ArbolEquiposProps) {
   return (
     <ArbolGenerico
-      nodos={JERARQUIA_DEMO}
+      nodos={nodos}
       ruta={ruta}
       onRutaChange={onRutaChange}
       ariaLabel="Equipos de la planta"
@@ -68,7 +70,7 @@ export function ArbolMovil(props: ArbolEquiposProps) {
   const [abierto, setAbierto] = useState(false);
   const panelId = useId();
   const boton = useRef<HTMLButtonElement>(null);
-  const texto = textoRuta(props.ruta);
+  const texto = textoRuta(props.ruta, props.nodos);
 
   return (
     <div className={styles.arbolMovil}>

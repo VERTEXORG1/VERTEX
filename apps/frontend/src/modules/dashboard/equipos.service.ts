@@ -33,3 +33,30 @@ export async function fetchEquipo(codigo: string, signal?: AbortSignal): Promise
   }
   throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
 }
+
+/** A CERO of the dashboard tree and where it is connected today */
+export interface EquipoArbol {
+  codigo: string;
+  nombre: string;
+  /** Plant line 1..6 (null: in no outlet → "Sin línea") */
+  linea: number | null;
+  caja: string | null;
+  toma: number | null;
+}
+
+/**
+ * GET /api/equipos: the CEROS with readings and their current line, box and
+ * outlet. Rejects like fetchEquipo (backend `mensaje` or network error).
+ */
+export async function fetchEquipos(signal?: AbortSignal): Promise<EquipoArbol[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/equipos`, { signal, headers: cabeceraAuth() });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const body = (await res.json().catch(() => null)) as { equipos?: EquipoArbol[]; mensaje?: string; error?: string } | null;
+  if (res.ok && Array.isArray(body?.equipos)) return body.equipos;
+  throw errorDeRespuesta(res.status, body?.mensaje || body?.error || 'No se pudo cargar la lista de equipos');
+}
