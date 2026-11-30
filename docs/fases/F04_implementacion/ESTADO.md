@@ -12,7 +12,7 @@ Lo hecho y en producción (`vertex.sinerbyte.com`, commits `4f76f34` y `8fb43d5`
 
 **Pendiente, en este orden (una sola conversación para 1→3; la 4 va aparte):**
 1. ✅ **HECHO Y DESPLEGADO (30/11/2026, commit `b1cbe66`; ver "Punto 1: árbol corregido" al final).** **Árbol corregido** (solo frontend: `jerarquiaDemo.ts`, `ArbolEquipos.tsx`, `ArbolGenerico.tsx` si hace falta, `dashboard.module.css`, pruebas): al abrir "Línea de esmaltado", lo primero es **CEROS** con una casilla pequeña con marca de agua tipo "Ej.: 018, 027"; al escribir el número, el dashboard muestra ese CERO (y el árbol lo marca en su línea). Debajo Línea 1…6 y, dentro de cada línea, los CEROS **directamente** (se quita el nivel intermedio "CEROS"). Mostrarlo en `localhost:5173` y desplegar con su "aprobado".
-2. **"Cambió de estado"** (migración `V013`, con respaldo de `VERTEX_DEMO` antes; procedimientos; consola): si entra otro CERO a la misma toma, el anterior queda retirado solo (sin alerta); si un CERO deja de enviar sin reemplazo, o se apaga y queda conectado (la sonda sigue enviando temperatura pero no llega corriente), se registra "Cambió de estado" con prioridad. El administrador lo revisa en una lista de la consola y elige el motivo a mano (retirado, sonda dañada, mantenimiento, apagado, otro). Cada registro guarda quién lo clasificó (usuario o sistema), para automatizarlo después sin rehacer nada.
+2. **PLAN APROBADO el 30/11/2026, sin empezar: ver "Punto 2: plan aprobado" al final (reemplaza lo que sigue).** **"Cambió de estado"** (migración `V013`, con respaldo de `VERTEX_DEMO` antes; procedimientos; consola): si entra otro CERO a la misma toma, el anterior queda retirado solo (sin alerta); si un CERO deja de enviar sin reemplazo, o se apaga y queda conectado (la sonda sigue enviando temperatura pero no llega corriente), se registra "Cambió de estado" con prioridad. El administrador lo revisa en una lista de la consola y elige el motivo a mano (retirado, sonda dañada, mantenimiento, apagado, otro). Cada registro guarda quién lo clasificó (usuario o sistema), para automatizarlo después sin rehacer nada.
 3. **Estado visible** (backend + frontend): `sp_vx_equipos_listar` devuelve todos los CEROS activos con su estado; punto de color por CERO en el árbol; en la dona, "Línea" = real (p. ej. "L4-C03") y nuevo "Sonda" con punto verde (envía normal), gris (apagado/retirado confirmado o sonda no conectada al ESP32) y rojo (cualquier otro cambio = Cambió de estado); la casilla de CEROS dice si está conectado y, si no, su última caja y desde cuándo; refresco automático cada 5 min sin recargar.
 4. **Investigación de ubicación** (conversación "Investigación: ubicación de los CEROS en la planta", solo documentos en `docs/fases/F05a_ubicacion_ceros/`): ubicar el CERO cuando está **desconectado, en tránsito o en mantenimiento** (conectado ya se sabe por la sonda y la toma). Opciones: GPS de bajo costo, balizas Bluetooth, Wi-Fi con medición de distancia, red de ESP32 enlazados, UWB; batería pequeña permitida; tabla de ubicación en papel.
 
@@ -200,3 +200,30 @@ Motivo: en `VERTEX_ENSAYO` no hay sondas ni CEROS activos fuera del CERO-010, as
 - **Pruebas:** 40/40 (Vitest), `tsc -b` y `oxlint` sin errores; revisado por el usuario en `localhost:5173` (computador y teléfono) con CEROS 10 (gris), 12 (verde), 18 (rojo) y 99 (no existe).
 - **Despliegue:** frontend copiado de git (`git archive` + `rsync`), `npm ci` y `npm run build` como `vertex`; comprobado que se sirve el paquete nuevo, `/health` conectada y `/api/equipos` 401 sin sesión.
 - **Para el punto 2/3:** el rojo de Sonda sumará "Cambió de estado"; el punto de color en el árbol, el estado en la casilla y el refresco cada 5 min siguen pendientes (punto 3).
+
+## Punto 2: plan aprobado (30/11/2026) — SIGUIENTE PASO, sin empezar
+Aprobado por el usuario tras corregir las reglas. Se mira **cada toma** con dos señales: **inversor** (corriente, voltaje y demás) y **sonda** (temperatura del CERO).
+
+| Inversor | Sonda | Resultado |
+|---|---|---|
+| Sí | Sí (la del CERO de esa toma) | Conectado y trabajando (verde) |
+| No | Sí | Conectado y **apagado** (gris), **no** es alerta |
+| Sí | No (o sonda sin identificar) | **Problema**: sonda sin conectar o dañada → baliza (en la caja, firmware) y "Cambió de estado" con prioridad |
+| Calla todo de repente | — | Ver orden siguiente |
+
+Cuando una toma calla: 1) si **los demás nodos también callaron** → **corte de energía** (lista aparte, no culpa del CERO; regla E8 de F03: si al menos un CERO sigue con corriente no es corte); 2) si otros siguen y en esa toma aparece **la sonda de otro CERO** → el anterior queda **apagado** (gris), sin alerta, y el nuevo queda en esa toma (si solo llega su sonda, el nuevo también aparece apagado); 3) si no aparece ninguna sonda → **"Cambió de estado" con prioridad**; el administrador elige el motivo a mano (retirado, sonda dañada, mantenimiento, apagado, otro) con nota opcional.
+
+**Ejemplo del usuario:** L3-C03 toma 2 tenía el CERO-003; lo desconectan y conectan el CERO-001 → CERO-003 = apagado (no alerta); CERO-001 con solo sonda = apagado; con inversor y sin sonda = baliza.
+
+**Hora:** todo se guarda y compara en UTC (sin choque); la hora de Colombia es solo de pantalla (pendiente aparte). "Ahora" para "dejó de enviar" = **la lectura más reciente de toda la planta**, no el reloj del servidor (los datos demo terminan el 30/11 15:15; con el reloj saldrían los 20 CEROS). En la demo saldrían CERO-020 (27/11), 026 (29/11), 011 (28/11) y 010 (14/10).
+
+**Fuera del punto 2 (depende del firmware y de la captura por toma, etapa posterior):** la baliza física y reconocer una sonda nueva en una toma por su código (ROM). Hoy ningún nodo envía por toma; el ESP32 del CERO-011 envía por CERO.
+
+**Qué se hace ahora:**
+- **Base (V013, con respaldo de `VERTEX_DEMO` antes):** tabla de "Cambió de estado" (CERO, toma, tipo, detectado en, última lectura, prioridad, estado pendiente/clasificado/cerrado, motivo, nota, **clasificado por SISTEMA o USUARIO**, usuario, fecha) y tabla de cortes de energía (inicio, fin, duración, CEROS afectados). Clave ajustable de 30 min sin datos. Procedimientos: detectar (cada 5 min), listar, clasificar. Las lecturas de inversor se atribuyen al CERO vigente en la toma (`TomaInversorHistorial`): inversor sin temperatura = sonda dañada/sin conectar; solo temperatura = apagado; todo calla = revisar vecinos.
+- **CERO reemplazado:** hoy se detecta al asignar otro CERO a la toma en la consola (cierra el anterior como apagado/retirado por SISTEMA, sin alerta); con el código de sonda del nodo será automático.
+- **Si el CERO vuelve a enviar:** el aviso se cierra solo (SISTEMA) y queda en el historial.
+- **Backend:** temporizador cada 5 min (y al abrir la lista) + rutas solo ADMINISTRADOR (listar y clasificar), con pruebas.
+- **Consola:** pestaña **"Cambios de estado"** con contador: Pendientes, Historial y Cortes; botón "Clasificar".
+- **Cómo:** respaldar `VERTEX_DEMO` y restaurarlo como base de prueba temporal en el servidor; V013 solo ahí; mostrar en `localhost:5173` (túnel). Con "aprobado": aplicar en `VERTEX_DEMO`, desplegar, borrar la base de prueba, commit `F04:`, documentos al día; push solo preguntando.
+- **Después, punto 3** (estado visible): sumar "Cambió de estado" al rojo de Sonda, punto por CERO en el árbol, estado en la casilla CEROS y refresco cada 5 min. Al terminar el 3, borrar las herramientas de prueba.
