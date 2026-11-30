@@ -271,6 +271,9 @@ VALUES (NULL, LEFT(ORIGINAL_LOGIN(), 50), 'SEED_MEDICIONES', 'Mediciones', 'EXIT
         + N' UTC, ' + CAST(@total AS NVARCHAR(20)) + N' mediciones, 18 mantenimientos.');
 
 -- ---------------- Cache de estados ----------------
+-- sp_vx_estados_recalcular crea su propia #b: la de esta semilla debe borrarse antes
+-- o el procedimiento la usaria y fallaria ("Invalid column name 'fin'").
+DROP TABLE IF EXISTS #b;
 DECLARE @eqid UNIQUEIDENTIFIER;
 DECLARE ce CURSOR LOCAL FAST_FORWARD FOR SELECT equipo_id FROM #cfg ORDER BY n;
 OPEN ce; FETCH NEXT FROM ce INTO @eqid;
