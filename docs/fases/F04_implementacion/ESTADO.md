@@ -1,6 +1,24 @@
 # F04 · Implementación de P6 por etapas
 
-**Estado:** en curso. Se abrió el 29/11/2026. Etapas 0 y 1 hechas; sigue la Etapa 2.
+**Estado:** en curso. Se abrió el 29/11/2026. Etapas 0, 1 y 2 hechas y desplegadas; el orden de lo que sigue está en la sección siguiente.
+
+## ORDEN DE TRABAJO VIGENTE (reorganizado el 30/11/2026, aprobado por el usuario) — LEER PRIMERO
+Lo hecho y en producción (`vertex.sinerbyte.com`, commits `4f76f34` y `8fb43d5`, sin push): Etapas 0–2 (consola de cajas, nodos y tomas) y el árbol del dashboard con los CEROS reales (`GET /api/equipos` → `sp_vx_equipos_listar`; hoy: Línea N › CEROS › CERO-0xx).
+
+**Lo que YA existe y no se vuelve a proponer como idea nueva:**
+- `V011` (Etapa 1): `dbo.Sondas` (ROM única de cada DS18B20, `rom` VARCHAR(16)) y `dbo.AsignacionSondaCero` (cada sonda asignada a un CERO, con `desde`/`hasta`). Rutas `/api/admin/*` de sondas.
+- `V012` (Etapa 2): `CajasInversores` (L1-C01…L6-C10), `Nodos` (ESP32 por caja) y `AsignacionNodoCaja`, `Tomas` (1–8 por caja), `Inversores` y `TomaInversorHistorial` (qué CERO está en cada toma, `hasta IS NULL` = vigente), `TomaPresencia`.
+- Por eso, mientras un CERO está en una toma, la sonda ya dice cuál es y dónde está.
+
+**Pendiente, en este orden (una sola conversación para 1→3; la 4 va aparte):**
+1. **Árbol corregido** (solo frontend: `jerarquiaDemo.ts`, `ArbolEquipos.tsx`, `ArbolGenerico.tsx` si hace falta, `dashboard.module.css`, pruebas): al abrir "Línea de esmaltado", lo primero es **CEROS** con una casilla pequeña con marca de agua tipo "Ej.: 018, 027"; al escribir el número, el dashboard muestra ese CERO (y el árbol lo marca en su línea). Debajo Línea 1…6 y, dentro de cada línea, los CEROS **directamente** (se quita el nivel intermedio "CEROS"). Mostrarlo en `localhost:5173` y desplegar con su "aprobado".
+2. **"Cambió de estado"** (migración `V013`, con respaldo de `VERTEX_DEMO` antes; procedimientos; consola): si entra otro CERO a la misma toma, el anterior queda retirado solo (sin alerta); si un CERO deja de enviar sin reemplazo, o se apaga y queda conectado (la sonda sigue enviando temperatura pero no llega corriente), se registra "Cambió de estado" con prioridad. El administrador lo revisa en una lista de la consola y elige el motivo a mano (retirado, sonda dañada, mantenimiento, apagado, otro). Cada registro guarda quién lo clasificó (usuario o sistema), para automatizarlo después sin rehacer nada.
+3. **Estado visible** (backend + frontend): `sp_vx_equipos_listar` devuelve todos los CEROS activos con su estado; punto de color por CERO en el árbol; en la dona, "Línea" = real (p. ej. "L4-C03") y nuevo "Sonda" con punto verde (envía normal), gris (apagado/retirado confirmado o sonda no conectada al ESP32) y rojo (cualquier otro cambio = Cambió de estado); la casilla de CEROS dice si está conectado y, si no, su última caja y desde cuándo; refresco automático cada 5 min sin recargar.
+4. **Investigación de ubicación** (conversación "Investigación: ubicación de los CEROS en la planta", solo documentos en `docs/fases/F05a_ubicacion_ceros/`): ubicar el CERO cuando está **desconectado, en tránsito o en mantenimiento** (conectado ya se sabe por la sonda y la toma). Opciones: GPS de bajo costo, balizas Bluetooth, Wi-Fi con medición de distancia, red de ESP32 enlazados, UWB; batería pequeña permitida; tabla de ubicación en papel.
+
+**Reglas:** no hacen falta reglas nuevas en `CLAUDE.md` (decisión del 30/11/2026: el error de traspaso fue no nombrar este archivo en el resumen, y la regla ya lo exige). Cada conversación nueva lee primero este archivo y el `CLAUDE.md` de la carpeta que toca, y su primer mensaje es el plan (qué entendió, agentes y modelo, qué se toca, cómo).
+
+**Herramientas de prueba en el PC (borrar al terminar la parte 1):** túnel SSH de solo lectura (puerto local 14330), `.env` temporal en `%LOCALAPPDATA%\Temp\vertex-arbol\`, configuración `backend-tunel` en `.claude/launch.json` (no se sube) y sesión de administrador de prueba en el navegador del panel (token local de 8 h, sin contraseña). Acceso al servidor: `%USERPROFILE%\.vertex\ensayo.json` (utf-8-sig, nunca mostrarlo); ayudante SQL `sqlrun.ps1 <archivo.sql> -Base VERTEX_DEMO` (copia en `%LOCALAPPDATA%\Tempertex-arbol\sqlrun.ps1`; lee la clave de `sa` en el servidor).
 
 ## Para empezar
 - Leer solo este archivo y luego:
