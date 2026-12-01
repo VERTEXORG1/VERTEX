@@ -1173,7 +1173,7 @@ button.arbolBoton::after {
 }
 
 /* Index mark of Producto, Estado and Línea: a small chevron in the same
-   8px slot as the Sonda dot, so the four titles line up; their values sit
+   8px slot, so the titles line up; their values sit
    under the title text */
 .motorInfoRow dt {
   display: inline-flex;
@@ -1181,7 +1181,7 @@ button.arbolBoton::after {
   gap: 6px;
 }
 
-.motorInfoRow dt:not(.sondaTexto)::before {
+.motorInfoRow dt:not(.srOnlySonda)::before {
   content: '';
   flex: 0 0 auto;
   width: 5px;
@@ -1196,31 +1196,14 @@ button.arbolBoton::after {
   padding-left: 14px;
 }
 
-/* "Sonda" row under Línea: a dot (green = Encendido, grey = Apagado, red = anything else) */
-.motorInfoRow dt.sondaTexto {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--vx-primary);
+/* "Sonda" row under Línea: only the word "Sonda", same size and weight as the
+   Estado value, colored by state (green = Encendido, grey = Apagado, red = anything else;
+   COLOR_SONDA, set inline in DonutPanel.tsx). Grey while loading. */
+.motorInfoRow dd.sondaValor {
+  color: var(--vx-text-muted);
 }
 
-.sondaPunto {
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: transparent;
-  /* From the outside in: black ring (1 px), thin white gap (0.5 px), black ring (1 px), state color */
-  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 1.5px #fff, inset 0 0 0 2.5px #000;
-}
-
-/* The state color is the dot's background (set inline from COLOR_SONDA, DonutPanel.tsx) */
-
-/* The dot's meaning, for screen readers only (sighted users see the color and the title) */
-.motorInfoRow dd.srOnlySonda {
+.srOnlySonda {
   position: absolute;
   width: 1px;
   height: 1px;

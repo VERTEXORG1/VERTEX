@@ -299,11 +299,12 @@ export function DonutPanel({ segments, ciclos, motorInfo, sonda = null, periodo,
             <dd>{motorInfo.linea}</dd>
           </div>
           <div className={`${styles.motorInfoRow} ${styles.sondaFila}`} title={sonda ? SONDA_DISPLAY[sonda] : undefined}>
-            <dt className={styles.sondaTexto}>
-              <span className={styles.sondaPunto} style={sonda ? { backgroundColor: COLOR_SONDA[sonda] } : undefined} aria-hidden="true" />
+            <dt className={styles.srOnlySonda}>Sonda</dt>
+            {/* The word "Sonda" itself takes the state color, with the size and weight of the Estado value */}
+            <dd className={styles.sondaValor} style={sonda ? { color: COLOR_SONDA[sonda] } : undefined}>
               Sonda
-            </dt>
-            <dd className={styles.srOnlySonda}>{sonda ? SONDA_DISPLAY[sonda] : 'Cargando'}</dd>
+              <span className={styles.srOnlySonda}>: {sonda ? SONDA_DISPLAY[sonda] : 'Cargando'}</span>
+            </dd>
           </div>
         </dl>
 
