@@ -6,6 +6,7 @@ import type { Caja, LineaPlanta, Toma } from '../planta.types';
 import { GloboPendientes } from './GloboPendientes';
 import type { GloboAbierto } from './GloboPendientes';
 import { LineaDesk } from './LineaDesk';
+import { Disponibles } from './Disponibles';
 import { LineaMovil } from './LineaMovil';
 import { exportarDistribucion } from './utilidades';
 import styles from '../d4.module.css';
@@ -17,6 +18,8 @@ interface DistribucionPageProps {
   /** Línea a la que se vuelve desde una miga del camino */
   foco?: number | null;
   celular?: boolean;
+  /** CEROS sin toma (banco de mecánicos), al final de la Distribución */
+  disponibles?: string[];
 }
 
 /** Baja hasta la línea de la miga a la que se volvió */
@@ -27,7 +30,7 @@ function useIrALinea(foco: number | null | undefined) {
 }
 
 /** Cuadro A del boceto D4: leyenda arriba, riel de avisos, Exportar lista y las líneas */
-export function DistribucionPage({ lineas, onAbrir, foco, celular = false }: DistribucionPageProps) {
+export function DistribucionPage({ lineas, onAbrir, foco, celular = false, disponibles = [] }: DistribucionPageProps) {
   useIrALinea(foco);
   const [globo, setGlobo] = useState<GloboAbierto | null>(null);
   const cerrarGlobo = useCallback(() => setGlobo(null), []);
@@ -65,6 +68,7 @@ export function DistribucionPage({ lineas, onAbrir, foco, celular = false }: Dis
             <LineaMovil key={l.linea} linea={l} onAbrir={onAbrir} onPendientes={abrirGlobo} />
           ))}
         </div>
+        <Disponibles ceros={disponibles} />
         {globoVista}
       </>
     );
@@ -85,6 +89,7 @@ export function DistribucionPage({ lineas, onAbrir, foco, celular = false }: Dis
           <LineaDesk key={l.linea} linea={l} indice={i} total={lineas.length} onAbrir={onAbrir} onPendientes={abrirGlobo} />
         ))}
       </div>
+      <Disponibles ceros={disponibles} />
       {globoVista}
     </>
   );

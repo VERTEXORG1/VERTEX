@@ -36,6 +36,7 @@ const ESPERA_BUSQUEDA_MS = 700;
 function BuscadorCeros({ ceroBuscado, onBuscar }: Pick<ArbolEquiposProps, 'ceroBuscado' | 'onBuscar'>) {
   const [texto, setTexto] = useState(() => (ceroBuscado ? numeroDeCodigo(ceroBuscado) : ''));
   const ultimo = useRef(ceroBuscado);
+  const id = useId();
 
   const buscar = (valor: string) => {
     const codigo = codigoDeNumero(valor);
@@ -52,23 +53,26 @@ function BuscadorCeros({ ceroBuscado, onBuscar }: Pick<ArbolEquiposProps, 'ceroB
   }, [texto]);
 
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      className={styles.arbolBuscador}
-      placeholder="Ej.: 18, 20"
-      aria-label="Número del CERO"
-      title="Escribe el número del CERO"
-      maxLength={3}
-      value={texto}
-      onChange={(e) => setTexto(e.target.value.replace(/\D/g, '').slice(0, 3))}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          ultimo.current = null;
-          buscar(texto);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        aria-label="Buscar CERO por número"
+        className={styles.arbolBuscador}
+        placeholder="CERO #"
+        title="Escribe el número del CERO, p. ej. 18"
+        maxLength={3}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            ultimo.current = null;
+            buscar(texto);
+          }
+        }}
+      />
+    </>
   );
 }
 
@@ -107,6 +111,7 @@ export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion, ceroBusc
       onRutaChange={onRutaChange}
       ariaLabel="Equipos de la planta"
       acordeonRaiz
+      conFlecha={(o) => o.nivel === 'buscador'}
       // La verificación es del CERO de la ruta (el equipo o su Motor elegido, o el buscado)
       adorno={(o, enRuta) => (
         <>

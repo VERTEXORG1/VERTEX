@@ -371,10 +371,19 @@ button.arbolBoton::after {
   outline-offset: -1px;
 }
 
-/* Search box of the "CEROS" row: the number of a CERO, watermark "Ej.: 18, 20" */
-.arbolBuscador {
+/* "Buscar" label before the search box */
+.arbolBuscarRotulo {
   flex: 0 0 auto;
-  width: 72px;
+  margin-left: 4px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+/* Search box of the "CEROS" row: the number of a CERO, watermark "N.º de CERO" */
+.arbolBuscador {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: 96px;
   height: calc(var(--arbol-fila) - 6px);
   margin: 0 4px 0 2px;
   padding: 0 6px;
@@ -1199,27 +1208,16 @@ button.arbolBoton::after {
 
 .sondaPunto {
   flex: 0 0 auto;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: 1px solid var(--vx-border);
   background: transparent;
+  /* From the outside in: black ring (1 px), thin white gap (0.5 px), black ring (1 px), state color */
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 1.5px #fff, inset 0 0 0 2.5px #000;
 }
 
-.sonda_verde {
-  background: var(--vx-ok);
-  border-color: var(--vx-ok);
-}
-
-.sonda_gris {
-  background: #90a4ae;
-  border-color: #90a4ae;
-}
-
-.sonda_rojo {
-  background: var(--vx-danger);
-  border-color: var(--vx-danger);
-}
+/* The state color is the dot's background (set inline from COLOR_SONDA, DonutPanel.tsx) */
 
 /* The dot's meaning, for screen readers only (sighted users see the color and the title) */
 .motorInfoRow dd.srOnlySonda {

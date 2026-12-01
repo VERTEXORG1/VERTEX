@@ -8,7 +8,7 @@ import type { EquipoArbol } from './equipos.service';
 // Área → Sección → Grupo → Equipo → Componente. "Línea de esmaltado" is
 // built from GET /api/equipos: first the "CEROS" search row (any CERO by
 // its number), then Línea 1…6 with the CEROS connected to each one today
-// directly under it ("Sin línea" when they are in no outlet). The other areas are example branches defined here; change
+// directly under it ("Disponibles" when they are in no outlet). The other areas are example branches defined here; change
 // names or add branches in `definicion`. Demo mode (Cloudflare, no backend)
 // keeps the fixed list CERO-010…013 in Línea 1. Only the CERO equipment
 // has data (`cero`), and only their Motor has sensors (`sensores`).
@@ -48,8 +48,11 @@ const COMPONENTES_EXTRA: Record<string, Definicion[]> = {
 
 const ceros = (codigos: string[]) => codigos.map((c) => ceroEquipo(c, COMPONENTES_EXTRA[c]));
 
+/** Last group of "Línea de esmaltado": the CEROS in no outlet (the mechanics' bench) */
+export const NOMBRE_DISPONIBLES = 'Disponibles';
+
 /** The "CEROS" search row: it shows the CERO whose number is typed in it */
-const BUSCADOR: Definicion = { nombre: 'CEROS', nivel: 'buscador' };
+const BUSCADOR: Definicion = { nombre: 'Buscar', nivel: 'buscador' };
 
 /** Number typed in the search box → CERO code: "18" or "018" → "CERO-018"; null if it is not a number */
 export function codigoDeNumero(texto: string): CeroId | null {
@@ -64,7 +67,7 @@ export const numeroDeCodigo = (codigo: string) => String(Number.parseInt(codigo.
 /**
  * Sections of "Línea de esmaltado": the "CEROS" search row, then Línea 1…6
  * with the CEROS connected to each one directly under it (lines without
- * CEROS are left out) and "Sin línea" at the end. null: demo mode, the
+ * CEROS are left out) and "Disponibles" at the end. null: demo mode, the
  * fixed CERO-010…013 in Línea 1.
  */
 function seccionesEsmaltado(equipos: EquipoArbol[] | null): Definicion[] {
@@ -77,7 +80,7 @@ function seccionesEsmaltado(equipos: EquipoArbol[] | null): Definicion[] {
   const lineas = [...porLinea.keys()].filter((l): l is number => l !== null).sort((a, b) => a - b);
   const secciones = lineas.map((l) => seccion(`Línea ${l}`, ceros(porLinea.get(l) ?? [])));
   const sinLinea = porLinea.get(null);
-  if (sinLinea) secciones.push(seccion('Sin línea', ceros(sinLinea)));
+  if (sinLinea) secciones.push(seccion(NOMBRE_DISPONIBLES, ceros(sinLinea)));
   return [BUSCADOR, ...secciones];
 }
 
@@ -128,7 +131,7 @@ export function construirJerarquia(equipos: EquipoArbol[] | null): NodoArbol[] {
 }
 
 /** Route of the "CEROS" search row (the same in every tree) */
-export const RUTA_BUSCADOR = ['linea-de-esmaltado', 'linea-de-esmaltado/ceros'];
+export const RUTA_BUSCADOR = ['linea-de-esmaltado', 'linea-de-esmaltado/buscar'];
 
 /** Demo mode (no backend): the fixed CERO-010…013 */
 export const JERARQUIA_DEMO: NodoArbol[] = construirJerarquia(null);

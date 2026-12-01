@@ -7,7 +7,7 @@ import { ArbolMovil } from './ArbolEquipos';
 import type { CeroCheck } from './ArbolEquipos';
 import { DonutFilters } from './DonutFilters';
 import { DonutPanel } from './DonutPanel';
-import type { SondaColor } from './DonutPanel';
+import type { SondaColor } from './colores';
 import type { PeriodoFechas } from './PeriodoSelector';
 import { fetchEquipo, fetchEquipos } from './equipos.service';
 import { BATERIA_PENDIENTE, fetchBateria } from './bateria.service';

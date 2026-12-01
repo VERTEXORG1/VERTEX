@@ -23,7 +23,15 @@ export interface ArbolGenericoProps<T extends NodoGenerico<T>> {
   adorno?: (nodo: T, enRuta: boolean) => ReactNode;
   /** Mensaje bajo la fila del nodo (error) */
   mensaje?: (nodo: T, enRuta: boolean) => string | null;
+  /** Hoja que muestra la flecha como una fila más (p. ej. "Buscar"), sin abrir nada */
+  conFlecha?: (nodo: T) => boolean;
 }
+
+const Flecha = () => (
+  <svg className={styles.arbolFlecha} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 /** Sangría de una fila (y de la línea guía de sus hijos): su profundidad */
 const sangria = (nivel: number) => ({ '--nivel': nivel }) as CSSProperties;
@@ -44,6 +52,7 @@ export function ArbolGenerico<T extends NodoGenerico<T>>({
   acordeonRaiz = false,
   adorno,
   mensaje,
+  conFlecha,
 }: ArbolGenericoProps<T>) {
   // Al montar (F5, panel del teléfono) la ruta elegida está abierta
   const [expandidos, setExpandidos] = useState<ReadonlySet<string>>(() => new Set(ruta));
@@ -98,13 +107,13 @@ export function ArbolGenerico<T extends NodoGenerico<T>>({
                 title={`${abierto ? 'Contraer' : 'Expandir'} ${o.nombre}`}
                 onClick={() => (abierto ? cerrar(o.id) : abrir(o.id))}
               >
-                <svg className={styles.arbolFlecha} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Flecha />
               </button>
             ) : (
               // Una hoja conserva el hueco de la flecha: los nombres quedan alineados
-              <span className={styles.arbolBoton} aria-hidden="true" />
+              <span className={styles.arbolBoton} aria-hidden="true">
+                {conFlecha?.(o) && <Flecha />}
+              </span>
             )}
             <button
               type="button"

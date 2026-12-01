@@ -19,14 +19,14 @@ const lineas = (arbol: NodoArbol[]) =>
   );
 
 describe('árbol de equipos', () => {
-  it('arma Línea 1…6 con los CEROS de GET /api/equipos y "Sin línea" al final', () => {
-    const arbol = construirJerarquia([cero('CERO-021', 4), cero('CERO-011', 1), cero('CERO-030', null), cero('CERO-010', 1)]);
+  it('arma Línea 1…6 con los CEROS de GET /api/equipos y "Disponibles" al final', () => {
+    const arbol = construirJerarquia([cero('CERO-021', 4), cero('CERO-011', 1), cero('CERO-030', null), cero('CERO-010', 1), cero('CERO-031', null)]);
     expect(lineas(arbol)).toEqual({
       'Línea 1': ['CERO-010', 'CERO-011'],
       'Línea 4': ['CERO-021'],
-      'Sin línea': ['CERO-030'],
+      'Disponibles': ['CERO-030', 'CERO-031'],
     });
-    expect(Object.keys(lineas(arbol))).toEqual(['Línea 1', 'Línea 4', 'Sin línea']);
+    expect(Object.keys(lineas(arbol))).toEqual(['Línea 1', 'Línea 4', 'Disponibles']);
   });
 
   it('conserva las demás ramas de ejemplo y las ids de siempre', () => {
@@ -52,7 +52,7 @@ describe('árbol de equipos', () => {
 
   it('"Línea de esmaltado" empieza por la fila "CEROS" del buscador, en todos los árboles', () => {
     for (const arbol of [construirJerarquia([cero('CERO-010', 1)]), construirJerarquia([]), JERARQUIA_DEMO]) {
-      expect(esmaltado(arbol)?.hijos?.[0]).toMatchObject({ nombre: 'CEROS', nivel: 'buscador' });
+      expect(esmaltado(arbol)?.hijos?.[0]).toMatchObject({ nombre: 'Buscar', nivel: 'buscador' });
       expect(resolverRuta(RUTA_BUSCADOR, arbol)?.at(-1)?.nivel).toBe('buscador');
     }
   });

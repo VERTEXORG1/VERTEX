@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
 import { conectarConReintentos } from './shared/db';
 
 // 3000 on the PC; the server sets PORT because Synerbot already uses 3000
@@ -43,6 +44,9 @@ async function main() {
 
   // Global pool (services use `new sql.Request()` on it), retried until it connects
   await conectarConReintentos(config);
+
+  // "Cambió de estado" (V013): revisa las tomas cada 5 min
+  iniciarDetector();
 }
 
 main().catch((err: unknown) => {

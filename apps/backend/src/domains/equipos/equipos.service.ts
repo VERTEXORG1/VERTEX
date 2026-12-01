@@ -82,6 +82,8 @@ export interface EquipoArbol {
   caja: string | null;
   /** Outlet number in the box (null: not connected) */
   toma: number | null;
+  /** true: in no outlet (the mechanics' bench), listed even without readings */
+  disponible?: boolean;
 }
 
 /**

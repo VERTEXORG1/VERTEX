@@ -32,6 +32,20 @@ async function datos() {
 
 const respuesta = (cuerpo: unknown, status = 200) => ({ ok: status < 400, status, json: async () => cuerpo });
 
+/** Lista de "Cambios de estado" de ejemplo: un aviso pendiente y uno del historial */
+const CAMBIOS = {
+  pendientes_total: 1,
+  referencia: '2026-11-30T15:15:00.000Z',
+  clave_min: 30,
+  pendientes: [
+    { cambio_id: 'a1', cero: 'CERO-020', caja: 'L3-C02', toma: 2, tipo: 'SIN_DATOS', prioridad: 'ALTA', estado: 'PENDIENTE', detectado_en: '2026-11-30T15:15:00.000Z', ultima_lectura: '2026-11-27T15:15:00.000Z', motivo: null, nota: null, detalle: 'Dejo de enviar', clasificado_por: null, clasificado_usuario: null, clasificado_en: null, cerrado_por: null, cerrado_en: null },
+  ],
+  historial: [
+    { cambio_id: 'b2', cero: 'CERO-003', caja: 'L3-C03', toma: 2, tipo: 'REEMPLAZADO', prioridad: 'NORMAL', estado: 'CERRADO', detectado_en: '2026-11-29T10:00:00.000Z', ultima_lectura: '2026-11-29T09:55:00.000Z', motivo: 'RETIRADO', nota: null, detalle: 'Reemplazado por CERO-001', clasificado_por: 'SISTEMA', clasificado_usuario: null, clasificado_en: '2026-11-29T10:00:00.000Z', cerrado_por: 'SISTEMA', cerrado_en: '2026-11-29T10:00:00.000Z' },
+  ],
+  cortes: [],
+};
+
 /** Responde a /api/admin/* con los datos de ejemplo; las escrituras devuelven `escritura` */
 async function simularApi(...escrituras: ReturnType<typeof respuesta>[]) {
   const { demo } = await datos();
@@ -42,6 +56,7 @@ async function simularApi(...escrituras: ReturnType<typeof respuesta>[]) {
     if ((init?.method ?? 'GET') !== 'GET') return salidas[Math.min(escritas++, salidas.length - 1)];
     if (ruta === 'distribucion') return respuesta({ lineas: demo.plantaDemo() });
     if (ruta === 'sondas') return respuesta({ sondas: demo.sondasDemo() });
+    if (ruta === 'cambios-estado') return respuesta(CAMBIOS);
     const hist = /^sondas\/([^/]+)\/historial$/.exec(ruta);
     if (hist) return respuesta({ historial: demo.historialSondaDemo(hist[1]) });
     const caja = /^cajas\/([^/]+)$/.exec(ruta);
@@ -99,6 +114,20 @@ describe('modo demo', () => {
 });
 
 describe('Distribución', () => {
+  it('muestra "Disponibles" con sus CEROS al final, y nada si no hay', async () => {
+    const planta = await datos();
+    const { DistribucionPage } = await import('./distribucion/DistribucionPage');
+    const r = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} disponibles={['CERO-061', 'CERO-062']} />);
+    const bloque = screen.getByRole('region', { name: 'CEROS disponibles' });
+    expect(bloque.textContent).toContain('Disponibles');
+    expect(bloque.textContent).toContain('2 CEROS');
+    expect(within(bloque).getByText('CERO-061')).toBeTruthy();
+    expect(r.container.lastElementChild).toBe(bloque);
+    r.unmount();
+    render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
+    expect(screen.queryByRole('region', { name: 'CEROS disponibles' })).toBeNull();
+  });
+
   it('dibuja las 10 posiciones de cada línea: las activas como caja y las apagadas como fantasma con "Activar"', async () => {
     const planta = await datos();
     const { DistribucionPage } = await import('./distribucion/DistribucionPage');
@@ -235,12 +264,46 @@ describe('Distribución', () => {
   });
 });
 
+describe('Cambios de estado (punto 2)', () => {
+  it('muestra los pendientes con prioridad y clasifica con un motivo', async () => {
+    const fetchMock = await simularApi();
+    await pintarConsola();
+    const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    fireEvent.click(await within(nav).findByRole('button', { name: /Cambios de estado/ }));
+    expect(await screen.findByText('CERO-020')).toBeTruthy();
+    expect(screen.getByText('Alta')).toBeTruthy();
+    expect(screen.getByText('Dejó de enviar')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clasificar' }));
+    const boton = screen.getAllByRole('button', { name: 'Clasificar' }).at(-1)!;
+    expect(boton.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByLabelText('Sonda dañada'));
+    fireEvent.change(screen.getByLabelText('Nota (opcional)'), { target: { value: 'cable suelto' } });
+    fireEvent.click(boton);
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(true));
+    const post = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST')!;
+    expect(post[0]).toContain('/api/admin/cambios-estado/a1/clasificar');
+    expect(JSON.parse((post[1] as { body: string }).body)).toEqual({ motivo: 'SONDA_DANADA', nota: 'cable suelto' });
+  });
+
+  it('el historial dice quién clasificó (sistema) y que el reemplazo no fue alerta', async () => {
+    await simularApi();
+    await pintarConsola();
+    const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    fireEvent.click(await within(nav).findByRole('button', { name: /Cambios de estado/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Historial/ }));
+    expect(screen.getByText('CERO-003')).toBeTruthy();
+    expect(screen.getByText('Sistema')).toBeTruthy();
+    expect(screen.getByText('Sin alerta')).toBeTruthy();
+  });
+});
+
 describe('Navegación de la consola', () => {
-  it('la barra solo tiene Dashboard y Distribución en la Distribución', async () => {
+  it('la barra tiene Dashboard, Distribución y Cambios de estado en la Distribución', async () => {
     await simularApi();
     const { onVolver } = await pintarConsola();
     const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución']);
+    await within(nav).findByText('1');
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Cambios de estado1']);
     expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
     fireEvent.click(within(nav).getByRole('button', { name: 'Dashboard' }));
     expect(onVolver).toHaveBeenCalled();
@@ -254,7 +317,7 @@ describe('Navegación de la consola', () => {
     expect(within(migas).getAllByRole('button').map((b) => b.textContent)).toEqual(['← Volver', 'Distribución', 'Línea L1']);
     // La barra muestra Dashboard, Distribución y Detalle (la activa)
     const barra = screen.getByRole('navigation', { name: 'Secciones de la consola' });
-    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle']);
+    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle', expect.stringMatching(/^Cambios de estado/)]);
     expect(within(barra).getByRole('button', { name: 'Detalle' }).getAttribute('aria-current')).toBe('page');
     expect(within(barra).getByRole('button', { name: 'Distribución' }).getAttribute('aria-current')).toBeNull();
     expect(within(migas).getByText('L1-C01')).toBeTruthy();

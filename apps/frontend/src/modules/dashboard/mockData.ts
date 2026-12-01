@@ -13,7 +13,7 @@ export const mockData: DashboardMockData = {
         status: 'ENCENDIDO',
         label: 'Encend.',
         hours: 840,
-        color: '#1F3864',
+        color: '#4CAF50',
       },
       {
         status: 'APAGADO',

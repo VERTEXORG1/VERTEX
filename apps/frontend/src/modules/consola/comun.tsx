@@ -107,10 +107,25 @@ interface CabeceraProps {
   onLogout: () => void;
   /** Dentro de una caja: aparece la pestaña "Detalle" (activa) y "Distribución" deja de estarlo */
   detalle?: boolean;
+  /** Pestaña "Cambios de estado" (F04, punto 2) activa */
+  cambios?: boolean;
+  onCambios?: () => void;
+  /** Avisos pendientes: contador rojo junto a "Cambios de estado" */
+  pendientes?: number;
+}
+
+/** Contador de avisos pendientes de la pestaña "Cambios de estado" */
+function Cuenta({ n }: { n: number }) {
+  return (
+    <span className={`${styles.cuenta} ${n > 0 ? styles.cuentaAlta : ''}`} aria-label={`${n} pendientes`} style={{ marginLeft: 8 }}>
+      {n}
+    </span>
+  );
 }
 
 /** Barra superior del escritorio: solo dos botones (Dashboard y Distribución), espacio, rol y cerrar sesión */
-export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false }: CabeceraProps) {
+export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, pendientes = 0 }: CabeceraProps) {
+  const enDistribucion = !detalle && !cambios;
   return (
     <div className={styles.top}>
       <Emblema />
@@ -119,12 +134,18 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
         <button type="button" className={styles.nb} onClick={onVolver}>
           Dashboard
         </button>
-        <button type="button" className={`${styles.nb} ${detalle ? '' : styles.on}`} onClick={onDistribucion} aria-current={detalle ? undefined : 'page'}>
+        <button type="button" className={`${styles.nb} ${enDistribucion ? styles.on : ''}`} onClick={onDistribucion} aria-current={enDistribucion ? 'page' : undefined}>
           Distribución
         </button>
         {detalle && (
           <button type="button" className={`${styles.nb} ${styles.on}`} aria-current="page">
             Detalle
+          </button>
+        )}
+        {onCambios && (
+          <button type="button" className={`${styles.nb} ${cambios ? styles.on : ''}`} onClick={onCambios} aria-current={cambios ? 'page' : undefined}>
+            Cambios de estado
+            <Cuenta n={pendientes} />
           </button>
         )}
       </nav>
@@ -141,8 +162,9 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
 }
 
 /** Cabecera y pestañas del celular (cuadro D) */
-export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false }: Omit<CabeceraProps, 'rol'>) {
+export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, pendientes = 0 }: Omit<CabeceraProps, 'rol'>) {
   const [abierto, setAbierto] = useState(false);
+  const enDistribucion = !detalle && !cambios;
   return (
     <>
       <div className={styles.ptop}>
@@ -163,12 +185,18 @@ export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = 
         <button type="button" onClick={onVolver}>
           Dashboard
         </button>
-        <button type="button" className={detalle ? undefined : styles.on} onClick={onDistribucion} aria-current={detalle ? undefined : 'page'}>
+        <button type="button" className={enDistribucion ? styles.on : undefined} onClick={onDistribucion} aria-current={enDistribucion ? 'page' : undefined}>
           Distribución
         </button>
         {detalle && (
           <button type="button" className={styles.on} aria-current="page">
             Detalle
+          </button>
+        )}
+        {onCambios && (
+          <button type="button" className={cambios ? styles.on : undefined} onClick={onCambios} aria-current={cambios ? 'page' : undefined}>
+            Cambios
+            <Cuenta n={pendientes} />
           </button>
         )}
       </div>

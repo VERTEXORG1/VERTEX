@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react';
 import { leerSesion } from '../auth/auth.service';
 import { CajaPage } from './caja/CajaPage';
+import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
+import { useCambiosEstado } from './cambios/useCambiosEstado';
 import { Cabecera, CabeceraCelular } from './comun';
 import { Simbolos } from './Iconos';
 import { DistribucionPage } from './distribucion/DistribucionPage';
 import type { Caja } from './planta.types';
 import { RequiereAdmin } from './RequiereAdmin';
 import { useCelular } from './useCelular';
+import { useDisponibles } from './useDisponibles';
 import { usePlanta } from './usePlanta';
 import styles from './d4.module.css';
 
@@ -28,7 +31,10 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   const [version, setVersion] = useState(0);
   const alCambiar = useCallback(() => setVersion((v) => v + 1), []);
   const { planta, error } = usePlanta(version);
+  const disponibles = useDisponibles(version);
   const celular = useCelular();
+  const [enCambios, setEnCambios] = useState(false);
+  const cambios = useCambiosEstado();
 
   const abrirCaja = (c: Caja, conActivacion = false) => {
     setFoco(null);
@@ -36,6 +42,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
     setCodigo(c.caja);
   };
   const aDistribucion = (linea?: number) => {
+    setEnCambios(false);
     setFoco(linea ?? null);
     setActivar(false);
     setCodigo(null);
@@ -45,9 +52,16 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   const rol = `Administrador${sesion?.username ? ` · ${sesion.username}` : ''}`;
   const caja = codigo && planta ? planta.lineas.flatMap((l) => l.cajas).find((c) => c.caja === codigo) : undefined;
 
-  const enDetalle = !!(planta && codigo && caja);
+  const enDetalle = !enCambios && !!(planta && codigo && caja);
+  const aCambios = () => {
+    setEnCambios(true);
+    setCodigo(null);
+    cambios.recargar();
+  };
   let cuerpo;
-  if (!planta) {
+  if (enCambios) {
+    cuerpo = <CambiosEstadoPage lista={cambios.lista} error={cambios.error} onRecargar={cambios.recargar} />;
+  } else if (!planta) {
     cuerpo = (
       <p className={styles.nota} style={{ padding: 16 }} role={error ? 'alert' : undefined}>
         {error || 'Cargando…'}
@@ -56,7 +70,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   } else if (codigo && caja) {
     cuerpo = <CajaPage key={caja.caja} caja={caja} planta={planta} version={version} onCambio={alCambiar} onDistribucion={aDistribucion} celular={celular} activarInicial={activar} />;
   } else {
-    cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} />;
+    cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} disponibles={disponibles} />;
   }
 
   return (
@@ -64,9 +78,18 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
       <div className={`${styles.root} ${celular ? styles.movil : ''}`}>
         <Simbolos />
         {celular ? (
-          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} />
+          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} pendientes={cambios.lista?.pendientes_total ?? 0} />
         ) : (
-          <Cabecera rol={rol} onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} />
+          <Cabecera
+            rol={rol}
+            onVolver={onVolver}
+            onDistribucion={() => aDistribucion()}
+            onLogout={onLogout}
+            detalle={enDetalle}
+            cambios={enCambios}
+            onCambios={aCambios}
+            pendientes={cambios.lista?.pendientes_total ?? 0}
+          />
         )}
         {cuerpo}
       </div>

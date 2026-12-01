@@ -1,6 +1,8 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import type { DonutSegment, MotorInfo, TimeUnit, ValidationStatus } from '../../contracts/dashboard';
 import { BotonReintentar } from './BotonReintentar';
+import { COLOR_ENCENDIDO, COLOR_SONDA } from './colores';
+import type { SondaColor } from './colores';
 import type { CicloCompleto } from './bloques.service';
 import styles from './dashboard.module.css';
 
@@ -55,7 +57,6 @@ function useIsMobile() {
 }
 
 /** Dot of the "Sonda" row: green = Encendido, grey = Apagado, red = anything else */
-export type SondaColor = 'verde' | 'gris' | 'rojo';
 
 const SONDA_DISPLAY: Record<SondaColor, string> = {
   verde: 'Encendido: envía datos sin problema',
@@ -64,7 +65,7 @@ const SONDA_DISPLAY: Record<SondaColor, string> = {
 };
 
 const STATUS_DISPLAY: Record<ValidationStatus, { label: string; color: string }> = {
-  ENCENDIDO: { label: 'Encendido', color: '#1F3864' },
+  ENCENDIDO: { label: 'Encendido', color: COLOR_ENCENDIDO },
   APAGADO: { label: 'Apagado', color: '#90A4AE' },
   EVENTO: { label: 'Evento', color: '#E53935' },
   MANTENIMIENTO: { label: 'Mantenimiento', color: '#FF9800' },
@@ -299,7 +300,7 @@ export function DonutPanel({ segments, ciclos, motorInfo, sonda = null, periodo,
           </div>
           <div className={`${styles.motorInfoRow} ${styles.sondaFila}`} title={sonda ? SONDA_DISPLAY[sonda] : undefined}>
             <dt className={styles.sondaTexto}>
-              <span className={`${styles.sondaPunto} ${sonda ? styles[`sonda_${sonda}`] : ''}`} aria-hidden="true" />
+              <span className={styles.sondaPunto} style={sonda ? { backgroundColor: COLOR_SONDA[sonda] } : undefined} aria-hidden="true" />
               Sonda
             </dt>
             <dd className={styles.srOnlySonda}>{sonda ? SONDA_DISPLAY[sonda] : 'Cargando'}</dd>

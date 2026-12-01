@@ -38,10 +38,12 @@ export async function fetchEquipo(codigo: string, signal?: AbortSignal): Promise
 export interface EquipoArbol {
   codigo: string;
   nombre: string;
-  /** Plant line 1..6 (null: in no outlet → "Sin línea") */
+  /** Plant line 1..6 (null: in no outlet → "Disponibles") */
   linea: number | null;
   caja: string | null;
   toma: number | null;
+  /** true: in no outlet ("Disponibles", the mechanics' bench) */
+  disponible?: boolean;
 }
 
 /**

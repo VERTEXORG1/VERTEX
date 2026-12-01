@@ -13,7 +13,7 @@ vi.mock('../equipos.service', async (importOriginal) => {
     ),
     findEquipos: vi.fn(async () => [
       { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
-      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null, disponible: true },
     ]),
   };
 });
@@ -69,7 +69,7 @@ describe('GET /api/equipos (lista para el árbol)', () => {
     expect(res.status).toBe(200);
     expect(res.body.equipos).toEqual([
       { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
-      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null, disponible: true },
     ]);
   });
 
