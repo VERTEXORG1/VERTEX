@@ -12,6 +12,7 @@
   - JWT: `{ userId, email, username, rol: string[] }`, vence en `JWT_EXPIRES_IN` (8h).
   - Si el usuario no existe también ejecuta bcrypt, para que el tiempo de respuesta no delate qué usuarios existen.
 - **`GET /api/equipos`** (30/11/2026): `{ equipos: [{ codigo, nombre, linea, caja, toma }] }`, los CEROS activos con al menos una lectura y dónde están conectados hoy (`linea`/`caja`/`toma` null si no están en ninguna toma). Solo ejecuta `dbo.sp_vx_equipos_listar` (`findEquipos`). Lo usa el árbol del dashboard; cualquier rol con sesión.
+- **Cambios de estado** (30/11/2026, `src/domains/cambios-estado/`): temporizador de 5 min (`main.ts`, y al abrir la lista) que ejecuta `sp_vx_cambios_estado_detectar`; rutas solo ADMINISTRADOR para listar (`sp_vx_cambios_estado_listar`: pendientes, historial y cortes) y clasificar (`sp_vx_cambio_estado_clasificar`). `GET /api/equipos` devuelve también los CEROS sin toma (`disponible`). Pruebas en `tests/cambios-estado.spec.ts`.
 - **`GET /api/equipos/:codigo`** (`src/domains/equipos/`): busca un equipo activo en `dbo.EquiposCero` junto con su área.
   - 200 `{ encontrado: true, codigo, nombre, area }`.
   - 404 `{ encontrado: false, mensaje: "Equipo no encontrado" }`.
@@ -67,3 +68,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | F04 | 29/11/2026 | `src/domains/admin-sondas/` (routes, controller, service, tests), `src/app.ts`, `vitest.config.mts` | Etapa 1: rutas `/api/admin/*` (opción A/B y sondas), solo ADMINISTRADOR (D1); 409 si el traslado no se confirma. |
 | F04 | 30/11/2026 | `src/domains/admin-planta/` (routes, controller, service, db, tests), `src/shared/middleware/reauthenticate.ts`, `src/domains/admin-sondas/*`, `src/app.ts`, `vitest.config.mts` | Etapa 2: rutas `/api/admin` de distribución, árbol, cajas, nodos, tomas e inversores (contrato en `docs/fases/F04_implementacion/etapa2_contrato_api.md`); `reautenticarSiConfirma`: los traslados de nodo, inversor y sonda piden la contraseña propia. |
 | F04 | 30/11/2026 | `src/domains/equipos/{equipos.routes,equipos.controller,equipos.service}.ts`, `tests/equipos.spec.ts` | `GET /api/equipos` para el árbol del dashboard (`sp_vx_equipos_listar`); 401 sin sesión, 503 sin base. |
+| F04 | 30/11/2026 | `src/domains/cambios-estado/` (routes, controller, service, tests), `src/domains/equipos/{equipos.service.ts,tests/equipos.spec.ts}`, `src/app.ts`, `src/main.ts`, `vitest.config.mts` | Punto 2 (commit `99a47b0`): cambios de estado por toma con temporizador de 5 min; `/api/equipos` con `disponible`. |
