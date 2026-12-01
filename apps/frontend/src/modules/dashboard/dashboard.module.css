@@ -637,6 +637,39 @@ button.arbolBoton::after {
   margin: 0;
 }
 
+/* "Actualizado hh:mm": faint, like a watermark (5-min refresh) */
+.actualizado,
+.actualizadoMovil {
+  font-size: 11px;
+  color: var(--vx-text-muted);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Desktop: right end of the title row */
+@media (min-width: 768px) and (min-height: 501px) {
+  .pageTitle {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .actualizado {
+    margin-left: auto;
+  }
+
+  .actualizadoMovil {
+    display: none;
+  }
+}
+
+/* Phone and phone landscape (no title row): a line above the cards */
+.actualizadoMovil {
+  margin: 0 0 6px;
+  text-align: right;
+}
+
 /* ── Grid layouts ─────────────────────────────────────────── */
 /* Mobile portrait: vertical stack, every card full width */
 .grid {

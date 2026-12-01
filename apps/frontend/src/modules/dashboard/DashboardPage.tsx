@@ -23,6 +23,7 @@ import type { MedicionesData } from './operacion.service';
 import { esRango, PERIODO_INICIAL, periodoClave } from './periodo';
 import type { Periodo } from './periodo';
 import { useBackend } from './useBackend';
+import { useRefresco } from './useRefresco';
 import type { BackendState } from './useBackend';
 import { EventsSummary } from './EventsSummary';
 import { LogoutIcon } from './LogoutIcon';
@@ -194,6 +195,11 @@ function fechaHoraUtc(iso: string) {
   return `${dos(f.getUTCDate())}/${dos(f.getUTCMonth() + 1)}/${f.getUTCFullYear()} ${dos(f.getUTCHours())}:${dos(f.getUTCMinutes())} UTC`;
 }
 
+/** hh:mm of the browser clock (Colombia on the plant's computers) */
+function horaLocal(fecha: Date) {
+  return fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
 /** Card with a title and a message in place of its content */
 function AvisoCard({ titulo, texto }: { titulo: string; texto: string }) {
   return (
@@ -219,9 +225,21 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   // CERO searched in the "CEROS" row, kept across reloads like the route
   const [ceroBuscado, setCeroBuscado] = useState<string | null>(ceroGuardado);
 
+  // Every 5 min (tab visible) the tree, the donut, the trend, the table and
+  // the battery load again silently, keeping what is shown meanwhile
+  const refresco = useRefresco();
+  // "Actualizado hh:mm": when data last arrived from the backend (the list of
+  // equipment or the CERO's blocks). If it stops changing, the refresh is not
+  // getting through. Demo mode has no backend: not shown.
+  const [actualizado, setActualizado] = useState<Date | null>(null);
+  const recibido = <T,>(datos: T) => {
+    setActualizado(new Date());
+    return datos;
+  };
+
   // The tree: "Línea de esmaltado" is built from the CEROS of GET /api/equipos
-  // each time the dashboard opens or reloads. Demo mode: the fixed tree.
-  const equiposBackend = useBackend(DEMO_MODE ? null : 'equipos', (signal) => fetchEquipos(signal));
+  // each time the dashboard opens or reloads, and every 5 min. Demo mode: the fixed tree.
+  const equiposBackend = useBackend(DEMO_MODE ? null : 'equipos', (signal) => fetchEquipos(signal).then(recibido), refresco);
   const equiposLista = equiposBackend.status === 'data' ? equiposBackend.data : null;
   const arbol = useMemo(() => (DEMO_MODE ? JERARQUIA_DEMO : construirJerarquia(equiposLista ?? [])), [equiposLista]);
   const arbolListo = DEMO_MODE || equiposBackend.status === 'data';
@@ -279,6 +297,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   // no backend and no prototype yet: pending.
   const bateriaBackend = useBackend(DEMO_MODE || !cero ? null : `bateria|${cero}`, (signal) =>
     fetchBateria(cero ?? '', signal),
+    refresco,
   );
   const bateria: BackendState<BateriaData> = DEMO_MODE ? { status: 'data', data: BATERIA_PENDIENTE } : bateriaBackend;
 
@@ -291,19 +310,22 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   // Demo mode (Netlify) simulates the same data; variables without a
   // database code stay simulated in the trend chart.
   const bloquesBackend = useBackend(DEMO_MODE || !cero ? null : `${cero}|${clave}`, (signal) =>
-    fetchBloques(cero ?? '', periodo, signal),
+    fetchBloques(cero ?? '', periodo, signal).then(recibido),
+    refresco,
   );
   const bloquesSimulados = useMemo(() => (DEMO_MODE && cero ? bloquesDemo(cero, periodo) : null), [cero, periodo]);
   const bloques = bloquesSimulados ?? bloquesBackend;
 
   // Cycle chosen with the donut's "Período" buttons, only for this list of
-  // cycles (a new period goes back to "Todo"). The events table and the
-  // trend then show that cycle alone: `vista` is the blocks request seen
+  // cycles of this CERO and period (a new period goes back to "Todo"; the
+  // 5-min refresh keeps it while the cycle still exists). The events table and
+  // the trend then show that cycle alone: `vista` is the blocks request seen
   // through it (its blocks come with the cycles, no new request).
-  const [seleccionCiclo, setSeleccionCiclo] = useState<{ ciclos: CicloCompleto[]; inicio: string } | null>(null);
+  const [seleccionCiclo, setSeleccionCiclo] = useState<{ consulta: string; inicio: string } | null>(null);
+  const consultaBloques = `${cero}|${clave}`;
   const ciclosActuales = bloques.status === 'data' ? bloques.data.ciclos : null;
   const cicloElegido =
-    seleccionCiclo && seleccionCiclo.ciclos === ciclosActuales
+    seleccionCiclo && ciclosActuales && seleccionCiclo.consulta === consultaBloques
       ? (ciclosActuales.find((c) => c.inicio === seleccionCiclo.inicio) ?? null)
       : null;
   const vista = useMemo<BackendState<BloquesData>>(
@@ -320,6 +342,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   const medicionesBackend = useBackend(
     trendCodigo ? `${cero}|${trendCodigo}|${periodoClave(periodoTrend)}` : null,
     (signal) => fetchMediciones(cero ?? '', trendCodigo ?? '', periodoTrend, signal),
+    refresco,
   );
   const medicionesSimuladas = useMemo(
     () => (cero && vistaSimulada ? medicionesDemo(cero, variable, vistaSimulada) : null),
@@ -335,6 +358,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   const detalleBackend = useBackend(
     detalle && trendCodigo && detalleDesde && detalleHasta ? `${cero}|${trendCodigo}|${detalleDesde}|${detalleHasta}` : null,
     (signal) => fetchMedicionesDetalle(cero ?? '', trendCodigo ?? '', detalleDesde ?? '', detalleHasta ?? '', signal),
+    refresco,
   );
   const detalleSimulado = useMemo(
     () => (cero && detalle && vistaSimulada ? medicionesDemo(cero, variable, vistaSimulada, true) : null),
@@ -371,6 +395,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   const [ultimosBloques, setUltimosBloques] = useState<BloquesData | null>(null);
   if (bloques.status === 'data' && bloques.data !== ultimosBloques) setUltimosBloques(bloques.data);
   const periodoFechas = fechasDelPeriodo(periodo, ultimosBloques);
+  const textoActualizado = actualizado ? `Actualizado ${horaLocal(actualizado)}` : null;
 
   const donut = donutFromBloques(bloques, cero ?? '');
   // State at the end of what is shown: the chosen cycle (its maintenance
@@ -487,7 +512,17 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
       <main className={styles.main}>
         <div className={styles.pageTitle}>
           <h1>Resumen operativo</h1>
+          {textoActualizado && (
+            <span className={styles.actualizado} title="El tablero se actualiza solo cada 5 minutos">
+              {textoActualizado}
+            </span>
+          )}
         </div>
+        {textoActualizado && (
+          <p className={styles.actualizadoMovil} title="El tablero se actualiza solo cada 5 minutos">
+            {textoActualizado}
+          </p>
+        )}
 
         <div className={styles.grid}>
           {/* Donut column: period selector on top, then the donut card */}
@@ -501,7 +536,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
                   segments={donut.segments}
                   ciclos={donut.ciclos}
                   elegido={cicloElegido}
-                  onElegir={(c) => setSeleccionCiclo(c && ciclosActuales ? { ciclos: ciclosActuales, inicio: c.inicio } : null)}
+                  onElegir={(c) => setSeleccionCiclo(c ? { consulta: consultaBloques, inicio: c.inicio } : null)}
                   motorInfo={motorInfo}
                   sonda={sonda}
                   periodo={donut.periodo}

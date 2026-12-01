@@ -33,10 +33,14 @@ function esperar(ms: number, signal: AbortSignal) {
  * Temporary failures (ErrorTemporal: network, 503 / 504) are retried twice,
  * after 2 and 5 s, while it shows loading; other errors (400, 404, 500) are
  * not. The error state carries `reintentar` to run it again by hand.
+ * `refresco` (from useRefresco): when it changes, the same key loads again
+ * silently: the data already shown stays until the new data arrives, and a
+ * failed refresh keeps it (no loading or error state).
  */
 export function useBackend<T>(
   key: string | null,
   load: (signal: AbortSignal) => Promise<T>,
+  refresco = 0,
 ): BackendState<T> {
   // The state of the request it belongs to; another key means still loading
   const [result, setResult] = useState<{ key: string; state: BackendState<T> } | null>(null);
@@ -66,12 +70,17 @@ export function useBackend<T>(
         if (signal.aborted) return;
         const message = err instanceof Error ? err.message : String(err);
         const reintentar = () => setIntento((n) => n + 1);
-        setResult({ key: claveIntento, state: { status: 'error', message, reintentar } });
+        // A failed refresh keeps the data already shown for this key
+        setResult((prev) =>
+          prev?.key === claveIntento && prev.state.status === 'data'
+            ? prev
+            : { key: claveIntento, state: { status: 'error', message, reintentar } },
+        );
       });
     return () => controller.abort();
     // `load` is a new function every render; `key` identifies the request
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claveIntento]);
+  }, [claveIntento, refresco]);
 
   if (claveIntento === null) return { status: 'idle' };
   return result?.key === claveIntento ? result.state : { status: 'loading' };
