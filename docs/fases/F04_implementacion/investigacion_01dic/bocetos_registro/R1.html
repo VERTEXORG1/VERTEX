@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VERTEX · Registro de cambios (R1)</title>
+<style>
+:root{--paper:#E8EEF3;--g1:rgba(13,43,56,.07);--g2:rgba(13,43,56,.15);--ink:#0D2B38;--ink2:#37576A;--pet:#0F4C5F;--lid:#1C7088;--cy:#12DCEE;
+--ok:#2E7D32;--bad:#C62828;--warn:#B26A00;--card:#fff;--line:#C9D6DE;
+--mono:"Cascadia Mono","Cascadia Code",Consolas,Menlo,monospace;--sans:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font:14px var(--sans);color:var(--ink);background-color:var(--paper);
+background-image:linear-gradient(var(--g1) 1px,transparent 1px),linear-gradient(90deg,var(--g1) 1px,transparent 1px);background-size:12px 12px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{height:56px;background:#0A2F3C;color:#fff;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:3px solid var(--cy)}
+.logo{font:700 17px var(--mono);letter-spacing:.22em}
+.top nav{display:flex;gap:6px;margin-left:14px;align-self:flex-end;flex-wrap:nowrap;overflow:auto}
+.nb{background:transparent;border:0;color:#9FC3D1;padding:9px 14px;border-radius:4px 4px 0 0;white-space:nowrap}
+.nb.on{background:var(--paper);color:var(--ink);font-weight:600}
+.wrap{max-width:1500px;margin:0 auto;padding:14px 16px 40px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--ink2);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line)}
+/* areas */
+.areas{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.areas .lbl{font:600 11px var(--mono);letter-spacing:.1em;color:var(--ink2);margin-right:4px}
+.chip{border:1px solid var(--line);background:#F3F7F9;padding:6px 12px;border-radius:999px;display:flex;gap:7px;align-items:center}
+.chip b{font:600 11px var(--mono);background:#DCE7ED;border-radius:9px;padding:1px 7px}
+.chip.on{background:var(--pet);color:#fff;border-color:var(--pet)}
+.chip.on b{background:rgba(255,255,255,.2)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+/* filters */
+.filt{padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px;align-items:end}
+.f label{display:block;font-size:11px;color:var(--ink2);margin-bottom:3px}
+.f input,.f select{width:100%;height:32px;border:1px solid var(--line);background:#fff;padding:0 8px;border-radius:3px}
+.f.area-only{border-left:3px solid var(--cy);padding-left:8px}
+.f.hide{display:none}
+.f.wide{grid-column:span 2}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);background:#F7FAFB}
+.tg{display:flex;gap:8px;align-items:center;cursor:pointer;user-select:none}
+.tg input{accent-color:var(--pet);width:16px;height:16px}
+.btn{border:1px solid var(--pet);background:#fff;color:var(--pet);padding:5px 12px;border-radius:3px}
+.btn.fill{background:var(--pet);color:#fff}
+.sp{flex:1}
+.cnt{font:12px var(--mono);color:var(--ink2)}
+/* tabla */
+.main{display:grid;grid-template-columns:1fr;gap:0;margin-top:12px}
+.main.open{grid-template-columns:1fr 380px}
+.tw{max-height:calc(100vh - 360px);min-height:360px;overflow:auto;background:#fff;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:980px}
+th{position:sticky;top:0;background:#0F4C5F;color:#fff;text-align:left;font:600 11px var(--mono);letter-spacing:.06em;padding:8px 10px;z-index:2;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #E3EBEF;vertical-align:top}
+tr.row{cursor:pointer}
+tr.row:hover td{background:#F0F8FB}
+tr.row.sel td{background:#DDF3F8}
+tr.day td{position:sticky;top:31px;background:#DCE7ED;font:600 12px var(--mono);color:var(--ink);padding:5px 10px;z-index:1}
+.hora{font:12px var(--mono);white-space:nowrap}
+.pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;white-space:nowrap}
+.ar{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;font-size:12px}
+.o-man{background:#FFF1D6;color:#7A4B00}
+.o-aut{background:#E1ECF2;color:var(--ink2)}
+.r-ok{color:var(--ok)}.r-fa{color:var(--bad);font-weight:600}.r-de{color:var(--warn);font-weight:600}
+.nota{color:var(--ink2);font-size:12.5px;max-width:300px}
+.nota i{color:#8aa0ac}
+.mut{color:#6C8795}
+.dd{font:12px var(--mono)}
+.empty{padding:40px;text-align:center;color:var(--ink2)}
+/* detalle */
+.det{border:1px solid var(--line);border-left:3px solid var(--cy);background:#fff;max-height:calc(100vh - 360px);min-height:360px;overflow:auto;display:none}
+.main.open .det{display:block}
+.dh{padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;display:flex;gap:8px;align-items:flex-start}
+.dh h3{margin:0;font-size:15px;flex:1}
+.x{border:0;background:#E3EBEF;width:28px;height:28px;border-radius:3px;font-size:16px}
+.dm{padding:10px 14px;display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:13px}
+.dm dt{color:var(--ink2);font-size:12px}.dm dd{margin:0}
+.cmp{margin:6px 14px 14px;border:1px solid var(--line)}
+.cmp .h{display:grid;grid-template-columns:1fr 1fr;font:600 11px var(--mono);letter-spacing:.08em}
+.cmp .h div{padding:5px 10px}
+.cmp .h .a{background:#FBE4E4;color:#8E1B1B}.cmp .h .n{background:#E0F1E1;color:#1B5E20}
+.cmp .campo{padding:5px 10px 0;font-size:12px;color:var(--ink2);background:#F7FAFB;border-top:1px solid var(--line)}
+.cmp .vals{display:grid;grid-template-columns:1fr 1fr;background:#F7FAFB}
+.cmp .vals div{padding:3px 10px 7px;font-weight:600;word-break:break-word}
+.cmp .vals .a{color:#8E1B1B}.cmp .vals .n{color:#1B5E20}
+.cmp .vals .a.chg{text-decoration:line-through;text-decoration-color:rgba(142,27,27,.5)}
+.cmp .vals .eq{color:#6C8795;font-weight:400}
+.cmp .ar2{text-align:center;color:var(--lid)}
+.sinval{margin:6px 14px 14px;color:var(--ink2);font-size:13px}
+.notaq{margin:0 14px 10px;padding:8px 10px;background:#FFF8E6;border-left:3px solid #E0A100;font-size:13px}
+.cod{font:11px var(--mono);color:#6C8795;padding:0 14px 14px}
+/* notas */
+details.dis{margin-top:16px;background:#fff;border:1px solid var(--line)}
+details.dis summary{padding:10px 14px;font-weight:600;cursor:pointer}
+details.dis ul{margin:0;padding:4px 18px 14px 34px;line-height:1.5}
+details.dis h4{margin:12px 14px 2px;font-size:13px;color:var(--pet)}
+details.dis code{font:12px var(--mono);background:#EEF3F6;padding:0 4px}
+@media(max-width:900px){
+ .main.open{grid-template-columns:1fr}
+ .main.open .tw{display:none}
+ .f.wide{grid-column:span 1}
+ .tw,.det{max-height:none}
+ .top nav{margin-left:4px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo">VERTEX</span>
+  <nav>
+    <button class="nb">Distribución</button>
+    <button class="nb">Detalle</button>
+    <button class="nb">Cambios de estado</button>
+    <button class="nb on">Registro de cambios</button>
+  </nav>
+</header>
+
+<div class="wrap">
+  <h1>Registro de cambios</h1>
+  <p class="sub">Todo lo que se hizo en el sistema, a mano o solo. Horas en hora de Colombia (UTC−5). Toca una fila para ver qué había antes y qué quedó.</p>
+
+  <section class="card">
+    <div class="areas" id="areas"></div>
+    <div class="filt" id="filt">
+      <div class="f wide"><label>Día o rango de días</label>
+        <div style="display:flex;gap:6px"><input type="date" id="desde" min="2026-11-28" max="2026-12-01"><input type="date" id="hasta" min="2026-11-28" max="2026-12-01"></div></div>
+      <div class="f"><label>Buscar texto</label><input id="q" placeholder="Nota, usuario, CERO…"></div>
+      <div class="f"><label>Qué pasó (acción)</label><select id="accion"></select></div>
+      <div class="f"><label>Quién</label><select id="usuario"></select></div>
+      <div class="f"><label>Cómo se hizo</label><select id="origen"><option value="">Manual y automático</option><option>Manual</option><option>Automático</option></select></div>
+      <div class="f"><label>Resultado</label><select id="resultado"><option value="">Todos</option><option value="EXITO">Exitoso</option><option value="FALLO">Falló</option><option value="DENEGADO">Denegado</option></select></div>
+      <div class="f"><label>CERO</label><input id="cero" placeholder="Ej.: 18" inputmode="numeric"></div>
+      <div class="f"><label>Línea</label><select id="linea"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+      <!-- solo por área -->
+      <div class="f area-only hide" data-areas="planta"><label>Caja</label><input id="caja" placeholder="Ej.: L3-C01"></div>
+      <div class="f area-only hide" data-areas="planta"><label>Sonda</label><input id="sonda" placeholder="Ej.: SD-0042"></div>
+      <div class="f area-only hide" data-areas="mantenimiento"><label>Variable</label><select id="variable"><option value="">Todas</option><option>Corriente</option><option>Temperatura</option><option>Vibración</option><option>Voltaje</option></select></div>
+      <div class="f area-only hide" data-areas="mantenimiento"><label>Motivo del cambio de estado</label><select id="motivo"><option value="">Todos</option><option>Falla eléctrica</option><option>Falla mecánica</option><option>Cambio de formato</option><option>Parada programada</option><option>Falta de material</option></select></div>
+      <div class="f area-only hide" data-areas="produccion"><label>Producto</label><select id="producto"></select></div>
+      <div class="f area-only hide" data-areas="produccion"><label>Mes programado</label><select id="mes"><option value="">Todos</option><option>Diciembre 2026</option><option>Noviembre 2026</option></select></div>
+    </div>
+    <div class="bar">
+      <label class="tg"><input type="checkbox" id="ocultaAcc"> Ocultar ingresos y contraseñas fallidas</label>
+      <button class="btn" id="hoy">Hoy</button>
+      <button class="btn" id="d3">Últimos 3 días</button>
+      <button class="btn" id="limpiar">Limpiar filtros</button>
+      <span class="sp"></span>
+      <span class="cnt" id="cnt"></span>
+    </div>
+  </section>
+
+  <div class="main" id="main">
+    <div class="tw" id="tw">
+      <table>
+        <thead><tr><th>HORA</th><th>ÁREA</th><th>QUÉ PASÓ</th><th>DÓNDE</th><th>CÓMO</th><th>QUIÉN</th><th>RESULTADO</th><th>POR QUÉ</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <aside class="det" id="det"></aside>
+  </div>
+
+  <details class="dis">
+    <summary>Decisiones del diseño R1 y datos que necesita el procedimiento SQL</summary>
+    <h4>Decisiones</h4>
+    <ul>
+      <li><b>Una sola lista, sin páginas:</b> la tabla tiene scroll propio con encabezado fijo y separadores por día, que se quedan pegados arriba. Así se recorre "todo" sin pasar hojas; en producción se cargaría por bloques de 200 al llegar al final (scroll infinito), invisible para el usuario.</li>
+      <li><b>Cinco áreas como filtro principal:</b> Mantenimiento, Producción, Planta, Acceso y Sistema. Son las que salen de las acciones reales hoy. Cada fila tiene exactamente un área; el contador en cada botón muestra cuántas hay con los demás filtros aplicados.</li>
+      <li><b>Filtros en dos capas:</b> arriba los comunes (días, texto, acción, quién, cómo, resultado, CERO, línea), siempre visibles. Al elegir un área aparecen, con borde cian, solo los suyos: Planta (caja, sonda), Mantenimiento (variable, motivo), Producción (producto, mes). Los de otra área se limpian al cambiar.</li>
+      <li><b>Nombres en palabras simples</b> y en pasado: "Ingresó al sistema", "Contraseña incorrecta", "Ajustó un umbral", "Eligió el motivo de un cambio de estado". Nada de códigos como ASIGNAR_SONDA; el código estable vive aparte para las gráficas.</li>
+      <li><b>Cómo = Manual / Automático</b> con color (ámbar / gris azulado). En manual, la columna "Por qué" muestra la nota obligatoria; en automático dice "Calculado por el sistema" (más la regla en el detalle). Las filas manuales sin nota quedan marcadas "falta nota" para que se note si la regla se rompe.</li>
+      <li><b>Ingresos y contraseñas fallidas visibles por defecto,</b> con un interruptor claro bajo los filtros para ocultarlos; no cuenta como filtro "escondido" porque está siempre a la vista.</li>
+      <li><b>Antes → después:</b> panel lateral (en el celular ocupa la pantalla) con una tarjeta por campo cambiado: valor anterior en rojo tachado, nuevo en verde. Los campos que no cambiaron salen tenues como contexto. El JSON se convierte a etiquetas legibles ("Umbral máximo", "Motivo"), nunca crudo.</li>
+      <li><b>Detalle con ficha:</b> quién, cuándo (hora de Colombia y UTC), dónde, cómo, resultado y la nota resaltada. Al pie, en gris, el código de categoría para quien necesite cruzar con la base.</li>
+      <li><b>Cómo se ven las clasificaciones de cambios de estado:</b> aparecen en el área Mantenimiento; si las puso el sistema son Automático ("Motivo sugerido por la regla"), si las eligió una persona son Manual y llevan su nota.</li>
+      <li><b>Zona horaria:</b> todo se guarda en UTC y el boceto resta 5 h al mostrar; el filtro por día se evalúa en día de Colombia (un cambio a las 21:30 locales no cae en el día siguiente UTC).</li>
+      <li><b>Responsive:</b> en el celular los filtros se apilan, la tabla se desplaza en horizontal y el detalle reemplaza a la lista con un botón de cerrar.</li>
+    </ul>
+    <h4>Campos que debe devolver el procedimiento (<code>sp_vx_registro_cambios</code>)</h4>
+    <ul>
+      <li><code>fuente</code> ('AUDITORIA' | 'CAMBIOS_ESTADO' | 'PROGRAMA_PRODUCCION') e <code>id_origen</code>: para volver a la fila original y paginar con clave (<code>fecha_utc DESC, fuente, id_origen</code>).</li>
+      <li><code>fecha_utc</code> (datetime2) y <code>dia_local</code> (fecha UTC−5 calculada): para agrupar por día y graficar por hora o día sin recalcular.</li>
+      <li><code>area</code> y <code>categoria</code> (códigos estables: p. ej. <code>ACCESO.INGRESO</code>, <code>ACCESO.CLAVE_FALLIDA</code>, <code>PLANTA.SONDA_ASIGNAR</code>, <code>MTTO.UMBRAL</code>, <code>MTTO.MOTIVO_ESTADO</code>, <code>PROD.CARGA_PROGRAMA</code>) más <code>accion_texto</code> ya en español: la gráfica usa el código, la lista el texto.</li>
+      <li><code>origen</code> ('MANUAL' | 'AUTOMATICO'), <code>usuario</code> (null si es automático) y <code>rol</code>: para "quién hizo qué" y el conteo de ajustes manuales por persona.</li>
+      <li><code>resultado</code> (EXITO | FALLO | DENEGADO): para tasas de fallos de ingreso.</li>
+      <li><code>cero_codigo</code>, <code>sonda_codigo</code>, <code>caja_codigo</code>, <code>linea_numero</code> (nullables): para filtrar y para estadísticas por equipo y por línea.</li>
+      <li><code>variable</code> y <code>producto_id</code> (nullables): para ver la evolución de un umbral o los cambios por producto.</li>
+      <li><code>nota</code> (texto obligatorio si manual) y <code>regla_auto</code> (qué regla lo calculó si es automático): el corpus para entrenar el agente de recomendaciones.</li>
+      <li><code>valor_anterior_json</code> y <code>valor_nuevo_json</code> con claves estables, más <code>campo_principal</code> y los valores numéricos <code>num_anterior</code> / <code>num_nuevo</code> cuando el cambio es una cifra (umbral 5 → 4,85): permite graficar la deriva sin parsear JSON.</li>
+      <li>Parámetros de entrada: <code>@desde</code>, <code>@hasta</code> (día local), <code>@area</code>, <code>@categoria</code>, <code>@usuario</code>, <code>@origen</code>, <code>@resultado</code>, <code>@cero</code>, <code>@sonda</code>, <code>@caja</code>, <code>@linea</code>, <code>@variable</code>, <code>@producto_id</code>, <code>@texto</code>, <code>@ocultar_acceso</code>, <code>@tope</code>, <code>@despues_de</code>. Un segundo modo, <code>@agrupar</code> ('dia' | 'area' | 'usuario' | 'categoria'), devuelve solo conteos para las gráficas.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+/* ---------- catálogo de acciones: código estable, área, texto simple ---------- */
+const AREAS={mantenimiento:['Mantenimiento','#E08A00'],produccion:['Producción','#2E7D32'],planta:['Planta','#1C7088'],acceso:['Acceso','#6A4FB3'],sistema:['Sistema','#78909C']};
+const ACC={
+ ingreso:['acceso','ACCESO.INGRESO','Ingresó al sistema'],
+ clave_mal:['acceso','ACCESO.CLAVE_FALLIDA','Contraseña incorrecta'],
+ clave_cambio:['acceso','ACCESO.CLAVE_CAMBIO','Cambió una contraseña'],
+ usuario_nuevo:['acceso','ACCESO.USUARIO_NUEVO','Creó un usuario'],
+ admin_ver:['acceso','ACCESO.VERIF_ADMIN','Confirmó que es administrador'],
+ sonda_reg:['planta','PLANTA.SONDA_REGISTRAR','Registró una sonda'],
+ sonda_asig:['planta','PLANTA.SONDA_ASIGNAR','Puso una sonda en un CERO'],
+ sonda_quit:['planta','PLANTA.SONDA_QUITAR','Quitó la sonda de un CERO'],
+ sonda_baja:['planta','PLANTA.SONDA_BAJA','Dio de baja una sonda'],
+ caja_mod:['planta','PLANTA.CAJA_CAMBIO','Cambió datos de una caja'],
+ toma_mod:['planta','PLANTA.TOMA_CAMBIO','Movió un CERO a otra toma'],
+ nodo_mod:['planta','PLANTA.NODO_CAMBIO','Cambió el ESP32 de una caja'],
+ captura:['planta','PLANTA.OPCION_CAPTURA','Cambió la opción de captura'],
+ interv:['mantenimiento','MTTO.INTERVENCION','Registró un mantenimiento'],
+ motivo:['mantenimiento','MTTO.MOTIVO_ESTADO','Eligió el motivo de un cambio de estado'],
+ umbral_m:['mantenimiento','MTTO.UMBRAL','Ajustó un umbral'],
+ umbral_a:['mantenimiento','MTTO.UMBRAL','Umbral recalculado'],
+ prog_carga:['produccion','PROD.CARGA_PROGRAMA','Cargó el programa de producción'],
+ prog_real:['produccion','PROD.INICIO_FIN_REAL','Anotó inicio o fin real'],
+ prog_m2:['produccion','PROD.METROS','Anotó metros de primera, segunda y rotura'],
+ prog_auto:['produccion','PROD.CALCULO','Calculó horas y corriente por producto'],
+ demo_mod:['sistema','SIS.DEMO_MEDICION','Modificó una medición de prueba'],
+ demo_rest:['sistema','SIS.DEMO_RESTABLECER','Restableció los datos de prueba']
+};
+const PROD=['Diamante 60×60','Travertino 45×45','Nogal 20×120','Cemento gris 60×120','Mármol blanco 60×60'];
+/* ---------- datos inventados: t = UTC ---------- */
+const D=[
+['2026-12-01T13:12','ingreso',0,'','','arturo','EXITO','M','',{},{},'Equipo Windows · Chrome · 190.xx.xx.14'],
+['2026-12-01T13:05','clave_mal',0,'','','lrojas','FALLO','M','',{},{},'Intento 1 de 5 · Android · Chrome'],
+['2026-12-01T12:48','umbral_m',18,'','L2-C03','arturo','EXITO','M','El motor 018 arranca con pico de corriente por la bomba de agua; con 4,85 A saltaban eventos falsos cada arranque. Se sube a 5,40 A mientras se revisa el arranque suave.',{'Variable':'Corriente','Umbral máximo':'4,85 A','Habilitado':'Sí'},{'Variable':'Corriente','Umbral máximo':'5,40 A','Habilitado':'Sí'},'Cambio hecho desde Detalle del CERO'],
+['2026-12-01T12:20','motivo',31,'','L3-C01','jperez','EXITO','M','Parada de 38 min por cambio de formato a 60×120, confirmado con el supervisor de turno.',{'Motivo':'Sin clasificar','Clasificado por':'—'},{'Motivo':'Cambio de formato','Clasificado por':'Usuario (jperez)'},'Cambio de estado: Apagado, 11:40 → 12:18'],
+['2026-12-01T12:01','motivo',44,'','L4-C07','','EXITO','A','',{'Motivo':'Sin clasificar','Clasificado por':'—'},{'Motivo':'Parada programada','Clasificado por':'Sistema'},'Regla: parada dentro del horario de mantenimiento programado'],
+['2026-12-01T11:40','prog_carga',0,'','','arturo','EXITO','M','Programa de diciembre recibido de planeación; archivo programa_dic_2026.xlsx.',{'Filas en el programa':'0'},{'Filas en el programa':'86','Filas incompletas':'7','Columnas leídas':'Producto, Línea, m², Fecha de inicio'},'Faltan por llenar: hora programada en 7 filas'],
+['2026-12-01T11:10','prog_real',0,'','','arturo','EXITO','M','Producción confirmó por radio que arrancó 40 min antes de lo programado.',{'Producto':'Diamante 60×60','Línea':'Línea 3','Inicio real':'—'},{'Producto':'Diamante 60×60','Línea':'Línea 3','Inicio real':'01/12/2026 05:20'},'Programado: 01/12/2026 06:00'],
+['2026-12-01T10:30','sonda_asig',52,'SD-0087','L5-C04','arturo','EXITO','M','Sonda nueva instalada en el CERO 052 tras mantenimiento del motor.',{'Sonda':'Sin sonda','Estado de la sonda':'Disponible'},{'Sonda':'SD-0087','Estado de la sonda':'En uso'},''],
+['2026-12-01T10:02','ingreso',0,'','','jperez','EXITO','M','',{},{},'Equipo Windows · Edge · 190.xx.xx.22'],
+['2026-11-30T23:15','umbral_a',11,'','L1-C02','','EXITO','A','',{'Variable':'Temperatura','Umbral máximo':'64,0 °C'},{'Variable':'Temperatura','Umbral máximo':'63,2 °C'},'Recalculado con las lecturas de los últimos 30 días (Automático)'],
+['2026-11-30T23:15','umbral_a',11,'','L1-C02','','EXITO','A','',{'Variable':'Vibración','Umbral máximo':'3,40 mm/s'},{'Variable':'Vibración','Umbral máximo':'3,32 mm/s'},'Recalculado con las lecturas de los últimos 30 días (Automático)'],
+['2026-11-30T22:40','demo_rest',0,'','','arturo','EXITO','M','Se restablece antes de la presentación de mañana.',{'Mediciones de prueba':'7.612.219 (con cambios)'},{'Mediciones de prueba':'7.612.219 (originales)'},'Solo base de demostración'],
+['2026-11-30T21:55','captura',0,'','','arturo','EXITO','M','Se confirma la opción B (nodo por caja) como definitiva.',{'Opción de captura':'A · Dispositivo por CERO'},{'Opción de captura':'B · Nodo por caja de inversores'},'Decisión F01b'],
+['2026-11-30T21:30','nodo_mod',0,'','L6-C10','arturo','EXITO','M','Se cambió el ESP32 dañado por uno nuevo.',{'ESP32':'ESP-A41F02','Último contacto':'30/11/2026 15:55'},{'ESP32':'ESP-C97E10','Último contacto':'—'},''],
+['2026-11-30T20:12','clave_mal',0,'','','admin','FALLO','M','',{},{},'Usuario no existe · Windows · Chrome'],
+['2026-11-30T20:11','clave_mal',0,'','','admin','FALLO','M','',{},{},'Usuario no existe · Windows · Chrome'],
+['2026-11-30T20:09','admin_ver',0,'','','jperez','DENEGADO','M','',{},{},'El usuario no es administrador'],
+['2026-11-30T19:45','interv',27,'','L3-C05','jperez','EXITO','M','Cambio de rodamiento lado ventilador. Se midió vibración de 4,1 mm/s antes y 1,9 mm/s después.',{'Tipo':'—','Horas del motor':'6.204'},{'Tipo':'Correctivo · rodamiento','Horas del motor':'6.204','Duración':'2 h 15 min'},'Cierra el ciclo del CERO 027'],
+['2026-11-30T19:10','motivo',27,'','L3-C05','','EXITO','A','',{'Motivo':'Sin clasificar','Clasificado por':'—'},{'Motivo':'Falla mecánica','Clasificado por':'Sistema'},'Regla: vibración sobre el umbral antes de la parada'],
+['2026-11-30T18:20','toma_mod',63,'','L6-C04','arturo','EXITO','M','El motor 063 se movió de la línea 5 a la 6 por el cambio de producto.',{'Línea':'5','Caja':'L5-C09','Toma':'3'},{'Línea':'6','Caja':'L6-C04','Toma':'3'},'Se guarda en el historial de tomas'],
+['2026-11-30T17:05','sonda_baja',0,'SD-0019','','arturo','EXITO','M','Sonda con cable roto, no tiene reparación.',{'Estado de la sonda':'Disponible'},{'Estado de la sonda':'De baja'},''],
+['2026-11-30T16:40','prog_m2',0,'','','arturo','EXITO','M','Producción entregó el cierre del turno: segunda y rotura medidas en bodega.',{'Producto':'Travertino 45×45','m² primera':'—','m² segunda':'—','m² rotura':'—'},{'Producto':'Travertino 45×45','m² primera':'4.820','m² segunda':'310','m² rotura':'96'},'Sensor: 5.258 m² (14.606 piezas × 0,36)'],
+['2026-11-30T16:05','prog_auto',0,'','','','EXITO','A','',{'Horas de trabajo':'—','Corriente consumida':'—'},{'Horas de trabajo':'31,5 h','Corriente consumida':'1.284 A·h','CEROS tomados':'10 (Línea 3)'},'Calculado con el rango real y las tomas de la línea 3'],
+['2026-11-30T15:30','sonda_reg',0,'SD-0093','','arturo','EXITO','M','Lote nuevo de 12 sondas.',{},{'Sonda':'SD-0093','Estado de la sonda':'Disponible'},''],
+['2026-11-30T14:50','usuario_nuevo',0,'','','arturo','EXITO','M','Nuevo ingeniero de mantenimiento turno B.',{},{'Usuario':'lrojas','Rol':'Ing. de mantenimiento','Contraseña':'Temporal'},''],
+['2026-11-30T14:22','umbral_m',70,'','—','arturo','FALLO','M','Intento de bajar corriente máxima a 2,0 A.',{'Variable':'Corriente','Umbral máximo':'4,85 A'},{'Variable':'Corriente','Umbral máximo':'2,0 A'},'Rechazado: es menor que la corriente nominal del motor'],
+['2026-11-30T13:36','ingreso',0,'','','arturo','EXITO','M','',{},{},'Equipo Windows · Chrome · 190.xx.xx.14'],
+['2026-11-29T23:00','umbral_a',22,'','L2-C07','','EXITO','A','',{'Variable':'Corriente','Umbral máximo':'5,00 A'},{'Variable':'Corriente','Umbral máximo':'4,85 A'},'Recalculado con las lecturas de los últimos 30 días (Automático)'],
+['2026-11-29T21:48','motivo',22,'','L2-C07','arturo','EXITO','M','No fue falla: se detuvo para cambio de esmalte, el sistema lo había marcado como eléctrica.',{'Motivo':'Falla eléctrica','Clasificado por':'Sistema'},{'Motivo':'Cambio de formato','Clasificado por':'Usuario (arturo)'},'Corrección de una clasificación automática'],
+['2026-11-29T21:00','caja_mod',0,'','L4-C03','arturo','EXITO','M','Caja activada para recibir el CERO 038.',{'Estado de la caja':'Deshabilitada','Tomas activas':'0'},{'Estado de la caja':'Habilitada','Tomas activas':'8'},''],
+['2026-11-29T20:15','clave_cambio',0,'','','jperez','EXITO','M','Cambio obligatorio tras contraseña temporal.',{},{},'Se cerraron las demás sesiones del usuario'],
+['2026-11-29T19:40','ingreso',0,'','','jperez','EXITO','M','',{},{},'Teléfono · Chrome · red de planta'],
+['2026-11-29T19:38','clave_mal',0,'','','jperez','FALLO','M','',{},{},'Intento 2 de 5 · Teléfono · Chrome'],
+['2026-11-29T19:37','clave_mal',0,'','','jperez','FALLO','M','',{},{},'Intento 1 de 5 · Teléfono · Chrome'],
+['2026-11-29T17:25','prog_carga',0,'','','arturo','EXITO','M','Prueba de carga con el archivo de noviembre para validar columnas.',{'Filas en el programa':'0'},{'Filas en el programa':'92','Filas incompletas':'3','Columnas leídas':'Producto, Línea, m², Fecha de inicio'},'Programa de noviembre'],
+['2026-11-29T16:10','sonda_quit',9,'SD-0033','L1-C09','arturo','EXITO','M','La sonda se lleva al CERO 052.',{'Sonda':'SD-0033','Estado de la sonda':'En uso'},{'Sonda':'Sin sonda','Estado de la sonda':'Disponible'},''],
+['2026-11-29T15:34','demo_mod',10,'','L1-C01','arturo','EXITO','M','Se sube la corriente a propósito para mostrar un evento en la demostración.',{'Corriente (14/10 08:05)':'5,92 A'},{'Corriente (14/10 08:05)':'7,20 A'},'Solo base de demostración'],
+['2026-11-29T14:02','interv',41,'','L4-C05','jperez','EXITO','M','Limpieza de ventilador y reapriete de bornes. Sin hallazgos.',{'Tipo':'—'},{'Tipo':'Preventivo · limpieza','Duración':'45 min'},''],
+['2026-11-29T13:20','umbral_m',11,'','L1-C02','jperez','DENEGADO','M','Intento de cambiar un umbral sin ser administrador.',{'Variable':'Vibración','Umbral máximo':'3,32 mm/s'},{'Variable':'Vibración','Umbral máximo':'4,00 mm/s'},'El rol Ing. de mantenimiento no puede ajustar umbrales'],
+['2026-11-28T23:00','umbral_a',11,'','L1-C02','','EXITO','A','',{'Variable':'Temperatura','Umbral máximo':'64,0 °C'},{'Variable':'Temperatura','Umbral máximo':'64,0 °C'},'Sin cambio: lecturas dentro del margen'],
+['2026-11-28T21:12','motivo',8,'','L1-C08','','EXITO','A','',{'Motivo':'Sin clasificar','Clasificado por':'—'},{'Motivo':'Falta de material','Clasificado por':'Sistema'},'Regla: parada con la línea anterior también detenida'],
+['2026-11-28T20:44','captura',0,'','','arturo','EXITO','M','Prueba de la opción A para comparar costos de instalación.',{'Opción de captura':'B · Nodo por caja de inversores'},{'Opción de captura':'A · Dispositivo por CERO'},'Revertido 5 minutos después'],
+['2026-11-28T20:39','captura',0,'','','arturo','EXITO','M','Se vuelve a la opción B.',{'Opción de captura':'A · Dispositivo por CERO'},{'Opción de captura':'B · Nodo por caja de inversores'},''],
+['2026-11-28T18:30','sonda_asig',11,'SD-0021','L1-C02','arturo','EXITO','M','Sonda de prueba conectada al CERO 011.',{'Sonda':'Sin sonda','Estado de la sonda':'Disponible'},{'Sonda':'SD-0021','Estado de la sonda':'En uso'},''],
+['2026-11-28T16:55','caja_mod',0,'','L6-C10','arturo','EXITO','M','Se corrige el nombre de la caja.',{'Nombre':'L6-C1'},{'Nombre':'L6-C10'},''],
+['2026-11-28T15:20','ingreso',0,'','','arturo','EXITO','M','',{},{},'Equipo Windows · Chrome · 190.xx.xx.14'],
+['2026-11-28T15:18','clave_mal',0,'','','arturo','FALLO','M','',{},{},'Intento 1 de 5 · Windows · Chrome']
+];
+const PRODDET={prog_carga:'Diamante 60×60',prog_real:'Diamante 60×60',prog_m2:'Travertino 45×45',prog_auto:'Cemento gris 60×120'};
+/* ---------- normalizar ---------- */
+const COL=5*3600e3;
+const rows=D.map((r,i)=>{
+  const [t,a,c,s,x,u,res,o,n,b,d,det]=r; const A=ACC[a];
+  const ms=Date.parse(t+':00Z'), loc=new Date(ms-COL);
+  const caja=x&&x!=='—'?x:''; const linea=caja?caja.slice(1,2):'';
+  const cc=c?String(c).padStart(3,'0'):'';
+  const vari=(b&&b['Variable'])||'';
+  const mot=a==='motivo'?(d['Motivo']||''):'';
+  return {id:i,ms,loc,dia:loc.toISOString().slice(0,10),hora:loc.toISOString().slice(11,16),area:A[0],cat:A[1],acc:a,txt:A[2],cero:cc,sonda:s,caja,linea:caja?linea:(c?'':''),
+    user:u,res,origen:o==='M'?'Manual':'Automático',nota:n,b,d,det,vari,mot,prod:PRODDET[a]||'',mes:a.startsWith('prog')?(a==='prog_m2'||a==='prog_auto'?'Noviembre 2026':'Diciembre 2026'):''};
+}).sort((p,q)=>q.ms-p.ms);
+rows.forEach(r=>{ if(r.acc==='prog_carga'&&r.dia==='2026-11-29') r.mes='Noviembre 2026'; });
+
+const $=id=>document.getElementById(id);
+const F={area:'',ocultaAcc:false};
+const fill=(id,first,vals)=>{$(id).innerHTML='<option value="">'+first+'</option>'+vals.map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('')};
+fill('accion','Todas',[...new Set(rows.map(r=>r.acc))].map(k=>[k,ACC[k][2]]).sort((a,b)=>a[1].localeCompare(b[1],'es')));
+fill('usuario','Todos',[...new Set(rows.map(r=>r.user).filter(Boolean))].sort().map(u=>[u,u]).concat([['__sis','Sistema (automático)']]));
+fill('producto','Todos',PROD.map(p=>[p,p]));
+const DNOM=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MNOM=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const diaTxt=s=>{const d=new Date(s+'T12:00:00Z');return DNOM[d.getUTCDay()]+' '+d.getUTCDate()+' de '+MNOM[d.getUTCMonth()]+' de '+d.getUTCFullYear()};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esAcc=r=>r.acc==='ingreso'||r.acc==='clave_mal';
+
+function pasa(r,omitirArea){
+  const v=k=>$(k).value.trim();
+  if(!omitirArea&&F.area&&r.area!==F.area) return false;
+  if(F.ocultaAcc&&esAcc(r)) return false;
+  if(v('desde')&&r.dia<v('desde')) return false;
+  if(v('hasta')&&r.dia>v('hasta')) return false;
+  if(v('accion')&&r.acc!==v('accion')) return false;
+  if(v('usuario')){ if(v('usuario')==='__sis'){if(r.user) return false}else if(r.user!==v('usuario')) return false }
+  if(v('origen')&&r.origen!==v('origen')) return false;
+  if(v('resultado')&&r.res!==v('resultado')) return false;
+  if(v('cero')&&r.cero!==v('cero').padStart(3,'0')) return false;
+  if(v('linea')&&r.linea!==v('linea')) return false;
+  if(v('caja')&&!r.caja.toLowerCase().includes(v('caja').toLowerCase())) return false;
+  if(v('sonda')&&!r.sonda.toLowerCase().includes(v('sonda').toLowerCase())) return false;
+  if(v('variable')&&r.vari!==v('variable')) return false;
+  if(v('motivo')&&r.mot!==v('motivo')) return false;
+  if(v('producto')&&r.prod!==v('producto')) return false;
+  if(v('mes')&&r.mes!==v('mes')) return false;
+  if(v('q')){const h=(r.txt+' '+r.nota+' '+r.user+' '+r.cero+' '+r.caja+' '+r.sonda+' '+r.det).toLowerCase(); if(!h.includes(v('q').toLowerCase())) return false}
+  return true;
+}
+function pintaAreas(){
+  const base=rows.filter(r=>pasa(r,true));
+  let h='<span class="lbl">ÁREA</span><button class="chip'+(F.area===''?' on':'')+'" data-a=""><span>Todas</span><b>'+base.length+'</b></button>';
+  for(const k in AREAS){h+='<button class="chip'+(F.area===k?' on':'')+'" data-a="'+k+'"><span class="dot" style="background:'+AREAS[k][1]+'"></span><span>'+AREAS[k][0]+'</span><b>'+base.filter(r=>r.area===k).length+'</b></button>'}
+  $('areas').innerHTML=h;
+  document.querySelectorAll('#areas .chip').forEach(b=>b.onclick=()=>{
+    F.area=b.dataset.a;
+    document.querySelectorAll('.f.area-only').forEach(f=>{const on=f.dataset.areas===F.area;f.classList.toggle('hide',!on);if(!on)f.querySelector('input,select').value=''});
+    cierraDet();render()});
+}
+let sel=null;
+function render(){
+  pintaAreas();
+  const L=rows.filter(r=>pasa(r)); let h='',dia='';
+  L.forEach(r=>{
+    if(r.dia!==dia){dia=r.dia;const n=L.filter(x=>x.dia===dia).length;h+='<tr class="day"><td colspan="8">'+diaTxt(dia)+' · '+n+' '+(n===1?'cambio':'cambios')+'</td></tr>'}
+    const A=AREAS[r.area];
+    const donde=[r.cero&&'CERO-'+r.cero,r.caja,r.sonda].filter(Boolean).join(' · ')||'<span class="mut">—</span>';
+    const rc={EXITO:'r-ok',FALLO:'r-fa',DENEGADO:'r-de'}[r.res], rt={EXITO:'Exitoso',FALLO:'Falló',DENEGADO:'Denegado'}[r.res];
+    let nota;
+    if(r.origen==='Manual') nota=r.nota?esc(r.nota):(esAcc(r)?'<span class="mut">—</span>':'<i>falta nota</i>');
+    else nota='<i>Calculado por el sistema</i>';
+    h+='<tr class="row'+(sel===r.id?' sel':'')+'" data-id="'+r.id+'"><td class="hora">'+r.hora+'</td><td><span class="ar"><span class="dot" style="background:'+A[1]+'"></span>'+A[0]+'</span></td><td>'+r.txt+'</td><td class="dd">'+donde+'</td><td><span class="pill '+(r.origen==='Manual'?'o-man':'o-aut')+'">'+r.origen+'</span></td><td>'+(r.user||'<span class="mut">Sistema</span>')+'</td><td class="'+rc+'">'+rt+'</td><td class="nota">'+nota+'</td></tr>';
+  });
+  $('tb').innerHTML=h||'<tr><td colspan="8" class="empty">No hay cambios con estos filtros.</td></tr>';
+  $('cnt').textContent=L.length+' de '+rows.length+' cambios';
+  document.querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>abre(+tr.dataset.id));
+}
+function abre(id){
+  sel=id;const r=rows.find(x=>x.id===id),A=AREAS[r.area];
+  const keys=[...new Set([...Object.keys(r.b),...Object.keys(r.d)])];
+  let cmp='';
+  if(keys.length){
+    cmp='<div class="cmp"><div class="h"><div class="a">ANTES</div><div class="n">DESPUÉS</div></div>'+keys.map(k=>{
+      const a=r.b[k]??'—',n=r.d[k]??'—',ch=a!==n;
+      return '<div class="campo">'+esc(k)+(ch?'':' <span class="mut">(sin cambio)</span>')+'</div><div class="vals"><div class="a'+(ch?' chg':' eq')+'">'+esc(a)+'</div><div class="n'+(ch?'':' eq')+'">'+esc(n)+'</div></div>'}).join('')+'</div>';
+  } else cmp='<p class="sinval">Esta acción no cambia valores; solo queda el registro de que ocurrió.</p>';
+  const nota=r.origen==='Manual'?(r.nota?'<div class="notaq"><b>Por qué:</b> '+esc(r.nota)+'</div>':(esAcc(r)?'':'<div class="notaq"><b>Falta la nota.</b> Todo cambio manual debe explicar por qué.</div>')):'<div class="notaq" style="background:#EAF1F5;border-color:#7FA3B5"><b>Hecho por el sistema.</b> '+esc(r.det||'Cálculo automático.')+'</div>';
+  const utc=new Date(r.ms).toISOString().slice(0,16).replace('T',' ');
+  $('det').innerHTML='<div class="dh"><h3>'+r.txt+'</h3><button class="x" id="cerrar" title="Cerrar">×</button></div>'+
+   '<dl class="dm"><dt>Cuándo</dt><dd>'+r.dia.split('-').reverse().join('/')+' '+r.hora+' (Colombia)</dd>'+
+   '<dt>Área</dt><dd><span class="ar"><span class="dot" style="background:'+A[1]+'"></span>'+A[0]+'</span></dd>'+
+   '<dt>Cómo</dt><dd><span class="pill '+(r.origen==='Manual'?'o-man':'o-aut')+'">'+r.origen+'</span></dd>'+
+   '<dt>Quién</dt><dd>'+(r.user||'Sistema')+'</dd>'+
+   '<dt>Dónde</dt><dd>'+([r.cero&&'CERO-'+r.cero,r.caja&&'caja '+r.caja,r.sonda&&'sonda '+r.sonda].filter(Boolean).join(' · ')||'—')+'</dd>'+
+   '<dt>Resultado</dt><dd class="'+{EXITO:'r-ok',FALLO:'r-fa',DENEGADO:'r-de'}[r.res]+'">'+{EXITO:'Exitoso',FALLO:'Falló',DENEGADO:'Denegado'}[r.res]+'</dd></dl>'+
+   nota+cmp+(r.origen==='Manual'&&r.det?'<p class="sinval">'+esc(r.det)+'</p>':'')+
+   '<div class="cod">'+r.cat+' · guardado '+utc+' UTC</div>';
+  $('main').classList.add('open');$('cerrar').onclick=cierraDet;
+  document.querySelectorAll('tr.row').forEach(tr=>tr.classList.toggle('sel',+tr.dataset.id===id));
+}
+function cierraDet(){sel=null;$('main').classList.remove('open');document.querySelectorAll('tr.row.sel').forEach(t=>t.classList.remove('sel'))}
+['desde','hasta','accion','usuario','origen','resultado','cero','linea','caja','sonda','variable','motivo','producto','mes','q'].forEach(k=>$(k).addEventListener('input',render));
+$('ocultaAcc').onchange=e=>{F.ocultaAcc=e.target.checked;render()};
+$('hoy').onclick=()=>{$('desde').value=$('hasta').value='2026-12-01';render()};
+$('d3').onclick=()=>{$('desde').value='2026-11-29';$('hasta').value='2026-12-01';render()};
+$('limpiar').onclick=()=>{document.querySelectorAll('.filt input,.filt select').forEach(e=>e.value='');$('ocultaAcc').checked=false;F.ocultaAcc=false;F.area='';document.querySelectorAll('.f.area-only').forEach(f=>f.classList.add('hide'));cierraDet();render()};
+render();
+</script>
+</body>
+</html>

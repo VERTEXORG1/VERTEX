@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa de producción · boceto E5</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1d2733;--mut:#6b7785;--bd:#dfe4ea;--pri:#1f6feb;--ok:#1a7f4b;--warn:#b7791f;--bad:#c53030;--sens:#eef4ff;--real:#eefaf2}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--card);border-bottom:1px solid var(--bd);padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{font-size:18px;margin:0 16px 0 0}
+.sp{flex:1}
+button,select{font:inherit;border:1px solid var(--bd);background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button.on{background:var(--pri);color:#fff}
+main{padding:16px 20px}
+.note{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.wrap{overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:1280px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{background:#f0f3f7;font-size:12px;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th.s,td.s{background:var(--sens)}
+th.r,td.r{background:var(--real)}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
+.c-prog{background:#e6eaf0}.c-curso{background:#fff3cd;color:#7a5a00}.c-fin{background:#d8f3e3;color:var(--ok)}
+.d-ok{color:var(--ok)}.d-warn{color:var(--warn)}.d-bad{color:var(--bad)}
+.ab{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:5px;cursor:pointer;border:1px solid}
+.ab.A{color:var(--ok);border-color:var(--ok)}.ab.M{color:var(--warn);border-color:var(--warn);background:#fff8e6}
+.edit{cursor:pointer;border-bottom:1px dashed var(--mut)}
+.empty{color:#9aa5b1}
+.log{margin-top:16px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px 14px}
+.log h2{font-size:14px;margin:0 0 8px}
+.log li{margin:4px 0;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:10px;padding:18px;max-width:560px;width:100%;max-height:90vh;overflow:auto}
+.box h3{margin:0 0 8px}
+textarea,input[type=datetime-local]{width:100%;font:inherit;padding:6px;border:1px solid var(--bd);border-radius:6px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.mini{font-size:12.5px;color:var(--mut)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:10px 12px}
+.k b{display:block;font-size:20px}
+tr.det td{background:#fafbfc;white-space:normal;font-size:12.5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Programa de producción</h1>
+  <label>Mes <select><option>Diciembre 2026</option><option>Noviembre 2026</option></select></label>
+  <label>Línea <select id="fl"><option value="">Todas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+  <span class="sp"></span>
+  <span class="mini">Carga del programa:</span>
+  <div class="seg" id="modoCarga"><button class="on" data-m="M">Manual (Excel)</button><button data-m="A" disabled title="Próximamente">Automático</button></div>
+  <button class="pri" id="btnExcel">Cargar Excel</button>
+  <button id="btnAutoPag" title="Pone en Automático inicio y fin real de toda la página">Todo en Automático</button>
+</header>
+<main>
+  <div class="grid3" id="kpis"></div>
+  <p class="note">Datos de ejemplo. Azul = calculado con el sensor (piezas × área del formato). Verde = reales cargados por el usuario. La etiqueta <b>A</b>/<b>M</b> junto a inicio/fin real indica si el valor es Automático o Manual; tocar el valor para ajustarlo exige una nota.</p>
+  <div class="wrap"><table>
+    <thead><tr>
+      <th>#</th><th>Producto</th><th>Formato</th><th>Línea</th><th>Fecha prog.</th><th>Hora prog.</th>
+      <th>Inicio real</th><th>Fin real</th><th>Estado</th>
+      <th class="n">m² prog.</th>
+      <th class="n s">Piezas (sensor)</th><th class="n s">m² según sensor</th>
+      <th class="n r">m² 1ª</th><th class="n r">m² 2ª</th><th class="n r">m² rotura</th><th class="n">Cuadre</th>
+      <th class="n s">Horas trabajo</th><th class="n s">Corriente (A·h)</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <div class="log"><h2>Vista previa del Registro de cambios (esta sesión)</h2><ul id="lg"><li class="mini">Aún sin ajustes.</li></ul></div>
+</main>
+
+<div class="modal" id="mdEx"><div class="box" id="exBox"></div></div>
+<div class="modal" id="mdAj"><div class="box">
+  <h3 id="ajT">Ajuste manual</h3>
+  <p class="mini" id="ajI"></p>
+  <label>Nuevo valor <input type="datetime-local" id="ajV"></label>
+  <p style="margin:10px 0 4px"><b>¿Por qué lo ajustas?</b> (obligatorio)</p>
+  <select id="ajC"><option>Parada no detectada por el sensor</option><option>Arranque anterior al primer conteo</option><option>Sensor sin lectura</option><option>Otro</option></select>
+  <textarea id="ajN" rows="3" placeholder="Explica el motivo (mínimo 10 caracteres)"></textarea>
+  <div class="mini" id="ajE" style="color:var(--bad)"></div>
+  <div class="row"><button id="ajX">Cancelar</button><button class="pri" id="ajG" disabled>Guardar como Manual</button></div>
+</div></div>
+
+<script>
+// Formatos y áreas (m²)
+const PROD={
+ 'Diamante 60×60':0.36,'Travertino 45×45':0.2025,'Cemento Gris 60×60':0.36,
+ 'Madera Roble 20×120':0.24,'Mármol Carrara 60×120':0.72,'Piedra Andina 30×60':0.18
+};
+// Datos inventados. ini/fin = hora local de Colombia "AAAA-MM-DDTHH:MM"
+const D=[
+ {p:'Diamante 60×60',l:1,f:'2026-12-01',h:'06:00',ini:'2026-12-01T06:40',fin:'2026-12-02T14:05',io:'A',fo:'A',prog:4800,pz:13120,a:4410,b:215,c:98,hr:31.4,ah:2890},
+ {p:'Travertino 45×45',l:2,f:'2026-12-01',h:'06:00',ini:'2026-12-01T06:10',fin:'2026-12-03T05:30',io:'A',fo:'M',prog:6000,pz:29400,a:5700,b:160,c:95,hr:47.2,ah:4310},
+ {p:'Cemento Gris 60×60',l:3,f:'2026-12-02',h:'14:00',ini:'2026-12-02T15:20',fin:'2026-12-03T22:00',io:'A',fo:'A',prog:3600,pz:9620,a:3250,b:140,c:74,hr:30.7,ah:2760},
+ {p:'Madera Roble 20×120',l:4,f:'2026-12-02',h:'06:00',ini:'2026-12-02T06:00',fin:'2026-12-04T10:15',io:'M',fo:'A',prog:5200,pz:21400,a:4800,b:210,c:126,hr:52.6,ah:4980},
+ {p:'Mármol Carrara 60×120',l:5,f:'2026-12-03',h:'06:00',ini:'2026-12-03T07:05',fin:'2026-12-05T01:40',io:'A',fo:'A',prog:7200,pz:9640,a:6700,b:150,c:96,hr:42.1,ah:4120},
+ {p:'Piedra Andina 30×60',l:6,f:'2026-12-04',h:'06:00',ini:'2026-12-04T06:25',fin:'',io:'A',fo:'A',prog:3000,pz:7300,a:'',b:'',c:'',hr:19.0,ah:1670},
+ {p:'Diamante 60×60',l:1,f:'2026-12-05',h:'08:00',ini:'',fin:'',io:'A',fo:'A',prog:5400,pz:null,a:'',b:'',c:'',hr:null,ah:null},
+ {p:'Travertino 45×45',l:2,f:'2026-12-06',h:'06:00',ini:'',fin:'',io:'A',fo:'A',prog:4000,pz:null,a:'',b:'',c:'',hr:null,ah:null},
+ {p:'Cemento Gris 60×60',l:3,f:'2026-12-07',h:'',ini:'',fin:'',io:'A',fo:'A',prog:4200,pz:null,a:'',b:'',c:'',hr:null,ah:null}
+];
+const fm=(n,d=1)=>n==null||n===''?'<span class="empty">—</span>':Number(n).toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fdt=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11):'<span class="empty">—</span>';
+const fd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+function est(r){return !r.ini?'prog':(!r.fin?'curso':'fin')}
+function render(){
+  const fl=document.getElementById('fl').value, tb=document.getElementById('tb'); tb.innerHTML='';
+  let tp=0,ts=0,th=0,tah=0;
+  D.forEach((r,i)=>{
+    if(fl && String(r.l)!==fl) return;
+    const area=PROD[r.p], ms=r.pz==null?null:r.pz*area, e=est(r);
+    const fmt=r.p.split(' ').pop();
+    const nombre=r.p.slice(0,r.p.lastIndexOf(' '));
+    let cu='<span class="empty">—</span>';
+    if(ms!=null && r.a!==''){const s=r.a+r.b+r.c, df=ms-s, pc=Math.abs(df)/ms*100;
+      cu='<span class="'+(pc<=2?'d-ok':pc<=5?'d-warn':'d-bad')+'">'+(df>=0?'+':'')+fm(df)+' ('+fm(pc)+'%)</span>';}
+    else if(ms!=null) cu='<span class="mini">pendiente</span>';
+    const ab=(k,o)=>r[k]?`<span class="ab ${o}" title="${o==='A'?'Automático':'Manual'}">${o}</span>`:'';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${i+1}</td><td>${nombre}</td><td>${fmt}</td><td>${r.l}</td><td>${fd(r.f)}</td><td>${r.h||'<span class="empty">—</span>'}</td>
+     <td><span class="edit" data-i="${i}" data-k="ini">${fdt(r.ini)}</span>${ab('ini',r.io)}</td>
+     <td><span class="edit" data-i="${i}" data-k="fin">${fdt(r.fin)}</span>${ab('fin',r.fo)}</td>
+     <td><span class="chip c-${e}">${e==='prog'?'Programada':e==='curso'?'En curso':'Terminada'}</span></td>
+     <td class="n">${fm(r.prog,0)}</td>
+     <td class="n s">${fm(r.pz,0)}</td><td class="n s">${fm(ms)}</td>
+     <td class="n r">${fm(r.a)}</td><td class="n r">${fm(r.b)}</td><td class="n r">${fm(r.c)}</td><td class="n">${cu}</td>
+     <td class="n s">${fm(r.hr)}</td><td class="n s">${fm(r.ah,0)}</td>`;
+    tb.appendChild(tr);
+    tp+=r.prog; if(ms!=null) ts+=ms; if(r.hr) th+=r.hr; if(r.ah) tah+=r.ah;
+  });
+  document.getElementById('kpis').innerHTML=
+   `<div class="k">m² programados<b>${fm(tp,0)}</b></div><div class="k">m² según sensor<b>${fm(ts,0)}</b></div>
+    <div class="k">Horas de trabajo<b>${fm(th)}</b></div><div class="k">Corriente consumida<b>${fm(tah,0)} A·h</b></div>`;
+}
+document.getElementById('fl').onchange=render;
+
+// Ajuste manual con nota obligatoria
+let cur=null; const lg=document.getElementById('lg'), md=document.getElementById('mdAj');
+document.getElementById('tb').addEventListener('click',e=>{
+  const t=e.target.closest('.edit'); if(!t) return;
+  cur={i:+t.dataset.i,k:t.dataset.k}; const r=D[cur.i];
+  document.getElementById('ajT').textContent='Ajustar '+(cur.k==='ini'?'inicio real':'fin real');
+  document.getElementById('ajI').textContent='Valor automático del sistema: '+(r[cur.k]?fdt(r[cur.k]).replace(/<[^>]+>/g,''):'sin dato')+' (primer/último conteo de piezas en la línea '+r.l+').';
+  document.getElementById('ajV').value=r[cur.k]||''; document.getElementById('ajN').value=''; document.getElementById('ajE').textContent='';
+  document.getElementById('ajG').disabled=true; md.classList.add('on');
+});
+document.getElementById('ajN').oninput=function(){
+  const ok=this.value.trim().length>=10; document.getElementById('ajG').disabled=!ok;
+  document.getElementById('ajE').textContent=ok?'':'La nota es obligatoria (mínimo 10 caracteres).';
+};
+document.getElementById('ajX').onclick=()=>md.classList.remove('on');
+document.getElementById('ajG').onclick=()=>{
+  const r=D[cur.i], v=document.getElementById('ajV').value, ant=r[cur.k];
+  r[cur.k]=v; r[cur.k==='ini'?'io':'fo']='M'; md.classList.remove('on'); render();
+  if(lg.querySelector('.mini')) lg.innerHTML='';
+  const li=document.createElement('li');
+  li.innerHTML=`<b>MANUAL</b> · Producción · ${cur.k==='ini'?'Inicio':'Fin'} real, línea ${r.l}, ${r.p}: ${fdt(ant).replace(/<[^>]+>/g,'')} → ${fdt(v).replace(/<[^>]+>/g,'')} · ${document.getElementById('ajC').value}: “${document.getElementById('ajN').value.trim()}” · admin.demo, ahora`;
+  lg.prepend(li);
+};
+document.getElementById('btnAutoPag').onclick=()=>{
+  let n=0; D.forEach(r=>{ if(r.io==='M'){r.io='A';n++} if(r.fo==='M'){r.fo='A';n++} }); render();
+  if(lg.querySelector('.mini')) lg.innerHTML='';
+  const li=document.createElement('li'); li.innerHTML=`<b>AUTOMÁTICO</b> · Producción · ${n} valor(es) devueltos a Automático por admin.demo (no pide nota)`; lg.prepend(li);
+};
+
+// Carga de Excel simulada
+const mdE=document.getElementById('mdEx'), box=document.getElementById('exBox');
+document.getElementById('btnExcel').onclick=()=>{
+  box.innerHTML=`<h3>Cargar programa desde Excel</h3><p class="mini">Simulación: no se lee ningún archivo.</p>
+  <input type="file" accept=".xlsx" id="fx"><div class="row"><button id="exC">Cancelar</button><button class="pri" id="exS">Analizar (simulado)</button></div>`;
+  mdE.classList.add('on');
+  document.getElementById('exC').onclick=()=>mdE.classList.remove('on');
+  document.getElementById('exS').onclick=prev;
+};
+function prev(){
+  box.innerHTML=`<h3>Vista previa · programa_diciembre.xlsx</h3>
+  <p class="mini">Hoja “Programa” · 14 filas leídas</p>
+  <table style="min-width:0;width:100%"><tr><th>Columna del Excel</th><th>Se usará como</th></tr>
+   <tr><td>Referencia</td><td class="ok">Producto (obligatorio)</td></tr>
+   <tr><td>Formato</td><td class="ok">Formato</td></tr>
+   <tr><td>Línea</td><td class="ok">Línea</td></tr>
+   <tr><td>M2 Prog</td><td class="ok">m² programados (obligatorio)</td></tr>
+   <tr><td>Fecha inicio</td><td class="ok">Fecha programada (obligatorio)</td></tr>
+   <tr><td>Hora</td><td class="ok">Hora programada</td></tr>
+   <tr><td>Observación del supervisor</td><td class="mini">Ignorada</td></tr>
+   <tr><td>Turno / Responsable</td><td class="mini">Ignoradas</td></tr></table>
+  <p><span class="ok"><b>11 filas listas</b></span> · <span style="color:var(--warn)"><b>1 repetida</b> (Diamante 60×60, línea 1, 05/12): actualizar u omitir</span> · <span class="bad"><b>2 rechazadas</b></span></p>
+  <ul class="mini"><li>Fila 9: falta m² programados.</li><li>Fila 13: producto “Gres Rústico 33×33” no existe en el catálogo.</li></ul>
+  <p class="mini">Lo que no venga (inicio real, fin real, m² reales) queda vacío para completarlo a mano.</p>
+  <div class="row"><button id="exC">Cancelar</button><button class="pri" id="exOk">Confirmar carga (simulada)</button></div>`;
+  document.getElementById('exC').onclick=()=>mdE.classList.remove('on');
+  document.getElementById('exOk').onclick=()=>{mdE.classList.remove('on');
+    if(lg.querySelector('.mini')) lg.innerHTML='';
+    const li=document.createElement('li'); li.innerHTML='<b>MANUAL</b> · Producción · Carga de Excel programa_diciembre.xlsx: 11 filas creadas, 1 omitida, 2 rechazadas · admin.demo, ahora'; lg.prepend(li);};
+}
+render();
+</script>
+</body>
+</html>

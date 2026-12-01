@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa de producción · VERTEX (boceto)</title>
+<style>
+:root{--bg:#0f1720;--pn:#17212c;--ln:#2a3846;--tx:#e6edf3;--mu:#8da0b3;--ac:#3fb6a8;--wa:#e0a43a;--er:#e0605a;--ok:#4cc38a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,Segoe UI,sans-serif;padding:20px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--mu);margin-bottom:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button,select,input,textarea{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:7px 11px;font:inherit}
+button{cursor:pointer}button.pri{background:var(--ac);color:#06201d;border-color:var(--ac);font-weight:600}
+.sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--mu)}
+.seg button.on{background:var(--ac);color:#06201d;font-weight:600}
+.tabw{overflow-x:auto;border:1px solid var(--ln);border-radius:8px;background:var(--pn)}
+table{border-collapse:collapse;width:100%;min-width:1180px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
+th{color:var(--mu);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--pn)}
+td.l,th.l{text-align:left}
+tr:hover td{background:#1c2936}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
+.t-prog{background:#2a3846}.t-curso{background:#22504a;color:#9ff0e3}.t-fin{background:#25402f;color:#a5e8c0}
+.vacio{color:var(--mu)}
+.res.bad{color:var(--er);font-weight:600}.res.ok{color:var(--ok)}
+.mode{font-size:11px;padding:0 6px;border-radius:4px;margin-left:6px}
+.mA{background:#22504a;color:#9ff0e3}.mM{background:#5a3f12;color:#ffd48a}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:20px}.card span{color:var(--mu);font-size:12px}
+.prev{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:14px;display:none}
+.prev.show{display:block}
+.prev .ok{color:var(--ok)}.prev .wa{color:var(--wa)}.prev .er{color:var(--er)}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex}
+.box{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:18px;width:min(460px,100%)}
+.box textarea{width:100%;min-height:80px;margin:8px 0}
+.err{color:var(--er);font-size:12px;min-height:16px}
+h2{font-size:15px;margin:20px 0 8px}
+.pm{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.pr{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pr small{color:var(--mu);display:block}
+.pr input{width:80px;text-align:right}
+.note{color:var(--mu);font-size:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>Programa de producción</h1>
+<div class="sub">Boceto con datos inventados. Mes: diciembre 2026. Horas en hora de Colombia (UTC−5).</div>
+
+<div class="bar">
+  <button class="pri" id="btnCargar">Cargar Excel</button>
+  <input type="file" id="file" accept=".xlsx,.xls" hidden>
+  <select id="fLinea"><option value="">Todas las líneas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+  <select id="fEstado"><option value="">Todos los estados</option><option>PROGRAMADO</option><option>EN CURSO</option><option>TERMINADO</option></select>
+  <span class="sp"></span>
+  <span class="sub" style="margin:0">Atajo de página:</span>
+  <div class="seg" id="segPag"><button data-m="M">Todo manual</button><button data-m="A" class="on">Todo automático</button></div>
+</div>
+
+<div class="prev" id="prev">
+  <b>Vista previa de "programa_dic_2026.xlsx"</b> (simulada)
+  <div>Encabezados reconocidos: Producto, M2 prog., Línea, Fecha inicio, Hora.</div>
+  <div class="ok">38 filas válidas</div>
+  <div class="wa">3 filas con aviso: falta línea (quedan vacías para completar)</div>
+  <div class="er">2 filas rechazadas: fila 14 sin m² programados; fila 27 producto "Diamnate 60x60" no existe en el catálogo</div>
+  <div style="margin-top:8px"><button class="pri" id="btnConf">Confirmar carga</button> <button id="btnCan">Cancelar</button></div>
+</div>
+
+<div class="cards" id="cards"></div>
+
+<div class="tabw"><table>
+<thead><tr>
+<th class="l">Producto</th><th class="l">Formato</th><th>Línea</th><th>Inicio prog.</th><th>Inicio real</th><th>Fin real</th>
+<th>m² programados</th><th>Piezas sensor</th><th>m² según sensor</th><th>m² 1ª real</th><th>m² 2ª</th><th>m² rotura</th><th>Sin explicar</th>
+<th>Horas trabajo</th><th>Corriente (A·h)</th><th class="l">Estado</th>
+</tr></thead>
+<tbody id="tb"></tbody></table></div>
+<div class="note">Sin explicar = m² sensor − (1ª + 2ª + rotura). Se marca en rojo si pasa de 2 % del m² sensor. Horas y corriente se calculan con los CEROS que estuvieron en tomas de la línea entre inicio real y fin real. Las celdas "—" se llenan a mano.</div>
+
+<h2>Parámetros con modo propio (Manual / Automático por valor)</h2>
+<div class="pm" id="pm"></div>
+<div class="note">Pasar un valor a Manual y cambiarlo exige una nota; queda en el Registro de cambios con origen Manual, usuario, fecha y motivo.</div>
+
+<div class="modal" id="modal"><div class="box">
+  <b id="mt">Ajuste manual</b>
+  <div class="sub" id="ms"></div>
+  <label>Motivo del ajuste (obligatorio)</label>
+  <select id="mm"><option value="">Elegir motivo típico…</option><option>Lecturas atípicas por arranque</option><option>Cambio de producto o formato</option><option>Mantenimiento reciente</option><option>Otro (explicar abajo)</option></select>
+  <textarea id="mn" placeholder="Escribe por qué ajustas este valor (mínimo 15 caracteres)"></textarea>
+  <div class="err" id="me"></div>
+  <button class="pri" id="mok">Guardar ajuste</button> <button id="mcan">Cancelar</button>
+</div></div>
+
+<script>
+const AREA={"Diamante 60×60":0.36,"Mármol Crema 45×45":0.2025,"Piedra Gris 60×120":0.72,"Madera Roble 20×120":0.24,"Cemento Humo 80×80":0.64,"Beige Lino 30×60":0.18};
+let rows=[
+{p:"Diamante 60×60",l:1,ip:"01/12 06:00",ir:"01/12 06:25",fr:"02/12 14:10",m:3200,pz:8760,pr:3050,s:60,r:42,h:31.7,a:412,e:"TERMINADO"},
+{p:"Piedra Gris 60×120",l:2,ip:"01/12 07:00",ir:"01/12 06:48",fr:"03/12 02:30",m:4300,pz:5490,pr:3720,s:150,r:70,h:43.7,a:633,e:"TERMINADO"},
+{p:"Mármol Crema 45×45",l:3,ip:"02/12 06:00",ir:"02/12 08:15",fr:null,m:2500,pz:7120,pr:null,s:null,r:null,h:20.4,a:268,e:"EN CURSO"},
+{p:"Madera Roble 20×120",l:4,ip:"03/12 06:00",ir:null,fr:null,m:1800,pz:null,pr:null,s:null,r:null,h:null,a:null,e:"PROGRAMADO"},
+{p:"Cemento Humo 80×80",l:5,ip:"04/12 14:00",ir:null,fr:null,m:3800,pz:null,pr:null,s:null,r:null,h:null,a:null,e:"PROGRAMADO"},
+{p:"Beige Lino 30×60",l:6,ip:"05/12 06:00",ir:null,fr:null,m:2200,pz:null,pr:null,s:null,r:null,h:null,a:null,e:"PROGRAMADO"},
+{p:"Diamante 60×60",l:1,ip:"06/12 06:00",ir:null,fr:null,m:2900,pz:null,pr:null,s:null,r:null,h:null,a:null,e:"PROGRAMADO"}
+];
+const fm=(v,d=0)=>v==null?'<span class="vacio">—</span>':v.toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fx=v=>v==null?'<span class="vacio">—</span>':v;
+function render(){
+ const L=document.getElementById('fLinea').value,E=document.getElementById('fEstado').value;
+ let tb='',tp=0,ts=0,th=0,ta=0;
+ rows.filter(r=>(!L||r.l==L)&&(!E||r.e==E)).forEach(r=>{
+  const ms=r.pz==null?null:+(r.pz*AREA[r.p]).toFixed(1);
+  let res='<span class="vacio">—</span>';
+  if(ms!=null&&r.pr!=null){const d=+(ms-(r.pr+(r.s||0)+(r.r||0))).toFixed(1);const bad=Math.abs(d)>ms*0.02;res=`<span class="res ${bad?'bad':'ok'}">${d.toLocaleString('es-CO')}</span>`}
+  tp+=r.m;if(ms)ts+=ms;if(r.h)th+=r.h;if(r.a)ta+=r.a;
+  const cls=r.e=="TERMINADO"?'t-fin':r.e=="EN CURSO"?'t-curso':'t-prog';
+  tb+=`<tr><td class="l">${r.p}</td><td class="l">${r.p.split(' ').pop()} (${AREA[r.p].toString().replace('.',',')} m²)</td><td>${r.l}</td><td>${r.ip}</td><td>${fx(r.ir)}</td><td>${fx(r.fr)}</td>
+  <td>${fm(r.m)}</td><td>${fm(r.pz)}</td><td>${fm(ms,1)}</td><td>${fm(r.pr)}</td><td>${fm(r.s)}</td><td>${fm(r.r)}</td><td>${res}</td><td>${fm(r.h,1)}</td><td>${fm(r.a)}</td><td class="l"><span class="tag ${cls}">${r.e}</span></td></tr>`});
+ document.getElementById('tb').innerHTML=tb||'<tr><td class="l" colspan="16">Sin filas.</td></tr>';
+ document.getElementById('cards').innerHTML=[['m² programados',tp.toLocaleString('es-CO')],['m² según sensor',Math.round(ts).toLocaleString('es-CO')],['Horas de trabajo',th.toFixed(1).replace('.',',')],['Corriente consumida (A·h)',ta.toLocaleString('es-CO')]].map(c=>`<div class="card"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
+}
+['fLinea','fEstado'].forEach(i=>document.getElementById(i).onchange=render);
+document.getElementById('btnCargar').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=()=>{document.getElementById('prev').classList.add('show');};
+document.getElementById('btnCan').onclick=()=>document.getElementById('prev').classList.remove('show');
+document.getElementById('btnConf').onclick=()=>{document.getElementById('prev').classList.remove('show');alert('Simulado: 38 filas cargadas y registradas en el Registro de cambios (Producción · carga de Excel).')};
+
+// Parámetros por valor
+let params=[{n:"Umbral de corriente máxima (A)",v:4.85,m:"A",d:"P99 de 14 días + 5 %"},{n:"Umbral de temperatura (°C)",v:78,m:"A",d:"P99 de 14 días + 5 %"},{n:"Tolerancia sin explicar (%)",v:2,m:"M",d:"Fijado por el administrador"}];
+let pend=null;
+function rp(){document.getElementById('pm').innerHTML=params.map((p,i)=>`<div class="pr"><div>${p.n}<span class="mode ${p.m=='A'?'mA':'mM'}">${p.m=='A'?'Automático':'Manual'}</span><small>${p.d}</small></div>
+ <div><input value="${p.v}" ${p.m=='A'?'disabled':''} data-i="${i}" class="vi"> <button data-i="${i}" class="tg">${p.m=='A'?'Pasar a Manual':'Volver a Auto'}</button></div></div>`).join('');
+ document.querySelectorAll('.tg').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(params[i].m=='A'){pend=i;document.getElementById('mt').textContent='Pasar a Manual: '+params[i].n;document.getElementById('ms').textContent='Valor automático actual: '+params[i].v;document.getElementById('mn').value='';document.getElementById('mm').value='';document.getElementById('me').textContent='';document.getElementById('modal').classList.add('show')}else{params[i].m='A';params[i].d='Recalculado por el sistema (registrado)';rp()}});
+}
+document.getElementById('mok').onclick=()=>{const n=document.getElementById('mn').value.trim();if(n.length<15){document.getElementById('me').textContent='La nota es obligatoria (mínimo 15 caracteres).';return}params[pend].m='M';params[pend].d='Ajuste manual: '+n;document.getElementById('modal').classList.remove('show');rp()};
+document.getElementById('mcan').onclick=()=>document.getElementById('modal').classList.remove('show');
+document.querySelectorAll('#segPag button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#segPag button').forEach(x=>x.classList.remove('on'));b.classList.add('on');if(b.dataset.m=='A'){params.forEach(p=>{p.m='A'});rp()}else{params.forEach(p=>{p.m='M'});rp()}});
+render();rp();
+</script>
+</body>
+</html>

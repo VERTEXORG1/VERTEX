@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa de producción · boceto E2</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#1b2430;--mut:#6b7684;--bd:#d9dee4;--ac:#1f6feb;--ok:#1a7f4b;--wa:#b26a00;--er:#c0392b;--auto:#7b3fe4;--man:#0b7a75}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141a;--card:#171e27;--tx:#e6ebf1;--mut:#94a0ae;--bd:#2a3441;--ac:#5b9bff;--ok:#4cc38a;--wa:#e6a23c;--er:#ff7b6b;--auto:#b38cff;--man:#4fd1c5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,Segoe UI,sans-serif}
+header{padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}
+.sub{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button.on{background:var(--ac);color:#fff}
+main{padding:0 16px 24px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:20px}
+.card span{color:var(--mut);font-size:12px}
+.wrap{background:var(--card);border:1px solid var(--bd);border-radius:8px;overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:1250px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.03em}
+td.l,th.l{text-align:left}
+tr:hover td{background:rgba(31,111,235,.06)}
+.empty{color:var(--mut)}
+.chip{display:inline-block;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;margin-left:5px;cursor:pointer;border:1px solid}
+.chip.A{color:var(--auto);border-color:var(--auto)}
+.chip.M{color:var(--man);border-color:var(--man)}
+.edit{cursor:pointer;border-bottom:1px dashed var(--mut)}
+.diff.ok{color:var(--ok)}.diff.wa{color:var(--wa);font-weight:700}.diff.na{color:var(--mut)}
+.st{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--bd)}
+.st.CURSO{color:var(--ac);border-color:var(--ac)}.st.CERRADO{color:var(--ok);border-color:var(--ok)}
+.note{color:var(--mut);font-size:12px;margin:10px 2px}
+#prev{display:none;margin-bottom:12px}
+#prev table{min-width:0}
+.ok{color:var(--ok)}.wa{color:var(--wa)}.er{color:var(--er)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;width:min(440px,100%)}
+.box h3{margin:0 0 8px}
+.box label{display:block;margin:8px 0 3px;font-size:12px;color:var(--mut)}
+.box input,.box select,.box textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px;color:var(--tx);font:inherit}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#err{color:var(--er);font-size:12px;min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Programa de producción</h1>
+    <div class="sub">Diciembre 2026 · Cerámicas Italia S.A. · datos inventados de ejemplo</div>
+  </div>
+  <div class="bar">
+    <span class="sub">Carga del programa:</span>
+    <span class="seg" id="modoCarga"><button class="on" data-m="M">Manual (Excel)</button><button data-m="A">Automático</button></span>
+    <button class="pri" id="btnExcel">Cargar Excel…</button>
+    <input type="file" id="file" accept=".xlsx" hidden>
+    <button id="btnTodoAuto" title="Devuelve al sistema todos los valores de esta página">Poner todo en Automático</button>
+  </div>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <div class="wrap" id="prev">
+    <table>
+      <thead><tr><th class="l">Fila</th><th class="l">Producto leído</th><th>Línea</th><th>m² prog.</th><th class="l">Fecha prog.</th><th class="l">Estado</th></tr></thead>
+      <tbody id="prevBody"></tbody>
+    </table>
+    <div class="row" style="padding:10px"><button id="prevNo">Descartar</button><button class="pri" id="prevSi">Guardar filas listas</button></div>
+  </div>
+
+  <div class="wrap">
+    <table>
+      <thead><tr>
+        <th class="l">Producto · formato</th><th>Línea</th><th class="l">Fecha prog.</th><th class="l">Hora</th>
+        <th>m² programados</th><th class="l">Inicio real</th><th class="l">Fin real</th>
+        <th>Piezas</th><th>m² según sensor</th>
+        <th>m² real 1ª</th><th>m² 2ª</th><th>m² rotura</th><th>Diferencia</th>
+        <th>Horas trab.</th><th>Corriente A·h</th><th class="l">Estado</th>
+      </tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <p class="note">
+    Los chips <b class="chip A" style="cursor:default">A</b> / <b class="chip M" style="cursor:default">M</b> indican quién puso cada valor: el sistema (Automático) o una persona (Manual).
+    Tocar un valor o su chip abre el cuadro de ajuste; en Manual la nota es obligatoria y va al Registro de cambios.
+    m² según sensor = piezas × área del formato (60×60 = 0,36 m²). Diferencia = sensor − (1ª + 2ª + rotura); ámbar si supera 2 %.
+    Horas y corriente salen de los CEROS en las tomas de la línea dentro del rango real.
+  </p>
+</main>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="mTitulo">Ajustar valor</h3>
+    <div class="sub" id="mSub"></div>
+    <label>Nuevo valor</label><input id="mVal">
+    <div id="mAutoInfo" class="sub" style="margin-top:4px"></div>
+    <label>Motivo (tipo)</label>
+    <select id="mTipo"><option value="">Elegir…</option><option>Lectura rara del sensor</option><option>Cambio de producto</option><option>Parada o mantenimiento</option><option>Dato entregado por Calidad</option><option>Otro</option></select>
+    <label>Nota obligatoria: ¿por qué lo cambias? (mín. 10 caracteres)</label>
+    <textarea id="mNota" rows="3"></textarea>
+    <div id="err"></div>
+    <div class="row"><button id="mNo">Cancelar</button><button id="mSiAuto" style="display:none">Volver a Automático</button><button class="pri" id="mSi">Guardar ajuste manual</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+var PRODS={"Diamante":[60,60],"Travertino":[45,45],"Mármol Carrara":[60,120],"Cemento Gris":[30,60],"Madera Roble":[20,120],"Piedra Andes":[33,33]};
+function area(p){var f=PRODS[p];return f[0]*f[1]/10000}
+function fmt(p){var f=PRODS[p];return p+" "+f[0]+"×"+f[1]}
+// mod: A = automático, M = manual, por valor
+var D=[
+ {p:"Diamante",l:1,f:"01/12",h:"06:00",m2p:15000,ini:"01/12 06:12",fin:"03/12 14:40",pz:41300,q1:14320,q2:310,rot:195,hrs:56.5,ah:2410,mi:"A",mf:"A",e:"CERRADO"},
+ {p:"Travertino",l:2,f:"01/12",h:"06:00",m2p:9000,ini:"01/12 05:48",fin:"02/12 20:05",pz:42800,q1:8350,q2:140,rot:128,hrs:38.3,ah:1650,mi:"A",mf:"M",e:"CERRADO"},
+ {p:"Mármol Carrara",l:3,f:"02/12",h:"06:00",m2p:12000,ini:"02/12 07:30",fin:"",pz:12150,q1:null,q2:null,rot:null,hrs:19.8,ah:870,mi:"M",mf:"A",e:"CURSO"},
+ {p:"Cemento Gris",l:4,f:"02/12",h:"14:00",m2p:8000,ini:"02/12 14:05",fin:"",pz:21400,q1:null,q2:null,rot:null,hrs:12.4,ah:540,mi:"A",mf:"A",e:"CURSO"},
+ {p:"Madera Roble",l:5,f:"03/12",h:"06:00",m2p:6000,ini:"",fin:"",pz:null,q1:null,q2:null,rot:null,hrs:null,ah:null,mi:"A",mf:"A",e:"PROGRAMADO"},
+ {p:"Piedra Andes",l:6,f:"03/12",h:"",m2p:5500,ini:"",fin:"",pz:null,q1:null,q2:null,rot:null,hrs:null,ah:null,mi:"A",mf:"A",e:"PROGRAMADO"},
+ {p:"Diamante",l:1,f:"04/12",h:"06:00",m2p:14000,ini:"",fin:"",pz:null,q1:null,q2:null,rot:null,hrs:null,ah:null,mi:"A",mf:"A",e:"PROGRAMADO"},
+ {p:"Cemento Gris",l:2,f:"05/12",h:"06:00",m2p:10000,ini:"",fin:"",pz:null,q1:null,q2:null,rot:null,hrs:null,ah:null,mi:"A",mf:"A",e:"PROGRAMADO"}
+];
+function n(v,d){return v==null?'<span class="empty">—</span>':v.toLocaleString("es-CO",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function chip(i,k){return '<span class="chip '+D[i]["m"+k]+'" data-i="'+i+'" data-k="'+k+'" title="'+(D[i]["m"+k]=="A"?"Automático":"Manual")+'">'+D[i]["m"+k]+'</span>'}
+function render(){
+  var b="",tp=0,ts=0,tq=0,th=0;
+  D.forEach(function(r,i){
+    var sens=r.pz==null?null:r.pz*area(r.p);
+    var dif=null,cl="na";
+    if(sens!=null&&r.q1!=null){dif=sens-(r.q1+(r.q2||0)+(r.rot||0));cl=Math.abs(dif)/sens>0.02?"wa":"ok"}
+    tp+=r.m2p;if(sens!=null)ts+=sens;if(r.q1!=null)tq+=r.q1;if(r.hrs)th+=r.hrs;
+    b+='<tr><td class="l">'+fmt(r.p)+'</td><td>'+r.l+'</td><td class="l">'+r.f+'</td><td class="l">'+(r.h||'<span class="empty">—</span>')+'</td>'
+     +'<td>'+n(r.m2p)+'</td>'
+     +'<td class="l"><span class="edit" data-i="'+i+'" data-k="i">'+(r.ini||'<span class="empty">—</span>')+'</span>'+chip(i,"i")+'</td>'
+     +'<td class="l"><span class="edit" data-i="'+i+'" data-k="f">'+(r.fin||'<span class="empty">—</span>')+'</span>'+chip(i,"f")+'</td>'
+     +'<td>'+n(r.pz)+'</td><td>'+n(sens,0)+'</td>'
+     +'<td><span class="edit" data-i="'+i+'" data-k="q1">'+n(r.q1)+'</span></td>'
+     +'<td><span class="edit" data-i="'+i+'" data-k="q2">'+n(r.q2)+'</span></td>'
+     +'<td><span class="edit" data-i="'+i+'" data-k="rot">'+n(r.rot)+'</span></td>'
+     +'<td class="diff '+cl+'">'+(dif==null?'—':n(dif,0))+'</td>'
+     +'<td>'+n(r.hrs,1)+'</td><td>'+n(r.ah)+'</td><td class="l"><span class="st '+r.e+'">'+({CURSO:"En curso",CERRADO:"Cerrado",PROGRAMADO:"Programado"})[r.e]+'</span></td></tr>';
+  });
+  document.getElementById("body").innerHTML=b;
+  document.getElementById("cards").innerHTML=
+   '<div class="card"><b>'+n(tp)+'</b><span>m² programados</span></div>'
+  +'<div class="card"><b>'+n(ts)+'</b><span>m² según sensor</span></div>'
+  +'<div class="card"><b>'+n(tq)+'</b><span>m² reales de primera</span></div>'
+  +'<div class="card"><b>'+n(th,1)+'</b><span>horas de trabajo</span></div>'
+  +'<div class="card"><b>'+D.length+'</b><span>órdenes del mes</span></div>';
+}
+var cur=null;
+var LBL={i:"Inicio real",f:"Fin real",q1:"m² reales de primera",q2:"m² de segunda",rot:"m² de rotura"};
+document.getElementById("body").addEventListener("click",function(e){
+  var t=e.target.closest("[data-k]");if(!t)return;
+  var i=+t.dataset.i,k=t.dataset.k;cur={i:i,k:k};
+  var r=D[i],auto=(k=="i"||k=="f");
+  document.getElementById("mTitulo").textContent="Ajustar: "+LBL[k];
+  document.getElementById("mSub").textContent=fmt(r.p)+" · Línea "+r.l;
+  document.getElementById("mVal").value=(k=="i"?r.ini:k=="f"?r.fin:r[k])||"";
+  document.getElementById("mAutoInfo").textContent=auto?"Valor Automático sugerido: "+(k=="i"?(r.ini||"sin piezas aún"):(r.fin||"sin cierre detectado"))+" (primer/último paquete con piezas en la línea).":"Este valor lo entrega Calidad; no tiene valor automático.";
+  document.getElementById("mSiAuto").style.display=(auto&&r["m"+k]=="M")?"":"none";
+  document.getElementById("mTipo").value="";document.getElementById("mNota").value="";document.getElementById("err").textContent="";
+  document.getElementById("modal").classList.add("on");
+});
+function cerrar(){document.getElementById("modal").classList.remove("on")}
+document.getElementById("mNo").onclick=cerrar;
+document.getElementById("mSiAuto").onclick=function(){D[cur.i]["m"+cur.k]="A";cerrar();render()};
+document.getElementById("mSi").onclick=function(){
+  var nota=document.getElementById("mNota").value.trim(),v=document.getElementById("mVal").value.trim();
+  if(!document.getElementById("mTipo").value){document.getElementById("err").textContent="Elige el tipo de motivo.";return}
+  if(nota.length<10){document.getElementById("err").textContent="La nota es obligatoria (mínimo 10 caracteres).";return}
+  var r=D[cur.i],k=cur.k;
+  if(k=="i")r.ini=v;else if(k=="f")r.fin=v;else r[k]=v===""?null:parseFloat(v.replace(",","."));
+  if(k=="i"||k=="f")r["m"+k]="M";
+  cerrar();render();
+};
+document.getElementById("modoCarga").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  [].forEach.call(this.children,function(x){x.classList.toggle("on",x===b)});
+  document.getElementById("btnExcel").disabled=b.dataset.m=="A";
+  document.getElementById("btnExcel").style.opacity=b.dataset.m=="A"?".4":"1";
+});
+document.getElementById("btnTodoAuto").onclick=function(){
+  D.forEach(function(r){r.mi="A";r.mf="A"});render();
+};
+document.getElementById("btnExcel").onclick=function(){document.getElementById("file").click()};
+var PREV=[
+ {fila:2,prod:"Diamante 60x60",l:"1",m2:"13.500",f:"06/12/2026",s:"ok",t:"Lista"},
+ {fila:3,prod:"Travertino 45×45",l:"2",m2:"9.200",f:"06/12/2026",s:"ok",t:"Lista"},
+ {fila:4,prod:"Marmol Carrara 60x120",l:"3",m2:"11.000",f:"07/12/2026",s:"ok",t:"Lista"},
+ {fila:5,prod:"Granito Sierra 40x40",l:"4",m2:"7.000",f:"07/12/2026",s:"wa",t:"Producto no está en el catálogo: elegir o descartar"},
+ {fila:6,prod:"Cemento Gris 30x60",l:"5",m2:"",f:"08/12/2026",s:"er",t:"Falta m² programados (obligatorio)"},
+ {fila:7,prod:"Madera Roble 20x120",l:"",m2:"6.500",f:"08/12/2026",s:"wa",t:"Falta la línea: completar a mano"}
+];
+document.getElementById("file").onchange=function(){
+  if(!this.files[0])return;
+  document.getElementById("prevBody").innerHTML=PREV.map(function(r){
+    return '<tr><td class="l">'+r.fila+' <span class="sub">('+this.files[0].name+')</span></td><td class="l">'+r.prod+'</td><td>'+(r.l||'<span class="empty">—</span>')+'</td><td>'+(r.m2||'<span class="empty">—</span>')+'</td><td class="l">'+r.f+'</td><td class="l '+r.s+'">'+r.t+'</td></tr>';
+  },this).join("");
+  document.getElementById("prev").style.display="block";
+  this.value="";
+};
+document.getElementById("prevNo").onclick=function(){document.getElementById("prev").style.display="none"};
+document.getElementById("prevSi").onclick=function(){
+  [["Diamante",1,"06/12",13500],["Travertino",2,"06/12",9200],["Mármol Carrara",3,"07/12",11000]].forEach(function(x){
+    D.push({p:x[0],l:x[1],f:x[2],h:"",m2p:x[3],ini:"",fin:"",pz:null,q1:null,q2:null,rot:null,hrs:null,ah:null,mi:"A",mf:"A",e:"PROGRAMADO"});
+  });
+  document.getElementById("prev").style.display="none";render();
+};
+render();
+})();
+</script>
+</body>
+</html>
