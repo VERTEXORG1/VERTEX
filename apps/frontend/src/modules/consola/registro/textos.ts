@@ -45,6 +45,15 @@ const ACCIONES: Record<string, string> = {
   PREPARAR_SEED_MEDICIONES: 'Preparó la carga de mediciones de prueba',
   SEEDS_DEMO_CARGADOS: 'Cargó los datos de prueba',
   CORRECCION_DATOS_VARIABLES: 'Corrigió datos de las variables',
+  PROD_PROGRAMA_CARGAR: 'Cargó el programa de producción',
+  PROD_INICIAR: 'Inició un lote',
+  PROD_DETENER: 'Detuvo un lote',
+  PROD_REANUDAR: 'Reanudó un lote',
+  PROD_FINALIZAR: 'Finalizó un lote',
+  PROD_CANCELAR: 'Canceló un lote',
+  PROD_M2_GUARDAR: 'Guardó m² de primera, segunda y rotura',
+  PROD_HORA_CONFIRMAR: 'Confirmó la hora real de un tramo',
+  PROD_UMBRAL_CAMBIAR: 'Cambió un ajuste de producción',
 };
 
 /** Qué pasó, en palabras simples; las acciones nuevas o desconocidas salen con un texto legible */

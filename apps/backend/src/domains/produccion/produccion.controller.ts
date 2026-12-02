@@ -1,0 +1,193 @@
+import type { NextFunction, Request, Response } from 'express';
+import { PlantaError } from '../admin-planta/admin-planta.db';
+import { ipDe, responderError } from '../identity/responder';
+import { filasDelTexto, MAX_FILAS, type FilaPegada } from './programa';
+import * as svc from './produccion.service';
+
+function responder(res: Response, err: unknown, contexto: string) {
+  if (err instanceof PlantaError) {
+    res.status(err.status).json({ error: err.message, mensaje: err.message, ...(err.codigo ? { codigo: err.codigo } : {}) });
+    return;
+  }
+  responderError(res, err, contexto);
+}
+
+function rechazar(res: Response, mensaje: string) {
+  res.status(400).json({ error: mensaje, mensaje });
+}
+
+const ENTERO = /^\d{1,9}$/;
+const MAX_M2 = 1e10;
+
+function idDe(req: Request): number | null {
+  const v = typeof req.params.id === 'string' ? req.params.id : '';
+  return ENTERO.test(v) && Number(v) > 0 ? Number(v) : null;
+}
+
+/** Nota obligatoria de 10 a 500 caracteres; null si es válida, si no el mensaje */
+function errorDeNota(nota: unknown): string | null {
+  if (typeof nota !== 'string' || nota.trim().length < 10) return 'La nota es obligatoria (mínimo 10 caracteres).';
+  if (nota.trim().length > 500) return 'La nota admite hasta 500 caracteres.';
+  return null;
+}
+
+/** Texto pegado → filas; null y responde 400 si no sirve */
+function filasDe(req: Request, res: Response): FilaPegada[] | null {
+  const texto: unknown = req.body?.texto;
+  if (typeof texto !== 'string' || !texto.trim()) {
+    rechazar(res, 'Pega las filas copiadas del Excel.');
+    return null;
+  }
+  const filas = filasDelTexto(texto);
+  if (!filas.length) {
+    rechazar(res, 'No se encontraron filas en el texto pegado.');
+    return null;
+  }
+  if (filas.length > MAX_FILAS) {
+    rechazar(res, `Máximo ${MAX_FILAS} filas por carga (llegaron ${filas.length}).`);
+    return null;
+  }
+  return filas;
+}
+
+// ---------- Validaciones previas (antes de pedir la clave, para no gastar un intento) ----------
+
+export function validarPrograma(req: Request, res: Response, next: NextFunction) {
+  if (filasDe(req, res)) next();
+}
+
+export function validarAccion(req: Request, res: Response, next: NextFunction) {
+  const accion = typeof req.body?.accion === 'string' ? req.body.accion.trim().toUpperCase() : '';
+  if (idDe(req) == null) return rechazar(res, 'El lote no es válido.');
+  if (!svc.ACCIONES.includes(accion as svc.Accion)) return rechazar(res, 'Acción no válida: iniciar, detener, reanudar, finalizar o cancelar.');
+  const e = errorDeNota(req.body?.nota);
+  if (e) return rechazar(res, e);
+  // m² opcionales: los tres o ninguno, solo al pausar (DETENER) o cerrar (FINALIZAR)
+  if (hayM2(req.body)) {
+    if (accion !== 'DETENER' && accion !== 'FINALIZAR') return rechazar(res, 'Los m² solo se graban al pausar o cerrar el lote.');
+    if (!m2De(req.body)) return rechazar(res, 'Digita los tres valores de m² (cero o más).');
+  }
+  next();
+}
+
+const CAMPOS_M2 = ['m2_primera', 'm2_segunda', 'm2_rotura'] as const;
+function hayM2(body: Record<string, unknown> | undefined): boolean {
+  return CAMPOS_M2.some((n) => body?.[n] !== undefined && body?.[n] !== null && body?.[n] !== '');
+}
+
+function m2De(body: Record<string, unknown> | undefined): svc.M2 | null {
+  const leer = (n: string) => {
+    const v = body?.[n];
+    const num = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : NaN;
+    return Number.isFinite(num) && num >= 0 && num < MAX_M2 ? Math.round(num * 100) / 100 : null;
+  };
+  const m2_primera = leer('m2_primera');
+  const m2_segunda = leer('m2_segunda');
+  const m2_rotura = leer('m2_rotura');
+  if (m2_primera == null || m2_segunda == null || m2_rotura == null) return null;
+  return { m2_primera, m2_segunda, m2_rotura };
+}
+
+export function validarM2(req: Request, res: Response, next: NextFunction) {
+  if (idDe(req) == null) return rechazar(res, 'El tramo no es válido.');
+  if (!m2De(req.body)) return rechazar(res, 'Digita los tres valores de m² (cero o más).');
+  const e = errorDeNota(req.body?.nota);
+  if (e) return rechazar(res, e);
+  next();
+}
+
+export function validarConfig(req: Request, res: Response, next: NextFunction) {
+  const clave = typeof req.body?.clave === 'string' ? req.body.clave.trim().toUpperCase() : '';
+  const valor: unknown = req.body?.valor;
+  if (!svc.CLAVES_CONFIG.includes(clave as svc.ClaveConfig)) return rechazar(res, 'Ajuste no válido.');
+  if (!(typeof valor === 'number' || typeof valor === 'string') || !/^\d{1,4}$/.test(String(valor).trim()))
+    return rechazar(res, 'El valor debe ser un número entero.');
+  next();
+}
+
+// ---------- Rutas ----------
+
+export async function getLotes(req: Request, res: Response) {
+  try {
+    const l = typeof req.query.linea === 'string' && req.query.linea !== '' ? req.query.linea : null;
+    const e = typeof req.query.estado === 'string' && req.query.estado !== '' ? req.query.estado.trim().toUpperCase().replace(/ /g, '_') : null;
+    if (req.query.linea !== undefined && typeof req.query.linea !== 'string') return rechazar(res, 'La línea no es válida.');
+    if (req.query.estado !== undefined && typeof req.query.estado !== 'string') return rechazar(res, 'El estado no es válido.');
+    const linea = l == null ? null : /^[1-6]$/.test(l) ? Number(l) : NaN;
+    if (Number.isNaN(linea)) return rechazar(res, 'La línea debe ser de 1 a 6.');
+    if (e && !svc.ESTADOS.includes(e as svc.Estado)) return rechazar(res, 'El estado no es válido.');
+    await svc.confirmarHorasSinFallar();
+    res.json(await svc.listar(linea, e as svc.Estado | null));
+  } catch (err) {
+    responder(res, err, 'lotes de producción');
+  }
+}
+
+export async function getLote(req: Request, res: Response) {
+  try {
+    const id = idDe(req);
+    if (id == null) return rechazar(res, 'El lote no es válido.');
+    await svc.confirmarHorasSinFallar();
+    res.json(await svc.detalle(id));
+  } catch (err) {
+    responder(res, err, 'detalle del lote');
+  }
+}
+
+export async function postValidarPrograma(req: Request, res: Response) {
+  try {
+    const filas = filasDe(req, res);
+    if (!filas) return;
+    res.json(await svc.cargarPrograma(req.usuario!.userId, filas, false, ipDe(req)));
+  } catch (err) {
+    responder(res, err, 'vista previa del programa');
+  }
+}
+
+export async function postPrograma(req: Request, res: Response) {
+  try {
+    const filas = filasDe(req, res);
+    if (!filas) return;
+    res.json(await svc.cargarPrograma(req.usuario!.userId, filas, true, ipDe(req)));
+  } catch (err) {
+    responder(res, err, 'carga del programa');
+  }
+}
+
+export async function postAccion(req: Request, res: Response) {
+  try {
+    const accion = String(req.body.accion).trim().toUpperCase() as svc.Accion;
+    const m2 = hayM2(req.body) ? m2De(req.body) : null;
+    const r = await svc.accion(req.usuario!.userId, idDe(req)!, accion, String(req.body.nota).trim(), ipDe(req), m2);
+    // La hora real: si la línea no envía datos, queda la del clic enseguida
+    await svc.confirmarHorasSinFallar();
+    res.json(r);
+  } catch (err) {
+    responder(res, err, 'acción del lote');
+  }
+}
+
+export async function putM2(req: Request, res: Response) {
+  try {
+    res.json(await svc.guardarM2(req.usuario!.userId, idDe(req)!, m2De(req.body)!, String(req.body.nota).trim(), ipDe(req)));
+  } catch (err) {
+    responder(res, err, 'm² del tramo');
+  }
+}
+
+export async function getConfig(_req: Request, res: Response) {
+  try {
+    res.json({ ajustes: await svc.leerConfig() });
+  } catch (err) {
+    responder(res, err, 'ajustes de producción');
+  }
+}
+
+export async function putConfig(req: Request, res: Response) {
+  try {
+    const clave = String(req.body.clave).trim().toUpperCase() as svc.ClaveConfig;
+    res.json(await svc.cambiarConfig(req.usuario!.userId, clave, String(req.body.valor).trim(), ipDe(req)));
+  } catch (err) {
+    responder(res, err, 'ajuste de producción');
+  }
+}

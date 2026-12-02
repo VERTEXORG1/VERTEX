@@ -3,6 +3,7 @@ import { leerSesion } from '../auth/auth.service';
 import { CajaPage } from './caja/CajaPage';
 import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
 import { useCambiosEstado } from './cambios/useCambiosEstado';
+import { ProduccionPage } from './produccion/ProduccionPage';
 import { RegistroCambiosPage } from './registro/RegistroCambiosPage';
 import { Cabecera, CabeceraCelular } from './comun';
 import { Simbolos } from './Iconos';
@@ -39,6 +40,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const celular = useCelular();
   const [enCambios, setEnCambios] = useState(seccionInicial === 'cambios');
   const [enRegistro, setEnRegistro] = useState(seccionInicial === 'registro');
+  const [enProduccion, setEnProduccion] = useState(seccionInicial === 'produccion');
   const cambios = useCambiosEstado();
 
   const abrirCaja = (c: Caja, conActivacion = false) => {
@@ -49,6 +51,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const aDistribucion = (linea?: number) => {
     setEnCambios(false);
     setEnRegistro(false);
+    setEnProduccion(false);
     setFoco(linea ?? null);
     setActivar(false);
     setCodigo(null);
@@ -58,20 +61,30 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const rol = `Administrador${sesion?.username ? ` · ${sesion.username}` : ''}`;
   const caja = codigo && planta ? planta.lineas.flatMap((l) => l.cajas).find((c) => c.caja === codigo) : undefined;
 
-  const enDetalle = !enCambios && !enRegistro && !!(planta && codigo && caja);
+  const enDetalle = !enCambios && !enRegistro && !enProduccion && !!(planta && codigo && caja);
   const aCambios = () => {
     setEnCambios(true);
     setEnRegistro(false);
+    setEnProduccion(false);
     setCodigo(null);
     cambios.recargar();
   };
   const aRegistro = () => {
     setEnRegistro(true);
     setEnCambios(false);
+    setEnProduccion(false);
+    setCodigo(null);
+  };
+  const aProduccion = () => {
+    setEnProduccion(true);
+    setEnRegistro(false);
+    setEnCambios(false);
     setCodigo(null);
   };
   let cuerpo;
-  if (enRegistro) {
+  if (enProduccion) {
+    cuerpo = <ProduccionPage />;
+  } else if (enRegistro) {
     cuerpo = <RegistroCambiosPage />;
   } else if (enCambios) {
     cuerpo = <CambiosEstadoPage lista={cambios.lista} error={cambios.error} onRecargar={cambios.recargar} />;
@@ -92,7 +105,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
       <div className={`${styles.root} ${celular ? styles.movil : ''}`}>
         <Simbolos />
         {celular ? (
-          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} registro={enRegistro} onRegistro={aRegistro} pendientes={cambios.lista?.pendientes_total ?? 0} />
+          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} registro={enRegistro} onRegistro={aRegistro} produccion={enProduccion} onProduccion={aProduccion} pendientes={cambios.lista?.pendientes_total ?? 0} />
         ) : (
           <Cabecera
             rol={rol}
@@ -104,6 +117,8 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
             onCambios={aCambios}
             registro={enRegistro}
             onRegistro={aRegistro}
+            produccion={enProduccion}
+            onProduccion={aProduccion}
             pendientes={cambios.lista?.pendientes_total ?? 0}
           />
         )}

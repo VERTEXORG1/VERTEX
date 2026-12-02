@@ -1,0 +1,230 @@
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../../app';
+import { PlantaError } from '../../admin-planta/admin-planta.db';
+import { filasDelTexto, partirTsv } from '../programa';
+
+type Fila = Record<string, unknown>;
+const res = (...sets: Fila[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
+
+const { ejecutarSp, verificarPasswordPropia } = vi.hoisted(() => ({ ejecutarSp: vi.fn(), verificarPasswordPropia: vi.fn() }));
+vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../admin-planta/admin-planta.db')>()),
+  ejecutarSp,
+}));
+vi.mock('../../identity/identity.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../identity/identity.service')>()),
+  verificarPasswordPropia,
+}));
+
+const app = createApp();
+const ACTOR = '11111111-1111-1111-1111-111111111111';
+const auth = (rol: string[]) => ({
+  Authorization: `Bearer ${jwt.sign({ userId: ACTOR, username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
+});
+const admin = auth(['ADMINISTRADOR']);
+const director = auth(['DIRECTOR_PRODUCCION']);
+
+const llamadas = () => ejecutarSp.mock.calls.map((c) => c[0] as string);
+const parametro = (i: number, n: string) => (ejecutarSp.mock.calls[i][1] as [string, unknown, unknown][]).find((p) => p[0] === n)?.[2];
+
+beforeEach(() => {
+  ejecutarSp.mockReset();
+  verificarPasswordPropia.mockReset();
+  verificarPasswordPropia.mockResolvedValue(undefined);
+  ejecutarSp.mockImplementation(async (nombre: string) => {
+    if (nombre.endsWith('horas_confirmar')) return res([{ confirmadas: 0, sellados: 0 }]);
+    if (nombre.endsWith('lotes_listar')) return res([{ lote_id: 1, codigo: 'LT-00001' }], [{ m2_programados: 3200 }]);
+    if (nombre.endsWith('lote_detalle'))
+      return res(
+        [{ lote_id: 1, codigo: 'LT-00001' }],
+        [{ tramo_id: 7, numero: 1 }, { tramo_id: 8, numero: 2 }],
+        [
+          { tramo_id: 7, caja_codigo: 'L1-C01', cero_codigo: 'CERO-001' },
+          { tramo_id: 8, caja_codigo: 'L1-C02', cero_codigo: 'CERO-002' },
+        ],
+        [],
+      );
+    if (nombre.endsWith('programa_cargar')) return res([{ filas: 1, validas: 1 }], [{ fila: 2, estado: 'VALIDA' }]);
+    if (nombre.endsWith('config_leer')) return res([{ clave: 'PROD_HUECO_MAX_MIN', valor: '15' }]);
+    return res([{ ok: 1 }]);
+  });
+});
+
+describe('seguridad', () => {
+  it.each([
+    ['get', '/api/produccion/lotes'],
+    ['get', '/api/produccion/lotes/1'],
+    ['post', '/api/produccion/programa/validar'],
+    ['post', '/api/produccion/programa'],
+    ['post', '/api/produccion/lotes/1/accion'],
+    ['put', '/api/produccion/tramos/1/m2'],
+  ] as const)('%s %s: 401 sin sesión y 403 para otros roles', async (m, ruta) => {
+    expect((await request(app)[m](ruta)).status).toBe(401);
+    expect((await request(app)[m](ruta).set(auth(['CONSULTA']))).status).toBe(403);
+    expect(ejecutarSp).not.toHaveBeenCalled();
+  });
+
+  it('los ajustes son solo del ADMINISTRADOR', async () => {
+    expect((await request(app).get('/api/produccion/config').set(director)).status).toBe(403);
+    expect((await request(app).put('/api/produccion/config').set(director)).status).toBe(403);
+    expect((await request(app).get('/api/produccion/config').set(admin)).status).toBe(200);
+  });
+});
+
+describe('GET /lotes', () => {
+  it('confirma horas, pasa filtros y devuelve lotes y recuadros', async () => {
+    const r = await request(app).get('/api/produccion/lotes?linea=3&estado=en proceso').set(director);
+    expect(r.status).toBe(200);
+    expect(llamadas()).toEqual(['dbo.sp_vx_produccion_horas_confirmar', 'dbo.sp_vx_produccion_lotes_listar']);
+    expect(parametro(1, 'linea')).toBe(3);
+    expect(parametro(1, 'estado')).toBe('EN_PROCESO');
+    expect(r.body).toEqual({ lotes: [{ lote_id: 1, codigo: 'LT-00001' }], recuadros: { m2_programados: 3200 } });
+  });
+
+  it('lista aunque falle la confirmación de horas', async () => {
+    ejecutarSp.mockImplementationOnce(async () => {
+      throw new Error('sin base');
+    });
+    expect((await request(app).get('/api/produccion/lotes').set(director)).status).toBe(200);
+  });
+
+  it('400 con línea o estado inválidos', async () => {
+    expect((await request(app).get('/api/produccion/lotes?linea=7').set(director)).status).toBe(400);
+    expect((await request(app).get('/api/produccion/lotes?estado=ROTO').set(director)).status).toBe(400);
+  });
+});
+
+describe('GET /lotes/:id', () => {
+  it('reparte la tabla de CEROS en cada tramo', async () => {
+    const r = await request(app).get('/api/produccion/lotes/1').set(director);
+    expect(r.status).toBe(200);
+    expect(r.body.tramos[0].cajas).toEqual([{ caja_codigo: 'L1-C01', cero_codigo: 'CERO-001' }]);
+    expect(r.body.tramos[1].cajas).toEqual([{ caja_codigo: 'L1-C02', cero_codigo: 'CERO-002' }]);
+  });
+
+  it('404 del procedimiento y 400 con id inválido', async () => {
+    ejecutarSp.mockImplementation(async (n: string) => {
+      if (n.endsWith('horas_confirmar')) return res([{}]);
+      throw new PlantaError(404, 'El lote no existe.', null);
+    });
+    expect((await request(app).get('/api/produccion/lotes/99').set(director)).status).toBe(404);
+    expect((await request(app).get('/api/produccion/lotes/abc').set(director)).status).toBe(400);
+  });
+});
+
+describe('programa pegado desde Excel', () => {
+  const texto = 'Producto\tFormato\tLínea\tInicio\tFin\tm²\nDiamante\t60x60\t3\t10/12/2026 06:00\t11/12/2026 18:00\t3.200,5\n';
+
+  it('vista previa: salta el encabezado, no pide clave y no confirma', async () => {
+    const r = await request(app).post('/api/produccion/programa/validar').set(director).send({ texto });
+    expect(r.status).toBe(200);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+    expect(parametro(0, 'confirmar')).toBe(false);
+    expect(JSON.parse(parametro(0, 'filas') as string)).toEqual([
+      { fila: 2, producto: 'Diamante', formato: '60x60', linea: '3', inicio: '10/12/2026 06:00', fin: '11/12/2026 18:00', m2: '3.200,5' },
+    ]);
+  });
+
+  it('confirmar pide la clave y graba', async () => {
+    expect((await request(app).post('/api/produccion/programa').set(director).send({ texto })).status).toBe(400);
+    const r = await request(app).post('/api/produccion/programa').set(director).send({ texto, password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(verificarPasswordPropia).toHaveBeenCalledTimes(1);
+    expect(parametro(0, 'confirmar')).toBe(true);
+  });
+
+  it('400 sin texto o con más de 500 filas, sin pedir la clave', async () => {
+    expect((await request(app).post('/api/produccion/programa').set(director).send({ texto: '  ', password_actual: 'x' })).status).toBe(400);
+    const mucho = Array.from({ length: 501 }, () => 'A\t60x60\t1\t01/12/2026 06:00\t02/12/2026 06:00\t1').join('\n');
+    expect((await request(app).post('/api/produccion/programa/validar').set(director).send({ texto: mucho })).status).toBe(400);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /lotes/:id/accion', () => {
+  const ruta = '/api/produccion/lotes/5/accion';
+
+  it('valida acción y nota antes de pedir la clave', async () => {
+    expect((await request(app).post(ruta).set(director).send({ accion: 'BORRAR', nota: 'una nota larga', password_actual: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'corta', password_actual: 'x' })).status).toBe(400);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'Arranque del lote' })).status).toBe(400);
+  });
+
+  it('pide la clave, ejecuta la acción y confirma la hora', async () => {
+    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: '  Arranque del lote  ', password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(llamadas()).toEqual(['dbo.sp_vx_produccion_lote_accion', 'dbo.sp_vx_produccion_horas_confirmar']);
+    expect(parametro(0, 'accion')).toBe('INICIAR');
+    expect(parametro(0, 'nota')).toBe('Arranque del lote');
+    expect(parametro(0, 'lote_id')).toBe(5);
+    expect(parametro(0, 'actor_id')).toBe(ACTOR);
+  });
+
+  it('sin m², el procedimiento los recibe en NULL', async () => {
+    await request(app).post(ruta).set(director).send({ accion: 'reanudar', nota: 'Se reanuda el lote', password_actual: 'x' });
+    expect(parametro(0, 'm2_primera')).toBeNull();
+    expect(parametro(0, 'm2_rotura')).toBeNull();
+  });
+
+  it('m² con pausar o cerrar: los tres o ninguno, antes de pedir la clave', async () => {
+    const nota = 'Cierre del lote completo';
+    expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: 10, password_actual: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'cancelar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+    const r = await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: '3050', m2_segunda: 60, m2_rotura: '4,5', password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(parametro(0, 'accion')).toBe('FINALIZAR');
+    expect(parametro(0, 'm2_primera')).toBe(3050);
+    expect(parametro(0, 'm2_segunda')).toBe(60);
+    expect(parametro(0, 'm2_rotura')).toBe(4.5);
+  });
+
+  it('409 del procedimiento (otro lote EN PROCESO)', async () => {
+    ejecutarSp.mockRejectedValueOnce(new PlantaError(409, 'Hay un lote EN PROCESO en la linea 3', null));
+    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'Arranque del lote', password_actual: 'x' });
+    expect(r.status).toBe(409);
+    expect(r.body.mensaje).toContain('EN PROCESO');
+  });
+});
+
+describe('PUT /tramos/:id/m2', () => {
+  const ruta = '/api/produccion/tramos/7/m2';
+
+  it('valida, pide la clave y guarda', async () => {
+    expect((await request(app).put(ruta).set(director).send({ m2_primera: -1, m2_segunda: 1, m2_rotura: 1, nota: 'Informe de calidad', password_actual: 'x' })).status).toBe(400);
+    const r = await request(app).put(ruta).set(director).send({ m2_primera: 3050, m2_segunda: '60', m2_rotura: 42.5, nota: 'Informe de calidad', password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(parametro(0, 'm2_segunda')).toBe(60);
+    expect(parametro(0, 'tramo_id')).toBe(7);
+  });
+});
+
+describe('PUT /config', () => {
+  it('cambia un umbral con clave', async () => {
+    expect((await request(app).put('/api/produccion/config').set(admin).send({ clave: 'OTRA', valor: 5, password_actual: 'x' })).status).toBe(400);
+    const r = await request(app).put('/api/produccion/config').set(admin).send({ clave: 'prod_hueco_max_min', valor: 20, password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(parametro(0, 'clave')).toBe('PROD_HUECO_MAX_MIN');
+    expect(parametro(0, 'valor')).toBe('20');
+  });
+});
+
+describe('texto pegado (TSV)', () => {
+  it('parte celdas con comillas, saltos dentro de una celda y filas vacías', () => {
+    expect(partirTsv('a\t"b\nc"\td\r\n\r\ne\tf')).toEqual([
+      { linea: 1, celdas: ['a', 'b\nc', 'd'] },
+      { linea: 4, celdas: ['e', 'f'] },
+    ]);
+  });
+
+  it('sin encabezado conserva la primera fila y normaliza espacios', () => {
+    expect(filasDelTexto(' Diamante  Gris \t60x60\t1\t01/12/2026 06:00\t02/12/2026 06:00\t100')[0]).toMatchObject({
+      fila: 1,
+      producto: 'Diamante Gris',
+      m2: '100',
+    });
+  });
+});

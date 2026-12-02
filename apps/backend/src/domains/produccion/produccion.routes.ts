@@ -1,0 +1,26 @@
+import { Router } from 'express';
+import { authenticate } from '../../shared/middleware/authenticate';
+import { authorize } from '../../shared/middleware/authorize';
+import { reauthenticate } from '../../shared/middleware/reauthenticate';
+import * as c from './produccion.controller';
+
+export const produccionRouter = Router();
+
+/**
+ * Programa de producción (diseño E6): el ADMINISTRADOR y el director de producción.
+ * Los procedimientos vuelven a comprobar el rol en la base (sp_vx_actor_produccion_verificar).
+ */
+export const ROLES_PRODUCCION = ['ADMINISTRADOR', 'DIRECTOR_PRODUCCION'] as const;
+
+const produccion = [authenticate, authorize(...ROLES_PRODUCCION)];
+const admin = [authenticate, authorize('ADMINISTRADOR')];
+
+produccionRouter.get('/lotes', ...produccion, c.getLotes);
+produccionRouter.get('/lotes/:id', ...produccion, c.getLote);
+produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma);
+// Clave en cada cambio: se valida primero el pedido para no gastar un intento de clave
+produccionRouter.post('/programa', ...produccion, c.validarPrograma, reauthenticate, c.postPrograma);
+produccionRouter.post('/lotes/:id/accion', ...produccion, c.validarAccion, reauthenticate, c.postAccion);
+produccionRouter.put('/tramos/:id/m2', ...produccion, c.validarM2, reauthenticate, c.putM2);
+produccionRouter.get('/config', ...admin, c.getConfig);
+produccionRouter.put('/config', ...admin, c.validarConfig, reauthenticate, c.putConfig);

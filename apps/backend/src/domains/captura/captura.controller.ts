@@ -33,6 +33,12 @@ export const VARIABLES_CAPTURA = new Set([
   'POTENCIA_MOT',
   'ESTADO_MOTOR',
   'NIVEL_BATERIA',
+  // Sensor de piezas de la caja (V015)
+  'PIEZAS',
+  'OBS_SUMA_MS',
+  'OBS_MIN_MS',
+  'OBS_MAX_MS',
+  'ACTIVO_MS',
 ]);
 
 // Readings before this are a RTC that lost its time, not real data

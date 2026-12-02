@@ -5,7 +5,7 @@ import { Simbolos } from './Iconos';
 import styles from './d4.module.css';
 
 /** Secciones de la consola que se abren desde la barra del dashboard */
-export type SeccionConsola = 'distribucion' | 'cambios' | 'registro';
+export type SeccionConsola = 'distribucion' | 'cambios' | 'registro' | 'produccion';
 
 interface BarraConsolaProps {
   onSeccion: (s: SeccionConsola) => void;
@@ -28,6 +28,7 @@ export function BarraConsola({ onSeccion, onLogout, celular }: BarraConsolaProps
     onDistribucion: () => onSeccion('distribucion'),
     onCambios: () => onSeccion('cambios'),
     onRegistro: () => onSeccion('registro'),
+    onProduccion: () => onSeccion('produccion'),
     onLogout,
     pendientes: cambios.lista?.pendientes_total ?? 0,
   };

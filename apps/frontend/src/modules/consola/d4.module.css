@@ -1428,3 +1428,33 @@ textarea.campo {
   font: 700 12px var(--mono);
   color: #0D2B38;
 }
+
+/* ---------- barra superior clavada arriba (02/12/2026, todas las pantallas) ---------- */
+.top,
+.ptop {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+.ptabs {
+  position: sticky;
+  top: 52px;
+  z-index: 59;
+}
+/* En el dashboard la barra va sola en su contenedor: se fija el contenedor, debajo de la
+   cabecera del dashboard en el celular (que ya va clavada arriba) */
+.root.soloBarra {
+  position: sticky;
+  top: var(--vx-header-height, 0px);
+  z-index: 49;
+}
+.root.soloBarra .top,
+.root.soloBarra .ptabs {
+  position: static;
+}
+/* Computador y celular horizontal: el dashboard no tiene cabecera móvil, la barra va en 0 */
+@media (min-width: 768px) and (min-height: 501px), (orientation: landscape) and (max-height: 500px) {
+  .root.soloBarra {
+    top: 0;
+  }
+}

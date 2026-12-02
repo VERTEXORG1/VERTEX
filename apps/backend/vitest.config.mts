@@ -10,6 +10,7 @@ export default defineConfig({
       'src/domains/admin-planta/tests/**/*.spec.ts',
       'src/domains/cambios-estado/tests/**/*.spec.ts',
       'src/domains/auditoria/tests/**/*.spec.ts',
+      'src/domains/produccion/tests/**/*.spec.ts',
       'src/__tests__/e2e/auth-permissions.e2e.spec.ts'],
     // Test-only signing key; the real one comes from apps/backend/.env
     env: { JWT_SECRET: 'clave-solo-para-pruebas' },

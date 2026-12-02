@@ -1,5 +1,6 @@
 import { createApp } from './app';
 import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
+import { iniciarConfirmadorHoras } from './domains/produccion/produccion.service';
 import { conectarConReintentos } from './shared/db';
 
 // 3000 on the PC; the server sets PORT because Synerbot already uses 3000
@@ -47,6 +48,9 @@ async function main() {
 
   // "Cambió de estado" (V013): revisa las tomas cada 5 min
   iniciarDetector();
+
+  // Programa de producción (V015): confirma horas reales y sella tramos cada 5 min
+  iniciarConfirmadorHoras();
 }
 
 main().catch((err: unknown) => {

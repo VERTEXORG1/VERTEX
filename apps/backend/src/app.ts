@@ -7,6 +7,7 @@ import { auditoriaRouter } from './domains/auditoria/auditoria.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
+import { produccionRouter } from './domains/produccion/produccion.routes';
 import { estadoBase } from './shared/db';
 
 /** Express app: JSON bodies, CORS, health check and the domain routes */
@@ -38,6 +39,7 @@ export function createApp() {
   app.use('/api/admin', adminPlantaRouter);
   app.use('/api/admin', cambiosEstadoRouter);
   app.use('/api/admin', auditoriaRouter);
+  app.use('/api/produccion', produccionRouter);
 
   return app;
 }
