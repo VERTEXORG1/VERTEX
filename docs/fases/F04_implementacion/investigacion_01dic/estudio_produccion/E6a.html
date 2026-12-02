@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa de producción · boceto E6a</title>
+<style>
+:root{--bg:#0f1720;--pn:#17212c;--ln:#2a3846;--tx:#e6edf3;--mu:#8da0b3;--ac:#3fb6a8;--wa:#e0a43a;--er:#e0605a;--ok:#4cc38a}
+*{box-sizing:border-box}
+body{margin:0;color:var(--tx);font:14px/1.4 system-ui,Segoe UI,sans-serif;padding:20px;background-color:var(--bg);
+background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:28px 28px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--mu);margin-bottom:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button,select,input,textarea{background:var(--pn);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:7px 11px;font:inherit}
+button{cursor:pointer}button.pri{background:var(--ac);color:#06201d;border-color:var(--ac);font-weight:600}
+button.dg{border-color:var(--er);color:#ffb3af}button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+.sp{flex:1}
+.ses{font-size:12px;color:var(--mu);border:1px solid var(--ln);border-radius:12px;padding:3px 10px;background:var(--pn)}
+.ses b{color:var(--ac);font-weight:600}
+.tabw{overflow-x:auto;border:1px solid var(--ln);border-radius:8px;background:var(--pn)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 10px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+th{color:var(--mu);font-weight:600;font-size:12px;background:var(--pn)}
+#tb tr{cursor:pointer}#tb tr:hover td{background:#1c2936}
+td.r,th.r{text-align:right}
+.cod{display:block;font-size:11px;color:var(--mu);font-family:Consolas,monospace}
+.cod i{font-style:normal;color:var(--wa);margin-left:6px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
+.t-prog{background:#2a3846}.t-proc{background:#22504a;color:#9ff0e3}.t-det{background:#5a3f12;color:#ffd48a}.t-fin{background:#25402f;color:#a5e8c0}.t-can{background:#4a2624;color:#ffb3af}
+.pend{font-size:11px;color:var(--wa);margin-left:6px}
+.vacio{color:var(--mu)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:19px}.card span{color:var(--mu);font-size:12px}
+.card.prg{border-color:var(--ac)}
+.prev{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:14px;display:none}
+.prev.show{display:block}
+.prev .ok{color:var(--ok)}.prev .wa{color:var(--wa)}.prev .er{color:var(--er)}
+.prev table{margin:8px 0;font-size:13px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+.modal.show{display:flex}
+.box{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:18px;width:min(480px,100%)}
+.box textarea,.box input{width:100%;margin:6px 0}
+.box textarea{min-height:80px}
+.err{color:var(--er);font-size:12px;min-height:16px}
+.cnt{font-size:12px;color:var(--mu);text-align:right}
+.hint{background:#5a3f1233;border:1px solid #5a3f12;color:#ffd48a;border-radius:6px;padding:6px 9px;font-size:12px;margin:8px 0}
+.note{color:var(--mu);font-size:12px;margin-top:10px}
+/* detalle */
+.dr{position:fixed;top:0;right:0;bottom:0;width:min(780px,100%);background:var(--bg);border-left:1px solid var(--ln);transform:translateX(105%);transition:transform .2s;z-index:20;overflow-y:auto;padding:18px;box-shadow:-10px 0 30px #0008}
+.dr.show{transform:none}
+.dh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.dh h2{margin:0;font-size:18px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.kv div{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:7px 10px}
+.kv small{display:block;color:var(--mu);font-size:11px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-bottom:12px}
+.kpi div{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:9px 12px}
+.kpi small{color:var(--mu);display:block;font-size:11px}
+.late{color:var(--er)}.early{color:var(--ok)}
+.tr{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:12px}
+.tr h3{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lock{font-size:11px;color:var(--mu);border:1px solid var(--ln);border-radius:10px;padding:0 7px;font-weight:400}
+.ln{font-size:12px;color:var(--mu);margin:3px 0}.ln b{color:var(--tx);font-weight:600}
+.tr table{margin:8px 0;font-size:13px}
+.tr table th{font-size:11px}
+.tr tfoot td{font-weight:600;border-top:1px solid var(--ln);border-bottom:0}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
+.mini div{background:#0f1720;border-radius:6px;padding:5px 8px}.mini small{display:block;color:var(--mu);font-size:11px}
+.warn{color:var(--wa);font-size:12px}
+.m2f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin:8px 0}
+.m2f label{font-size:11px;color:var(--mu)}.m2f input{width:100%;text-align:right}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ac);color:#06201d;padding:8px 14px;border-radius:8px;font-weight:600;z-index:50;display:none;max-width:90%}
+@media(max-width:600px){body{padding:12px}.m2f{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<h1>Programa de producción</h1>
+<div class="sub">Boceto con datos inventados. Diciembre 2026. Horas de Colombia (UTC−5). Toca una fila para ver el detalle del lote.</div>
+
+<div class="bar">
+  <button class="pri" id="btnCargar">Cargar Excel</button>
+  <input type="file" id="file" accept=".xlsx,.xls" hidden>
+  <select id="fLinea"><option value="">Todas las líneas</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+  <select id="fEstado"><option value="">Todos los estados</option><option>PROGRAMADO</option><option>EN PROCESO</option><option>DETENIDO</option><option>TERMINADO</option><option>CANCELADO</option></select>
+  <span class="sp"></span>
+  <span class="ses">Sesión: <b>supervisor.l3</b> · rol Supervisor</span>
+</div>
+
+<div class="prev" id="prev">
+  <b>Vista previa de "programa_dic_2026.xlsx"</b> (simulada)
+  <div class="sub" style="margin:2px 0">Columnas reconocidas: Producto, Formato, Línea, Inicio programado, Fin programado, m² programados.</div>
+  <div class="tabw" style="margin-top:8px"><table>
+    <thead><tr><th>Producto</th><th>Formato</th><th>Línea</th><th>Inicio prog.</th><th>Fin prog.</th><th class="r">m² prog.</th><th>Código asignado</th></tr></thead>
+    <tbody id="pvb"></tbody></table></div>
+  <div class="ok">38 filas válidas (se muestran 4) · todas entran como PROGRAMADO con código de lote nuevo</div>
+  <div class="wa">3 filas con aviso: falta línea (quedan vacías para completar)</div>
+  <div class="er">2 filas rechazadas: fila 14 sin m² programados; fila 27 producto "Diamnate" no existe en el catálogo</div>
+  <div style="margin-top:8px"><button class="pri" id="btnConf">Confirmar carga</button> <button id="btnCan">Cancelar</button></div>
+</div>
+
+<div class="cards" id="cards"></div>
+
+<div class="tabw"><table>
+<thead><tr><th>Producto</th><th>Formato</th><th>Línea</th><th>Estado</th><th>Inicio programado</th><th>Fin programado</th></tr></thead>
+<tbody id="tb"></tbody></table></div>
+<div class="note">Los recuadros de arriba (salvo m² programados) suman solo los lotes EN PROCESO o TERMINADO, con los tramos reales y respetando los filtros. El resto de cifras vive en el detalle del lote.</div>
+
+<!-- detalle -->
+<div class="dr" id="dr"></div>
+
+<!-- clave + nota -->
+<div class="modal" id="modal"><div class="box">
+  <b id="mt"></b>
+  <div class="sub" id="ms" style="margin:2px 0 6px"></div>
+  <div class="hint" id="mh" style="display:none"></div>
+  <label for="mk">Clave</label>
+  <input type="password" id="mk" autocomplete="off" placeholder="Tu clave (en el boceto sirve cualquiera)">
+  <label for="mn">Nota (obligatoria, mínimo 10 caracteres)</label>
+  <textarea id="mn" placeholder="Explica el motivo del cambio"></textarea>
+  <div class="cnt" id="mc">0 / 10</div>
+  <div class="err" id="me"></div>
+  <button class="pri" id="mok">Confirmar</button> <button id="mcan">Cancelar</button>
+  <div class="note">Se pide clave y nota en cada cambio de estado. La hora real la fija el primer paquete del ESP32 de la línea que llegue después del clic.</div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const NOW0=new Date("2026-12-04T18:30").getTime(),T0=Date.now();
+const now=()=>NOW0+(Date.now()-T0);
+const D=s=>new Date(s).getTime();
+const pad=n=>String(n).padStart(2,'0');
+const fmt=ms=>{if(ms==null)return'—';const t=new Date(ms);return`${pad(t.getDate())}/${pad(t.getMonth()+1)} ${pad(t.getHours())}:${pad(t.getMinutes())}`};
+const dur=ms=>{let m=Math.round(Math.abs(ms)/60000),h=Math.floor(m/60);m%=60;const d=Math.floor(h/24);h%=24;return d?`${d} d ${h} h`:h?`${h} h ${m} min`:`${m} min`};
+const n0=v=>v.toLocaleString('es-CO',{maximumFractionDigits:0});
+const n1=v=>v.toLocaleString('es-CO',{minimumFractionDigits:1,maximumFractionDigits:1});
+const AREA={"60×60":0.36,"45×45":0.2025,"60×120":0.72,"20×120":0.24,"80×80":0.64,"30×60":0.18};
+const TR=(o)=>Object.assign({ini:null,fin:null,iniPend:false,finPend:false,clicIni:null,clicFin:null,qIni:'',qFin:'',nIni:'',nFin:'',pzFix:null,rate:300,m1:null,m2:null,rot:null},o);
+let seq=14;
+let lots=[
+{c:"L1-2612-001",p:"Diamante",f:"60×60",l:1,e:"TERMINADO",pi:D("2026-12-01T06:00"),pf:D("2026-12-02T14:00"),m:3200,adel:false,t:[
+ TR({ini:D("2026-12-01T06:25"),fin:D("2026-12-02T14:10"),clicIni:D("2026-12-01T06:21"),clicFin:D("2026-12-02T14:06"),qIni:"supervisor.l1",qFin:"supervisor.l1",nIni:"Arranque normal, horno en régimen.",nFin:"Se completa el programa del lote.",pzFix:8760,m1:3050,m2:60,rot:42})]},
+{c:"L2-2612-002",p:"Piedra Gris",f:"60×120",l:2,e:"TERMINADO",pi:D("2026-12-01T07:00"),pf:D("2026-12-03T02:00"),m:4300,adel:false,t:[
+ TR({ini:D("2026-12-01T06:48"),fin:D("2026-12-02T09:30"),clicIni:D("2026-12-01T06:44"),clicFin:D("2026-12-02T09:27"),qIni:"supervisor.l2",qFin:"supervisor.l2",nIni:"Arranque del lote.",nFin:"Producto no conforme: tono fuera de rango, se para para ajustar el esmalte.",pzFix:3100,m1:2050,m2:90,rot:40}),
+ TR({ini:D("2026-12-02T18:00"),fin:D("2026-12-03T02:30"),clicIni:D("2026-12-02T17:57"),clicFin:D("2026-12-03T02:28"),qIni:"supervisor.l2",qFin:"supervisor.l2",nIni:"Reanudación con esmalte corregido.",nFin:"Lote completado.",pzFix:2390,m1:1600,m2:60,rot:30})]},
+{c:"L3-2612-007",p:"Mármol Crema",f:"45×45",l:3,e:"EN PROCESO",pi:D("2026-12-02T06:00"),pf:D("2026-12-03T18:00"),m:2500,adel:false,t:[
+ TR({ini:D("2026-12-04T10:15"),clicIni:D("2026-12-04T10:11"),qIni:"supervisor.l3",nIni:"Se inicia tras la llegada de la arcilla, con retraso por el insumo.",rate:350})]},
+{c:"L4-2612-008",p:"Cemento Humo",f:"80×80",l:4,e:"PROGRAMADO",pi:D("2026-12-03T06:00"),pf:D("2026-12-05T06:00"),m:3800,adel:false,t:[]},
+{c:"L4-2612-009",p:"Madera Roble",f:"20×120",l:4,e:"EN PROCESO",pi:D("2026-12-06T06:00"),pf:D("2026-12-07T12:00"),m:1800,adel:true,t:[
+ TR({ini:D("2026-12-03T14:05"),clicIni:D("2026-12-03T14:01"),qIni:"supervisor.l4",nIni:"Se adelanta: falta esmalte para L4-2612-008 (Cemento Humo); se avanza con Madera Roble.",rate:200})]},
+{c:"L5-2612-010",p:"Beige Lino",f:"30×60",l:5,e:"DETENIDO",pi:D("2026-12-02T06:00"),pf:D("2026-12-03T18:00"),m:2200,adel:false,t:[
+ TR({ini:D("2026-12-02T06:20"),fin:D("2026-12-03T05:40"),clicIni:D("2026-12-02T06:16"),clicFin:D("2026-12-03T05:37"),qIni:"supervisor.l5",qFin:"supervisor.l5",nIni:"Arranque del lote.",nFin:"Se para por falta de insumo (engobe), se espera reposición.",pzFix:6900})]},
+{c:"L6-2612-011",p:"Cemento Humo",f:"80×80",l:6,e:"CANCELADO",pi:D("2026-12-03T06:00"),pf:D("2026-12-04T06:00"),m:1500,adel:false,t:[],canc:{t:D("2026-12-03T05:20"),q:"administrador",n:"Se desmonta la línea 6 por mantenimiento mayor; el producto se reprograma en la línea 5."}},
+{c:"L1-2612-004",p:"Diamante",f:"60×60",l:1,e:"PROGRAMADO",pi:D("2026-12-06T06:00"),pf:D("2026-12-07T20:00"),m:2900,adel:false,t:[]},
+{c:"L3-2612-012",p:"Piedra Gris",f:"60×120",l:3,e:"PROGRAMADO",pi:D("2026-12-05T06:00"),pf:D("2026-12-06T22:00"),m:3400,adel:false,t:[]},
+{c:"L5-2612-013",p:"Mármol Crema",f:"45×45",l:5,e:"PROGRAMADO",pi:D("2026-12-07T06:00"),pf:D("2026-12-08T18:00"),m:2600,adel:false,t:[]},
+{c:"L6-2612-014",p:"Madera Roble",f:"20×120",l:6,e:"PROGRAMADO",pi:D("2026-12-05T14:00"),pf:D("2026-12-06T20:00"),m:1900,adel:false,t:[]}
+];
+
+/* cálculos */
+const endOf=t=>t.fin!=null?t.fin:(t.finPend?t.clicFin:now());
+const durH=t=>t.ini==null?0:Math.max(0,(endOf(t)-t.ini)/36e5);
+const pzOf=(t,l)=>t.pzFix!=null?t.pzFix:Math.round(durH(t)*t.rate);
+const msOf=(t,l)=>pzOf(t,l)*AREA[l.f];
+const ceros=(l,t)=>{const h=durH(t);if(h<=0)return[];return[0,1,2].map(k=>{const hh=h*(0.93+0.03*k);return{caja:`L${l.l}-C0${k+1}`,cero:'CERO-'+pad((l.l-1)*11+k*3+2).padStart(3,'0'),h:hh,ah:hh*(12+k*0.9)}})};
+const sumLot=l=>{const o={pz:0,ms:0,m1:0,m2:0,rot:0,h:0,ah:0};l.t.forEach(t=>{o.pz+=pzOf(t,l);o.ms+=msOf(t,l);o.m1+=t.m1||0;o.m2+=t.m2||0;o.rot+=t.rot||0;o.h+=durH(t);ceros(l,t).forEach(c=>o.ah+=c.ah)});return o};
+const faltaM2=l=>l.t.some(t=>t.m1==null&&(t.fin!=null||t.finPend));
+const cls=e=>({"PROGRAMADO":"t-prog","EN PROCESO":"t-proc","DETENIDO":"t-det","TERMINADO":"t-fin","CANCELADO":"t-can"})[e];
+const $=id=>document.getElementById(id);
+const hasPend=l=>l.t.some(t=>t.iniPend||t.finPend);
+const filtered=()=>{const L=$('fLinea').value,E=$('fEstado').value;return lots.filter(r=>(!L||r.l==L)&&(!E||r.e==E))};
+
+function render(){
+ const fl=filtered();let tb='';
+ fl.forEach(r=>{tb+=`<tr data-c="${r.c}"><td>${r.p}<span class="cod">${r.c}${faltaM2(r)?'<i title="Faltan m² de primera, segunda y rotura">⚠ m²</i>':''}</span></td><td>${r.f}</td><td>${r.l}</td><td><span class="tag ${cls(r.e)}">${r.e}</span>${hasPend(r)?'<span class="pend">⏳ pendiente</span>':''}</td><td>${fmt(r.pi)}</td><td>${fmt(r.pf)}</td></tr>`});
+ $('tb').innerHTML=tb||'<tr><td colspan="6" class="vacio">Sin filas.</td></tr>';
+ document.querySelectorAll('#tb tr[data-c]').forEach(tr=>tr.onclick=()=>openDet(tr.dataset.c));
+ const tot={prog:0,pz:0,ms:0,m1:0,m2:0,rot:0,h:0,ah:0};
+ fl.forEach(l=>{if(l.e!="CANCELADO")tot.prog+=l.m;if(l.e=="EN PROCESO"||l.e=="TERMINADO"){const s=sumLot(l);for(const k of['pz','ms','m1','m2','rot','h','ah'])tot[k]+=s[k]}});
+ $('cards').innerHTML=[['m² programados (Excel)',n0(tot.prog),1],['Piezas (sensor)',n0(tot.pz)],['m² según sensor',n0(tot.ms)],['m² de primera',n0(tot.m1)],['m² de segunda',n0(tot.m2)],['m² de rotura',n0(tot.rot)],['Horas de trabajo',n1(tot.h)],['Corriente (A·h)',n0(tot.ah)]].map(c=>`<div class="card ${c[2]?'prg':''}"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
+ if(cur)renderDet();
+}
+['fLinea','fEstado'].forEach(i=>$(i).onchange=render);
+
+/* detalle */
+let cur=null;
+const lot=()=>lots.find(l=>l.c==cur);
+function openDet(c){cur=c;renderDet();$('dr').classList.add('show')}
+function closeDet(){cur=null;$('dr').classList.remove('show')}
+function lateTxt(real,prog,pos,neg){const d=real-prog;if(Math.abs(d)<60000)return'<span>puntual</span>';return d>0?`<span class="late">${pos} ${dur(d)} tarde</span>`:`<span class="early">${neg} ${dur(d)} antes</span>`}
+function renderDet(){
+ const l=lot();if(!l)return;const s=sumLot(l);
+ const first=l.t[0],last=l.t[l.t.length-1];
+ let ki,kf;
+ if(!first)ki='<span class="vacio">Aún no inicia</span>';
+ else if(first.ini==null)ki='<span class="warn">Pendiente de confirmar</span>';
+ else ki=lateTxt(first.ini,l.pi,'inició','inició');
+ if(l.e=="TERMINADO"&&last.fin!=null)kf=lateTxt(last.fin,l.pf,'terminó','terminó');
+ else if(l.e=="CANCELADO")kf='<span class="vacio">Cancelado</span>';
+ else if(!first)kf='<span class="vacio">Aún no termina</span>';
+ else kf=now()>l.pf?`<span class="late">sigue abierto, ${dur(now()-l.pf)} después del fin programado</span>`:`<span>fin programado en ${dur(l.pf-now())}</span>`;
+ const acts={"PROGRAMADO":[["Iniciar","pri"],["Cancelar","dg"]],"EN PROCESO":[["Detener",""],["Finalizar","pri"]],"DETENIDO":[["Reanudar","pri"],["Cancelar","dg"]],"TERMINADO":[],"CANCELADO":[]}[l.e];
+ let tr='';
+ l.t.forEach((t,i)=>{
+  const cs=ceros(l,t),vig=i==l.t.length-1;
+  const tH=cs.reduce((a,c)=>a+c.h,0),tA=cs.reduce((a,c)=>a+c.ah,0);
+  const ini=t.iniPend?'<span class="warn">Pendiente de confirmar: esperando el primer paquete de la línea '+l.l+'</span>':fmt(t.ini);
+  const fin=t.finPend?'<span class="warn">Pendiente de confirmar: esperando el primer paquete de la línea '+l.l+'</span>':(t.fin!=null?fmt(t.fin):'<b style="color:var(--ac)">en curso</b>');
+  tr+=`<div class="tr"><h3>Tramo ${i+1}${vig?' (vigente)':''}<span class="lock">🔒 inalterable</span></h3>
+  <div class="ln">Inicio real: <b>${ini}</b> · clic ${fmt(t.clicIni)} por <b>${t.qIni}</b> · «${t.nIni}»</div>
+  <div class="ln">Fin real: <b>${fin}</b>${t.clicFin?` · clic ${fmt(t.clicFin)} por <b>${t.qFin}</b> · «${t.nFin}»`:''}</div>
+  <div class="mini" style="margin:8px 0"><div><small>Piezas (sensor)</small>${n0(pzOf(t,l))}</div><div><small>m² según sensor</small>${n0(msOf(t,l))}</div><div><small>Horas</small>${n1(durH(t))}</div><div><small>Corriente A·h</small>${n0(tA)}</div></div>
+  <div class="ln">m² 1ª: <b>${t.m1==null?'—':n0(t.m1)}</b> · 2ª: <b>${t.m2==null?'—':n0(t.m2)}</b> · rotura: <b>${t.rot==null?'—':n0(t.rot)}</b> ${t.m1==null&&(t.fin!=null||t.finPend)?'<span class="warn">⚠ Faltan m² de primera, segunda y rotura</span>':''}</div>
+  ${cs.length?`<table><thead><tr><th>Caja</th><th>CERO</th><th class="r">Horas encendido</th><th class="r">Corriente (A·h)</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${c.caja}</td><td>${c.cero}</td><td class="r">${n1(c.h)}</td><td class="r">${n0(c.ah)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">Total del tramo</td><td class="r">${n1(tH)}</td><td class="r">${n0(tA)}</td></tr></tfoot></table>`:'<div class="ln">Sin CEROS todavía: se llena cuando llegue el primer paquete.</div>'}</div>`});
+ if(!l.t.length)tr='<div class="tr"><div class="ln">Este lote aún no tiene tramos reales.</div></div>';
+ const canM2=l.t.length&&l.e!="CANCELADO"&&!last.iniPend;
+ const falta=faltaM2(l);
+ $('dr').innerHTML=`<div class="dh"><div><h2>${l.p} · ${l.f}</h2><div class="ln" style="font-family:Consolas,monospace">${l.c}</div></div><button id="dx">Cerrar ✕</button></div>
+ <div class="kv"><div><small>Línea</small>${l.l}</div><div><small>Estado</small><span class="tag ${cls(l.e)}">${l.e}</span></div><div><small>m² programados</small>${n0(l.m)}</div><div><small>Inicio programado</small>${fmt(l.pi)}</div><div><small>Fin programado</small>${fmt(l.pf)}</div></div>
+ ${l.adel?`<div class="hint">Lote adelantado: inició antes de lo programado. Nota del supervisor: «${first.nIni}»</div>`:''}
+ ${l.canc?`<div class="hint">Cancelado el ${fmt(l.canc.t)} por ${l.canc.q}: «${l.canc.n}»</div>`:''}
+ ${falta?'<div class="hint">⚠ Faltan m² de primera, segunda y rotura en algún tramo cerrado.</div>':''}
+ <div class="kpi"><div><small>Inicio, programado frente a real</small>${ki}</div><div><small>Fin, programado frente a real</small>${kf}</div></div>
+ ${tr}
+ <div class="tr"><h3>Total del lote (suma de ${l.t.length} tramo${l.t.length==1?'':'s'})</h3>
+ <div class="mini"><div><small>Piezas</small>${n0(s.pz)}</div><div><small>m² según sensor</small>${n0(s.ms)}</div><div><small>m² 1ª</small>${n0(s.m1)}</div><div><small>m² 2ª</small>${n0(s.m2)}</div><div><small>m² rotura</small>${n0(s.rot)}</div><div><small>Horas</small>${n1(s.h)}</div><div><small>Corriente A·h</small>${n0(s.ah)}</div></div></div>
+ <div class="tr"><h3>Digitar m² de primera, segunda y rotura</h3>
+ <div class="ln">${canM2?`Se guardan en el tramo vigente (Tramo ${l.t.length}), sin clave ni nota. Más adelante vendrán solos del sistema de la compañía.`:'Disponible cuando el lote tenga un tramo real.'}</div>
+ <div class="m2f"><div><label>m² 1ª</label><input id="i1" type="number" min="0" ${canM2?'':'disabled'} value="${canM2&&last.m1!=null?last.m1:''}"></div><div><label>m² 2ª</label><input id="i2" type="number" min="0" ${canM2?'':'disabled'} value="${canM2&&last.m2!=null?last.m2:''}"></div><div><label>m² rotura</label><input id="i3" type="number" min="0" ${canM2?'':'disabled'} value="${canM2&&last.rot!=null?last.rot:''}"></div><button id="isv" ${canM2?'':'disabled'}>Guardar</button></div><div class="err" id="ie"></div></div>
+ <div class="acts">${acts.map(a=>`<button class="${a[1]}" data-a="${a[0]}">${a[0]}</button>`).join('')}</div>`;
+ $('dx').onclick=closeDet;
+ document.querySelectorAll('.acts button').forEach(b=>b.onclick=()=>askAct(b.dataset.a));
+ const sv=$('isv');if(sv)sv.onclick=()=>{const v=['i1','i2','i3'].map(i=>$(i).value);if(v.some(x=>x===''||+x<0)){$('ie').textContent='Escribe los tres valores (0 o más).';return}last.m1=+v[0];last.m2=+v[1];last.rot=+v[2];toast('Guardado en el tramo '+l.t.length+' (sin clave ni nota).');render()};
+}
+
+/* clave + nota */
+let pa=null;
+function askAct(a){
+ const l=lot();pa=a;
+ $('mt').textContent=a+' lote '+l.c;
+ $('ms').textContent=l.p+' '+l.f+' · línea '+l.l+' · estado actual '+l.e;
+ let h='';
+ if(a=="Iniciar"){const ant=lots.filter(x=>x.l==l.l&&x.e=="PROGRAMADO"&&x.pi<l.pi);if(ant.length)h=`Estás adelantando este lote: en la línea ${l.l} aún está PROGRAMADO ${ant.map(x=>x.c).join(', ')}, que tocaba antes. Explica la salvedad en la nota.`}
+ if(a=="Reanudar"&&faltaM2(l))h='Faltan m² de primera, segunda y rotura del tramo anterior. Puedes reanudar igual; quedará el aviso.';
+ if(a=="Reanudar")h+=(h?' ':'')+'Reanudar crea un tramo nuevo.';
+ const mh=$('mh');mh.style.display=h?'block':'none';mh.textContent=h;
+ $('mk').value='';$('mn').value='';$('me').textContent='';$('mc').textContent='0 / 10';
+ $('modal').classList.add('show');$('mk').focus();
+}
+$('mn').oninput=()=>{const n=$('mn').value.trim().length;$('mc').textContent=n+' / 10';$('mc').style.color=n>=10?'var(--ok)':'var(--mu)'};
+$('mcan').onclick=()=>$('modal').classList.remove('show');
+$('mok').onclick=()=>{
+ const n=$('mn').value.trim();
+ if(!$('mk').value){$('me').textContent='Escribe tu clave.';return}
+ if(n.length<10){$('me').textContent='La nota es obligatoria (mínimo 10 caracteres).';return}
+ $('modal').classList.remove('show');perform(lot(),pa,n);
+};
+function confirmLater(fn){setTimeout(()=>{fn();render();toast('Confirmado con la hora del primer paquete del ESP32.')},3500)}
+function perform(l,a,n){
+ const who='supervisor.l3',c=now();
+ if(a=="Iniciar"||a=="Reanudar"){
+  if(a=="Iniciar"){const ant=lots.some(x=>x.l==l.l&&x.e=="PROGRAMADO"&&x.pi<l.pi);if(ant)l.adel=true}
+  const t=TR({iniPend:true,clicIni:c,qIni:who,nIni:n,rate:Math.round(60/AREA[l.f]*(AREA[l.f]>0.5?2:3.5))});
+  l.t.push(t);l.e="EN PROCESO";
+  confirmLater(()=>{t.ini=t.clicIni+70000;t.iniPend=false});
+ }else if(a=="Detener"||a=="Finalizar"){
+  const t=l.t[l.t.length-1];t.finPend=true;t.clicFin=c;t.qFin=who;t.nFin=n;
+  l.e=a=="Detener"?"DETENIDO":"TERMINADO";
+  confirmLater(()=>{t.pzFix=Math.round(durH(t)*t.rate);t.fin=t.clicFin+70000;t.finPend=false});
+ }else if(a=="Cancelar"){l.e="CANCELADO";l.canc={t:c,q:who,n:n};toast('Lote cancelado.')}
+ render();
+}
+
+/* Excel */
+const muestra=[["Diamante","60×60",2,"09/12 06:00","10/12 18:00",3100],["Piedra Gris","60×120",3,"09/12 06:00","11/12 02:00",3600],["Beige Lino","30×60",5,"10/12 06:00","11/12 12:00",2000],["Cemento Humo","80×80",6,"10/12 14:00","12/12 06:00",3300]];
+let nuevos=[];
+function previewRows(){nuevos=muestra.map((m,i)=>"L"+m[2]+"-2612-"+String(seq+1+i).padStart(3,'0'));
+ $('pvb').innerHTML=muestra.map((m,i)=>`<tr><td>${m[0]}</td><td>${m[1]}</td><td>${m[2]}</td><td>${m[3]}</td><td>${m[4]}</td><td class="r">${n0(m[5])}</td><td style="font-family:Consolas,monospace">${nuevos[i]}</td></tr>`).join('')}
+$('btnCargar').onclick=()=>$('file').click();
+$('file').onchange=()=>{previewRows();$('prev').classList.add('show');$('file').value=''};
+$('btnCan').onclick=()=>$('prev').classList.remove('show');
+$('btnConf').onclick=()=>{
+ const y=s=>{const[a,b]=s.split(' ');const[d,m]=a.split('/');return D(`2026-${m}-${d}T${b}`)};
+ muestra.forEach((m,i)=>{lots.push({c:nuevos[i],p:m[0],f:m[1],l:m[2],e:"PROGRAMADO",pi:y(m[3]),pf:y(m[4]),m:m[5],adel:false,t:[]})});
+ seq+=muestra.length;$('prev').classList.remove('show');render();toast('Simulado: 38 filas cargadas como PROGRAMADO, cada una con su código de lote.')};
+
+let tt;function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('modal').classList.contains('show'))$('modal').classList.remove('show');else closeDet()}});
+render();
+</script>
+</body>
+</html>
