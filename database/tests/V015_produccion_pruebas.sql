@@ -8,9 +8,8 @@ GO
 -- Ejecutar SOLO en VERTEX_PRUEBA (copia de VERTEX_DEMO), con una cuenta con escritura:
 --   bash %USERPROFILE%/.vertex/pruebas/sqlrun.sh database/tests/V015_produccion_pruebas.sql
 -- Necesita el usuario dir.produccion (DIRECTOR_PRODUCCION) y uno CONSULTA.
--- Al empezar REINICIA las tablas de produccion de VERTEX_PRUEBA (desactiva un momento
--- los triggers de inalterabilidad, solo aqui) para poder repetirse. Lo que crea QUEDA
--- en la base y sirve para revisar la pantalla.
+-- Al terminar DESHACE lo que creo (desactiva un momento los triggers de inalterabilidad,
+-- solo aqui): no deja lotes de prueba en la base (02/12/2026).
 -- En la copia, los CEROS entraron a sus tomas el 30/11 (semilla de V012) y las
 -- mediciones demo van del 20/09 al 30/11: para probar el calculo con datos, la
 -- prueba adelanta al 20/09 el "desde" de esas estancias (solo en VERTEX_PRUEBA).
@@ -24,32 +23,22 @@ IF DB_NAME() <> 'VERTEX_PRUEBA'
     RAISERROR (N'Estas pruebas solo se ejecutan en VERTEX_PRUEBA.', 20, 1) WITH LOG;
 GO
 
--- Reinicio de las tablas de produccion (solo VERTEX_PRUEBA)
-DISABLE TRIGGER dbo.TR_ProdLotes_no_borrar ON dbo.ProduccionLotes;
-DISABLE TRIGGER dbo.TR_ProdTramos_no_borrar ON dbo.ProduccionTramos;
-DISABLE TRIGGER dbo.TR_ProdTrCajas_solo_insertar ON dbo.ProduccionTramoCajas;
-DISABLE TRIGGER dbo.TR_ProdTrM2_solo_insertar ON dbo.ProduccionTramoM2;
-DELETE FROM dbo.ProduccionTramoM2;
-DELETE FROM dbo.ProduccionTramoCajas;
-DELETE FROM dbo.ProduccionTramos;
-DELETE FROM dbo.ProduccionLotes;
-DELETE FROM dbo.ProduccionProductos;
-DELETE FROM dbo.ProduccionFormatos;
-ENABLE TRIGGER dbo.TR_ProdLotes_no_borrar ON dbo.ProduccionLotes;
-ENABLE TRIGGER dbo.TR_ProdTramos_no_borrar ON dbo.ProduccionTramos;
-ENABLE TRIGGER dbo.TR_ProdTrCajas_solo_insertar ON dbo.ProduccionTramoCajas;
-ENABLE TRIGGER dbo.TR_ProdTrM2_solo_insertar ON dbo.ProduccionTramoM2;
-UPDATE dbo.ProduccionLoteConsecutivo SET ultimo = 0;
--- RESEED 0 solo en tablas que ya tuvieron filas (en una tabla nueva daria el id 0)
-IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.ProduccionLotes')) IS NOT NULL
-    DBCC CHECKIDENT ('dbo.ProduccionLotes', RESEED, 0) WITH NO_INFOMSGS;
-IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.ProduccionTramos')) IS NOT NULL
-    DBCC CHECKIDENT ('dbo.ProduccionTramos', RESEED, 0) WITH NO_INFOMSGS;
-IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.ProduccionProductos')) IS NOT NULL
-    DBCC CHECKIDENT ('dbo.ProduccionProductos', RESEED, 0) WITH NO_INFOMSGS;
-IF (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID('dbo.ProduccionFormatos')) IS NOT NULL
-    DBCC CHECKIDENT ('dbo.ProduccionFormatos', RESEED, 0) WITH NO_INFOMSGS;
-DELETE FROM dbo.Auditoria WHERE accion LIKE 'PROD[_]%';
+-- Foto del estado inicial: al terminar se borra todo lo que la prueba crea (lotes, tramos,
+-- m2, productos, formatos, auditoria PROD_* y consecutivo), aunque alguna prueba falle.
+-- (No sirve una transaccion con ROLLBACK: los procedimientos usan XACT_ABORT ON y las
+-- pruebas de error dejarian la transaccion condenada.)
+-- Los lotes que ya estaban (p. ej. un programa cargado para revisar la pantalla) no se tocan:
+-- ninguno puede estar EN PROCESO en las lineas 2, 3 o 4 (ahi la prueba pone lotes EN PROCESO).
+IF OBJECT_ID('tempdb..#ini') IS NOT NULL DROP TABLE #ini;
+SELECT (SELECT ultimo FROM dbo.ProduccionLoteConsecutivo) AS ultimo,
+       ISNULL((SELECT MAX(lote_id) FROM dbo.ProduccionLotes), 0) AS lote,
+       ISNULL((SELECT MAX(tramo_id) FROM dbo.ProduccionTramos), 0) AS tramo,
+       ISNULL((SELECT MAX(producto_id) FROM dbo.ProduccionProductos), 0) AS producto,
+       ISNULL((SELECT MAX(formato_id) FROM dbo.ProduccionFormatos), 0) AS formato,
+       ISNULL((SELECT MAX(fecha) FROM dbo.Auditoria), '2000-01-01') AS auditoria
+INTO #ini;
+IF EXISTS (SELECT 1 FROM dbo.ProduccionLotes WHERE linea IN (2, 3, 4) AND estado = 'EN_PROCESO')
+    THROW 51000, N'Hay un lote EN PROCESO en la linea 2, 3 o 4: la prueba necesita esas lineas libres.', 1;
 -- Estancias de la semilla desde el 20/09 (inicio de las mediciones demo)
 UPDATE dbo.TomaInversorHistorial SET desde = '2026-09-20T00:00:00'
 WHERE hasta IS NULL AND desde >= '2026-11-30T00:00:00' AND desde < '2026-12-02T00:00:00';
@@ -279,8 +268,10 @@ EXEC #esperar_error N'Un solo lote EN PROCESO por linea', @s, 50409, N'%EN PROCE
 DELETE FROM #a;
 SET @s = N'EXEC dbo.sp_vx_produccion_lote_accion ''' + CAST(@dir AS NVARCHAR(36)) + N''', ' + CAST(@l5 AS NVARCHAR(10)) + N', ''DETENER'', N''Pausa con m2 incompletos'', NULL, 10, NULL, 1';
 EXEC #esperar_error N'Accion con m2: los tres o ninguno', @s, 50400;
-SET @s = N'EXEC dbo.sp_vx_produccion_lote_accion ''' + CAST(@dir AS NVARCHAR(36)) + N''', ' + CAST(@l4 AS NVARCHAR(10)) + N', ''CANCELAR'', N''Cancelar con m2 no se permite'', NULL, 1, 1, 1';
-EXEC #esperar_error N'm2 solo con detener o finalizar', @s, 50400;
+SET @s = N'EXEC dbo.sp_vx_produccion_lote_accion ''' + CAST(@dir AS NVARCHAR(36)) + N''', ' + CAST(@l4 AS NVARCHAR(10)) + N', ''INICIAR'', N''Iniciar con m2 no se permite'', NULL, 1, 1, 1';
+EXEC #esperar_error N'm2 solo con detener, finalizar o cancelar', @s, 50400;
+SET @s = N'EXEC dbo.sp_vx_produccion_lote_accion ''' + CAST(@dir AS NVARCHAR(36)) + N''', ' + CAST(@l4 AS NVARCHAR(10)) + N', ''CANCELAR'', N''Cancelar programado con m2'', NULL, 1, 1, 1';
+EXEC #esperar_error N'Cancelar un PROGRAMADO con m2: sin tramo', @s, 50409, N'%no tiene tramos%';
 SET @c = CASE WHEN (SELECT estado FROM dbo.ProduccionLotes WHERE lote_id = @l4) = 'PROGRAMADO' THEN 1 ELSE 0 END;
 EXEC #ok N'El rechazo no cambia el estado', @c;
 CREATE TABLE #am (lote_id INT, codigo VARCHAR(13), estado VARCHAR(12), tramo_id INT, tramo_numero SMALLINT, m2_tramo_id INT);
@@ -310,6 +301,14 @@ INSERT INTO #a EXEC dbo.sp_vx_produccion_lote_accion @dir, @l6, 'CANCELAR', N'Se
 SET @c = CASE WHEN EXISTS (SELECT 1 FROM dbo.ProduccionLotes WHERE lote_id = @l6 AND estado = 'CANCELADO' AND cancelado_nota IS NOT NULL) THEN 1 ELSE 0 END;
 EXEC #ok N'Cancelar un PROGRAMADO', @c;
 
+-- Cancelar un EN PROCESO con m2 (02/12/2026): cierra el tramo y graba los m2 en una transaccion
+DELETE FROM #am;
+INSERT INTO #am EXEC dbo.sp_vx_produccion_lote_accion @dir, @l3, 'CANCELAR', N'Se cancela: rotura del molde de la prensa.', NULL, 300, 15, 4.5;
+SELECT @c = CASE WHEN a.estado = 'CANCELADO' AND m.tramo_id = a.tramo_id AND m.m2_primera = 300 AND m.m2_rotura = 4.5
+                       AND t.cierre_tipo = 'CANCELAR' THEN 1 ELSE 0 END
+FROM #am a LEFT JOIN dbo.ProduccionTramoM2 m ON m.tramo_id = a.m2_tramo_id LEFT JOIN dbo.ProduccionTramos t ON t.tramo_id = a.tramo_id;
+EXEC #ok N'Cancelar con m2: CANCELADO, tramo cerrado y m2 grabados', @c;
+
 -- 7) Listado y detalle
 CREATE TABLE #lotes (lote_id INT, codigo VARCHAR(13), producto NVARCHAR(100), formato NVARCHAR(12), area_m2 DECIMAL(9, 4), linea TINYINT, estado VARCHAR(12),
                      inicio_prog DATETIME2(0), fin_prog DATETIME2(0), m2_programados DECIMAL(12, 2), adelantado BIT, pendiente BIT);
@@ -329,6 +328,34 @@ SET @s = N'EXEC dbo.sp_vx_produccion_config_cambiar ''' + CAST(@admin AS NVARCHA
 EXEC #esperar_error N'Umbral fuera de rango', @s, 50400;
 
 SELECT nombre, CASE ok WHEN 1 THEN 'OK' ELSE 'FALLA' END AS resultado, detalle FROM #t;
+
+-- Deshacer lo creado por la prueba (solo VERTEX_PRUEBA)
+DECLARE @iL INT, @iT INT, @iP INT, @iF INT, @iA DATETIME2, @iU INT;
+SELECT @iL = lote, @iT = tramo, @iP = producto, @iF = formato, @iA = auditoria, @iU = ultimo FROM #ini;
+DISABLE TRIGGER dbo.TR_ProdLotes_no_borrar ON dbo.ProduccionLotes;
+DISABLE TRIGGER dbo.TR_ProdTramos_no_borrar ON dbo.ProduccionTramos;
+DISABLE TRIGGER dbo.TR_ProdTrCajas_solo_insertar ON dbo.ProduccionTramoCajas;
+DISABLE TRIGGER dbo.TR_ProdTrM2_solo_insertar ON dbo.ProduccionTramoM2;
+DELETE FROM dbo.ProduccionTramoM2 WHERE tramo_id IN (SELECT tramo_id FROM dbo.ProduccionTramos WHERE lote_id > @iL);
+DELETE FROM dbo.ProduccionTramoCajas WHERE tramo_id IN (SELECT tramo_id FROM dbo.ProduccionTramos WHERE lote_id > @iL);
+DELETE FROM dbo.ProduccionTramos WHERE lote_id > @iL;
+DELETE FROM dbo.ProduccionLotes WHERE lote_id > @iL;
+DELETE FROM dbo.ProduccionProductos WHERE producto_id > @iP AND producto_id NOT IN (SELECT producto_id FROM dbo.ProduccionLotes);
+DELETE FROM dbo.ProduccionFormatos WHERE formato_id > @iF AND formato_id NOT IN (SELECT formato_id FROM dbo.ProduccionLotes)
+                                     AND formato_id NOT IN (SELECT formato_id FROM dbo.ProduccionTramos);
+ENABLE TRIGGER dbo.TR_ProdLotes_no_borrar ON dbo.ProduccionLotes;
+ENABLE TRIGGER dbo.TR_ProdTramos_no_borrar ON dbo.ProduccionTramos;
+ENABLE TRIGGER dbo.TR_ProdTrCajas_solo_insertar ON dbo.ProduccionTramoCajas;
+ENABLE TRIGGER dbo.TR_ProdTrM2_solo_insertar ON dbo.ProduccionTramoM2;
+UPDATE dbo.ProduccionLoteConsecutivo SET ultimo = @iU;
+DELETE FROM dbo.Auditoria WHERE fecha > @iA AND accion LIKE 'PROD[_]%';
+DBCC CHECKIDENT ('dbo.ProduccionLotes', RESEED, @iL) WITH NO_INFOMSGS;
+DBCC CHECKIDENT ('dbo.ProduccionTramos', RESEED, @iT) WITH NO_INFOMSGS;
+DBCC CHECKIDENT ('dbo.ProduccionProductos', RESEED, @iP) WITH NO_INFOMSGS;
+DBCC CHECKIDENT ('dbo.ProduccionFormatos', RESEED, @iF) WITH NO_INFOMSGS;
+SELECT CONCAT(N'Lotes que quedan: ', COUNT(*), N' (antes de la prueba: ', (SELECT COUNT(*) FROM dbo.ProduccionLotes WHERE lote_id <= @iL), N')') AS limpieza
+FROM dbo.ProduccionLotes;
+
 IF EXISTS (SELECT 1 FROM #t WHERE ok = 0)
     THROW 51000, N'Alguna prueba de V015 fallo.', 1;
 PRINT 'V015: todas las pruebas OK.';

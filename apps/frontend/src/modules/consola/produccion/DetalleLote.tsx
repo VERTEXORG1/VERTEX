@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { DialogoClave } from './DialogoClave';
 import { dur, fmt, n0, NOMBRE_ACCION, TEXTO_ESTADO } from './formato';
-import { accionLote, guardarM2 } from './produccion.service';
+import { accionLote } from './produccion.service';
 import type { AccionLote, CajaTramo, DetalleLote as Detalle, M2Tramo, Tramo } from './produccion.service';
 import styles from './produccion.module.css';
 
@@ -48,6 +48,60 @@ export function aumentosAnomalos(cajas: CajaTramo[]): Set<number> {
     if (c.piezas != null && a != null && c.piezas > a) r.add(i);
   });
   return r;
+}
+
+/**
+ * Coherencia de m² SIN margen (02/12/2026): lo declarado (primera + segunda + rotura) no puede
+ * superar lo que midió la línea en el tramo; si el sensor no midió nada, cualquier m² declarado
+ * es incoherente. No bloquea: se avisa en rojo y la nota debe explicar la diferencia.
+ */
+export function m2Excede(declarado: number, medido: number | null | undefined): boolean {
+  return declarado > (medido ?? 0);
+}
+
+const MOTIVO_CIERRE: Record<NonNullable<Tramo['cierre_tipo']>, string> = {
+  DETENER: 'Suspendido',
+  FINALIZAR: 'Cerrado',
+  CANCELAR: 'Cancelado',
+};
+
+/** Texto del aviso: «No coincide: declaras X m² y la línea midió Y m²» */
+export function textoNoCoincide(declarado: number, medido: number | null | undefined): string {
+  return medido == null || medido <= 0
+    ? `No coincide: declaras ${n0(declarado, 1)} m² y la línea no midió m² en este tramo.`
+    : `No coincide: declaras ${n0(declarado, 1)} m² y la línea midió ${n0(medido, 1)} m².`;
+}
+
+/** Línea de m² y motivo de cierre del tramo; en rojo si lo declarado supera lo medido */
+function LineaM2({ t }: { t: Tramo }) {
+  if (!t.cierre_clic) return null;
+  const tiene = t.m2_primera != null;
+  const total = tiene ? Number(t.m2_primera) + Number(t.m2_segunda) + Number(t.m2_rotura) : 0;
+  const mal = tiene && m2Excede(total, t.m2_prom);
+  const motivo = t.cierre_tipo ? MOTIVO_CIERRE[t.cierre_tipo] : 'Cerrado';
+  return (
+    <div className={`${styles.m2l} ${mal ? styles.noco : ''}`} aria-label={`m² del tramo ${t.numero}`}>
+      {tiene ? (
+        <>
+          m² del tramo: primera <b>{n0(t.m2_primera, 1)}</b> · segunda <b>{n0(t.m2_segunda, 1)}</b> · rotura <b>{n0(t.m2_rotura, 1)}</b> · total <b>{n0(total, 1)}</b>
+          {t.m2_por && (
+            <small>
+              {' '}
+              (guardados por {t.m2_por} el {fmt(t.m2_en)})
+            </small>
+          )}
+          {mal && <div>{textoNoCoincide(total, t.m2_prom)}</div>}
+          {t.m2_nota && t.m2_nota !== t.cierre_nota && <div>Nota de los m²: {t.m2_nota}</div>}
+        </>
+      ) : (
+        <>Sin m² guardados.</>
+      )}
+      <div>
+        Motivo de cierre: <b>{motivo}</b>
+        {t.cierre_nota ? ` · Nota de cierre: ${t.cierre_nota}` : ''}
+      </div>
+    </div>
+  );
 }
 
 /** Pie del tramo, una sola línea: formato, obstruido, piezas, m² según sensor, horas y corriente */
@@ -112,11 +166,6 @@ function TramoCard({ t, linea, abierto }: { t: Tramo; linea: number; abierto: bo
         <div className={styles.ancho}>
           <span>Nota de inicio:</span> {t.inicio_nota}
         </div>
-        {t.cierre_nota && (
-          <div className={styles.ancho}>
-            <span>Nota de cierre:</span> {t.cierre_nota}
-          </div>
-        )}
       </div>
       {t.inicio_real ? (
         <>
@@ -190,6 +239,7 @@ function TramoCard({ t, linea, abierto }: { t: Tramo; linea: number; abierto: bo
       ) : (
         <div className={styles.vacio}>Sin datos del sensor hasta confirmar la hora de inicio.</div>
       )}
+      <LineaM2 t={t} />
       <ResumenTramo t={t} />
     </div>
   );
@@ -197,28 +247,37 @@ function TramoCard({ t, linea, abierto }: { t: Tramo; linea: number; abierto: bo
 
 const soloNumeros = (v: string) => v.replace(/[^0-9]/g, '');
 
-/** Detalle del lote (se abre al tocar la fila, sin clave): cabecera, atrasos, acciones, tramos y m² */
+/** Acción con la ventana de m² + clave + nota (botones bajo el último tramo) */
+type AccionTramo = 'DETENER' | 'REANUDAR' | 'FINALIZAR' | 'CANCELAR';
+const TITULO_TRAMO: Record<AccionTramo, string> = {
+  DETENER: 'Suspender lote',
+  REANUDAR: 'Reanudar lote',
+  FINALIZAR: 'Cerrar lote',
+  CANCELAR: 'Cancelar lote',
+};
+const AVISO_TRAMO: Record<AccionTramo, string> = {
+  DETENER: 'Suspender deja el lote DETENIDO; Reanudar crea un tramo nuevo.',
+  REANUDAR: 'Reanudar crea un tramo nuevo; el tramo anterior y sus m² quedan inalterables.',
+  FINALIZAR: 'Cerrar deja el lote TERMINADO.',
+  CANCELAR: 'Cancelar es para un lote que se desmonta y no se vuelve a producir. Deja el lote CANCELADO.',
+};
+
+/** Detalle del lote (se abre al tocar la fila, sin clave): cabecera, atrasos, tramos y, bajo el último, sus acciones */
 export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: DetalleLoteProps) {
+  /** Acciones del lote PROGRAMADO (arriba): Iniciar y Cancelar, sin m² */
   const [accion, setAccion] = useState<AccionLote | null>(null);
+  /** Acción del último tramo: una sola ventana con m², clave y nota */
+  const [tramoAccion, setTramoAccion] = useState<AccionTramo | null>(null);
   const [m2, setM2] = useState({ p: '', s: '', r: '' });
-  const [m2Error, setM2Error] = useState('');
-  /** Tras "Guardar": la ventana de opciones (Cerrar, Pausar, Cancelar) */
-  const [opciones, setOpciones] = useState(false);
-  /** Opción elegida: se pide clave y nota y se graba todo junto */
-  const [cierre, setCierre] = useState<'FINALIZAR' | 'DETENER' | 'SOLO_M2' | null>(null);
 
   const abrir = (a: AccionLote | null) => {
     setAccion(a);
     onDialogo(a != null);
   };
-  const abrirOpciones = (v: boolean) => {
-    setOpciones(v);
-    onDialogo(v);
-  };
-  const abrirCierre = (c: typeof cierre) => {
-    setOpciones(false);
-    setCierre(c);
-    onDialogo(c != null);
+  const abrirTramo = (a: AccionTramo | null) => {
+    setM2({ p: '', s: '', r: '' });
+    setTramoAccion(a);
+    onDialogo(a != null);
   };
 
   if (!detalle)
@@ -249,18 +308,11 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
   }
 
   const hayPendiente = tramos.some((t) => !t.inicio_real || (t.cierre_clic && !t.fin_real));
-  const faltaM2 = ult && ult.m2_primera == null && x.estado !== 'CANCELADO';
   const hayEn = !!x.en_proceso_linea;
+  const m2Grabados = !!ult && ult.m2_primera != null;
 
-  // m²: solo los del último tramo, que se graban al pausar o cerrar el lote (o, si el lote ya está
-  // detenido o terminado sin ellos, en su último tramo cerrado). Nunca se salta a un tramo anterior.
-  const objetivo = ult && ult.m2_primera == null && (x.estado === 'EN_PROCESO' || x.estado === 'DETENIDO' || x.estado === 'TERMINADO') ? ult : null;
-  const mostrado = objetivo ?? ult;
-  const valoresM2 = objetivo
-    ? m2
-    : { p: mostrado?.m2_primera != null ? String(mostrado.m2_primera) : '', s: mostrado?.m2_segunda != null ? String(mostrado.m2_segunda) : '', r: mostrado?.m2_rotura != null ? String(mostrado.m2_rotura) : '' };
-
-  let botones: ReactNode;
+  // Arriba solo las acciones del lote PROGRAMADO; las demás van bajo el último tramo
+  let botones: ReactNode = null;
   if (x.estado === 'PROGRAMADO')
     botones = (
       <>
@@ -277,28 +329,35 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
         )}
       </>
     );
-  else if (x.estado === 'EN_PROCESO')
-    botones = (
+  else if (x.estado === 'TERMINADO' || x.estado === 'CANCELADO') botones = <span className={styles.vacio}>Lote cerrado: solo consulta; sus datos y m² ya no se modifican.</span>;
+
+  // Botones bajo el último tramo
+  let botonesTramo: ReactNode = null;
+  if (ult && x.estado === 'EN_PROCESO')
+    botonesTramo = (
       <>
-        <button type="button" className={styles.dng} onClick={() => abrir('CANCELAR')}>
+        <button type="button" className={styles.wrn} onClick={() => abrirTramo('DETENER')}>
+          Suspender lote
+        </button>
+        <button type="button" className={styles.dng} onClick={() => abrirTramo('CANCELAR')}>
           Cancelar lote
         </button>
-        <span className={styles.vacio}>Para pausar o cerrar el lote, digita abajo los m² de primera, segunda y rotura y da «Guardar».</span>
+        <button type="button" className={styles.pri} onClick={() => abrirTramo('FINALIZAR')}>
+          Cerrar lote
+        </button>
       </>
     );
-  else if (x.estado === 'DETENIDO')
-    botones = (
+  else if (ult && x.estado === 'DETENIDO')
+    botonesTramo = (
       <>
-        <button type="button" className={styles.pri} onClick={() => abrir('REANUDAR')} disabled={hayEn} title={hayEn ? 'Hay un lote EN PROCESO en esta línea' : undefined}>
-          Reanudar
+        <button type="button" className={styles.pri} onClick={() => abrirTramo('REANUDAR')} disabled={hayEn} title={hayEn ? 'Hay un lote EN PROCESO en esta línea' : undefined}>
+          Reanudar lote
         </button>
-        {!objetivo && (
-          <button type="button" onClick={() => abrir('FINALIZAR')}>
-            Cerrar lote
-          </button>
-        )}
-        <button type="button" className={styles.dng} onClick={() => abrir('CANCELAR')}>
+        <button type="button" className={styles.dng} onClick={() => abrirTramo('CANCELAR')}>
           Cancelar lote
+        </button>
+        <button type="button" onClick={() => abrirTramo('FINALIZAR')}>
+          Cerrar lote
         </button>
         {hayEn && (
           <span className={styles.vacio}>
@@ -307,48 +366,45 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
         )}
       </>
     );
-  else botones = <span className={styles.vacio}>Lote cerrado: sin acciones de estado.</span>;
 
   let avisoAccion: string | null = null;
   if (accion === 'INICIAR')
     avisoAccion = x.anteriores
       ? `Hay lotes programados antes en la línea ${x.linea} (${x.anteriores}). Se puede adelantar este; explica la salvedad en la nota.`
       : 'Puedes iniciar cualquier lote programado; si no es el siguiente, dilo en la nota.';
-  if (accion === 'REANUDAR') avisoAccion = 'Reanudar crea un tramo nuevo; el tramo anterior queda inalterable.';
   if (accion === 'CANCELAR') avisoAccion = 'Cancelar es para un lote que se desmonta y no se vuelve a producir.';
 
   const confirmarAccion = async (clave: string, nota: string) => {
     if (!accion) return;
     const r = await accionLote(x.lote_id, accion, nota, clave);
     abrir(null);
-    let texto = '';
-    if (accion === 'INICIAR' || accion === 'REANUDAR') texto = `${NOMBRE_ACCION[accion]}: tramo ${r.tramo_numero ?? ''} creado. La hora real será la del primer paquete de la línea ${x.linea}.`;
-    else if (accion === 'DETENER') texto = `Tramo detenido. La hora real será la del primer paquete de la línea ${x.linea}.`;
-    else if (accion === 'FINALIZAR') texto = 'Lote terminado.';
-    else texto = 'Lote cancelado.';
-    const advertir = accion === 'REANUDAR' && ult != null && ult.m2_primera == null;
-    onCambio(advertir ? `${texto} Faltan m² de primera, segunda y rotura del tramo anterior.` : texto, advertir);
+    if (accion === 'INICIAR') onCambio(`Iniciar: tramo ${r.tramo_numero ?? ''} creado. La hora real será la del primer paquete de la línea ${x.linea}.`);
+    else onCambio('Lote cancelado.');
   };
 
-  const pedirGuardarM2 = () => {
-    if (!objetivo) return;
-    if (m2.p === '' || m2.s === '' || m2.r === '') return setM2Error('Digita los tres valores (cero o más).');
-    setM2Error('');
-    abrirOpciones(true);
+  // Ventana del tramo: los m² se digitan si el tramo aún no los tiene (y no es Reanudar);
+  // si ya los tiene, se muestran llenos y bloqueados
+  const editaM2 = !!tramoAccion && tramoAccion !== 'REANUDAR' && !m2Grabados;
+  const texto = (v: number | null | undefined) => (v != null ? String(v) : '');
+  const valoresM2 = editaM2 ? m2 : { p: texto(ult?.m2_primera), s: texto(ult?.m2_segunda), r: texto(ult?.m2_rotura) };
+  const declarado = Number(m2.p || 0) + Number(m2.s || 0) + Number(m2.r || 0);
+  const noCoincide = editaM2 && (m2.p !== '' || m2.s !== '' || m2.r !== '') && !!ult && m2Excede(declarado, ult.m2_prom);
+  // Acumulado del lote (los m² de cada tramo se suman, no se restan)
+  const conM2 = tramos.filter((t) => t.m2_primera != null);
+  const suma = (k: 'm2_primera' | 'm2_segunda' | 'm2_rotura') => conM2.reduce((a, t) => a + Number(t[k] ?? 0), 0);
+  const validarM2 = () => (editaM2 && (m2.p === '' || m2.s === '' || m2.r === '') ? 'Digita los tres valores de m² (cero o más).' : null);
+  const confirmarTramo = async (clave: string, nota: string) => {
+    if (!ult || !tramoAccion) return;
+    const valores: M2Tramo | undefined = editaM2 ? { m2_primera: Number(m2.p), m2_segunda: Number(m2.s), m2_rotura: Number(m2.r) } : undefined;
+    const r = await accionLote(x.lote_id, tramoAccion, nota, clave, valores);
+    const a = tramoAccion;
+    abrirTramo(null);
+    const conM2 = valores ? ` con los m² del tramo ${ult.numero}` : '';
+    if (a === 'DETENER') onCambio(`Lote suspendido (DETENIDO)${conM2}. La hora real será la del primer paquete de la línea ${x.linea}.`);
+    else if (a === 'REANUDAR') onCambio(`Reanudar: tramo ${r.tramo_numero ?? ''} creado. La hora real será la del primer paquete de la línea ${x.linea}.`);
+    else if (a === 'FINALIZAR') onCambio(`Lote cerrado (TERMINADO)${conM2}.`);
+    else onCambio(`Lote cancelado${conM2}.`);
   };
-  const valores: M2Tramo = { m2_primera: Number(m2.p), m2_segunda: Number(m2.s), m2_rotura: Number(m2.r) };
-  const confirmarCierre = async (clave: string, nota: string) => {
-    if (!objetivo || !cierre) return;
-    if (cierre === 'SOLO_M2') await guardarM2(objetivo.tramo_id, valores, nota, clave);
-    else await accionLote(x.lote_id, cierre, nota, clave, valores);
-    abrirCierre(null);
-    setM2({ p: '', s: '', r: '' });
-    if (cierre === 'FINALIZAR') onCambio(`Lote cerrado (TERMINADO) con los m² del tramo ${objetivo.numero}.`);
-    else if (cierre === 'DETENER') onCambio(`Lote pausado (DETENIDO) con los m² del tramo ${objetivo.numero}. La hora real será la del primer paquete de la línea ${x.linea}.`);
-    else onCambio(`m² guardados en el tramo ${objetivo.numero}.`);
-  };
-  const resumenM2 = `primera ${m2.p} · segunda ${m2.s} · rotura ${m2.r}`;
-  const tituloCierre = cierre === 'FINALIZAR' ? 'Cerrar lote' : cierre === 'DETENER' ? 'Pausar lote' : 'Guardar m²';
 
   return (
     <>
@@ -375,7 +431,7 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
         </div>
         <div>
           <small>Formato</small>
-          {x.formato} ({n0(x.area_m2, 4)} m²/pieza)
+          {x.formato}
         </div>
         <div>
           <small>Programado</small>
@@ -397,14 +453,13 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
         </div>
       </div>
       {x.adelantado && <div className={styles.warn}>Lote adelantado: se inició antes del que tocaba en la línea. La nota de inicio explica la salvedad.</div>}
-      {faltaM2 && ult && <div className={styles.warn}>Faltan m² de primera, segunda y rotura en el tramo {ult.numero}.</div>}
       {hayPendiente && <div className={styles.warn}>Hay horas pendientes de confirmar: esperando el primer paquete de la línea {x.linea}.</div>}
       {error && (
         <div className={styles.err} role="alert">
           {error}
         </div>
       )}
-      <div className={styles.acts}>{botones}</div>
+      {botones && <div className={styles.acts}>{botones}</div>}
 
       <h4>Tramos ({tramos.length})</h4>
       {tramos.length ? (
@@ -413,38 +468,11 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
         <div className={styles.vacio}>Aún no tiene tramos. El primero se crea con Iniciar.</div>
       )}
 
-      {mostrado && (
-        <div className={styles.note} style={{ marginTop: 12 }}>
-          {objetivo
-            ? `m² de primera, segunda y rotura del tramo ${objetivo.numero}${x.estado === 'EN_PROCESO' ? ' (se graban al pausar o cerrar el lote)' : ''}`
-            : `m² del tramo ${mostrado.numero} (guardados por ${mostrado.m2_por ?? '—'} el ${fmt(mostrado.m2_en)}; solo el administrador los corrige)`}
+      {botonesTramo && (
+        <div className={styles.acts} style={{ marginTop: 12 }} aria-label={`Acciones del tramo ${ult?.numero ?? ''}`}>
+          {botonesTramo}
         </div>
       )}
-      <div className={styles.qf}>
-        {(
-          [
-            ['p', 'm² de primera'],
-            ['s', 'm² de segunda'],
-            ['r', 'm² de rotura'],
-          ] as const
-        ).map(([k, nombre]) => (
-          <label key={k} className={styles.qc}>
-            <span>{nombre}</span>
-            <input type="text" inputMode="numeric" value={valoresM2[k]} disabled={!objetivo} onChange={(e) => setM2((v) => ({ ...v, [k]: soloNumeros(e.target.value) }))} />
-          </label>
-        ))}
-        <button type="button" className={styles.pri} onClick={pedirGuardarM2} disabled={!objetivo}>
-          Guardar
-        </button>
-      </div>
-      {!ult && (
-        <div className={styles.note} style={{ marginTop: 4 }}>
-          Disponible cuando el lote tenga un tramo.
-        </div>
-      )}
-      <div className={styles.err} role="alert">
-        {m2Error}
-      </div>
 
       {movimientos.length > 0 && (
         <>
@@ -469,49 +497,64 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
           onCerrar={() => abrir(null)}
         />
       )}
-      {opciones && objetivo && (
-        <div className={styles.capa} onMouseDown={(e) => e.target === e.currentTarget && abrirOpciones(false)}>
-          <div className={styles.box} role="dialog" aria-modal="true" aria-label="¿Qué hacer con el lote?">
-            <b>
-              m² del tramo {objetivo.numero} · {x.codigo}
-            </b>
-            <div className={styles.sub} style={{ margin: '4px 0 10px' }}>
-              {resumenM2}
-            </div>
-            <div className={styles.note} style={{ margin: '0 0 10px' }}>
-              Los m² se graban junto con el cambio de estado, con tu clave y una nota. Se guardan una sola vez: después solo el administrador los corrige.
-            </div>
-            <div className={styles.acts}>
-              {x.estado !== 'TERMINADO' && (
-                <button type="button" className={styles.pri} onClick={() => abrirCierre('FINALIZAR')}>
-                  Cerrar lote
-                </button>
-              )}
-              {x.estado === 'EN_PROCESO' && (
-                <button type="button" className={styles.wrn} onClick={() => abrirCierre('DETENER')}>
-                  Pausar lote
-                </button>
-              )}
-              {x.estado !== 'EN_PROCESO' && objetivo.cierre_clic && (
-                <button type="button" className={x.estado === 'TERMINADO' ? styles.pri : undefined} onClick={() => abrirCierre('SOLO_M2')}>
-                  {x.estado === 'TERMINADO' ? 'Guardar m²' : 'Solo guardar m² (sigue detenido)'}
-                </button>
-              )}
-              <button type="button" onClick={() => abrirOpciones(false)}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {cierre && objetivo && (
+      {tramoAccion && ult && (
         <DialogoClave
-          titulo={`${tituloCierre} · ${x.codigo}`}
-          subtitulo={`Tramo ${objetivo.numero} · ${resumenM2}`}
-          aviso={cierre === 'DETENER' ? 'Pausar deja el lote DETENIDO; Reanudar crea un tramo nuevo.' : cierre === 'FINALIZAR' ? 'Cerrar deja el lote TERMINADO.' : null}
-          textoAyuda="Se graban los m² y el cambio de estado juntos: si algo falla, no se graba nada."
-          onConfirmar={confirmarCierre}
-          onCerrar={() => abrirCierre(null)}
+          titulo={`${TITULO_TRAMO[tramoAccion]} · ${x.codigo}`}
+          subtitulo={`Tramo ${ult.numero} · ${x.producto} ${x.formato} · línea ${x.linea}`}
+          aviso={AVISO_TRAMO[tramoAccion]}
+          salirArriba
+          validar={validarM2}
+          contenido={
+            <>
+              <div className={styles.note} style={{ margin: '10px 0 4px' }}>
+                {editaM2
+                  ? `m² de primera, segunda y rotura del tramo ${ult.numero}`
+                  : m2Grabados
+                    ? `m² del tramo ${ult.numero} (ya guardados; solo el administrador los corrige)`
+                    : `El tramo ${ult.numero} no tiene m² guardados`}
+              </div>
+              <div className={styles.qf}>
+                {(
+                  [
+                    ['p', 'm² de primera'],
+                    ['s', 'm² de segunda'],
+                    ['r', 'm² de rotura'],
+                  ] as const
+                ).map(([k, nombre]) => (
+                  <label key={k} className={styles.qc}>
+                    <span>{nombre}</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={valoresM2[k]}
+                      readOnly={!editaM2}
+                      disabled={!editaM2}
+                      autoFocus={editaM2 && k === 'p'}
+                      onChange={(e) => setM2((v) => ({ ...v, [k]: soloNumeros(e.target.value) }))}
+                    />
+                  </label>
+                ))}
+              </div>
+              {noCoincide && ult && (
+                <div className={styles.nocoAviso} role="status">
+                  {textoNoCoincide(declarado, ult.m2_prom)} Explica la diferencia en la nota.
+                </div>
+              )}
+              {!editaM2 && conM2.length > 0 && (
+                <div className={styles.acum} aria-label="Acumulado del lote">
+                  Acumulado del lote ({conM2.length} {conM2.length === 1 ? 'tramo' : 'tramos'}): primera <b>{n0(suma('m2_primera'), 1)}</b> · segunda <b>{n0(suma('m2_segunda'), 1)}</b> · rotura{' '}
+                  <b>{n0(suma('m2_rotura'), 1)}</b>
+                </div>
+              )}
+            </>
+          }
+          textoAyuda={
+            editaM2
+              ? 'Se graban los m² y el cambio de estado juntos: si algo falla, no se graba nada. Los m² se guardan una sola vez.'
+              : 'Se pide en cada cambio de estado. La hora real será la del primer paquete del ESP32 de la línea; también se guarda la hora de tu clic.'
+          }
+          onConfirmar={confirmarTramo}
+          onCerrar={() => abrirTramo(null)}
         />
       )}
     </>

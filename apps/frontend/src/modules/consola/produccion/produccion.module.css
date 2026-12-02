@@ -683,3 +683,120 @@
 .prod[data-tema='claro'] .anom {
   color: #7b3fc4;
 }
+
+/* ============================================================
+   Lote seleccionado (02/12/2026): sin selección las 8 casillas quedan vacías con la
+   marca de agua «Sin seleccionar»; un clic en la fila la pone en gris y llena las
+   casillas con ese lote; a la derecha, flecha con manita y la ventanita
+   «Trazabilidad del lote», que abre el detalle.
+   ============================================================ */
+.card .marca {
+  display: block;
+  height: 27px;
+  line-height: 27px;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--mu);
+  opacity: 0.55;
+  user-select: none;
+}
+.filas tr.selec td,
+.filas tr.selec:hover td {
+  background: #3a4552;
+}
+.prod[data-tema='claro'] .filas tr.selec td,
+.prod[data-tema='claro'] .filas tr.selec:hover td {
+  background: #d3d9df;
+}
+.colFlecha {
+  width: 64px;
+  text-align: right !important;
+}
+.prod button.flecha {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ac);
+  border-color: var(--ac);
+  background: transparent;
+}
+.manita {
+  display: inline-block;
+  font-size: 15px;
+  animation: manita 1.1s ease-in-out infinite;
+}
+@keyframes manita {
+  0%,
+  100% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .manita {
+    animation: none;
+  }
+}
+/* Ventanita al pararse sobre la flecha */
+.prod button.flecha::after {
+  content: attr(data-ayuda);
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ac);
+  background: var(--pn);
+  color: var(--tx);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 5;
+}
+.prod button.flecha:hover::after,
+.prod button.flecha:focus-visible::after {
+  opacity: 1;
+}
+
+/* m² declarados frente a medidos (02/12/2026): sin margen, en rojo si no coinciden */
+.m2l {
+  font-size: 12px;
+  color: var(--mu);
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--ln);
+}
+.m2l b {
+  color: var(--tx);
+}
+.m2l.noco {
+  border-left-color: var(--er);
+  color: var(--er);
+}
+.m2l.noco b {
+  color: var(--er);
+}
+.nocoAviso {
+  color: var(--er);
+  font-size: 12px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border: 1px solid var(--er);
+  border-radius: 6px;
+}
+.acum {
+  font-size: 12px;
+  color: var(--mu);
+  margin: 6px 0 0;
+}

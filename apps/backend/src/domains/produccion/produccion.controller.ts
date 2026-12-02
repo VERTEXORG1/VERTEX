@@ -62,9 +62,9 @@ export function validarAccion(req: Request, res: Response, next: NextFunction) {
   if (!svc.ACCIONES.includes(accion as svc.Accion)) return rechazar(res, 'Acción no válida: iniciar, detener, reanudar, finalizar o cancelar.');
   const e = errorDeNota(req.body?.nota);
   if (e) return rechazar(res, e);
-  // m² opcionales: los tres o ninguno, solo al pausar (DETENER) o cerrar (FINALIZAR)
+  // m² opcionales: los tres o ninguno, solo al pausar (DETENER), cerrar (FINALIZAR) o cancelar (CANCELAR)
   if (hayM2(req.body)) {
-    if (accion !== 'DETENER' && accion !== 'FINALIZAR') return rechazar(res, 'Los m² solo se graban al pausar o cerrar el lote.');
+    if (accion !== 'DETENER' && accion !== 'FINALIZAR' && accion !== 'CANCELAR') return rechazar(res, 'Los m² solo se graban al pausar, cerrar o cancelar el lote.');
     if (!m2De(req.body)) return rechazar(res, 'Digita los tres valores de m² (cero o más).');
   }
   next();

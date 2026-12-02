@@ -61,6 +61,7 @@ const DETALLE = {
   lote: { ...LOTE, creado_en: '', creado_por: 'dir.produccion', cancelado_en: null, cancelado_por: null, cancelado_nota: null, atraso_inicio_min: 48, atraso_fin_min: null, en_proceso_linea: null, anteriores: null },
   tramos: [TRAMO],
   movimientos: [],
+  recuadros: { m2_programados: 4300.5, piezas: 100, m2_sensor: 72, m2_primera: null, m2_segunda: null, m2_rotura: null, horas: 20, ah: 100 },
 };
 
 let llamadas: { url: URL; init?: RequestInit }[] = [];
@@ -99,14 +100,36 @@ afterEach(() => {
 });
 
 describe('Programa de producción', () => {
-  it('muestra la tabla, el estado legible y los 8 recuadros', async () => {
+  it('muestra la tabla y los 8 recuadros vacíos con «Sin seleccionar»', async () => {
     simular();
     await montar();
     expect(screen.getAllByText('EN PROCESO').length).toBe(2); // la fila y la opción del filtro
     expect(screen.getByText('· pendiente')).toBeTruthy();
-    expect(screen.getByText('4.301')).toBeTruthy(); // 4300,5 redondeado
     expect(screen.getByText('Corriente (A·h)')).toBeTruthy();
     expect(document.querySelectorAll('[class^="_card_"]').length).toBe(8);
+    expect(screen.getAllByText('Sin seleccionar').length).toBe(8);
+    expect(screen.queryByText('4.301')).toBeNull(); // los totales generales ya no se muestran
+    expect(screen.queryByRole('button', { name: 'Trazabilidad del lote' })).toBeNull();
+  });
+
+  it('un clic selecciona el lote: fila en gris, casillas con sus valores y la flecha; la flecha abre el detalle', async () => {
+    simular();
+    await montar();
+    const fila = screen.getByText('LT-00002').closest('tr')!;
+    fireEvent.click(fila);
+    expect(fila.getAttribute('aria-selected')).toBe('true');
+    expect(fila.className).toMatch(/selec/);
+    expect(await screen.findByText('4.301')).toBeTruthy(); // m² programados del lote
+    expect(screen.queryByText('Sin seleccionar')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Detalle del lote' })).toBeNull();
+    const flecha = screen.getByRole('button', { name: 'Trazabilidad del lote' });
+    expect(flecha.getAttribute('data-ayuda')).toBe('Trazabilidad del lote');
+    fireEvent.click(flecha);
+    expect(await screen.findByRole('dialog', { name: 'Detalle del lote' })).toBeTruthy();
+    // Cerrar el detalle conserva la selección
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar ✕' }));
+    expect(screen.queryByRole('dialog', { name: 'Detalle del lote' })).toBeNull();
+    expect(fila.getAttribute('aria-selected')).toBe('true');
   });
 
   it('el filtro de estado viaja a la API', async () => {
@@ -120,43 +143,49 @@ describe('Programa de producción', () => {
     simular();
     await montar();
     fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
     const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
     await within(panel).findByText('Tramo 1 · abierto');
     expect(within(panel).getByText(/inició 48 min tarde/)).toBeTruthy();
     expect(within(panel).getByText('CERO-017')).toBeTruthy();
-    expect(within(panel).getByText('Faltan m² de primera, segunda y rotura en el tramo 1.')).toBeTruthy();
+    expect(within(panel).queryByText(/Faltan m²/)).toBeNull();
   });
 
-  it('m² + Pausar: Guardar ofrece opciones, pide clave y nota y envía m² y acción juntos', async () => {
+  it('EN PROCESO: Suspender, Cancelar y Cerrar bajo el último tramo; Suspender pide m², clave y nota y los envía juntos', async () => {
     simular((url, init) => (url.pathname.endsWith('/accion') && init?.method === 'POST' ? { estado: 'DETENIDO', tramo_numero: 1 } : undefined));
     await montar();
     fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
     const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
-    await within(panel).findByText('Tramo 1 · abierto');
-    expect(within(panel).queryByRole('button', { name: 'Detener' })).toBeNull();
-    fireEvent.change(within(panel).getByLabelText('m² de primera'), { target: { value: '3050' } });
-    fireEvent.change(within(panel).getByLabelText('m² de segunda'), { target: { value: '60' } });
-    fireEvent.change(within(panel).getByLabelText('m² de rotura'), { target: { value: '42' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    const acts = await within(panel).findByLabelText('Acciones del tramo 1');
+    expect(within(acts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suspender lote', 'Cancelar lote', 'Cerrar lote']);
+    expect(within(panel).queryByLabelText('m² de primera')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Guardar' })).toBeNull();
 
-    // Cancelar cierra la ventana sin grabar nada (no cancela el lote)
-    let op = await screen.findByRole('dialog', { name: '¿Qué hacer con el lote?' });
-    fireEvent.click(within(op).getByRole('button', { name: 'Cancelar' }));
-    expect(screen.queryByRole('dialog', { name: '¿Qué hacer con el lote?' })).toBeNull();
+    // «Salir ✕» cierra la ventana sin grabar nada
+    fireEvent.click(within(acts).getByRole('button', { name: 'Suspender lote' }));
+    let dlg = await screen.findByRole('dialog', { name: 'Suspender lote · LT-00002' });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Salir sin grabar' }));
+    expect(screen.queryByRole('dialog', { name: 'Suspender lote · LT-00002' })).toBeNull();
     expect(llamadas.some((l) => l.init?.method === 'POST')).toBe(false);
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
-    op = await screen.findByRole('dialog', { name: '¿Qué hacer con el lote?' });
-    expect(within(op).getByRole('button', { name: 'Cerrar lote' })).toBeTruthy();
-    fireEvent.click(within(op).getByRole('button', { name: 'Pausar lote' }));
-    const dlg = await screen.findByRole('dialog', { name: 'Pausar lote · LT-00002' });
+    fireEvent.click(within(acts).getByRole('button', { name: 'Suspender lote' }));
+    dlg = await screen.findByRole('dialog', { name: 'Suspender lote · LT-00002' });
     fireEvent.change(within(dlg).getByLabelText('Clave'), { target: { value: 'secreta' } });
-    fireEvent.change(within(dlg).getByLabelText(/Nota/), { target: { value: 'corta' } });
+    fireEvent.change(within(dlg).getByLabelText(/Nota/), { target: { value: 'Falta insumo: esmalte blanco' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar' }));
-    expect(await within(dlg).findByRole('alert')).toHaveProperty('textContent', 'La nota es obligatoria (mínimo 10 caracteres).');
+    expect(await within(dlg).findByRole('alert')).toHaveProperty('textContent', 'Digita los tres valores de m² (cero o más).');
     expect(llamadas.some((l) => l.url.pathname.endsWith('/accion'))).toBe(false);
 
-    fireEvent.change(within(dlg).getByLabelText(/Nota/), { target: { value: 'Falta insumo: esmalte blanco' } });
+    // Coherencia sin margen: 50 + 10 + 2 = 62 <= 72 medidos, sin aviso; 3.152 > 72, aviso rojo que no bloquea
+    fireEvent.change(within(dlg).getByLabelText('m² de primera'), { target: { value: '50' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de segunda'), { target: { value: '10' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de rotura'), { target: { value: '2' } });
+    expect(within(dlg).queryByText(/No coincide/)).toBeNull();
+    fireEvent.change(within(dlg).getByLabelText('m² de primera'), { target: { value: '3050' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de segunda'), { target: { value: '60' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de rotura'), { target: { value: '42' } });
+    expect(within(dlg).getByRole('status').textContent).toBe('No coincide: declaras 3.152,0 m² y la línea midió 72,0 m². Explica la diferencia en la nota.');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => expect(llamadas.some((l) => l.url.pathname === '/api/produccion/lotes/2/accion')).toBe(true));
     const envio = llamadas.find((l) => l.url.pathname === '/api/produccion/lotes/2/accion')!;
@@ -168,8 +197,88 @@ describe('Programa de producción', () => {
       m2_segunda: 60,
       m2_rotura: 42,
     });
-    expect(llamadas.some((l) => l.url.pathname.includes('/tramos/'))).toBe(false);
-    expect(await screen.findByText(/Lote pausado \(DETENIDO\)/)).toBeTruthy();
+    expect(await screen.findByText(/Lote suspendido \(DETENIDO\)/)).toBeTruthy();
+  });
+
+  it('EN PROCESO: Cancelar lote envía CANCELAR con los m²', async () => {
+    simular((url, init) => (url.pathname.endsWith('/accion') && init?.method === 'POST' ? { estado: 'CANCELADO', tramo_numero: 1 } : undefined));
+    await montar();
+    fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
+    const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
+    const acts = await within(panel).findByLabelText('Acciones del tramo 1');
+    fireEvent.click(within(acts).getByRole('button', { name: 'Cancelar lote' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Cancelar lote · LT-00002' });
+    fireEvent.change(within(dlg).getByLabelText('m² de primera'), { target: { value: '300' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de segunda'), { target: { value: '15' } });
+    fireEvent.change(within(dlg).getByLabelText('m² de rotura'), { target: { value: '0' } });
+    fireEvent.change(within(dlg).getByLabelText('Clave'), { target: { value: 'secreta' } });
+    fireEvent.change(within(dlg).getByLabelText(/Nota/), { target: { value: 'Rotura del molde de la prensa' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(llamadas.some((l) => l.url.pathname === '/api/produccion/lotes/2/accion')).toBe(true));
+    const envio = llamadas.find((l) => l.url.pathname === '/api/produccion/lotes/2/accion')!;
+    expect(JSON.parse(String(envio.init?.body))).toEqual({
+      accion: 'CANCELAR',
+      nota: 'Rotura del molde de la prensa',
+      password_actual: 'secreta',
+      m2_primera: 300,
+      m2_segunda: 15,
+      m2_rotura: 0,
+    });
+    expect(await screen.findByText(/Lote cancelado con los m² del tramo 1/)).toBeTruthy();
+  });
+
+  it('DETENIDO: Reanudar, Cancelar y Cerrar abajo; Reanudar muestra los m² llenos y bloqueados y no los envía', async () => {
+    const cerrado = { ...TRAMO, cierre_tipo: 'DETENER', cierre_clic: '2026-11-28T08:19:00.000Z', m2_primera: 3050, m2_segunda: 60, m2_rotura: 42, m2_por: 'dir.produccion', m2_en: '2026-11-28T08:19:00.000Z' };
+    const detenido = { ...LOTE, estado: 'DETENIDO', pendiente: false };
+    simular((url, init) => {
+      if (url.pathname === '/api/produccion/lotes') return { lotes: [detenido], recuadros: RECUADROS };
+      if (url.pathname === '/api/produccion/lotes/2') return { ...DETALLE, lote: { ...DETALLE.lote, estado: 'DETENIDO' }, tramos: [cerrado] };
+      if (url.pathname.endsWith('/accion') && init?.method === 'POST') return { estado: 'EN_PROCESO', tramo_numero: 2 };
+      return undefined;
+    });
+    await montar();
+    fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
+    const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
+    const acts = await within(panel).findByLabelText('Acciones del tramo 1');
+    expect(within(acts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reanudar lote', 'Cancelar lote', 'Cerrar lote']);
+    // Línea de m² del tramo con el motivo de cierre; en rojo porque 3.152 declarados > 72 medidos
+    const linea = within(panel).getByLabelText('m² del tramo 1');
+    expect(linea.className).toMatch(/noco/);
+    expect(linea.textContent).toContain('primera 3.050,0 · segunda 60,0 · rotura 42,0 · total 3.152,0');
+    expect(linea.textContent).toContain('No coincide: declaras 3.152,0 m² y la línea midió 72,0 m².');
+    expect(linea.textContent).toContain('Suspendido');
+    fireEvent.click(within(acts).getByRole('button', { name: 'Reanudar lote' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Reanudar lote · LT-00002' });
+    expect(within(dlg).getByLabelText('Acumulado del lote').textContent).toBe('Acumulado del lote (1 tramo): primera 3.050,0 · segunda 60,0 · rotura 42,0');
+    const primera = within(dlg).getByLabelText('m² de primera') as HTMLInputElement;
+    expect(primera.value).toBe('3050');
+    expect(primera.disabled).toBe(true);
+    fireEvent.change(within(dlg).getByLabelText('Clave'), { target: { value: 'secreta' } });
+    fireEvent.change(within(dlg).getByLabelText(/Nota/), { target: { value: 'Llegó el esmalte, se reanuda' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(llamadas.some((l) => l.url.pathname === '/api/produccion/lotes/2/accion')).toBe(true));
+    const envio = llamadas.find((l) => l.url.pathname === '/api/produccion/lotes/2/accion')!;
+    expect(JSON.parse(String(envio.init?.body))).toEqual({ accion: 'REANUDAR', nota: 'Llegó el esmalte, se reanuda', password_actual: 'secreta' });
+  });
+
+  it('TERMINADO: solo consulta, sin «Guardar m²» aunque el tramo no tenga m²; formato sin m²/pieza', async () => {
+    const cerrado = { ...TRAMO, cierre_tipo: 'FINALIZAR', cierre_clic: '2026-11-28T08:19:00.000Z' };
+    const terminado = { ...LOTE, estado: 'TERMINADO', pendiente: false };
+    simular((url) => {
+      if (url.pathname === '/api/produccion/lotes') return { lotes: [terminado], recuadros: RECUADROS };
+      if (url.pathname === '/api/produccion/lotes/2') return { ...DETALLE, lote: { ...DETALLE.lote, estado: 'TERMINADO' }, tramos: [cerrado] };
+      return undefined;
+    });
+    await montar();
+    fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
+    const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
+    expect(await within(panel).findByText('Lote cerrado: solo consulta; sus datos y m² ya no se modifican.')).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: /Guardar m²/ })).toBeNull();
+    expect(within(panel).queryByLabelText('Acciones del tramo 1')).toBeNull();
+    expect(within(panel).queryByText(/m²\/pieza/)).toBeNull();
   });
 
   it('fila de resumen del tramo y aumento anómalo de piezas', async () => {
@@ -177,6 +286,7 @@ describe('Programa de producción', () => {
     simular((url) => (url.pathname === '/api/produccion/lotes/2' ? { ...DETALLE, tramos: [{ ...TRAMO, cajas }] } : undefined));
     await montar();
     fireEvent.click(screen.getByText('LT-00002'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Trazabilidad del lote' }));
     const panel = await screen.findByRole('dialog', { name: 'Detalle del lote' });
     const res = await within(panel).findByLabelText('Resumen del tramo 1');
     expect(res.textContent).toBe('Formato 60×120 · Obstruido 2,41 s/pieza · Piezas (sensor) 100 · m² según sensor 72 · Horas 20,0 · Corriente 100,0 A·h');

@@ -45,6 +45,7 @@ beforeEach(() => {
           { tramo_id: 8, caja_codigo: 'L1-C02', cero_codigo: 'CERO-002' },
         ],
         [],
+        [{ m2_programados: 4300.5, piezas: 200, m2_primera: 3050 }],
       );
     if (nombre.endsWith('programa_cargar')) return res([{ filas: 1, validas: 1 }], [{ fila: 2, estado: 'VALIDA' }]);
     if (nombre.endsWith('config_leer')) return res([{ clave: 'PROD_HUECO_MAX_MIN', valor: '15' }]);
@@ -102,6 +103,11 @@ describe('GET /lotes/:id', () => {
     expect(r.status).toBe(200);
     expect(r.body.tramos[0].cajas).toEqual([{ caja_codigo: 'L1-C01', cero_codigo: 'CERO-001' }]);
     expect(r.body.tramos[1].cajas).toEqual([{ caja_codigo: 'L1-C02', cero_codigo: 'CERO-002' }]);
+  });
+
+  it('devuelve los recuadros del lote (5.º conjunto del procedimiento)', async () => {
+    const r = await request(app).get('/api/produccion/lotes/1').set(director);
+    expect(r.body.recuadros).toEqual({ m2_programados: 4300.5, piezas: 200, m2_primera: 3050 });
   });
 
   it('404 del procedimiento y 400 con id inválido', async () => {
@@ -169,10 +175,11 @@ describe('POST /lotes/:id/accion', () => {
     expect(parametro(0, 'm2_rotura')).toBeNull();
   });
 
-  it('m² con pausar o cerrar: los tres o ninguno, antes de pedir la clave', async () => {
+  it('m² con pausar, cerrar o cancelar: los tres o ninguno, antes de pedir la clave', async () => {
     const nota = 'Cierre del lote completo';
     expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: 10, password_actual: 'x' })).status).toBe(400);
-    expect((await request(app).post(ruta).set(director).send({ accion: 'cancelar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'reanudar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
     expect(verificarPasswordPropia).not.toHaveBeenCalled();
     const r = await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: '3050', m2_segunda: 60, m2_rotura: '4,5', password_actual: 'x' });
     expect(r.status).toBe(200);
@@ -180,6 +187,15 @@ describe('POST /lotes/:id/accion', () => {
     expect(parametro(0, 'm2_primera')).toBe(3050);
     expect(parametro(0, 'm2_segunda')).toBe(60);
     expect(parametro(0, 'm2_rotura')).toBe(4.5);
+  });
+
+  it('cancelar con m²: los envía al procedimiento en la misma llamada', async () => {
+    const r = await request(app).post(ruta).set(director).send({ accion: 'cancelar', nota: 'Se cancela el lote', m2_primera: 120, m2_segunda: '5', m2_rotura: 0, password_actual: 'x' });
+    expect(r.status).toBe(200);
+    expect(parametro(0, 'accion')).toBe('CANCELAR');
+    expect(parametro(0, 'm2_primera')).toBe(120);
+    expect(parametro(0, 'm2_segunda')).toBe(5);
+    expect(parametro(0, 'm2_rotura')).toBe(0);
   });
 
   it('409 del procedimiento (otro lote EN PROCESO)', async () => {

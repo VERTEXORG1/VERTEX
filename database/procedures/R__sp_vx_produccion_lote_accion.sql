@@ -15,9 +15,10 @@ GO
 -- Nota obligatoria de 10 a 500 caracteres. La clave la pide el backend (reauthenticate).
 -- El tramo nace con la hora del clic; la hora real la pone sp_vx_produccion_horas_confirmar.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Lote inexistente: 50404.
--- m2 opcionales (02/12/2026): con DETENER o FINALIZAR se pueden enviar los m2 de primera,
--- segunda y rotura; se graban en el tramo que se cierra (o, al finalizar un lote DETENIDO,
--- en su ultimo tramo si aun no los tiene) en la misma transaccion: todo o nada.
+-- m2 opcionales (02/12/2026): con DETENER, FINALIZAR o CANCELAR se pueden enviar los m2 de
+-- primera, segunda y rotura; se graban en el tramo que se cierra (o, al finalizar o cancelar
+-- un lote DETENIDO, en su ultimo tramo si aun no los tiene) en la misma transaccion: todo o nada.
+-- Un lote PROGRAMADO no tiene tramos: cancelarlo con m2 da 50409.
 -- Los tres o ninguno, cada uno >= 0 (50400); si el tramo ya los tiene, 50409.
 -- Audita PROD_<accion> con antes/despues (incluye los m2) y la nota.
 -- Devuelve: lote_id, codigo, estado, tramo_id, tramo_numero.
@@ -51,8 +52,8 @@ BEGIN
         THROW 50400, N'La nota es obligatoria (minimo 10 caracteres).', 1;
 
     DECLARE @con_m2 BIT = CASE WHEN @m2_primera IS NULL AND @m2_segunda IS NULL AND @m2_rotura IS NULL THEN 0 ELSE 1 END;
-    IF @con_m2 = 1 AND @accion NOT IN ('DETENER', 'FINALIZAR')
-        THROW 50400, N'Los m2 solo se graban al pausar (detener) o cerrar (finalizar) el lote.', 1;
+    IF @con_m2 = 1 AND @accion NOT IN ('DETENER', 'FINALIZAR', 'CANCELAR')
+        THROW 50400, N'Los m2 solo se graban al pausar (detener), cerrar (finalizar) o cancelar el lote.', 1;
     IF @con_m2 = 1 AND (@m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
                         OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0)
         THROW 50400, N'Digita los tres valores de m2 (cero o mas).', 1;
@@ -112,7 +113,7 @@ BEGIN
             WHERE tramo_id = @tramo_id;
     END
 
-    -- m2 del tramo que se cierra (o del ultimo tramo al finalizar un lote detenido)
+    -- m2 del tramo que se cierra (o del ultimo tramo al finalizar o cancelar un lote detenido)
     DECLARE @m2_tramo INT = NULL;
     IF @con_m2 = 1
     BEGIN

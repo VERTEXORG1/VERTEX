@@ -48,7 +48,7 @@ export async function listar(linea: number | null, estado: Estado | null) {
 
 export async function detalle(loteId: number) {
   const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lote_detalle', [['lote_id', sql.Int, loteId]]);
-  const [cabecera, tramos, cajas, movimientos] = recordsets;
+  const [cabecera, tramos, cajas, movimientos, recuadros] = recordsets;
   return {
     lote: cabecera?.[0] ?? null,
     tramos: (tramos ?? []).map((t) => ({
@@ -56,6 +56,8 @@ export async function detalle(loteId: number) {
       cajas: (cajas ?? []).filter((c) => c.tramo_id === t.tramo_id).map(({ tramo_id: _t, ...c }) => c),
     })),
     movimientos: movimientos ?? [],
+    /** Recuadros de la pantalla para este lote (suma de sus tramos) */
+    recuadros: recuadros?.[0] ?? null,
   };
 }
 

@@ -22,11 +22,13 @@ export function ProduccionPage() {
   const [linea, setLinea] = useState('');
   const [estado, setEstado] = useState('');
   const [lotes, setLotes] = useState<Lote[] | null>(null);
-  const [recuadros, setRecuadros] = useState<Recuadros | null>(null);
   const [error, setError] = useState('');
   const [cargar, setCargar] = useState(false);
   const [ajustes, setAjustes] = useState(false);
+  /** Lote seleccionado (fila en gris): llena las 8 casillas */
   const [sel, setSel] = useState<number | null>(null);
+  /** Detalle abierto con la flecha › de la fila seleccionada */
+  const [abierto, setAbierto] = useState(false);
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [errorDetalle, setErrorDetalle] = useState('');
   const [toast, setToast] = useState<{ t: string; w: boolean } | null>(null);
@@ -44,7 +46,8 @@ export function ProduccionPage() {
       const r = await listarLotes(linea, estado);
       if (n !== pedido.current) return;
       setLotes(r.lotes);
-      setRecuadros(r.recuadros);
+      // Si el lote seleccionado ya no está en la tabla (filtros), se quita la selección
+      setSel((s) => (s != null && !r.lotes.some((x) => x.lote_id === s) ? null : s));
       setError('');
     } catch (err) {
       if (n === pedido.current) setError(err instanceof Error ? err.message : 'No se pudo leer el programa.');
@@ -70,6 +73,7 @@ export function ProduccionPage() {
   }, [recargar]);
 
   useEffect(() => {
+    setAbierto(false);
     if (sel == null) return;
     setDetalle(null);
     setErrorDetalle('');
@@ -81,13 +85,13 @@ export function ProduccionPage() {
   }, [sel, recargarDetalle]);
 
   useEffect(() => {
-    if (sel == null) return;
+    if (!abierto) return;
     const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !dialogo.current) setSel(null);
+      if (e.key === 'Escape' && !dialogo.current) setAbierto(false);
     };
     document.addEventListener('keydown', alTeclear);
     return () => document.removeEventListener('keydown', alTeclear);
-  }, [sel]);
+  }, [abierto]);
 
   useEffect(() => {
     if (!toast) return;
@@ -97,7 +101,8 @@ export function ProduccionPage() {
 
   const aviso = (t: string, w = false) => setToast({ t, w });
 
-  const c = recuadros;
+  // Casillas: vacías sin selección; con un lote, sus valores (suma de sus tramos)
+  const c: Recuadros | null | undefined = detalle && detalle.lote.lote_id === sel ? detalle.recuadros : undefined;
   const cards: [string, string][] = [
     ['m² programados', n0(c?.m2_programados)],
     ['Piezas (sensor)', n0(c?.piezas)],
@@ -167,7 +172,7 @@ export function ProduccionPage() {
       <div className={styles.cards}>
         {cards.map(([nombre, valor]) => (
           <div key={nombre} className={styles.card}>
-            <b>{lotes ? valor : '…'}</b>
+            {sel == null ? <i className={styles.marca}>Sin seleccionar</i> : <b>{c === undefined ? '…' : valor}</b>}
             <span>{nombre}</span>
           </div>
         ))}
@@ -184,12 +189,13 @@ export function ProduccionPage() {
               <th>Estado</th>
               <th>Inicio programado</th>
               <th>Fin programado</th>
+              <th className={styles.colFlecha} aria-label="Trazabilidad" />
             </tr>
           </thead>
           <tbody className={styles.filas}>
             {!lotes ? (
               <tr>
-                <td colSpan={7} className={styles.vacio}>
+                <td colSpan={8} className={styles.vacio}>
                   {error ? '—' : 'Cargando…'}
                 </td>
               </tr>
@@ -198,6 +204,8 @@ export function ProduccionPage() {
                 <tr
                   key={x.lote_id}
                   tabIndex={0}
+                  className={sel === x.lote_id ? styles.selec : undefined}
+                  aria-selected={sel === x.lote_id}
                   onClick={() => setSel(x.lote_id)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -231,11 +239,31 @@ export function ProduccionPage() {
                   </td>
                   <td>{fmt(x.inicio_prog)}</td>
                   <td>{fmt(x.fin_prog)}</td>
+                  <td className={styles.colFlecha}>
+                    {sel === x.lote_id && (
+                      <button
+                        type="button"
+                        className={styles.flecha}
+                        aria-label="Trazabilidad del lote"
+                        data-ayuda="Trazabilidad del lote"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAbierto(true);
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <span className={styles.manita} aria-hidden="true">
+                          👉
+                        </span>
+                        ›
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} className={styles.vacio}>
+                <td colSpan={8} className={styles.vacio}>
                   {linea || estado ? 'Sin lotes con estos filtros.' : 'Aún no hay lotes. Usa «Cargar Excel» para pegar el programa.'}
                 </td>
               </tr>
@@ -244,16 +272,16 @@ export function ProduccionPage() {
         </table>
       </div>
       <div className={styles.note}>
-        Toca una fila para ver el detalle del lote. Los recuadros suman solo los tramos reales de lotes EN PROCESO o TERMINADO (según los filtros activos); los m² programados vienen del Excel.
+        Toca una fila para ver en las casillas los valores de ese lote (suma de sus tramos); los m² programados vienen del Excel.
       </div>
 
-      {sel != null && (
-        <div className={styles.drw} onMouseDown={(e) => e.target === e.currentTarget && !dialogo.current && setSel(null)}>
+      {sel != null && abierto && (
+        <div className={styles.drw} onMouseDown={(e) => e.target === e.currentTarget && !dialogo.current && setAbierto(false)}>
           <div className={styles.pan} role="dialog" aria-modal="true" aria-label="Detalle del lote">
             <DetalleLote
               detalle={detalle}
               error={errorDetalle}
-              onCerrar={() => setSel(null)}
+              onCerrar={() => setAbierto(false)}
               onDialogo={(a) => {
                 dialogo.current = a;
               }}

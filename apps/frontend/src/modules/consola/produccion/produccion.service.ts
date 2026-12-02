@@ -102,6 +102,8 @@ export interface DetalleLote {
   lote: CabeceraLote;
   tramos: Tramo[];
   movimientos: Movimiento[];
+  /** Recuadros de la pantalla para este lote (suma de sus tramos) */
+  recuadros?: Recuadros | null;
 }
 
 export interface ResumenCarga {

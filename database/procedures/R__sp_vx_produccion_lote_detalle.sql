@@ -15,6 +15,8 @@ GO
 --   3) cajas: tabla de CEROS de cada tramo (fn_vx_produccion_tramo_cajas).
 --   4) movimientos del lote que no cierran un tramo (Cancelar o Finalizar de un
 --      lote PROGRAMADO o DETENIDO), con quien, cuando y la nota.
+--   5) recuadros del lote (una fila): m2_programados y la suma de sus tramos
+--      (piezas, m2_sensor, m2 de primera/segunda/rotura, horas, ah).
 -- Solo lectura. Re-ejecutable.
 -- ============================================================
 
@@ -82,5 +84,22 @@ BEGIN
       AND a.accion IN ('PROD_CANCELAR', 'PROD_FINALIZAR')
       AND JSON_VALUE(a.valor_anterior, '$.estado') IN ('PROGRAMADO', 'DETENIDO')
     ORDER BY a.fecha;
+
+    -- 5) recuadros del lote (02/12/2026): misma formula que los de sp_vx_produccion_lotes_listar,
+    --    con todos los tramos del lote (cualquier estado)
+    SELECT CAST(l.m2_programados AS DECIMAL(14, 2))  AS m2_programados,
+           CAST(SUM(r.piezas_prom) AS DECIMAL(14, 2)) AS piezas,
+           CAST(SUM(r.m2_prom) AS DECIMAL(14, 4))     AS m2_sensor,
+           CAST(SUM(q.m2_primera) AS DECIMAL(14, 2))  AS m2_primera,
+           CAST(SUM(q.m2_segunda) AS DECIMAL(14, 2))  AS m2_segunda,
+           CAST(SUM(q.m2_rotura) AS DECIMAL(14, 2))   AS m2_rotura,
+           CAST(SUM(r.horas) AS DECIMAL(14, 4))       AS horas,
+           CAST(SUM(r.ah) AS DECIMAL(16, 4))          AS ah
+    FROM dbo.ProduccionLotes l
+    LEFT JOIN dbo.ProduccionTramos t  ON t.lote_id = l.lote_id
+    LEFT JOIN dbo.ProduccionTramoM2 q ON q.tramo_id = t.tramo_id
+    OUTER APPLY dbo.fn_vx_produccion_tramo_resumen(t.tramo_id) r
+    WHERE l.lote_id = @lote_id
+    GROUP BY l.m2_programados;
 END
 GO
