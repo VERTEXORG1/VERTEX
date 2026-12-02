@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { iniciarTareaDiaria } from './domains/admin-espacio/admin-espacio.service';
 import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
 import { iniciarConfirmadorHoras } from './domains/produccion/produccion.service';
 import { conectarConReintentos } from './shared/db';
@@ -51,6 +52,9 @@ async function main() {
 
   // Programa de producción (V015): confirma horas reales y sella tramos cada 5 min
   iniciarConfirmadorHoras();
+
+  // Retención (V016): al arrancar y cada 24 h compila el mes anterior y purga
+  iniciarTareaDiaria();
 }
 
 main().catch((err: unknown) => {

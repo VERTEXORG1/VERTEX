@@ -2,6 +2,7 @@ import { useState } from 'react';
 import emblema from '../../assets/vertex-emblema.jpg';
 import { Ico } from './Iconos';
 import type { NombreIcono } from './Iconos';
+import { BarraEspacio } from './espacio/BarraEspacio';
 import { MARCAS } from './marcas';
 import styles from './d4.module.css';
 import { guardarTema, useTema } from './tema';
@@ -90,16 +91,7 @@ export function RielAvisos() {
   );
 }
 
-/** Barra de espacio en disco: llega en la Etapa 5, por ahora vacía */
-export function BarraEspacio() {
-  return (
-    <span className={styles.bar} title="Llega en la Etapa 5">
-      <b />
-      <u />
-      <s />
-    </span>
-  );
-}
+export { BarraEspacio };
 
 interface CabeceraProps {
   rol: string;
@@ -175,7 +167,6 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
         )}
       </nav>
       <div className={styles.esp}>
-        ESPACIO · PENDIENTE
         <BarraEspacio />
       </div>
       {produccion && <SelectorTema />}

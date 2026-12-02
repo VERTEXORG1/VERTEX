@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { adminEspacioRouter } from './domains/admin-espacio/admin-espacio.routes';
 import { adminPlantaRouter } from './domains/admin-planta/admin-planta.routes';
 import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { cambiosEstadoRouter } from './domains/cambios-estado/cambios-estado.routes';
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/admin', adminPlantaRouter);
   app.use('/api/admin', cambiosEstadoRouter);
   app.use('/api/admin', auditoriaRouter);
+  app.use('/api/admin', adminEspacioRouter);
   app.use('/api/produccion', produccionRouter);
 
   return app;

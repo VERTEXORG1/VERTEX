@@ -1,0 +1,104 @@
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+
+-- ============================================================
+-- R__sp_vx_espacio_obtener.sql
+-- Espacio de la base y del disco (V016). Devuelve UNA fila:
+--   datos_usados_mb, datos_archivo_mb, log_usados_mb, log_archivo_mb,
+--   disco_total_mb (NULL sin permiso), disco_libre_mb (NULL sin permiso),
+--   reserva_mb, capacidad_mb, porcentaje (DECIMAL(5,1)), limite ('DISCO' | 'EXPRESS_50GB'),
+--   umbral_pct (NULL = nunca), ultima_compilacion (DATE), ultima_purga_utc.
+-- reserva = datos_usados + 2048 (un respaldo + 2 GB de log).
+-- capacidad = MIN(51200, datos_usados + disco_libre - reserva); sin permiso para
+--   sys.dm_os_volume_stats: 51200 y limite 'EXPRESS_50GB'.
+-- Parametros opcionales (uso interno de sp_vx_purga_ejecutar): @porcentaje_out,
+--   @umbral_out y @silencioso = 1 (no devuelve el conjunto de resultados).
+-- Re-ejecutable. Requiere V016.
+-- ============================================================
+
+CREATE OR ALTER PROCEDURE dbo.sp_vx_espacio_obtener
+    @porcentaje_out DECIMAL(5, 1) = NULL OUTPUT,
+    @umbral_out     INT           = NULL OUTPUT,
+    @silencioso     BIT           = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @datos_usados DECIMAL(14, 1), @datos_archivo DECIMAL(14, 1),
+            @log_usados DECIMAL(14, 1), @log_archivo DECIMAL(14, 1),
+            @disco_total DECIMAL(14, 1) = NULL, @disco_libre DECIMAL(14, 1) = NULL;
+
+    SELECT @datos_usados  = SUM(CAST(FILEPROPERTY(name, 'SpaceUsed') AS BIGINT)) / 128.0,
+           @datos_archivo = SUM(CAST(size AS BIGINT)) / 128.0
+    FROM sys.database_files WHERE type = 0;
+    SELECT @log_archivo = SUM(CAST(size AS BIGINT)) / 128.0 FROM sys.database_files WHERE type = 1;
+    SET @log_usados = @log_archivo;
+
+    -- Log usado real (necesita VIEW DATABASE STATE): sin permiso se muestra el tamano del archivo
+    BEGIN TRY
+        DECLARE @sqllog NVARCHAR(400) = N'SELECT @u = used_log_space_in_bytes / 1048576.0 FROM sys.dm_db_log_space_usage';
+        DECLARE @u DECIMAL(14, 1);
+        EXEC sys.sp_executesql @sqllog, N'@u DECIMAL(14,1) OUTPUT', @u = @u OUTPUT;
+        IF @u IS NOT NULL SET @log_usados = @u;
+    END TRY
+    BEGIN CATCH
+    END CATCH
+
+    -- Disco del archivo de datos principal (necesita VIEW SERVER PERFORMANCE STATE)
+    BEGIN TRY
+        DECLARE @sqldisco NVARCHAR(600) =
+            N'SELECT TOP (1) @t = v.total_bytes / 1048576.0, @l = v.available_bytes / 1048576.0
+              FROM sys.database_files f CROSS APPLY sys.dm_os_volume_stats(DB_ID(), f.file_id) v
+              WHERE f.type = 0 ORDER BY f.file_id';
+        DECLARE @t DECIMAL(14, 1), @l DECIMAL(14, 1);
+        EXEC sys.sp_executesql @sqldisco, N'@t DECIMAL(14,1) OUTPUT, @l DECIMAL(14,1) OUTPUT', @t = @t OUTPUT, @l = @l OUTPUT;
+        SET @disco_total = @t;
+        SET @disco_libre = @l;
+    END TRY
+    BEGIN CATCH
+        SET @disco_total = NULL;
+        SET @disco_libre = NULL;
+    END CATCH
+
+    DECLARE @reserva DECIMAL(14, 1) = @datos_usados + 2048;
+    DECLARE @capacidad DECIMAL(14, 1), @limite VARCHAR(12);
+    IF @disco_libre IS NULL
+    BEGIN
+        SET @capacidad = 51200;
+        SET @limite = 'EXPRESS_50GB';
+    END
+    ELSE
+    BEGIN
+        SET @capacidad = @datos_usados + @disco_libre - @reserva;
+        IF @capacidad >= 51200 BEGIN SET @capacidad = 51200; SET @limite = 'EXPRESS_50GB'; END
+        ELSE SET @limite = 'DISCO';
+        IF @capacidad < 1 SET @capacidad = 1;
+    END
+
+    DECLARE @pct DECIMAL(5, 1) = CASE WHEN @datos_usados * 100.0 / @capacidad > 999.9 THEN 999.9
+                                      ELSE CAST(@datos_usados * 100.0 / @capacidad AS DECIMAL(5, 1)) END;
+
+    DECLARE @umbral INT = TRY_CAST((SELECT valor FROM dbo.ConfiguracionSistema WHERE clave = 'retencion_umbral_pct') AS INT);
+    IF @umbral IS NOT NULL AND @umbral NOT BETWEEN 50 AND 95 SET @umbral = NULL;
+
+    SET @porcentaje_out = @pct;
+    SET @umbral_out = @umbral;
+
+    IF @silencioso = 1 RETURN;
+
+    SELECT @datos_usados  AS datos_usados_mb,
+           @datos_archivo AS datos_archivo_mb,
+           @log_usados    AS log_usados_mb,
+           @log_archivo   AS log_archivo_mb,
+           @disco_total   AS disco_total_mb,
+           @disco_libre   AS disco_libre_mb,
+           @reserva       AS reserva_mb,
+           @capacidad     AS capacidad_mb,
+           @pct           AS porcentaje,
+           @limite        AS limite,
+           @umbral        AS umbral_pct,
+           (SELECT MAX(mes) FROM dbo.CompilacionesMensuales)         AS ultima_compilacion,
+           (SELECT MAX(purgado_utc) FROM dbo.CompilacionesMensuales) AS ultima_purga_utc;
+END
+GO
