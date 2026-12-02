@@ -43,6 +43,28 @@
   flex-direction: column;
 }
 
+/* Administrador: cuadrícula de fondo, como las demás pantallas de la consola */
+.conCuadricula {
+  background-color: #E8EEF3;
+  background-image: linear-gradient(rgba(13, 43, 56, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, .07) 1px, transparent 1px), linear-gradient(rgba(13, 43, 56, .15) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, .15) 1px, transparent 1px);
+  background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px;
+}
+
+/* Columna del contenido: en el computador, barra de la consola (si la hay) y debajo el tablero */
+.columna {
+  display: contents;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .columna {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
 /* Desktop: sidebar + content, exactly one viewport tall */
 @media (min-width: 768px) and (min-height: 501px) {
   .dashboard {
@@ -622,6 +644,7 @@ button.arbolBoton::after {
   display: none;
   margin-bottom: 16px;
 }
+
 
 @media (min-width: 768px) and (min-height: 501px) {
   .pageTitle {

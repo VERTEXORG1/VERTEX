@@ -33,6 +33,9 @@ import type { TrendEstado, TrendModo, TrendSeriesPoint } from './TrendChart';
 import { TrendVariablePicker } from './TrendVariablePicker';
 import { lineaReferencia } from './referenciasTendencia';
 import { ConsolaIcon } from '../consola/ConsolaIcon';
+import { BarraConsola } from '../consola/BarraConsola';
+import { useCelular } from '../consola/useCelular';
+import type { SeccionConsola } from '../consola/BarraConsola';
 import { UsuariosIcon } from './UsuariosIcon';
 import styles from './dashboard.module.css';
 
@@ -217,9 +220,13 @@ interface DashboardPageProps {
   /** Opens the user administration; absent for roles without access */
   onUsuarios?: () => void;
   onConsola?: () => void;
+  /** Solo ADMINISTRADOR (nunca en demo): botones de la consola en el dashboard; abren la consola en esa sección */
+  onSeccion?: (s: SeccionConsola) => void;
 }
 
-export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPageProps) {
+export function DashboardPage({ onLogout, onUsuarios, onConsola, onSeccion }: DashboardPageProps) {
+  // Teléfono (hasta 767 px): los botones de la consola van como pestañas bajo la cabecera
+  const celular = useCelular();
   // Route chosen in the equipment tree, kept across reloads
   const [rutaElegida, setRuta] = useState<string[]>(rutaGuardada);
   // CERO searched in the "CEROS" row, kept across reloads like the route
@@ -464,8 +471,10 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
   // PRUEBA-CERO011: dispositivo del equipo de prueba (solo lo envía el backend para esos equipos)
   const dispositivoPrueba = medicionesBackend.status === 'data' ? medicionesBackend.data.dispositivo : null;
 
+  // Administrador: botones de la consola arriba del contenido y cuadrícula de fondo (el menú azul y su logo no cambian)
+  const barra = (enCelular: boolean) => (onSeccion ? <BarraConsola onSeccion={onSeccion} onLogout={onLogout} celular={enCelular} /> : null);
   return (
-    <div className={styles.dashboard}>
+    <div className={`${styles.dashboard} ${onSeccion ? styles.conCuadricula : ''}`}>
       {/* Desktop sidebar */}
       <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
 
@@ -507,8 +516,11 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
           <LogoutIcon />
         </button>
       </header>
+      {celular && barra(true)}
       <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} />
 
+      <div className={styles.columna}>
+      {!celular && barra(false)}
       <main className={styles.main}>
         <div className={styles.pageTitle}>
           <h1>Resumen operativo</h1>
@@ -612,6 +624,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola }: DashboardPage
           </div>
         </div>
       </main>
+      </div>
     </div>
   );
 }

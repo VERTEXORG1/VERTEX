@@ -25,6 +25,11 @@
   background-image: linear-gradient(var(--g1) 1px, transparent 1px), linear-gradient(90deg, var(--g1) 1px, transparent 1px), linear-gradient(var(--g2) 1px, transparent 1px), linear-gradient(90deg, var(--g2) 1px, transparent 1px);
   background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px;
 }
+.root.soloBarra {
+  /* Solo la barra superior, puesta en el dashboard */
+  flex: none;
+  min-height: 0;
+}
 .root,
 .root * {
   box-sizing: border-box;

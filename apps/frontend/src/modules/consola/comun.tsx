@@ -110,8 +110,15 @@ interface CabeceraProps {
   /** Pestaña "Cambios de estado" (F04, punto 2) activa */
   cambios?: boolean;
   onCambios?: () => void;
+  /** Pestaña "Registro de cambios" activa */
+  registro?: boolean;
+  onRegistro?: () => void;
   /** Avisos pendientes: contador rojo junto a "Cambios de estado" */
   pendientes?: number;
+  /** La barra está puesta en el dashboard: "Dashboard" es la pestaña activa */
+  dashboard?: boolean;
+  /** Sin emblema ni "VERTEX" (en el dashboard el logo ya está en su menú azul) */
+  sinLogo?: boolean;
 }
 
 /** Contador de avisos pendientes de la pestaña "Cambios de estado" */
@@ -124,14 +131,18 @@ function Cuenta({ n }: { n: number }) {
 }
 
 /** Barra superior del escritorio: solo dos botones (Dashboard y Distribución), espacio, rol y cerrar sesión */
-export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, pendientes = 0 }: CabeceraProps) {
-  const enDistribucion = !detalle && !cambios;
+export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, pendientes = 0, dashboard = false, sinLogo = false }: CabeceraProps) {
+  const enDistribucion = !dashboard && !detalle && !cambios && !registro;
   return (
     <div className={styles.top}>
-      <Emblema />
-      <b className={styles.logo}>VERTEX</b>
+      {!sinLogo && (
+        <>
+          <Emblema />
+          <b className={styles.logo}>VERTEX</b>
+        </>
+      )}
       <nav aria-label="Secciones de la consola">
-        <button type="button" className={styles.nb} onClick={onVolver}>
+        <button type="button" className={`${styles.nb} ${dashboard ? styles.on : ''}`} onClick={onVolver} aria-current={dashboard ? 'page' : undefined}>
           Dashboard
         </button>
         <button type="button" className={`${styles.nb} ${enDistribucion ? styles.on : ''}`} onClick={onDistribucion} aria-current={enDistribucion ? 'page' : undefined}>
@@ -148,6 +159,11 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
             <Cuenta n={pendientes} />
           </button>
         )}
+        {onRegistro && (
+          <button type="button" className={`${styles.nb} ${registro ? styles.on : ''}`} onClick={onRegistro} aria-current={registro ? 'page' : undefined}>
+            Registro de cambios
+          </button>
+        )}
       </nav>
       <div className={styles.esp}>
         ESPACIO · PENDIENTE
@@ -162,11 +178,12 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
 }
 
 /** Cabecera y pestañas del celular (cuadro D) */
-export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, pendientes = 0 }: Omit<CabeceraProps, 'rol'>) {
+export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, pendientes = 0, dashboard = false, sinLogo = false }: Omit<CabeceraProps, 'rol'>) {
   const [abierto, setAbierto] = useState(false);
-  const enDistribucion = !detalle && !cambios;
+  const enDistribucion = !dashboard && !detalle && !cambios && !registro;
   return (
     <>
+      {!sinLogo && (
       <div className={styles.ptop}>
         <Emblema chico />
         <b className={styles.logo}>VERTEX</b>
@@ -181,8 +198,9 @@ export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = 
           </div>
         )}
       </div>
+      )}
       <div className={styles.ptabs}>
-        <button type="button" onClick={onVolver}>
+        <button type="button" className={dashboard ? styles.on : undefined} onClick={onVolver} aria-current={dashboard ? 'page' : undefined}>
           Dashboard
         </button>
         <button type="button" className={enDistribucion ? styles.on : undefined} onClick={onDistribucion} aria-current={enDistribucion ? 'page' : undefined}>
@@ -197,6 +215,11 @@ export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = 
           <button type="button" className={cambios ? styles.on : undefined} onClick={onCambios} aria-current={cambios ? 'page' : undefined}>
             Cambios
             <Cuenta n={pendientes} />
+          </button>
+        )}
+        {onRegistro && (
+          <button type="button" className={registro ? styles.on : undefined} onClick={onRegistro} aria-current={registro ? 'page' : undefined}>
+            Registro
           </button>
         )}
       </div>

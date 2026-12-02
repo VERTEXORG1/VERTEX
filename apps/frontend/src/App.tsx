@@ -4,6 +4,7 @@ import { leerSesion, logout, ROLES_ADMIN_USUARIOS } from './modules/auth/auth.se
 import { UsersRolesPage } from './modules/admin/UsersRolesPage';
 import { ConsolaPage } from './modules/consola/ConsolaPage';
 import { puedeVerConsola } from './modules/consola/puedeVerConsola';
+import type { SeccionConsola } from './modules/consola/BarraConsola';
 import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { DEMO_MODE } from './shared/api';
 
@@ -19,6 +20,12 @@ function vistaInicial(): View {
 function App() {
   // A new tab or window always starts at the login
   const [view, setView] = useState<View>(vistaInicial);
+  // Sección con la que se abre la consola (botones del dashboard)
+  const [seccion, setSeccion] = useState<SeccionConsola>('distribucion');
+  const abrirConsola = (s: SeccionConsola) => {
+    setSeccion(s);
+    setView('consola');
+  };
 
   function salir() {
     logout();
@@ -41,14 +48,14 @@ function App() {
   const puedeConsola = puedeVerConsola();
 
   if (view === 'consola' && puedeConsola) {
-    return <ConsolaPage onVolver={() => setView('dashboard')} onLogout={salir} />;
+    return <ConsolaPage onVolver={() => setView('dashboard')} onLogout={salir} seccionInicial={seccion} />;
   }
 
   return (
     <DashboardPage
       onLogout={salir}
       onUsuarios={puedeAdministrar ? () => setView('usuarios') : undefined}
-      onConsola={puedeConsola ? () => setView('consola') : undefined}
+      onSeccion={puedeConsola ? abrirConsola : undefined}
     />
   );
 }

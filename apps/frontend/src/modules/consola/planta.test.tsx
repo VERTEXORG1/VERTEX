@@ -264,6 +264,25 @@ describe('Distribución', () => {
   });
 });
 
+describe('Registro de cambios (F04)', () => {
+  it('la barra lo abre y la Distribución vuelve', async () => {
+    const mock = await simularApi();
+    await pintarConsola();
+    const base = mock.getMockImplementation()!;
+    mock.mockImplementation(async (u: string, i?: { method?: string }) =>
+      new URL(u).pathname.endsWith('/auditoria')
+        ? respuesta({ filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MAN: 0 }, desplazar: 0, tam: 25 })
+        : base(u, i),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Registro de cambios' }));
+    await screen.findByText('Nada coincide con estos filtros.');
+    expect(screen.getByRole('button', { name: 'Registro de cambios' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'Distribución' }).getAttribute('aria-current')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Distribución' }));
+    await screen.findByRole('img', { name: /Línea L1: 5 cajas/ });
+  });
+});
+
 describe('Cambios de estado (punto 2)', () => {
   it('muestra los pendientes con prioridad y clasifica con un motivo', async () => {
     const fetchMock = await simularApi();
@@ -303,7 +322,7 @@ describe('Navegación de la consola', () => {
     const { onVolver } = await pintarConsola();
     const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
     await within(nav).findByText('1');
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Cambios de estado1']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Cambios de estado1', 'Registro de cambios']);
     expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
     fireEvent.click(within(nav).getByRole('button', { name: 'Dashboard' }));
     expect(onVolver).toHaveBeenCalled();
@@ -317,7 +336,7 @@ describe('Navegación de la consola', () => {
     expect(within(migas).getAllByRole('button').map((b) => b.textContent)).toEqual(['← Volver', 'Distribución', 'Línea L1']);
     // La barra muestra Dashboard, Distribución y Detalle (la activa)
     const barra = screen.getByRole('navigation', { name: 'Secciones de la consola' });
-    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle', expect.stringMatching(/^Cambios de estado/)]);
+    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle', expect.stringMatching(/^Cambios de estado/), 'Registro de cambios']);
     expect(within(barra).getByRole('button', { name: 'Detalle' }).getAttribute('aria-current')).toBe('page');
     expect(within(barra).getByRole('button', { name: 'Distribución' }).getAttribute('aria-current')).toBeNull();
     expect(within(migas).getByText('L1-C01')).toBeTruthy();

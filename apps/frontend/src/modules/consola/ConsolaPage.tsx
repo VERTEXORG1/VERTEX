@@ -3,12 +3,14 @@ import { leerSesion } from '../auth/auth.service';
 import { CajaPage } from './caja/CajaPage';
 import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
 import { useCambiosEstado } from './cambios/useCambiosEstado';
+import { RegistroCambiosPage } from './registro/RegistroCambiosPage';
 import { Cabecera, CabeceraCelular } from './comun';
 import { Simbolos } from './Iconos';
 import { DistribucionPage } from './distribucion/DistribucionPage';
 import type { Caja } from './planta.types';
 import { RequiereAdmin } from './RequiereAdmin';
 import { useCelular } from './useCelular';
+import type { SeccionConsola } from './BarraConsola';
 import { useDisponibles } from './useDisponibles';
 import { usePlanta } from './usePlanta';
 import styles from './d4.module.css';
@@ -18,13 +20,15 @@ interface ConsolaPageProps {
   onLogout: () => void;
   /** Solo para la vista previa de desarrollo: abre directo la vista de esta caja */
   cajaInicial?: string | null;
+  /** Sección con la que abre (botones de la consola en el dashboard); por defecto Distribución */
+  seccionInicial?: SeccionConsola;
 }
 
 /**
  * Consola de administrador, copia fiel del boceto D4: "Dashboard" vuelve a VERTEX y "Distribución" muestra el plano de la planta.
  * Un clic en una caja abre SOLO esa caja (árbol, figura y ficha); la barra muestra entonces "Detalle" y un botón "← Volver" regresa a la Distribución. Nunca se ve en la demo.
  */
-export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaPageProps) {
+export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionInicial = 'distribucion' }: ConsolaPageProps) {
   const [codigo, setCodigo] = useState<string | null>(cajaInicial);
   const [foco, setFoco] = useState<number | null>(null);
   const [activar, setActivar] = useState(false);
@@ -33,7 +37,8 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   const { planta, error } = usePlanta(version);
   const disponibles = useDisponibles(version);
   const celular = useCelular();
-  const [enCambios, setEnCambios] = useState(false);
+  const [enCambios, setEnCambios] = useState(seccionInicial === 'cambios');
+  const [enRegistro, setEnRegistro] = useState(seccionInicial === 'registro');
   const cambios = useCambiosEstado();
 
   const abrirCaja = (c: Caja, conActivacion = false) => {
@@ -43,6 +48,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   };
   const aDistribucion = (linea?: number) => {
     setEnCambios(false);
+    setEnRegistro(false);
     setFoco(linea ?? null);
     setActivar(false);
     setCodigo(null);
@@ -52,14 +58,22 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
   const rol = `Administrador${sesion?.username ? ` · ${sesion.username}` : ''}`;
   const caja = codigo && planta ? planta.lineas.flatMap((l) => l.cajas).find((c) => c.caja === codigo) : undefined;
 
-  const enDetalle = !enCambios && !!(planta && codigo && caja);
+  const enDetalle = !enCambios && !enRegistro && !!(planta && codigo && caja);
   const aCambios = () => {
     setEnCambios(true);
+    setEnRegistro(false);
     setCodigo(null);
     cambios.recargar();
   };
+  const aRegistro = () => {
+    setEnRegistro(true);
+    setEnCambios(false);
+    setCodigo(null);
+  };
   let cuerpo;
-  if (enCambios) {
+  if (enRegistro) {
+    cuerpo = <RegistroCambiosPage />;
+  } else if (enCambios) {
     cuerpo = <CambiosEstadoPage lista={cambios.lista} error={cambios.error} onRecargar={cambios.recargar} />;
   } else if (!planta) {
     cuerpo = (
@@ -78,7 +92,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
       <div className={`${styles.root} ${celular ? styles.movil : ''}`}>
         <Simbolos />
         {celular ? (
-          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} pendientes={cambios.lista?.pendientes_total ?? 0} />
+          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} registro={enRegistro} onRegistro={aRegistro} pendientes={cambios.lista?.pendientes_total ?? 0} />
         ) : (
           <Cabecera
             rol={rol}
@@ -88,6 +102,8 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null }: ConsolaP
             detalle={enDetalle}
             cambios={enCambios}
             onCambios={aCambios}
+            registro={enRegistro}
+            onRegistro={aRegistro}
             pendientes={cambios.lista?.pendientes_total ?? 0}
           />
         )}

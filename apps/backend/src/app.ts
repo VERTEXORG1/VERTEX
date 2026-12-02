@@ -3,6 +3,7 @@ import express from 'express';
 import { adminPlantaRouter } from './domains/admin-planta/admin-planta.routes';
 import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { cambiosEstadoRouter } from './domains/cambios-estado/cambios-estado.routes';
+import { auditoriaRouter } from './domains/auditoria/auditoria.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/admin', adminSondasRouter);
   app.use('/api/admin', adminPlantaRouter);
   app.use('/api/admin', cambiosEstadoRouter);
+  app.use('/api/admin', auditoriaRouter);
 
   return app;
 }

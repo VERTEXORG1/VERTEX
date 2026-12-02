@@ -7,6 +7,8 @@ GO
 -- Auxiliar de los procedimientos de planta (V012): escribe una fila EXITO en
 -- Auditoria con el antes, el despues y el motivo. Se llama dentro de la
 -- transaccion del procedimiento que hace el cambio. Re-ejecutable.
+-- V014: el motivo se guarda ademas en la columna Auditoria.motivo (lo que escribio
+-- la persona); detalle conserva el mismo texto para no romper lo existente.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_planta_auditar
@@ -24,8 +26,8 @@ AS
 BEGIN
     SET NOCOUNT ON;
     INSERT INTO dbo.Auditoria
-        (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, valor_anterior, valor_nuevo, detalle, ip_origen)
+        (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, valor_anterior, valor_nuevo, detalle, motivo, ip_origen)
     VALUES
-        (@actor_id, @username, @accion, @entidad, @entidad_id, 'EXITO', @contexto, @anterior, @nuevo, @motivo, @ip_origen);
+        (@actor_id, @username, @accion, @entidad, @entidad_id, 'EXITO', @contexto, @anterior, @nuevo, @motivo, @motivo, @ip_origen);
 END
 GO
