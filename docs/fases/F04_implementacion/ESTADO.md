@@ -18,7 +18,15 @@ Lo hecho y en producción (`vertex.sinerbyte.com`, commits `4f76f34` y `8fb43d5`
 
 **Reglas:** no hacen falta reglas nuevas en `CLAUDE.md` (decisión del 30/11/2026: el error de traspaso fue no nombrar este archivo en el resumen, y la regla ya lo exige). Cada conversación nueva lee primero este archivo y el `CLAUDE.md` de la carpeta que toca, y su primer mensaje es el plan (qué entendió, agentes y modelo, qué se toca, cómo).
 
-**Herramientas de prueba en el PC (borrar al terminar la parte 1):** túnel SSH de solo lectura (puerto local 14330), `.env` temporal en `%LOCALAPPDATA%\Temp\vertex-arbol\`, configuración `backend-tunel` en `.claude/launch.json` (no se sube) y sesión de administrador de prueba en el navegador del panel (token local de 8 h, sin contraseña). Acceso al servidor: `%USERPROFILE%\.vertex\ensayo.json` (utf-8-sig, nunca mostrarlo); ayudante SQL `sqlrun.ps1 <archivo.sql> -Base VERTEX_DEMO` (copia en `%LOCALAPPDATA%\Temp\vertex-arbol\sqlrun.ps1`; lee la clave de `sa` en el servidor).
+**Herramientas de prueba en el PC (se CONSERVAN entre fases; solo se borran si el usuario lo pide; al cerrar una fase solo se detienen los procesos, regla del 01/12/2026):** viven en `%USERPROFILE%\.vertex\pruebas\`:
+- `.env` de prueba: túnel `127.0.0.1:14330`, `VERTEX_PRUEBA`, `JWT_SECRET` propio, sin `SEED_*`.
+- `tunel.sh`: túnel SSH al puerto local 14330, se reconecta solo.
+- `sqlrun.sh <archivo.sql> [BASE]`: ejecuta en el servidor con `sa`, sin mostrar la clave; por defecto en `VERTEX_PRUEBA`.
+- `copia.sql`: rehace `VERTEX_PRUEBA` como copia de `VERTEX_DEMO` (en master); después se borra `/var/opt/mssql/backup/VERTEX_DEMO-para-prueba.bak`.
+- `servir.js`: servidor de bocetos.
+- `token.js`: firma el token de administrador de 8 h → `token.txt`; se guarda en `sessionStorage` con la clave `vx_token` en `localhost:5173`.
+
+En el servidor queda la copia **`VERTEX_PRUEBA`** (rehecha el 01/12/2026 desde `VERTEX_DEMO`). En `.claude/launch.json` (no se sube a git) van las configuraciones `backend-tunel` (puerto 3000) y `bocetos` (puerto 5190). Acceso al servidor: `%USERPROFILE%\.vertex\ensayo.json` (utf-8-sig, nunca mostrarlo).
 
 ## Para empezar
 - Leer solo este archivo y luego:
