@@ -10,6 +10,7 @@ import { Disponibles } from './Disponibles';
 import { LineaMovil } from './LineaMovil';
 import { exportarDistribucion } from './utilidades';
 import styles from '../d4.module.css';
+import l from './marcoL.module.css';
 
 interface DistribucionPageProps {
   lineas: LineaPlanta[];
@@ -20,6 +21,8 @@ interface DistribucionPageProps {
   celular?: boolean;
   /** CEROS sin toma (banco de mecánicos), al final de la Distribución */
   disponibles?: string[];
+  /** Dentro del recuadro en «L»: los avisos (Baliza, Huérfanas, 24 h) están en la columna */
+  marcoL?: boolean;
 }
 
 /** Baja hasta la línea de la miga a la que se volvió */
@@ -30,7 +33,7 @@ function useIrALinea(foco: number | null | undefined) {
 }
 
 /** Cuadro A del boceto D4: leyenda arriba, riel de avisos, Exportar lista y las líneas */
-export function DistribucionPage({ lineas, onAbrir, foco, celular = false, disponibles = [] }: DistribucionPageProps) {
+export function DistribucionPage({ lineas, onAbrir, foco, celular = false, disponibles = [], marcoL = false }: DistribucionPageProps) {
   useIrALinea(foco);
   const [globo, setGlobo] = useState<GloboAbierto | null>(null);
   const cerrarGlobo = useCallback(() => setGlobo(null), []);
@@ -74,16 +77,29 @@ export function DistribucionPage({ lineas, onAbrir, foco, celular = false, dispo
     );
   }
 
+  const exportar = (
+    <button type="button" className={`${styles.btn} ${styles.exp}`} onClick={() => exportarDistribucion(lineas)}>
+      <Ico n="down" />
+      Exportar lista
+    </button>
+  );
   return (
     <>
-      <LeyendaMarcas />
-      <div className={styles.rail}>
-        <RielAvisos />
-        <button type="button" className={`${styles.btn} ${styles.exp}`} onClick={() => exportarDistribucion(lineas)}>
-          <Ico n="down" />
-          Exportar lista
-        </button>
-      </div>
+      {marcoL ? (
+        // Recuadro en «L»: los avisos están en la columna; «Exportar lista» va junto a la leyenda
+        <div className={l.cabecera}>
+          <LeyendaMarcas sin={['Baliza']} />
+          {exportar}
+        </div>
+      ) : (
+        <>
+          <LeyendaMarcas />
+          <div className={styles.rail}>
+            <RielAvisos />
+            {exportar}
+          </div>
+        </>
+      )}
       <div className={styles.lines}>
         {lineas.map((l, i) => (
           <LineaDesk key={l.linea} linea={l} indice={i} total={lineas.length} onAbrir={onAbrir} onPendientes={abrirGlobo} />

@@ -1,0 +1,459 @@
+/* Recuadro en «L» de la Distribución (02/12/2026): mismo marco del dashboard (boceto D6):
+   columna de 240 px con el logo en una franja de 72 px, barra BarraL del mismo alto y azul.
+   Solo en el computador; el celular sigue con su cabecera. */
+
+.marco {
+  --l-alto: 72px;
+  --l-azul: #1F3864; /* = --vx-primary, el azul de la columna del dashboard */
+  --l-col: 240px;
+  flex-direction: row !important;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+/* Derecha: barra arriba y debajo el contenido, que desplaza por dentro */
+.derecha {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.contenido {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* Esquina interior redondeada donde el contenido entra en el marco azul */
+.derecha::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--l-alto);
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 100% 100%, transparent 21.5px, var(--l-azul) 22px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ---------- columna ---------- */
+.col {
+  width: var(--l-col);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--l-azul);
+  color: rgba(255, 255, 255, 0.78);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.col:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.logo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--l-alto);
+  padding: 0 16px;
+  /* La línea: cian bajo «VERTEX», sigue en blanco tenue como borde de la barra */
+  background: linear-gradient(90deg, rgba(53, 224, 210, 0), rgba(53, 224, 210, 0.55) 40px) left bottom / 100% 1px no-repeat;
+}
+.marca {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.marca img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nombre {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: #fff;
+}
+.nombre b {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+}
+.nombre small {
+  margin-top: 3px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px 6px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.cab span {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Avisos: barrita de color a la izquierda, ícono, nombre y número */
+.avisos {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aviso {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px 0 12px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  cursor: default;
+}
+.aviso::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c);
+}
+.aviso svg {
+  flex: none;
+  color: var(--c);
+}
+.aviso span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aviso b {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Baliza: el aviso se despliega como el árbol */
+.avisoBoton {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.avisoBoton:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.avisoBoton:focus-visible {
+  outline: 2px solid #35E0D2;
+  outline-offset: -2px;
+}
+.avisoBoton .chev {
+  color: rgba(255, 255, 255, 0.6);
+  margin-left: -4px;
+  margin-right: -3px;
+  transition: transform 0.15s;
+}
+.abierto .chev {
+  transform: rotate(90deg);
+}
+.aviso b.alerta {
+  background: #FF6B61;
+  color: #2A0606;
+}
+.balizas,
+.balizaHijos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.balizas {
+  position: relative;
+  margin: 2px 0 4px 14px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  /* Muchas balizas: la lista desplaza por dentro y no empuja las líneas */
+  max-height: 40vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.balizaHijos {
+  margin-left: 14px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+.balizaFila {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.balizaFila:hover {
+  background: rgba(255, 107, 97, 0.16);
+  color: #fff;
+}
+.balizaFila:focus-visible {
+  outline: 2px solid #35E0D2;
+  outline-offset: -2px;
+}
+.balizaFila svg {
+  flex: none;
+  opacity: 0.75;
+}
+.balizaFila small {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+}
+.balizaNodo {
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.balizaToma {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(255, 107, 97, 0.22);
+  color: #FFD2CE;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+}
+/* Punto rojo que late: la baliza está encendida */
+.balizaPunto {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #FF6B61;
+  box-shadow: 0 0 0 0 rgba(255, 107, 97, 0.6);
+  animation: latido 1.6s ease-out infinite;
+}
+@keyframes latido {
+  70% {
+    box-shadow: 0 0 0 6px rgba(255, 107, 97, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 97, 0);
+  }
+}
+.balizaVacia {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px 20px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11.5px;
+}
+.balizaVacia svg {
+  color: #55D88A;
+}
+.lineaAvisos i.hay {
+  color: #FFD2CE;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .balizaPunto {
+    animation: none;
+  }
+  .avisoBoton .chev {
+    transition: none;
+  }
+}
+
+/* Líneas */
+.lineas {
+  padding: 0 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.linea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.linea:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.linea:focus-visible {
+  outline: 2px solid #35E0D2;
+  outline-offset: -2px;
+}
+.elegida,
+.elegida:hover {
+  background: rgba(127, 168, 255, 0.2);
+  color: #fff;
+}
+.elegida::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #7FA8FF;
+}
+.lineaNombre {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+.lineaNombre svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.lineaNombre small {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.lineaMeta {
+  padding-left: 22px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+}
+.lineaAvisos {
+  display: flex;
+  gap: 10px;
+  padding-left: 22px;
+}
+.lineaAvisos i {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  font-style: normal;
+}
+.lineaAvisos svg {
+  color: var(--c);
+}
+
+/* Pie: Cerrar sesión (rojo suave), como en el dashboard */
+.pie {
+  margin-top: auto;
+  padding: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.salir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #FFB4AE;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.salir:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.salir:focus-visible {
+  outline: 2px solid #35E0D2;
+  outline-offset: -2px;
+}
+
+/* Sin el riel de avisos (pasó a la columna): leyenda y «Exportar lista» en una fila */
+.cabecera {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 20px 0;
+}
+.cabecera > div:first-child {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

@@ -1,0 +1,31 @@
+import type { Caja, LineaPlanta } from '../planta.types';
+
+/**
+ * Baliza encendida (02/12/2026): un nodo recibe del inversor corriente o voltaje en una toma
+ * que no tiene sonda, así que no se sabe de qué CERO son los datos.
+ * Aproximación aprobada (opción A) mientras llega la Etapa 3: la caja tiene nodo y la toma tiene
+ * inversor asignado y no tiene sonda. En la Etapa 3 se le suma «y está llegando señal».
+ */
+export interface Baliza {
+  caja: Caja;
+  /** Números de las tomas con la baliza encendida (1 = T1, 2 = T2) */
+  tomas: number[];
+}
+
+export function balizasDe(lineas: LineaPlanta[]): Baliza[] {
+  const lista: Baliza[] = [];
+  for (const l of lineas) {
+    for (const c of l.cajas) {
+      if (!c.activa || !c.nodo) continue;
+      const tomas = c.tomas.filter((t) => !!t.inversor && !t.sonda).map((t) => t.toma);
+      if (tomas.length) lista.push({ caja: c, tomas: tomas.sort((a, b) => a - b) });
+    }
+  }
+  return lista;
+}
+
+/** Tomas con baliza (lo que cuenta el aviso) */
+export const totalBalizas = (b: Baliza[]) => b.reduce((n, x) => n + x.tomas.length, 0);
+
+/** Nodo completo: todas las tomas de la caja tienen la baliza encendida */
+export const nodoCompleto = (b: Baliza) => b.tomas.length > 1 && b.tomas.length === b.caja.tomas.length;

@@ -1,4 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { BarraL, ICONOS_L } from './BarraL';
+import type { PestanaL } from './BarraL';
+import { ColumnaDistribucion } from './distribucion/ColumnaDistribucion';
+import marco from './distribucion/marcoL.module.css';
 import { leerSesion } from '../auth/auth.service';
 import { CajaPage } from './caja/CajaPage';
 import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
@@ -42,6 +46,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const [enRegistro, setEnRegistro] = useState(seccionInicial === 'registro');
   const [enProduccion, setEnProduccion] = useState(seccionInicial === 'produccion');
   const cambios = useCambiosEstado();
+  const contenidoRef = useRef<HTMLDivElement>(null);
 
   const abrirCaja = (c: Caja, conActivacion = false) => {
     setFoco(null);
@@ -97,7 +102,33 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   } else if (codigo && caja) {
     cuerpo = <CajaPage key={caja.caja} caja={caja} planta={planta} version={version} onCambio={alCambiar} onDistribucion={aDistribucion} celular={celular} activarInicial={activar} />;
   } else {
-    cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} disponibles={disponibles} />;
+    cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} disponibles={disponibles} marcoL={!celular} />;
+  }
+
+  // Recuadro en «L» (boceto D6, 02/12/2026): por ahora solo la Distribución en el computador
+  const enDistribucion = !celular && !enCambios && !enRegistro && !enProduccion && !!planta && !enDetalle;
+  if (enDistribucion && planta) {
+    const pestanas: PestanaL[] = [
+      { clave: 'dashboard', texto: 'Dashboard', icono: ICONOS_L.dashboard, onClick: onVolver },
+      { clave: 'distribucion', texto: 'Distribución', icono: ICONOS_L.distribucion, activa: true, onClick: () => aDistribucion() },
+      { clave: 'cambios', texto: 'Cambios de estado', icono: ICONOS_L.cambios, cuenta: cambios.lista?.pendientes_total ?? 0, onClick: aCambios },
+      { clave: 'registro', texto: 'Registro de cambios', icono: ICONOS_L.registro, onClick: aRegistro },
+      { clave: 'produccion', texto: 'Producción', icono: ICONOS_L.produccion, onClick: aProduccion },
+    ];
+    return (
+      <RequiereAdmin>
+        <div className={`${styles.root} ${marco.marco}`}>
+          <Simbolos />
+          <ColumnaDistribucion lineas={planta.lineas} disponibles={disponibles.length} contenedor={contenidoRef} onLogout={onLogout} onAbrir={abrirCaja} />
+          <div className={marco.derecha}>
+            <BarraL pestanas={pestanas} usuario={sesion?.username ?? ''} rol="Administrador" bateria={null} etiqueta="Secciones de la consola" />
+            <div className={marco.contenido} ref={contenidoRef}>
+              {cuerpo}
+            </div>
+          </div>
+        </div>
+      </RequiereAdmin>
+    );
   }
 
   return (

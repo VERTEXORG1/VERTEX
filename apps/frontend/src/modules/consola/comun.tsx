@@ -33,7 +33,8 @@ export function PillPendiente() {
   );
 }
 
-export function LeyendaMarcas() {
+/** `sin`: marcas que ya no van en la leyenda (p. ej. la Baliza, que pasó a la columna del recuadro en «L») */
+export function LeyendaMarcas({ sin = [] }: { sin?: string[] }) {
   return (
     <div className={styles.leg}>
       <h4>
@@ -41,7 +42,7 @@ export function LeyendaMarcas() {
         <br />
         LAS MARCAS
       </h4>
-      {MARCAS.map((m) => (
+      {MARCAS.filter((m) => !sin.includes(m.nombre)).map((m) => (
         <div key={m.nombre}>
           <Pill fondo={m.fondo} tinta={m.tinta} icono={m.icono}>
             {m.nombre}
