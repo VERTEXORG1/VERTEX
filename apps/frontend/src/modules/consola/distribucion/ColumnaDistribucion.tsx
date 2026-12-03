@@ -109,6 +109,35 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
   );
 }
 
+/**
+ * Avisos de 24 h desplegado (02/12/2026): disponibilidad de la red. Con señal / Sin señal, y debajo de cada uno
+ * los tramos de tiempo («lun 01/12 · 08:10–09:45»). Por ahora sin datos: el procedimiento que detecta la pérdida
+ * de señal por los paquetes que el ESP32 deja de enviar llega en una tarea aparte.
+ */
+const GRUPOS_SENAL = [
+  { clave: 'con', texto: 'Con señal', emoji: '📶', title: 'Tramos en que los nodos enviaron paquetes a tiempo' },
+  { clave: 'sin', texto: 'Sin señal', emoji: '📵', title: 'Tramos en que los nodos dejaron de enviar paquetes (se perdió la red)' },
+];
+
+function ListaSenal() {
+  return (
+    <ul id="vx-lista-senal" className={styles.balizas} aria-label="Disponibilidad de la red">
+      {GRUPOS_SENAL.map((g) => (
+        <li key={g.clave}>
+          <div className={styles.senalGrupo} title={g.title}>
+            <span className={styles.senalEmoji} aria-hidden="true">
+              {g.emoji}
+            </span>
+            <span className={styles.balizaNodo}>{g.texto}</span>
+            <small>—</small>
+          </div>
+          <p className={styles.senalVacia}>Sin registros todavía</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const irA = (id: string) => {
   const quieto = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.getElementById(id)?.scrollIntoView?.({ block: 'start', behavior: quieto ? 'auto' : 'smooth' });
@@ -123,6 +152,7 @@ export function ColumnaDistribucion({ lineas, disponibles, contenedor, onLogout,
   const balizas = useMemo(() => balizasDe(lineas), [lineas]);
   const nBalizas = totalBalizas(balizas);
   const [balizaAbierta, setBalizaAbierta] = useState(false);
+  const [senalAbierta, setSenalAbierta] = useState(false);
   const totalCeros = lineas.reduce((n, l) => n + resumenLinea(l).ceros, 0);
   return (
     <aside className={styles.col} aria-label="Líneas y avisos">
@@ -155,6 +185,23 @@ export function ColumnaDistribucion({ lineas, disponibles, contenedor, onLogout,
                 <b className={nBalizas > 0 ? styles.alerta : undefined}>{nBalizas}</b>
               </button>
               {balizaAbierta && <ListaBalizas balizas={balizas} onAbrir={onAbrir} />}
+            </li>
+          ) : a.clave === 'alerta' ? (
+            <li key={a.clave} style={{ ['--c' as string]: a.color }}>
+              <button
+                type="button"
+                className={`${styles.aviso} ${styles.avisoBoton} ${senalAbierta ? styles.abierto : ''}`}
+                aria-expanded={senalAbierta}
+                aria-controls="vx-lista-senal"
+                onClick={() => setSenalAbierta((v) => !v)}
+                title="Disponibilidad de la red: tramos con señal y sin señal de los nodos"
+              >
+                <Ico n="chev" size={10} className={styles.chev} />
+                <Ico n={a.icono} size={13} />
+                <span>{a.texto}</span>
+                <b>—</b>
+              </button>
+              {senalAbierta && <ListaSenal />}
             </li>
           ) : (
             <li key={a.clave} className={styles.aviso} style={{ ['--c' as string]: a.color }} title={`${a.texto}: ${PENDIENTE}`}>

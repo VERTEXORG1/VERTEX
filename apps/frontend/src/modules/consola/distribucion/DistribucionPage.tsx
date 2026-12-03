@@ -86,9 +86,8 @@ export function DistribucionPage({ lineas, onAbrir, foco, celular = false, dispo
   return (
     <>
       {marcoL ? (
-        // Recuadro en «L»: los avisos están en la columna; «Exportar lista» va junto a la leyenda
-        <div className={l.cabecera}>
-          <LeyendaMarcas sin={['Baliza']} />
+        // Recuadro en «L»: los avisos están en la columna; sin «Cómo leer las marcas» (pedido del usuario, 02/12/2026)
+        <div className={`${l.cabecera} ${l.soloExportar}`}>
           {exportar}
         </div>
       ) : (

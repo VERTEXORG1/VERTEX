@@ -305,6 +305,33 @@
 .balizaVacia svg {
   color: #55D88A;
 }
+/* Avisos de 24 h desplegado: Con señal / Sin señal y sus tramos */
+.senalGrupo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 6px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+}
+.senalGrupo small {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 10.5px;
+}
+.senalEmoji {
+  flex: none;
+  width: 16px;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+}
+.senalVacia {
+  margin: 0 0 4px 29px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+}
 .lineaAvisos i.hay {
   color: #FFD2CE;
   font-weight: 700;
@@ -451,6 +478,10 @@
   align-items: center;
   gap: 12px;
   margin: 8px 20px 0;
+}
+/* Sin la leyenda: «Exportar lista» sola, a la derecha */
+.soloExportar {
+  justify-content: flex-end;
 }
 .cabecera > div:first-child {
   flex: 1;
