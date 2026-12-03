@@ -488,3 +488,287 @@
   min-width: 0;
   margin: 0;
 }
+
+/* ---------- piezas comunes de las columnas (Cambios, Registro, Producción) ---------- */
+.pieExtra {
+  padding-bottom: 6px;
+}
+.pieExtra button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pieExtra button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.pieExtra svg {
+  flex: none;
+}
+
+/* Fila plana con número (Cambios de estado) */
+.itemCol {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: calc(100% - 16px);
+  margin: 0 8px 2px;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.itemCol:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.itemCol:focus-visible,
+.nodoNombre:focus-visible,
+.nodoFlecha:focus-visible,
+.fecha input:focus-visible,
+.limpiar:focus-visible {
+  outline: 2px solid #35E0D2;
+  outline-offset: -2px;
+}
+.itemCol b {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.itemCol b.alerta {
+  background: #FFB547;
+  color: #2A1A00;
+}
+.itemElegido,
+.itemElegido:hover {
+  background: rgba(127, 168, 255, 0.2);
+  color: #fff;
+}
+
+/* Árbol con flechas, como el del dashboard */
+.nodos,
+.nodoHijos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nodos {
+  padding: 0 8px 8px;
+}
+.nodoHijos {
+  margin-left: 11px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+.nodoFila {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  border-radius: 6px;
+}
+.nodoFila:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.nodoElegido,
+.nodoElegido:hover {
+  background: rgba(127, 168, 255, 0.2);
+}
+.nodoFlecha {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+.nodoFlecha .chev {
+  transition: transform 0.15s;
+}
+.nodoNombre {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.nodoNombre span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nodoNombre b {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.nodoElegido .nodoNombre {
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Filtro de fechas (Registro de cambios) */
+.fechas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 16px 10px;
+}
+.fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+.fecha input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  color-scheme: dark;
+}
+.limpiar {
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.limpiar:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+/* Botón principal de la columna (Pegar programa) */
+.principal {
+  margin: 4px 16px 6px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: #35E0D2;
+  color: #06222C;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.principal:hover:not(:disabled) {
+  background: #5FEADF;
+}
+.principal:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.principal:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nodoFlecha .chev {
+    transition: none;
+  }
+}
+
+/* Teléfono acostado: la misma L, con la columna angosta y la barra compacta */
+@media (orientation: landscape) and (max-height: 500px) {
+  .marco {
+    --l-alto: 48px;
+    --l-col: 150px;
+  }
+  .logo {
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .marca {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+  }
+  .nombre b {
+    font-size: 13px;
+    letter-spacing: 0.18em;
+  }
+  .nombre small {
+    display: none;
+  }
+  .cab {
+    padding: 8px 10px 4px;
+  }
+  .avisos,
+  .lineas {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .nodos {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .lineaMeta,
+  .lineaAvisos {
+    padding-left: 0;
+  }
+  .lineaAvisos {
+    gap: 6px;
+  }
+  .itemCol {
+    width: calc(100% - 8px);
+    margin: 0 4px 2px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .fechas {
+    padding: 0 10px 8px;
+  }
+  .principal {
+    margin: 4px 10px 6px;
+  }
+  .salirTexto {
+    font-size: 12px;
+  }
+}

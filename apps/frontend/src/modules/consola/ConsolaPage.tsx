@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
-import { BarraL, ICONOS_L } from './BarraL';
+import { ICONOS_L } from './BarraL';
 import type { PestanaL } from './BarraL';
 import { ColumnaDistribucion } from './distribucion/ColumnaDistribucion';
-import marco from './distribucion/marcoL.module.css';
+import { MarcoL } from './MarcoL';
+import type { Marco } from './MarcoL';
 import { leerSesion } from '../auth/auth.service';
 import { CajaPage } from './caja/CajaPage';
 import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
@@ -86,13 +87,33 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     setEnCambios(false);
     setCodigo(null);
   };
+  // Recuadro en «L» (boceto D6, 02/12/2026): Distribución, Cambios de estado, Registro y Producción,
+  // en computador y en teléfono acostado. La vista de una caja y el teléfono vertical siguen como antes.
+  const enMarco = !celular && !enDetalle && (enCambios || enRegistro || enProduccion || !!planta);
+  const pestanas = (): PestanaL[] => [
+    { clave: 'dashboard', texto: 'Dashboard', icono: ICONOS_L.dashboard, onClick: onVolver },
+    { clave: 'distribucion', texto: 'Distribución', icono: ICONOS_L.distribucion, activa: !enCambios && !enRegistro && !enProduccion, onClick: () => aDistribucion() },
+    { clave: 'cambios', texto: 'Cambios de estado', icono: ICONOS_L.cambios, activa: enCambios, cuenta: cambios.lista?.pendientes_total ?? 0, onClick: aCambios },
+    { clave: 'registro', texto: 'Registro de cambios', icono: ICONOS_L.registro, activa: enRegistro, onClick: aRegistro },
+    { clave: 'produccion', texto: 'Producción', icono: ICONOS_L.produccion, activa: enProduccion, onClick: aProduccion },
+  ];
+  // Cada pantalla entrega su columna y su cuerpo; sin marco (celular) solo se pinta el cuerpo
+  const marco: Marco = (columna, contenido) =>
+    enMarco ? (
+      <MarcoL pestanas={pestanas()} usuario={sesion?.username ?? ''} columna={columna} contenidoRef={contenidoRef}>
+        {contenido}
+      </MarcoL>
+    ) : (
+      contenido
+    );
+
   let cuerpo;
   if (enProduccion) {
-    cuerpo = <ProduccionPage />;
+    cuerpo = <ProduccionPage marco={marco} onLogout={onLogout} />;
   } else if (enRegistro) {
-    cuerpo = <RegistroCambiosPage />;
+    cuerpo = <RegistroCambiosPage marco={marco} onLogout={onLogout} />;
   } else if (enCambios) {
-    cuerpo = <CambiosEstadoPage lista={cambios.lista} error={cambios.error} onRecargar={cambios.recargar} />;
+    cuerpo = <CambiosEstadoPage lista={cambios.lista} error={cambios.error} onRecargar={cambios.recargar} actualizado={cambios.actualizado} marco={marco} onLogout={onLogout} />;
   } else if (!planta) {
     cuerpo = (
       <p className={styles.nota} style={{ padding: 16 }} role={error ? 'alert' : undefined}>
@@ -105,30 +126,12 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     cuerpo = <DistribucionPage lineas={planta.lineas} onAbrir={abrirCaja} foco={foco} celular={celular} disponibles={disponibles} marcoL={!celular} />;
   }
 
-  // Recuadro en «L» (boceto D6, 02/12/2026): por ahora solo la Distribución en el computador
-  const enDistribucion = !celular && !enCambios && !enRegistro && !enProduccion && !!planta && !enDetalle;
-  if (enDistribucion && planta) {
-    const pestanas: PestanaL[] = [
-      { clave: 'dashboard', texto: 'Dashboard', icono: ICONOS_L.dashboard, onClick: onVolver },
-      { clave: 'distribucion', texto: 'Distribución', icono: ICONOS_L.distribucion, activa: true, onClick: () => aDistribucion() },
-      { clave: 'cambios', texto: 'Cambios de estado', icono: ICONOS_L.cambios, cuenta: cambios.lista?.pendientes_total ?? 0, onClick: aCambios },
-      { clave: 'registro', texto: 'Registro de cambios', icono: ICONOS_L.registro, onClick: aRegistro },
-      { clave: 'produccion', texto: 'Producción', icono: ICONOS_L.produccion, onClick: aProduccion },
-    ];
-    return (
-      <RequiereAdmin>
-        <div className={`${styles.root} ${marco.marco}`}>
-          <Simbolos />
-          <ColumnaDistribucion lineas={planta.lineas} disponibles={disponibles.length} contenedor={contenidoRef} onLogout={onLogout} onAbrir={abrirCaja} />
-          <div className={marco.derecha}>
-            <BarraL pestanas={pestanas} usuario={sesion?.username ?? ''} rol="Administrador" bateria={null} etiqueta="Secciones de la consola" />
-            <div className={marco.contenido} ref={contenidoRef}>
-              {cuerpo}
-            </div>
-          </div>
-        </div>
-      </RequiereAdmin>
-    );
+  if (enMarco) {
+    // Distribución: su columna (avisos y líneas) se arma aquí porque necesita la planta y el área que desplaza
+    if (!enCambios && !enRegistro && !enProduccion && planta) {
+      return marco(<ColumnaDistribucion lineas={planta.lineas} disponibles={disponibles.length} contenedor={contenidoRef} onLogout={onLogout} onAbrir={abrirCaja} />, cuerpo);
+    }
+    return cuerpo;
   }
 
   return (

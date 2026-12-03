@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { fechaHoraColombia } from '../fechaColombia';
+import { ColumnaMarco, FilaColumna, SIN_MARCO, TituloColumna } from '../MarcoL';
+import type { Marco } from '../MarcoL';
 import { DialogoClasificar } from './DialogoClasificar';
 import { TEXTO_TIPO, textoMotivo } from './cambiosEstado.service';
 import type { CambioEstado, ListaCambios } from './cambiosEstado.service';
@@ -11,7 +13,16 @@ interface Props {
   lista: ListaCambios | null;
   error: string;
   onRecargar: () => void;
+  /** Hora en que llegó la última lista (se muestra «Actualizado hh:mm») */
+  actualizado?: Date | null;
+  /** Marco en «L»: recibe la columna y el cuerpo de esta pantalla */
+  marco?: Marco;
+  onLogout?: () => void;
 }
+
+const horaLocal = (f: Date) => f.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const TITULO: Record<Pestana, string> = { pendientes: 'Cambios de estado · Pendientes', historial: 'Cambios de estado · Historial', cortes: 'Cambios de estado · Cortes de energía' };
 
 const donde = (c: CambioEstado) => (c.caja ? `${c.caja} · toma ${c.toma}` : '—');
 
@@ -38,42 +49,48 @@ function duracion(min: number | null) {
  * Pestaña "Cambios de estado" de la consola: Pendientes (prioridad alta arriba, botón "Clasificar"),
  * Historial (quién clasificó: usuario o sistema) y Cortes de energía. Horas en Colombia.
  */
-export function CambiosEstadoPage({ lista, error, onRecargar }: Props) {
+export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null, marco = SIN_MARCO, onLogout = () => undefined }: Props) {
   const [pestana, setPestana] = useState<Pestana>('pendientes');
   const [clasificando, setClasificando] = useState<CambioEstado | null>(null);
 
+  const columna = (
+    <ColumnaMarco etiqueta="Cambios de estado" onLogout={onLogout}>
+      <TituloColumna>Cambios de estado</TituloColumna>
+      {(
+        [
+          ['pendientes', 'Pendientes', lista?.pendientes.length ?? 0],
+          ['historial', 'Historial', lista?.historial.length ?? 0],
+          ['cortes', 'Cortes de energía', lista?.cortes.length ?? 0],
+        ] as [Pestana, string, number][]
+      ).map(([p, texto, n]) => (
+        <FilaColumna key={p} texto={texto} cuenta={n} activa={pestana === p} alta={p === 'pendientes'} onClick={() => setPestana(p)} />
+      ))}
+    </ColumnaMarco>
+  );
+
   if (!lista) {
-    return (
+    return marco(
+      columna,
       <p className={styles.nota} style={{ padding: 16 }} role={error ? 'alert' : undefined}>
         {error || 'Cargando…'}
-      </p>
+      </p>,
     );
   }
 
-  const pestanas: [Pestana, string, number][] = [
-    ['pendientes', 'Pendientes', lista.pendientes.length],
-    ['historial', 'Historial', lista.historial.length],
-    ['cortes', 'Cortes de energía', lista.cortes.length],
-  ];
-
-  return (
+  return marco(
+    columna,
     <div className={styles.cambios}>
       <div className={styles.cambiosCab}>
-        <h2>Cambios de estado</h2>
-        <button type="button" className={`${styles.btn} ${styles.s}`} onClick={onRecargar}>
-          Revisar ahora
-        </button>
+        <h2>{TITULO[pestana]}</h2>
+        {actualizado && (
+          <span className={styles.actualizado} title="La lista se actualiza sola cada 5 minutos">
+            Actualizado {horaLocal(actualizado)}
+          </span>
+        )}
         <p className={styles.nota}>
           Se revisa cada 5 min. Aviso si una toma pasa más de {lista.clave_min} min sin datos. Última lectura de la planta:{' '}
           {fechaHoraColombia(lista.referencia)} (hora de Colombia).
         </p>
-      </div>
-      <div className={styles.cambiosTabs} role="tablist">
-        {pestanas.map(([p, texto, n]) => (
-          <button key={p} type="button" role="tab" aria-selected={pestana === p} className={pestana === p ? styles.on : undefined} onClick={() => setPestana(p)}>
-            {texto} <span className={`${styles.cuenta} ${p === 'pendientes' && n > 0 ? styles.cuentaAlta : ''}`}>{n}</span>
-          </button>
-        ))}
       </div>
       {error && (
         <p className={styles.error} role="alert">
@@ -204,6 +221,6 @@ export function CambiosEstadoPage({ lista, error, onRecargar }: Props) {
           }}
         />
       )}
-    </div>
+    </div>,
   );
 }

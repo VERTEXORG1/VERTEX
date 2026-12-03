@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* Registro de cambios (F04): lista, filtros, "Mostrar más", detalle antes → después y textos. */
@@ -65,7 +65,7 @@ describe('RegistroCambiosPage', () => {
       contadores: CONT,
       porArea: POR_AREA,
       desplazar: 0,
-      tam: 25,
+      tam: 50,
     }));
     await pintar();
     await screen.findByText('Entró al sistema');
@@ -75,15 +75,15 @@ describe('RegistroCambiosPage', () => {
     expect(screen.getByText('Falló')).toBeTruthy();
     expect(screen.getAllByText('Sistema').length).toBeGreaterThan(0);
     expect(screen.getByText('Automático')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Planta\s*20/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Planta\s*20/ })).toBeTruthy();
     expect(screen.getByText('Fallos o negados:').textContent).toContain('3');
   });
 
   it('el filtro de área pide con area y Limpiar filtros vuelve a Todo y sin fechas', async () => {
-    const mock = simular(() => ({ filas: [fila(0)], contadores: CONT, porArea: POR_AREA, desplazar: 0, tam: 25 }));
+    const mock = simular(() => ({ filas: [fila(0)], contadores: CONT, porArea: POR_AREA, desplazar: 0, tam: 50 }));
     await pintar();
     await screen.findByText('Entró al sistema');
-    fireEvent.click(screen.getByRole('button', { name: /Planta/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Planta/ }));
     await waitFor(() => expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('area') === 'PLA')).toBe(true));
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-30' } });
     await waitFor(() => expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('desde') === '2026-11-30')).toBe(true));
@@ -95,26 +95,85 @@ describe('RegistroCambiosPage', () => {
       expect(u.searchParams.get('desplazar')).toBe('0');
     });
     expect((screen.getByLabelText('Desde') as HTMLInputElement).value).toBe('');
-    expect(screen.getByRole('button', { name: /Todo/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Todo/ }).getAttribute('aria-current')).toBe('true');
   });
 
-  it('"Mostrar 25 más" pide la página siguiente con desplazar y la agrega; al final dice "Fin de la lista"', async () => {
+  it('"Mostrar 50 más" pide la página siguiente con desplazar y la agrega; al final dice "Fin de la lista"', async () => {
     const pagina = (desde: number, n: number) => Array.from({ length: n }, (_, i) => fila(desde + i, { accion: 'CAJA_EDITAR', area: 'PLA' }));
     const mock = simular((u) => {
       const d = Number(u.searchParams.get('desplazar'));
-      return { filas: d === 0 ? pagina(0, 25) : pagina(25, 15), contadores: CONT, porArea: POR_AREA, desplazar: d, tam: 25 };
+      return { filas: d === 0 ? pagina(0, 50) : pagina(50, 15), contadores: { ...CONT, cambios: 65 }, porArea: POR_AREA, desplazar: d, tam: 50 };
     });
     await pintar();
-    await screen.findByText('Mostrar 25 más (15 restantes)');
-    expect(screen.getAllByText('Cambió datos de una caja')).toHaveLength(25);
-    fireEvent.click(screen.getByRole('button', { name: /Mostrar 25 más/ }));
-    await screen.findByText('Fin de la lista · 40 cambios');
-    expect(screen.getAllByText('Cambió datos de una caja')).toHaveLength(40);
-    expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('desplazar') === '25')).toBe(true);
+    await screen.findByText('Mostrar 50 más (15 restantes)');
+    expect(screen.getAllByText('Cambió datos de una caja')).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: /Mostrar 50 más/ }));
+    await screen.findByText('Fin de la lista · 65 cambios');
+    expect(screen.getAllByText('Cambió datos de una caja')).toHaveLength(65);
+    expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('desplazar') === '50')).toBe(true);
+  });
+
+  it('el árbol: Todo → áreas → acciones; la flecha despliega y un clic en una acción filtra esa acción', async () => {
+    const mock = simular((u) => ({
+      filas: [fila(0, { accion: 'CAJA_EDITAR', area: 'PLA' }), fila(1, { accion: 'SONDA_BAJA', area: 'PLA' })],
+      contadores: CONT,
+      porArea: POR_AREA,
+      desplazar: 0,
+      tam: Number(u.searchParams.get('tam')),
+    }));
+    await pintar();
+    await screen.findByText('Cambió datos de una caja');
+    // Las cinco áreas cuelgan de Todo y aún no se ven sus acciones
+    for (const n of ['Seguridad', 'Planta', 'Ajustes', 'Producción', 'Mantenimiento']) expect(screen.getByRole('button', { name: new RegExp(`^${n}`) })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dio de baja una sonda' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Desplegar Planta' }));
+    expect(screen.getByRole('button', { name: 'Cerrar Planta' }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(await screen.findByRole('button', { name: 'Dio de baja una sonda' }));
+    await waitFor(() => expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('area') === 'PLA')).toBe(true));
+    // La acción filtra las filas: solo queda la baja de sonda
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Cambió datos de una caja' })).toBeNull());
+    expect(screen.getAllByText('Dio de baja una sonda').length).toBeGreaterThan(1);
+    expect(screen.getByRole('button', { name: 'Dio de baja una sonda' }).getAttribute('aria-current')).toBe('true');
+    // Un clic en el área quita el filtro de acción
+    fireEvent.click(screen.getByRole('button', { name: /^Planta/ }));
+    await screen.findByRole('cell', { name: 'Cambió datos de una caja' });
+    fireEvent.click(screen.getByRole('button', { name: /^Todo/ }));
+    await waitFor(() => {
+      const u = new URL(mock.mock.calls[mock.mock.calls.length - 1][0]);
+      expect(u.searchParams.get('area')).toBeNull();
+      expect(u.searchParams.get('tam')).toBe('50');
+    });
+  });
+
+  it('con una acción elegida, si no hay coincidencias en lo cargado avisa y ofrece buscar en más filas', async () => {
+    simular((u) => ({
+      filas: Array.from({ length: 50 }, (_, i) => fila(i, { accion: 'CAJA_EDITAR', area: 'PLA' })),
+      contadores: { ...CONT, cambios: 80 },
+      porArea: POR_AREA,
+      desplazar: Number(u.searchParams.get('desplazar')),
+      tam: 50,
+    }));
+    await pintar();
+    await screen.findByText('Mostrar 50 más (30 restantes)');
+    fireEvent.click(screen.getByRole('button', { name: 'Desplegar Planta' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dio de baja una sonda' }));
+    await screen.findByText(/Ninguna de las 50 filas cargadas es de esta acción/);
+    expect(screen.getByRole('button', { name: /Buscar en 50 más \(30 sin revisar del área\)/ })).toBeTruthy();
+  });
+
+  it('los totales (Manuales, Cambios, Fallos o negados, Automáticos) van sobre la tabla y los filtros de fecha en la columna', async () => {
+    simular(() => ({ filas: [fila(0)], contadores: CONT, porArea: POR_AREA, desplazar: 0, tam: 50 }));
+    await pintar();
+    await screen.findByText('Entró al sistema');
+    for (const [t, n] of [['Manuales:', '30'], ['Cambios:', '40'], ['Fallos o negados:', '3'], ['Automáticos:', '10']]) expect(screen.getByText(t).textContent).toContain(n);
+    const col = screen.getByRole('complementary', { name: 'Áreas y fechas' });
+    expect(within(col).getByLabelText('Desde')).toBeTruthy();
+    expect(within(col).getByLabelText('Hasta')).toBeTruthy();
+    expect(within(col).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
   });
 
   it('sin resultados dice "Nada coincide con estos filtros."', async () => {
-    simular(() => ({ filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MAN: 0 }, desplazar: 0, tam: 25 }));
+    simular(() => ({ filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MAN: 0 }, desplazar: 0, tam: 50 }));
     await pintar();
     await screen.findByText('Nada coincide con estos filtros.');
   });
@@ -143,7 +202,7 @@ describe('RegistroCambiosPage', () => {
       contadores: CONT,
       porArea: POR_AREA,
       desplazar: 0,
-      tam: 25,
+      tam: 50,
     }));
     await pintar();
     const celda = await screen.findByText('Cambió datos de una caja');
@@ -168,7 +227,7 @@ describe('RegistroCambiosPage', () => {
       contadores: CONT,
       porArea: POR_AREA,
       desplazar: 0,
-      tam: 25,
+      tam: 50,
     }));
     await pintar();
     fireEvent.click(await screen.findByText('Explicó un cambio de estado'));

@@ -135,8 +135,28 @@ describe('Programa de producción', () => {
   it('el filtro de estado viaja a la API', async () => {
     simular();
     await montar();
-    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'DETENIDO' } });
+    fireEvent.click(screen.getByRole('button', { name: 'DETENIDO' }));
     await waitFor(() => expect(llamadas.some((l) => l.url.searchParams.get('estado') === 'DETENIDO')).toBe(true));
+    expect(screen.getByRole('button', { name: 'DETENIDO' }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los estados' }));
+    await waitFor(() => expect(llamadas[llamadas.length - 1].url.searchParams.get('estado')).toBeNull());
+  });
+
+  it('la columna: Pegar programa, Líneas y Estados como árbol que se pliega, y el filtro de línea viaja a la API', async () => {
+    simular();
+    await montar();
+    const col = screen.getByRole('complementary', { name: 'Programa de producción' });
+    expect(within(col).getByRole('button', { name: 'Pegar programa' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cargar Excel' })).toBeNull();
+    expect(within(col).getByRole('button', { name: 'Todas las líneas' })).toBeTruthy();
+    expect(within(col).getByRole('button', { name: 'Todos los estados' })).toBeTruthy();
+    // La flecha pliega «Estados» y la deja cerrada
+    fireEvent.click(within(col).getByRole('button', { name: 'Cerrar Estados' }));
+    expect(within(col).queryByRole('button', { name: 'Todos los estados' })).toBeNull();
+    fireEvent.click(within(col).getByRole('button', { name: 'Línea 3' }));
+    await waitFor(() => expect(llamadas.some((l) => l.url.searchParams.get('linea') === '3')).toBe(true));
+    expect(within(col).getByRole('button', { name: 'Línea 3' }).getAttribute('aria-current')).toBe('true');
+    expect(within(col).getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
   });
 
   it('abre el detalle: atraso, tramo con su tabla de CEROS y pérdida', async () => {
@@ -314,7 +334,7 @@ describe('Programa de producción', () => {
     expect(JSON.parse(String(envio.init?.body))).toEqual({ accion: 'REANUDAR', nota: 'Llegó el esmalte, se reanuda', password_actual: 'secreta' });
   });
 
-  it('Cargar Excel: pega, ve la vista previa y confirma con la clave', async () => {
+  it('Pegar programa: pega, ve la vista previa y confirma con la clave', async () => {
     const previa = {
       resumen: { filas: 2, validas: 1, con_aviso: 1, rechazadas: 1, codigo_desde: 'LT-00007', codigo_hasta: 'LT-00007', cargadas: 0 },
       filas: [
@@ -328,8 +348,8 @@ describe('Programa de producción', () => {
       return undefined;
     });
     await montar();
-    fireEvent.click(screen.getByRole('button', { name: 'Cargar Excel' }));
-    fireEvent.change(screen.getByLabelText('Filas pegadas desde Excel'), { target: { value: 'Diamante\t60x60\t3\t10/12/2026 06:00\t11/12/2026 18:00\t3.200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pegar programa' }));
+    fireEvent.change(screen.getByLabelText('Filas del programa pegadas'), { target: { value: 'Diamante\t60x60\t3\t10/12/2026 06:00\t11/12/2026 18:00\t3.200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
     expect(await screen.findByText(/1 fila rechazada/)).toBeTruthy();
     expect(screen.getAllByText('LT-00007').length).toBeGreaterThan(0);

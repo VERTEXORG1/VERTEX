@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { leerSesion } from '../../auth/auth.service';
+import { SelectorTema } from '../comun';
+import { ArbolColumna, ColumnaMarco, SIN_MARCO, TituloColumna } from '../MarcoL';
+import type { Marco, NodoColumna } from '../MarcoL';
+import colStyles from '../distribucion/marcoL.module.css';
 import { useTema } from '../tema';
 import { AjustesProduccion } from './AjustesProduccion';
 import { CargarPrograma } from './CargarPrograma';
@@ -16,9 +20,9 @@ const REFRESCO_MS = 60_000;
 /**
  * "Programa de producción" (F04, boceto E6c aprobado el 02/12/2026): tabla de lotes con
  * filtros, 8 recuadros, carga pegando filas de Excel, detalle del lote con sus tramos
- * inalterables y ventana de clave + nota para cada cambio. Solo ADMINISTRADOR en la consola.
+ * inalterables y ventana de clave + nota para cada cambio. Línea y estado se eligen en el árbol de la columna. Solo ADMINISTRADOR en la consola.
  */
-export function ProduccionPage() {
+export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }: { marco?: Marco; onLogout?: () => void }) {
   const [linea, setLinea] = useState('');
   const [estado, setEstado] = useState('');
   const [lotes, setLotes] = useState<Lote[] | null>(null);
@@ -114,7 +118,30 @@ export function ProduccionPage() {
     ['Corriente (A·h)', n0(c?.ah)],
   ];
 
-  return (
+  const nodos = useMemo<NodoColumna[]>(
+    () => [
+      { id: 'lineas', texto: 'Líneas', soloAbre: true, hijos: [{ id: 'l:', texto: 'Todas las líneas' }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ id: `l:${n}`, texto: `Línea ${n}` }))] },
+      { id: 'estados', texto: 'Estados', soloAbre: true, hijos: [{ id: 'e:', texto: 'Todos los estados' }, ...ESTADOS.map((e) => ({ id: `e:${e}`, texto: TEXTO_ESTADO[e] }))] },
+    ],
+    [],
+  );
+  const elegir = (id: string) => {
+    if (id.startsWith('l:')) setLinea(id.slice(2));
+    else if (id.startsWith('e:')) setEstado(id.slice(2));
+  };
+
+  const columna = (
+    <ColumnaMarco etiqueta="Programa de producción" onLogout={onLogout} pieExtra={<SelectorTema enMenu />}>
+      <TituloColumna>Programa</TituloColumna>
+      <button type="button" className={colStyles.principal} onClick={() => setCargar(true)} disabled={cargar} title="Copia las filas en Excel y pégalas aquí">
+        Pegar programa
+      </button>
+      <ArbolColumna nodos={nodos} elegidos={[`l:${linea}`, `e:${estado}`]} onElegir={elegir} etiqueta="Líneas y estados" abiertosIni={['lineas', 'estados']} />
+    </ColumnaMarco>
+  );
+
+  return marco(
+    columna,
     <div className={styles.prod} data-tema={tema}>
       <div className={styles.top}>
         <div>
@@ -127,25 +154,9 @@ export function ProduccionPage() {
       </div>
 
       <div className={styles.bar}>
-        <button type="button" className={styles.pri} onClick={() => setCargar(true)} disabled={cargar}>
-          Cargar Excel
-        </button>
-        <select aria-label="Línea" value={linea} onChange={(e) => setLinea(e.target.value)}>
-          <option value="">Todas las líneas</option>
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
-          <option value="">Todos los estados</option>
-          {ESTADOS.map((e) => (
-            <option key={e} value={e}>
-              {TEXTO_ESTADO[e]}
-            </option>
-          ))}
-        </select>
+        <span className={styles.note} style={{ margin: 0 }}>
+          Copia las filas en Excel y pégalas aquí (botón «Pegar programa»).
+        </span>
         <span className={styles.sp} />
         <button type="button" onClick={() => setAjustes(true)}>
           Ajustes
@@ -264,7 +275,7 @@ export function ProduccionPage() {
             ) : (
               <tr>
                 <td colSpan={8} className={styles.vacio}>
-                  {linea || estado ? 'Sin lotes con estos filtros.' : 'Aún no hay lotes. Usa «Cargar Excel» para pegar el programa.'}
+                  {linea || estado ? 'Sin lotes con estos filtros.' : 'Aún no hay lotes. Usa «Pegar programa» para pegar las filas.'}
                 </td>
               </tr>
             )}
@@ -327,6 +338,6 @@ export function ProduccionPage() {
           {toast.t}
         </div>
       )}
-    </div>
+    </div>,
   );
 }

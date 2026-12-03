@@ -1,8 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ArbolColumna, ColumnaMarco, SIN_MARCO, TituloColumna } from '../MarcoL';
+import type { Marco, NodoColumna } from '../MarcoL';
+import colStyles from '../distribucion/marcoL.module.css';
 import { TAM_PAGINA } from './registro.service';
-import type { AreaRegistro, FilaRegistro } from './registro.service';
+import type { FilaRegistro } from './registro.service';
 import { useRegistro } from './useRegistro';
-import { AREAS, NOMBRE_AREA, TEXTO_RESULTADO, cambiosDeValores, diaColombia, horaColombia, textoAccion, textoDia, textoDonde, textoUtc } from './textos';
+import { ACCIONES_POR_AREA, AREAS, NOMBRE_AREA, TEXTO_RESULTADO, cambiosDeValores, diaColombia, horaColombia, textoAccion, textoDia, textoDonde, textoUtc } from './textos';
 import styles from './registro.module.css';
 
 /** Usuario; sin usuario: "Sistema" si fue automático, "Desconocido" si fue una persona (p. ej. usuario que no existe) */
@@ -92,9 +95,9 @@ function Detalle({ f }: { f: FilaRegistro }) {
 
 /**
  * Pestaña "Registro de cambios" de la consola (boceto R8, sin clave): todo lo que se modificó en el sistema,
- * por una persona o en automático. Filtros por área y por días; horas en Colombia. Solo lectura.
+ * por una persona o en automático. Árbol de áreas y acciones y filtro de días en la columna; horas en Colombia. Solo lectura.
  */
-export function RegistroCambiosPage() {
+export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefined }: { marco?: Marco; onLogout?: () => void }) {
   const r = useRegistro();
   const [abierta, setAbierta] = useState<string | null>(null);
   const cabeza = useRef<HTMLTableSectionElement>(null);
@@ -106,14 +109,33 @@ export function RegistroCambiosPage() {
   }, [r.filas.length]);
 
   const restantes = Math.max(0, r.contadores.cambios - r.filas.length);
-  const botones: ['' | AreaRegistro, string, number][] = [['', 'Todo', r.porArea.todo], ...AREAS.map(([k, n]) => [k, n, r.porArea[k]] as ['' | AreaRegistro, string, number])];
+  // Con una acción elegida el servidor solo filtra por área: las filas se afinan aquí, sobre las ya cargadas
+  const filtrando = !!r.accionId;
+  const nodos = useMemo<NodoColumna[]>(
+    () => [
+      {
+        id: 'todo',
+        texto: 'Todo',
+        cuenta: r.porArea.todo,
+        hijos: AREAS.map(([k, n]) => ({ id: `a:${k}`, texto: n, cuenta: r.porArea[k], hijos: ACCIONES_POR_AREA[k].map((x) => ({ id: `x:${x.id}`, texto: x.texto, titulo: x.codigos.join(' · ') })) })),
+      },
+    ],
+    [r.porArea],
+  );
+  const elegido = r.accionId ? `x:${r.accionId}` : r.area ? `a:${r.area}` : 'todo';
+  const elegir = (id: string) => {
+    setAbierta(null);
+    if (id === 'todo') r.setArea('');
+    else if (id.startsWith('a:')) r.setArea(id.slice(2) as typeof r.area);
+    else r.elegirAccion(id.slice(2));
+  };
   const limpiar = () => {
     setAbierta(null);
     r.limpiar();
   };
 
   let ultimoDia = '';
-  const filas = r.filas.map((f) => {
+  const filas = r.visibles.map((f) => {
     const dia = diaColombia(f.fecha);
     const separador = dia !== ultimoDia;
     ultimoDia = dia;
@@ -141,60 +163,48 @@ export function RegistroCambiosPage() {
     );
   });
 
-  return (
-    <main className={styles.reg} style={{ ['--thh' as string]: `${altoCabeza}px` }}>
-      <div className={styles.cab}>
-        <h1>Registro de cambios</h1>
-        <div className={styles.areas} role="group" aria-label="Área">
-          {botones.map(([k, n, c]) => (
-            <button
-              key={k || 'todo'}
-              type="button"
-              className={r.area === k ? styles.on : undefined}
-              aria-pressed={r.area === k}
-              onClick={() => {
-                setAbierta(null);
-                r.setArea(k);
-              }}
-            >
-              {n}
-              <small>{c}</small>
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className={styles.sub}>Todo lo que se modificó en el sistema, por una persona o en automático.</p>
-
-      <div className={styles.fgrid}>
-        <label className={styles.f}>
+  const columna = (
+    <ColumnaMarco etiqueta="Áreas y fechas" onLogout={onLogout}>
+      <TituloColumna>Registro</TituloColumna>
+      <ArbolColumna nodos={nodos} elegidos={[elegido]} onElegir={elegir} etiqueta="Áreas y acciones" abiertosIni={['todo']} />
+      <TituloColumna>Fechas</TituloColumna>
+      <div className={colStyles.fechas}>
+        <label className={colStyles.fecha}>
           Desde
           <input type="date" value={r.desde} max={r.hasta || undefined} onChange={(e) => r.setDesde(e.target.value)} />
         </label>
-        <label className={styles.f}>
+        <label className={colStyles.fecha}>
           Hasta
           <input type="date" value={r.hasta} min={r.desde || undefined} onChange={(e) => r.setHasta(e.target.value)} />
         </label>
-        <button type="button" className={styles.btn} onClick={limpiar}>
+        <button type="button" className={colStyles.limpiar} onClick={limpiar}>
           Limpiar filtros
         </button>
-        <div className={styles.c1}>
-          <span className={styles.chip}>
-            Manuales: <b>{r.contadores.manuales}</b>
-          </span>
-          <span className={styles.chip}>
-            Cambios: <b>{r.contadores.cambios}</b>
-          </span>
-        </div>
-        <div className={styles.c2}>
-          <span className={`${styles.chip} ${styles.bad}`}>
-            Fallos o negados: <b>{r.contadores.fallos}</b>
-          </span>
-        </div>
-        <div className={styles.c3}>
-          <span className={styles.chip}>
-            Automáticos: <b>{r.contadores.automaticos}</b>
-          </span>
-        </div>
+      </div>
+    </ColumnaMarco>
+  );
+
+  return marco(
+    columna,
+    <main className={styles.reg} style={{ ['--thh' as string]: `${altoCabeza}px` }}>
+      <div className={styles.cab}>
+        <h1>Registro de cambios</h1>
+      </div>
+      <p className={styles.sub}>Todo lo que se modificó en el sistema, por una persona o en automático.</p>
+
+      <div className={styles.totales}>
+        <span className={styles.chip}>
+          Manuales: <b>{r.contadores.manuales}</b>
+        </span>
+        <span className={styles.chip}>
+          Cambios: <b>{r.contadores.cambios}</b>
+        </span>
+        <span className={`${styles.chip} ${styles.bad}`}>
+          Fallos o negados: <b>{r.contadores.fallos}</b>
+        </span>
+        <span className={styles.chip}>
+          Automáticos: <b>{r.contadores.automaticos}</b>
+        </span>
       </div>
 
       {r.error && (
@@ -223,11 +233,11 @@ export function RegistroCambiosPage() {
                   Cargando…
                 </td>
               </tr>
-            ) : r.filas.length === 0 ? (
+            ) : r.visibles.length === 0 ? (
               !r.error && (
                 <tr>
                   <td colSpan={7} className={styles.vacio}>
-                    Nada coincide con estos filtros.
+                    {filtrando && restantes > 0 ? `Ninguna de las ${r.filas.length} filas cargadas es de esta acción. Pulsa «Buscar en ${TAM_PAGINA} más» para seguir.` : 'Nada coincide con estos filtros.'}
                   </td>
                 </tr>
               )
@@ -240,12 +250,12 @@ export function RegistroCambiosPage() {
       <div className={styles.more}>
         {restantes > 0 ? (
           <button type="button" className={styles.btn} disabled={r.cargandoMas} onClick={r.masFilas}>
-            {r.cargandoMas ? 'Cargando…' : `Mostrar ${TAM_PAGINA} más (${restantes} restantes)`}
+            {r.cargandoMas ? 'Cargando…' : filtrando ? `Buscar en ${TAM_PAGINA} más (${restantes} sin revisar del área)` : `Mostrar ${TAM_PAGINA} más (${restantes} restantes)`}
           </button>
         ) : (
-          r.filas.length > 0 && <span className={styles.ar}>Fin de la lista · {r.contadores.cambios} cambios</span>
+          r.filas.length > 0 && <span className={styles.ar}>{filtrando ? `Fin de la lista · ${r.visibles.length} de esta acción` : `Fin de la lista · ${r.contadores.cambios} cambios`}</span>
         )}
       </div>
-    </main>
+    </main>,
   );
 }

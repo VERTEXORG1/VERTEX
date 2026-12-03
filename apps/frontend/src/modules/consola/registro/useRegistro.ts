@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leerRegistro, TAM_PAGINA } from './registro.service';
+import { accionDeArbol, coincideAccion } from './textos';
 import type { AreaRegistro, ContadoresRegistro, FilaRegistro, PorAreaRegistro } from './registro.service';
 
 const CERO: ContadoresRegistro = { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 };
@@ -8,6 +9,8 @@ const CERO_AREA: PorAreaRegistro = { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MA
 /** Registro de cambios con filtros (área y días); al cambiar un filtro vuelve a pedir desde el principio */
 export function useRegistro() {
   const [area, setArea] = useState<AreaRegistro | ''>('');
+  /** Acción elegida en el árbol (id de `ACCIONES_POR_AREA`): el servidor filtra por su área y aquí se afinan las filas */
+  const [accionId, setAccionId] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [filas, setFilas] = useState<FilaRegistro[]>([]);
@@ -24,6 +27,7 @@ export function useRegistro() {
   useEffect(() => {
     const mia = ++version.current;
     let vigente = true;
+    setCargandoMas(false);
     leerRegistro({ area, desde, hasta, desplazar: 0, tam: TAM_PAGINA }).then(
       (r) => {
         if (!vigente || mia !== version.current) return;
@@ -65,7 +69,19 @@ export function useRegistro() {
     );
   }, [area, desde, hasta, filas.length]);
 
+  const elegirArea = useCallback((a: AreaRegistro | '') => {
+    setAccionId('');
+    setArea(a);
+  }, []);
+  const elegirAccion = useCallback((id: string) => {
+    const x = accionDeArbol(id);
+    if (!x) return;
+    setAccionId(id);
+    setArea(x.area);
+  }, []);
+
   const limpiar = useCallback(() => {
+    setAccionId('');
     setArea('');
     setDesde('');
     setHasta('');
@@ -73,5 +89,8 @@ export function useRegistro() {
 
   const recargar = useCallback(() => setVuelta((v) => v + 1), []);
 
-  return { area, setArea, desde, setDesde, hasta, setHasta, filas, contadores, porArea, cargando, cargandoMas, error, masFilas, limpiar, recargar };
+  const accion = accionId ? accionDeArbol(accionId)?.accion : undefined;
+  const visibles = accion ? filas.filter((f) => coincideAccion(f.accion, accion)) : filas;
+
+  return { area, setArea: elegirArea, accionId, elegirAccion, desde, setDesde, hasta, setHasta, filas, visibles, contadores, porArea, cargando, cargandoMas, error, masFilas, limpiar, recargar };
 }

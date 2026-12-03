@@ -283,3 +283,15 @@
     display: none;
   }
 }
+
+/* Totales arriba de la tabla (los filtros viven en la columna) */
+.totales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.totales .chip {
+  font-size: 13px;
+  white-space: nowrap;
+}

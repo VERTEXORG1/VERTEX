@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* Consola copia del boceto D4: Distribución, vista de una caja y diálogos. Cada prueba importa los módulos de nuevo para poder cambiar el modo demo. */
@@ -309,10 +309,101 @@ describe('Cambios de estado (punto 2)', () => {
     await pintarConsola();
     const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
     fireEvent.click(await within(nav).findByRole('button', { name: /Cambios de estado/ }));
-    fireEvent.click(await screen.findByRole('tab', { name: /Historial/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Historial/ }));
     expect(screen.getByText('CERO-003')).toBeTruthy();
     expect(screen.getByText('Sistema')).toBeTruthy();
     expect(screen.getByText('Sin alerta')).toBeTruthy();
+  });
+});
+
+describe('Cambios de estado: columna y refresco', () => {
+  it('la columna trae Pendientes, Historial y Cortes de energía con su número; elegir una cambia el título y la tabla', async () => {
+    await simularApi();
+    await pintarConsola();
+    const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    fireEvent.click(await within(nav).findByRole('button', { name: /Cambios de estado/ }));
+    await screen.findByText('CERO-020');
+    const col = screen.getByRole('complementary', { name: 'Cambios de estado' });
+    const filas = within(col).getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+    expect(filas.map((b) => b.textContent)).toEqual(['Pendientes1', 'Historial1', 'Cortes de energía0']);
+    expect(filas[0].getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Cambios de estado · Pendientes' })).toBeTruthy();
+    // La pestaña de la barra queda marcada y ya no hay «Revisar ahora» ni pestañas arriba
+    expect(within(screen.getByRole('navigation', { name: 'Secciones de la consola' })).getByRole('button', { name: /Cambios de estado/ }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('button', { name: 'Revisar ahora' })).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getByText(/^Actualizado \d{2}:\d{2}$/)).toBeTruthy();
+    fireEvent.click(filas[2]);
+    expect(await screen.findByRole('heading', { name: 'Cambios de estado · Cortes de energía' })).toBeTruthy();
+    expect(screen.getByText(/Sin cortes de energía/)).toBeTruthy();
+    expect(screen.queryByText('CERO-020')).toBeNull();
+  });
+
+  it('la lista se vuelve a pedir sola a los 5 minutos', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const mock = await simularApi();
+      const { ConsolaPage } = await import('./ConsolaPage');
+      render(<ConsolaPage onVolver={vi.fn()} onLogout={vi.fn()} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      const pedidos = () => mock.mock.calls.filter(([u]) => new URL(u).pathname.endsWith('/cambios-estado')).length;
+      const antes = pedidos();
+      expect(antes).toBeGreaterThan(0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 100);
+      });
+      expect(pedidos()).toBeGreaterThan(antes);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Recuadro en «L» en todas las pantallas', () => {
+  it('Distribución, Cambios, Registro y Producción llevan su columna y marcan su pestaña; la vista de una caja no', async () => {
+    const mock = await simularApi();
+    await pintarConsola();
+    const base = mock.getMockImplementation()!;
+    mock.mockImplementation(async (u: string, i?: { method?: string }) => {
+      const ruta = new URL(u).pathname;
+      if (ruta.endsWith('/auditoria')) return respuesta({ filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MAN: 0 }, desplazar: 0, tam: 50 });
+      if (ruta === '/api/produccion/lotes') return respuesta({ lotes: [], recuadros: null });
+      return base(u, i);
+    });
+    const nav = () => screen.getByRole('navigation', { name: 'Secciones de la consola' });
+    expect(screen.getByRole('complementary', { name: 'Líneas y avisos' })).toBeTruthy();
+    fireEvent.click(within(nav()).getByRole('button', { name: /Cambios de estado/ }));
+    await screen.findByRole('complementary', { name: 'Cambios de estado' });
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Registro de cambios' }));
+    await screen.findByRole('complementary', { name: 'Áreas y fechas' });
+    expect(within(nav()).getByRole('button', { name: 'Registro de cambios' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Producción' }));
+    const col = await screen.findByRole('complementary', { name: 'Programa de producción' });
+    expect(within(col).getByRole('button', { name: 'Pegar programa' })).toBeTruthy();
+    expect(within(nav()).getByRole('button', { name: 'Producción' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(within(nav()).getByRole('button', { name: 'Distribución' }));
+    await screen.findByRole('complementary', { name: 'Líneas y avisos' });
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    await screen.findByRole('navigation', { name: 'Camino' });
+    expect(screen.queryByRole('complementary', { name: 'Líneas y avisos' })).toBeNull();
+  });
+
+  it('teléfono acostado: «celular» es solo el vertical, así que la L también se ve acostado', async () => {
+    const consultas: string[] = [];
+    vi.stubGlobal('matchMedia', (q: string) => {
+      consultas.push(q);
+      return { matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined };
+    });
+    const { useCelular } = await import('./useCelular');
+    function Sonda() {
+      return <span>{useCelular() ? 'vertical' : 'no vertical'}</span>;
+    }
+    render(<Sonda />);
+    expect(consultas[0]).toContain('max-width: 767px');
+    expect(consultas[0]).toContain('not ((orientation: landscape) and (max-height: 500px))');
+    expect(screen.getByText('no vertical')).toBeTruthy();
   });
 });
 

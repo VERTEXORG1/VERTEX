@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RefObject } from 'react';
-import emblema from '../../../assets/vertex-emblema.jpg';
 import { Ico } from '../Iconos';
+import { ColumnaMarco } from '../MarcoL';
 import type { NombreIcono } from '../Iconos';
 import type { Caja, LineaPlanta } from '../planta.types';
 import { balizasDe, nodoCompleto, totalBalizas } from './balizas';
@@ -155,17 +155,7 @@ export function ColumnaDistribucion({ lineas, disponibles, contenedor, onLogout,
   const [senalAbierta, setSenalAbierta] = useState(false);
   const totalCeros = lineas.reduce((n, l) => n + resumenLinea(l).ceros, 0);
   return (
-    <aside className={styles.col} aria-label="Líneas y avisos">
-      <div className={styles.logo}>
-        <span className={styles.marca}>
-          <img src={emblema} alt="" />
-        </span>
-        <span className={styles.nombre}>
-          <b>VERTEX</b>
-          <small>Monitoreo de planta</small>
-        </span>
-      </div>
-
+    <ColumnaMarco etiqueta="Líneas y avisos" onLogout={onLogout}>
       <div className={styles.cab}>Avisos</div>
       <ul className={styles.avisos}>
         {AVISOS.map((a) =>
@@ -260,13 +250,6 @@ export function ColumnaDistribucion({ lineas, disponibles, contenedor, onLogout,
           </span>
         </button>
       </nav>
-
-      <div className={styles.pie}>
-        <button type="button" className={styles.salir} onClick={onLogout}>
-          <Ico n="salir" size={16} />
-          Cerrar sesión
-        </button>
-      </div>
-    </aside>
+    </ColumnaMarco>
   );
 }

@@ -60,7 +60,7 @@ export interface ParametrosRegistro {
   tam?: number;
 }
 
-export const TAM_PAGINA = 25;
+export const TAM_PAGINA = 50;
 
 const VACIA: RespuestaRegistro = {
   filas: [],

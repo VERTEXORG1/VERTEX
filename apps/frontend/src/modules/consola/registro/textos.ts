@@ -54,7 +54,47 @@ const ACCIONES: Record<string, string> = {
   PROD_M2_GUARDAR: 'Guardó m² de primera, segunda y rotura',
   PROD_HORA_CONFIRMAR: 'Confirmó la hora real de un tramo',
   PROD_UMBRAL_CAMBIAR: 'Cambió un ajuste de producción',
+  TOMA_AGREGAR: 'Agregó una toma',
+  TOMA_QUITAR: 'Quitó una toma',
+  RETENCION_UMBRAL_CAMBIAR: 'Cambió el umbral de espacio en disco',
+  COMPILACION_MENSUAL: 'Compiló un mes de mediciones',
+  PURGA_MEDICIONES: 'Purgó mediciones antiguas',
 };
+
+/** Una acción del árbol del Registro: su texto y los códigos que agrupa (varios códigos pueden decir lo mismo) */
+export interface AccionArbol {
+  id: string;
+  texto: string;
+  codigos: string[];
+}
+
+const una = (codigo: string): AccionArbol => ({ id: codigo, texto: ACCIONES[codigo] ?? codigo, codigos: [codigo] });
+
+/** Acciones de cada área (del catálogo AuditoriaAcciones, migraciones V014, V015 y V016) */
+export const ACCIONES_POR_AREA: Record<AreaRegistro, AccionArbol[]> = {
+  SEG: [{ id: 'LOGIN', texto: 'Ingresos al sistema', codigos: ['LOGIN'] }, ...['REAUTENTICAR', 'CAMBIAR_PASSWORD', 'RESTABLECER_PASSWORD', 'CREAR_USUARIO'].map(una)],
+  PLA: [
+    ...['SONDA_REGISTRAR', 'SONDA_ASIGNAR', 'SONDA_DESASIGNAR', 'SONDA_BAJA', 'CAJA_ACTIVAR', 'CAJA_DESACTIVAR', 'CAJA_EDITAR', 'NODO_REGISTRAR', 'NODO_EDITAR', 'NODO_ASIGNAR_CAJA', 'NODO_RETIRAR_CAJA', 'INVERSOR_REGISTRAR', 'INVERSOR_EDITAR', 'INVERSOR_ASIGNAR_TOMA', 'TOMA_CONFIGURAR', 'TOMA_AGREGAR', 'TOMA_QUITAR', 'OPCION_CAPTURA_CAMBIAR'].map(una),
+    { id: 'DATOS_DEMO', texto: 'Datos de prueba (demo)', codigos: ['DEMO_MODIFICAR_MEDICION', 'DEMO_RESTABLECER', 'MODIFICAR_MEDICION_DEMO', 'RESTABLECER_DEMO', 'SEED_MEDICIONES', 'PREPARAR_SEED_MEDICIONES', 'SEEDS_DEMO_CARGADOS', 'CORRECCION_DATOS_VARIABLES'] },
+  ],
+  AJU: ['RETENCION_UMBRAL_CAMBIAR', 'COMPILACION_MENSUAL', 'PURGA_MEDICIONES'].map(una),
+  PRO: ['PROD_PROGRAMA_CARGAR', 'PROD_INICIAR', 'PROD_DETENER', 'PROD_REANUDAR', 'PROD_FINALIZAR', 'PROD_CANCELAR', 'PROD_M2_GUARDAR', 'PROD_HORA_CONFIRMAR', 'PROD_UMBRAL_CAMBIAR'].map(una),
+  MAN: [{ id: 'CAMBIO_ESTADO', texto: 'Explicó un cambio de estado', codigos: ['CAMBIO_ESTADO_CLASIFICAR', 'CAMBIO_ESTADO_SISTEMA'] }, { id: 'REGISTRAR_INTERVENCION', texto: 'Registró un mantenimiento', codigos: ['REGISTRAR_INTERVENCION'] }],
+};
+
+/** Área de una acción del árbol (por su id) y la acción misma */
+export function accionDeArbol(id: string): { area: AreaRegistro; accion: AccionArbol } | null {
+  for (const [area, lista] of Object.entries(ACCIONES_POR_AREA) as [AreaRegistro, AccionArbol[]][]) {
+    const accion = lista.find((a) => a.id === id);
+    if (accion) return { area, accion };
+  }
+  return null;
+}
+
+/** ¿La fila es de esta acción? REGISTRAR_INTERVENCION cubre REGISTRAR_INTERVENCION_<tipo> */
+export function coincideAccion(accion: string, a: AccionArbol): boolean {
+  return a.codigos.some((c) => accion === c || (c === 'REGISTRAR_INTERVENCION' && accion.startsWith('REGISTRAR_INTERVENCION')));
+}
 
 /** Qué pasó, en palabras simples; las acciones nuevas o desconocidas salen con un texto legible */
 export function textoAccion(accion: string, resultado?: ResultadoRegistro): string {

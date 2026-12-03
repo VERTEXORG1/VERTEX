@@ -26,7 +26,7 @@ export function CargarPrograma({ onCerrar, onCargado }: CargarProgramaProps) {
   const [pedirClave, setPedirClave] = useState(false);
 
   const verPrevia = async () => {
-    if (!texto.trim()) return setError('Pega primero las filas copiadas del Excel.');
+    if (!texto.trim()) return setError('Pega primero las filas copiadas de Excel.');
     setError('');
     setCargando(true);
     try {
@@ -55,13 +55,13 @@ export function CargarPrograma({ onCerrar, onCargado }: CargarProgramaProps) {
 
   return (
     <div className={styles.prev}>
-      <b>Cargar el programa desde Excel</b>
+      <b>Pegar el programa</b>
       <div className={styles.note} style={{ marginTop: 4 }}>
         En Excel, selecciona las filas (con o sin el encabezado), cópialas y pégalas aquí. No se sube ningún archivo. Columnas, en este orden: {COLUMNAS}. Fechas dd/mm/aaaa hh:mm en hora de Colombia; m² con coma decimal.
       </div>
       <textarea
-        aria-label="Filas pegadas desde Excel"
-        placeholder={`Pega aquí las filas de Excel\n${COLUMNAS.replace(/ · /g, '\t')}`}
+        aria-label="Filas del programa pegadas"
+        placeholder={`Pega aquí las filas copiadas de Excel\n${COLUMNAS.replace(/ · /g, '\t')}`}
         value={texto}
         onChange={(e) => {
           setTexto(e.target.value);
