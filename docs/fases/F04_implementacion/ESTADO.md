@@ -1,6 +1,6 @@
 # F04 · Implementación de P6 por etapas
 
-**Estado:** en curso. Se abrió el 29/11/2026. Etapas 0, 1 y 2 hechas y desplegadas; el orden de lo que sigue está en la sección siguiente.
+**Estado:** APROBADA el 03/12/2026 (marca `fase-F04`, commit 389a54b en GitHub). Lo que sigue pasa a F07. Se abrió el 29/11/2026. Etapas 0, 1 y 2 hechas y desplegadas; el orden de lo que sigue está en la sección siguiente.
 
 ## ORDEN DE TRABAJO VIGENTE (reorganizado el 30/11/2026, aprobado por el usuario) — LEER PRIMERO
 Lo hecho y en producción (`vertex.sinerbyte.com`, commits `4f76f34` y `8fb43d5`, sin push): Etapas 0–2 (consola de cajas, nodos y tomas) y el árbol del dashboard con los CEROS reales (`GET /api/equipos` → `sp_vx_equipos_listar`; hoy: Línea N › CEROS › CERO-0xx).
