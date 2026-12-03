@@ -94,6 +94,179 @@
   }
 }
 
+/* Piezas nuevas de la columna (boceto D6): ocultas o neutras fuera del computador */
+.logoMarca {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.logoLema,
+.arbolCabecera {
+  display: none;
+}
+.sidebarPie {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+}
+.arbolIcono {
+  flex: none;
+  margin-right: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.arbolCuenta {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 10.5px;
+  line-height: 16px;
+}
+
+/* ── Recuadro en «L» (boceto D6 aprobado el 02/12/2026): columna del D1 + barra del D4.
+   --l-alto: alto de la franja del logo = alto de la barra (la línea bajo «VERTEX» y el
+   borde inferior de la barra quedan a la misma altura). --l-azul: el mismo azul en la
+   columna y en la barra (BarraL lo lee de aquí). --l-col: ancho de la columna. */
+@media (min-width: 768px) and (min-height: 501px) {
+  .dashboard {
+    --l-alto: 72px;
+    --l-azul: var(--vx-primary);
+    --l-col: 240px; /* boceto D6 */
+  }
+  .sidebar {
+    width: var(--l-col);
+    padding: 0;
+    background: var(--l-azul);
+  }
+  .sidebar .sidebarLogo {
+    box-sizing: border-box;
+    flex-shrink: 0;
+    gap: 12px;
+    height: var(--l-alto);
+    padding: 0 16px;
+    margin-bottom: 0;
+    border-bottom: 0;
+    /* La línea: cian bajo «VERTEX», sigue en blanco tenue como borde de la barra */
+    background: linear-gradient(90deg, rgba(53, 224, 210, 0), rgba(53, 224, 210, 0.55) 40px) left bottom / 100% 1px no-repeat;
+  }
+  .sidebarLogo .logoMark {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  .sidebarLogo .logoText {
+    font-size: 19px;
+    letter-spacing: 0.28em;
+  }
+  .logoLema {
+    display: block;
+    margin-top: 3px;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .arbolCabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px 6px;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .arbolCabecera span {
+    padding: 2px 7px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.72);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .sidebar .sidebarArbol {
+    padding: 0 8px 8px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+  .sidebarArbol .arbolFila {
+    position: relative;
+    border-radius: 6px;
+  }
+  .sidebarArbol .arbolRuta .arbolNombre {
+    color: #fff;
+  }
+  .sidebarArbol .arbolElegido,
+  .sidebarArbol .arbolElegido:hover {
+    background: rgba(127, 168, 255, 0.2);
+    color: #fff;
+  }
+  .sidebarArbol .arbolElegido::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: #7FA8FF;
+  }
+  .sidebarArbol .arbolCuenta {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .sidebarPie {
+    padding: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    gap: 2px;
+  }
+  .sidebarPie .sidebarItem {
+    margin: 0;
+    height: 30px;
+    padding: 0 8px;
+    gap: 10px;
+    border-radius: 7px;
+    font-size: 13px;
+  }
+  /* Barra de desplazamiento del árbol: fina y casi invisible; se nota al pasar el mouse */
+  .sidebar,
+  .sidebar .sidebarArbol {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .sidebar:hover,
+  .sidebar .sidebarArbol:hover {
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+  /* Esquina interior redondeada donde el contenido entra en el marco azul (solo con la barra) */
+  .conCuadricula .columna {
+    position: relative;
+  }
+  .conCuadricula .columna::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: var(--l-alto);
+    width: 22px;
+    height: 22px;
+    background: radial-gradient(circle at 100% 100%, transparent 21.5px, var(--l-azul) 22px);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .sidebarPie .sidebarLogout {
+    color: #FFB4AE;
+  }
+}
+
 .sidebarLogo {
   display: flex;
   align-items: center;
@@ -427,6 +600,110 @@ button.arbolBoton::after {
   outline-offset: 0;
 }
 
+/* «Buscar» en la columna azul (02/12/2026): una sola luz que recorre, en orden, la lupa, la
+   palabra «Buscar», el borde de la casilla y el «CERO #» de adentro; ciclo de 4,5 s con pausa.
+   Se detiene al enfocar o con un número escrito; sin movimiento si el sistema lo pide. */
+.sidebarArbol .arbolBuscador {
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.6);
+  background:
+    linear-gradient(#24427A, #24427A) padding-box,
+    linear-gradient(100deg, rgba(127, 168, 255, 0.35) 42%, #CFE0FF 50%, rgba(127, 168, 255, 0.35) 58%) border-box;
+  background-size: 100% 100%, 300% 100%;
+  background-position: 0 0, 100% 0;
+  animation: vx-buscar-borde 4.5s ease-in-out infinite, vx-buscar-cero 4.5s ease-in-out infinite;
+}
+/* El «CERO #» toma el color de la casilla, que se anima mientras está vacía */
+.sidebarArbol .arbolBuscador::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.sidebarArbol .arbolIconoBuscar {
+  color: #7FA8FF;
+  opacity: 0.75;
+  animation: vx-buscar-lupa 4.5s ease-in-out infinite;
+}
+/* La palabra «Buscar»: el brillo la cruza de izquierda a derecha */
+.sidebarArbol .arbolFila:has(.arbolBuscador) .arbolNombre {
+  flex: 0 0 auto;
+  opacity: 1;
+  color: transparent;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.8) 42%, #CFE0FF 50%, rgba(255, 255, 255, 0.8) 58%);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: vx-buscar-palabra 4.5s ease-in-out infinite;
+}
+@keyframes vx-buscar-lupa {
+  0%, 16%, 100% { opacity: 0.75; filter: none; }
+  6% { opacity: 1; filter: drop-shadow(0 0 3px #7FA8FF); }
+}
+@keyframes vx-buscar-palabra {
+  0%, 6% { background-position: 100% 0; }
+  22%, 100% { background-position: 0% 0; }
+}
+@keyframes vx-buscar-borde {
+  0%, 18% { background-position: 0 0, 100% 0; }
+  42%, 100% { background-position: 0 0, 0% 0; }
+}
+@keyframes vx-buscar-cero {
+  0%, 28%, 52%, 100% { color: rgba(255, 255, 255, 0.6); text-shadow: none; }
+  38% { color: #CFE0FF; text-shadow: 0 0 6px rgba(127, 168, 255, 0.8); }
+}
+.sidebarArbol .arbolBuscador:focus,
+.sidebarArbol .arbolBuscador:not(:placeholder-shown) {
+  animation: none;
+  outline: none;
+  color: #fff;
+  background: #24427A;
+  border-color: #7FA8FF;
+  box-shadow: 0 0 0 2px rgba(127, 168, 255, 0.25);
+}
+.sidebarArbol .arbolFila:focus-within .arbolIconoBuscar,
+.sidebarArbol .arbolFila:has(.arbolBuscador:not(:placeholder-shown)) .arbolIconoBuscar {
+  animation: none;
+  opacity: 1;
+}
+.sidebarArbol .arbolFila:focus-within:has(.arbolBuscador) .arbolNombre,
+.sidebarArbol .arbolFila:has(.arbolBuscador:not(:placeholder-shown)) .arbolNombre {
+  animation: none;
+  color: #fff;
+  background: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebarArbol .arbolBuscador {
+    animation: none;
+    background: #24427A;
+    border-color: rgba(127, 168, 255, 0.6);
+  }
+  .sidebarArbol .arbolIconoBuscar {
+    animation: none;
+    opacity: 1;
+  }
+  .sidebarArbol .arbolFila:has(.arbolBuscador) .arbolNombre {
+    animation: none;
+    color: #fff;
+    background: none;
+  }
+}
+/* Punto de estado del CERO en el árbol (verde / gris / rojo; hueco = sin dato todavía) */
+.arbolPunto {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 6px;
+  border-radius: 50%;
+}
+.arbolPuntoSinDato {
+  box-sizing: border-box;
+  border: 1.5px solid rgba(127, 127, 127, 0.7);
+  background: transparent;
+}
+.sidebarArbol .arbolPuntoSinDato {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 .arbolCheck {
   flex: 0 0 auto;
   width: 16px;
@@ -439,10 +716,6 @@ button.arbolBoton::after {
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-}
-
-.arbolCheckOk {
-  background: var(--vx-ok);
 }
 
 .arbolCheckError {

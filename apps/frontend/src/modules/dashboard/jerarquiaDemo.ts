@@ -41,12 +41,8 @@ const componente = (nombre: string, sensores?: boolean): Definicion => ({ nombre
 const ceroEquipo = (codigo: CeroId, extra: Definicion[] = []) =>
   equipo(codigo, [componente('Motor', true), ...extra], codigo);
 
-/** CERO-010 keeps its example components */
-const COMPONENTES_EXTRA: Record<string, Definicion[]> = {
-  'CERO-010': [componente('Poleas'), componente('Correas')],
-};
-
-const ceros = (codigos: string[]) => codigos.map((c) => ceroEquipo(c, COMPONENTES_EXTRA[c]));
+/** Every CERO has only its Motor (02/12/2026: Poleas and Correas removed, the CEROS do not have them) */
+const ceros = (codigos: string[]) => codigos.map((c) => ceroEquipo(c));
 
 /** Last group of "Línea de esmaltado": the CEROS in no outlet (the mechanics' bench) */
 export const NOMBRE_DISPONIBLES = 'Disponibles';

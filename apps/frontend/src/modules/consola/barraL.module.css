@@ -1,0 +1,279 @@
+/* Barra superior del recuadro en «L» (boceto D6, 02/12/2026). El azul y el alto vienen de
+   --l-azul y --l-alto (dashboard.module.css); fuera de ese recuadro usa los valores por defecto. */
+/* El contenedor mide el ancho (container query) y queda fijo arriba */
+.contenedor {
+  container-type: inline-size;
+  position: sticky;
+  top: 0;
+  z-index: 49;
+  flex: none;
+  min-width: 0;
+}
+.barra {
+  --l3: #17294B;
+  --cian: #35E0D2;
+  --ambar: #FFB547;
+  --chip: rgba(255, 255, 255, 0.07);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--l-alto, 72px);
+  padding: 0 16px 0 10px;
+  background: var(--l-azul, #1F3864);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  flex: none;
+  min-width: 0;
+}
+.barra *,
+.barra *::before,
+.barra *::after {
+  box-sizing: border-box;
+}
+
+/* Riel de pestañas */
+.riel {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--l3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+.pestana {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pestana svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pestana:hover {
+  background: var(--chip);
+  color: #fff;
+}
+.pestana:focus-visible {
+  outline: 2px solid var(--cian);
+  outline-offset: 1px;
+}
+.activa,
+.activa:hover {
+  background: linear-gradient(180deg, #284677, var(--l-azul, #1F3864));
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(53, 224, 210, 0.35), 0 4px 10px -4px rgba(0, 0, 0, 0.5);
+}
+.activa::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--cian);
+  box-shadow: 0 0 8px var(--cian);
+}
+.cuenta {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.cuentaAlta {
+  background: var(--ambar);
+  color: #2A1A00;
+}
+
+/* Disco, separador y usuario */
+.derecha {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+.disco {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+.disco:hover {
+  background: var(--chip);
+}
+.disco:focus-visible {
+  outline: 2px solid var(--cian);
+}
+.disco svg {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.disco text {
+  fill: #fff;
+  font: 700 8px "Segoe UI", sans-serif;
+}
+.discoFondo {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3.5;
+}
+.discoUsado {
+  fill: none;
+  stroke: #5AA9FF;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.atencion .discoUsado {
+  stroke: var(--ambar);
+}
+.alto .discoUsado {
+  stroke: #FF6B6B;
+}
+/* Batería del prototipo: mismo anillo, en verde; rojo si está bajo el aviso */
+.bateria {
+  cursor: default;
+}
+.bateria:hover {
+  background: transparent;
+}
+.bateria .discoUsado {
+  stroke: #4CAF50;
+}
+.bateria.alto .discoUsado {
+  stroke: #FF6B6B;
+}
+.discoTexto small {
+  display: block;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.discoTexto b {
+  color: #fff;
+}
+.separador {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.quien {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 99px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+.quien i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--cian), #2A7FD4);
+  display: grid;
+  place-items: center;
+  color: #06222C;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+  font-style: normal;
+}
+.quien span {
+  color: #fff;
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+.quien small {
+  display: block;
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+/* Poco ancho: las pestañas no activas quedan solo con ícono; ningún texto se parte */
+/* Como el D6: el marco de 800 px (barra de 560 px) pasa a íconos; el de 1366 px no */
+@container (max-width: 660px) {
+  .barra {
+    gap: 8px;
+    padding: 0 10px 0 8px;
+  }
+  .pestana {
+    padding: 0 9px;
+  }
+  .pestana:not(.activa) .texto {
+    display: none;
+  }
+  .pestana:not(.activa) .cuenta {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    font-size: 10px;
+    line-height: 16px;
+    padding: 0 4px;
+    box-shadow: 0 0 0 2px var(--l3);
+  }
+  .discoTexto small,
+  .separador {
+    display: none;
+  }
+  .derecha {
+    gap: 8px;
+  }
+  .quien {
+    padding: 3px 10px 3px 3px;
+  }
+  .quien span {
+    font-size: 11.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activa::after {
+    box-shadow: none;
+  }
+}

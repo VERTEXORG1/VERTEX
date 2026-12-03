@@ -25,6 +25,8 @@ export interface ArbolGenericoProps<T extends NodoGenerico<T>> {
   mensaje?: (nodo: T, enRuta: boolean) => string | null;
   /** Hoja que muestra la flecha como una fila más (p. ej. "Buscar"), sin abrir nada */
   conFlecha?: (nodo: T) => boolean;
+  /** Ícono pequeño antes del nombre (recuadro en «L», boceto D6) */
+  icono?: (nodo: T) => ReactNode;
 }
 
 const Flecha = () => (
@@ -53,6 +55,7 @@ export function ArbolGenerico<T extends NodoGenerico<T>>({
   adorno,
   mensaje,
   conFlecha,
+  icono,
 }: ArbolGenericoProps<T>) {
   // Al montar (F5, panel del teléfono) la ruta elegida está abierta
   const [expandidos, setExpandidos] = useState<ReadonlySet<string>>(() => new Set(ruta));
@@ -115,6 +118,7 @@ export function ArbolGenerico<T extends NodoGenerico<T>>({
                 {conFlecha?.(o) && <Flecha />}
               </span>
             )}
+            {icono?.(o)}
             <button
               type="button"
               className={styles.arbolNombre}

@@ -13,8 +13,9 @@ export function TrendVariablePicker({ variables, value, onChange }: TrendVariabl
   const name = useId();
 
   return (
-    <fieldset className={styles.variablePicker}>
-      <legend className={styles.filterLabel}>Variable</legend>
+    // Sin rótulo visible (02/12/2026): las tarjetas suben; el nombre queda para lectores de pantalla.
+    // Un <legend> oculto con position:absolute dejaba el fieldset con alto 0 en Chrome.
+    <fieldset className={styles.variablePicker} aria-label="Variable">
       <div className={styles.variableOptions}>
         {variables.map((v) => (
           <label key={v.id} className={styles.variableOption}>

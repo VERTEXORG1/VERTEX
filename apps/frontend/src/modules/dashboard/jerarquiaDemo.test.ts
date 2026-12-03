@@ -35,13 +35,9 @@ describe('árbol de equipos', () => {
     const ruta = ['linea-de-esmaltado', 'linea-de-esmaltado/linea-1', 'linea-de-esmaltado/linea-1/cero-010'];
     expect(resolverRuta(ruta, arbol)?.at(-1)?.cero).toBe('CERO-010');
     expect(textoRuta(ruta, arbol)).toBe('Línea de esmaltado › Línea 1 › CERO-010');
-    // CERO-010 keeps its example components; its Motor has sensors
+    // Each CERO has only its Motor, with sensors (Poleas and Correas removed on 02/12/2026)
     const c010 = resolverRuta(ruta, arbol)?.at(-1);
-    expect(c010?.hijos?.map((h) => [h.nombre, !!h.sensores])).toEqual([
-      ['Motor', true],
-      ['Poleas', false],
-      ['Correas', false],
-    ]);
+    expect(c010?.hijos?.map((h) => [h.nombre, !!h.sensores])).toEqual([['Motor', true]]);
   });
 
   it('un CERO que cambió de línea deja de estar en la ruta guardada', () => {

@@ -44,6 +44,12 @@ export interface EquipoArbol {
   toma: number | null;
   /** true: in no outlet ("Disponibles", the mechanics' bench) */
   disponible?: boolean;
+  /**
+   * Estado actual del motor (punto verde / gris / rojo del árbol). PENDIENTE en el backend
+   * (02/12/2026): sp_vx_equipos_listar aún no lo devuelve; se calcula con la sonda de temperatura
+   * (la misma regla de estado_actual de sp_vx_resumen_estados). Mientras no llegue, el punto queda hueco.
+   */
+  estado?: 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO' | null;
 }
 
 /**

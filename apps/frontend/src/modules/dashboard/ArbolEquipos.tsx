@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { codigoDeNumero, numeroDeCodigo, RUTA_BUSCADOR, textoRuta } from './jerarquiaDemo';
 import type { NodoArbol } from './jerarquiaDemo';
 import { ArbolGenerico } from './ArbolGenerico';
+import { COLOR_SONDA } from './colores';
 import styles from './dashboard.module.css';
 
 /** Result of checking the selected CERO against the backend (GET /api/equipos/:codigo) */
@@ -24,6 +25,31 @@ interface ArbolEquiposProps {
   ceroBuscado: string | null;
   /** A number typed in the "CEROS" row: show that CERO */
   onBuscar: (codigo: string) => void;
+  /** Estado del motor por código de CERO (punto del árbol); sin dato: punto hueco */
+  estados?: Record<string, string | null | undefined>;
+}
+
+/** Punto de estado del CERO: verde = Encendido, gris = Apagado, rojo = evento u otro; hueco = sin dato */
+function PuntoEstado({ estado }: { estado: string | null | undefined }) {
+  const color = !estado ? null : estado === 'ENCENDIDO' ? COLOR_SONDA.verde : estado === 'APAGADO' ? COLOR_SONDA.gris : COLOR_SONDA.rojo;
+  const texto = !estado
+    ? 'Estado del motor sin dato todavía'
+    : estado === 'ENCENDIDO'
+      ? 'Encendido'
+      : estado === 'APAGADO'
+        ? 'Apagado'
+        : estado === 'EVENTO'
+          ? 'Evento'
+          : 'Mantenimiento';
+  return (
+    <span
+      className={`${styles.arbolPunto} ${color ? '' : styles.arbolPuntoSinDato}`}
+      style={color ? { background: color } : undefined}
+      role="img"
+      aria-label={texto}
+      title={texto}
+    />
+  );
 }
 
 /** Wait after the last key before searching (Enter searches at once) */
@@ -80,13 +106,7 @@ function Verificacion({ estado }: { estado: CeroCheck }) {
   if (estado.status === 'loading') {
     return <span className={styles.arbolSpinner} role="status" aria-label="Verificando equipo" />;
   }
-  if (estado.status === 'ok') {
-    return (
-      <span className={`${styles.arbolCheck} ${styles.arbolCheckOk}`} role="status" aria-label="Equipo verificado" title="Equipo verificado">
-        ✓
-      </span>
-    );
-  }
+  // Verificado: sin chulo (02/12/2026); el CERO elegido ya se distingue por su fila resaltada
   if (estado.status === 'error') {
     return (
       <span className={`${styles.arbolCheck} ${styles.arbolCheckError}`} aria-hidden="true" title={estado.message}>
@@ -97,11 +117,46 @@ function Verificacion({ estado }: { estado: CeroCheck }) {
   return null;
 }
 
+/** Ícono de cada fila según su nivel (recuadro en «L», boceto D6 del 02/12/2026) */
+function IconoNodo({ nodo }: { nodo: NodoArbol }) {
+  const trazo =
+    nodo.nivel === 'buscador' ? (
+      <>
+        <circle cx="6.5" cy="6.5" r="4" />
+        <path d="M9.5 9.5L13 13" />
+      </>
+    ) : nodo.nombre === 'Disponibles' ? (
+      <>
+        <rect x="2.5" y="4" width="11" height="9" rx="1.2" />
+        <path d="M2.5 7h11M6.5 9.5h3" />
+      </>
+    ) : nodo.nivel === 'area' ? (
+      <path d="M2 14V6.5L8 2.5l6 4V14M2 14h12M6.5 14v-4h3v4" />
+    ) : nodo.nivel === 'equipo' ? (
+      <>
+        <circle cx="8" cy="8" r="5.5" />
+        <circle cx="8" cy="8" r="2" />
+      </>
+    ) : nodo.nivel === 'componente' ? (
+      <>
+        <circle cx="8" cy="8" r="2.2" />
+        <path d="M8 2v2.2M8 11.8V14M2 8h2.2M11.8 8H14M3.8 3.8l1.5 1.5M10.7 10.7l1.5 1.5M3.8 12.2l1.5-1.5M10.7 5.3l1.5-1.5" />
+      </>
+    ) : (
+      <path d="M2 5h12M2 11h12M4.5 5v6M8 5v6M11.5 5v6" />
+    );
+  return (
+    <svg className={`${styles.arbolIcono} ${nodo.nivel === 'buscador' ? styles.arbolIconoBuscar : ''}`} width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      {trazo}
+    </svg>
+  );
+}
+
 /**
  * Árbol de equipos (Área → Sección → Grupo → Equipo → Componente) sobre `ArbolGenerico`:
  * acordeón solo en las áreas y, junto al CERO de la ruta, el resultado de verificarlo.
  */
-export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion, ceroBuscado, onBuscar }: ArbolEquiposProps) {
+export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion, ceroBuscado, onBuscar, estados }: ArbolEquiposProps) {
   // The CERO shown by a node: its own, or the searched one for the "CEROS" row
   const conCero = (o: NodoArbol) => !!o.cero || (o.nivel === 'buscador' && !!ceroBuscado);
   return (
@@ -112,11 +167,14 @@ export function ArbolEquipos({ nodos, ruta, onRutaChange, verificacion, ceroBusc
       ariaLabel="Equipos de la planta"
       acordeonRaiz
       conFlecha={(o) => o.nivel === 'buscador'}
+      icono={(o) => <IconoNodo nodo={o} />}
       // La verificación es del CERO de la ruta (el equipo o su Motor elegido, o el buscado)
       adorno={(o, enRuta) => (
         <>
           {o.nivel === 'buscador' && <BuscadorCeros ceroBuscado={ceroBuscado} onBuscar={onBuscar} />}
+          {o.nombre === 'Disponibles' && o.hijos && <span className={styles.arbolCuenta}>{o.hijos.length}</span>}
           {conCero(o) && enRuta && <Verificacion estado={verificacion} />}
+          {o.nivel === 'equipo' && o.cero && <PuntoEstado estado={estados?.[o.cero]} />}
         </>
       )}
       mensaje={(o, enRuta) => (conCero(o) && enRuta && verificacion.status === 'error' ? verificacion.message : null)}

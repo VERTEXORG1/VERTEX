@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B3 · Barra en L con pestañas flotantes</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#d5dce3;color:#1b2733;padding:20px}
+.intro{max-width:900px;margin-bottom:18px}
+.intro h1{font-size:18px;margin-bottom:6px}
+.intro p{font-size:13px;color:#33424f;margin-bottom:4px}
+h2{font-size:14px;margin:22px 0 8px}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.frame{container-type:inline-size;border:1px solid #9aa7b3;border-radius:6px;overflow:hidden;margin-bottom:10px}
+.w1366{width:1100px}.w800{width:800px}
+
+/* ---------- componente ---------- */
+.L{--line:rgba(255,255,255,.15);--cyan:#12DCEE;--h:64px;
+ display:grid;grid-template-columns:200px 1fr;grid-template-rows:var(--h) 1fr;height:600px;background:var(--blue);color:#fff;
+ --tabfill:rgba(255,255,255,.11);--tabhover:rgba(255,255,255,.07)}
+.A{--blue:#1F3864}
+.B{--blue:#0A2F3C}
+.brand{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
+.brand img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.brand b{font-size:17px;letter-spacing:.16em}
+.bar{display:flex;align-items:center;gap:12px;padding:0 14px 0 8px;border-bottom:1px solid var(--line);min-width:0}
+.tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;align-self:stretch;align-items:center}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:7px;
+ height:36px;padding:0 14px;border-radius:9px;color:rgba(255,255,255,.72);font-size:13.5px;font-weight:500;cursor:pointer;border:0;background:none;font-family:inherit}
+.tab:hover{background:var(--tabhover);color:#fff}
+.tab:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+/* activa: píldora flotante con subrayado cian DENTRO de la barra; nunca toca el contenido */
+.tab.on{background:var(--tabfill);color:#fff;font-weight:600}
+.tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-14px;height:3px;border-radius:3px 3px 0 0;background:var(--cyan)}
+.cnt{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--cyan);color:#06303a;font-size:11.5px;font-weight:700;display:inline-grid;place-items:center}
+.right{display:flex;align-items:center;gap:16px;flex:none;white-space:nowrap}
+.sp{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.7)}
+.sp i{display:block;width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.sp i::before{content:"";display:block;width:42%;height:100%;background:var(--cyan)}
+.role{font-size:12px;color:rgba(255,255,255,.85)}
+.role small{color:rgba(255,255,255,.55);font-size:12px}
+.side{grid-row:2;display:flex;flex-direction:column;padding:10px 0;font-size:13px;min-height:0}
+.tree{flex:1;overflow:auto}
+.r{display:flex;align-items:center;gap:6px;height:26px;padding-right:8px;color:rgba(255,255,255,.85);white-space:nowrap}
+.r svg{width:10px;height:10px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6}
+.d0{padding-left:12px}.d1{padding-left:28px}.d2{padding-left:44px}
+.r.sel{background:rgba(255,255,255,.12);color:#fff}
+.r em{font-style:normal;color:rgba(255,255,255,.5);font-size:11px;margin-left:auto}
+.r .box{margin-left:6px;width:62px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.18);font-size:11px;color:rgba(255,255,255,.55);padding:0 6px;display:flex;align-items:center}
+.foot{border-top:1px solid var(--line);padding-top:6px}
+.foot .r{gap:9px}.foot .r svg{width:15px;height:15px}
+.main{grid-column:2;grid-row:2;background-color:#E8EEF3;
+ background-image:linear-gradient(rgba(60,90,120,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(60,90,120,.10) 1px,transparent 1px);
+ background-size:20px 20px;color:#1b2733;padding:22px 24px;overflow:hidden}
+.main h3{font-size:20px;display:inline}
+.main .up{margin-left:10px;color:#7a8794;font-size:12.5px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(20,40,60,.12);height:190px}
+.card b{font-size:13px}
+.card .ph{margin-top:10px;height:120px;border-radius:6px;background:repeating-linear-gradient(135deg,#f1f4f7 0 8px,#e8edf2 8px 16px)}
+
+/* ---------- adaptación por ancho del recuadro ---------- */
+@container (max-width:900px){
+ .L{grid-template-columns:168px 1fr}
+ .brand{padding:0 10px;gap:8px}.brand img{width:40px;height:40px}.brand b{font-size:15px}
+ .tab{padding:0 10px;font-size:13px}
+ .role small,.sp span{display:none}
+ .sp i{width:46px}
+ .card{height:130px}.card .ph{height:60px}
+}
+@media (prefers-reduced-motion:no-preference){.tab{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<div class="intro">
+<h1>B3 · Pestañas flotantes dentro de la barra</h1>
+<p>Idea: la pestaña activa ya no intenta «fundirse» con el contenido. Todas las pestañas son píldoras de 36 px centradas en la barra, con aire arriba y abajo; la activa lleva un relleno translúcido y un subrayado cian de 3 px que descansa sobre la línea blanca, sin reborde azul/blanco.</p>
+<p>Los textos no se parten nunca (nowrap, cada pestaña mide lo que dice); si falta ancho se reducen relleno y letra, se oculta «ESPACIO» y el texto del rol, y como último recurso las pestañas se desplazan en horizontal. Barra y logo miden 64 px: el borde inferior de la barra coincide con la línea bajo VERTEX.</p>
+</div>
+
+<template id="t">
+<div class="L">
+ <div class="brand"><img src="../../../../apps/frontend/src/assets/vertex-emblema.jpg" alt=""><b>VERTEX</b></div>
+ <div class="bar">
+  <nav class="tabs" aria-label="Secciones">
+   <button class="tab on">Dashboard</button>
+   <button class="tab">Distribución</button>
+   <button class="tab">Cambios de estado <span class="cnt">3</span></button>
+   <button class="tab">Registro de cambios</button>
+   <button class="tab">Producción</button>
+  </nav>
+  <div class="right">
+   <div class="sp"><span>ESPACIO</span><i></i></div>
+   <div class="role">Administrador <small>· usuario</small></div>
+  </div>
+ </div>
+ <div class="side">
+  <div class="tree">
+   <div class="r d0"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Semielaborados</div>
+   <div class="r d0"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Prensas</div>
+   <div class="r d0"><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>Línea de esmaltado</div>
+   <div class="r d1"><svg viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>Línea 1</div>
+   <div class="r d2 sel">CERO-001</div>
+   <div class="r d2">CERO-002</div>
+   <div class="r d1"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Línea 2</div>
+   <div class="r d1"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Línea 3 … 6</div>
+   <div class="r d1">Buscar<span class="box">CERO #</span></div>
+   <div class="r d1">Disponibles<em>10</em></div>
+   <div class="r d0"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Hornos de cocción</div>
+   <div class="r d0"><svg viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Selección y empaque</div>
+  </div>
+  <div class="foot">
+   <div class="r d0"><svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5"><circle cx="6" cy="5" r="2.5"/><path d="M1.5 13c0-3 2-4.5 4.5-4.5S10.5 10 10.5 13M11 3.5a2.3 2.3 0 010 4M12.5 9c1.3.6 2 1.8 2 4"/></svg>Usuarios</div>
+   <div class="r d0"><svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M6 2H3v12h3M7 8h7M11 5l3 3-3 3"/></svg>Cerrar sesión</div>
+  </div>
+ </div>
+ <div class="main">
+  <h3>Resumen operativo</h3><span class="up">Actualizado 17:21</span>
+  <div class="cards">
+   <div class="card"><b>Ciclos entre mantenimientos</b><div class="ph"></div></div>
+   <div class="card"><b>Tendencia</b><div class="ph"></div></div>
+   <div class="card"><b>Resumen del período</b><div class="ph"></div></div>
+   <div class="card"><b>Ubicación de equipos</b><div class="ph"></div></div>
+  </div>
+ </div>
+</div>
+</template>
+
+<h2>(A) Azul del árbol #1F3864 · 1366×768 y 800 px</h2>
+<div class="scroll">
+ <div class="frame w1366" data-v="A"></div>
+ <div class="frame w800" data-v="A"></div>
+</div>
+<h2>(B) Azul verdoso #0A2F3C · 1366×768 y 800 px</h2>
+<div class="scroll">
+ <div class="frame w1366" data-v="B"></div>
+ <div class="frame w800" data-v="B"></div>
+</div>
+<script>
+const t=document.getElementById('t');
+document.querySelectorAll('.frame').forEach(f=>{
+ const n=t.content.cloneNode(true);n.querySelector('.L').classList.add(f.dataset.v);f.appendChild(n);
+});
+</script>
+</body>
+</html>

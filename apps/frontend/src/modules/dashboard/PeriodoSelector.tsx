@@ -149,7 +149,8 @@ export function PeriodoSelector({ fechas, onAplicar }: PeriodoSelectorProps) {
 
   return (
     <div className={styles.periodoSelector} role="group" aria-labelledby={grupoId}>
-      <span id={grupoId} className={styles.filterLabel}>
+      {/* Sin rótulo visible (02/12/2026): las tarjetas suben; queda para lectores de pantalla */}
+      <span id={grupoId} className={styles.srOnly}>
         Período
       </span>
       <div className={`${styles.periodoCaja} ${error ? styles.periodoCajaError : ''}`} title={rango}>

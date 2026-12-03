@@ -423,6 +423,11 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola, onSeccion }: Da
   // Sonda: green = Encendido, grey = Apagado, red = anything else (Evento,
   // Mantenimiento, or the CERO could not be read); no dot while loading
   const estadoSonda = bloques.status === 'data' ? bloques.data.estado_actual : null;
+  // Punto de estado del árbol: el de /api/equipos cuando el backend lo traiga (pendiente) y,
+  // para el CERO elegido, el estado actual que ya calcula /bloques con la sonda
+  const estadosCero: Record<string, string | null | undefined> = {};
+  for (const e of equiposLista ?? []) estadosCero[e.codigo] = e.estado;
+  if (cero && estadoSonda) estadosCero[cero] = estadoSonda;
   const sonda: SondaColor | null =
     estadoSonda === 'ENCENDIDO' ? 'verde' : estadoSonda === 'APAGADO' ? 'gris' : estadoSonda || bloques.status === 'error' ? 'rojo' : null;
 
@@ -472,11 +477,14 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola, onSeccion }: Da
   const dispositivoPrueba = medicionesBackend.status === 'data' ? medicionesBackend.data.dispositivo : null;
 
   // Administrador: botones de la consola arriba del contenido y cuadrícula de fondo (el menú azul y su logo no cambian)
-  const barra = (enCelular: boolean) => (onSeccion ? <BarraConsola onSeccion={onSeccion} onLogout={onLogout} celular={enCelular} /> : null);
+  const barra = (enCelular: boolean) =>
+    onSeccion ? <BarraConsola onSeccion={onSeccion} onLogout={onLogout} celular={enCelular} bateria={seleccion.cero ? bateria : null} /> : null;
+  // En el computador del administrador la batería va en la barra superior (02/12/2026)
+  const bateriaEnBarra = Boolean(onSeccion) && !celular;
   return (
     <div className={`${styles.dashboard} ${onSeccion ? styles.conCuadricula : ''}`}>
       {/* Desktop sidebar */}
-      <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
+      <Sidebar arbol={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} estados={estadosCero} onLogout={onLogout} onUsuarios={onUsuarios} onConsola={onConsola} />
 
       {/* Phone portrait: header, then the tree as a folding panel */}
       <header className={styles.mobileHeader}>
@@ -517,7 +525,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola, onSeccion }: Da
         </button>
       </header>
       {celular && barra(true)}
-      <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} />
+      <ArbolMovil nodos={arbol} ruta={ruta} onRutaChange={cambiarRuta} verificacion={ceroCheck} ceroBuscado={ceroBuscado} onBuscar={buscarCero} estados={estadosCero} />
 
       <div className={styles.columna}>
       {!celular && barra(false)}
@@ -611,7 +619,7 @@ export function DashboardPage({ onLogout, onUsuarios, onConsola, onSeccion }: Da
               <AvisoCard titulo="Ubicación de equipos" texto={seleccion.aviso} />
             ) : (
               <>
-                <BateriaPrototipo state={bateria} />
+                {!bateriaEnBarra && <BateriaPrototipo state={bateria} />}
                 <div className={styles.card}>
                   <h3 className={styles.cardTitle}>Ubicación de equipos</h3>
                   <div className={styles.mapPlaceholder}>

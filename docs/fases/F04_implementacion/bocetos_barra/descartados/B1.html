@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B1 · Recuadro en L</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#d9dfe5;color:#1b2733;padding:20px}
+.idea{max-width:900px;margin:0 auto 18px;background:#fff;border-radius:8px;padding:14px 18px;font-size:14px}
+.idea b{color:#0a6c78}
+h2{font-size:15px;margin:22px 0 8px}
+.wrap{margin-bottom:10px}
+.frame{container-type:inline-size;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px #0003}
+.w800{max-width:800px}
+.app{--blue:#1F3864;display:grid;grid-template-columns:200px 1fr;grid-template-rows:64px auto;min-height:560px;background:var(--blue)}
+.B{--blue:#0A2F3C}
+.brand{grid-row:1;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid rgba(255,255,255,.15);color:#fff;height:64px}
+.brand img{width:44px;height:44px;border-radius:11px;object-fit:cover;flex:none}
+.brand span{font-weight:700;letter-spacing:.14em;font-size:16px}
+.side{grid-row:2;color:#dbe6f3;display:flex;flex-direction:column;padding:10px 0;font-size:13px}
+.tree{flex:1}
+.row{display:flex;align-items:center;gap:6px;padding:4px 14px;white-space:nowrap}
+.row.l1{padding-left:28px}.row.l2{padding-left:44px;color:#b9c9dc}
+.row .ar{width:10px;height:10px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+.row.sel{background:rgba(255,255,255,.1)}
+.buscar{display:flex;align-items:center;gap:6px;padding:4px 14px 4px 28px}
+.buscar i{font-style:normal;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:4px;padding:0 6px;font-size:11px;color:#9fb4cc;width:70px}
+.foot{border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
+.foot .row svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.bar{grid-row:1;grid-column:2;height:64px;display:flex;align-items:center;gap:12px;padding:0 20px 0 16px;color:#fff;min-width:0}
+.tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;align-items:center;height:100%}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;white-space:nowrap;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:19px;color:#c3d3e6;font-size:14px;font-weight:500;position:relative}
+.tab:hover{background:rgba(255,255,255,.08);color:#fff}
+.tab.on{color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(18,220,238,.55)}
+.tab.on::after{content:"";position:absolute;left:16px;right:16px;bottom:5px;height:2px;border-radius:2px;background:#12DCEE}
+.cnt{min-width:20px;height:20px;border-radius:10px;background:#12DCEE;color:#06333a;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.right{display:flex;align-items:center;gap:18px;flex:none}
+.esp{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;color:#b9c9dc}
+.esp i{display:block;width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.esp i u{display:block;width:42%;height:100%;background:#12DCEE}
+.rol{font-size:13px;color:#fff;white-space:nowrap}.rol small{color:#b9c9dc;font-size:13px}
+.main{grid-row:2;grid-column:2;background:#E8EEF3;
+ background-image:linear-gradient(#c9d4de66 1px,transparent 1px),linear-gradient(90deg,#c9d4de66 1px,transparent 1px);
+ background-size:20px 20px;padding:20px;min-width:0}
+.main h1{font-size:20px;display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+.main h1 small{font-size:12px;color:#6b7a89;font-weight:400}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#fff;border-radius:8px;padding:14px;box-shadow:0 1px 3px #0002;min-height:150px}
+.card h3{font-size:13px;margin-bottom:10px;color:#24384d}
+.card svg{width:100%;height:90px}
+@container (max-width:1000px){
+ .app{grid-template-columns:176px 1fr}
+ .esp i{width:44px}
+ .tab{padding:0 11px;font-size:13px}
+}
+@container (max-width:860px){
+ .rol small{display:none}
+ .esp span{display:none}
+ .cards{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:no-preference){.tab{transition:background .15s}}
+</style></head><body>
+<div class="idea"><b>Idea:</b> las pestañas dejan de ser «carpetas» pegadas al borde y pasan a ser píldoras sueltas dentro de la barra, con margen a ambos lados. La activa es una píldora translúcida con aro cian y un subrayado cian corto dentro; así no toca el contenido y no hay reborde entre blanco y azul. Los textos nunca se parten (<code>nowrap</code>); con poco ancho se reduce el relleno, se ocultan «ESPACIO» y «usuario», y si aún no cabe, las pestañas se desplazan en horizontal. La barra y la línea bajo VERTEX miden exactamente 64 px.</div>
+
+<template id="t">
+<div class="frame"><div class="app">
+ <div class="brand"><img src="../../../../apps/frontend/src/assets/vertex-emblema.jpg" alt=""><span>VERTEX</span></div>
+ <div class="bar">
+  <nav class="tabs">
+   <a class="tab on">Dashboard</a><a class="tab">Distribución</a>
+   <a class="tab">Cambios de estado <b class="cnt">3</b></a>
+   <a class="tab">Registro de cambios</a><a class="tab">Producción</a>
+  </nav>
+  <div class="right"><div class="esp"><span>ESPACIO</span><i><u></u></i></div><div class="rol">Administrador<small> · usuario</small></div></div>
+ </div>
+ <aside class="side">
+  <div class="tree">
+   <div class="row"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Semielaborados</div>
+   <div class="row"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Prensas</div>
+   <div class="row"><svg class="ar" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>Línea de esmaltado</div>
+   <div class="row l1"><svg class="ar" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4"/></svg>Línea 1</div>
+   <div class="row l2 sel">CERO-001</div><div class="row l2">CERO-002</div><div class="row l2">CERO-003</div>
+   <div class="row l1"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Línea 2</div>
+   <div class="row l1"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Líneas 3 a 6</div>
+   <div class="buscar">Buscar <i>CERO #</i></div>
+   <div class="row l1">Disponibles</div>
+   <div class="row"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Hornos de cocción</div>
+   <div class="row"><svg class="ar" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4"/></svg>Selección y empaque</div>
+  </div>
+  <div class="foot">
+   <div class="row"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3.5 3.5 0 010 7M22 19c0-3-2-5-4-5.5"/></svg>Usuarios</div>
+   <div class="row"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Cerrar sesión</div>
+  </div>
+ </aside>
+ <main class="main"><h1>Resumen operativo <small>Actualizado 17:21</small></h1>
+  <div class="cards">
+   <div class="card"><h3>Ciclos entre mantenimientos</h3><svg viewBox="0 0 200 90"><g fill="#1F6FB2"><rect x="10" y="40" width="22" height="50"/><rect x="50" y="20" width="22" height="70"/><rect x="90" y="50" width="22" height="40"/><rect x="130" y="10" width="22" height="80"/></g></svg></div>
+   <div class="card"><h3>Tendencia</h3><svg viewBox="0 0 200 90"><path d="M0 70 30 50 70 60 110 30 150 40 200 12" fill="none" stroke="#12a5b5" stroke-width="3"/></svg></div>
+   <div class="card"><h3>Resumen del período</h3><svg viewBox="0 0 200 90"><circle cx="100" cy="45" r="32" fill="none" stroke="#dfe7ee" stroke-width="14"/><circle cx="100" cy="45" r="32" fill="none" stroke="#12a5b5" stroke-width="14" stroke-dasharray="120 200" transform="rotate(-90 100 45)"/></svg></div>
+   <div class="card"><h3>Ubicación de equipos</h3><svg viewBox="0 0 200 90"><g fill="#c9d4de" stroke="#8aa0b4"><rect x="8" y="10" width="55" height="30"/><rect x="72" y="10" width="55" height="30"/><rect x="136" y="10" width="55" height="30"/><rect x="8" y="52" width="120" height="30"/></g><circle cx="100" cy="25" r="5" fill="#12DCEE"/></svg></div>
+  </div>
+ </main>
+</div></div>
+</template>
+
+<h2>(A) Azul del árbol #1F3864 · ancho completo (≈1366)</h2><div class="wrap" data-v="A"></div>
+<h2>(A) Azul #1F3864 · 800 px de ancho</h2><div class="wrap w800" data-v="A"></div>
+<h2>(B) Azul verdoso #0A2F3C · ancho completo (≈1366)</h2><div class="wrap" data-v="B"></div>
+<h2>(B) Azul verdoso #0A2F3C · 800 px de ancho</h2><div class="wrap w800" data-v="B"></div>
+<script>
+var t=document.getElementById('t');
+document.querySelectorAll('.wrap').forEach(function(w){
+ w.appendChild(t.content.cloneNode(true));
+ if(w.dataset.v==='B')w.querySelector('.app').classList.add('B');
+});
+</script>
+</body></html>

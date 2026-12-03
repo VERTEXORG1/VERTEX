@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B2 · Barra en L de VERTEX</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:#cfd6dd;color:#1b2733;padding:20px}
+.nota{max-width:1000px;margin:0 auto 18px;font-size:14px;line-height:1.5}
+.nota h1{font-size:18px;margin-bottom:6px}
+h2{font-size:15px;margin:22px auto 8px;max-width:1366px}
+.wrap{overflow-x:auto;max-width:1366px;margin:0 auto 6px}
+
+/* ===== marco (contenedor de consultas) ===== */
+.frame{--cyan:#12DCEE;--line:rgba(255,255,255,.15);
+  container-type:inline-size;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:64px 1fr;
+  height:600px;background:#E8EEF3;border-radius:6px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.frame.A{--blue:#1F3864;--blue2:#2a4a80}
+.frame.B{--blue:#0A2F3C;--blue2:#134557}
+.frame.w1366{width:1366px}
+.frame.w800{width:800px}
+
+/* ===== columna ===== */
+.brand{grid-row:1;grid-column:1;background:var(--blue);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px;color:#fff}
+.brand img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+.brand b{font-size:19px;letter-spacing:.14em;font-weight:700}
+.side{grid-row:2;grid-column:1;background:var(--blue);color:#dbe6f2;display:flex;flex-direction:column;font-size:13px;min-height:0}
+.tree{flex:1;overflow:auto;padding:10px 0}
+.row{display:flex;align-items:center;gap:6px;height:26px;padding:0 12px;color:#dbe6f2;white-space:nowrap}
+.row:hover{background:rgba(255,255,255,.07)}
+.row svg{flex:none;width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.row.l2{padding-left:26px}.row.l3{padding-left:42px;color:#bcd0e6}
+.row.sel{background:rgba(18,220,238,.16);color:#fff;box-shadow:inset 2px 0 var(--cyan)}
+.row .dot{width:6px;height:6px;border-radius:50%;background:#35d07f;margin-left:auto}
+.row .dot.off{background:#7f93aa}
+.buscar{display:flex;align-items:center;gap:6px;padding:3px 12px 3px 42px}
+.buscar span{color:#bcd0e6}
+.buscar i{font-style:normal;font-size:11px;color:#8fa6c0;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:4px;padding:2px 8px;width:70px}
+.foot{border-top:1px solid var(--line);padding:6px 0}
+.foot .row svg{width:14px;height:14px}
+
+/* ===== barra superior ===== */
+.bar{grid-row:1;grid-column:2;background:var(--blue);border-bottom:1px solid var(--line);display:flex;align-items:stretch;min-width:0;padding:0 14px 0 10px;gap:12px}
+.tabs{display:flex;align-items:stretch;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-right:18px}
+.tabs::-webkit-scrollbar{display:none}
+/* pestaña: nunca se parte; la activa es un "pulsador" tenue con subrayado cian pegado a la línea inferior */
+.tab{position:relative;display:flex;align-items:center;gap:8px;flex:none;white-space:nowrap;
+  padding:0 16px;margin:12px 0 0;border-radius:8px 8px 0 0;color:rgba(255,255,255,.72);font-size:14px;font-weight:500;text-decoration:none;
+  transition:background .15s,color .15s}
+.tab:hover{background:rgba(255,255,255,.07);color:#fff}
+.tab.act{background:var(--blue2);color:#fff;font-weight:600}
+.tab.act::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--cyan);box-shadow:0 0 10px rgba(18,220,238,.55)}
+.cnt{min-width:20px;height:20px;border-radius:10px;padding:0 6px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--cyan);color:#06303a}
+.cnt.z{background:rgba(255,255,255,.18);color:#dbe6f2}
+.right{display:flex;align-items:center;gap:16px;flex:none;color:#dbe6f2}
+.esp{display:flex;flex-direction:column;gap:4px;width:110px}
+.esp small{font-size:10px;letter-spacing:.12em;color:#9fb6cf;display:flex;justify-content:space-between}
+.esp small b{color:#fff;letter-spacing:0}
+.esp .t{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.esp .t i{display:block;height:100%;width:42%;background:var(--cyan);border-radius:3px}
+.user{display:flex;flex-direction:column;line-height:1.2;text-align:right;font-size:12px}
+.user b{color:#fff;font-size:13px}
+.user span{color:#9fb6cf}
+
+/* ===== contenido ===== */
+.main{grid-row:2;grid-column:2;overflow:auto;padding:22px 24px;
+  background-color:#E8EEF3;
+  background-image:linear-gradient(rgba(60,100,140,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(60,100,140,.10) 1px,transparent 1px),
+    linear-gradient(rgba(60,100,140,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(60,100,140,.05) 1px,transparent 1px);
+  background-size:50px 50px,50px 50px,10px 10px,10px 10px}
+.titulo{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.titulo h3{font-size:22px;color:#14263a}
+.titulo span{font-size:12.5px;color:#7a8896}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(20,40,60,.12);height:190px;overflow:hidden}
+.card h4{font-size:13.5px;color:#14263a;margin-bottom:10px}
+.card svg{width:100%;height:120px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:13px;color:#42525f}
+.kv b{color:#14263a}
+
+/* ===== adaptación por ancho del marco ===== */
+@container (max-width:1000px){
+  .tab{padding:0 12px;font-size:13.5px}
+  .user span{display:none}
+  .right{gap:12px}
+  .esp{width:84px}
+}
+@container (max-width:860px){
+  .brand b{font-size:17px}
+  .bar{padding:0 10px 0 6px;gap:8px}
+  .tab{padding:0 10px;font-size:13px;gap:6px}
+  .esp{width:56px}.esp small span{display:none}
+  .user{display:none}
+  .main{padding:16px}
+  .grid{gap:12px}
+}
+@media (prefers-reduced-motion:reduce){.tab{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="nota">
+  <h1>B2 · La «L» con pestañas flotantes y subrayado luminoso</h1>
+  <p>La barra y la columna son del mismo azul y comparten una sola línea blanca tenue a 64 px (bajo «VERTEX» y bajo las pestañas). La pestaña activa ya no intenta «fundirse» con el contenido: es un pulsador azul algo más claro con un subrayado cian de 3 px apoyado sobre esa línea, así que no hay reborde blanco/azul.</p>
+  <p>Las pestañas llevan <b>nowrap</b> y no se encogen; con poco ancho reducen el relleno, se oculta el rol y «ESPACIO» queda como barrita, y si aun así no caben la tira se desliza con un degradado al borde. Abajo se ven ambas variantes a 1366 px y a 800 px de ancho.</p>
+</div>
+
+<template id="tpl">
+  <div class="frame">
+    <div class="brand"><img src="../../../../apps/frontend/src/assets/vertex-emblema.jpg" alt=""><b>VERTEX</b></div>
+    <nav class="bar" aria-label="Secciones">
+      <div class="tabs">
+        <a class="tab act" href="#">Dashboard</a>
+        <a class="tab" href="#">Distribución</a>
+        <a class="tab" href="#">Cambios de estado <span class="cnt">3</span></a>
+        <a class="tab" href="#">Registro de cambios</a>
+        <a class="tab" href="#">Producción</a>
+      </div>
+      <div class="right">
+        <div class="esp" title="Espacio en disco: 42 %"><small><span>ESPACIO</span><b>42 %</b></small><div class="t"><i></i></div></div>
+        <div class="user"><b>Administrador</b><span>usuario</span></div>
+      </div>
+    </nav>
+    <aside class="side">
+      <div class="tree">
+        <div class="row"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Semielaborados</div>
+        <div class="row"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Prensas</div>
+        <div class="row"><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg>Línea de esmaltado</div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg>Línea 1</div>
+        <div class="row l3 sel">CERO-001<span class="dot"></span></div>
+        <div class="row l3">CERO-002<span class="dot"></span></div>
+        <div class="row l3">CERO-003<span class="dot off"></span></div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Línea 2</div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Línea 3</div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Línea 4</div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Línea 5</div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Línea 6</div>
+        <div class="buscar"><span>Buscar</span><i>CERO #</i></div>
+        <div class="row l2"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Disponibles</div>
+        <div class="row"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Hornos de cocción</div>
+        <div class="row"><svg viewBox="0 0 12 12"><path d="M4 2l4 4-4 4"/></svg>Selección y empaque</div>
+      </div>
+      <div class="foot">
+        <div class="row"><svg viewBox="0 0 16 16"><circle cx="6" cy="5" r="2.6"/><path d="M1.5 13c.4-2.6 2.2-4 4.5-4s4.1 1.4 4.5 4M11 3.2a2.4 2.4 0 010 4.4M12.5 9.4c1.4.5 2.2 1.700 2.500 3.600"/></svg>Usuarios</div>
+        <div class="row"><svg viewBox="0 0 16 16"><path d="M6 2.5H3.500v11H6M7 8h7M11.500 5L14.500 8l-3 3"/></svg>Cerrar sesión</div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="titulo"><h3>Resumen operativo</h3><span>Actualizado 17:21</span></div>
+      <div class="grid">
+        <section class="card"><h4>Ciclos entre mantenimientos</h4>
+          <svg viewBox="0 0 300 120" preserveAspectRatio="none"><g fill="#1F6FB2"><rect x="10" y="40" width="26" height="80" rx="3"/><rect x="50" y="20" width="26" height="100" rx="3"/><rect x="90" y="60" width="26" height="60" rx="3"/><rect x="130" y="30" width="26" height="90" rx="3"/><rect x="170" y="50" width="26" height="70" rx="3"/><rect x="210" y="14" width="26" height="106" rx="3"/><rect x="250" y="70" width="26" height="50" rx="3"/></g></svg></section>
+        <section class="card"><h4>Tendencia</h4>
+          <svg viewBox="0 0 300 120" preserveAspectRatio="none"><polyline fill="none" stroke="#12B4C6" stroke-width="3" points="5,90 45,70 85,80 125,45 165,55 205,30 245,40 295,18"/><line x1="0" y1="118" x2="300" y2="118" stroke="#cbd5de"/></svg></section>
+        <section class="card"><h4>Resumen del período</h4>
+          <div class="kv"><span>Horas de operación</span><b>1.284 h</b><span>Eventos</span><b>37</b><span>Disponibilidad</span><b>96,2 %</b><span>Mantenimientos</span><b>5</b></div></section>
+        <section class="card"><h4>Ubicación de equipos</h4>
+          <svg viewBox="0 0 300 120" preserveAspectRatio="none"><g fill="#e3ebf2" stroke="#9db0c2"><rect x="8" y="10" width="86" height="46" rx="4"/><rect x="108" y="10" width="86" height="46" rx="4"/><rect x="208" y="10" width="84" height="46" rx="4"/><rect x="8" y="68" width="130" height="44" rx="4"/><rect x="152" y="68" width="140" height="44" rx="4"/></g><g fill="#12B4C6"><circle cx="30" cy="30" r="5"/><circle cx="130" cy="34" r="5"/><circle cx="240" cy="28" r="5"/><circle cx="60" cy="90" r="5"/><circle cx="220" cy="90" r="5"/></g></svg></section>
+      </div>
+    </main>
+  </div>
+</template>
+
+<h2>(A) Azul del árbol · #1F3864 · 1366 × 768</h2>
+<div class="wrap" id="a1"></div>
+<h2>(A) Azul del árbol · #1F3864 · 800 px de ancho</h2>
+<div class="wrap" id="a2"></div>
+<h2>(B) Azul verdoso · #0A2F3C · 1366 × 768</h2>
+<div class="wrap" id="b1"></div>
+<h2>(B) Azul verdoso · #0A2F3C · 800 px de ancho</h2>
+<div class="wrap" id="b2"></div>
+
+<script>
+var t=document.getElementById('tpl');
+[['a1','A','w1366'],['a2','A','w800'],['b1','B','w1366'],['b2','B','w800']].forEach(function(c){
+  var n=t.content.cloneNode(true),f=n.querySelector('.frame');
+  f.classList.add(c[1],c[2]);
+  if(c[2]==='w1366')f.style.height='640px';
+  document.getElementById(c[0]).appendChild(n);
+});
+</script>
+</body>
+</html>
