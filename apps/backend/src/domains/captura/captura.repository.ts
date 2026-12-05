@@ -11,8 +11,12 @@ export interface CredencialDispositivo {
   codigo: string;
   /** SHA-256 of the device key */
   clave_hash: Buffer;
-  /** CERO the device belongs to */
-  equipo_codigo: string;
+  /** CERO the device belongs to; null when the device is a node (V017) */
+  equipo_codigo: string | null;
+  /** 'CERO' | 'NODO' (V017; absent on older databases) */
+  tipo?: string | null;
+  /** MAC of the node when the device is a node */
+  nodo_mac?: string | null;
 }
 
 /** One reading as the procedure receives it (already validated) */

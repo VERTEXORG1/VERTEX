@@ -110,6 +110,11 @@ export async function recibirLote(req: Request, res: Response) {
       res.status(400).json({ error: `El lote debe ser una lista de 1 a ${MAX_LECTURAS_POR_LOTE} lecturas` });
       return;
     }
+    // V017: a node device has no CERO; this route keeps the per-CERO format (node windows go through @lecturas, S12)
+    if (dispositivo.equipo_codigo === null) {
+      res.status(400).json({ error: 'El dispositivo es un nodo: este formato es solo para dispositivos de un CERO' });
+      return;
+    }
     // A device only sends readings of its own CERO
     if (lote.some((l) => l.equipo !== dispositivo.equipo_codigo)) {
       res.status(400).json({ error: `El dispositivo pertenece a ${dispositivo.equipo_codigo}` });

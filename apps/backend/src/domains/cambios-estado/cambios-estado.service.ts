@@ -42,6 +42,29 @@ export async function clasificar(actorId: string, cambioId: string, motivo: Moti
   return r.recordset[0];
 }
 
+/**
+ * Vuelta periódica (F07 · S2): sesiones de marcha → cambios de estado (que ya llama a
+ * sp_vx_interrupciones_revisar, V022) → paros propuestos. Cada paso sigue aunque el
+ * anterior falle; los fallos se devuelven para anotarlos.
+ */
+export async function revisarTodo() {
+  const pasos: [string, () => Promise<Fila | undefined>][] = [
+    ['sesiones', async () => (await ejecutarSp('dbo.sp_vx_sesiones_revisar', [])).recordset[0]],
+    ['cambios', detectar],
+    ['paros', async () => (await ejecutarSp('dbo.sp_vx_paros_revisar', [])).recordset[0]],
+  ];
+  const salida: Record<string, Fila | undefined> = {};
+  const fallos: string[] = [];
+  for (const [nombre, paso] of pasos) {
+    try {
+      salida[nombre] = await paso();
+    } catch (err) {
+      fallos.push(`${nombre}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return { sesiones: salida.sesiones, cambios: salida.cambios, paros: salida.paros, fallos };
+}
+
 const CINCO_MIN = 5 * 60 * 1000;
 
 /**
@@ -51,9 +74,12 @@ const CINCO_MIN = 5 * 60 * 1000;
 export function iniciarDetector(intervaloMs = CINCO_MIN): NodeJS.Timeout {
   const vuelta = async () => {
     try {
-      const r = await detectar();
+      const { cambios: r, sesiones, paros, fallos } = await revisarTodo();
       const nuevos = Number(r?.nuevos ?? 0) + Number(r?.reemplazos ?? 0) + Number(r?.cortes_nuevos ?? 0);
       if (nuevos > 0) console.log(`Cambios de estado: ${JSON.stringify(r)}`);
+      if (Number(sesiones?.huerfanas_nuevas ?? 0) > 0 || Number(paros?.paros_nuevos ?? 0) > 0)
+        console.log(`Sesiones y paros: ${JSON.stringify({ sesiones, paros })}`);
+      for (const f of fallos) console.warn(`Revisión periódica: ${f}`);
     } catch (err) {
       console.warn(`Cambios de estado: revisión fallida (${err instanceof Error ? err.message : String(err)})`);
     }

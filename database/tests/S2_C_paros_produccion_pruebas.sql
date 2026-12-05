@@ -17,6 +17,9 @@ GO
 
 SET NOCOUNT ON;
 GO
+IF DB_NAME() <> 'VERTEX_PRUEBA'
+    RAISERROR (N'Estas pruebas solo se ejecutan en VERTEX_PRUEBA.', 20, 1) WITH LOG;
+GO
 
 IF OBJECT_ID('tempdb..#t') IS NOT NULL DROP TABLE #t;
 CREATE TABLE #t (id INT IDENTITY(1, 1), nombre NVARCHAR(200), ok BIT, detalle NVARCHAR(500));
@@ -45,7 +48,7 @@ BEGIN
     WHILE @@FETCH_STATUS = 0
     BEGIN
         SET @u = NEWID();
-        INSERT INTO dbo.Usuarios (usuario_id, username, nombre, email, password_hash) VALUES (@u, 'tc_' + @k COLLATE DATABASE_DEFAULT, N'prueba', N'tc_' + @k + N'@prueba.test', '$2b$10$prueba');
+        INSERT INTO dbo.Usuarios (usuario_id, username, nombre, email, password_hash) VALUES (@u, 'tc_' + @k COLLATE DATABASE_DEFAULT, N'prueba', N'tc_' + @k + N'@prueba.test', '$2b$PRUEBA');
         INSERT INTO dbo.UsuarioRoles (usuario_id, rol_id) SELECT @u, rol_id FROM dbo.Roles WHERE codigo = @rol;
         INSERT INTO #ids (k, g) VALUES (@k, @u);
         FETCH NEXT FROM c INTO @k, @rol;

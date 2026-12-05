@@ -207,3 +207,48 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   `domains/retencion` con el contrato del grupo D (compilar → gráfica → archivo por línea con SHA-256 → copias → restaurar y
   comparar → archivar → purgar). `V015_produccion_pruebas.sql` y `V016_retencion_pruebas.sql` dependen de datos demo (cubiertos
   en S2_C y S2_D). Rendimiento con ~1 M lecturas/mes sin medir (se mide en S3).
+
+## S2 · etapa 4 · backend `domains/retencion` (05/12/2026, 23:27 UTC, sin commit, espera visto bueno)
+- Hecha por Opus sin agentes. Archivos nuevos: `apps/backend/src/domains/retencion/{archivo-formato.ts, retencion.db.ts,
+  retencion.service.ts, tests/retencion.spec.ts}` y `apps/backend/scripts/retencion-cerrar-mes.ts` (guion del cierre; sale con 1 si
+  hay diferencias). Tocados: `captura.{repository,controller}.ts` + su prueba, `cambios-estado.service.ts` + su prueba,
+  `vitest.config.mts` (añade `retencion` y `captura`: la prueba de captura **no estaba en la lista y no corría**).
+- Formato `VX-CSV-1`: texto «;» en gzip con encabezado (versión, mes, línea, escalas), bloque por tabla y `fin;<filas>`;
+  huella SHA-256 del `.csv.gz`. [S2] Lecturas del inversor → archivo de su línea (toma → caja → línea); nodo, estados y mediciones →
+  archivo de planta (`@linea` NULL). Flujo `cerrarMes`: exportar y registrar → copias simuladas en `<dir>/copias/<DESTINO>/` con huella
+  releída → restaurar desde la copia DRIVE en `VERTEX_RESTAURA_<aaaamm>_<azar>` (tablas creadas con `SELECT TOP 0 … UNION ALL`, sin
+  IDENTITY) verificando la huella de las 4 copias → `sp_vx_restauracion_comparar` → si diferencia 0: archivar y purgar (`@forzar=1`,
+  `@mes`); la base temporal se borra siempre. Con diferencias se detiene antes de archivar.
+- Vuelta de 5 min (`revisarTodo`): `sp_vx_sesiones_revisar` → `sp_vx_cambios_estado_detectar` (ya llama `sp_vx_interrupciones_revisar`,
+  no se repite) → `sp_vx_paros_revisar`; cada paso sigue aunque otro falle. Ojo: en `VERTEX_DEMO` (sin V021/V023) avisará fallo cada
+  5 min hasta S11. Captura: un dispositivo de nodo (`equipo_codigo` NULL) recibe 400 en el formato por CERO (el formato del nodo,
+  `@lecturas`, se conecta en S12).
+- Pruebas: backend **165/165** (11 archivos), frontend **98/98** y `tsc` limpio. Servidor (`/root/s2e4/t4.sh`, log `t4.log`): base de la
+  etapa 1 → V017–V028 → 131 `R__` → semilla del grupo D (875 filas, 2025-02) → guion: 3 archivos (L1 288, L2 288, planta 299),
+  12 copias verificadas, restauración **diferencia 0** (8 conceptos), ARCHIVADO → purga 875 → PURGADO, detalle restante 0, sin bases
+  temporales; luego la base se dejó limpia otra vez (V001–V028 + `R__`, 0 usuarios, 0 archivos).
+- Pendiente para S11: copias reales (Drive, correos, USB) y el permiso de crear bases para el login del backend (el guion usó `sa`).
+- Etapa 4 aprobada por el usuario (05/12/2026).
+
+## S2 · etapa 5 · cierre (05/12/2026, sin commit)
+- Pruebas: backend **168/168** (3 nuevas), `tsc` limpio; frontend **98/98**, `tsc -b` limpio. 3 evaluadores Sonnet (§11).
+- Lecciones (correcciones de Opus):
+  - La restauración comparaba solo sumas (filas, kWh, segundos): una pérdida en columnas sin suma (`Mediciones.valor`,
+    temperaturas, extras) pasaba y luego se purgaba. Ahora `restaurarYComparar` añade por tabla `TABLA_FILAS` y `TABLA_SUMA`
+    (`CHECKSUM_AGG(BINARY_CHECKSUM(*))` del mes en origen frente a la base temporal).
+  - `cerrarMes` exige `DB_NAME() = VERTEX_PRUEBA` antes de exportar (purga con `@forzar=1`; las copias reales llegan en S11).
+  - Base temporal: si ya existe, se detiene sin crearla ni borrarla (antes podía borrar una ajena); `reimportar` valida el nombre.
+  - El archivo de planta vacío ya no se escribe en disco; el guion rechaza un valor de argumento que empiece por `--`.
+  - Pruebas SQL: marcador `'$2b$PRUEBA'` en `password_hash` (no es un hash bcrypt; `CK_Usuarios_hash` exige el prefijo, por eso
+    `'PRUEBA'` solo falló con 547); `S2_C` con la guarda de `VERTEX_PRUEBA` como las demás.
+- Servidor (`/root/s2e4/t5.sh`, log `t5.log`): ciclo de la etapa 4 con el código corregido → restauración **18 conceptos,
+  diferencia 0** (8 del procedimiento + 10 por tabla), ARCHIVADO, PURGADO, sin bases temporales; base limpia otra vez y pruebas
+  S2_A–D **276 OK / 0 FALLO**; 0 usuarios al terminar.
+- Queda para S3 (rendimiento): `exportarLinea` carga el mes entero en memoria; con ~1 M lecturas/mes hay que medir y, si hace
+  falta, pasar a lectura por partes (`request.stream`) y gzip por bloques. Latentes, sin efecto hoy: `literalSql` con DECIMAL en
+  notación científica y fechas con más de 3 decimales o TIME (no existen en las tablas exportadas).
+- `CLAUDE.md` raíz, `apps/backend/CLAUDE.md` y `database/CLAUDE.md` actualizados con el «sí» del usuario (05/12/2026).
+- Sigue: commit `F07: S2 · …` con «aprobado» (sin `.claude/launch.json`) → S3.
+
+- (Plan original de la etapa 5:) **etapa 5 · cierre** (3 evaluadores Sonnet según §11 —avisar antes por el límite
+  semanal—, correcciones, `ESTADO.md`/`CLAUDE.md` con permiso, commit `F07: S2 · …` solo con «aprobado»; sin `.claude/launch.json`).

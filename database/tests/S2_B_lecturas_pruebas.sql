@@ -32,7 +32,7 @@ BEGIN
     DECLARE @caja1 UNIQUEIDENTIFIER = (SELECT caja_id FROM dbo.CajasInversores WHERE codigo = 'L1-C01');
     DECLARE @caja2 UNIQUEIDENTIFIER = (SELECT caja_id FROM dbo.CajasInversores WHERE codigo = 'L1-C02');
     DECLARE @modelo SMALLINT = (SELECT TOP (1) modelo_inversor_id FROM dbo.ModelosInversor WHERE modelo = N'GA500');
-    INSERT INTO dbo.Usuarios (username, nombre, password_hash) VALUES ('tb_admin', N'Prueba B', N'$2b$10$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx');
+    INSERT INTO dbo.Usuarios (username, nombre, password_hash) VALUES ('tb_admin', N'Prueba B', '$2b$PRUEBA');
     INSERT INTO dbo.UsuarioRoles (usuario_id, rol_id) SELECT usuario_id, '11111111-1111-1111-1111-111111111101' FROM dbo.Usuarios WHERE username = 'tb_admin';
     INSERT INTO dbo.Dispositivos (codigo, nombre, tipo) VALUES ('TB-NODO-A', N'Nodo A', 'NODO'), ('TB-NODO-B', N'Nodo B', 'NODO');
     INSERT INTO dbo.Nodos (mac, nombre, dispositivo_id, tipo)

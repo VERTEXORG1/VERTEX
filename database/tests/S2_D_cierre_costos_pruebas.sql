@@ -26,7 +26,7 @@ BEGIN
     DELETE FROM #ctx;
     DECLARE @admin UNIQUEIDENTIFIER, @cons UNIQUEIDENTIFIER, @planta UNIQUEIDENTIFIER = (SELECT TOP (1) planta_id FROM dbo.Plantas ORDER BY planta_num);
     DECLARE @l1 UNIQUEIDENTIFIER = (SELECT linea_id FROM dbo.Lineas WHERE numero = 1), @l2 UNIQUEIDENTIFIER = (SELECT linea_id FROM dbo.Lineas WHERE numero = 2);
-    INSERT INTO dbo.Usuarios (username, nombre, email, password_hash) VALUES ('zz_admin_d', N'Admin prueba D', N'zza@prueba.test', '$2b$prueba'), ('zz_cons_d', N'Consulta prueba D', N'zzc@prueba.test', '$2b$prueba');
+    INSERT INTO dbo.Usuarios (username, nombre, email, password_hash) VALUES ('zz_admin_d', N'Admin prueba D', N'zza@prueba.test', '$2b$PRUEBA'), ('zz_cons_d', N'Consulta prueba D', N'zzc@prueba.test', '$2b$PRUEBA');
     SELECT @admin = usuario_id FROM dbo.Usuarios WHERE username = 'zz_admin_d';
     SELECT @cons = usuario_id FROM dbo.Usuarios WHERE username = 'zz_cons_d';
     INSERT INTO dbo.UsuarioRoles (usuario_id, rol_id) SELECT @admin, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';

@@ -26,7 +26,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     DECLARE @c1 INT, @c2 INT, @c3 INT, @n0 INT = (SELECT COUNT(*) FROM dbo.Auditoria WHERE accion = 'PLANTA_GUARDAR');
@@ -51,7 +51,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_planta_guardar @noadmin, 'TS2A-X', N'x', @motivo = N'p';
     INSERT @r VALUES (N'planta_guardar: actor no administrador', 0, N'No fallo');
@@ -69,7 +69,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_planta_guardar @a, 'TS2A-X', N'x', @motivo = N' ';
     INSERT @r VALUES (N'planta_guardar: sin motivo', 0, N'No fallo');
@@ -87,7 +87,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_area_guardar @a, 'TS2A_AREA', @nombre = N'Area prueba', @motivo = N'p';
@@ -108,7 +108,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_area_guardar @a, 'X', @nombre = N'x', @planta_codigo = 'NOEXISTE', @motivo = N'p';
     INSERT @r VALUES (N'area_guardar: planta inexistente', 0, N'No fallo');
@@ -126,7 +126,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_planta_guardar @a, 'TS2A-P', N'P', @motivo = N'p';
@@ -150,7 +150,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_linea_guardar @a, 'X9', @planta_codigo = 'CI-CUC', @numero = 1, @nombre = N'dup', @motivo = N'p';
@@ -169,7 +169,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_linea_guardar @a, 'L1', @planta_codigo = 'CI-CUC', @lado_codigo = 'NOEXISTE', @motivo = N'p';
     INSERT @r VALUES (N'linea_guardar: lado inexistente', 0, N'No fallo');
@@ -187,7 +187,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_tramo_guardar @a, 'L1', 'TS2A1', @nombre = N'Tramo prueba', @motivo = N'p';
@@ -208,7 +208,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_tramo_guardar @a, 'L1', 'TS2A1', @nombre = N'a', @orden = 900, @motivo = N'p';
@@ -228,7 +228,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_catalogo_valor_guardar @a, 'TS2A_CAT', 'V1', N'Valor 1', @motivo = N'p';
@@ -250,7 +250,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_catalogo_valor_guardar @a, 'TS2A_CAT', 'V1', @motivo = N'p';
     INSERT @r VALUES (N'catalogo_valor_guardar: sin nombre al crear', 0, N'No fallo');
@@ -268,7 +268,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_punto_acceso_guardar @a, 'ts2a-ap', @bssid = 'aa:bb:cc:dd:ee:01', @lado_codigo = 'OPUESTO', @motivo = N'p';
@@ -288,7 +288,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_punto_acceso_guardar @a, 'TS2A-AP', @bssid = 'AABBCCDDEE02', @motivo = N'p';
@@ -308,7 +308,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_punto_acceso_guardar @a, 'TS2A-AP', @bssid = 'XYZ', @motivo = N'p';
     INSERT @r VALUES (N'punto_acceso_guardar: bssid invalido', 0, N'No fallo');
@@ -326,7 +326,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 91, @tomas = 3, @observaciones = N'prueba', @motivo = N'p';
@@ -349,7 +349,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_caja_guardar @a, 'NOEXISTE', 1, @motivo = N'p';
     INSERT @r VALUES (N'caja_guardar: linea inexistente', 0, N'No fallo');
@@ -367,7 +367,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_tipo_equipo_guardar @a, 'TS2A_TIPO', N'Tipo prueba', @es_movil = 0, @prefijo_codigo = 'TS-', @motivo = N'p';
@@ -393,7 +393,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_funcion_motor_guardar @a, 'NOEXISTE', 'F1', N'x', @motivo = N'p';
     INSERT @r VALUES (N'funcion_motor_guardar: tipo inexistente', 0, N'No fallo');
@@ -411,7 +411,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_perfil_equipo_guardar @a, 'TS2A_P2', 'CERO', N'x', @funciones = 'NOEXISTE', @motivo = N'p';
     INSERT @r VALUES (N'perfil_equipo_guardar: funcion inexistente', 0, N'No fallo');
@@ -429,7 +429,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_modelo_inversor_guardar @a, N'TS2A', N'M1', 'MODBUS_RTU', @baudios = 9600, @motivo = N'p';
@@ -454,7 +454,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_modelo_inversor_guardar @a, N'TS2A', N'M1', 'RARO', @motivo = N'p';
     INSERT @r VALUES (N'modelo_inversor_guardar: protocolo invalido', 0, N'No fallo');
@@ -472,7 +472,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_modelo_inversor_guardar @a, N'TS2A', N'M1', 'OTRO', @motivo = N'p';
@@ -492,7 +492,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Cero prueba', @motivo = N'p';
@@ -515,7 +515,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_tipo_componente_guardar @a, 'TS2A_COMP', N'Pieza prueba', @es_serializado = 1, @motivo = N'p';
@@ -535,7 +535,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Cero A', @perfil_codigo = 'CERO_DOBLE', @tiene_postdata = 1, @rol = 'RESERVA', @motivo = N'p';
@@ -560,7 +560,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'x', @linea_codigo = 'L1', @tramo_codigo = 'T01', @motivo = N'p';
     INSERT @r VALUES (N'equipo_guardar: movil con tramo', 0, N'No fallo');
@@ -578,7 +578,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_equipo_guardar @noadmin, @tipo_equipo_codigo = 'CERO', @nombre = N'x', @motivo = N'p';
     INSERT @r VALUES (N'equipo_guardar: actor no administrador', 0, N'No fallo');
@@ -596,7 +596,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_tramo_guardar @a, 'L1', 'TS2A1', @nombre = N'Tramo prueba', @motivo = N'p';
@@ -617,7 +617,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'R1', @motivo = N'p';
@@ -644,7 +644,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'R1', @motivo = N'p';
@@ -665,7 +665,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'M1', @motivo = N'p';
@@ -689,7 +689,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_motor_guardar @a, 'TS2A-M1', N'Motor 1', 'BOMBA', @placa_verificada = 1, @motivo = N'p';
     INSERT @r VALUES (N'motor_guardar: placa verificada sin corriente', 0, N'No fallo');
@@ -707,7 +707,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_motor_guardar @a, 'TS2A-M1', N'Motor 1', 'NOEXISTE', @motivo = N'p';
     INSERT @r VALUES (N'motor_guardar: funcion inexistente', 0, N'No fallo');
@@ -725,7 +725,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_motor_guardar @a, 'TS2A-M1', N'Motor 1', 'TRACCION_CORREA', @motivo = N'p';
@@ -747,7 +747,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_inversor_registrar @a, N'NO EXISTE', 'TS2A-INV1', @motivo = N'p';
     INSERT @r VALUES (N'inversor_registrar: modelo desconocido', 0, N'No fallo');
@@ -765,7 +765,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_inversor_registrar @a, N'GA500', 'TS2A-INV1', @direccion_modbus = 250, @motivo = N'p';
     INSERT @r VALUES (N'inversor_registrar: direccion modbus fuera de rango', 0, N'No fallo');
@@ -783,7 +783,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 92, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -815,7 +815,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 92, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -841,7 +841,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 93, @tomas = 1, @activa = 0, @motivo = N'p';
@@ -862,7 +862,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 93, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -884,7 +884,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 94, @tomas = 8, @activa = 1, @motivo = N'p';
@@ -907,7 +907,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 94, @tomas = 1, @activa = 1, @motivo = N'p';
@@ -929,7 +929,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 95, @tomas = 1, @motivo = N'p';
@@ -952,7 +952,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_caja_activar @a, 'L1-C250', N'p';
     INSERT @r VALUES (N'caja_activar: caja inexistente', 0, N'No fallo');
@@ -970,7 +970,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 96, @tomas = 1, @activa = 1, @motivo = N'p';
@@ -1002,7 +1002,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 97, @tomas = 1, @activa = 1, @motivo = N'p';
@@ -1024,7 +1024,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     DECLARE @lug INT = (SELECT lugar_id FROM dbo.Lugares WHERE codigo = 'BANCO_1');
@@ -1045,7 +1045,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_nodo_registrar_editar @a, 'ZZ', N'x', @motivo = N'p';
     INSERT @r VALUES (N'nodos: MAC invalida', 0, N'No fallo');
@@ -1063,7 +1063,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_nodo_registrar_editar @a, 'AABBCCDDEEF3', N'Nodo cred', @motivo = N'p';
@@ -1086,7 +1086,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 92, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -1125,7 +1125,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_sonda_registrar @a, '28AABBCCDDEE0001', N'S1';
@@ -1145,7 +1145,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 92, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -1176,7 +1176,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_lugar_guardar @a, 'TS2A_L1', @padre_codigo = 'FUERA_LINEA', @nombre = N'Lugar prueba', @tipo_codigo = 'BANCO', @motivo = N'p';
@@ -1198,7 +1198,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_lugar_guardar @a, 'TS2A_L1', @nombre = N'A', @tipo_codigo = 'BANCO', @motivo = N'p';
@@ -1219,7 +1219,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_lugar_guardar @a, 'TS2A_L1', @nombre = N'A', @tipo_codigo = 'NOEXISTE', @motivo = N'p';
     INSERT @r VALUES (N'lugar_guardar: tipo inexistente', 0, N'No fallo');
@@ -1237,7 +1237,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Mov T', @motivo = N'p';
@@ -1264,7 +1264,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Mov T', @motivo = N'p';
@@ -1285,7 +1285,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Mov T', @motivo = N'p';
@@ -1307,7 +1307,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Mov T', @motivo = N'p';
@@ -1328,7 +1328,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 98, @tomas = 1, @activa = 1, @motivo = N'p';
@@ -1353,7 +1353,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Bal T', @motivo = N'p';
@@ -1383,7 +1383,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_baliza_guardar @a, 'AA0000000009', N'M', @es_referencia = 1, @motivo = N'p';
     INSERT @r VALUES (N'baliza_guardar: referencia sin lugar', 0, N'No fallo');
@@ -1401,7 +1401,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Bal T', @motivo = N'p';
@@ -1423,7 +1423,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_equipo_guardar @a, @tipo_equipo_codigo = 'CERO', @nombre = N'Bal T', @motivo = N'p';
@@ -1444,7 +1444,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
 
     EXEC dbo.sp_vx_caja_guardar @a, 'L1', 92, @tomas = 2, @activa = 1, @motivo = N'p';
@@ -1486,7 +1486,7 @@ DECLARE @r TABLE (n NVARCHAR(200), ok BIT, d NVARCHAR(500));
 DECLARE @a UNIQUEIDENTIFIER = NEWID(), @noadmin UNIQUEIDENTIFIER = NEWID();
 BEGIN TRY
     BEGIN TRAN;
-    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$10$prueba');
+    INSERT dbo.Usuarios (usuario_id, username, nombre, password_hash) VALUES (@a, 'ts2a_' + LEFT(CONVERT(VARCHAR(40), @a), 8), N'Prueba S2 A', '$2b$PRUEBA');
     INSERT dbo.UsuarioRoles (usuario_id, rol_id) SELECT @a, rol_id FROM dbo.Roles WHERE codigo = 'ADMINISTRADOR';
     EXEC dbo.sp_vx_caja_detalle_obtener 'L9-C99';
     INSERT @r VALUES (N'lecturas: caja inexistente', 0, N'No fallo');

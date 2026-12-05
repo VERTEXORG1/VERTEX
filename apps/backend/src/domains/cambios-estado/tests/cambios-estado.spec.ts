@@ -89,3 +89,18 @@ describe('POST /api/admin/cambios-estado/:id/clasificar', () => {
     expect(r.body.mensaje).toBe('El aviso ya esta cerrado.');
   });
 });
+
+describe('revisarTodo (vuelta periódica, F07 · S2)', () => {
+  it('llama sesiones, cambios de estado y paros en orden y sigue si uno falla', async () => {
+    const { revisarTodo } = await import('../cambios-estado.service');
+    ejecutarSp.mockReset();
+    ejecutarSp.mockImplementation(async (nombre: string) => {
+      if (nombre === 'dbo.sp_vx_cambios_estado_detectar') throw new Error('sin base');
+      return { recordset: [{ nombre }], recordsets: [[{ nombre }]] };
+    });
+    const r = await revisarTodo();
+    expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['dbo.sp_vx_sesiones_revisar', 'dbo.sp_vx_cambios_estado_detectar', 'dbo.sp_vx_paros_revisar']);
+    expect(r.paros).toEqual({ nombre: 'dbo.sp_vx_paros_revisar' });
+    expect(r.fallos).toEqual(['cambios: sin base']);
+  });
+});

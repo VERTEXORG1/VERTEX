@@ -7,7 +7,7 @@ import type { RegistroLote } from '../captura.repository';
 
 // In-memory stand-in for dbo.sp_vx_dispositivo_credencial / sp_vx_captura_lote_recibir
 const db = vi.hoisted(() => ({
-  dispositivos: new Map<string, { clave_hash: Buffer; equipo_codigo: string }>(),
+  dispositivos: new Map<string, { clave_hash: Buffer; equipo_codigo: string | null }>(),
   guardadas: new Set<string>(),
   llamadas: [] as { dispositivo: string; registros: RegistroLote[] }[],
   caida: false,
@@ -78,6 +78,14 @@ describe('POST /api/captura/lotes', () => {
       record_id: '2026-11-24T14:37:00Z',
       event_time: '2026-11-24T14:37:00.000',
     });
+  });
+
+  it('un dispositivo de nodo (V017, sin CERO) no usa el formato por CERO', async () => {
+    db.dispositivos.set('NODO-L1-C01', { clave_hash: createHash('sha256').update(CLAVE).digest(), equipo_codigo: null });
+    const res = await enviar([lectura('2026-11-24T14:37:00Z')], CLAVE, 'NODO-L1-C01');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/nodo/);
+    expect(db.llamadas).toHaveLength(0);
   });
 
   it('un lote reenviado no duplica nada', async () => {
