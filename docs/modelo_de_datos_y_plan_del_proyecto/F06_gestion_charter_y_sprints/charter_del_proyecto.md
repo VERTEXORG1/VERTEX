@@ -1,6 +1,6 @@
 # F06 · Gestión · Charter y sprints del proyecto VERTEX
 
-Versión 0.2 del 03/12/2026 (corregida tras la revisión de 3 agentes), **en revisión, no aprobada**. Se apoya en F05 (`../F05_basedatos_diccionario_y_migraciones/`,
+Versión 0.3 del 04/12/2026, con «sin huecos para el minado» aplicado el 05/12 (v0.2 del 03/12 corregida tras la revisión de 3 agentes; v0.3 conciliada con el boceto C3), **en revisión, no aprobada**. Se apoya en F05 (`../F05_basedatos_diccionario_y_migraciones/`,
 también en revisión), en la investigación de energía y precio del m² (`../investigacion_energia_y_precios/`), en las respuestas
 del usuario al cuestionario de operación (03/12), en la línea base del repositorio (fases E0, F00–F04, historial de git) y en el
 tablero de GitHub de la organización del proyecto.
@@ -153,13 +153,13 @@ Datos reales: solo temperatura del ESP32 del CERO-011; lo demás es demo.
 | V021 | `SesionesMarcha` (nueva; venía del contrato del 02/12, nunca aplicado) y `EventosInversor` (arranques, frecuencia, fallas) |
 | V022 | `InterrupcionesEnergiaRed` (un solo dueño de cortes y falta de red), `EventosTension`; hueco = `SIN_SENAL` (ya no mantenimiento) |
 | V023 | `CausasParo`, `Paros` (propuesto/confirmado/descartado); advertencias de posible sedimentación e indicios de falla en `CambiosEstado`; marca «revisar antes de usar» en el equipo, `CalendarioLineas` (4 activas, 2 apagadas) |
-| V024 | Zonas, ubicación, balizas y postura (**vacías** hasta el hardware) |
+| V024 | Zonas, ubicación, balizas y postura (se **minan como supuesto** solo en la demo; el hardware real llega en S13) |
 | V025 | Mantenimiento como orden: plan, personal, horas-hombre, repuestos |
 | V026 | Programa mensual, capacidad por línea y formato, cierre de lote inmutable (versiones) con kWh |
 | V027 | Totales del mes (equipo, toma, línea, nodo; con puntos anómalos, cambios de frecuencia y sesiones huérfanas), archivos del mes y sus copias |
 | V028 | Medidores de energía, tarifas, costos unitarios, precios de producto y repuesto (todos con `planta_id`; NULL = todas); permiso `VER_COSTOS` |
 
-Volumen (120 tomas, 60 nodos): 12 meses ≈ 0,79 GB (8 % de 10 GB); 10 años ≈ 2,2 GB (22 %); con una segunda planta ≈ 4,4 GB (44 %); segunda planta y resumen por hora en la base ≈ 5,8 GB (58 %, al borde de la meta).
+Volumen (120 tomas, 60 nodos): 12 meses ≈ 0,79 GB (8 % de 10 GB); 10 años ≈ 2,2 GB (22 %); con una segunda planta ≈ 4,4 GB (44 %). `ResumenMedicionHora` es un paso intermedio de la gráfica mensual: no se guarda en la base y se borra siempre con la purga.
 
 **Retención mes a mes.** En la base solo vive el detalle de 5 min del mes en curso y del que se cierra. Al cerrar el mes quedan
 los estados (como la lista del dashboard), eventos, paros, mantenimientos, producción y los totales del mes (10 años). El detalle
@@ -181,7 +181,7 @@ datos de la planta**:
 | m² de primera | **Sin promedio ni mediana** (cerrado 04/12): precio por producto, formato y calidad, con vigencia, cargado por el administrador | Usuario |
 | IVA | **19 %** (Colombia), parámetro editable | Usuario, 04/12 |
 | m² de segunda | **−5 %** de la primera del mismo producto | Regla del usuario |
-| Hora de técnico | **15.000–18.000 COP/h** con prestaciones | Usuario |
+| Hora de técnico | **Sin semilla: `CostosUnitarios` vacía** (05/12); referencia del usuario 15.000–18.000 COP/h con prestaciones, que el administrador carga en Administración › Tablas | Usuario |
 | Hora de línea parada, repuestos | Sin valor | Pendiente de contabilidad |
 
 Un hecho que no se capturó, o cuyo detalle se purgó sin archivo verificado, no se recupera.
@@ -207,10 +207,10 @@ Un hecho que no se capturó, o cuyo detalle se purgó sin archivo verificado, no
 | Programa mensual y cierre de lote (m² censados y digitados) | Manual (pegar programa; cierre en una acción) | — | Mensual / por lote | Producción |
 | kWh del contador de línea (incluye otros consumos además de los CEROS) | Contadores por línea y totalizadores existentes | — (planta) | Mensual | Ingenieros / contabilidad |
 | Precios | Factura, contabilidad; estimados web mientras tanto | — | Al cambiar | Contabilidad |
-| Datos de placa de los motores | Fotos de placa (pendientes) | — | Una vez | Usuario |
+| Datos de placa de los motores | Placas leídas el 04/12 (`docs/fases/F07_implementacion/placas_motores/`): Cemer en estrella (placa 480 V / 2,5 A) y Techtop en estrella 1,49 A (agitador); los dos trabajan a 440 V (decisión 90) | — | Una vez | Usuario |
 | Ubicación del CERO desconectado | Baliza BLE nRF52 con pila en el CERO; nodos ESP32-WROOM-32U con antena externa; receptor extra en el banco | N | 1–15 min | Captura (tras S13) |
 | Postura (acostado > 30 min) | Acelerómetro LIS2DH12 en la misma baliza | N | Al ocurrir | Captura (tras S13) |
-| Motores de tramo de correa | Inversor de cada tramo, mismo nodo o uno nuevo | E/N | 5 min | Captura (tras S15) |
+| Motores de tramo de correa | Tablas minadas (20 por línea en la demo; real ≈ 35): motor + inversor + sonda, velocidades fijas, **sin lecturas de 5 min**; la captura real queda para S15 | E/N | 5 min | Captura (tras S15) |
 
 ---
 
@@ -249,14 +249,14 @@ sobre lo que ya se guardó.
 | **S1 · base de datos · aprobación de F05** | Revisar y aprobar el diccionario y V017–V028 | — | 1–2 |
 | **S2 · base de datos · migraciones y procedimientos en VERTEX_PRUEBA** | `VERTEX_PRUEBA` vacía con V001–V028, reversas probadas y todos los procedimientos y servicios que usan el minado y el cierre | S0, S1 | 3–4 |
 | **S3 · base de datos · minado de julio** | Piloto completo: julio cada 5 min + cierre mensual + 4 copias + **prueba de restauración** + purga | S2 | 2–3 |
-| **S4 · frontend · señal y sesiones** | Señal, sesiones huérfanas, avisos de 24 h e informe Wi-Fi en pantalla (local sobre `VERTEX_PRUEBA`) | S3 | 2 |
+| **S4 · frontend · red y nodos** | Pestaña **Red y nodos** completa, casos de red/corte/tensión/huérfana de Bandeja, leyenda «Señales» de Planta y batería (local sobre `VERTEX_PRUEBA`) | S3 | 2 |
 | **S5 · base de datos · minado de agosto a noviembre** | Mismo ciclo mes a mes hasta hoy; diciembre queda como mes en curso | S3 | 3–4 |
-| **S6 · consola · configuración de planta** | Plantas, líneas, tramos, cajas, tomas, inversores y modelos, umbrales, parámetros y catálogos sin migraciones; quitar todo «1..6» fijo | S5 (o S2 sobre una copia aparte) | 3 |
-| **S7 · producción · carga inmutable y cierre de lote (pantallas)** | Programa mensual con confirmación y bloqueo; pantalla de cierre de lote; kWh de CEROS por m² | S5 | 2 |
-| **S8 · mantenimiento · paros, órdenes y repuestos (pantallas)** | Bandeja de paros, órdenes, horas-hombre, repuestos, MTBF/MTTR, horas vs. SAP, advertencias de posible sedimentación e indicios de falla y marca «revisar antes de usar» | S5 | 3 |
-| **S9a · costos · precios con vigencia** | Precios estimados con vigencia, costo por m² y por paro | S7, S8 | 1–2 |
+| **S6 · consola · configuración de planta** | Alcance C3 (Planta, Lugares, Modelos, Usuarios, Roles, Registros) y **Administración › Tablas** (60 tablas por sector: plantas, líneas, tramos, tipos de equipo, funciones, perfiles, umbrales, parámetros, catálogos); quitar todo «1..6» fijo | S5 (o S2 sobre una copia aparte) | 3 |
+| **S7 · producción · carga inmutable y cierre de lote (pantallas)** | Flujo, Calendario de líneas, Lotes y cierre (con formulario de cierre), Pegar programa (5 variables), Programa del mes con edición reautenticada y bitácora, productos/formatos/precios editables; kWh de CEROS por m² | S5 | 2 |
+| **S8 · mantenimiento · paros, órdenes y repuestos (pantallas)** | Bandeja (con «Descartar», «Crear revisión» con prioridad), órdenes, horas-hombre, repuestos, MTBF/MTTR con pantalla en Mantenimiento, horas vs. SAP (2.160 h), advertencias, «Confirmar revisión» y marca «revisar antes de usar» | S5 | 3 |
+| **S9a · costos · precios con vigencia** | Precios estimados con vigencia (3 calidades, IVA 19 %), costo de oportunidad, costo por m² y por paro | S7, S8 | 1–2 |
 | **S9b · costos · cobertura con contadores y factura** | Comparar con contadores y factura cuando lleguen (fuera de la ruta crítica) | S9a; datos de terceros | 1 |
-| **S10 · frontend · gráficas comparables, exportables e historial** | 2–4+ variables por gráfica, exportar; Distribución con puntos anómalos; **historial del mes** desde el archivo | S5 | 2–3 |
+| **S10 · frontend · gráficas comparables, exportables e historial** | Comparar 2–4 variables, exportar, pestaña **Gráficas solo del administrador** (boceto en borrador); Distribución con puntos anómalos; **historial del mes** desde el archivo | S5 | 2–3 |
 | **S11 · base de datos · espacio y volcado a VERTEX_DEMO** | Liberar espacio en `VERTEX_DEMO`, pasar el esquema y lo minado, desplegar | S4–S8, S9a, S10 aprobados | 2 |
 | **S12 · firmware · captura real en una caja** | Nodo + inversor + sonda reales; firmware con RSSI, motivo de reinicio y eventos del inversor | S2 (preparar) / S5 (pruebas en copia aparte) / S11 (servidor) | 3 |
 | **S13 · hardware · piloto de ubicación BLE** | 1 línea, 4–6 nodos, 5 balizas con acelerómetro, ~2 semanas | S12 | 3–4 |
@@ -275,7 +275,7 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
   En código: `database/procedures/R__sp_vx_espacio_obtener.sql` (capacidad 51.200 MB → 10.240 MB y el nombre del límite),
   `database/tests/V016_retencion_pruebas.sql`, backend `apps/backend/src/domains/admin-espacio` (servicio y
   `tests/admin-espacio.spec.ts`), pantalla de espacio `apps/frontend/src/modules/consola/espacio` (`espacio.service.ts`,
-  `formato.ts`, `DialogoEspacio.tsx`, `espacio.test.tsx`). Los bocetos de F02b y F04 quedan como registro histórico con una nota.
+  `formato.ts`, `DialogoEspacio.tsx`, `espacio.test.tsx`). Al buscar «1..6» incluir el selector `[1,2,3,4,5,6]` del Programa y `LINEAS` del boceto C3 (no se copian). Los bocetos de F02b y F04 quedan como registro histórico con una nota.
 - **Entregables:** documentos y código corregidos; barra «x % de 10 GB»; aviso del 80 % a los 8 GB.
 - **Pruebas:** búsqueda sin resultados vivos de «50 GB»/«51200»; prueba SQL de V016, Jest del backend y Vitest del frontend
   verdes; vista en `localhost:5173`.
@@ -285,15 +285,14 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 
 ### S1 · base de datos · aprobación de F05
 - **Objetivo:** cerrar el esquema V017–V028 antes de tocar una base.
-- **Tareas:** revisión del usuario; resolver o aceptar los valores por defecto de las preguntas abiertas (resumen por hora en
-  base, rol fijo o por producto, tercera en el cierre, código de planta, cuántos dobles y cuántas tomas por caja, cuáles 2
+- **Tareas:** revisión del usuario; resolver o aceptar los valores por defecto de las preguntas abiertas (rol fijo o por producto, tercera en el cierre, código de planta, cuántos dobles y cuántas tomas por caja, cuáles 2
   líneas apagadas, etc.); revisión independiente por ≥ 3 agentes; ajustar diccionario y
-  migraciones.
+  migraciones; repasar las 31 diferencias (FALTA) y las 4 dudas de `docs/fases/F07_implementacion/conciliacion_C3_F05_F06.md`.
 - **Entregables:** F05 aprobada, marca `fase-F05`, F05 en la tabla de fases del `CLAUDE.md` raíz.
 - **Pruebas:** coherencia diccionario ↔ migraciones (cada columna con fuente, frecuencia, quién, retención, hardware); volumen
   recalculado < 60 % de 10 GB; tomas suficientes para los dobles elegidos.
 - **Terminado:** «aprobado» del usuario; commit `F05: …`.
-- **Dependencias:** ninguna. Las fotos de placa no bloquean (columnas NULL).
+- **Dependencias:** ninguna. Las placas ya están leídas (04/12, `placas_motores/`); ningún dato de placa queda pendiente.
 - **Agentes/modelo:** 3 revisores Sonnet 5.5 independientes, sin enfoque asignado; consolidación por coincidencias con Opus 5.5.
 
 ### S2 · base de datos · migraciones y procedimientos en VERTEX_PRUEBA
@@ -305,6 +304,7 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
   - Procedimientos ajustados: `sp_vx_estados_recalcular` (hueco = `SIN_SENAL`), captura por toma con eventos, distribución,
     árbol, equipos, tendencia, horas, cambios de estado, `sp_vx_compilacion_datos`, `sp_vx_compilaciones_listar`,
     `sp_vx_produccion_programa_cargar` (sin «1..6»), compilación y purga ampliadas; vistas de compatibilidad para el backend actual.
+  - Aplicar las FALTA-1…17, 25, 26, 30 y 31 del informe de conciliación dentro de V017–V028 (sin migraciones nuevas): `Lugares`/`UbicacionesActivo` y `vw_EquipoLugarVigente`, `PuntosAcceso`, `PermisosPestana`, `ProgramaMensualHistorial`, `vw_Bandeja`, `vw_CostoOportunidad`, `vw_CicloEquipo`, `sp_vx_calendario_lineas_guardar`, `sp_vx_lugar_guardar`, `sp_vx_equipo_mover`, `sp_vx_programa_modificar`, `sp_vx_revision_confirmar`. La purga borra `ResumenMedicionHora` siempre (sin parámetro).
   - Procedimientos nuevos (por migración): sesiones y sesiones huérfanas (`sp_vx_sesiones_revisar`, V021); eventos del
     inversor con cambios de frecuencia, arranques con pico, fallas y alarmas (V021); interrupciones y bajones
     (`sp_vx_interrupciones_revisar`, V022); paros y causas, advertencias de posible sedimentación e indicios de falla y marca «revisar antes de usar»
@@ -329,10 +329,21 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 ### S3 · base de datos · minado de julio (piloto completo)
 - **Objetivo:** probar el ciclo entero con un mes antes de repetirlo.
 - **Tareas:**
-  1. Minar julio cada 5 min con los **procedimientos normales** de S2 (lecturas del inversor y del nodo, sesiones, eventos y
+  1. Minar julio cada 5 min con los **procedimientos normales** de S2 (ubicación MANUAL de los CEROS fuera de línea y lugares; calendario de líneas con rotación: L3/L5 apagadas ahora, L2/L4 hace 15 días; lecturas del inversor y del nodo, sesiones, eventos y
      cambios de frecuencia, interrupciones, bajones, paros con causa propuesta, advertencias de posible sedimentación e indicios de falla, calendario con 4 líneas activas
      y 2 apagadas, órdenes con horas-hombre y repuestos, producción y cierres de lote con kWh, lecturas simuladas de contadores).
-     Configuración congelada durante el mes. No se minan baliza, postura, motores de tramo ni vibración.
+     Configuración congelada durante el mes. **Sin huecos (05/12, `sin_huecos_minado.md`):** todo lo de m², energía, producción,
+     mantenimiento, gráficas y proyecciones se mina y tiene pantalla. Además de lo anterior se minan: programa del mes con sus 5 variables
+     (lanzamiento, turnos, horas, rendimiento, m² de stock/umbral/esperados/duración/`fin_tentativo`), 1 edición reautenticada por mes (el minado llama `sp_vx_programa_modificar` una vez por mes) y
+     m² de tercera; cambios de frecuencia con motivo en ~60 % (origen DESCONOCIDO, `caudal_lh` NULL); ~70 % de huérfanas, cortes y bajones
+     resueltos con causa; desenlace A/B/C en sospechas de defecto; prioridad de revisión, «llega al banco» y 1–2 «Confirmar revisión»;
+     postdata en un subconjunto de CEROS; placas completas (Cemer en estrella, placa 480 V / 2,5 A, para toda BOMBA; Techtop en estrella 440 V / 1,49 A para todo AGITADOR; ambos a 440 V) y
+     rodamientos como repuestos; **tramos de correa: 20 por línea (120), cada uno con motor, inversor (`Inversores.motor_id`, sin toma) y sonda, y velocidad fija (`velocidad_nominal_m_min`), solo tablas y sin lecturas de 5 min** (no ocupan la parte que se purga); **supuesto solo en la demo:** 70 balizas + 1 baliza fija
+     del banco, asignaciones, postura (un acostado por orden de mantenimiento), receptor de banco, ubicación por BALIZA, coordenadas del
+     plano (medidas del dibujo), `v_alim_mv`, 6 medidores de línea + 1 de planta con sus lecturas de contador jul–nov (`fuente = MINADO`).
+     **Quedan vacíos:** `CostosUnitarios`, `PreciosRepuesto`, `caudal_lh`, `LecturasInversorExtra`, datos técnicos del producto (espesor,
+     esmalte g/m², absorción) y las áreas distintas de Líneas (pasta, esmalte, prensado, hornos, selección y empaque, semielaborados,
+     Mantenimiento; no hay área de transporte). Solo vibración no se mina. El detalle de lo minado en S5 es el mismo para agosto–noviembre.
   2. Verificar que todo coincida (O2).
   3. Compilar julio (totales, estados, gráfica comprimida, puntos anómalos) y generar un archivo por línea con huella SHA-256.
   4. Copias: Drive (asistida); **correo 1, correo 2 y USB las hace o aprueba el usuario** (cada envío de correo necesita su
@@ -350,11 +361,16 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 - **Dependencias:** S2.
 - **Agentes/modelo:** minero Sonnet 5.5; verificador independiente Opus 5.5 (o Sonnet) que no escribió el minado.
 
-### S4 · frontend · señal y sesiones
-- **Objetivo:** mostrar lo que V020–V022 ya guardan.
-- **Tareas:** «Sesiones huérfanas» desplegable en la columna de Distribución (como la Baliza) con su definición acordada;
-  avisos de 24 h Con señal / Sin señal con datos; interrupciones en Cambios de estado; leyenda «Sin señal» en la dona; informe
-  de Wi-Fi por nodo y mes para TI (propuesta de pantalla aprobada antes; se entrega a TI solo con permiso del usuario).
+### S4 · frontend · red y nodos
+- **Objetivo:** mostrar lo que V020–V022 ya guardan, tal como lo dibuja el boceto C3.
+- **Tareas:** pestaña **Red y nodos** completa: topología con puntos de acceso (AP-1/AP-2), interrupciones de 7 días, tabla RSSI
+  por nodo (ahora, promedio, mínimo, ventanas < −75 dBm, sugerencia), «Informe para TI» (PDF, se entrega a TI solo con permiso del
+  usuario) y ficha del nodo; casos de Bandeja de red, corte de energía, bajón de tensión y sesión huérfana; leyenda «Señales»
+  de Planta; variable RSSI y leyenda «Sin señal» del Dashboard; anillo y barra de batería (solo el prototipo L1-C01).
+  Quedan fuera «desplegable en Distribución» y «avisos de 24 h» (el C3 no los dibuja) salvo que el usuario los pida.
+  Se agregan (05/12): en la **ficha del nodo**, bloque «Diagnóstico» (canal, memoria libre, temperatura del nodo, latencia y tensión
+  de la fuente 110→5 V `v_alim_mv`, marcada «supuesto demo hasta el divisor» porque el hardware aún no lo mide), y el **receptor de
+  banco** (`Nodos.tipo = RECEPTOR_BANCO`, 1 en Banco 1) en la topología.
 - **Entregables:** pantallas en local sobre `VERTEX_PRUEBA`.
 - **Pruebas:** Vitest, backend, revisión en `localhost:5173` en celular y computador.
 - **Terminado:** común + informe de un mes minado con RSSI y ventanas recibidas/esperadas para el 100 % de los nodos; pantallas
@@ -364,7 +380,7 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 
 ### S5 · base de datos · minado de agosto a noviembre
 - **Objetivo:** historia completa hasta hoy.
-- **Tareas:** por cada mes (agosto, septiembre, octubre, noviembre): minar → verificar → cerrar (compilación, archivo, 4 copias
+- **Tareas:** por cada mes (agosto, septiembre, octubre, noviembre): minar (mismo alcance «sin huecos» de S3: tramos solo tablas, 1 llamada a `sp_vx_programa_modificar` por mes, balizas y postura y medidores como supuesto, `CostosUnitarios`/`PreciosRepuesto` y otras áreas vacías) → verificar → cerrar (compilación, archivo, 4 copias
   con la intervención del usuario en correo y USB, restauración, purga) → respaldo a Drive con huella. Un mes no empieza hasta
   que el anterior esté `PURGADO`. Diciembre queda como mes en curso con su detalle.
 - **Entregables:** 4 meses cerrados; informe de espacio.
@@ -374,49 +390,65 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 - **Agentes/modelo:** igual que S3.
 
 ### S6 · consola · configuración de planta
-- **Objetivo:** ampliar todo sin migraciones.
-- **Tareas:** pantallas y rutas `/api/admin/*` para plantas, líneas (2–10+), tramos, cajas, tomas, nodos, inversores de
-  cualquier marca, modelos y su mapa de registros, tipos de equipo, funciones de motor, perfiles, roles del CERO, umbrales por
-  modelo e inversor, parámetros por ámbito con vigencia, catálogos cortos; auditoría de cada cambio. Buscar y quitar todo
-  valor fijo de líneas, cajas y tomas en backend y frontend (`LINEAS = [1..6]` en `admin-espacio` y en `consola/espacio`,
-  cajas demo de 6 × 10 en la consola).
-- **Entregables:** módulo de configuración en la consola (propuesta de pantallas aprobada antes de construir).
-- **Pruebas:** O9 de punta a punta: crear una planta de prueba con una línea 7 y verla en todas las pantallas; seguridad (solo
-  ADMINISTRADOR; nunca en la demo con botones activos).
+- **Objetivo:** ampliar todo sin migraciones, con las pantallas del boceto C3 y **Administración › Tablas** (reemplaza las subpestañas de configuración).
+- **Administración › Tablas (05/12):** **60 tablas editables**, agrupadas en 8 sectores (Eléctrico 11; Mecánico y mantenimiento 12; Producción 7; Energía 6; Planta y ubicaciones 8; Red y nodos 4; Usuarios y roles 3; Parámetros y catálogos 9), con permisos de edición V/A/E/H (H = historial inmutable). Excluye muchos-a-muchos (van en la matriz de Roles) y lo que llena el sistema. `CostosUnitarios` y `PreciosRepuesto` pueden quedar vacías. Áreas de planta: preparación de pasta, preparación de esmalte, prensado, líneas, hornos, selección y empaque, semielaborados y Mantenimiento (sin Transporte), vacías salvo Líneas. Cada cambio queda en el Registro de cambios con área «Tablas». Sustituye al «Configuración de 12 secciones» del boceto de trabajo.
+- **Tareas:** alcance C3: Planta (caja: cambiar nodo, + toma, trasladar sonda; Lugares: + Lugar y Mover equipo),
+  Administración › Modelos, Usuarios, Roles (matriz usuario × pestaña) y Registros (filtro por área). Más **Administración ›
+  Tablas** (boceto nuevo, en borrador): plantas, líneas (2–10+), tramos, tipos de equipo, funciones de
+  motor, perfiles, umbrales por modelo e inversor, parámetros por ámbito con vigencia, catálogos cortos; auditoría de cada
+  cambio. El **Dashboard queda solo de lectura**: ningún control nuevo. Rutas `/api/admin/*`. Buscar y quitar todo valor fijo de líneas, cajas y tomas (`LINEAS = [1..6]` en `admin-espacio`
+  y en `consola/espacio`, cajas demo de 6 × 10). **El calendario de líneas sale de S6 y pasa a S7.**
+- **Entregables:** módulo de configuración en la consola (pantallas del C3 más el boceto de las subpestañas, aprobado antes de construir).
+- **Pruebas:** O9 de punta a punta: crear una planta de prueba con una línea adicional (código distinto de «línea 7», que el C3
+  no tiene) y verla en todas las pantallas; seguridad (solo ADMINISTRADOR; nunca en la demo con botones activos).
 - **Terminado:** común + 0 resultados de «1..6» fijo en la búsqueda.
 - **Dependencias:** S5 (o S2, trabajando sobre una copia aparte de `VERTEX_PRUEBA`).
 - **Agentes/modelo:** frontend Sonnet 5.5, backend Sonnet 5.5.
 
-### S7 · producción · carga inmutable y cierre de lote (pantallas)
+### S7 · producción · calendario, programa y cierre de lote (pantallas)
 - **Objetivo:** que los KPI de producción no se puedan «cuadrar» después.
-- **Tareas:** al pegar el programa del mes, resumen (producto, fecha, m²) y confirmación; luego bloqueado (sin modificar ni
-  recargar); columnas m² necesidad, m² para stock, umbral % (10 % inicial, ajustable), m² esperados calculados, fecha tentativa
-  y duración estimada; pantalla de cierre de lote con m² censados y digitados de primera, segunda y rotura (tercera opcional);
-  correcciones como versión nueva con motivo, marcadas «corregido»; kWh de CEROS del lote y por m² (calculados en S2).
-- **Entregables:** pantalla Producción ampliada; `vw_EnergiaProductoLinea` en pantalla.
-- **Pruebas:** intento de recarga rechazado (0 recargas aceptadas); intento de UPDATE del cierre rechazado; m² esperados y kWh/m²
-  contra 5 casos a mano.
+- **Tareas:** pestaña Producción del C3: Flujo (con m² de tercera), **Calendario de líneas** (viene de S6; con
+  `sp_vx_calendario_lineas_guardar`), Lotes y cierre con el **formulario de cierre de lote** (m² censados y digitados de
+  primera, segunda, tercera y rotura; versión nueva con motivo, marcada «corregido»), **Pegar programa** con las 5 variables
+  (mes, fecha de lanzamiento, turnos/día, horas/turno, rendimiento %), resumen y confirmación; Programa del mes confirmado y
+  bloqueado, con **edición con reautenticación** (usuario, contraseña y motivo) y bitácora (`sp_vx_programa_modificar`; la
+  recarga del mes sigue rechazada). Datos de producto opcionales (m² de tercera, código de lote `L1-2612-03`, espesor,
+  esmalte g/m², absorción; NULL, no bloquean nada). **Productos, formatos y precios editables**, sembrados desde la
+  investigación de precios (ninguna tabla estática). Columnas m² para stock, umbral %, m² esperados, fecha tentativa y
+  duración: **obligatorias** (05/12): las 5 columnas del Programa del mes (`m2_stock`, `umbral_pct`, `m2_esperados`,
+  `duracion_estimada_h`, `fin_tentativo`) van en la pantalla. kWh de CEROS del lote y por m² (calculados en S2). Incluye Energía › Flujo de
+  energía (por mes y por lote), aquí o en S9a.
+- **Entregables:** pantalla Producción del C3; `vw_EnergiaProductoLinea` en pantalla.
+- **Pruebas:** intento de recarga rechazado (0 recargas aceptadas); edición con reautenticación registrada en la bitácora;
+  intento de UPDATE del cierre rechazado; m² esperados y kWh/m² contra 5 casos a mano.
 - **Terminado:** común + esas cifras.
 - **Dependencias:** S5.
 - **Agentes/modelo:** frontend y backend Sonnet 5.5.
 
 ### S8 · mantenimiento · paros, órdenes y repuestos (pantallas)
 - **Objetivo:** paros con causa y mantenimiento medible.
-- **Tareas:** bandeja de paros propuestos para confirmar o descartar causa (con rol principal/auxiliar); órdenes con plan,
-  estado, lugar, componente, referencia SAP; personal y horas-hombre; repuestos usados (cantidad); horas reales vs. fecha SAP;
-  MTBF/MTTR; advertencias en Cambios de estado (posible sedimentación sin postura, indicios de falla) para que el usuario anote la causa, y CEROS con «revisar antes de usar». Los cálculos ya existen desde S2.
-- **Entregables:** dominio `mantenimiento` en backend; pantallas aprobadas.
+- **Tareas:** Bandeja (Por revisar, Resueltos, Pareto) con «Anotar causa», **«Descartar»** un paro propuesto, **«Crear revisión»
+  con prioridad** (NORMAL/ALTA) y «Mover»; Mantenimiento (Ciclo SAP y horas con plan de **2.160 h**, Órdenes en 4 columnas,
+  Repuestos, recorrido de la orden); **MTBF/MTTR con pantalla en Mantenimiento** y cumplimiento del preventivo; Equipos (4
+  subpestañas, vida 30 d, **«Confirmar revisión»**); advertencias (posible sedimentación, indicios de falla) que el usuario
+  anota desde la Bandeja, y CEROS con «revisar antes de usar». Los cálculos ya existen desde S2. **Agregado 05/12:** selector de
+  desenlace A/B/C al anotar una sospecha de defecto; caso «cambio de frecuencia» en la Bandeja (motivo editable; origen y caudal solo
+  lectura, caudal en gris); en Equipos, pieza «Postdata» en el despiece, franja de **postura** (acostado + sin conexión = mantenimiento)
+  en la vida de 30 d y «Baliza: MAC, pila %, última vez vista» en Toma, rol y lugar.
+- **Entregables:** dominio `mantenimiento` en backend; pantallas del C3.
 - **Pruebas:** O4 y O5; Pareto y MTBF/MTTR contra cálculo a mano sobre lo minado; las 2–3 advertencias de posible sedimentación
-  minadas aparecen al 100 % en Cambios de estado, con sus refuerzos, y ningún arranque normal genera advertencia.
+  minadas aparecen al 100 % en la Bandeja (Por revisar), con sus refuerzos, y ningún arranque normal genera advertencia.
 - **Terminado:** común + esas cifras.
 - **Dependencias:** S5.
 - **Agentes/modelo:** frontend y backend Sonnet 5.5; revisión de cálculos Opus 5.5.
 
 ### S9a · costos · precios con vigencia
 - **Objetivo:** pasar hechos a pesos con el precio vigente en cada fecha (por planta o general).
-- **Tareas:** pantallas de tarifas, costos unitarios y precios (solo contabilidad y administrador, `VER_COSTOS`); carga de los
-  valores iniciales estimados; informe mensual: costo de energía de CEROS por línea, producto y m²; mano de obra y repuestos
-  por CERO.
+- **Tareas:** Energía › Precios (ficha del producto, **3 calidades PRIMERA/SEGUNDA/TERCERA** por producto × formato, valor del kWh, gráfica de vigencias, rótulo «sin IVA · IVA 19 %» con `IVA_PCT`) y Costo de oportunidad (`vw_CostoOportunidad`, calidad PRIMERA salvo otra decisión); pantallas de tarifas, costos unitarios y precios (solo contabilidad y administrador, `VER_COSTOS`); carga de los
+  valores iniciales estimados (editables); informe mensual: costo de energía de CEROS por línea, producto y m²; mano de obra y repuestos
+  por CERO. **Sin huecos (05/12):** `CostosUnitarios` y `PreciosRepuesto` quedan **vacías**, de modo que en el bloque «Informe
+  mensual de costos» de Energía › Costo de oportunidad la mano de obra y los repuestos salen «sin precio» hasta que el administrador los cargue en
+  Administración › Tablas; los precios de producto y el kWh quedan como semilla estimada (`es_estimado`).
 - **Entregables:** informe de costos; valores con `es_estimado` visibles.
 - **Pruebas:** cambiar un precio con vigencia recalcula solo su periodo; precio de planta gana al general; permisos.
 - **Terminado:** común.
@@ -425,20 +457,26 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 
 ### S9b · costos · cobertura con contadores y factura
 - **Objetivo:** comparar la energía de VERTEX con la de la planta cuando haya datos.
-- **Tareas:** carga de lecturas de contadores por línea; cobertura = Σ kWh de inversores medidos ÷ kWh del contador (el
+- **Tareas (05/12):** subpestaña **Energía › Medidores** (contadores, lecturas mensuales y cobertura) con **datos supuestos solo en la demo**
+  (6 medidores de línea + 1 de planta, ninguno de otras áreas; `LecturasMedidorEnergia` jul–nov con `fuente = MINADO`); la factura y los
+  contadores reales los reemplazan. Ya no está «sin pantalla». Carga de lecturas de contadores por línea; cobertura = Σ kWh de inversores medidos ÷ kWh del contador (el
   contador incluye otros consumos de la línea); reemplazo de los precios estimados por la factura con nueva vigencia.
 - **Pruebas y terminado:** O6 con tres meses de lecturas.
 - **Dependencias:** S9a; factura y contadores (de los ingenieros de la planta). **No bloquea S11, S12 ni S14.**
 - **Agentes/modelo:** backend Sonnet 5.5.
 
 ### S10 · frontend · gráficas comparables, exportables e historial
-- **Objetivo:** comparar 2–4+ variables, exportar y ver cualquier mes cerrado.
-- **Tareas:** dashboard = un CERO; Distribución = línea completa con puntos anómalos marcados con el número de CERO; exportar
-  (CSV y SVG); **historial del mes** (requisito, no opcional): lista de meses cerrados, estados y totales desde la base, gráfica
-  comprimida solo para ver y lectura del archivo del mes en solo lectura, con su versión de formato.
-- **Entregables:** componente de gráfica SVG reutilizable; pantalla de historial.
+- **Objetivo:** comparar 2–4 variables, exportar y ver cualquier mes cerrado. **No se recorta** respecto de la v0.2.
+- **Tareas:** Dashboard de un CERO (7 variables, T1/T2, Resumen/Detalle); pestaña **Gráficas, solo del administrador** (boceto
+  en borrador): comparar 2–4 variables y **exportar** (CSV y SVG); Distribución con puntos anómalos marcados con el número de
+  CERO; **historial del mes** (requisito, no opcional): lista de meses cerrados, estados y totales desde la base, gráfica
+  comprimida solo para ver (botón «Ver gráfica del mes» en Administración › Cierres mensuales) y lectura del archivo del mes en solo lectura, con su versión de formato. El historial queda
+  condicionado a las dudas DUDA-1 y DUDA-2 del informe de conciliación (meses cerrados: solo el Dashboard). **Dashboard solo
+  lectura (decisión 04/12): no se le agrega ningún botón, formulario ni control; «2.ª sonda pendiente» no se toca.** Gráficas agrega el
+  ámbito «Tramo» (solo administrador) con la estructura lista; la velocidad del tramo es la fija `velocidad_nominal_m_min` (decisión 82) y no hay lecturas de tramo en la demo.
+- **Entregables:** componente de gráfica SVG reutilizable; pestaña Gráficas; pantalla de historial.
 - **Pruebas:** Vitest; un mes de 5 min se dibuja en < 2 s en celular y computador; prueba de ida y vuelta: el archivo de julio
-  abierto en pantalla muestra lo mismo que el detalle antes de la purga.
+  abierto en pantalla muestra lo mismo que el detalle antes de la purga; exportar reproduce los datos de la gráfica.
 - **Terminado:** común + esas cifras.
 - **Dependencias:** S5.
 - **Agentes/modelo:** frontend Sonnet 5.5.
@@ -450,7 +488,7 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
      demo. Medir el uso real; detener la generación demo; archivar (con huella, a Drive) y purgar las `Mediciones` demo que no
      se necesiten; compactar los archivos de datos; volver a medir.
   2. Respaldo de `VERTEX_DEMO` comprimido a Drive con huella (nada en el servidor).
-  3. Aplicar V017–V028 y volcar lo minado; desplegar backend y frontend (S0, S4, S6–S8, S9a, S10); revisar el sitio de Cloudflare.
+  3. Confirmar que no queda el parámetro del resumen por hora en la base en semillas ni procedimientos. Aplicar V017–V028 y volcar lo minado; desplegar backend y frontend (S0, S4, S6–S8, S9a, S10); revisar el sitio de Cloudflare.
   4. `VERTEX_PRUEBA`: se conserva con las herramientas de prueba (túnel, `.env` de pruebas, `backend-tunel`, bocetos). Borrar
      la base solo si el usuario lo pide en el mensaje 1-4 de este sprint, con su respaldo final en Drive.
 - **Entregables:** producción al día; `docs/OPERACION.md` al día.
@@ -465,6 +503,9 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
   eventos en el lote (ARRANQUE con pico, CAMBIO_FRECUENCIA, FALLA, ALARMA), salud del nodo (RSSI, segundos sin red,
   reconexiones, **motivo de reinicio** `esp_reset_reason`, errores Modbus); instalación con nodo + inversor + sonda reales;
   asignación de sesiones.
+- **Tarea nueva (05/12) · estudio en el GA500:** averiguar de dónde viene la referencia de frecuencia de cada inversor (teclado del
+  inversor frente a PLC/postdata): ver si el GA500 informa la fuente (registro de modo de referencia/comando); si existe, se agrega al
+  mapa del GA500 y llena `EventosInversor.origen_frecuencia` (`TECLADO_INVERSOR`/`PLC_POSTDATA`; hoy siempre `DESCONOCIDO`). Sin cambio de esquema.
 - **Entregables:** firmware nuevo; caja piloto funcionando.
 - **Pruebas:** O7 durante 2 semanas; cada tipo de evento visto al menos una vez en banco.
 - **Terminado:** común + O7.
@@ -474,8 +515,10 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 ### S13 · hardware · piloto de ubicación BLE con acelerómetro
 - **Objetivo:** decidir BLE o UWB con datos.
 - **Tareas:** 1 línea, 4–6 nodos ESP32-WROOM-32U con antena externa, 5 balizas nRF52 con LIS2DH12; firmware NimBLE en otra
-  partición; fingerprinting calibrado y corrección de sesgo por nodo; llenar `UbicacionesEquipo`, `Balizas`, `EventosPostura`;
-  sedimentación con postura.
+  partición; fingerprinting calibrado y corrección de sesgo por nodo; llenar `UbicacionesActivo`, `Balizas`, `EventosPostura`;
+  sedimentación con postura. **Agregado 05/12:** **prueba de alcance baliza ↔ banco de 8–10 m** (no asegurado) con el **receptor de banco** (nodo
+  `RECEPTOR_BANCO`) y la **baliza fija de referencia del banco mecánico**; las tablas (`Balizas`, `AsignacionBalizaEquipo`, `EventosPostura`,
+  `UbicacionesActivo`) ya están minadas como supuesto en la demo y los datos reales las reemplazan.
 - **Entregables:** informe del piloto (cifras) y decisión.
 - **Pruebas:** O8 durante ~2 semanas.
 - **Terminado:** común + decisión del usuario.
@@ -496,6 +539,7 @@ esperan a S5; durante cada mes minado la configuración queda congelada. S9b no 
 
 ### S15 · equipos · motores de tramo de correa (futuro)
 - **Objetivo:** extender el equipo genérico a los motores de los tramos de correa de la línea y después a otros puntos de la fábrica.
+- **Estado (05/12):** los tramos ya están **minados y editables** en Administración › Tablas: 20 por línea en la demo (real ≈ 35), cada uno con motor (`MOTOR_TRAMO_CORREA`, `TRACCION_CORREA`), inversor (`Inversores.motor_id`, sin toma) y sonda, y **velocidad fija** (`velocidad_nominal_m_min`; `frec_prom` × `m_min_por_hz` solo cuando haya captura); **solo tablas, sin lecturas de 5 min**. Queda futuro: mostrarlos en el Dashboard (hoy **no** salen allí), captura real y gráficas de velocidad y desgaste de correas (ámbito «Tramo»).
 - **Tareas:** definir tramos de cada línea y sus motores (`TramosLinea`, tipo `MOTOR_TRAMO_CORREA`) desde la consola; inversores y nodos; umbrales propios. Sin migraciones si el esquema F05 se respeta.
 - **Entregables:** por definir al abrir el sprint.
 - **Pruebas:** O9 para el tipo nuevo; volumen (≈ +0,15 GB móvil con 60 motores).
@@ -534,7 +578,7 @@ Un sprint está terminado cuando:
 | R6 | Respaldos olvidados en el servidor | Disco lleno, SQL deja de responder | Media | Subir, verificar huella y borrar en el mismo paso |
 | R7 | Documentos, procedimiento y pantalla con 50 GB | Decisiones de espacio equivocadas; aviso del 80 % a los 40 GB durante el minado | Alta (hoy) | S0 antes de S2 |
 | R8 | Wi-Fi de planta muy malo | Huecos, «sin señal» falsos | Alta | Reenvío del nodo; umbral de actualidad 12 min; informe a TI |
-| R9 | Placa de motores sin fotos | «Carga %» y sobrecarga sin base | Alta | Columnas NULL; umbrales inactivos hasta las fotos |
+| R9 | ~~Placa de motores sin fotos~~ **Cerrado 04/12:** placas leídas (Cemer en estrella 480 V / 2,5 A; Techtop en estrella 1,49 A; trabajo a 440 V), fotos en `placas_motores/` | — | Cerrado | `Motores` con placa completa y `placa_verificada = 1` |
 | R10 | Sin factura ni contadores por línea | Costos solo estimados | Alta | Precios con vigencia y `es_estimado`; cobertura (S9b) cuando lleguen |
 | R11 | Inversor del agitador de marca desconocida | Lecturas eléctricas del agitador NULL | Media | Mapa por modelo cargable desde la consola |
 | R12 | Flash del nodo al 93 % | No cabe NimBLE ni la salud ampliada | Media | Partición nueva; medir en S12 |
@@ -559,7 +603,7 @@ Un sprint está terminado cuando:
   ampliable (plantas, líneas, inversores, umbrales, parámetros, catálogos) se agrega como **fila** desde la consola, sin migración.
 - **Charter:** cada cambio sube la versión de este documento y se anota en `ESTADO.md` de F06; se aprueba como cualquier fase.
 - **Sprints:** se agregan, parten o reordenan solo con visto bueno del usuario; un sprint no empieza sin su mensaje 1-4.
-- **Pantallas:** las mejoras son **propuestas** (§14) hasta que el usuario las apruebe; ninguna se construye sin aprobación.
+- **Pantallas:** las pantallas aprobadas son las del boceto C3 (`docs/fases/F07_implementacion/boceto_C3/`, aprobado el 04/12/2026); lo que el C3 no dibuja (§14) se dibuja y aprueba antes de construirse; ninguna se construye sin aprobación.
 - **Fases y commits:** cada commit empieza por el código de fase (`F0x: …`) y solo con «aprobado»; al aprobar una fase, marca
   `fase-<código>`. **Propuesta:** cerrar F04 con lo hecho (marca `fase-F04`) y ejecutar los sprints S0–S15 en una fase nueva
   **«F07 · implementación · plan del charter»**, con commits `F07: S3 · …`. También crear la marca `fase-F00` que falta.
@@ -569,20 +613,22 @@ Un sprint está terminado cuando:
 
 ---
 
-## 14. Propuestas de mejora de pantallas (solo propuestas, pendientes de aprobación)
+## 14. Mapa P → pestaña del boceto C3
 
-| # | Propuesta | Sprint donde encajaría |
-|---|---|---|
-| P1 | Consola de configuración: plantas, líneas, tramos, cajas, tomas; tipos de equipo, funciones y perfiles; modelos de inversor y su mapa; umbrales; parámetros por ámbito; catálogos | S6 |
-| P2 | Ficha del equipo (CERO o motor de tramo): placa, motores, inversores, sondas, componentes, rol, totales del mes | S6 / S8 |
-| P3 | Bandeja de paros propuestos para confirmar causa | S8 |
-| P4 | Horas reales frente a SAP por equipo | S8 |
-| P5 | Producción: carga del programa con vista previa y confirmación; cierre de lote | S7 |
-| P6 | «Energía y red» para TI: interrupciones, señal Wi-Fi por nodo, bajones de tensión | S4 |
-| P7 | Calendario de líneas en Distribución (activa / apagada por programa) | S6 |
-| P8 | Cierre mensual: compilación, archivo, registro y verificación de las 4 copias, purga | S3 / S5 |
-| P9 | Gráficas comparables (2–4+ variables) y exportables en todas las pantallas | S10 |
-| P10 | Mapa de planta con la ubicación estimada de los CEROS desconectados | S13 |
-| P11 | Filtro por acción en el servidor para el Registro de cambios (`@accion`) | S6 |
-| P12 | Conservar los filtros elegidos al cambiar de pantalla | S10 |
-| P13 | Historial del mes: lista de meses cerrados, estados y totales, gráfica comprimida y archivo en solo lectura con su huella (requisito de S10; la forma de la pantalla se aprueba) | S10 |
+Las pantallas del boceto C3 (aprobado el 04/12/2026) reemplazan las propuestas P1–P13 de la v0.2. Lo que el C3 no dibuja queda como boceto nuevo en borrador (planos), pendiente de aprobación.
+
+| # | Propuesta | Pestaña del C3 que la reemplaza | Sprint |
+|---|---|---|---|
+| P1 | Consola de configuración | **Administración › Tablas** (60 tablas editables por sector: plantas, líneas, tramos, tipos de equipo, funciones, perfiles, umbrales, parámetros, catálogos; reemplaza «Configuración»; boceto en borrador) más Administración › Modelos, Usuarios, Roles (matriz por pestaña), Registros; Planta (caja: cambiar nodo, + toma, trasladar sonda; Lugares: + Lugar, Mover); Energía › Precios y Medidores | S6 |
+| P2 | Ficha del equipo | Equipos (4 subpestañas) + ficha lateral + Dashboard; el motor de tramo ya está en tablas (Adm › Tablas), su pantalla queda en S15 | S6 / S8 |
+| P3 | Bandeja de paros propuestos | Bandeja › Por revisar / Resueltos / Pareto, **con «Descartar»**, «Anotar causa» y «Crear revisión» | S8 |
+| P4 | Horas reales frente a SAP | Mantenimiento › Ciclo: SAP y horas (2.160 h); dona de ciclos del Dashboard; dona en Equipos | S8 |
+| P5 | Producción: carga con vista previa y cierre de lote | Producción › Pegar programa, Programa del mes, Lotes y cierre **con formulario de cierre de lote** | S7 |
+| P6 | «Energía y red» para TI | Red y nodos (topología, interrupciones 7 d, tabla RSSI, Informe para TI) + casos de Bandeja | S4 |
+| P7 | Calendario de líneas | Producción › Calendario (no en Planta) | S7 |
+| P8 | Cierre mensual | Administración › Cierres mensuales y Espacio | S3 / S5 |
+| P9 | Gráficas comparables (2–4) y exportables | **Pestaña Gráficas, solo del administrador** (boceto en borrador) + Dashboard (7 variables, T1/T2) | S10 |
+| P10 | Mapa de planta con ubicación estimada | Planta › Lugares y Dashboard «Ubicación de equipos» (ubicación manual o por toma); la zona estimada por baliza queda en S13 | S6 / S13 |
+| P11 | Filtro en el Registro de cambios | Administración › Registros (filtro por **área**) | S6 |
+| P12 | Conservar filtros al cambiar de pantalla | Comportamiento: el estado conserva los filtros durante la sesión; criterio de prueba | S10 |
+| P13 | Historial del mes | Lente «archivo» de la cabecera y banners «Mes cerrado» (condicionado a DUDA-1 y DUDA-2) | S10 |

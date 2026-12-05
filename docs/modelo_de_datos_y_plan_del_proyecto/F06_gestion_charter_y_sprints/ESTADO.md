@@ -38,7 +38,7 @@ síntesis de ubicación, el `CLAUDE.md` raíz, los `ESTADO.md` de E0 y F00–F04
 7. Propuestas de pantallas P1–P12: cada una se aprueba por separado.
 
 **Pendientes de terceros:** factura de energía y contadores por línea (ingenieros). Placas de los 2 motores e inversor
-GA500: cerrados el 04/12 (ver F05).
+GA500: cerrados el 04/12 (ver F05); fotos en `docs/fases/F07_implementacion/placas_motores/`. Ya no queda ningún pendiente de placas.
 
 ## Hallazgos de la línea base
 
@@ -57,7 +57,7 @@ Respuestas del usuario aplicadas el mismo día (tomas, sedimentación, nombre de
 **Corregido**
 - **Tomas (3/3 + respuesta del usuario):** 10 cajas por línea × 2 tomas = 120 tomas y 60 nodos (como V012). La proporción de
   dobles es un dato configurable; dato de prueba del minado 24 dobles + 36 simples = 84 de 120. Volumen: 0,79 GB a 12 meses,
-  2,2 GB a 10 años; 4,4 GB con segunda planta; 5,8 GB (58 %) si además el resumen por hora queda en la base.
+  2,2 GB a 10 años; 4,4 GB con segunda planta; el resumen por hora no se guarda en la base (paso intermedio de la gráfica).
 - **Orden de sprints (3/3):** S0 obligatorio antes de S2 y con el código (`R__sp_vx_espacio_obtener.sql` con 51.200 MB,
   `admin-espacio` y su prueba, pantalla `consola/espacio` y su prueba, `V016_retencion_pruebas.sql`). S2 incluye todos los
   procedimientos y servicios del minado y del cierre (sesiones y huérfanas, eventos y cambios de frecuencia, interrupciones,
@@ -111,3 +111,7 @@ Respuestas del usuario aplicadas el mismo día (tomas, sedimentación, nombre de
 Leer solo este `ESTADO.md` y `charter_del_proyecto.md`; si cambia algo de datos, leer también el `ESTADO.md` de F05. Cambiar el
 charter, subir su versión y anotarlo aquí. Al aprobar: marcar F05 y F06 en el `CLAUDE.md` raíz (con «sí»), commit
 `F06: …` con «aprobado» y marca `fase-F06`. Sin push sin permiso.
+
+- **Conciliación con C3 aplicada (04/12/2026), pendiente de aprobación.** Charter a v0.3: sprints S0–S11 ajustados al informe `docs/fases/F07_implementacion/conciliacion_C3_F05_F06.md` (S4 = Red y nodos completa; S6 con subpestañas de configuración de Administración; calendario de líneas pasa de S6 a S7; S7 con cierre de lote, 5 variables, edición reautenticada, productos/precios editables; S8 con Descartar, MTBF/MTTR en pantalla, prioridad y Confirmar revisión; S9a con 3 calidades e IVA 19 %; **S10 no se recorta** y suma la pestaña Gráficas solo del administrador). §14 pasa a «mapa P → pestaña C3»; §13 dice que las pantallas aprobadas son las del boceto C3; se retiró la variante «resumen por hora en la base». Plan por horas 2.160 h. F05 y F06 siguen sin aprobar.
+
+- **05/12: aplicado `sin_huecos_minado.md` al charter (sigue en revisión, NO aprobado).** Cambiado: S3/S5 (minado sin huecos: qué se mina, qué es supuesto demo, qué queda vacío; ya no «no se minan baliza, postura, motores de tramo»); S4 (bloque «Diagnóstico» de la ficha del nodo y receptor de banco); S6 (**Administración › Tablas**, 60 tablas por 8 sectores, auditoría área «Tablas», áreas sin Transporte; reemplaza «Configuración»); S7 (5 columnas del Programa del mes obligatorias); S8 (desenlace A/B/C, caso «cambio de frecuencia», postdata, baliza y postura en Equipos); S9a (`CostosUnitarios` y `PreciosRepuesto` vacíos, «sin precio»); S9b (subpestaña Energía › Medidores con medidores supuestos); S10 (Dashboard solo lectura, ámbito «Tramo»); S12 (tarea: estudio GA500 del origen de la referencia de frecuencia); S13 (receptor y baliza fija de banco, prueba de alcance 8–10 m); S15 (tramos ya en tablas, 20 por línea, sin lecturas, fuera del Dashboard); V024 y fuentes de datos; R9 cerrado; «Fotos de placa (pendientes)» quitado.

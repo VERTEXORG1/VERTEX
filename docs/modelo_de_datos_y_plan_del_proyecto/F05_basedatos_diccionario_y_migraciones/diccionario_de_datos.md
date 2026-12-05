@@ -7,6 +7,16 @@ ampliable desde la consola sin migraciones** y **equipo genérico**: hoy CEROS, 
 hubo coincidencia, el consolidador eligió y lo marca **[C]**; la lista está en `ESTADO.md`. Las migraciones que crean todo
 esto están en `migraciones_en_papel.md`.
 
+> **Conciliación con C3 (04/12/2026).** El boceto C3 aprobado se concilió con este diccionario (`../../fases/F07_implementacion/conciliacion_C3_F05_F06.md`, §1.9). Regla 20/80: no se retira nada; lo que no tiene pantalla queda con columnas NULL. Todo cabe en V017–V028 (sin migración nueva). Agregado, detalle en §15:
+> - **Nombres del C3** (FALTA-1): `ZonasPlanta` → `Lugares`, `UbicacionesEquipo` → `UbicacionesActivo`, catálogo `TIPO_ZONA` → `TIPO_LUGAR`, vista `vw_EquipoLugarVigente`, `sp_vx_lugar_guardar`, `sp_vx_equipo_mover` (V024). Equivalencias en §10.
+> - **Producción (V026):** `ProgramaMensualHistorial` y `sp_vx_programa_modificar` (2); 5 variables de «Pegar programa» (3); código de lote `L{línea}-{aamm}-{nn}` (4); espesor, esmalte y absorción opcionales (5); `m2_tercera` en `ProduccionTramoM2` (6).
+> - **Cierre (V027):** `linea_id` en `ResumenMensualEquipo` (7); `ventanas_rssi_bajo` (13); `GraficasGuardadas` (pestaña Gráficas del administrador).
+> - **Precios (V028):** `vw_CostoOportunidad` (8); `PermisosPestana` y roles `TECNICO`, `DIR_PRODUCCION`, `AUDITOR` (9); 3 calidades e IVA 19 % sin esquema (24).
+> - **Bandeja (V021–V023):** causas nuevas, `causa_id`/`resuelto_*` en interrupciones, tensión y sesiones, `vw_Bandeja` (11); `sp_vx_calendario_lineas_guardar` (16).
+> - **Red y nodos (V017/V019/V020/V027):** `PuntosAcceso`, `RSSI_DEBIL_DBM`, `RSSI_META_DBM` (13); batería solo del nodo PILOTO (12); `ambito = NODO` (17).
+> - **V018:** placas Cemer y Techtop (14). **V025:** sonda DS18B20 (15), `prioridad` (25), `llegada_lugar_en` (26), `sp_vx_revision_confirmar` (30), `vw_CicloEquipo` (31).
+> - **Retirado:** el parámetro que guardaba el resumen por hora en la base; `ResumenMedicionHora` es paso intermedio y se borra siempre con la purga. `HORAS_CICLO_OBJETIVO` = 2.160 h ya no es provisional.
+
 ## 0. Convenciones
 
 | Tema | Regla |
@@ -56,7 +66,7 @@ copias, purga) y solo entonces se mina agosto, y así hasta noviembre.
 
 | Se mina (mes a mes) en `VERTEX_PRUEBA` | Queda vacío (solo esquema o semilla) |
 |---|---|
-| Jerarquía y catálogos, modelos de inversor y su mapa, roles y tipo de CERO, lecturas de 5 min (inversor y nodo), sesiones, eventos del inversor, interrupciones, bajones de tensión, paros, calendario de líneas, órdenes de mantenimiento, programa mensual, cierres de lote, resúmenes mensuales, archivos del mes y sus copias, lecturas de medidores (simuladas) | `UbicacionesEquipo`, `Balizas`, `AsignacionBalizaEquipo`; `TramosLinea` y los equipos de tipo `MOTOR_TRAMO_CORREA` (sin minar), `EventosPostura` (no hay hardware); `ZonasPlanta` solo con su semilla; `LecturasInversorExtra` (el GA500 no la usa). Columnas de placa de los motores (NULL hasta las fotos). Precios: solo los valores iniciales estimados de §12 |
+| Jerarquía y catálogos, modelos de inversor y su mapa, roles y tipo de CERO, lecturas de 5 min (inversor y nodo), sesiones, eventos del inversor, interrupciones, bajones de tensión, paros, calendario de líneas, órdenes de mantenimiento, programa mensual, cierres de lote, resúmenes mensuales, archivos del mes y sus copias; **tramos de correa** (20 por línea en la demo, ≈ 35 reales) con su motor, inversor, toma permanente y sonda, **solo tablas, sin lecturas de 5 min** (decisión 82); placas de los motores (Cemer y Techtop, leídas de la foto); **balizas BLE** (70 + 1 fija de banco), asignaciones, **postura** y receptor de banco: supuesto solo en la demo (hardware N); **coordenadas del plano** de `Lugares` (medidas del dibujo del boceto, supuesto demo); `UbicacionesActivo` (ubicación MANUAL de los CEROS sin toma y por baliza); **medidores de energía** (6 de línea + 1 de planta) y sus lecturas (supuesto demo); postdata en un subconjunto de CEROS; motivo del cambio de frecuencia (~60 %), causas resueltas (~70 %), prioridad y «llega al banco» de las órdenes, desenlace A/B/C, variables del programa, edición reautenticada del programa (1 por mes) | `LecturasInversorExtra` (el GA500 no la usa); `CostosUnitarios` y `PreciosRepuesto` (sin filas: «sin precio»); `EventosInversor.caudal_lh` (NULL: posible adquisición futura); `ProduccionProductos.espesor_mm/esmalte_g_m2/absorcion` (datos técnicos del producto); `Areas` distintas de LINEAS (sin equipos, sin datos); `Lugares` BODEGA_RESERVA y LAVADO (por confirmar). Precios de producto: valores de prueba por producto con `es_estimado = 1` y tarifa estimada de §12 |
 
 ---
 
@@ -65,7 +75,7 @@ copias, purga) y solo entonces se mina agosto, y así hasta noviembre.
 ```
 Plantas (planta actual: Cúcuta; otra planta = otra fila, con su propio número de líneas)
  └─ Lineas (N por planta; en Cúcuta 6: L1, L2 y L6 del lado del banco 1; L3, L4 y L5 del otro lado)
-     ├─ TramosLinea (tramos de correa de la línea; vacía hasta capturar sus motores)
+     ├─ TramosLinea (tramos de correa de la línea; la demo trae 20 por línea, ≈ 35 reales, cada uno con motor, inversor y sonda)
      └─ CajasInversores (N por línea; hoy 36 activas)
          ├─ Nodos (ESP32 de la caja, uno vigente por caja; AsignacionNodoCaja)
          └─ Tomas (N por caja; hoy 2 por caja, 10 cajas por línea = 120); cada toma tiene su inversor vigente (TomaInversorHistorial),
@@ -76,11 +86,12 @@ Plantas (planta actual: Cúcuta; otra planta = otra fila, con su propio número 
                          ├─ Motor con función BOMBA (siempre), con su sonda
                          ├─ Motor con función AGITADOR (solo CERO_DOBLE), con su sonda y su propio inversor
                          └─ Componentes serializados (cuerpo de bomba, reductor 2K, postdata)
-                     · MOTOR_TRAMO_CORREA (fijo: planta, línea y tramo propios; futuro, sin minar)
+                     · MOTOR_TRAMO_CORREA (fijo: planta, línea y tramo propios; minado en la demo: 20 por línea, solo tablas, sin lecturas de 5 min)
                          ├─ Motor con función TRACCION_CORREA, con su inversor y su sonda
                          └─ Componentes serializados (reductor del tramo, …)
-Areas = áreas de proceso con totalizador de energía (esmalte, pasta, prensas, hornos, selección/empaque,
-        transporte, oficinas). No son un nivel de la jerarquía de cajas: las líneas pertenecen al área LINEAS.
+Areas = áreas de proceso con totalizador de energía (preparación de pasta, preparación de esmalte, prensado, líneas, hornos,
+        selección y empaque, semielaborados y Mantenimiento; no hay área de transporte). No son un nivel de la jerarquía de cajas: las líneas
+        pertenecen al área LINEAS; las demás áreas quedan vacías (sin equipos ni datos).
 ```
 
 Un CERO **simple** tiene un motor (bomba) y ocupa **una toma**. Un CERO **doble** tiene bomba y agitador, cada motor con su
@@ -108,8 +119,9 @@ agitador se miden igual que las de la bomba, cada una en la fila de su toma.
 |---|---|---|---|---|---|---|---|---|
 | (UQ) | — | — | `UQ_Areas_codigo` global pasa a `(planta_id, codigo)` | — | — | migración | — | — |
 | tiene_totalizador | BIT | No (def. 1) | El área tiene contador de energía propio | manual | al crear | administrador | ∞ | — |
+| activo | BIT | No (def. 1) | **V017 (decisión 83).** Área apagada sin borrarla (regla 20/80): no se ofrece, la historia la conserva. Se marcan inactivas la de empacado y la de transporte si tienen referencias | manual | al cambiar | administrador | ∞ | — |
 
-Semilla: se agrega `TRANSPORTE`; los códigos existentes no se renombran (tienen historia) **[C]**.
+Semilla de V017 (decisión 83, 05/12): `PASTA` (preparación de pasta), `ESMALTE` (preparación de esmalte), `PRENSAS` (prensado), `LINEAS`, `HORNOS`, `SELECCION_EMPAQUE` (selección y empaque, **una sola**: la antigua de selección automática se renombra a este código y la de empacado se marca inactiva), `SEMIELABORADOS` (nueva) y `MANTENIMIENTO` (banco mecánico, se conserva); se retira el área de transporte (no se siembra; inactiva si ya tiene referencias). Un código con historia no se borra: se marca inactivo y se remapea (regla 20/80). **Origen: semilla; vacías salvo `LINEAS`** (decisión 83: no se mina nada de las demás áreas).
 
 ### Lineas (hoy 0 filas; se llena con 6)
 
@@ -136,7 +148,7 @@ Semilla: se agrega `TRANSPORTE`; los códigos existentes no se renombran (tienen
 Las cajas y sus tomas se crean desde la consola: `Tomas` no tiene tope por caja (hoy 2; V017 cambia `CK_Tomas_numero` de
 1–8 a `> 0`, y `CK_Cajas_posicion` de 1–10 a `> 0`) y el número esperado se deduce de las filas, no de un CHECK.
 
-### TramosLinea (nueva, V017; vacía hasta capturar los motores de tramo)
+### TramosLinea (nueva, V017; **minada en la demo: 20 por línea = 120 filas**, ≈ 35 por línea en la planta real)
 
 | Columna | Tipo | Nulo | Descripción | Fuente | Frecuencia | Quién | Retención | Hw |
 |---|---|---|---|---|---|---|---|---|
@@ -147,6 +159,10 @@ Las cajas y sus tomas se crean desde la consola: `Tomas` no tiene tope por caja 
 | proceso | NVARCHAR(60) | Sí | Qué hace el tramo (salida de prensa, esmaltado, entrada a horno…) | manual | al crear | administrador | ∞ | — |
 | longitud_m | DECIMAL(7,2) | Sí | Longitud | manual | al crear | administrador | ∞ | — |
 | activo | BIT | No (def. 1) | — | manual | al cambiar | administrador | ∞ | — |
+| velocidad_nominal_m_min | DECIMAL(6,2) | Sí | **V017.** Velocidad nominal de la correa (m/min); valor fijo en la demo | manual / supuesto demo | al crear | administrador | ∞ | — |
+| m_min_por_hz | DECIMAL(8,4) | Sí | **V017.** m/min de correa por Hz de salida del inversor; = `velocidad_nominal_m_min` ÷ frecuencia nominal (60 Hz). **La velocidad del tramo es fija** (`velocidad_nominal_m_min`) mientras no haya captura de tramos (decisión 82): sin lecturas de 5 min no se calcula `frec_prom_chz` × este factor; ese cálculo (desgaste de correas) entra cuando exista captura | manual / supuesto demo | al crear | administrador | ∞ | — |
+
+**Origen en la demo (decisión 82):** minado de solo tablas: 20 tramos por línea (120), cada uno con su `MOTOR_TRAMO_CORREA` (`Equipos`, `tramo_id`), motor `TRACCION_CORREA` (`Motores`), inversor, toma permanente (`TomaInversorHistorial`) y sonda (`AsignacionSondaCero.funcion_motor_id = TRACCION_CORREA`); **no hay `LecturasInversor5min` ni `LecturasNodo5min` de los tramos** (no ocupan espacio de la parte que se purga). Mientras tanto la velocidad del tramo es la fija `velocidad_nominal_m_min`; las lecturas de tramo y la gráfica «Tramo» (velocidad, corriente, temperatura) llegan con el hardware real. El inversor de cada tramo se liga a su motor por `Inversores.motor_id` (no tiene toma). Editable en Administración › Tablas › Planta.
 
 ### CatalogosValores (nueva, V017) **[C]**
 
@@ -168,7 +184,8 @@ Las columnas que apuntan aquí terminan en `_valor_id`; el procedimiento que gua
 | Tomas | toma_num | SMALLINT IDENTITY | No | Clave corta (clave de las lecturas) | calculado | al crear | sistema | ∞ | — |
 | Nodos | nodo_num | SMALLINT IDENTITY | No | Clave corta | calculado | al crear | sistema | ∞ | — |
 | Nodos | dispositivo_id | UNIQUEIDENTIFIER | **No** (antes Sí) | Una sola identidad del ESP32 (`Dispositivos.tipo = 'NODO'`); hoy 36 nodos sin enlace | calculado | al registrar | sp de nodos | ∞ | E |
-| Nodos | tipo | VARCHAR(8) | No (def. `CAJA`) | `CAJA` o `PILOTO` (SIM-CERO010, ESP32-CERO011) | manual | al crear | administrador | ∞ | E |
+| Nodos | tipo | VARCHAR(14) | No (def. `CAJA`) | `CAJA`, `PILOTO` (SIM-CERO010, ESP32-CERO011) o `RECEPTOR_BANCO` (receptor ESP32 del banco mecánico; CHECK ampliado en V017; ancho 14 por el nuevo valor). **Origen: semilla; el receptor de banco es supuesto en la demo (1 en Banco 1, Hw N)** | manual | al crear | administrador | ∞ | E |
+| Nodos | lugar_id | INT | Sí | **V024.** Lugar donde está el nodo (FK a `Lugares`); lo usa el receptor de banco (Banco 1). NULL en los nodos de caja (su lugar sale de la caja) | manual | al crear | administrador | ∞ | N |
 | Nodos | ultimo_contacto | DATETIME2(3) | Sí | Última llegada | nodo | 5 min | captura | vigente | E |
 | Dispositivos | tipo | VARCHAR(30) | No | CHECK ampliado con `NODO` | — | — | migración | ∞ | E |
 | ProduccionLotes, GraficasMensuales | linea_id | UNIQUEIDENTIFIER | No (tras relleno) | FK a `Lineas`; se quitan `CK_ProdLotes_linea` y `CK_GrafMensuales_linea` (1–6) | calculado | al crear | migración / sp | ∞ | — |
@@ -196,14 +213,16 @@ Las columnas que apuntan aquí terminan en `_valor_id`; el procedimiento que gua
 | Inversores | inversor_num | SMALLINT IDENTITY | No | Clave corta | calculado | al crear | sistema | ∞ | — |
 | Inversores | modelo_inversor_id | SMALLINT | No (tras relleno) | Modelo del inversor (los actuales: GA500) | manual | al registrar | administrador | ∞ | E |
 | Inversores | corriente_nominal_ca | SMALLINT | Sí | Corriente nominal del inversor (GA500: registro 00AB) | inversor | al primer contacto | nodo | ∞ | E |
-| Inversores | corriente_motor_programada_ca | SMALLINT | Sí | Corriente del motor programada en el inversor (GA500: parámetro E2-01, **dirección por confirmar**). Si existe, «Carga %» no espera las fotos | inversor | al conectar y al cambiar | nodo | ∞ | E |
+| Inversores | corriente_motor_programada_ca | SMALLINT | Sí | Corriente del motor programada en el inversor (GA500: parámetro E2-01, **dirección por confirmar**). «Carga %» sale de la placa | inversor | al conectar y al cambiar | nodo | ∞ | E |
 | Inversores | direccion_modbus | TINYINT | Sí | Dirección del esclavo (GA500: H5-01), CHECK 1–247 (rango del protocolo Modbus; el del modelo lo valida la consola) | manual | al instalar | electricista vía consola | ∞ | E |
+| Inversores | motor_id | UNIQUEIDENTIFIER | Sí | **V018 (decisión 82).** Motor al que pertenece el inversor cuando no hay toma: el de cada tramo de correa (120, solo tablas). NULL en los inversores de caja | manual | al instalar | administrador | ∞ | — |
 | Inversores | potencia_kw, firmware | DECIMAL(6,2), VARCHAR(20) | Sí | Datos del inversor | manual | una vez | administrador | ∞ | E |
 | UmbralesInversor | umbral_id | INT IDENTITY | No | PK **[C]** | — | — | — | ∞ | — |
 | UmbralesInversor | ambito | VARCHAR(8) | No | `MODELO` (vale para todos los inversores de ese modelo) o `INVERSOR` (uno solo; manda sobre el del modelo) | manual | al cambiar | administrador | ∞ | — |
 | UmbralesInversor | modelo_inversor_id, inversor_id | SMALLINT, UNIQUEIDENTIFIER | según ámbito | CHECK de coherencia con el ámbito | manual | al cambiar | administrador | ∞ | — |
 | UmbralesInversor | variable_id | UNIQUEIDENTIFIER | No | Variable vigilada | manual | al cambiar | administrador | ∞ | — |
 | UmbralesInversor | umbral_min, umbral_max, habilitado | DECIMAL(18,6), BIT | min/max Sí | Límites en unidades reales | manual | al cambiar | administrador | ∞ | — |
+| UmbralesInversor | umbral_paro, histeresis | DECIMAL(18,6) | Sí | **C3.** Valor que propone paro (NULL = solo aviso) y banda para no rebotar al volver | manual | al cambiar | administrador | ∞ | — |
 | UmbralesInversor | vigente_desde, vigente_hasta, cambiado_por, motivo | — | hasta/motivo Sí | Vigencia: cambiar un umbral no recalcula meses cerrados | manual | al cambiar | administrador | ∞ | — |
 | CodigosFallaInversor | codigo_falla_id, modelo_inversor_id | SMALLINT IDENTITY, SMALLINT | No | Catálogo de fallas y alarmas **por modelo** | manual | rara | migración | ∞ | — |
 | CodigosFallaInversor | sigla, descripcion, grupo, es_alarma | VARCHAR(8), NVARCHAR(200), VARCHAR(14), BIT | No | GA500: oC, ov, Uv, oH1, oL1, oL2, LF, PF (siglas del estudio F03). Grupos en §14.6 | manual | rara | migración | ∞ | — |
@@ -226,7 +245,8 @@ válidas (el renombre no cambia la PK).
 
 | Tabla | Columna | Tipo | Nulo | Descripción | Fuente | Frecuencia | Quién la llena | Retención | Hw |
 |---|---|---|---|---|---|---|---|---|---|
-| TiposEquipo | tipo_equipo_id | SMALLINT IDENTITY | No | PK | — | — | — | ∞ | — |
+| TiposEquipo | tipo_equipo_id | UNIQUEIDENTIFIER | No | PK existente desde V002 (**V018 es un ALTER, no una creación**) | — | — | — | ∞ | — |
+| TiposEquipo | tipo_equipo_num | SMALLINT IDENTITY | No | **V018.** Clave corta (IDENTITY + UNIQUE `UQ_TipEq_num`); las FK de `FuncionesMotor`, `PerfilesEquipo`, `Equipos`, `TiposComponente` y `Repuestos` (`tipo_equipo_id` SMALLINT) apuntan a ella | calculado | al crear | sistema | ∞ | — |
 | TiposEquipo | codigo, nombre | VARCHAR(30), NVARCHAR(100) | No | `CERO`, `MOTOR_TRAMO_CORREA` (semilla; el administrador agrega otros) | manual | al crear | administrador | ∞ | — |
 | TiposEquipo | es_movil | BIT | No | 1 = cambia de toma y de línea (CERO): su línea sale de la toma vigente. 0 = fijo: planta, línea y tramo propios | manual | al crear | administrador | ∞ | — |
 | TiposEquipo | usa_roles | BIT | No | 1 = tiene principal/auxiliar/reserva (CERO) | manual | al crear | administrador | ∞ | — |
@@ -255,9 +275,29 @@ válidas (el renombre no cambia la PK).
 | EquipoRolHistorial | motivo, usuario_id, origen | — | motivo/usuario Sí | Trazabilidad | manual | — | — | ∞ | — |
 | Motores | funcion_motor_id | SMALLINT | No (relleno `BOMBA`) | Función del motor (`FuncionesMotor`): BOMBA, AGITADOR, TRACCION_CORREA… | manual | al crear | mantenimiento | ∞ | — |
 | Motores | tiene_reductor | BIT | No (def. 0) | El motor mueve un reductor (fallas de motor o de reductor en los tramos); el reductor serializado va en `Componentes` | manual | al crear | mantenimiento | ∞ | — |
-| Motores | corriente_nominal_a | DECIMAL(6,2) | **Sí, PENDIENTE de fotos** | Base de «Carga %» y sobrecarga por placa | placa | una vez | mantenimiento | ∞ | — |
-| Motores | voltaje_nominal_v, frecuencia_nominal_hz, polos, factor_potencia, eficiencia_pct, factor_servicio | SMALLINT / DECIMAL / TINYINT | Sí (PENDIENTE) | Resto de la placa; `polos` permite RPM = f × 120 / polos | placa | una vez | mantenimiento | ∞ | — |
-| Motores | placa_verificada | BIT | No (def. 0) | 1 cuando se cargó la foto; CHECK: verificada ⇒ corriente no nula | manual | una vez | mantenimiento | ∞ | — |
+| Motores | corriente_nominal_a | DECIMAL(6,2) | Sí (llena en bomba y agitador) | Corriente de placa del régimen en que trabaja el motor; base de «Carga %» y sobrecarga. **Cemer: 2,5 A (placa 480 V estrella Y; a 440 V de trabajo ≈ 2,7 A reales)**; **Techtop: 1,49 A (Y, 440 V; decisión 90)**. El otro régimen va en `corriente_nominal_alt_a` y `regimen_alterno_json`. **Origen: semilla (placa leída de la foto, 04/12)**; los motores de tramo quedan NULL (sin placa) | placa | una vez | mantenimiento | ∞ | — |
+| Motores | voltaje_nominal_v, frecuencia_nominal_hz, polos, factor_potencia, eficiencia_pct, factor_servicio | SMALLINT / DECIMAL / TINYINT | Sí | Resto de la placa; `polos` permite RPM = f × 120 / polos. **Origen: semilla (placa)**: Cemer 480 V (estrella; 275 V Δ en el alterno), 60 Hz, 4 polos, cos φ 0,79, eficiencia 81,5 %, sin factor de servicio (—); Techtop 440 V (Y), 60 Hz, 4 polos, cos φ 0,66, eficiencia 81,1 %, FS 1,0 | placa | una vez | mantenimiento | ∞ | — |
+| Motores | conexion | VARCHAR(4) | Sí | **V018 (C3 FALTA-14).** Conexión en la que trabaja el motor, CHECK `IN ('Y','D','D_Y')`: `Y` (estrella), `D` (triángulo) o `D_Y` si la placa admite las dos y no se fijó. **Cemer = `Y` (480 V, 2,5 A; decisión 81)**; **Techtop = `Y` (440 V, 1,49 A; decisión 90, reemplaza el provisional `D` 220 V)**; ambos trabajan a 440 V. Editable en Administración › Tablas. **Origen: semilla (placa)** | placa | una vez | mantenimiento | ∞ | — |
+| Motores | voltaje_trabajo_v | SMALLINT | Sí | **V018 (decisión 90).** Tensión a la que trabaja el motor en la planta: **440 V** en Cemer y Techtop (la placa del Cemer dice 480 V). Base de `VOLTAJE_MOTOR.NOMINAL`. **Origen: semilla** | manual | una vez | mantenimiento | ∞ | — |
+| Motores | marca, modelo, potencia_kw, corriente_nominal_alt_a | NVARCHAR(40), NVARCHAR(40), DECIMAL(6,2), DECIMAL(6,2) | Sí | **V018 (C3).** Marca y modelo (clave de la semilla), potencia de placa a 60 Hz y corriente de la otra conexión (Cemer: alterno Δ 275 V = 4,3 A, trabaja en Y 480 V = 2,5 A; Techtop: trabaja en Y 440 V = 1,49 A, alterno Δ 220 V = 2,71 A). **Origen: semilla**: Cemer `IE1-MSE90S-4`, 1,32 kW; Techtop `T713-4`, 0,55 kW | placa | una vez | mantenimiento | ∞ | — |
+| Motores | regimen_alterno_json | NVARCHAR(300) | Sí | **V018.** Regímenes de placa distintos del que usa el motor: Δ 275 V / 4,3 A y 50 Hz (1,1 kW, 230/400 V, 4,6/2,7 A, 1400 rpm, ef. 75 %) en el Cemer; 230/400 V (2,58/1,49 A) y 260/440 V (2,58/1,49 A) en el Techtop. **Origen: semilla (placa)** | placa | una vez | mantenimiento | ∞ | — |
+| Motores | placa_verificada | BIT | No (def. 0) | 1 = placa leída de la foto (04/12, `docs/fases/F07_implementacion/placas_motores/`); CHECK: verificada ⇒ corriente no nula. Cemer y Techtop = 1; los motores de tramo = 0 (sin placa). **Origen: semilla** | manual | una vez | mantenimiento | ∞ | — |
+| Motores | rpm_nominal, clase_eficiencia | SMALLINT, VARCHAR(4) | Sí | **V018 (placa completa).** Velocidad de placa (Cemer 1680; Techtop 1715) y clase (`IE1` Cemer; `IE3` Techtop). **Origen: semilla (placa)** | placa | una vez | mantenimiento | ∞ | — |
+| Motores | montaje, ip, clase_aislamiento, servicio | VARCHAR(12), VARCHAR(4), CHAR(1), VARCHAR(8) | Sí | **V018.** Montaje (`VERTICAL` Cemer; `IM_B5` Techtop), grado IP, clase de aislamiento (letra) y servicio (`S3-75 %` Cemer; `S1` Techtop). **Origen: semilla (placa)** | placa | una vez | mantenimiento | ∞ | — |
+| Motores | rodamiento_de, rodamiento_nde, peso_kg, fabricado | VARCHAR(20), VARCHAR(20), DECIMAL(5,1), VARCHAR(7) | Sí | **V018.** Rodamientos del lado accionamiento y opuesto (`6205-2RS C3` bomba; `6202-2RZ C3` agitador), peso y mes de fabricación (`AAAA-MM`). **Origen: semilla (placa)** | placa | una vez | mantenimiento | ∞ | — |
+
+Placas sembradas (V018; **verificadas con las fotos del 04/12**, todo motor `BOMBA` = Cemer y todo motor `AGITADOR` = Techtop):
+
+| | Cemer IE1-MSE90S-4 | Techtop T713-4 |
+|---|---|---|
+| Función, tipo | BOMBA, vertical, T1; en CERO simple y doble | AGITADOR, horizontal con reductor (`tiene_reductor = 1`), IM B5, T2; solo CERO doble |
+| Potencia, velocidad | 1,32 kW, 1680 rpm, 60 Hz | 0,55 kW, 1715 rpm, 60 Hz |
+| Tensión y corriente de trabajo | **440 V (decisión 90), estrella (Y)**; placa 480 V / 2,5 A (≈ 2,7 A a 440 V) | **440 V, estrella (Y), 1,49 A** (fila 260/440 de la placa) |
+| Alterno (`regimen_alterno_json`) | Δ 275 V / 4,3 A; 50 Hz: 1,1 kW, 230/400 V, 4,6/2,7 A, 1400 rpm, ef. 75 % | 380 V / 1,57 A; 230/400 V y 260/440 V: 2,58/1,49 A |
+| cos φ, eficiencia, FS | 0,79, 81,5 %, — | 0,66, 81,1 %, 1,0 |
+| Clase, servicio | IE1, S3-75 % | IE3, S1 |
+
+Los motores de tramo (`TRACCION_CORREA`) se crean con marca, modelo y placa NULL (`placa_verificada = 0`): su placa se carga cuando se lea.
 | EquipoMotorHistorial | funcion_motor_id | SMALLINT | No (relleno `BOMBA`) | Posición del motor en el equipo; un vigente por (equipo, función) | manual | al cambiar motor | mantenimiento | ∞ | — |
 | AsignacionSondaCero | funcion_motor_id | SMALLINT | No (relleno `BOMBA`) | De qué motor es la sonda. Índice único `(equipo_id)` → `(equipo_id, funcion_motor_id)`. La tabla conserva su nombre (sirve para cualquier equipo) | manual | al asignar | administrador | ∞ | E (2.ª sonda **N** en los dobles) |
 | TomaInversorHistorial | motor_id | UNIQUEIDENTIFIER | No (tras relleno) | Motor que mueve ese inversor (bomba, agitador, tracción…). Índice único `(equipo_id)` → `(equipo_id, motor_id)`: un CERO doble ocupa dos tomas; un equipo fijo queda conectado de forma permanente | manual / sesión | al conectar | administrador / captura | ∞ | E |
@@ -295,7 +335,7 @@ el nodo lee con la función 03 en bloques (0020–0028, 0041–0049).
 | FRECUENCIA_REF | Hz | INVERSOR | U1-01: **0040 lo propone solo A1; no está en el estudio F03; `confirmado = 0`** | frec_ref_chz | 0 | 0 | nueva |
 | FRECUENCIA_SALIDA | Hz | INVERSOR | 0041 (U1-02) | frec_prom/min/max_chz | 0 | 0 | **`FRECUENCIA_RED` se renombra** (el inversor no mide la red) |
 | CORRIENTE_MOTOR | A | INVERSOR | 0042 (U1-03, 8192 = nominal) o 0026 (0,1 A): se elige en banco | corr_prom/min/max_ca, corr_desv_ca | 0 | 0 | se conserva |
-| VOLTAJE_MOTOR | V | INVERSOR | 0045 (U1-06) | volt_sal_prom_dv | 0 | 0 | se redefine como voltaje de salida; nominal NULL hasta la placa |
+| VOLTAJE_MOTOR | V | INVERSOR | 0045 (U1-06) | volt_sal_prom_dv | 0 | 0 | se redefine como voltaje de salida; nominal = tensión de trabajo de los motores (440 V ambos, decisión 90) |
 | BUS_DC | V | INVERSOR | 0046 (U1-07) | bus_dc_prom_v, bus_dc_min_v | 0 | 0 | nueva |
 | POTENCIA_MOT | kW | INVERSOR | 0047 (U1-08; escala por confirmar en banco) | pot_prom_w, pot_max_w | 0 | 0 | se conserva |
 | PAR_PCT | % | INVERSOR | 0048 (U1-09) | par_prom_dpct | 0 | 0 | nueva |
@@ -313,12 +353,12 @@ el nodo lee con la función 03 en bloques (0020–0028, 0041–0049).
 | VELOCIDAD_ESTIMADA | min⁻¹ | INVERSOR | 00AC | no se guarda: = f × 120 / polos | 0 | 1 | `RPM_MOTOR` **DESHABILITADA** en lecturas |
 | ENERGIA_INTERVALO | Wh | NODO (P × t) | — | energia_wh | 0 | 0 | nueva |
 | SEG_MARCHA | s | INVERSOR (bit de marcha) | — | seg_marcha | 0 | 0 | nueva: base de las horas reales |
-| CARGA_PCT | % | CALCULADO | — | vista: corriente ÷ nominal de placa o programada | 0 | 1 | bloqueada hasta la placa o E2-01 |
+| CARGA_PCT | % | CALCULADO | — | vista: corriente ÷ nominal de placa o programada | 0 | 1 | sale de la placa (Cemer/Techtop; corriente nominal de `Motores`) o de E2-01 |
 | ANOMALIA_IDX | adim. | CALCULADO | — | anomalia_idx_m (×1000) | 0 | 1 | nueva; **reemplaza a la vibración** |
 | TEMP_MOTOR | °C | SONDA | — | temp_motor_prom_dc, temp_motor_max_dc | 0 | 0 | `TEMPERATURA_MOT` se conserva: es la sonda del motor de esa toma (bomba o agitador) |
 | RSSI, REINICIO_CAUSA, COLA_LECTURAS, ERRORES_MODBUS, T_NODO, V_ALIM_NODO | varias | NODO | — | columnas de `LecturasNodo5min` | 0 | 0 | nuevas |
 | VIBRACION_MOT | mm/s | — | — | — | — | — | **DESHABILITADA**; umbral `HABILITADO = 0` (no habrá sensor) |
-| NIVEL_BATERIA | % | — | — | — | — | — | **DESHABILITADA** (prototipo) |
+| NIVEL_BATERIA | % | NODO (solo `Nodos.tipo = PILOTO`) | — | `LecturasNodo5min.bateria_pct` | 0 | 0 | **HABILITADA solo para el nodo PILOTO** (L1-C01, batería); en los demás nodos «no aplica». Aviso `BATERIA_AVISO_PCT` = 30 (V019/V020, C3 FALTA-12) |
 | PIEZAS, OBS_* | — | sensor de piezas | — | siguen en `Mediciones` (V015) | — | — | sin cambio |
 
 ### ParametrosHistorial (nueva)
@@ -414,6 +454,7 @@ mes en `ResumenMensualNodo`).
 | heap_libre_kb | SMALLINT | Sí | Memoria libre | nodo | E |
 | t_nodo_c | TINYINT | Sí | Temperatura interna del ESP32 (aproxima la ambiente) | nodo | E |
 | v_alim_mv | SMALLINT | Sí | Tensión de la fuente 110→5 V (solo con divisor) | nodo | **N** |
+| bateria_pct | TINYINT | Sí | **V020 (C3).** Carga de la batería; solo en el nodo `PILOTO` (NULL en los demás); CHECK 0–100 | nodo | E (piloto) |
 | origen | TINYINT | No | 1/2 | — | — |
 
 Claves: `PK CLUSTERED (instante, nodo_num)` PAGE; `IX (nodo_num, recibido_en)`.
@@ -426,7 +467,7 @@ Claves: `PK CLUSTERED (instante, nodo_num)` PAGE; `IX (nodo_num, recibido_en)`.
 | RegistrosOriginales (JSON crudo) | Columna nueva `payload_comprimido VARBINARY(MAX)` (`COMPRESS()`); `raw_payload` NULL en filas nuevas | **14d** |
 | PaquetesAdquisicion | Sin cambio | 14d |
 | EstadoRegistros (caché V008, por registro) | Entra en la purga del cierre (antes «sobrevive a la purga») | MES |
-| ResumenMedicionHora (V016, mín/prom/máx por hora) | Por defecto **solo en el archivo de la nube**, no en la base (pregunta abierta) | MES |
+| ResumenMedicionHora (V016, mín/prom/máx por hora) | **Paso intermedio** de la gráfica mensual y del archivo del mes; no es dato fiel. Se **borra siempre con la purga** (sin parámetro) | MES |
 | EstadoTramos, CambiosEstado | Se quedan: son los estados tal como los muestra la lista del dashboard | 10a |
 
 ---
@@ -451,7 +492,9 @@ Claves: `PK CLUSTERED (instante, nodo_num)` PAGE; `IX (nodo_num, recibido_en)`.
 | EventosInversor | tipo | VARCHAR(17) | No | §14.7 | inversor | al ocurrir | nodo (lista en el lote) o sp | 10a | E |
 | EventosInversor | valor_antes, valor_despues | INT | Sí | Frecuencia en 0,01 Hz (cambio de consigna) o pico en 0,01 A (arranque) | inversor | al ocurrir | nodo | 10a | E |
 | EventosInversor | codigo_falla_id, fin | SMALLINT, DATETIME2(0) | Sí | Para FALLA/ALARMA: código del catálogo del modelo y fin | inversor | al ocurrir | sp | 10a | E |
-| EventosInversor | motivo_valor_id | SMALLINT | Sí | Catálogo `MOTIVO_OPERARIO`: `VISCOSIDAD` (alarma del postdata), `GRAMAJE`, `CAMBIO_PRODUCTO`, `OTRO` (ampliable) | manual | opcional | mantenimiento | 10a | — |
+| EventosInversor | motivo_valor_id | SMALLINT | Sí | Catálogo `MOTIVO_OPERARIO`: `VISCOSIDAD` (alarma del postdata), `GRAMAJE`, `CAMBIO_PRODUCTO`, `OTRO` (ampliable). **Editable en Bandeja** (caso «cambio de frecuencia»). **Origen: minado en ~60 % de los cambios**; el resto queda sin motivo | manual | opcional | mantenimiento | 10a | — |
+| EventosInversor | origen_frecuencia | VARCHAR(16) | No (def. `DESCONOCIDO`) | **V021 (decisión 84).** Quién hizo el cambio de frecuencia: `TECLADO_INVERSOR` (operario), `PLC_POSTDATA` (el PLC del postdata ajusta la frecuencia) o `DESCONOCIDO`. Solo lectura en Bandeja. **No se llama `origen`**: esa columna ya existe (1 captura / 2 minado). **Origen: minado/captura siempre `DESCONOCIDO`**: hoy no hay registro del GA500 que diga la fuente de la referencia (tarea en el estudio del GA500) | inversor / calculado | al ocurrir | captura | 10a | E |
+| EventosInversor | caudal_lh | DECIMAL(7,2) | Sí | **V021.** Caudal del flujómetro (L/h) en el cambio de frecuencia. **Origen: vacío (NULL) sin minar**: dato de posible adquisición futura; la pantalla lo muestra «—» en gris | futuro | al ocurrir | captura | 10a | N |
 | EventosInversor | origen | TINYINT | No | 1/2 | — | — | — | 10a | — |
 
 Una sola verdad de marcha: **por toma** = `SesionesMarcha` (bit de marcha del inversor); **por CERO** = `EstadoTramos` (V008).
@@ -490,6 +533,7 @@ El voltaje lo da el inversor: no se mide la red aparte (respuesta del usuario §
 | CausasParo | grupo | VARCHAR(14) | No | `PRODUCCION`, `CALIDAD`, `MANTENIMIENTO`, `FALLA`, `OPERACION`, `ENERGIA`, `PROGRAMA`, `PENDIENTE` | manual | semilla | migración | ∞ | — |
 | CausasParo | planificado, es_falla | BIT | No | Pérdida de disponibilidad o no; entra o no en MTBF | manual | semilla | migración | ∞ | — |
 | CausasParo | firma | NVARCHAR(300) | Sí | Regla automática que la sugiere | manual | semilla | migración | ∞ | — |
+| CausasParo | activo | BIT | No (def. 1) | **V023 (decisión 85; la tabla nace en V023, no en V021).** Causa «apagada» sin borrarla: no se ofrece al anotar, pero la historia la conserva; columna «Activa» de Administración › Tablas › Mecánico y mantenimiento. **Origen: semilla (todas 1)** | manual | al cambiar | administrador | ∞ | — |
 | Paros | paro_id | BIGINT IDENTITY | No | PK | — | — | — | 10a | — |
 | Paros | alcance | VARCHAR(6) | No | `EQUIPO` (CERO, motor de tramo o cualquier otro tipo), `TOMA`, `CAJA`, `TRAMO`, `LINEA`, `PLANTA` (CHECK de coherencia con el objeto; `tramo_id` nueva, NULL salvo alcance TRAMO) | calculado / manual | por paro | sp / mantenimiento | 10a | — |
 | Paros | planta_id, linea_id, caja_id, toma_id, equipo_id | UNIQUEIDENTIFIER | según alcance | A quién afecta | calculado | por paro | sp | 10a | — |
@@ -517,19 +561,29 @@ Hoy hay **4 líneas activas y 2 apagadas por programa** (dato del usuario del 03
 
 ---
 
-## 10. Ubicación y postura (V024, vacías hasta la baliza)
+## 10. Lugares, ubicación y postura (V024)
+
+Nombres del C3 (04/12): `Lugares` = antes `ZonasPlanta`; `UbicacionesActivo` = antes `UbicacionesEquipo`; `TIPO_LUGAR` = antes `TIPO_ZONA`. Los nombres viejos se conservan **solo como vistas de compatibilidad** (nada se retira).
 
 | Tabla | Columna | Tipo | Nulo | Descripción | Fuente | Frecuencia | Quién | Retención | Hw |
 |---|---|---|---|---|---|---|---|---|---|
-| ZonasPlanta | zona_id, planta_id, codigo, nombre, tipo_valor_id | INT IDENTITY, GUID, VARCHAR(20), NVARCHAR(100), SMALLINT | No | Catálogo `TIPO_ZONA`: `LINEA`, `TRAMO`, `CAJA`, `BANCO`, `BODEGA`, `LAVADO`, `OTRA` (§14.10; ampliable) | manual | semilla / plano | administrador | ∞ | — |
-| ZonasPlanta | linea_id, caja_id, x_m, y_m, ancho_m, alto_m, referencia | — | Sí | Rectángulo en el plano y descripción textual | manual | plano | administrador | ∞ | — |
-| UbicacionesEquipo | ubicacion_id, equipo_id, zona_id, desde, hasta | BIGINT IDENTITY… | hasta Sí | Dónde estuvo un equipo móvil (CERO); una vigente por equipo. Los fijos no la usan | baliza / sonda / manual | al cambiar | sistema | 10a | **N** |
-| UbicacionesEquipo | confianza_pct, fuente | TINYINT, VARCHAR(7) | No | `SONDA`, `BALIZA`, `MANUAL`; sin RSSI crudo | calculado | al cambiar | sistema | 10a | **N** |
-| Balizas | baliza_id, mac, modelo, pila_tipo, pila_instalada_en, estado | — | fechas Sí | Activo BLE nRF52 con acelerómetro | manual | al alta | administrador | ∞ | **N** |
-| AsignacionBalizaEquipo | baliza_id, equipo_id, desde, hasta | — | hasta Sí | Baliza pegada a cada equipo móvil (CERO) | manual | al cambiar | administrador | ∞ | **N** |
-| EventosPostura | postura_id, equipo_id, inicio, fin, postura, angulo_max_gr | — | fin Sí | `ACOSTADO` o `INCLINADO`; acostado > 30 min = mantenimiento o lavado probable | baliza | al ocurrir | sistema | 10a | **N** |
+| Lugares | lugar_id (antes zona_id), planta_id, codigo, nombre, tipo_valor_id | INT IDENTITY, GUID, VARCHAR(20), NVARCHAR(100), SMALLINT | No | Catálogo `TIPO_LUGAR`: `PLANTA`, `ZONA`, `LINEA`, `FUERA_LINEA`, `TRAMO`, `CAJA`, `BANCO`, `DISPONIBLES`, `BODEGA`, `LAVADO`, `OTRA` (§14.10; ampliable) | manual | semilla / plano | administrador | ∞ | — |
+| Lugares | padre_lugar_id | INT | Sí | **V024.** Árbol: Cúcuta › Líneas › Línea n; Cúcuta › Fuera de línea › Banco 1, Banco 2, Disponibles | manual | semilla | administrador | ∞ | — |
+| Lugares | linea_id, caja_id, x_m, y_m, ancho_m, alto_m, referencia | — | Sí | Rectángulo en el plano y descripción textual. **Origen: supuesto demo** (medidas del dibujo del boceto) hasta tener el plano real; editable en Administración › Tablas › Planta | manual | plano | administrador | ∞ | — |
+| UbicacionesActivo | ubicacion_id, tipo_activo, activo_id, lugar_id, desde, hasta | BIGINT IDENTITY, VARCHAR(12), UNIQUEIDENTIFIER / INT… | hasta Sí | **V024.** Dónde estuvo un activo: `tipo_activo` = `CERO` (equipo), `NODO`, `CAJA`, `COMPONENTE`; una vigente por activo. Los CEROS fijos no la usan | baliza / sonda / manual | al cambiar | sistema / usuario | 10a | **N** (baliza) |
+| UbicacionesActivo | confianza_pct, fuente | TINYINT, VARCHAR(7) | No | `SONDA`, `BALIZA`, `MANUAL`; sin RSSI crudo. **El minado llena la `MANUAL`** de los CEROS sin toma (Banco 1/2, Disponibles) | calculado / manual | al cambiar | sistema | 10a | — |
+| UbicacionesActivo | nota | NVARCHAR(200) | Sí | Nota de «Mover equipo…» | manual | al mover | usuario | 10a | — |
+| vw_EquipoLugarVigente | (vista) | — | — | **V024.** Lugar vigente de cada CERO: toma vigente (`TomaInversorHistorial`) > ubicación manual/baliza (`UbicacionesActivo`) | calculado | — | — | — | — |
+| sp_vx_lugar_guardar, sp_vx_equipo_mover | (procedimientos) | — | — | **V024.** Alta/edición de un lugar y «Mover equipo…» (cierra la ubicación vigente y abre otra; audita en `AuditoriaAcciones`) | — | — | — | — | — |
+| Balizas | baliza_id, mac, modelo, pila_tipo, pila_instalada_en, estado | — | fechas Sí | Activo BLE nRF52 con acelerómetro. **Origen: supuesto demo** (70 móviles, una por CERO, + 1 fija de banco); Hw N | manual | al alta | administrador | ∞ | **N** |
+| Balizas | pila_pct, ultima_lectura_en | TINYINT, DATETIME2(0) | Sí | **V024.** Pila (%) y última vez vista (pantalla «Baliza: MAC, pila %, última vez vista»). Supuesto demo | baliza | por lectura | sistema | ∞ | **N** |
+| Balizas | es_referencia, lugar_id | BIT (def. 0), INT | lugar Sí | **V024.** Baliza **fija de referencia** del banco mecánico (`es_referencia = 1`, `lugar_id` = Banco 1); una fija no tiene `AsignacionBalizaEquipo`. La móvil lleva `lugar_id` NULL. Supuesto demo (1), Hw N | manual | al alta | administrador | ∞ | **N** |
+| AsignacionBalizaEquipo | baliza_id, equipo_id, desde, hasta | — | hasta Sí | Baliza pegada a cada equipo móvil (CERO), junto a la sonda. **Origen: supuesto demo** (70 asignaciones) | manual | al cambiar | administrador | ∞ | **N** |
+| EventosPostura | postura_id, equipo_id, inicio, fin, postura, angulo_max_gr | — | fin Sí | `ACOSTADO` o `INCLINADO`; **regla: acostado y sin conexión = mantenimiento** (> `POSTURA_MANT_MIN` = 30 min; mantenimiento o lavado probable). **Origen: supuesto demo** (un acostado por cada orden de mantenimiento); Hw N | baliza | al ocurrir | sistema | 10a | **N** |
 
-Mientras no haya baliza, la ubicación de un CERO conectado sale de la toma y su sonda, sin escribir en estas tablas.
+**Receptor y baliza fija del banco (supuesto demo, Hw N):** `Nodos.tipo = 'RECEPTOR_BANCO'` con `Nodos.lugar_id` = Banco 1 recibe a las balizas de los CEROS que llegan al banco; la baliza fija (`es_referencia = 1`) le da la referencia de alcance. Prueba de alcance baliza↔banco de 8–10 m pendiente (charter S13). `UbicacionesActivo.fuente = BALIZA` se llena en la demo con los CEROS del banco.
+
+Mientras no haya baliza, la ubicación de un CERO conectado sale de la toma y su sonda (`vw_EquipoLugarVigente`), sin escribir en estas tablas; la de un CERO fuera de línea es la `MANUAL`.
 
 ---
 
@@ -543,7 +597,7 @@ Mientras no haya baliza, la ubicación de un CERO conectado sale de la toma y su
 | IntervencionesMantenimiento | tipo_mantenimiento | existente | No | Se lee como **especialidad** `MECANICO`/`ELECTRICO` | — | — | — | — | — |
 | IntervencionesMantenimiento | numero_sap | VARCHAR(20) | Sí | Número de la orden SAP, digitado (sin integración) | manual | por orden | mantenimiento | 10a | — |
 | IntervencionesMantenimiento | estado | VARCHAR(16) | No | `ABIERTA`, `EN_CURSO`, `ESPERA_REPUESTO`, `CERRADA`, `ANULADA`; CHECK cerrada ⇒ `fecha_fin` | manual | al cambiar | mantenimiento | 10a | — |
-| IntervencionesMantenimiento | lugar_zona_id | INT | Sí | `BANCO_1`, `BANCO_2` o en la línea (`ZonasPlanta`) | manual | por orden | mantenimiento | 10a | — |
+| IntervencionesMantenimiento | lugar_zona_id | INT | Sí | FK a `Lugares.lugar_id` (nombre de columna conservado): `BANCO_1`, `BANCO_2` o en la línea | manual | por orden | mantenimiento | 10a | — |
 | IntervencionesMantenimiento | tipo_componente_id, causa_id, paro_id | SMALLINT, SMALLINT, BIGINT | Sí | Qué se intervino y por qué | manual / calc. | por orden | mantenimiento | 10a | — |
 | IntervencionesMantenimiento | retirado_en, regreso_en | DATETIME2(0) | Sí | Fuera de servicio = reparación + espera de repuestos; CHECK regreso ≥ retirado | manual | por orden | mantenimiento | 10a | — |
 | IntervencionesMantenimiento | trabajo_min, espera_repuesto_min | INT | Sí | Minutos de trabajo real y de espera (un «día» puede ser 16 o 24 h: se guarda en minutos) | manual | por orden | mantenimiento | 10a | — |
@@ -570,6 +624,7 @@ Un ciclo de mantenimiento nace solo de una orden con `reinicia_ciclo = 1` (o, m�
 | ProduccionLotes | umbral_pct | DECIMAL(5,2) | No (def. 10) | % de segunda, tercera y rotura; CHECK 0–100 | manual | por lote | producción | ∞ | — |
 | ProduccionLotes | m2_esperados | calculada PERSISTED | — | (necesidad + stock) × (1 + umbral/100) | calculado | — | — | ∞ | — |
 | ProduccionLotes | duracion_estimada_h | DECIMAL(8,2) | Sí | m² esperados ÷ (piezas/min × área de la pieza × 60) | calculado | por lote | sp | ∞ | — |
+| ProduccionLotes | fin_tentativo | DATETIME2(0) | Sí | **V026 (decisión 88).** Fecha tentativa de fin = inicio + `duracion_estimada_h`; columna del Programa del mes junto a `m2_stock`, `umbral_pct`, `m2_esperados` y `duracion_estimada_h`. **Origen: calculado (procedimiento)** | calculado | por lote | sp | ∞ | — |
 | CapacidadLineaFormato | cap_id, linea_id, formato_id, piezas_min, vigente_desde, vigente_hasta | — | hasta Sí | Velocidad nominal por línea y formato | manual | al cambiar | producción | ∞ | — |
 | ProduccionLoteCierre | lote_id, version | INT FK, TINYINT; PK (lote_id, version) | No | Cierre del lote; **inmutable** (trigger sin UPDATE ni DELETE). Una corrección es una fila nueva `version + 1` con `corrige_motivo` obligatorio; vale la versión más alta y los KPI la muestran como «corregido» | manual | al cerrar | producción | ∞ | — |
 | ProduccionLoteCierre | corrige_motivo | NVARCHAR(300) | Sí (No si version > 1) | Por qué se corrigió | manual | al corregir | administrador | ∞ | — |
@@ -587,12 +642,13 @@ Los m² de los KPI salen del **cierre del lote** (censado y digitado), no del se
 
 | Tabla | Columna | Tipo | Nulo | Descripción | Fuente | Frecuencia | Quién | Retención | Hw |
 |---|---|---|---|---|---|---|---|---|---|
-| MedidoresEnergia | medidor_id, planta_id, codigo, alcance, linea_id, area_id | INT IDENTITY, GUID, VARCHAR(20), VARCHAR(6)… | linea/area Sí | `LINEA`, `AREA`, `PLANTA`: contador por línea y totalizadores existentes | manual | al crear | administrador | ∞ | — (existente en planta) |
-| LecturasMedidorEnergia | medidor_id, periodo_desde, periodo_hasta, kwh, fuente, registrado_por | — | No | **Hecho**: consumo del contador en el periodo. El contador de línea incluye otros consumos además de los CEROS: con VERTEX se calcula la **cobertura** (Σ kWh de inversores medidos ÷ kWh del contador), que debe ser estable mes a mes (± 5 puntos); no un cuadre ± 5 % directo | manual | mensual | mantenimiento eléctrico / contabilidad | ∞ | — |
+| MedidoresEnergia | medidor_id, planta_id, codigo, alcance, linea_id, area_id | INT IDENTITY, GUID, VARCHAR(20), VARCHAR(6)… | linea/area Sí | `LINEA`, `AREA`, `PLANTA`: la tabla admite los tres alcances. **Origen: supuesto demo (decisión 86): 6 de `LINEA` (L1–L6) + 1 de `PLANTA`; ninguno de otras áreas** (las áreas distintas de LINEAS quedan sin medidor hasta tener su contador) | manual | al crear | administrador | ∞ | — (existente en planta) |
+| LecturasMedidorEnergia | medidor_id, periodo_desde, periodo_hasta, kwh, fuente, registrado_por | — | No | **Origen: supuesto demo** (jul–nov, `fuente = MINADO`; la factura real los reemplaza). **Hecho**: consumo del contador en el periodo. El contador de línea incluye otros consumos además de los CEROS: con VERTEX se calcula la **cobertura** (Σ kWh de inversores medidos ÷ kWh del contador), que debe ser estable mes a mes (± 5 puntos); no un cuadre ± 5 % directo | manual | mensual | mantenimiento eléctrico / contabilidad | ∞ | — |
 | TarifasEnergia | tarifa_id, planta_id, franja_valor_id, desde, hasta, cop_kwh, fuente, es_estimado | — | hasta Sí | Catálogo `FRANJA_TARIFA`: `UNICA`, `PUNTA`, `FUERA_PUNTA` | manual | al cambiar | contabilidad | ∞ | — |
 | CostosUnitarios | costo_id, planta_id, concepto_valor_id, desde, hasta, valor_cop, valor_min_cop, valor_max_cop, fuente, es_estimado | — | planta/valores Sí | Catálogo `CONCEPTO_COSTO`: `HORA_TECNICO`, `HORA_LINEA_PARADA` (ampliable); valor o rango. `planta_id` NULL = todas las plantas; el de la planta manda | manual | al cambiar | contabilidad | ∞ | — |
 | PreciosProducto | precio_id, planta_id, producto_id, formato_id, calidad_valor_id, desde, hasta, cop_m2, fuente, es_estimado | — | planta/producto/formato/hasta Sí | `PRIMERA`, `SEGUNDA`, `TERCERA`. Producto y formato **obligatorios**: no hay precio general, por formato ni promedio (cerrado 04/12, regla del usuario). Precio **sin IVA**; el IVA sale del parámetro `IVA_PCT` = 19 (Colombia, editable con vigencia). `planta_id` NULL = todas | manual | al cambiar | contabilidad | ∞ | — |
 | PreciosRepuesto | precio_id, planta_id, repuesto_id, desde, hasta, cop_unidad, fuente | — | planta/hasta Sí | Precio por unidad; `planta_id` NULL = todas | manual | al cambiar | contabilidad | ∞ | — |
+| *Origen de las tablas de §12* | — | — | — | `CostosUnitarios` y `PreciosRepuesto`: **vacías**; `TarifasEnergia` y `PreciosProducto`: semilla/minado con `es_estimado = 1`; medidores y lecturas: supuesto demo | — | — | — | — | — |
 | Roles / Permisos | rol `CONTABILIDAD`, permiso `VER_COSTOS` | — | — | Solo contabilidad y el administrador ven cifras en pesos | — | semilla | migración | ∞ | — |
 
 ### Valores iniciales de precio (estimados, a reemplazar por la factura y por datos de la planta)
@@ -603,11 +659,11 @@ Fuente: investigación web del 03/12/2026 (`../investigacion_energia_y_precios/s
 | Tabla | Concepto | Valor inicial | Rango o alternativa | Fuente |
 |---|---|---|---|---|
 | TarifasEnergia | kWh, franja `UNICA` | **650 COP/kWh** (nivel de tensión 2) | 550–700; alternativa conservadora NT1 sin contribución ≈ 870–900; tarifa regulada NT1 III-2025 con contribución 1.078,80 | Superservicios (SUI) para NT1; el valor NT2 de 650 sale del pliego de un comercializador del mercado (sep 2025), confianza media; estimado |
-| CostosUnitarios | HORA_TECNICO | rango **15.000–18.000 COP/h** con prestaciones | — | dato del usuario |
+| CostosUnitarios | HORA_TECNICO | **sin fila (vacía)**: antes se sembraba el rango 15.000–18.000 COP/h; ya no se siembra (decisión del 04/12) | rango informativo del usuario: 15.000–18.000 COP/h con prestaciones | se carga cuando contabilidad lo confirme |
 | CostosUnitarios | HORA_LINEA_PARADA | sin fila (desconocido) | — | — |
 | PreciosProducto | cada producto × formato × calidad | **sin valor general ni promedio** (cerrado 04/12): el administrador carga el precio de cada producto, formato y calidad con su vigencia; segunda = −5 % de la primera del mismo producto (regla del usuario). Lote sin precio vigente → costo de oportunidad «sin precio», nunca estimado | — | administrador; en el minado, precios de prueba por producto marcados `es_estimado = 1` |
 | ParametrosHistorial | `IVA_PCT` | **19 %** (Colombia) | editable con vigencia | usuario, 04/12 |
-| PreciosRepuesto | todos | vacío | — | se cargan cuando contabilidad los dé |
+| PreciosRepuesto | todos | **vacío** (sin minar) | — | se cargan cuando contabilidad los dé; sin precio, mano de obra y repuestos salen «sin precio» en el informe mensual de costos |
 
 El precio de lista no es el precio de fábrica; porcelanatos y piedra sinterizada importados se excluyen (no salen de las líneas de esmaltado).
 
@@ -619,10 +675,10 @@ El precio de lista no es el precio de fábrica; porcelanatos y piedra sinterizad
 
 | Tabla | Columnas | Clave | Quién | Retención |
 |---|---|---|---|---|
-| ResumenMensualEquipo | mes, equipo_num, funcion_motor_id (BOMBA, AGITADOR, TRACCION_CORREA…), seg_marcha, horas_marcha (calc.), arranques, kwh, horas_contador_ultimo, kwh_contador_ultimo_dkwh, paros, min_paro_planificado, min_paro_no_planificado, ordenes, horas_hombre, repuestos_cant, temp_max_dc, anomalia_max_m, puntos_anomalos, cambios_frecuencia, sesiones_huerfanas (las tres últimas añadidas el 03/12: se calculan antes de la purga) | PK (mes, equipo_num, funcion) | compilación | 10a |
+| ResumenMensualEquipo | mes, equipo_num, **linea_id (V027, C3 FALTA-7: kWh de un CERO por línea en un mes cerrado; NULL si estuvo fuera de línea)**, funcion_motor_id (BOMBA, AGITADOR, TRACCION_CORREA…), seg_marcha, horas_marcha (calc.), arranques, kwh, horas_contador_ultimo, kwh_contador_ultimo_dkwh, paros, min_paro_planificado, min_paro_no_planificado, ordenes, horas_hombre, repuestos_cant, temp_max_dc, anomalia_max_m, puntos_anomalos, cambios_frecuencia, sesiones_huerfanas (las tres últimas añadidas el 03/12: se calculan antes de la purga) | PK (mes, equipo_num, funcion, linea_id) | compilación | 10a |
 | ResumenMensualToma | mes, toma_num, inversor_num, seg_marcha, arranques, kwh, kwh_contador_ultimo_dkwh, horas_contador_ultimo, fallas, alarmas, bus_dc_min_v | PK (mes, toma_num) | compilación (energía por caja y línea aunque el CERO se mueva) | 10a |
 | ResumenMensualLinea | mes, linea_id, min_activa (calendario), kwh_ceros, kwh_medidor, min_paro_no_planificado, m2_primera, m2_segunda, m2_tercera, m2_rotura, kwh_por_m2, ceros_distintos. `kwh_por_m2` = **kWh de CEROS por m²**; `kwh_ceros ÷ kwh_medidor` = cobertura (el contador incluye otros consumos) | PK (mes, linea_id) | compilación | 10a |
-| ResumenMensualNodo | mes, nodo_num, rssi_prom_dbm, rssi_min_dbm, seg_sin_red, reconexiones, reinicios, modbus_errores, ventanas_recibidas, ventanas_esperadas | PK (mes, nodo_num) | compilación (informe para TI) | 10a |
+| ResumenMensualNodo | mes, nodo_num, rssi_prom_dbm, rssi_min_dbm, ventanas_rssi_bajo (V027, ventanas < `RSSI_DEBIL_DBM`), seg_sin_red, reconexiones, reinicios, modbus_errores, ventanas_recibidas, ventanas_esperadas | PK (mes, nodo_num) | compilación (informe para TI) | 10a |
 | CompilacionesMensuales (V016) | + estado ampliado `COMPILADO` → `ARCHIVADO` (copias verificadas) → `PURGADO`; + parametros_json, parametros_hash, filas_ancha, filas_nodo, archivado_en | existente | compilación | ∞ |
 | GraficasMensuales (V016) | + `svg_comprimido VARBINARY(MAX)` (`COMPRESS()`); `svg` queda NULL en filas nuevas. **Solo para ver**: no hay conversión inversa gráfica → datos | existente | compilación | 10a |
 
@@ -638,7 +694,7 @@ El precio de lista no es el precio de fábrica; porcelanatos y piedra sinterizad
 | huella_sha256 | BINARY(32) | No | Huella del archivo; cada copia se verifica contra ella | calculado | mensual | compilación | ∞ | — |
 | tamano_bytes | BIGINT | No | Tamaño comprimido | calculado | mensual | compilación | ∞ | — |
 | filas | BIGINT | No | Filas de detalle que contiene (debe coincidir con las purgadas) | calculado | mensual | compilación | ∞ | — |
-| tablas_incluidas | VARCHAR(200) | No | `LecturasInversor5min`, `LecturasInversorExtra`, `LecturasNodo5min`, `EstadoRegistros`, `ResumenMedicionHora`, `Mediciones` | calculado | mensual | compilación | ∞ | — |
+| tablas_incluidas | VARCHAR(200) | No | `LecturasInversor5min`, `LecturasInversorExtra`, `LecturasNodo5min`, `EstadoRegistros`, `Mediciones`; `ResumenMedicionHora` solo como insumo de la gráfica (paso intermedio, no dato fiel, se borra con la purga) | calculado | mensual | compilación | ∞ | — |
 | version_formato | VARCHAR(20) | No | Versión del formato del archivo (columnas y escalas) | calculado | mensual | compilación | ∞ | — |
 | generado_en, generado_por | DATETIME2(3), UNIQUEIDENTIFIER | No | Trazabilidad | calculado | mensual | compilación | ∞ | — |
 
@@ -680,6 +736,8 @@ cuatro copias con `huella_ok = 1`** (parámetro `CIERRE_DESTINOS_REQUERIDOS` = D
 | LINEA_APAGADA_PROGRAMA | PROGRAMA | 1 | 0 | `CalendarioLineas` = APAGADA_PROGRAMA; **no es falla** |
 | SIN_CLASIFICAR | PENDIENTE | 0 | 0 | Por defecto, hasta que el usuario lo complete |
 
+**Causas nuevas (V023, 9):** `ATASCAMIENTO_BOMBA` (FALLA, falla), `SIN_CONEXION`, `BAJON_TENSION`, `SIN_SENAL_WIFI` (ENERGIA), `FALTA_ESMALTE` (PRODUCCION), `CAMBIO_FORMATO` (PROGRAMA, planificada), `LIMPIEZA_PROGRAMADA` (MANTENIMIENTO, planificada), `PRUEBA_PENDIENTE`, `OTRA` (PENDIENTE). Catálogo total = 10 + 9 = **19**, todas con `activo = 1`.
+
 Equivalencias del legado: `CambiosEstado.motivo` APAGADO → STANDBY_PRODUCCION, MANTENIMIENTO → ORDEN_MANTENIMIENTO,
 RETIRADO → SIN_CLASIFICAR, SONDA_DANADA → aviso sin paro, OTRO → SIN_CLASIFICAR. `IntervalosFuncionamiento.tipo_cierre`
 PARADA_NORMAL → STANDBY_PRODUCCION, FALLA → FALLA_MECANICA, MANTENIMIENTO → ORDEN_MANTENIMIENTO, DESCONOCIDO → SIN_CLASIFICAR.
@@ -696,7 +754,7 @@ hasta conocerlo: sus lecturas eléctricas llegarán NULL y su sonda sí se regis
 | Tipo | Móvil | Roles | Funciones de motor | Perfiles | Minado |
 |---|---|---|---|---|---|
 | `CERO` | Sí | Sí | `BOMBA`, `AGITADOR` | `CERO_SIMPLE`, `CERO_DOBLE` | Sí |
-| `MOTOR_TRAMO_CORREA` | No (planta, línea, tramo) | No | `TRACCION_CORREA` | `MOTOR_TRAMO` | **No** (sin minar hasta capturarlos) |
+| `MOTOR_TRAMO_CORREA` | No (planta, línea, tramo) | No | `TRACCION_CORREA` | `MOTOR_TRAMO` | **Sí** (20 por línea = 120 en la demo, solo tablas: motor, inversor, toma permanente y sonda; sin lecturas de 5 min) |
 
 El administrador agrega tipos, funciones y perfiles desde la consola; ninguno exige migración.
 
@@ -737,10 +795,10 @@ Perfiles del CERO:
 | MANGUERA_APLICACION | Manguera de aplicación | no | según tipo |
 | CODO_RETORNO | Codos de retorno | no | según tipo |
 
-`Repuestos` se siembra con una fila por cada tipo no motor de esta lista (unidad `UND`), sin precio.
+`Repuestos` se siembra con una fila por cada tipo no motor de esta lista (unidad `UND`), sin precio (`PreciosRepuesto` vacía), más los **rodamientos de las placas** (minado, V025): `RODAMIENTO_6205_2RS_C3` (bomba Cemer, lado accionamiento) y `RODAMIENTO_6202_2RZ_C3` (agitador Techtop), unidad `UND`.
 
 `TiposComponente.aplica_a` pasa a `tipo_equipo_id` (NULL = cualquier tipo) más `perfil_id` opcional, en vez de un CHECK
-`SIMPLE`/`DOBLE`/`AMBOS` **[C]**. Para los motores de tramo se agregan, sin minar: `MOTOR_TRACCION` (vía `Motores`) y
+`SIMPLE`/`DOBLE`/`AMBOS` **[C]**. Para los motores de tramo se agregan (minados en la demo): `MOTOR_TRACCION` (vía `Motores`) y
 `REDUCTOR_TRAMO` (serializado); las fallas de motor o de reductor del tramo se registran como paro del equipo con su
 causa y como orden de mantenimiento con `tipo_componente_id`.
 
@@ -751,7 +809,7 @@ Grupos de `CodigosFallaInversor`: `SOBRECORRIENTE`, `TENSION`, `TERMICA`, `SOBRE
 
 ### 14.7 Tipos de evento del inversor (`EventosInversor.tipo`)
 
-`CAMBIO_FRECUENCIA` (cambio de la referencia ≥ `FREC_CAMBIO_MIN_HZ`, hecho por el operario) · `ARRANQUE` (con pico y minutos
+`CAMBIO_FRECUENCIA` (cambio de la referencia ≥ `FREC_CAMBIO_MIN_HZ`, hecho por el operario **o por el PLC del postdata**; el origen va en `EventosInversor.origen_frecuencia`) · `ARRANQUE` (con pico y minutos
 quieto previos) · `FALLA` (con código y duración) · `ALARMA` · `REARME` · `SOBRECARGA` (sobrecarga térmica sobre el umbral).
 
 ### 14.8 Clases de interrupción (`InterrupcionesEnergiaRed.clase`)
@@ -771,16 +829,18 @@ Número del enum `esp_reset_reason_t` del ESP-IDF: 0 UNKNOWN, 1 POWERON, 2 EXT, 
 8 DEEPSLEEP, 9 BROWNOUT, 10 SDIO. POWERON/BROWNOUT = energía; PANIC/WDT = falla del nodo. (Verificar contra la versión del
 ESP-IDF del firmware al implementar.)
 
-### 14.10 Zonas (semilla de `ZonasPlanta`)
+### 14.10 Lugares (semilla de `Lugares`, antes `ZonasPlanta`)
 
 | Código | Tipo | Referencia (respuestas del 03/12) |
 |---|---|---|
 | LINEA_1 … LINEA_6 | LINEA | L1, L2 y L6 a un lado (lado del banco mecánico); L3, L4 y L5 al otro |
 | BANCO_1 | BANCO | Banco mecánico, arriba a la derecha; ~10 m de la Línea 6 y ~20 m de la Línea 1 |
 | BANCO_2 | BANCO | Entre la Línea 3 y la Línea 4, unos 20–25 m abajo del banco 1 |
+| FUERA_LINEA | FUERA_LINEA | Padre de BANCO_1, BANCO_2 y DISPONIBLES (C3) |
+| DISPONIBLES | DISPONIBLES | CEROS sin toma y sin mantenimiento (C3; hoy 10 en el minado) |
 | BODEGA_RESERVA, LAVADO | BODEGA, LAVADO | Por confirmar (coordenadas NULL) |
 
-Coordenadas `x_m`/`y_m` NULL hasta tener el plano; la referencia textual queda en `ZonasPlanta.referencia`.
+Coordenadas `x_m`/`y_m`/`ancho_m`/`alto_m`: **supuesto demo** (medidas del dibujo del boceto) hasta tener el plano real; BODEGA_RESERVA y LAVADO quedan NULL; la referencia textual queda en `Lugares.referencia`. Árbol sembrado: Cúcuta › Líneas › Línea 1…6; Cúcuta › Fuera de línea › Banco 1, Banco 2, Disponibles.
 
 ### 14.11 Parámetros nuevos o corregidos
 
@@ -791,12 +851,13 @@ tipo de equipo, equipo, modelo de inversor, inversor); los de esta tabla son los
 |---|---|---|
 | OPCION_CAPTURA | **B** (antes A) | Elegida el 29/11 (F01b) |
 | INTERVALO_REGISTRO_MIN | **5** (antes 1) | Igual a `Nodos.intervalo_envio_min` |
-| HORAS_CICLO_OBJETIVO | **2160** (antes 720 = 90 d × 8 h) | 90 d × 24 h; PROVISIONAL, supuesto de SAP |
+| HORAS_CICLO_OBJETIVO | **2160** (antes 720 = 90 d × 8 h) | 90 d × 24 h = plan SAP de 3 meses calendario (preventivo cada 90 d); ya no provisional. El 1.500 del C3 no se usa |
 | TOLERANCIA_HUECO_MIN | 30, pero el hueco pasa a **SIN_SENAL** (antes MANTENIMIENTO) | Corrección de `sp_vx_estados_recalcular` |
 | UMBRAL_ACTUALIDAD_MIN | **12** (antes 6) **[C]** | Con envío cada 5 min y Wi-Fi malo, 6 marca «desactualizado» casi siempre |
-| VOLTAJE_MOTOR.NOMINAL | NULL (antes 440) | Lo fija la placa; umbrales ±10 % inactivos hasta entonces |
+| VOLTAJE_MOTOR.NOMINAL | **440 V** (los dos motores; decisión 90) | Tensión de trabajo de la planta; placa Cemer 480 V, Techtop 260/440 V; umbrales ±10 % |
 | CORRIENTE_CERO_MAX | solo para el piloto | La marcha sale del bit de marcha del inversor |
-| BATERIA_AVISO_PCT | → `BALIZA_PILA_AVISO_PCT` = 30 | El CERO no tiene batería en la Opción B |
+| BATERIA_AVISO_PCT | **30 (se conserva)**, además de `BALIZA_PILA_AVISO_PCT` = 30 | Batería solo del nodo PILOTO (C3 FALTA-12); el CERO de la Opción B no la tiene |
+| RSSI_DEBIL_DBM / RSSI_META_DBM | −75 / −67 | **V019 (C3).** «Señal débil» y meta de señal de la pestaña Red y nodos |
 | PROD_UMBRAL_PERDIDA_PCT | 10 | Umbral inicial de segunda, tercera y rotura |
 | SEDIM_PICO_FACTOR | 2,0 | Pico ÷ corriente típica de arranque; editable por ámbito `MODELO_INVERSOR`, `INVERSOR` o `EQUIPO` (motor); supuesto a calibrar |
 | SEDIM_DESCONEXION_MIN / MAX | 30 / 40 | Minutos tras el arranque que refuerzan la advertencia |
@@ -808,8 +869,62 @@ No hay parámetro de minutos de reposo previos (retirado el 03/12 por respuesta 
 | SENAL_HUECO_INTERVALOS / SENAL_TOTAL_PCT | 2 / 90 | Reglas de interrupción |
 | SESION_VENTANA_SONDA_MIN | 30 | Ventana para asignar una sesión a la sonda |
 | RETENCION_DETALLE | `MES` | El detalle de 5 min sale de la base al cerrar el mes (reemplaza a «meses de detalle») |
-| RESUMEN_HORA_EN_BASE | 0 | 0 = `ResumenMedicionHora` solo en el archivo del mes (pregunta abierta) |
 | CIERRE_DESTINOS_REQUERIDOS | DRIVE, CORREO_1, CORREO_2, USB | Copias verificadas antes de purgar |
 | CRUDO_RETENCION_DIAS | 14 | JSON crudo comprimido |
 | RETENCION_TOTALES_ANOS | 10 | Totales del mes, estados, eventos, paros, mantenimiento y producción |
 | retencion_umbral_pct (V016) | 80, meta 50 | Aviso si el cierre se atrasa y el detalle se acumula |
+
+---
+
+## 15. Conciliación con C3 (04/12/2026): tablas, columnas, vistas, procedimientos y catálogos nuevos
+
+Todo cabe en V017–V028; las columnas son NULL u opcionales y no bloquean nada. «FALTA-n» = `../../fases/F07_implementacion/conciliacion_C3_F05_F06.md` §1.9.
+
+| Mig. | Objeto | Detalle | FALTA |
+|---|---|---|---|
+| V017 | `PuntosAcceso` (nueva) | `punto_id` INT IDENTITY, `planta_id`, `nombre` (AP-1, AP-2), `bssid` BINARY(6) UQ, `lado_valor_id` SMALLINT NULL, `activo`; el `bssid` de `LecturasNodo5min` apunta aquí | 13 |
+| V017 | `AuditoriaAcciones` | códigos de área nuevos (Lugares, Tomas, Umbrales, Calendario, Modelos, Roles, Cierres, Producción) en la migración que crea cada procedimiento | 10 |
+| V017 | `Areas` (semilla) | PASTA, ESMALTE, PRENSAS, LINEAS, HORNOS, `SELECCION_EMPAQUE` (reemplaza a las dos antiguas de selección y empacado), `SEMIELABORADOS` (nueva), `MANTENIMIENTO` (se conserva); sin área de transporte. Origen: semilla; vacías salvo LINEAS (decisión 83) | S15 |
+| V017 | `TramosLinea` | + `velocidad_nominal_m_min` DECIMAL(6,2) NULL, `m_min_por_hz` DECIMAL(8,4) NULL; minado: 20 por línea (120 filas), solo tablas, sin lecturas de 5 min (decisión 82) | S15 |
+| V017 | `Nodos` | `tipo` VARCHAR(14) con CHECK `IN ('CAJA','PILOTO','RECEPTOR_BANCO')` (VARCHAR(8) no alcanza para el valor nuevo); `lugar_id` se agrega en V024 | §2-10 |
+| V018 | `Motores` | placas sembradas, `placa_verificada = 1`: **Cemer IE1-MSE90S-4** (bomba; 60 Hz, 1,32 kW, 4,3 A a 275 V / 2,5 A a 480 V) y **Techtop T713-4** (agitador; 0,55 kW, 1,49 A a 440 V Y / 2,71 A a 220 V Δ); `conexion` (`Y`/`D`/`D_Y`; **ambos `Y`**, tensión de trabajo 440 V, decisión 90; Cemer con placa 480 V y `corriente_nominal_a = 2,5`) y `regimen_alterno_json` (Δ 275 V / 4,3 A y 50 Hz); todo motor `BOMBA` = Cemer y todo `AGITADOR` = Techtop | 14 |
+| V018 | `Motores` (placa completa) | + `rpm_nominal`, `clase_eficiencia`, `montaje`, `ip`, `clase_aislamiento`, `servicio`, `rodamiento_de`, `rodamiento_nde`, `peso_kg`, `fabricado` (§4); `placa_verificada = 1` = placa leída de la foto; motores de tramo (120) con placa NULL y `placa_verificada = 0` | 14 |
+| V018 | Minado de tramos y postdata | 120 `MOTOR_TRAMO_CORREA` con motor `TRACCION_CORREA`, inversor, toma permanente y sonda (`AsignacionSondaCero.funcion_motor_id`); `tiene_postdata = 1` en un subconjunto de CEROS (p. ej. los 24 dobles); `TiposEquipo` ya existe desde V002 (ALTER, no CREATE) | S15, §2-9 |
+| V019 | Parámetros | `RSSI_DEBIL_DBM = −75`, `RSSI_META_DBM = −67`; `BATERIA_AVISO_PCT = 30` conservado; `NIVEL_BATERIA` habilitada solo para `PILOTO`; `IVA_PCT = 19`; `PREVENTIVO_TOLERANCIA_DIAS = 7` (días de margen para contar un preventivo «a tiempo» en Mantenimiento) | 12, 13, 24 |
+| V019 | `ParametrosHistorial.ambito` | admite `NODO` («Programar nodo»: intervalo, canal, etc.); la OTA queda en S12 | 17 |
+| V019 | Retirado | Parámetro del resumen por hora en la base (no se siembra) | §5 |
+| V020 | `LecturasNodo5min.bateria_pct` | TINYINT NULL, solo nodo `PILOTO` | 12 |
+| V020 | `LecturasNodo5min` (diagnóstico) | `canal`, `heap_libre_kb`, `t_nodo_c`, `latencia_ms`, `v_alim_mv`; **`v_alim_mv` = supuesto demo** (decisión 87: requiere un divisor en el hardware, sin decidir). Las tomas de tramo **no** generan lecturas | §2-3, §2-4 |
+| V023 | `CausasParo` | + `ATASCAMIENTO_BOMBA`, `SIN_CONEXION`, `BAJON_TENSION`, `SIN_SENAL_WIFI`, `FALTA_ESMALTE`, `CAMBIO_FORMATO`, `LIMPIEZA_PROGRAMADA`, `PRUEBA_PENDIENTE`, `OTRA` (**19 en total = 10 existentes + 9 nuevas**; el «14» del boceto era una muestra; «Falla del inversor» se mapea a `FALLA_ELECTRICA`/`FALLA_MECANICA`) | 11 |
+| V023 | `CausasParo.activo` | BIT NOT NULL DEF 1 (decisión 85: va en V023, donde nace la tabla, no en V021); semilla todas 1 | N5 |
+| V021 | `EventosInversor` | `origen_frecuencia` VARCHAR(16) NOT NULL DEF `DESCONOCIDO` (`TECLADO_INVERSOR`/`PLC_POSTDATA`/`DESCONOCIDO`; decisión 84) y `caudal_lh` DECIMAL(7,2) NULL (vacío sin minar); `motivo_valor_id` minado en ~60 % de los cambios | §2-5 |
+| V021 | `SesionesMarcha` | `causa_id` SMALLINT NULL, `resuelto_por`, `resuelto_en` | 11 |
+| V022 | `InterrupcionesEnergiaRed`, `EventosTension` | `causa_id` SMALLINT NULL, `resuelto_por`, `resuelto_en` | 11 |
+| V023 | `Paros.nota_descarte` | NVARCHAR(300) NULL: motivo al «Descartar» un caso de Bandeja (estado `DESCARTADO`) | 11 |
+| V023 | `vw_Bandeja` | unión de los 7 tipos de caso (advertencia, paro, nodo sin señal, sesión huérfana, corte de energía, bajón de tensión, revisar antes de usar) con estado pendiente/resuelto | 11 |
+| V023 | `sp_vx_calendario_lineas_guardar` | Parte periodos, sin solapes; líneas apagadas alternativas por periodo | 16 |
+| V024 | `Lugares`, `UbicacionesActivo`, `TIPO_LUGAR`, `vw_EquipoLugarVigente`, `sp_vx_lugar_guardar`, `sp_vx_equipo_mover` | ver §10 y §14.10; equivalencias `ZonasPlanta`/`UbicacionesEquipo`/`TIPO_ZONA` como vistas de compatibilidad | 1 |
+| V024 | `Balizas`, `Nodos.lugar_id` | `Balizas` + `pila_pct` TINYINT NULL, `ultima_lectura_en` DATETIME2(0) NULL, `es_referencia` BIT DEF 0, `lugar_id` INT NULL; `Nodos.lugar_id` INT NULL → `Lugares`; receptor de banco (`RECEPTOR_BANCO`) y baliza fija en Banco 1 | N6–N9 |
+| V024 | Minado de balizas y postura | 70 balizas móviles + 1 fija, 70 asignaciones, `EventosPostura` (un acostado por orden de mantenimiento), `UbicacionesActivo.fuente = BALIZA` y coordenadas del plano: **todo supuesto en la demo (Hw N)** | §2-10 a §2-13 |
+| V025 | `IntervencionesMantenimiento` | `prioridad` VARCHAR(6) (`NORMAL`/`ALTA`, def. `NORMAL`); `llegada_lugar_en` DATETIME2(0) NULL («llega al banco»); `lugar_zona_id` → `Lugares` | 25, 26, 1 |
+| V025 | `TiposComponente`, `Repuestos` | semilla `SONDA_DS18B20` (aparece como `DS-18`), unidad `UND`, sin precio | 15 |
+| V025 | `sp_vx_revision_confirmar` | Apaga `Equipos.revisar_antes_uso` sin orden, con auditoría («Confirmar revisión») | 30 |
+| V025 | `vw_CicloEquipo` | Días SAP, horas reales y ciclo I/II/III desde la última orden con `reinicia_ciclo = 1`; `PlanesMantenimiento` (`CALENDARIO` 90 d = `HORAS_CICLO_OBJETIVO` 2.160 h) | 31 |
+| V026 | `ProgramasMensuales` | `fecha_lanzamiento` DATE, `turnos_dia` TINYINT, `horas_turno` TINYINT, `rendimiento_pct` DECIMAL(5,2) (todas NULL) | 3 |
+| V026 | `ProgramaMensualHistorial` (nueva) | `historial_id` BIGINT IDENTITY, `programa_id`, `fecha`, `usuario_id`, `motivo` NVARCHAR(300), `antes_json`, `despues_json`, `hash`; 10a | 2 |
+| V026 | `sp_vx_programa_modificar` | Exige usuario, clave y motivo; único camino que `TR_ProdLotes_plan_inmutable` deja pasar, solo en lotes sin cierre; «sin nueva carga para ese mes» se mantiene | 2 |
+| V026 | `ProduccionLotes.codigo` | `L{línea}-{aamm}-{nn}` (consecutivo por línea y mes, UQ) en vez de `LT-00001` (los lotes minados se renumeran) | 4 |
+| V026 | `ProduccionLotes.fin_tentativo` | DATETIME2(0) NULL = inicio + `duracion_estimada_h` (decisión 88); junto con `m2_stock`, `umbral_pct`, `m2_esperados` y `duracion_estimada_h` son las 5 columnas del Programa del mes | N23 |
+| V026 | `ProduccionProductos` | `espesor_mm`, `esmalte_g_m2`, `absorcion` (NULL, editables); también opcionales el código de lote y los m² de tercera; ninguno bloquea | 5 |
+| V026 | `ProduccionTramoM2.m2_tercera` | DECIMAL(12,2) NULL | 6 |
+| V027 | `ResumenMensualEquipo.linea_id`, `ResumenMensualNodo.ventanas_rssi_bajo` | ver §13 | 7, 13 |
+| V027 | `GraficasGuardadas` (nueva, opcional) | Vistas guardadas de la pestaña **Gráficas** (solo administrador): `grafica_id` INT IDENTITY, `usuario_id`, `nombre` NVARCHAR(100), `variables_json` (2–4 variables), `rango_desde`, `rango_hasta` (o rango relativo), `creada_en` DATETIME2(0); UQ (`usuario_id`, `nombre`); ∞; no se purga ni se archiva | S10 |
+| V028 | `vw_CostoOportunidad` | `Paros` con `detiene_linea = 1` × `piezas_min` × `area_m2` × `PreciosProducto` vigente a la fecha del paro, por línea y mes; supuesto calidad PRIMERA; sin precio vigente no estima | 8 |
+| V028 | `PermisosPestana` (nueva) | `usuario_id`, `pestana` VARCHAR(20), `nivel` (`NO`/`VER`/`EDITAR`); PK (`usuario_id`, `pestana`); roles sembrados `TECNICO`, `DIR_PRODUCCION`, `AUDITOR` (`CONSULTA`, `ING_MANTENIMIENTO`, `ADMINISTRADOR` ya existen; `CONTABILIDAD` ya está); el administrador ve todas las pestañas | 9 |
+| V028 | `PreciosProducto`, `TarifasEnergia` | Sin esquema: 3 filas PRIMERA/SEGUNDA/TERCERA por producto × formato, rótulo «sin IVA · IVA 19 %». **La semilla de productos, formatos y precios sale de `../investigacion_energia_y_precios/sintesis_energia_y_precio_m2.md`; todo es editable con vigencia** (ninguna tabla estática) | 24 |
+| V028 | `MedidoresEnergia`, `LecturasMedidorEnergia` | Demo: 6 medidores de `LINEA` + 1 de `PLANTA` (ninguno de otras áreas; decisión 86) y sus lecturas jul–nov, todo **supuesto demo**; la factura real los reemplaza. Subpestaña Energía › Medidores | N16, N17 |
+| V028 | `CostosUnitarios`, `PreciosRepuesto` | **Vacías** (sin semilla: se retira el rango 15.000–18.000 COP/h); mano de obra y repuestos salen «sin precio» en el informe mensual de costos | §2-19, §2-20 |
+
+**Administración › Tablas (C3, reemplaza «Configuración»):** la consola edita **60 tablas por sector** (11 Eléctrico, 12 Mecánico y mantenimiento, 7 Producción, 6 Energía, 8 Planta y ubicaciones, 4 Red y nodos, 3 Usuarios y roles, 9 Parámetros y catálogos), cada una con su modo (ver, agregar, editar o historial inmutable) y si puede quedar vacía; usa los procedimientos `sp_vx_*_guardar` existentes y registra en `AuditoriaAcciones` el área nueva «Tablas». La lista completa está en la Tabla 3 de `../../fases/F07_implementacion/sin_huecos_minado.md`. **El Dashboard es solo lectura**: no gana controles.
+
+**Retirado y aclarado:** el parámetro del resumen por hora en la base ya no existe; `ResumenMedicionHora` es paso intermedio de la gráfica mensual (no dato fiel) y la purga la borra siempre. **Nombres:** donde otro documento diga `ZonasPlanta`, `UbicacionesEquipo` o `TIPO_ZONA`, léase `Lugares`, `UbicacionesActivo` y `TIPO_LUGAR`.

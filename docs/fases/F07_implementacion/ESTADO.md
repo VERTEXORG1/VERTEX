@@ -42,6 +42,77 @@ No se pasa todavía al cronograma tipo Gantt: el charter dice que las fechas se 
    el usuario elija (GanttProject/ProjectLibre, hitos de GitHub o ambos) y crear los hitos S0–S15 en GitHub (con permiso).
 5. Arrancar S0 (límite de 10 GB en documentos y código), que puede ir junto con S1.
 
+## Conciliación C3 ↔ F05/F06 (04/12/2026, noche)
+Informe del agente: `docs/fases/F07_implementacion/conciliacion_C3_F05_F06.md` (24 «FALTA», 4 dudas, sprints, mapa P1–P13 →
+pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
+
+**Decisiones del usuario sobre el informe (04/12):**
+- **Regla 20/80:** nada de F05 se retira aunque el boceto no lo use; lo que no tenga pantalla queda en el modelo (columnas
+  NULL, tablas listas para cruzar) y se alimenta después. Nada debe obligar a reinstalar o rehacer el proyecto.
+- Datos de producto (m² de tercera, código de lote `L1-2612-03`, espesor, esmalte g/m², absorción y demás características
+  de esmaltes): se contemplan como tablas/columnas opcionales; **no bloquean** nada.
+- **S10 no se recorta:** se conservan «comparar 2–4 variables» y «exportar». La pestaña **Gráficas** es **solo del
+  administrador** (cruce de variables seleccionables); está pendiente de boceto hasta tener datos, pero el modelo la contempla.
+- Resto de ajustes de sprints del informe (S4 = Red y nodos completa; calendario de líneas de S6 a S7): aceptados.
+- **Resumen por hora:** corregir los 17 lugares de los documentos (se retira `RESUMEN_HORA_EN_BASE`; el código, en S2).
+- **Meses cerrados:** solo en el Dashboard (estados, totales y gráfica guardada del mes); nunca baja de Drive el detalle de
+  5 min; las demás pestañas ven solo el mes en curso. Confirmado.
+- **Plan de mantenimiento:** SAP = preventivo cada **3 meses** calendario (no por falla); en horas = 90 d × 24 h =
+  **2.160 h** (valor de F05). El boceto dice 1.500 h: se corrige a 2.160.
+- **Configuración:** agregar subpestañas de Administración (líneas, tipos de equipo, perfiles, umbrales, parámetros,
+  catálogos…); el administrador ve todas las pestañas.
+- **Montar en el boceto** (no dejar sin pantalla): formulario de cierre de lote (verificar primero lo que ya hay en
+  Producción › Lotes y cierre / «+ Abrir lote»), botón «Descartar» en Bandeja y MTBF/MTTR en Mantenimiento.
+- **Estética al agregar:** sin segundas filas de botones (reducir tamaños/espacios para que quepan en la misma línea);
+  cada formulario nuevo en la pestaña que le corresponde.
+- **Trabajo largo: delegar varios agentes**, uno por tarea concreta.
+- **Caso aparte (después, no ahora):** el tema claro del boceto aprobado «no es competente»; el usuario quiere el claro de
+  la versión «desplegada en Claude» (preguntar cuál artefacto exacto), compatible con lo actual.
+
+## Conciliación aplicada (04/12/2026, noche) · pendiente de «aprobado»
+- **A (documentos):** las FALTA del informe están dentro de V017–V028 en `diccionario_de_datos.md` (nueva §15 por migración) y
+  `migraciones_en_papel.md` (bloques «Agregado C3»); charter v0.3 con S4 = Red y nodos, calendario en S7, S10 completo + Gráficas
+  del administrador, §14 = mapa P→pestaña C3; `RESUMEN_HORA_EN_BASE` retirado en los 17 lugares. Agregados del boceto:
+  `Paros.nota_descarte`, `PREVENTIVO_TOLERANCIA_DIAS = 7`, `Motores.marca/modelo/potencia_kw/corriente_nominal_alt_a`,
+  `UmbralesInversor.umbral_paro/histeresis`, `GraficasGuardadas` (V027), `PermisosPestana` (V028). Precio de TERCERA sin semilla
+  («por definir»). F05 y F06 siguen sin aprobar.
+- **B (boceto):** `boceto_C3/boceto_C3_trabajo.html` (base `boceto.html` de las 19:56; el aprobado intacto). Todo lo nuevo va en
+  `.plano` («BORRADOR · por pulir», borde ámbar) para pulirlo después: Administración › Configuración (12 secciones, incl.
+  Productos y formatos), cierre de lote y 5 variables de Pegar programa, Precios con 3 calidades e IVA 19 %, «Descartar» en
+  Bandeja, MTBF/MTTR en Mantenimiento › Ciclo, prioridad y «llega al banco», «Confirmar revisión», «Programar nodo», pestaña
+  **Gráficas** (solo administrador), 2.160 h. Tema claro = el del frontend desplegado («L» azul marino #1F3864, clave
+  `tema_vertex`, claro por defecto). Fragmentos y guía de cada agente en la carpeta de notas de la sesión local_43351645.
+- **Sin verificar:** descargas reales de Exportar CSV/SVG, vista < 900 px, tema tras recargar.
+- **Por decidir:** ¿se quita de Energía › Precios la ficha estática aprobada (espesor/esmalte/absorción por línea), ahora
+  duplicada en Administración › Productos y formatos? El boceto lee `CausasParo.activo`, que no está en el diccionario.
+
+## Pedido del usuario (04/12/2026, 22:20) · siguiente paso
+- Quitar lo repetido en Energía › Precios (aprobado; en curso con el integrador).
+- **Sin huecos para el minado:** reportar cada FALTA (y cada elemento del §2 del informe sin pantalla) con su **pestaña/sector**.
+  Si es de m², energía, producción, mantenimiento, gráficas o proyecciones: tabla completa, se **mina** y tiene formulario o
+  pestaña en el boceto. Solo las características técnicas del producto (espesor, esmalte, absorción, peso por litro…) pueden
+  quedar vacías.
+- **Placas:** fotos nuevas en `placas_motores/` (placa_01–04). El motor vertical del CERO doble es el **mismo** del CERO de un
+  solo motor. Quitar todo «pendiente de fotos/PENDIENTE» de placas en F05/F06/boceto si las fotos lo confirman.
+- **Que no se repitan preguntas ya respondidas:** crear `DECISIONES_CERRADAS.md` (F07) con todas las respuestas del usuario y
+  revisarlo antes de preguntar o de marcar algo como pendiente.
+
+## Sin huecos para el minado (04–05/12/2026) · en curso, sin commit
+- Hecho: `DECISIONES_CERRADAS.md` (filas 1–90; consultarlo antes de preguntar), `sin_huecos_minado.md` (Tablas 1–3:
+  66 + 26 filas, 60 tablas editables en Administración › Tablas por 8 sectores; instrucciones por archivo), charter y
+  `ESTADO.md` de F05/F06, `diccionario_de_datos.md` y `migraciones_en_papel.md` (V017–V028 con plan del minado de julio;
+  manda sobre los demás).
+- **Completado (05/12, tras el límite de uso):** integrador alineó diccionario, charter y `sin_huecos_minado.md` con migraciones
+  (conexión `Y/D/D_Y`, 8 áreas, `tipo_equipo_num` con FK corregidas, `Inversores.motor_id`, `Nodos.tipo` VARCHAR(14),
+  19 causas, velocidad fija de tramos, `Motores.voltaje_trabajo_v` = 440). Boceto: Administración › Tablas (8 sectores, 60
+  tablas) reemplaza Configuración; Bandeja «Cambio de frecuencia»; Energía › Medidores e «Informe mensual de costos»;
+  Programa del mes con 5 columnas (tabla aparte); postdata, baliza/postura, receptor de banco, diagnóstico del nodo;
+  Gráficas ámbito «Tramo» (serie inventada: en la demo los tramos no tienen lecturas). Dashboard sin cambios. `node --check`
+  y recorrido en el navegador sin errores de JavaScript. Respaldo previo del boceto en el scratchpad de la sesión.
+- Por pulir: postdata y receptor en bloques aparte (no dentro del despiece ni de la topología); 5 columnas del programa en
+  tabla aparte; en pantalla angosta la fila de botones de Tablas se desplaza de lado.
+- Pendiente: «aprobado» del usuario para el commit (sin `.claude/launch.json`).
+
 ## Archivos tocados
-- Este `ESTADO.md`; `boceto_C3/` (nuevo); F05 y F06 `ESTADO.md`, `diccionario_de_datos.md`, `migraciones_en_papel.md` y
+- Este `ESTADO.md`; `boceto_C3/` (nuevo; commit 6221254); `conciliacion_C3_F05_F06.md` (nuevo, sin commit); F05 y F06 `ESTADO.md`, `diccionario_de_datos.md`, `migraciones_en_papel.md` y
   `charter_del_proyecto.md` (preguntas cerradas el 04/12).

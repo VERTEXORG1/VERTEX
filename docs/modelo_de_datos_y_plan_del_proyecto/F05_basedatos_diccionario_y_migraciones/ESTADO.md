@@ -110,10 +110,9 @@ configurable (no supuesto); sedimentación e indicios de falla como advertencias
 - **Inversor:** Yaskawa **GA500** en bomba y agitador (ya en el estudio de F03); el mapa de registros sale de ese estudio.
 - **Placas (fotos enviadas con la del CERO):** agitador (aspas) **Techtop T713-4**, 0,55 kW, 1715 rpm, 2,71/1,57 A
   (220/380 V), cos φ 0,66, IE3, rodamientos 6202-2RZ C3. Bomba (vertical) **Cemer IE1-MSE90S-4**, 60 Hz 1,32 kW, 1680 rpm,
-  4,3/2,5 A (275/480 V), cos φ 0,79, rodamientos 6205-2RS C3. Fotos en `side-session-notes/local_bb03b3d5-…/C2_cero/ref/`.
+  4,3/2,5 A (275/480 V), cos φ 0,79, rodamientos 6205-2RS C3. Fotos en `docs/fases/F07_implementacion/placas_motores/` (`placa_01`…`04`; la 03 y la 04 son fotos de planta, no placas). La bomba Cemer trabaja en **estrella (Y) 480 V, 60 Hz, 2,5 A**; el régimen Δ 275 V / 4,3 A y el de 50 Hz van en `regimen_alterno_json`. Datos completos (rpm, IE1/IE3, montaje, IP, aislamiento, servicio, rodamientos, peso, fabricado) en columnas de V018; todo motor BOMBA = Cemer y todo AGITADOR = Techtop en el minado.
 - **Resumen por hora (`ResumenMedicionHora`, V016 de F04):** no es un dato que se guarde: es un paso intermedio para dibujar
-  la gráfica del mes (720 puntos por variable en vez de 8.640). Se calcula al compilar, va dentro del archivo comprimido y
-  se borra con la purga. `RESUMEN_HORA_EN_BASE` se retira.
+  la gráfica del mes (720 puntos por variable en vez de 8.640). Se calcula al compilar y se borra siempre con la purga. `RESUMEN_HORA_EN_BASE` se retira.
 - **Pantallas:** las del boceto C3 aprobado el 04/12 reemplazan las «propuestas de pantallas» de abajo.
 
 ## Pendiente de terceros (no bloquea el esquema)
@@ -174,7 +173,7 @@ se verificó en el repositorio como error objetivo; lo demás queda como observa
 - **Tomas (3/3; resuelto con la respuesta del usuario):** el supuesto de 36 cajas y 72 tomas estaba mal. La planta tiene 10
   cajas por línea y 2 tomas por caja = 120 tomas y 60 nodos (lo que ya crea V012, verificado). La proporción de dobles es un
   dato configurable, no de diseño; dato de prueba del minado: 24 dobles + 36 simples = 84 de 120 tomas. Volumen rehecho:
-  12 meses ≈ 0,79 GB (8 %); 10 años ≈ 2,2 GB (22 %); segunda planta ≈ 4,4 GB (44 %); con resumen por hora ≈ 5,8 GB (58 %).
+  12 meses ≈ 0,79 GB (8 %); 10 años ≈ 2,2 GB (22 %); segunda planta ≈ 4,4 GB (44 %); el resumen por hora no se guarda en la base (paso intermedio de la gráfica, se borra con la purga).
 - **Cálculos antes de la purga (3/3):** regla escrita en V027 y en el diccionario §0; columnas `puntos_anomalos`,
   `cambios_frecuencia` y `sesiones_huerfanas` en `ResumenMensualEquipo`; el lote sella sus kWh antes de la purga.
 - **Prueba de restauración (2/3):** paso 4 del flujo de cierre (descargar de cada copia, huella, reimportar en base temporal,
@@ -200,7 +199,7 @@ se verificó en el repositorio como error objetivo; lo demás queda como observa
 - **Cierre de lote inmutable (2/3):** versión nueva con motivo en vez de corregir; trigger sin UPDATE ni DELETE.
 - **Recuento (1, verificado):** 29 tablas alteradas (no 24); 4 vistas de compatibilidad y 4 tablas renombradas.
 - **Referencias (2/3):** `web_sintesis.md` → ruta real de la síntesis. `SesionesMarcha` es tabla nueva (no existe en el
-  repositorio). Fuente del kWh NT2 = pliego de un comercializador, confianza media. Fotos de placa: «no bloquean el esquema».
+  repositorio). Fuente del kWh NT2 = pliego de un comercializador, confianza media. Fotos de placa: cerrado el 04/12 (ya no hay nada pendiente de placas).
   `Mediciones` ≈ 560 B medidos en F04 junto al 715 B estimado. `VERTEX_DEMO` hoy ≈ 41 % de 10 GB (nota en el volumen).
 - **Nombre de la empresa:** autorizado por el usuario el 03/12/2026; se conserva el código de planta `CI-CUC`.
 
@@ -219,3 +218,7 @@ Leer solo este `ESTADO.md`, `diccionario_de_datos.md` y `migraciones_en_papel.md
 migración afectada, manteniendo la lista cerrada V017–V028 y la numeración de reversas 15–26. Si cambia una tabla, rehacer el
 resumen y el volumen al final de `migraciones_en_papel.md`. Al aprobar: marcar la fase en el `CLAUDE.md` raíz, commit con
 «F05: …» y marca `fase-F05`.
+
+- **Conciliación con C3 aplicada (04/12/2026), pendiente de aprobación.** Retirado `RESUMEN_HORA_EN_BASE` y las variantes «con resumen por hora en la base» en este ESTADO; plan por horas 2.160 h; las FALTA-1…17, 25, 26, 30 y 31 del informe `docs/fases/F07_implementacion/conciliacion_C3_F05_F06.md` caben en V017–V028 (sin migraciones nuevas) y se aplican en S2. El diccionario y las migraciones en papel los ajusta otro agente. F05 sigue sin aprobar.
+
+- **05/12: aplicado `sin_huecos_minado.md` (sigue en revisión, NO aprobado).** En este ESTADO: ruta de las fotos de placa y datos completos de ambos motores (Cemer en estrella 480 V / 2,5 A); quitado todo pendiente de placas. Decisiones que el diccionario y las migraciones deben reflejar (las aplican otros agentes): minado de tramos (20 por línea, solo tablas, sin lecturas), balizas, postura, receptor y baliza fija, medidores 6 de línea + 1 de planta; `CostosUnitarios`, `PreciosRepuesto`, `caudal_lh` y áreas distintas de Líneas vacías; áreas sin `TRANSPORTE`, con SEMIELABORADOS y Mantenimiento; `EventosInversor.origen_frecuencia`; `CausasParo.activo` en V023; `ProduccionLotes.fin_tentativo`; Administración › Tablas (60 tablas).
