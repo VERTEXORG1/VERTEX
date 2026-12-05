@@ -1,6 +1,6 @@
 # F05 · Base de datos · Diccionario y migraciones — ESTADO
 
-**Estado:** en revisión, **no aprobada**. Nada se aplicó a ninguna base; no hay commit ni push; no se tocó código.
+**Estado:** **aprobada el 05/12/2026** (marca `fase-F05`). Solo documentos: nada se aplicó a ninguna base ni se tocó código; se aplica en S2.
 **Conversación:** 03/12/2026. Tres agentes independientes (A1, A2, A3) propusieron el diccionario; un consolidador los
 juntó por coincidencias (3/3 o 2/3 se adopta; si no, la opción más simple, marcada **[C]**) y aplicó las respuestas del
 usuario del 03/12.
@@ -82,19 +82,19 @@ compatibilidad (`CortesEnergia`, `EquiposCero`, `PerfilesRegistros`, `PerfilRegi
 | Renombrar `EquiposCero` → `Equipos` + vista `EquiposCero` | Modelo genérico sin romper el código actual |
 | `TiposComponente`/`Repuestos` por tipo de equipo y perfil (NULL = todos) | Reemplaza el CHECK SIMPLE/DOBLE/AMBOS |
 
-## Preguntas abiertas (con valor por defecto)
+## Preguntas abiertas: todas cerradas el 05/12/2026
 
-| Pregunta | Por defecto |
+| Pregunta | Respuesta del usuario (05/12) |
 |---|---|
-| ¿El rol del CERO es fijo o cambia por producto? | Historial con vigencia (sirve para ambos) |
-| E2-01 (corriente del motor) programado en el inversor y su dirección | NULL hasta confirmarlo |
-| ¿La tercera se registra aparte en el cierre de lote? | Columna que admite NULL |
-| Código de la planta | `CI-CUC` |
-| ¿Qué cajas cuelgan de cada guardamotor del riel? | NULL |
-| ¿Otra planta en la misma base? | Sí: cabe (≈ 30 % a 10 años) |
-| ¿U1-01 = registro 0040? | `confirmado = 0` (no está en el estudio F03) |
-| Ubicación de bodega de reserva y lavado | NULL |
-| Tramos de correa de cada línea y cuántos motores de tramo | Tablas vacías hasta definirlo |
+| ¿El rol del CERO es fijo o cambia por producto? | Cambia: principal, auxiliar o en mantenimiento según el momento; historial con vigencia (`EquipoRolHistorial`) |
+| E2-01 (corriente del motor) programado en el inversor | Corriente nominal de placa con un pequeño margen; semilla = placa a 440 V (Cemer ≈ 2,7 A, Techtop 1,49 A), editable por motor; el valor real se lee del GA500 en S12 |
+| ¿La tercera se registra aparte en el cierre de lote? | Sí: `m2_tercera` (V026) |
+| Código de la planta | `CI-CUC` (Cúcuta) |
+| Guardamotores | Cada caja tiene un guardamotor general en el riel (10–40 A) y uno antes de cada inversor; ambos valores editables, sin semilla fija |
+| ¿Otra planta en la misma base? | Cabe (≈ 30 % a 10 años); no se mina; todo escalable |
+| ¿U1-01 = registro 0040? | Dato de la ficha técnica del GA500 (web); `confirmado = 0` hasta verificarlo con el inversor real en S12 |
+| Ubicación de bodega de reserva y lavado | Son puntos del plano (Lugares), sin dirección |
+| Tramos de correa por línea | 20 por línea en la demo (real ≈ 35), solo tablas, sin lecturas |
 
 **Resueltas el 03/12:** inversor propio del agitador; límite 10 GB; ubicación del banco 2; no hay línea 7; todo configurable
 desde la consola; equipo genérico; 10 cajas por línea y 2 tomas por caja (120 tomas); proporción de dobles = dato
@@ -108,8 +108,8 @@ configurable (no supuesto); sedimentación e indicios de falla como advertencias
 - **Copias del minado:** correo y USB **simuladas** en `VERTEX_PRUEBA`; reales solo al pasar a `VERTEX_DEMO`.
 - **`VERTEX_PRUEBA`:** si julio queda conforme, se vuelca a `VERTEX_DEMO` y se borra esa base; las herramientas se conservan.
 - **Inversor:** Yaskawa **GA500** en bomba y agitador (ya en el estudio de F03); el mapa de registros sale de ese estudio.
-- **Placas (fotos enviadas con la del CERO):** agitador (aspas) **Techtop T713-4**, 0,55 kW, 1715 rpm, 2,71/1,57 A
-  (220/380 V), cos φ 0,66, IE3, rodamientos 6202-2RZ C3. Bomba (vertical) **Cemer IE1-MSE90S-4**, 60 Hz 1,32 kW, 1680 rpm,
+- **Placas (fotos enviadas con la del CERO):** agitador (aspas) **Techtop T713-4**, 0,55 kW, 1715 rpm, trabaja en estrella a **440 V → 1,49 A** (placa: 2,71/1,57 A a
+  220/380 V), cos φ 0,66, IE3, rodamientos 6202-2RZ C3. Bomba (vertical) **Cemer IE1-MSE90S-4**, 60 Hz 1,32 kW, 1680 rpm,
   4,3/2,5 A (275/480 V), cos φ 0,79, rodamientos 6205-2RS C3. Fotos en `docs/fases/F07_implementacion/placas_motores/` (`placa_01`…`04`; la 03 y la 04 son fotos de planta, no placas). La bomba Cemer trabaja en **estrella (Y) 480 V, 60 Hz, 2,5 A**; el régimen Δ 275 V / 4,3 A y el de 50 Hz van en `regimen_alterno_json`. Datos completos (rpm, IE1/IE3, montaje, IP, aislamiento, servicio, rodamientos, peso, fabricado) en columnas de V018; todo motor BOMBA = Cemer y todo AGITADOR = Techtop en el minado.
 - **Resumen por hora (`ResumenMedicionHora`, V016 de F04):** no es un dato que se guarde: es un paso intermedio para dibujar
   la gráfica del mes (720 puntos por variable en vez de 8.640). Se calcula al compilar y se borra siempre con la purga. `RESUMEN_HORA_EN_BASE` se retira.

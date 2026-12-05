@@ -1,6 +1,6 @@
 # F06 · Gestión · Charter y sprints — ESTADO
 
-**Estado:** en revisión, **no aprobada**. Solo documentos: no se tocó ninguna base, código ni servidor; sin commit ni push.
+**Estado:** **aprobada el 05/12/2026** (marca `fase-F06`), charter v0.3 con los cambios del 05/12. Solo documentos.
 **Conversación:** 03/12/2026. Redactado a partir de F05 (en revisión), la síntesis de energía y precio del m², las respuestas
 del usuario al cuestionario de operación (sin el dato marcado como confidencial), la síntesis del charter de 3 analistas, la
 síntesis de ubicación, el `CLAUDE.md` raíz, los `ESTADO.md` de E0 y F00–F04, `git log` y los hitos e issues de GitHub.
@@ -26,16 +26,15 @@ síntesis de ubicación, el `CLAUDE.md` raíz, los `ESTADO.md` de E0 y F00–F04
 | Indicadores sin el costo confidencial de la orden de mantenimiento; hora de línea parada sin valor | Pedido del usuario |
 | Nombre de la empresa y su dominio: **autorizado por el usuario el 03/12/2026** que aparezcan en el repositorio; el costo confidencial sigue prohibido | Respuesta del usuario |
 
-## Pendientes (decisiones del usuario)
+## Pendientes: cerrados el 05/12/2026
 
-1. Aprobar el charter o corregirlo.
-2. **Fase de los commits de los sprints:** propuesta cerrar F04 (marca `fase-F04`) y abrir **«F07 · implementación · plan del charter»** con commits `F07: S3 · …`.
-3. Crear la marca `fase-F00` que falta (con «aprobado»).
-4. GitHub (con permiso): cerrar hitos E0 «S5» y «S6» (issues ya cerrados) y crear hitos S0–S15.
-5. Alias de F00–F04 (§5 del charter): aceptar o cambiar.
-6. Orden de sprints y paralelos (v0.2: S0 antes de S2; S6 y pruebas de S12 en copia aparte o tras S5; S10 desde S5; S9b
-   fuera de la ruta crítica).
-7. Propuestas de pantallas P1–P12: cada una se aprueba por separado.
+1. Charter aprobado (05/12).
+2. Fase de los commits de los sprints: F07 abierta el 03/12; commits `F07: S3 · base de datos · minado de julio · …`.
+3. Marca `fase-F00`: ya existe.
+4. GitHub (cerrar hitos E0 «S5» y «S6», crear S0–S15): pasa al paso del Gantt, con permiso aparte.
+5. Alias de F00–F04 (§5): aceptados; formato **código · área · tema** (también en sprints y commits).
+6. Orden de sprints y paralelos: el de v0.2/v0.3 (S0 con S1; S0 antes de S2; S10 desde S5; S9b fuera de la ruta crítica).
+7. Propuestas de pantallas P1–P12: reemplazadas por el boceto C3 (§14 del charter).
 
 **Pendientes de terceros:** factura de energía y contadores por línea (ingenieros). Placas de los 2 motores e inversor
 GA500: cerrados el 04/12 (ver F05); fotos en `docs/fases/F07_implementacion/placas_motores/`. Ya no queda ningún pendiente de placas.

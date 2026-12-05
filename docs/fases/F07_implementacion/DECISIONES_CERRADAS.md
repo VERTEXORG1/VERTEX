@@ -165,3 +165,12 @@ Si dos fuentes se contradicen, gana la más reciente y se anota en la fila. Abre
 | 88 | Fecha tentativa del programa: `ProduccionLotes.fin_tentativo` | 05/12 | técnica |
 | 89 | «2.ª sonda pendiente» del Dashboard: no se toca (Dashboard sin cambios) | 05/12 | técnica |
 | 90 | **Tensión de trabajo de los dos motores: 440 V** (60 Hz). Cemer en **Y** (placa 480 V / 2,5 A; a 440 V la corriente real sube un poco, ≈2,7 A). Techtop en **Y 440 V → 1,49 A** (fila 260/440 de la placa). Reemplaza el provisional Techtop 'D' 220 V | 05/12 | usuario |
+| 91 | **F05 y F06 aprobadas** (marcas `fase-F05`, `fase-F06`) | 05/12 | usuario |
+| 92 | Rol del CERO cambia (principal, auxiliar, mantenimiento): historial con vigencia | 05/12 | usuario |
+| 93 | E2-01 = corriente nominal de placa con pequeño margen; semilla = placa a 440 V (Cemer ≈ 2,7 A, Techtop 1,49 A), editable por motor; valor real se lee del GA500 en S12 | 05/12 | usuario |
+| 94 | Código de planta `CI-CUC` (Cúcuta) | 05/12 | usuario |
+| 95 | Guardamotores: uno general por caja en el riel (10–40 A) y uno antes de cada inversor; valores editables, sin semilla fija | 05/12 | usuario |
+| 96 | U1-01 = 0040 viene de la ficha web del GA500: `confirmado = 0` hasta verificarlo en S12 | 05/12 | usuario |
+| 97 | Bodega de reserva y lavado: puntos del plano (Lugares), sin dirección | 05/12 | usuario |
+| 98 | Alias con formato **código · área · tema** en fases, sprints y commits (p. ej. `F07: S3 · base de datos · minado de julio · …`) | 05/12 | usuario |
+| 99 | Orden de sprints del charter v0.3 aceptado (S0 con S1; S10 desde S5; S9b fuera de la ruta crítica) | 05/12 | usuario |

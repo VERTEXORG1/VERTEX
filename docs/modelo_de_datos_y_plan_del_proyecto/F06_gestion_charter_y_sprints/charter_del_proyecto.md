@@ -94,8 +94,8 @@ Las carpetas no se renombran; el alias solo se usa en documentos y tablas.
 | F02b | **F02b · consola · propuestas HTML (P6)** | Aprobada (29/11) | P6 = Distribución + Detalle + ficha del CERO | `fase-F02b` |
 | F03 | **F03 · gestión · plan de implementación de P6** | Aprobada (29/11) | 9 etapas (0–8), decisiones D1–D12, estudio del GA500 | `fase-F03` |
 | F04 | **F04 · implementación · consola P6 por etapas** | En curso | V011 sondas, V012 cajas/nodos/tomas, V013 cambios de estado, V014 registro de cambios, V015 programa de producción, V016 retención y espacio; árbol con CEROS reales, buscador, refresco cada 5 min, 70 CEROS (10 Disponibles); recuadro en «L» en dashboard, Distribución, Cambios de estado, Registro y Producción (últimos commits sin push ni despliegue) | pendiente al cerrarla |
-| F05 | **F05 · base de datos · diccionario y migraciones** | En revisión | V017–V028 en papel: 12 migraciones, 49 tablas nuevas, 29 alteradas; volumen 0,79 GB a 12 meses (120 tomas) | pendiente |
-| F06 | **F06 · gestión · charter y sprints** | En revisión | Este documento | pendiente |
+| F05 | **F05 · base de datos · diccionario y migraciones** | Aprobada (05/12) | V017–V028 en papel: 12 migraciones, 49 tablas nuevas, 29 alteradas; volumen 0,79 GB a 12 meses (120 tomas) | `fase-F05` |
+| F06 | **F06 · gestión · charter y sprints** | Aprobada (05/12) | Este documento | `fase-F06` |
 
 **Estado del repositorio (03/12/2026):** último commit `389a54b` (F04), rama `main`. Según la referencia local de
 `origin/main` (sin `git fetch`), la rama va **16 commits adelante** sin push: desde `8868803` (plan del Registro de cambios)
