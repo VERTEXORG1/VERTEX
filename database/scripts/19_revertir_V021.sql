@@ -22,6 +22,9 @@ DROP TABLE IF EXISTS dbo.SesionesMarcha;
 DELETE FROM dbo.ConfiguracionSistema WHERE clave = 'SESION_VENTANA_SONDA_MIN';
 IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL
     EXEC (N'DISABLE TRIGGER dbo.TR_ParamHist_no_borrar ON dbo.ParametrosHistorial; DELETE FROM dbo.ParametrosHistorial WHERE clave = ''SESION_VENTANA_SONDA_MIN'' AND ambito = ''GLOBAL''; ENABLE TRIGGER dbo.TR_ParamHist_no_borrar ON dbo.ParametrosHistorial;');
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('SESION_RESOLVER', 'EVENTO_INVERSOR_CLASIFICAR');
+GO
 IF OBJECT_ID('dbo.schema_migrations', 'U') IS NOT NULL
     DELETE FROM dbo.schema_migrations WHERE version = 'V021';
 PRINT '-- V021 revertida.';

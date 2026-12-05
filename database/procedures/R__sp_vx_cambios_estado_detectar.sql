@@ -21,8 +21,11 @@ GO
 -- Reemplazo: si otro CERO entro en la toma (consola), el anterior queda
 --   REEMPLAZADO / RETIRADO por SISTEMA, sin alerta, y sus avisos abiertos se
 --   cierran como RETIRADO (salvo que siga en otra toma).
--- Cortes: hueco de toda la planta > clave con al menos 2 CEROS enviando justo
---   antes -> dbo.CortesEnergia. Revisa desde CORTES_REVISADO_HASTA - 1 dia.
+-- [S2] Cortes: este procedimiento YA NO escribe cortes (V022). Al terminar llama a dbo.sp_vx_interrupciones_revisar, que
+--   escribe InterrupcionesEnergiaRed / EventosTension; dbo.CortesEnergia es ahora una vista de las de clase ENERGIA_PLANTA.
+--   cortes_nuevos = cortes de planta nuevos de esa revision.
+-- [S2] Las senales salen de las dos fuentes: dbo.Mediciones (piloto) y la tabla ancha dbo.LecturasInversor5min (por
+--   equipo_num; sonda = ventanas con temp_motor_prom_dc).
 -- Devuelve: referencia, clave_min, nuevos, cerrados, reemplazos, cortes_nuevos.
 -- ============================================================
 
@@ -40,9 +43,12 @@ BEGIN
 
     -- "Ahora": ultima lectura de la planta (una busqueda por CERO en IX_Mediciones_Equipo_Tiempo)
     DECLARE @ahora DATETIME2(3) = (
-        SELECT MAX(u.event_time)
-        FROM dbo.EquiposCero e
-        CROSS APPLY (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = e.equipo_id ORDER BY m.event_time DESC) u);
+        SELECT MAX(x.t) FROM (
+            SELECT MAX(u.event_time) AS t
+            FROM dbo.EquiposCero e
+            CROSS APPLY (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = e.equipo_id ORDER BY m.event_time DESC) u
+            UNION ALL
+            SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l WHERE l.equipo_num IS NOT NULL) x);
     IF @ahora IS NULL
     BEGIN
         SELECT CAST(NULL AS DATETIME2(3)) AS referencia, @clave AS clave_min, 0 AS nuevos, 0 AS cerrados, 0 AS reemplazos, 0 AS cortes_nuevos;
@@ -65,15 +71,25 @@ BEGIN
                      ult_inv DATETIME2(3) NULL, ult_sonda DATETIME2(3) NULL);
     INSERT INTO #v (equipo_id, toma_id, desde, ult_inv, ult_sonda)
     SELECT h.equipo_id, h.toma_id, h.desde,
-           (SELECT TOP 1 m.event_time FROM dbo.Mediciones m
-             WHERE m.equipo_id = h.equipo_id AND m.event_time <= @ahora
-               AND m.variable_id <> @temp AND (@bat IS NULL OR m.variable_id <> @bat)
-             ORDER BY m.event_time DESC),
-           (SELECT TOP 1 m.event_time FROM dbo.Mediciones m
-             WHERE m.equipo_id = h.equipo_id AND m.event_time <= @ahora AND m.variable_id = @temp
-             ORDER BY m.event_time DESC)
+           (SELECT MAX(x.t) FROM (
+                SELECT (SELECT TOP 1 m.event_time FROM dbo.Mediciones m
+                         WHERE m.equipo_id = h.equipo_id AND m.event_time <= @ahora
+                           AND m.variable_id <> @temp AND (@bat IS NULL OR m.variable_id <> @bat)
+                         ORDER BY m.event_time DESC) AS t
+                UNION ALL
+                SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
+                         WHERE l.equipo_num = q.equipo_num AND l.equipo_num IS NOT NULL AND l.instante <= @ahora)) x),
+           (SELECT MAX(x.t) FROM (
+                SELECT (SELECT TOP 1 m.event_time FROM dbo.Mediciones m
+                         WHERE m.equipo_id = h.equipo_id AND m.event_time <= @ahora AND m.variable_id = @temp
+                         ORDER BY m.event_time DESC) AS t
+                UNION ALL
+                SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
+                         WHERE l.equipo_num = q.equipo_num AND l.equipo_num IS NOT NULL AND l.instante <= @ahora
+                           AND l.temp_motor_prom_dc IS NOT NULL)) x)
     FROM dbo.TomaInversorHistorial h
     JOIN dbo.EquiposCero e ON e.equipo_id = h.equipo_id AND e.activo = 1
+    JOIN dbo.Equipos q ON q.equipo_id = h.equipo_id
     JOIN dbo.Tomas t ON t.toma_id = h.toma_id AND t.activa = 1
     WHERE h.hasta IS NULL AND h.equipo_id IS NOT NULL;
 
@@ -110,7 +126,12 @@ BEGIN
     INSERT INTO dbo.CambiosEstado (equipo_id, toma_id, tipo, detectado_en, ultima_lectura, prioridad, estado, motivo,
                                    detalle, clasificado_por, clasificado_en, cerrado_por, cerrado_en, historial_id)
     SELECT a.equipo_id, a.toma_id, 'REEMPLAZADO', a.hasta,
-           (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = a.equipo_id AND m.event_time <= a.hasta ORDER BY m.event_time DESC),
+           (SELECT MAX(x.t) FROM (
+                SELECT (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = a.equipo_id AND m.event_time <= a.hasta ORDER BY m.event_time DESC) AS t
+                UNION ALL
+                SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
+                        JOIN dbo.Equipos q ON q.equipo_num = l.equipo_num
+                        WHERE q.equipo_id = a.equipo_id AND l.equipo_num IS NOT NULL AND l.instante <= a.hasta)) x),
            'NORMAL', 'CERRADO', 'RETIRADO',
            N'Reemplazado por ' + n.codigo + N' en la toma: queda apagado / retirado.',
            'SISTEMA', a.hasta, 'SISTEMA', a.hasta, a.historial_id
@@ -138,40 +159,19 @@ BEGIN
         SET @cerrados += @@ROWCOUNT;
     END
 
-    -- 5) Cortes de energia: huecos de toda la planta
-    DECLARE @revisado DATETIME2(3) = (SELECT TRY_CAST(valor AS DATETIME2(3)) FROM dbo.ConfiguracionSistema WHERE clave = 'CORTES_REVISADO_HASTA');
-    DECLARE @desde DATETIME2(3) = ISNULL(DATEADD(DAY, -1, @revisado), '19000101');
-
-    CREATE TABLE #t (event_time DATETIME2(3) PRIMARY KEY);
-    INSERT INTO #t (event_time)
-    SELECT DISTINCT m.event_time
-    FROM dbo.EquiposCero e
-    JOIN dbo.Mediciones m ON m.equipo_id = e.equipo_id AND m.event_time >= @desde AND m.event_time <= @ahora;
-
-    ;WITH h AS (SELECT event_time AS inicio, LEAD(event_time) OVER (ORDER BY event_time) AS fin FROM #t)
-    INSERT INTO dbo.CortesEnergia (inicio, fin, ceros_afectados, ceros)
-    SELECT h.inicio, h.fin, a.n, a.lista
-    FROM h
-    CROSS APPLY (
-        SELECT COUNT(*) AS n, STRING_AGG(CAST(e.codigo AS NVARCHAR(MAX)), N', ') WITHIN GROUP (ORDER BY e.codigo) AS lista
-        FROM dbo.EquiposCero e
-        WHERE EXISTS (SELECT 1 FROM dbo.Mediciones m
-                      WHERE m.equipo_id = e.equipo_id
-                        AND m.event_time >= DATEADD(MINUTE, -@clave, h.inicio) AND m.event_time <= h.inicio)
-    ) a
-    WHERE h.fin IS NOT NULL AND DATEDIFF(SECOND, h.inicio, h.fin) > @clave * 60 AND a.n >= 2
-      AND NOT EXISTS (SELECT 1 FROM dbo.CortesEnergia c WHERE c.inicio = h.inicio);
-    SET @cortes = @@ROWCOUNT;
-
+    -- 5) [S2] Los cortes ya no se escriben aqui: ver dbo.sp_vx_interrupciones_revisar (despues del COMMIT)
     IF EXISTS (SELECT 1 FROM dbo.ConfiguracionSistema WHERE clave = 'CORTES_REVISADO_HASTA')
         UPDATE dbo.ConfiguracionSistema SET valor = CONVERT(NVARCHAR(30), @ahora, 126), actualizado_en = SYSUTCDATETIME()
         WHERE clave = 'CORTES_REVISADO_HASTA';
     ELSE
         INSERT INTO dbo.ConfiguracionSistema (clave, valor, descripcion, solo_lectura)
         VALUES ('CORTES_REVISADO_HASTA', CONVERT(NVARCHAR(30), @ahora, 126),
-                N'Hasta donde se revisaron los cortes de energia (lo escribe sp_vx_cambios_estado_detectar).', 1);
+                N'Referencia de la ultima revision de cambios de estado (lo escribe sp_vx_cambios_estado_detectar).', 1);
 
     COMMIT TRANSACTION;
+
+    -- Interrupciones de energia y red y bajones (V022): fuera de la transaccion de los avisos
+    EXEC dbo.sp_vx_interrupciones_revisar @planta_nuevas = @cortes OUTPUT, @silencioso = 1;
 
     SELECT @ahora AS referencia, @clave AS clave_min, @nuevos AS nuevos, @cerrados AS cerrados,
            @reemplazos AS reemplazos, @cortes AS cortes_nuevos;

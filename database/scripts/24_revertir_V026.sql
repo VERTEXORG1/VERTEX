@@ -114,6 +114,10 @@ BEGIN
 END
 GO
 
+-- [S2] Etapa 3: acciones de auditoria sembradas por V026
+DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('PROD_PROGRAMA_MODIFICAR', 'PROD_LOTE_CERRAR', 'PROD_CAPACIDAD_GUARDAR');
+GO
+
 DELETE FROM dbo.schema_migrations WHERE version = 'V026';
 PRINT '-- V026 revertida.';
 GO

@@ -36,6 +36,8 @@ DELETE FROM dbo.UsuarioRoles WHERE rol_id IN (SELECT rol_id FROM @roles);
 DELETE FROM dbo.RolPermisos  WHERE rol_id IN (SELECT rol_id FROM @roles);
 DELETE FROM dbo.Roles        WHERE rol_id IN (SELECT rol_id FROM @roles);
 
+DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('MEDIDOR_GUARDAR', 'MEDIDOR_LECTURA_REGISTRAR', 'TARIFA_ENERGIA_GUARDAR', 'PRECIO_PRODUCTO_GUARDAR',
+                                                    'PRECIO_REPUESTO_GUARDAR', 'COSTO_UNITARIO_GUARDAR', 'PERMISOS_PESTANA_GUARDAR');
 DELETE FROM dbo.CatalogosValores WHERE catalogo = 'PESTANA';
 GO
 

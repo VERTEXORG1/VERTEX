@@ -32,6 +32,9 @@ DROP TRIGGER IF EXISTS dbo.TR_EvTens_no_borrar;
 -- Las columnas causa_id, resuelto_por y resuelto_en (C3-11) se van con sus tablas
 DROP TABLE IF EXISTS dbo.EventosTension;
 DROP TABLE IF EXISTS dbo.InterrupcionesEnergiaRed;
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('INTERRUPCION_RESOLVER');
+GO
 IF OBJECT_ID('dbo.schema_migrations', 'U') IS NOT NULL
     DELETE FROM dbo.schema_migrations WHERE version = 'V022';
 PRINT '-- V022 revertida.';

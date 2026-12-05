@@ -42,7 +42,7 @@ BEGIN
 
     SELECT @codigo = e.codigo, @desde = a.desde
     FROM dbo.AsignacionSondaCero a WITH (UPDLOCK, HOLDLOCK)
-    JOIN dbo.EquiposCero e ON e.equipo_id = a.equipo_id
+    JOIN dbo.Equipos e ON e.equipo_id = a.equipo_id
     WHERE a.sonda_id = @sonda_id AND a.hasta IS NULL;
 
     IF @codigo IS NULL

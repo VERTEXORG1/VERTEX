@@ -330,5 +330,31 @@ FROM dbo.Equipos q
 WHERE q.revisar_antes_uso = 1;
 GO
 
+-- [S2] Etapa 3: acciones de auditoria y parametros que usan los procedimientos de V023 (paros, causas y calendario) (idempotente).
+INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+SELECT v.accion, v.categoria, v.area, v.origen
+FROM (VALUES
+    ('PARO_REVISAR',          'PARO',       'MAN', 'AUTOMATICO'),
+    ('PARO_REGISTRAR',        'PARO',       'MAN', 'MANUAL'),
+    ('PARO_CLASIFICAR',       'PARO',       'MAN', 'MANUAL'),
+    ('CAUSA_PARO_GUARDAR',    'CATALOGO',   'AJU', 'MANUAL'),
+    ('CALENDARIO_LINEA_GUARDAR', 'CALENDARIO', 'PRO', 'MANUAL')
+) AS v (accion, categoria, area, origen)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones a WHERE a.accion = v.accion);
+GO
+INSERT INTO dbo.ConfiguracionSistema (clave, valor, descripcion, solo_lectura)
+SELECT v.clave, v.valor, v.descripcion, 0
+FROM (VALUES
+    ('PARO_MIN_MIN',            N'15',  N'Minutos sin marcha de un CERO para proponer un paro (sp_vx_paros_revisar).'),
+    ('PAROS_VENTANA_H',         N'48',  N'Horas hacia atras que revisa sp_vx_paros_revisar cuando no recibe fechas.'),
+    ('PARO_REEMPLAZO_MIN',      N'30',  N'Minutos para considerar que otro CERO reemplazo al retirado en la misma toma (SOSPECHA_DEFECTO).'),
+    ('SOBRECARGA_PREVIA_MIN',   N'30',  N'Minutos antes del paro en que una sobrecarga o temperatura alta sugiere VIBRACION_OBJETO_ESFUERZO.'),
+    ('SEDIM_HISTORIA_DIAS',     N'30',  N'Dias de arranques previos con que se calcula el pico tipico de un CERO (posible sedimentacion).'),
+    ('SEDIM_MUESTRAS_MIN',      N'3',   N'Arranques previos minimos para calcular el pico tipico; con menos no se avisa.'),
+    ('LINEAS_APAGADAS_PROGRAMA', N'2',  N'Lineas apagadas por programa a la vez; si el calendario supera el valor, se avisa (no se rechaza).')
+) AS v (clave, valor, descripcion)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ConfiguracionSistema c WHERE c.clave = v.clave);
+GO
+
 PRINT '-- V023 lista (paros, causas y calendario de lineas).';
 GO

@@ -273,5 +273,19 @@ FROM dbo.UbicacionesActivo
 WHERE tipo_activo = 'EQUIPO';
 GO
 
+-- [S2] etapa 3: acciones de auditoria de los procedimientos de la consola de este grupo
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+    ('LUGAR_GUARDAR', 'UBICACION', 'PLA', 'MANUAL'),
+    ('EQUIPO_MOVER', 'UBICACION', 'PLA', 'MANUAL'),
+    ('BALIZA_GUARDAR', 'UBICACION', 'PLA', 'MANUAL'),
+    ('BALIZA_ASIGNAR', 'UBICACION', 'PLA', 'MANUAL'),
+    ('POSTURA_REGISTRAR', 'UBICACION', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V024 lista (lugares, ubicacion, balizas y postura).';
 GO

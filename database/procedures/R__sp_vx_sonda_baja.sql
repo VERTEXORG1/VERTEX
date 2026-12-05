@@ -47,7 +47,7 @@ BEGIN
 
     SELECT @codigo = e.codigo
     FROM dbo.AsignacionSondaCero a WITH (UPDLOCK, HOLDLOCK)
-    JOIN dbo.EquiposCero e ON e.equipo_id = a.equipo_id
+    JOIN dbo.Equipos e ON e.equipo_id = a.equipo_id
     WHERE a.sonda_id = @sonda_id AND a.hasta IS NULL;
 
     UPDATE dbo.AsignacionSondaCero SET hasta = @ahora WHERE sonda_id = @sonda_id AND hasta IS NULL;

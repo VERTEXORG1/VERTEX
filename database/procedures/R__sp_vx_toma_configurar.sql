@@ -5,7 +5,8 @@ GO
 -- ============================================================
 -- R__sp_vx_toma_configurar.sql
 -- Agrega o quita una toma de una caja (V012). Solo administrador (50403).
--- Cada caja trae 2 tomas; el maximo es 8 (numeros 1..8).
+-- [S2] V017: sin tope de tomas por caja (CK_Tomas_numero solo pide numero > 0); las tomas iniciales las crea
+-- sp_vx_caja_guardar. Sin @numero, AGREGAR usa la primera libre (la menor inactiva o inexistente, 255 como limite del TINYINT).
 --   - @accion: 'AGREGAR' o 'QUITAR' (50400 si no). @motivo obligatorio (50400).
 --   - AGREGAR: con @numero reactiva esa toma o la crea; sin @numero usa la primera
 --     libre (inactiva o inexistente). Si ya esta activa: cambio = 0. Sin lugar: 50400.
@@ -41,8 +42,8 @@ BEGIN
         THROW 50400, N'El motivo es obligatorio.', 1;
     IF @accion NOT IN ('AGREGAR', 'QUITAR')
         THROW 50400, N'La accion debe ser AGREGAR o QUITAR.', 1;
-    IF @numero IS NOT NULL AND @numero NOT BETWEEN 1 AND 8
-        THROW 50400, N'El numero de toma debe estar entre 1 y 8.', 1;
+    IF @numero IS NOT NULL AND @numero < 1
+        THROW 50400, N'El numero de toma debe ser mayor que 0.', 1;
     IF @accion = 'QUITAR' AND @numero IS NULL
         THROW 50400, N'Indique el numero de la toma que se quita.', 1;
 
@@ -62,12 +63,12 @@ BEGIN
         IF @numero IS NULL
         BEGIN
             SELECT TOP 1 @numero = n.n
-            FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8)) n(n)
+            FROM (SELECT TOP (255) CAST(ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS INT) AS n FROM sys.all_objects) n
             LEFT JOIN dbo.Tomas t ON t.caja_id = @caja_id AND t.numero = n.n
             WHERE t.toma_id IS NULL OR t.activa = 0
             ORDER BY n.n;
             IF @numero IS NULL
-                THROW 50400, N'La caja ya tiene el maximo de 8 tomas.', 1;
+                THROW 50400, N'La caja ya tiene el maximo de tomas posible (255).', 1;
         END
 
         SELECT @toma_id = toma_id, @activa = activa FROM dbo.Tomas WHERE caja_id = @caja_id AND numero = @numero;

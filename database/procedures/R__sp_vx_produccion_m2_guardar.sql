@@ -11,6 +11,8 @@ GO
 -- pausar o cerrar el lote (sp_vx_produccion_lote_accion con m2). Valores >= 0; nota de 10 a 500 caracteres. La clave la pide el backend.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Tramo inexistente: 50404.
 -- Audita PROD_M2_GUARDAR. Devuelve la fila guardada.
+-- [S2] (V026, C3-6) Parametro opcional @m2_tercera al final (calidad TERCERA, NULL = no se midio; >= 0 si llega);
+--      el resultado agrega m2_tercera al final.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_m2_guardar
@@ -20,7 +22,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_m2_guardar
     @m2_segunda DECIMAL(12, 2),
     @m2_rotura  DECIMAL(12, 2),
     @nota       NVARCHAR(500),
-    @ip_origen  VARCHAR(45) = NULL
+    @ip_origen  VARCHAR(45) = NULL,
+    @m2_tercera DECIMAL(12, 2) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -32,14 +35,14 @@ BEGIN
                                               @username OUTPUT, @contexto OUTPUT;
 
     IF @m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
-       OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0
+       OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0 OR @m2_tercera < 0
         THROW 50400, N'Digita los tres valores (cero o mas).', 1;
     IF @nota IS NULL OR LEN(@nota) < 10
         THROW 50400, N'La nota es obligatoria (minimo 10 caracteres).', 1;
 
     BEGIN TRANSACTION;
 
-    DECLARE @lote VARCHAR(13), @numero SMALLINT, @cierre DATETIME2(3);
+    DECLARE @lote VARCHAR(20), @numero SMALLINT, @cierre DATETIME2(3);
     SELECT @lote = l.codigo, @numero = t.numero, @cierre = t.cierre_clic
     FROM dbo.ProduccionTramos t
     JOIN dbo.ProduccionLotes l ON l.lote_id = t.lote_id
@@ -52,10 +55,10 @@ BEGIN
         THROW 50409, N'Los m2 de este tramo ya se guardaron: solo el administrador los corrige.', 1;
 
     DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
-    INSERT INTO dbo.ProduccionTramoM2 (tramo_id, m2_primera, m2_segunda, m2_rotura, nota, guardado_por, guardado_en)
-    VALUES (@tramo_id, @m2_primera, @m2_segunda, @m2_rotura, @nota, @actor_id, @ahora);
+    INSERT INTO dbo.ProduccionTramoM2 (tramo_id, m2_primera, m2_segunda, m2_rotura, m2_tercera, nota, guardado_por, guardado_en)
+    VALUES (@tramo_id, @m2_primera, @m2_segunda, @m2_rotura, @m2_tercera, @nota, @actor_id, @ahora);
 
-    DECLARE @despues NVARCHAR(MAX) = (SELECT @m2_primera AS m2_primera, @m2_segunda AS m2_segunda, @m2_rotura AS m2_rotura
+    DECLARE @despues NVARCHAR(MAX) = (SELECT @m2_primera AS m2_primera, @m2_segunda AS m2_segunda, @m2_rotura AS m2_rotura, @m2_tercera AS m2_tercera
                                       FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @motivo NVARCHAR(300) = LEFT(CONCAT(@lote, N' tramo ', @numero, N': ', @nota), 300);
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'PROD_M2_GUARDAR', 'ProduccionTramos', @id_texto,
@@ -64,6 +67,6 @@ BEGIN
     COMMIT TRANSACTION;
 
     SELECT @tramo_id AS tramo_id, @m2_primera AS m2_primera, @m2_segunda AS m2_segunda, @m2_rotura AS m2_rotura,
-           @nota AS nota, @username AS guardado_por, @ahora AS guardado_en;
+           @nota AS nota, @username AS guardado_por, @ahora AS guardado_en, @m2_tercera AS m2_tercera;
 END
 GO

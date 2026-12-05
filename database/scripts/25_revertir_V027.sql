@@ -65,6 +65,15 @@ IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL
             ENABLE TRIGGER dbo.TR_ParamHist_no_borrar ON dbo.ParametrosHistorial;');
 GO
 
+-- [S2 etapa 3] parametros y acciones de auditoria agregados por V027
+DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('ARCHIVO_MENSUAL_REGISTRAR', 'COPIA_ARCHIVO_REGISTRAR', 'CIERRE_MES_ARCHIVAR');
+DELETE FROM dbo.ConfiguracionSistema WHERE clave IN ('ANOMALIA_IDX_UMBRAL', 'GRAFICA_VARIABLES');
+IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL
+    EXEC (N'DISABLE TRIGGER dbo.TR_ParamHist_no_borrar ON dbo.ParametrosHistorial;
+            DELETE FROM dbo.ParametrosHistorial WHERE clave IN (''ANOMALIA_IDX_UMBRAL'', ''GRAFICA_VARIABLES'') AND ambito = ''GLOBAL'';
+            ENABLE TRIGGER dbo.TR_ParamHist_no_borrar ON dbo.ParametrosHistorial;');
+GO
+
 DELETE FROM dbo.schema_migrations WHERE version = 'V027';
 PRINT '-- V027 revertida.';
 GO

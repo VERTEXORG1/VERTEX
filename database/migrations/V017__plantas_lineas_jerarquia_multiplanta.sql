@@ -505,5 +505,21 @@ IF OBJECT_ID(N'dbo.PK_GraficasMensuales') IS NULL
     ALTER TABLE dbo.GraficasMensuales ADD CONSTRAINT PK_GraficasMensuales PRIMARY KEY (mes, linea_id);
 GO
 
+-- [S2] etapa 3: acciones de auditoria de los procedimientos de la consola de este grupo
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+    ('PLANTA_GUARDAR', 'PLANTA', 'PLA', 'MANUAL'),
+    ('AREA_GUARDAR', 'PLANTA', 'PLA', 'MANUAL'),
+    ('LINEA_GUARDAR', 'PLANTA', 'PLA', 'MANUAL'),
+    ('TRAMO_GUARDAR', 'PLANTA', 'PLA', 'MANUAL'),
+    ('CAJA_GUARDAR', 'CAJA', 'PLA', 'MANUAL'),
+    ('CATALOGO_VALOR_GUARDAR', 'CATALOGO', 'PLA', 'MANUAL'),
+    ('PUNTO_ACCESO_GUARDAR', 'RED', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V017 aplicada.';
 GO

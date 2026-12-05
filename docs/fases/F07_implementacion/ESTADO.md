@@ -183,3 +183,27 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   `linea_id`), `sp_vx_registrar_intervencion` (`clase`) y el insert de `GraficasMensuales` (`linea_id`). `PreciosProducto` se
   siembra desde los lotes existentes (vacía en base nueva): definir en la etapa 3 cómo entran los precios sin re-ejecutar V028.
   `IntervalosFuncionamiento` queda congelada (los seeds demo viejos ya no corren). Faltan `fn_vx_parametro` y `fn_vx_umbral`.
+
+## S2 · etapa 3 · procedimientos (05/12/2026, 20:33 UTC, sin commit)
+- Commit de etapas 1–2: `a898d0c`. Opus: `R__fn_vx_parametro` (ámbito > GLOBAL en `ParametrosHistorial` > `ConfiguracionSistema`
+  > `ConfiguracionCalculo`) y `R__fn_vx_umbral` (INVERSOR > MODELO > `ConfiguracionVariables`). Ayudante solo para `VERTEX_PRUEBA`:
+  `scratchpad/vx_prueba.sh` (rechaza otras bases; por eso las migraciones se reaplican desde copia sin el nombre de la base demo).
+- 4 implementadores Sonnet (se cortaron una vez por conexión y otra por el límite de 5 h; retomados con créditos extra):
+  A jerarquía/equipos/lugares (89 pruebas), B parámetros/lecturas/eventos/sesiones/interrupciones (40), C paros/mantenimiento/
+  producción (87), D cierre/archivo/copias/purga/costos/permisos (60). **131 archivos `R__`** (≈ 55 nuevos). Pruebas en
+  `database/tests/S2_A…S2_D_*.sql`, cada caso en `BEGIN TRAN … ROLLBACK`. Acciones de auditoría y parámetros nuevos agregados al
+  final de V017–V028 (idempotentes) con su borrado en las reversas.
+- Integración (Opus, `/root/s2e3/t3.sh`): copia de la etapa 1 → V017–V028 dos veces → 131 `R__` sin fallos → pruebas
+  **276 OK / 0 FALLO** → base sin datos de prueba → revertir 26…15 = esquema de la etapa 1 (sin contar `R__`) → aplicar otra vez →
+  `R__` → pruebas otra vez 276/0 → foto idéntica a la primera aplicación.
+- Correcciones de Opus: `EventosTension.origen_deteccion` VARCHAR(16) (no cabía `BROWNOUT_NODO`); V019 copia los parámetros a
+  `ParametrosHistorial` solo la primera vez.
+- Decisiones [S2] de cada grupo: en el encabezado de cada `R__` y resumidas en los informes. Las más visibles: los `*_guardar`
+  identifican por código; captura con `@lecturas` (JSON) y `@nodo_mac` opcionales; `sp_vx_cambios_estado_detectar` delega cortes
+  en `sp_vx_interrupciones_revisar`; `sp_vx_paros_revisar` propone y nunca confirma; código de lote `L{n}-{aamm}-{nn}`;
+  precios por `sp_vx_precios_producto_sembrar`; cierre exige copias con huella y `@restauracion_ok = 1` antes de ARCHIVADO.
+- Pendiente para la etapa 4 (backend): `sp_vx_dispositivo_credencial` devuelve nodos (backend aún compara `equipo_codigo`);
+  llamar `sp_vx_sesiones_revisar`, `sp_vx_interrupciones_revisar` y `sp_vx_paros_revisar` desde la tarea periódica;
+  `domains/retencion` con el contrato del grupo D (compilar → gráfica → archivo por línea con SHA-256 → copias → restaurar y
+  comparar → archivar → purgar). `V015_produccion_pruebas.sql` y `V016_retencion_pruebas.sql` dependen de datos demo (cubiertos
+  en S2_C y S2_D). Rendimiento con ~1 M lecturas/mes sin medir (se mide en S3).

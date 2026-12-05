@@ -9,7 +9,9 @@ GO
 --   1) resumen: pendientes, referencia ("ahora" de la ultima revision), clave_min
 --   2) pendientes (prioridad ALTA primero, lo mas reciente arriba)
 --   3) historial: clasificados y cerrados (los @limite mas recientes)
---   4) cortes de energia (los @limite mas recientes)
+--   4) cortes de energia (los @limite mas recientes; dbo.CortesEnergia es la vista de las interrupciones ENERGIA_PLANTA)
+--   5) [S2] interrupciones de energia y red (V022, los @limite mas recientes, todas las clases): se agrega al final,
+--      los resultados 1 a 4 no cambian.
 -- Cada aviso: cambio_id, cero, caja, toma, tipo, prioridad, estado, detectado_en,
 -- ultima_lectura, motivo, nota, detalle, clasificado_por, clasificado_usuario,
 -- clasificado_en, cerrado_por, cerrado_en.
@@ -52,5 +54,13 @@ BEGIN
     SELECT TOP (@limite) corte_id, inicio, fin, duracion_min, ceros_afectados, ceros
     FROM dbo.CortesEnergia
     ORDER BY inicio DESC;
+
+    SELECT TOP (@limite) i.interrupcion_id, i.alcance, i.clase, l.codigo AS linea, cj.codigo AS caja, i.nodo_num,
+           i.inicio, i.fin, i.duracion_min, i.nodos_afectados, i.tomas_en_marcha, i.lecturas_recuperadas,
+           i.causa, i.causa_id, i.resuelto_en, i.nota, i.origen
+    FROM dbo.InterrupcionesEnergiaRed i
+    LEFT JOIN dbo.Lineas l ON l.linea_id = i.linea_id
+    LEFT JOIN dbo.CajasInversores cj ON cj.caja_id = i.caja_id
+    ORDER BY i.inicio DESC, i.interrupcion_id DESC;
 END
 GO

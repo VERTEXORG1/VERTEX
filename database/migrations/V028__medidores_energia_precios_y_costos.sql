@@ -338,5 +338,23 @@ WHERE p.detiene_linea = 1
                     AND cl.desde <= p.inicio AND (cl.hasta IS NULL OR cl.hasta > p.inicio));
 GO
 
+-- ------------------------------------------------------------
+-- 7) [S2 etapa 3] Acciones de auditoria de los procedimientos de medidores, tarifas, precios, costos y permisos (idempotente)
+-- ------------------------------------------------------------
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+        ('MEDIDOR_GUARDAR',           'ENERGIA', 'AJU', 'MANUAL'),
+        ('MEDIDOR_LECTURA_REGISTRAR', 'ENERGIA', 'AJU', 'MANUAL'),
+        ('TARIFA_ENERGIA_GUARDAR',    'COSTOS',  'AJU', 'MANUAL'),
+        ('PRECIO_PRODUCTO_GUARDAR',   'COSTOS',  'AJU', 'MANUAL'),
+        ('PRECIO_REPUESTO_GUARDAR',   'COSTOS',  'AJU', 'MANUAL'),
+        ('COSTO_UNITARIO_GUARDAR',    'COSTOS',  'AJU', 'MANUAL'),
+        ('PERMISOS_PESTANA_GUARDAR',  'USUARIO', 'SEG', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V028 aplicada.';
 GO

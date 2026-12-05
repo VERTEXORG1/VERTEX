@@ -26,6 +26,10 @@ DROP TABLE IF EXISTS dbo.Balizas;
 DROP TABLE IF EXISTS dbo.UbicacionesActivo;
 DROP TABLE IF EXISTS dbo.Lugares;
 IF OBJECT_ID('dbo.schema_migrations', 'U') IS NOT NULL
-    DELETE FROM dbo.schema_migrations WHERE version = 'V024';
+    -- [S2] etapa 3: quita las acciones de auditoria agregadas por esta migracion
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('LUGAR_GUARDAR','EQUIPO_MOVER','BALIZA_GUARDAR','BALIZA_ASIGNAR','POSTURA_REGISTRAR');
+GO
+
+DELETE FROM dbo.schema_migrations WHERE version = 'V024';
 PRINT '-- V024 revertida.';
 GO

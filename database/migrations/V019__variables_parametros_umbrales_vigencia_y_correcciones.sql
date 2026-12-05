@@ -273,6 +273,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ParamHist_vigente' AND
 GO
 
 -- copia de todos los parametros vigentes, con vigente_desde = 2026-07-01 (inicio del minado)
+-- [S2] La copia inicial corre solo la primera vez (historial vacio): al re-ejecutar V019 despues de V020+ no copia
+-- claves que crearon migraciones posteriores.
+IF NOT EXISTS (SELECT 1 FROM dbo.ParametrosHistorial)
+BEGIN
 INSERT INTO dbo.ParametrosHistorial (clave, ambito, ambito_id, valor, vigente_desde, motivo)
 SELECT c.clave, 'GLOBAL', NULL, c.valor, '2026-07-01', N'Copia inicial de ConfiguracionSistema (V019)'
 FROM dbo.ConfiguracionSistema c
@@ -287,6 +291,7 @@ SELECT cv.clave, 'VARIABLE', CONVERT(VARCHAR(40), cv.variable_id), cv.valor, '20
 FROM dbo.ConfiguracionVariables cv
 WHERE NOT EXISTS (SELECT 1 FROM dbo.ParametrosHistorial p WHERE p.clave = cv.clave AND p.ambito = 'VARIABLE'
                   AND p.ambito_id = CONVERT(VARCHAR(40), cv.variable_id) AND p.vigente_hasta IS NULL);
+END
 GO
 
 -- ------------------------------------------------------------
@@ -327,6 +332,17 @@ GO
 IF OBJECT_ID('dbo.TR_UmbInv_no_borrar', 'TR') IS NULL
     EXEC ('CREATE TRIGGER dbo.TR_UmbInv_no_borrar ON dbo.UmbralesInversor INSTEAD OF DELETE AS
            BEGIN THROW 50400, N''El historial de umbrales no se borra: se cierra su vigencia.'', 1; END');
+GO
+
+-- [S2] Acciones de auditoria de los procedimientos del grupo B
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+        ('PARAMETRO_GUARDAR', 'PARAMETRO', 'PLA', 'MANUAL'),
+        ('UMBRAL_INVERSOR_GUARDAR', 'PARAMETRO', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
 GO
 
 PRINT '-- V019 aplicada.';

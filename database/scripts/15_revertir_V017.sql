@@ -184,6 +184,10 @@ GO
 DROP TABLE IF EXISTS dbo.CatalogosValores;
 GO
 
+-- [S2] etapa 3: quita las acciones de auditoria agregadas por esta migracion
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('PLANTA_GUARDAR','AREA_GUARDAR','LINEA_GUARDAR','TRAMO_GUARDAR','CAJA_GUARDAR','CATALOGO_VALOR_GUARDAR','PUNTO_ACCESO_GUARDAR');
+GO
+
 DELETE FROM dbo.schema_migrations WHERE version = 'V017';
 PRINT '-- V017 revertida.';
 GO

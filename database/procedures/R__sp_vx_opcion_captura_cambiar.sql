@@ -8,6 +8,9 @@ GO
 -- @motivo obligatorio (50400). Si ya esta en esa opcion no hace nada
 -- (cambio = 0). Falta la clave (V011 no aplicada): 50404.
 -- Audita OPCION_CAPTURA_CAMBIAR. Devuelve: opcion, desde, cambio (0/1).
+-- [S2] dbo.fn_vx_parametro lee ParametrosHistorial antes que ConfiguracionSistema (V019), asi que el cambio tambien cierra la
+-- vigencia GLOBAL de OPCION_CAPTURA y abre otra con el valor nuevo (dbo.sp_vx_parametro_guardar); si no, la lectura
+-- por funcion seguiria viendo la opcion vieja.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_opcion_captura_cambiar
@@ -53,6 +56,9 @@ BEGIN
     UPDATE dbo.ConfiguracionSistema
     SET valor = @opcion, actualizado_en = @ahora, actualizado_por = @actor_id
     WHERE clave = 'OPCION_CAPTURA';
+
+    EXEC dbo.sp_vx_parametro_guardar @clave = 'OPCION_CAPTURA', @ambito = 'GLOBAL', @ambito_id = NULL, @valor = @opcion,
+                                     @motivo = @motivo, @usuario_id = @actor_id, @vigente_desde = @ahora, @sin_auditoria = 1;
 
     INSERT INTO dbo.Auditoria
         (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, valor_anterior, valor_nuevo, detalle, ip_origen)

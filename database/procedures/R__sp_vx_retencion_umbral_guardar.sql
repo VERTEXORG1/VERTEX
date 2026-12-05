@@ -8,6 +8,9 @@ GO
 --   @umbral_pct NULL = "nunca" (se guarda vacio); si no, entero 50..95 (50400).
 --   @motivo obligatorio, 10 a 400 caracteres (50400).
 -- Audita RETENCION_UMBRAL_CAMBIAR con antes y despues.
+-- [S2 etapa 3] Ademas de ConfiguracionSistema deja el cambio en ParametrosHistorial (cierra la vigencia anterior y abre la
+--   nueva), porque fn_vx_parametro lee primero el historial. La meta (retencion_meta_pct) la cambia el procedimiento
+--   general de parametros.
 -- Devuelve 1 fila: umbral_pct (NULL = nunca), actualizado_en, actualizado_por.
 -- Re-ejecutable. Requiere V016.
 -- ============================================================
@@ -43,6 +46,17 @@ BEGIN
     UPDATE dbo.ConfiguracionSistema
     SET valor = @nuevo, actualizado_en = @ahora, actualizado_por = @usuario_id
     WHERE clave = 'retencion_umbral_pct';
+
+    IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL AND ISNULL(@antes, N'') <> @nuevo
+    BEGIN
+        DECLARE @ahora_h DATETIME2(3) = @ahora;
+        UPDATE dbo.ParametrosHistorial SET vigente_hasta = CASE WHEN vigente_desde < @ahora_h THEN @ahora_h ELSE DATEADD(MILLISECOND, 1, vigente_desde) END
+        WHERE clave = 'retencion_umbral_pct' AND ambito = 'GLOBAL' AND ambito_id IS NULL AND vigente_hasta IS NULL;
+        INSERT INTO dbo.ParametrosHistorial (clave, ambito, ambito_id, valor, vigente_desde, cambiado_por, motivo)
+        VALUES ('retencion_umbral_pct', 'GLOBAL', NULL, @nuevo,
+                (SELECT ISNULL(MAX(vigente_hasta), @ahora_h) FROM dbo.ParametrosHistorial
+                 WHERE clave = 'retencion_umbral_pct' AND ambito = 'GLOBAL' AND ambito_id IS NULL), @usuario_id, LEFT(@motivo, 300));
+    END
 
     DECLARE @a NVARCHAR(MAX) = (SELECT CASE WHEN @antes = N'' THEN NULL ELSE TRY_CAST(@antes AS INT) END AS umbral_pct FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @d NVARCHAR(MAX) = (SELECT @umbral_pct AS umbral_pct FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);

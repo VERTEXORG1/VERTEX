@@ -177,5 +177,16 @@ IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL
                 VALUES (''SESION_VENTANA_SONDA_MIN'', ''GLOBAL'', NULL, N''30'', ''2026-07-01'', N''V021: semilla'');');
 GO
 
+-- [S2] Acciones de auditoria de los procedimientos del grupo B
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+        ('SESION_RESOLVER', 'SESION', 'PLA', 'MANUAL'),
+        ('EVENTO_INVERSOR_CLASIFICAR', 'SESION', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V021 lista (sesiones de marcha y eventos del inversor).';
 GO

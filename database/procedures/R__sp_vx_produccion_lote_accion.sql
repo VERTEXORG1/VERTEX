@@ -21,7 +21,11 @@ GO
 -- Un lote PROGRAMADO no tiene tramos: cancelarlo con m2 da 50409.
 -- Los tres o ninguno, cada uno >= 0 (50400); si el tramo ya los tiene, 50409.
 -- Audita PROD_<accion> con antes/despues (incluye los m2) y la nota.
--- Devuelve: lote_id, codigo, estado, tramo_id, tramo_numero.
+-- Devuelve: lote_id, codigo, estado, tramo_id, tramo_numero, m2_tramo_id.
+-- [S2] (V026) Parametros opcionales al final (no cambian el contrato anterior): @m2_tercera (calidad TERCERA del tramo,
+--      puede ir NULL aunque lleguen los otros tres) y @instante (default ahora: hora del clic, para que el minado use el
+--      mismo procedimiento con horas pasadas). «Un solo lote EN_PROCESO por linea» y «adelantado» se comparan por
+--      linea_id (sin «1..6»); el tramo conserva la copia TINYINT `linea` del lote.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_accion
@@ -32,7 +36,9 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_accion
     @ip_origen VARCHAR(45) = NULL,
     @m2_primera DECIMAL(12, 2) = NULL,
     @m2_segunda DECIMAL(12, 2) = NULL,
-    @m2_rotura  DECIMAL(12, 2) = NULL
+    @m2_rotura  DECIMAL(12, 2) = NULL,
+    @m2_tercera DECIMAL(12, 2) = NULL,
+    @instante   DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -51,23 +57,25 @@ BEGIN
     IF @nota IS NULL OR LEN(@nota) < 10
         THROW 50400, N'La nota es obligatoria (minimo 10 caracteres).', 1;
 
-    DECLARE @con_m2 BIT = CASE WHEN @m2_primera IS NULL AND @m2_segunda IS NULL AND @m2_rotura IS NULL THEN 0 ELSE 1 END;
+    DECLARE @con_m2 BIT = CASE WHEN @m2_primera IS NULL AND @m2_segunda IS NULL AND @m2_rotura IS NULL AND @m2_tercera IS NULL THEN 0 ELSE 1 END;
     IF @con_m2 = 1 AND @accion NOT IN ('DETENER', 'FINALIZAR', 'CANCELAR')
         THROW 50400, N'Los m2 solo se graban al pausar (detener), cerrar (finalizar) o cancelar el lote.', 1;
     IF @con_m2 = 1 AND (@m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
-                        OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0)
+                        OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0 OR @m2_tercera < 0)
         THROW 50400, N'Digita los tres valores de m2 (cero o mas).', 1;
 
     BEGIN TRANSACTION;
 
-    DECLARE @estado VARCHAR(12), @linea TINYINT, @codigo VARCHAR(13), @formato_id INT, @inicio_prog DATETIME2(0), @adelantado BIT;
-    SELECT @estado = l.estado, @linea = l.linea, @codigo = l.codigo, @formato_id = l.formato_id,
+    DECLARE @estado VARCHAR(12), @linea TINYINT, @linea_id UNIQUEIDENTIFIER, @linea_cod VARCHAR(30), @codigo VARCHAR(20),
+            @formato_id INT, @inicio_prog DATETIME2(0), @adelantado BIT;
+    SELECT @estado = l.estado, @linea = l.linea, @linea_id = l.linea_id, @codigo = l.codigo, @formato_id = l.formato_id,
            @inicio_prog = l.inicio_prog, @adelantado = l.adelantado
     FROM dbo.ProduccionLotes l WITH (UPDLOCK, HOLDLOCK)
     WHERE l.lote_id = @lote_id;
 
     IF @estado IS NULL
         THROW 50404, N'El lote no existe.', 1;
+    SELECT @linea_cod = codigo FROM dbo.Lineas WHERE linea_id = @linea_id;
 
     DECLARE @nuevo VARCHAR(12) =
         CASE
@@ -87,15 +95,15 @@ BEGIN
     IF @nuevo = 'EN_PROCESO'
     BEGIN
         DECLARE @otro VARCHAR(13) = (SELECT TOP (1) codigo FROM dbo.ProduccionLotes WITH (UPDLOCK, HOLDLOCK)
-                                     WHERE linea = @linea AND estado = 'EN_PROCESO' AND lote_id <> @lote_id);
+                                     WHERE linea_id = @linea_id AND estado = 'EN_PROCESO' AND lote_id <> @lote_id);
         IF @otro IS NOT NULL
         BEGIN
-            DECLARE @msg2 NVARCHAR(200) = CONCAT(N'Hay un lote EN PROCESO en la linea ', @linea, N' (', @otro, N'): detenlo o finalizalo antes.');
+            DECLARE @msg2 NVARCHAR(200) = CONCAT(N'Hay un lote EN PROCESO en la linea ', @linea_cod, N' (', @otro, N'): detenlo o finalizalo antes.');
             THROW 50409, @msg2, 1;
         END
     END
 
-    DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
     DECLARE @tramo_id INT, @tramo_numero SMALLINT;
     DECLARE @antes NVARCHAR(MAX) = (SELECT @estado AS estado FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
 
@@ -122,8 +130,8 @@ BEGIN
             THROW 50409, N'El lote no tiene tramos donde guardar los m2.', 1;
         IF EXISTS (SELECT 1 FROM dbo.ProduccionTramoM2 WITH (UPDLOCK, HOLDLOCK) WHERE tramo_id = @m2_tramo)
             THROW 50409, N'Los m2 de este tramo ya se guardaron: solo el administrador los corrige.', 1;
-        INSERT INTO dbo.ProduccionTramoM2 (tramo_id, m2_primera, m2_segunda, m2_rotura, nota, guardado_por, guardado_en)
-        VALUES (@m2_tramo, @m2_primera, @m2_segunda, @m2_rotura, @nota, @actor_id, @ahora);
+        INSERT INTO dbo.ProduccionTramoM2 (tramo_id, m2_primera, m2_segunda, m2_rotura, m2_tercera, nota, guardado_por, guardado_en)
+        VALUES (@m2_tramo, @m2_primera, @m2_segunda, @m2_rotura, @m2_tercera, @nota, @actor_id, @ahora);
     END
 
     -- Abrir un tramo (Iniciar, Reanudar)
@@ -137,7 +145,7 @@ BEGIN
 
         -- Adelantado: otro lote programado antes en la misma linea sigue sin iniciar
         IF @accion = 'INICIAR' AND EXISTS (SELECT 1 FROM dbo.ProduccionLotes
-                                           WHERE linea = @linea AND estado = 'PROGRAMADO' AND lote_id <> @lote_id
+                                           WHERE linea_id = @linea_id AND estado = 'PROGRAMADO' AND lote_id <> @lote_id
                                              AND inicio_prog < @inicio_prog)
             SET @adelantado = 1;
     END
@@ -153,7 +161,8 @@ BEGIN
     DECLARE @despues NVARCHAR(MAX) = (SELECT @nuevo AS estado, @tramo_numero AS tramo,
                                               CASE WHEN @con_m2 = 1 THEN @m2_primera END AS m2_primera,
                                               CASE WHEN @con_m2 = 1 THEN @m2_segunda END AS m2_segunda,
-                                              CASE WHEN @con_m2 = 1 THEN @m2_rotura END AS m2_rotura
+                                              CASE WHEN @con_m2 = 1 THEN @m2_rotura END AS m2_rotura,
+                                              CASE WHEN @con_m2 = 1 THEN @m2_tercera END AS m2_tercera
                                        FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @motivo NVARCHAR(300) = LEFT(CONCAT(@codigo, N': ', @nota), 300);
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, @accion_audit, 'ProduccionLotes', @codigo,

@@ -98,7 +98,7 @@ BEGIN
         bus_dc_min_v     SMALLINT         NOT NULL,
         bus_dc_tipico_v  SMALLINT         NOT NULL,
         tomas_afectadas  INT              NOT NULL,
-        origen_deteccion VARCHAR(12)      NOT NULL,
+        origen_deteccion VARCHAR(16)      NOT NULL,
         origen           VARCHAR(10)      NOT NULL CONSTRAINT DF_EvTens_origen DEFAULT 'SISTEMA',
         CONSTRAINT CK_EvTens_alcance CHECK (alcance IN ('TOMA', 'CAJA', 'LINEA', 'PLANTA')),
         CONSTRAINT CK_EvTens_deteccion CHECK (origen_deteccion IN ('ALARMA_UV', 'BUS_DC_BAJO', 'BROWNOUT_NODO')),
@@ -193,6 +193,16 @@ GO
 IF OBJECT_ID('dbo.CortesEnergia', 'V') IS NOT NULL
     EXEC (N'CREATE OR ALTER TRIGGER dbo.TR_CortesVista_no_borrar ON dbo.CortesEnergia INSTEAD OF DELETE AS
     BEGIN THROW 50400, N''El historial de cortes de energia no se borra.'', 1; END');
+GO
+
+-- [S2] Acciones de auditoria de los procedimientos del grupo B
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+        ('INTERRUPCION_RESOLVER', 'ENERGIA', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
 GO
 
 PRINT '-- V022 lista (interrupciones de energia y red, bajones de tension).';

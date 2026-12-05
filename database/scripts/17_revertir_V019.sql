@@ -103,6 +103,9 @@ WHERE c.object_id = OBJECT_ID('dbo.Variables')
 EXEC (@sql);
 GO
 
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('PARAMETRO_GUARDAR', 'UMBRAL_INVERSOR_GUARDAR');
+GO
 DELETE FROM dbo.schema_migrations WHERE version = 'V019';
 PRINT '-- V019 revertida.';
 GO

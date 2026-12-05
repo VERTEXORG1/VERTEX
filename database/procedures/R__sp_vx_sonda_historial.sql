@@ -20,10 +20,11 @@ BEGIN
     IF @sonda_id IS NULL
         THROW 50404, N'La sonda no esta registrada.', 1;
 
-    SELECT @rom AS rom, e.codigo AS cero, a.desde, a.hasta, a.motivo, u.username AS usuario
+    SELECT @rom AS rom, e.codigo AS cero, a.desde, a.hasta, a.motivo, u.username AS usuario, fm.codigo AS funcion
     FROM dbo.AsignacionSondaCero a
-    JOIN dbo.EquiposCero e ON e.equipo_id = a.equipo_id
+    JOIN dbo.Equipos e ON e.equipo_id = a.equipo_id
     LEFT JOIN dbo.Usuarios u ON u.usuario_id = a.usuario_id
+    LEFT JOIN dbo.FuncionesMotor fm ON fm.funcion_motor_id = a.funcion_motor_id
     WHERE a.sonda_id = @sonda_id
     ORDER BY a.desde DESC, a.hasta DESC;
 END

@@ -13,6 +13,8 @@ GO
 --   - Si el CERO destino ya tiene otra sonda, esa se cierra (reemplazo).
 --   - Si la sonda ya esta abierta en ese CERO no hace nada (cambio = 0).
 --   - Sonda dada de baja: 50400. Sonda o CERO inexistente: 50404.
+-- [S2] V018: la sonda se asigna a un equipo y una FUNCION de motor (AsignacionSondaCero.funcion_motor_id; un CERO doble tiene dos
+-- sondas). @funcion_codigo (nuevo, al final) NULL = la del unico motor montado; si no hay, la primera funcion activa del tipo del equipo.
 -- Audita SONDA_ASIGNAR con antes/despues.
 -- Devuelve: rom, cero, desde, cambio (0/1), trasladada (0/1), cero_anterior, sonda_reemplazada.
 -- ============================================================
@@ -23,7 +25,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_sonda_asignar
     @equipo_codigo       VARCHAR(30),
     @motivo              NVARCHAR(300),
     @confirmar_traslado  BIT = 0,
-    @ip_origen           VARCHAR(45) = NULL
+    @ip_origen           VARCHAR(45) = NULL,
+    @funcion_codigo      VARCHAR(20) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,9 +49,20 @@ BEGIN
     IF @estado = 'baja'
         THROW 50400, N'La sonda esta dada de baja y no se puede asignar.', 1;
 
-    SELECT @equipo_id = equipo_id FROM dbo.EquiposCero WHERE codigo = @equipo_codigo;
+    DECLARE @tipo_eq SMALLINT, @funcion_id SMALLINT = NULL;
+    SELECT @equipo_id = equipo_id, @tipo_eq = tipo_equipo_num FROM dbo.Equipos WHERE codigo = @equipo_codigo;
     IF @equipo_id IS NULL
         THROW 50404, N'El CERO no existe.', 1;
+    IF @funcion_codigo IS NOT NULL
+    BEGIN
+        SELECT @funcion_id = funcion_motor_id FROM dbo.FuncionesMotor WHERE tipo_equipo_id = @tipo_eq AND codigo = UPPER(LTRIM(RTRIM(@funcion_codigo)));
+        IF @funcion_id IS NULL THROW 50404, N'La funcion de motor no existe para ese equipo.', 1;
+    END
+    ELSE IF (SELECT COUNT(*) FROM dbo.EquipoMotorHistorial WHERE equipo_id = @equipo_id AND fecha_fin IS NULL) = 1
+        SELECT @funcion_id = funcion_motor_id FROM dbo.EquipoMotorHistorial WHERE equipo_id = @equipo_id AND fecha_fin IS NULL;
+    ELSE
+        SELECT TOP (1) @funcion_id = funcion_motor_id FROM dbo.FuncionesMotor WHERE tipo_equipo_id = @tipo_eq AND activo = 1 ORDER BY funcion_motor_id;
+    IF @funcion_id IS NULL THROW 50400, N'El equipo no tiene funcion de motor: indique @funcion_codigo.', 1;
 
     BEGIN TRANSACTION;
 
@@ -58,10 +72,10 @@ BEGIN
 
     SELECT @ant_equipo = a.equipo_id, @ant_codigo = e.codigo, @ant_desde = a.desde
     FROM dbo.AsignacionSondaCero a WITH (UPDLOCK, HOLDLOCK)
-    JOIN dbo.EquiposCero e ON e.equipo_id = a.equipo_id
+    JOIN dbo.Equipos e ON e.equipo_id = a.equipo_id
     WHERE a.sonda_id = @sonda_id AND a.hasta IS NULL;
 
-    IF @ant_equipo = @equipo_id
+    IF @ant_equipo = @equipo_id AND EXISTS (SELECT 1 FROM dbo.AsignacionSondaCero WHERE sonda_id = @sonda_id AND hasta IS NULL AND funcion_motor_id = @funcion_id)
     BEGIN
         -- Idempotente: ya esta asignada a ese CERO
         COMMIT TRANSACTION;
@@ -81,13 +95,13 @@ BEGIN
     SELECT @otra_rom = s.rom
     FROM dbo.AsignacionSondaCero a WITH (UPDLOCK, HOLDLOCK)
     JOIN dbo.Sondas s ON s.sonda_id = a.sonda_id
-    WHERE a.equipo_id = @equipo_id AND a.hasta IS NULL;
+    WHERE a.equipo_id = @equipo_id AND a.funcion_motor_id = @funcion_id AND a.hasta IS NULL;
 
     UPDATE dbo.AsignacionSondaCero SET hasta = @ahora
-    WHERE hasta IS NULL AND (sonda_id = @sonda_id OR equipo_id = @equipo_id);
+    WHERE hasta IS NULL AND (sonda_id = @sonda_id OR (equipo_id = @equipo_id AND funcion_motor_id = @funcion_id));
 
-    INSERT INTO dbo.AsignacionSondaCero (sonda_id, equipo_id, desde, motivo, usuario_id)
-    VALUES (@sonda_id, @equipo_id, @ahora, @motivo, @actor_id);
+    INSERT INTO dbo.AsignacionSondaCero (sonda_id, equipo_id, desde, motivo, usuario_id, funcion_motor_id)
+    VALUES (@sonda_id, @equipo_id, @ahora, @motivo, @actor_id, @funcion_id);
 
     INSERT INTO dbo.Auditoria
         (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, valor_anterior, valor_nuevo, detalle, ip_origen)

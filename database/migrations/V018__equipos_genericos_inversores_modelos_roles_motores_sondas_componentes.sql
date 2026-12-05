@@ -665,5 +665,25 @@ IF OBJECT_ID('dbo.TR_MapaReg_no_borrar', 'TR') IS NULL
            BEGIN THROW 50400, N''El mapa de registros no se borra: se cierra su vigencia.'', 1; END');
 GO
 
+-- [S2] etapa 3: acciones de auditoria de los procedimientos de la consola de este grupo
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+    ('TIPO_EQUIPO_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('FUNCION_MOTOR_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('PERFIL_EQUIPO_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('MODELO_INVERSOR_GUARDAR', 'INVERSOR', 'PLA', 'MANUAL'),
+    ('MAPA_REGISTROS_GUARDAR', 'INVERSOR', 'PLA', 'MANUAL'),
+    ('CODIGO_FALLA_GUARDAR', 'INVERSOR', 'PLA', 'MANUAL'),
+    ('TIPO_COMPONENTE_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('COMPONENTE_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('EQUIPO_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('MOTOR_GUARDAR', 'EQUIPO', 'PLA', 'MANUAL'),
+    ('EQUIPO_ROL_CAMBIAR', 'EQUIPO', 'PLA', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V018 aplicada.';
 GO

@@ -53,6 +53,9 @@ DROP TRIGGER IF EXISTS dbo.TR_CalLin_no_borrar;
 DROP TABLE IF EXISTS dbo.CalendarioLineas;
 DROP TABLE IF EXISTS dbo.Paros;           -- incluye nota_descarte
 DROP TABLE IF EXISTS dbo.CausasParo;      -- incluye las 19 causas
+-- [S2] Etapa 3: acciones de auditoria y parametros sembrados por V023
+DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('PARO_REVISAR', 'PARO_REGISTRAR', 'PARO_CLASIFICAR', 'CAUSA_PARO_GUARDAR', 'CALENDARIO_LINEA_GUARDAR');
+DELETE FROM dbo.ConfiguracionSistema WHERE clave IN ('PARO_MIN_MIN', 'PAROS_VENTANA_H', 'PARO_REEMPLAZO_MIN', 'SOBRECARGA_PREVIA_MIN', 'SEDIM_HISTORIA_DIAS', 'SEDIM_MUESTRAS_MIN', 'LINEAS_APAGADAS_PROGRAMA');
 IF OBJECT_ID('dbo.schema_migrations', 'U') IS NOT NULL
     DELETE FROM dbo.schema_migrations WHERE version = 'V023';
 PRINT '-- V023 revertida.';

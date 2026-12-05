@@ -12,6 +12,8 @@ GO
 -- sp_vx_produccion_config_leer: clave, valor, descripcion, actualizado_en, actualizado_por.
 -- sp_vx_produccion_config_cambiar: solo ADMINISTRADOR (50403); valor entero en su
 --   rango (50400); audita PROD_UMBRAL_CAMBIAR con antes/despues. La clave la pide el backend.
+-- [S2] El valor sale de dbo.fn_vx_parametro (ParametrosHistorial GLOBAL vigente, luego ConfiguracionSistema), la misma
+--      fuente que usan los demas procedimientos; las filas y columnas son las de siempre.
 -- Re-ejecutable.
 -- ============================================================
 
@@ -19,7 +21,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_config_leer
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT c.clave, c.valor, c.descripcion, c.actualizado_en, u.username AS actualizado_por
+    SELECT c.clave, ISNULL(CAST(dbo.fn_vx_parametro(c.clave, 'GLOBAL', NULL, NULL) AS NVARCHAR(1000)), c.valor) AS valor, c.descripcion, c.actualizado_en, u.username AS actualizado_por
     FROM dbo.ConfiguracionSistema c
     LEFT JOIN dbo.Usuarios u ON u.usuario_id = c.actualizado_por
     WHERE c.clave IN ('PROD_ESPERA_PAQUETE_MIN', 'PROD_FORMATO_TOLERANCIA_PCT', 'PROD_FORMATO_PAQUETES', 'PROD_HUECO_MAX_MIN')

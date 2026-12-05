@@ -302,5 +302,21 @@ OUTER APPLY (
 ) h;
 GO
 
+-- [S2] Etapa 3: acciones de auditoria y parametros que usan los procedimientos de V025 (mantenimiento) (idempotente).
+INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+SELECT v.accion, v.categoria, v.area, v.origen
+FROM (VALUES
+    ('INTERVENCION_ESTADO',          'MANTENIMIENTO', 'MAN', 'MANUAL'),
+    ('INTERVENCION_CERRAR',          'MANTENIMIENTO', 'MAN', 'MANUAL'),
+    ('INTERVENCION_PERSONAL_GUARDAR', 'MANTENIMIENTO', 'MAN', 'MANUAL'),
+    ('INTERVENCION_REPUESTOS_GUARDAR', 'MANTENIMIENTO', 'MAN', 'MANUAL'),
+    ('REVISION_CONFIRMAR',           'MANTENIMIENTO', 'MAN', 'MANUAL'),
+    ('PERSONAL_GUARDAR',             'CATALOGO',      'MAN', 'MANUAL'),
+    ('REPUESTO_GUARDAR',             'CATALOGO',      'MAN', 'MANUAL'),
+    ('PLAN_MANTENIMIENTO_GUARDAR',   'MANTENIMIENTO', 'MAN', 'MANUAL')
+) AS v (accion, categoria, area, origen)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones a WHERE a.accion = v.accion);
+GO
+
 PRINT '-- V025 aplicada.';
 GO

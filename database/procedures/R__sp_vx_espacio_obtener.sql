@@ -9,6 +9,8 @@ GO
 --   disco_total_mb (NULL sin permiso), disco_libre_mb (NULL sin permiso),
 --   reserva_mb, capacidad_mb, porcentaje (DECIMAL(5,1)), limite ('DISCO' | 'LIMITE_10GB'),
 --   umbral_pct (NULL = nunca), ultima_compilacion (DATE), ultima_purga_utc.
+--   [S2 etapa 3] Agregadas al final: meta_pct (retencion_meta_pct, NULL si no esta) y meses_con_detalle (meses
+--   COMPILADO o ARCHIVADO: su detalle de 5 min sigue en la base). umbral y meta se leen con fn_vx_parametro.
 -- reserva = datos_usados + 2048 (un respaldo + 2 GB de log).
 -- capacidad = MIN(10240, datos_usados + disco_libre - reserva); sin permiso para
 --   sys.dm_os_volume_stats: 10240 y limite 'LIMITE_10GB'.
@@ -81,8 +83,9 @@ BEGIN
     DECLARE @pct DECIMAL(5, 1) = CASE WHEN @datos_usados * 100.0 / @capacidad > 999.9 THEN 999.9
                                       ELSE CAST(@datos_usados * 100.0 / @capacidad AS DECIMAL(5, 1)) END;
 
-    DECLARE @umbral INT = TRY_CAST((SELECT valor FROM dbo.ConfiguracionSistema WHERE clave = 'retencion_umbral_pct') AS INT);
+    DECLARE @umbral INT = TRY_CAST(NULLIF(dbo.fn_vx_parametro('retencion_umbral_pct', 'GLOBAL', NULL, NULL), N'') AS INT);
     IF @umbral IS NOT NULL AND @umbral NOT BETWEEN 50 AND 95 SET @umbral = NULL;
+    DECLARE @meta INT = TRY_CAST(NULLIF(dbo.fn_vx_parametro('retencion_meta_pct', 'GLOBAL', NULL, NULL), N'') AS INT);
 
     SET @porcentaje_out = @pct;
     SET @umbral_out = @umbral;
@@ -101,6 +104,8 @@ BEGIN
            @limite        AS limite,
            @umbral        AS umbral_pct,
            (SELECT MAX(mes) FROM dbo.CompilacionesMensuales)         AS ultima_compilacion,
-           (SELECT MAX(purgado_utc) FROM dbo.CompilacionesMensuales) AS ultima_purga_utc;
+           (SELECT MAX(purgado_utc) FROM dbo.CompilacionesMensuales) AS ultima_purga_utc,
+           @meta          AS meta_pct,
+           (SELECT COUNT(*) FROM dbo.CompilacionesMensuales WHERE estado IN ('COMPILADO', 'ARCHIVADO')) AS meses_con_detalle;
 END
 GO

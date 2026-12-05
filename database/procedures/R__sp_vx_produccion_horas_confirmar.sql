@@ -21,9 +21,14 @@ GO
 -- Una sola ejecucion a la vez (sp_getapplock); si otra esta en curso, sale sin hacer nada.
 -- Audita PROD_HORA_CONFIRMAR (AUTOMATICO) por cada hora confirmada.
 -- Devuelve: confirmadas, sellados, ocupado.
+-- [S2] (V026) Parametro opcional @instante (default ahora): es el «ahora» de la confirmacion y del sello, para que
+--      quien procesa horas pasadas (minado, cierre) use el mismo procedimiento. La linea se une por linea_id del lote
+--      (sin «1..6»); PROD_ESPERA_PAQUETE_MIN y CAMBIO_ESTADO_SIN_DATOS_MIN salen de fn_vx_parametro. El sello guarda
+--      ademas kwh, seg_marcha, arranques y rol_cero (tabla ancha de 5 minutos) en cada caja y el kwh del tramo.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_horas_confirmar
+    @instante DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -41,11 +46,12 @@ BEGIN
     DECLARE @confirmadas INT = 0, @sellados INT = 0;
 
     BEGIN TRY
-        DECLARE @espera INT = ISNULL(TRY_CAST((SELECT valor FROM dbo.ConfiguracionSistema WHERE clave = 'PROD_ESPERA_PAQUETE_MIN') AS INT), 15);
-        DECLARE @silencio INT = ISNULL(TRY_CAST((SELECT valor FROM dbo.ConfiguracionSistema WHERE clave = 'CAMBIO_ESTADO_SIN_DATOS_MIN') AS INT), 30);
-        DECLARE @contexto VARCHAR(20) = CASE DB_NAME() WHEN 'VERTEX_DEMO' THEN 'DEMO' ELSE 'REAL' END;
+        DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
+        DECLARE @espera INT = ISNULL(TRY_CAST(dbo.fn_vx_parametro('PROD_ESPERA_PAQUETE_MIN', 'GLOBAL', NULL, @ahora) AS INT), 15);
+        DECLARE @silencio INT = ISNULL(TRY_CAST(dbo.fn_vx_parametro('CAMBIO_ESTADO_SIN_DATOS_MIN', 'GLOBAL', NULL, @ahora) AS INT), 30);
+        DECLARE @contexto VARCHAR(20) = CASE WHEN DB_NAME() LIKE N'%DEMO' THEN 'DEMO' ELSE 'REAL' END;
 
-        DECLARE @tramo_id INT, @linea TINYINT, @lote VARCHAR(13), @numero SMALLINT,
+        DECLARE @tramo_id INT, @linea_id UNIQUEIDENTIFIER, @lote VARCHAR(20), @numero SMALLINT,
                 @inicio_clic DATETIME2(3), @inicio_real DATETIME2(3), @cierre_clic DATETIME2(3), @fin_real DATETIME2(3);
 
         DECLARE cur CURSOR LOCAL FAST_FORWARD FOR
@@ -56,7 +62,7 @@ BEGIN
         BEGIN
             BEGIN TRANSACTION;
 
-            SELECT @linea = t.linea, @numero = t.numero, @lote = l.codigo,
+            SELECT @linea_id = l.linea_id, @numero = t.numero, @lote = l.codigo,
                    @inicio_clic = t.inicio_clic, @inicio_real = t.inicio_real,
                    @cierre_clic = t.cierre_clic, @fin_real = t.fin_real
             FROM dbo.ProduccionTramos t WITH (UPDLOCK, HOLDLOCK)
@@ -79,7 +85,7 @@ BEGIN
                     SELECT DISTINCT h.equipo_id
                     FROM dbo.TomaInversorHistorial h
                     JOIN dbo.Tomas tm           ON tm.toma_id = h.toma_id
-                    JOIN dbo.CajasInversores c  ON c.caja_id = tm.caja_id AND c.linea = @linea
+                    JOIN dbo.CajasInversores c  ON c.caja_id = tm.caja_id AND c.linea_id = @linea_id
                     WHERE h.equipo_id IS NOT NULL AND h.desde <= @clic AND (h.hasta IS NULL OR h.hasta > @clic);
 
                     SELECT TOP (1) @hora = CAST(m.event_time AS DATETIME2(3))
@@ -91,7 +97,7 @@ BEGIN
 
                     IF @hora IS NOT NULL
                         SET @fuente = 'PAQUETE';
-                    ELSE IF SYSUTCDATETIME() >= DATEADD(MINUTE, @espera, @clic)
+                    ELSE IF @ahora >= DATEADD(MINUTE, @espera, @clic)
                          OR NOT EXISTS (SELECT 1
                                         FROM @ceros x
                                         JOIN dbo.Mediciones m ON m.equipo_id = x.equipo_id
@@ -133,25 +139,27 @@ BEGIN
             IF @fin_real IS NOT NULL
             BEGIN
                 INSERT INTO dbo.ProduccionTramoCajas
-                    (tramo_id, caja_id, caja_codigo, posicion, equipo_id, cero_codigo, piezas, m2, perdida, obstruido_s, horas, ah)
+                    (tramo_id, caja_id, caja_codigo, posicion, equipo_id, cero_codigo, piezas, m2, perdida, obstruido_s, horas, ah,
+                     kwh, seg_marcha, arranques, rol_cero)
                 SELECT @tramo_id, f.caja_id, f.caja_codigo, f.posicion, f.equipo_id, f.cero_codigo,
-                       f.piezas, f.m2, f.perdida, f.obstruido_s, f.horas, f.ah
+                       f.piezas, f.m2, f.perdida, f.obstruido_s, f.horas, f.ah,
+                       f.kwh, f.seg_marcha, f.arranques, f.rol_cero
                 FROM dbo.fn_vx_produccion_tramo_cajas(@tramo_id) f;
 
                 DECLARE @pz DECIMAL(14, 2), @m2 DECIMAL(14, 4), @perd DECIMAL(14, 2), @obs DECIMAL(12, 4),
-                        @horas DECIMAL(12, 4), @ah DECIMAL(14, 4);
-                SELECT @pz = NULL, @m2 = NULL, @perd = NULL, @obs = NULL, @horas = NULL, @ah = NULL;
-                SELECT @pz = r.piezas_prom, @m2 = r.m2_prom, @perd = r.perdida, @obs = r.obstruido_s, @horas = r.horas, @ah = r.ah
+                        @horas DECIMAL(12, 4), @ah DECIMAL(14, 4), @kwh DECIMAL(12, 3);
+                SELECT @pz = NULL, @m2 = NULL, @perd = NULL, @obs = NULL, @horas = NULL, @ah = NULL, @kwh = NULL;
+                SELECT @pz = r.piezas_prom, @m2 = r.m2_prom, @perd = r.perdida, @obs = r.obstruido_s, @horas = r.horas, @ah = r.ah, @kwh = r.kwh
                 FROM dbo.fn_vx_produccion_tramo_resumen(@tramo_id) r;
 
-                DECLARE @sellado DATETIME2(3) = SYSUTCDATETIME();
+                DECLARE @sellado DATETIME2(3) = @ahora;
                 DECLARE @texto NVARCHAR(MAX) = (
                     SELECT t.tramo_id, l.codigo AS lote, t.numero, t.linea, t.formato_id, t.area_m2,
                            t.inicio_clic, t.inicio_por, t.inicio_nota, t.inicio_real, t.inicio_fuente,
                            t.cierre_tipo, t.cierre_clic, t.cierre_por, t.cierre_nota, t.fin_real, t.fin_fuente,
                            @pz AS piezas_prom, @m2 AS m2_prom, @perd AS perdida, @obs AS obstruido_s,
-                           @horas AS horas, @ah AS ah, @sellado AS sellado_en,
-                           (SELECT c.caja_codigo, c.cero_codigo, c.piezas, c.m2, c.perdida, c.obstruido_s, c.horas, c.ah
+                           @horas AS horas, @ah AS ah, @kwh AS kwh, @sellado AS sellado_en,
+                           (SELECT c.caja_codigo, c.cero_codigo, c.piezas, c.m2, c.perdida, c.obstruido_s, c.horas, c.ah, c.kwh
                             FROM dbo.ProduccionTramoCajas c WHERE c.tramo_id = t.tramo_id ORDER BY c.id
                             FOR JSON PATH, INCLUDE_NULL_VALUES) AS cajas
                     FROM dbo.ProduccionTramos t
@@ -160,7 +168,7 @@ BEGIN
                     FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
 
                 UPDATE dbo.ProduccionTramos
-                SET piezas_prom = @pz, m2_prom = @m2, perdida = @perd, obstruido_s = @obs, horas = @horas, ah = @ah,
+                SET piezas_prom = @pz, m2_prom = @m2, perdida = @perd, obstruido_s = @obs, horas = @horas, ah = @ah, kwh = @kwh,
                     sellado_en = @sellado, hash = HASHBYTES('SHA2_256', @texto)
                 WHERE tramo_id = @tramo_id;
                 SET @sellados += 1;

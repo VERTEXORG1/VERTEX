@@ -12,6 +12,8 @@ GO
 -- sp_vx_produccion_config_leer: clave, valor, descripcion, actualizado_en, actualizado_por.
 -- sp_vx_produccion_config_cambiar: solo ADMINISTRADOR (50403); valor entero en su
 --   rango (50400); audita PROD_UMBRAL_CAMBIAR con antes/despues. La clave la pide el backend.
+-- [S2] (V019) fn_vx_parametro lee primero ParametrosHistorial: el cambio tambien cierra la vigencia GLOBAL anterior de la
+--      clave (si existe) y abre otra con el valor nuevo, para que la funcion y ConfiguracionSistema digan lo mismo.
 -- Re-ejecutable.
 -- ============================================================
 
@@ -51,6 +53,16 @@ BEGIN
     UPDATE dbo.ConfiguracionSistema
     SET valor = CAST(@v AS NVARCHAR(20)), actualizado_en = @ahora, actualizado_por = @actor_id
     WHERE clave = @clave;
+
+    -- vigencia en ParametrosHistorial (solo si la clave ya tiene una vigente GLOBAL)
+    IF EXISTS (SELECT 1 FROM dbo.ParametrosHistorial WHERE clave = @clave AND ambito = 'GLOBAL' AND ambito_id IS NULL AND vigente_hasta IS NULL)
+    BEGIN
+        UPDATE dbo.ParametrosHistorial SET vigente_hasta = CASE WHEN vigente_desde < @ahora THEN @ahora ELSE DATEADD(MILLISECOND, 10, vigente_desde) END
+        WHERE clave = @clave AND ambito = 'GLOBAL' AND ambito_id IS NULL AND vigente_hasta IS NULL;
+        INSERT INTO dbo.ParametrosHistorial (clave, ambito, ambito_id, valor, vigente_desde, cambiado_por, motivo)
+        SELECT @clave, 'GLOBAL', NULL, CAST(@v AS NVARCHAR(20)), MAX(vigente_hasta), @actor_id, N'Cambio desde la consola (sp_vx_produccion_config_cambiar)'
+        FROM dbo.ParametrosHistorial WHERE clave = @clave AND ambito = 'GLOBAL' AND ambito_id IS NULL;
+    END
 
     DECLARE @motivo NVARCHAR(300) = CONCAT(@clave, N': ', @antes, N' -> ', @v);
     DECLARE @a NVARCHAR(MAX) = (SELECT @antes AS valor FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);

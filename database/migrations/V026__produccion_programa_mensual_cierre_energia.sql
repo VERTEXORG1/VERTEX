@@ -295,5 +295,16 @@ GROUP BY l.producto_id, pr.nombre, l.formato_id, f.codigo, l.linea_id, ln.codigo
          COALESCE(pm.mes, DATEFROMPARTS(YEAR(l.inicio_prog), MONTH(l.inicio_prog), 1));
 GO
 
+-- [S2] Etapa 3: acciones de auditoria y parametros que usan los procedimientos de V026 (produccion) (idempotente).
+INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+SELECT v.accion, v.categoria, v.area, v.origen
+FROM (VALUES
+    ('PROD_PROGRAMA_MODIFICAR', 'PROGRAMA', 'PRO', 'MANUAL'),
+    ('PROD_LOTE_CERRAR',        'LOTE',     'PRO', 'MANUAL'),
+    ('PROD_CAPACIDAD_GUARDAR',  'PROGRAMA', 'PRO', 'MANUAL')
+) AS v (accion, categoria, area, origen)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones a WHERE a.accion = v.accion);
+GO
+
 PRINT '-- V026 aplicada.';
 GO

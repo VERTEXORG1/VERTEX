@@ -6,9 +6,11 @@ GO
 -- R__sp_vx_actor_produccion_verificar.sql
 -- Auxiliar de los procedimientos de la consola: comprueba que quien hace
 -- el cambio (@actor_id) es un usuario activo con rol ADMINISTRADOR o DIRECTOR_PRODUCCION
--- (programa de produccion, V015). Copia de sp_vx_actor_admin_verificar.
+-- (programa de produccion, V015; calendario de lineas y capacidades, V023/V026).
 -- Si no, escribe DENEGADO en Auditoria y lanza 50403.
 -- Devuelve por OUTPUT el username y el contexto ('DEMO' / 'REAL').
+-- [S2] El contexto sale del nombre de la base (termina en DEMO = DEMO; cualquier otra, incluida la de
+--      pruebas, = REAL), igual que el resto de los auxiliares.
 -- Requiere V007 y V015. Re-ejecutable.
 -- ============================================================
 
@@ -24,7 +26,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @contexto = CASE DB_NAME() WHEN 'VERTEX_DEMO' THEN 'DEMO' ELSE 'REAL' END;
+    SET @contexto = CASE WHEN DB_NAME() LIKE N'%DEMO' THEN 'DEMO' ELSE 'REAL' END;
     SET @username = NULL;
     DECLARE @puede BIT = 0;
 

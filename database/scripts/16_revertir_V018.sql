@@ -184,6 +184,10 @@ WHERE c.object_id = OBJECT_ID('dbo.TiposEquipo')
 EXEC (@sql);
 GO
 
+-- [S2] etapa 3: quita las acciones de auditoria agregadas por esta migracion
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL DELETE FROM dbo.AuditoriaAcciones WHERE accion IN ('TIPO_EQUIPO_GUARDAR','FUNCION_MOTOR_GUARDAR','PERFIL_EQUIPO_GUARDAR','MODELO_INVERSOR_GUARDAR','MAPA_REGISTROS_GUARDAR','CODIGO_FALLA_GUARDAR','TIPO_COMPONENTE_GUARDAR','COMPONENTE_GUARDAR','EQUIPO_GUARDAR','MOTOR_GUARDAR','EQUIPO_ROL_CAMBIAR');
+GO
+
 DELETE FROM dbo.schema_migrations WHERE version = 'V018';
 PRINT '-- V018 revertida.';
 GO

@@ -270,5 +270,38 @@ BEGIN
 END
 GO
 
+-- ------------------------------------------------------------
+-- 6) [S2 etapa 3] Parametros y acciones de auditoria que usan los procedimientos del cierre (idempotente)
+--    ANOMALIA_IDX_UMBRAL: indice de anomalia (adimensional; la lectura lo guarda x1000) desde el que un punto cuenta como
+--      anomalo en ResumenMensualEquipo.puntos_anomalos (supuesto a calibrar con la linea base real).
+--    GRAFICA_VARIABLES: variables (codigos) que sp_vx_compilacion_mensual resume por hora desde la tabla ancha para la grafica.
+-- ------------------------------------------------------------
+INSERT INTO dbo.ConfiguracionSistema (clave, valor, descripcion, solo_lectura)
+SELECT v.clave, v.valor, v.descripcion, 0
+FROM (VALUES
+    ('ANOMALIA_IDX_UMBRAL', N'1.0', N'Indice de anomalia desde el cual un punto de 5 min cuenta como anomalo en el cierre mensual (supuesto a calibrar).'),
+    ('GRAFICA_VARIABLES',   N'CORRIENTE_MOTOR,TEMPERATURA_MOT,POTENCIA_MOT,FRECUENCIA_SALIDA,VOLTAJE_MOTOR',
+                            N'Variables (codigos) que el cierre resume por hora, desde la tabla ancha, para la grafica mensual.')
+) AS v (clave, valor, descripcion)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ConfiguracionSistema c WHERE c.clave = v.clave);
+GO
+IF OBJECT_ID('dbo.ParametrosHistorial', 'U') IS NOT NULL
+    INSERT INTO dbo.ParametrosHistorial (clave, ambito, ambito_id, valor, vigente_desde, motivo)
+    SELECT c.clave, 'GLOBAL', NULL, c.valor, '2026-07-01', N'V027: semilla'
+    FROM dbo.ConfiguracionSistema c
+    WHERE c.clave IN ('ANOMALIA_IDX_UMBRAL', 'GRAFICA_VARIABLES')
+      AND NOT EXISTS (SELECT 1 FROM dbo.ParametrosHistorial p WHERE p.clave = c.clave AND p.ambito = 'GLOBAL' AND p.ambito_id IS NULL AND p.vigente_hasta IS NULL);
+GO
+IF OBJECT_ID('dbo.AuditoriaAcciones', 'U') IS NOT NULL
+    INSERT INTO dbo.AuditoriaAcciones (accion, categoria, area, origen)
+    SELECT v.accion, v.categoria, v.area, v.origen
+    FROM (VALUES
+        ('ARCHIVO_MENSUAL_REGISTRAR', 'RETENCION', 'AJU', 'MANUAL'),
+        ('COPIA_ARCHIVO_REGISTRAR',   'RETENCION', 'AJU', 'MANUAL'),
+        ('CIERRE_MES_ARCHIVAR',       'RETENCION', 'AJU', 'MANUAL')
+    ) AS v (accion, categoria, area, origen)
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.AuditoriaAcciones c WHERE c.accion = v.accion);
+GO
+
 PRINT '-- V027 aplicada.';
 GO

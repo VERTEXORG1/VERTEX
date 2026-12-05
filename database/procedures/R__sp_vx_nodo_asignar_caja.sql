@@ -7,7 +7,7 @@ GO
 -- Asigna un nodo (ESP32) a una caja ACTIVA (V012). Solo administrador (50403).
 -- Un nodo gobierna una sola caja a la vez. Cierra la asignacion anterior y abre
 -- la nueva (misma hora UTC, sin traslape).
---   - @motivo obligatorio (50400). Nodo o caja inexistente: 50404.
+--   - @motivo obligatorio (50400). Nodo o caja inexistente: 50404. [S2] Un nodo RECEPTOR_BANCO no se asigna a una caja (50400).
 --   - Caja apagada: 50400 y el mensaje empieza por 'CAJA_APAGADA'.
 --   - Si el nodo esta abierto en OTRA caja y @confirmar_traslado = 0: 50409 con
 --     mensaje 'TRASLADO_REQUIERE_CONFIRMACION' (el backend responde 409).
@@ -42,9 +42,12 @@ BEGIN
         THROW 50400, N'El motivo es obligatorio.', 1;
 
     DECLARE @nodo_id UNIQUEIDENTIFIER, @caja_id UNIQUEIDENTIFIER, @caja_activa BIT;
-    SELECT @nodo_id = nodo_id FROM dbo.Nodos WHERE mac = @mac;
+    DECLARE @tipo_nodo VARCHAR(14);
+    SELECT @nodo_id = nodo_id, @tipo_nodo = tipo FROM dbo.Nodos WHERE mac = @mac;
     IF @nodo_id IS NULL
         THROW 50404, N'El nodo no esta registrado.', 1;
+    IF @tipo_nodo = 'RECEPTOR_BANCO'
+        THROW 50400, N'Un receptor de banco no gobierna una caja: vive en un lugar (Nodos.lugar_id).', 1;   -- [S2] V017
     SELECT @caja_id = caja_id, @caja_activa = activa FROM dbo.CajasInversores WHERE codigo = @caja_codigo;
     IF @caja_id IS NULL
         THROW 50404, N'La caja no existe.', 1;
