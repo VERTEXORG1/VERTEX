@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="VERTEX · F07 · implementación del modelo nuevo (S0–S15)" company="" webLink="" view-date="2026-12-07" view-index="0" gantt-divider-location="560" resource-divider-location="300" version="3.3.3309" locale="es">
+    <description><![CDATA[Cronograma de referencia del charter v0.3 §10. Fechas solo de referencia (decisión 100): se trabaja a diario, en dúo con Claude y agentes, sin festivos. 1 día = 1 sesión de trabajo (4 h).]]></description>
+    <view zooming-state="default:3" id="gantt-chart">
+        <field id="tpd3" name="Nombre" width="380" order="0"/>
+        <field id="tpd4" name="Inicio" width="80" order="1"/>
+        <field id="tpd5" name="Fin" width="80" order="2"/>
+        <field id="tpd12" name="Costo" width="90" order="3"/>
+        <option id="taskLabelRight" value="name"/>
+    </view>
+    <view id="resource-table">
+        <field id="0" name="Nombre" width="200" order="0"/>
+        <field id="1" name="Función" width="120" order="1"/>
+    </view>
+    <calendars>
+        <day-types>
+            <day-type id="0"/>
+            <day-type id="1"/>
+            <default-week id="1" name="default" sun="0" mon="0" tue="0" wed="0" thu="0" fri="0" sat="0"/>
+            <only-show-weekends value="false"/>
+            <overriden-day-types/>
+            <days/>
+        </day-types>
+    </calendars>
+    <tasks empty-milestones="true">
+        <taskproperties>
+            <taskproperty id="tpd0" name="type" type="default" valuetype="icon"/>
+            <taskproperty id="tpd1" name="priority" type="default" valuetype="icon"/>
+            <taskproperty id="tpd2" name="info" type="default" valuetype="icon"/>
+            <taskproperty id="tpd3" name="name" type="default" valuetype="text"/>
+            <taskproperty id="tpd4" name="begindate" type="default" valuetype="date"/>
+            <taskproperty id="tpd5" name="enddate" type="default" valuetype="date"/>
+            <taskproperty id="tpd6" name="duration" type="default" valuetype="int"/>
+            <taskproperty id="tpd7" name="completion" type="default" valuetype="int"/>
+            <taskproperty id="tpd8" name="coordinator" type="default" valuetype="text"/>
+            <taskproperty id="tpd9" name="predecessorsr" type="default" valuetype="text"/>
+        </taskproperties>
+        <task id="0" uid="f7d07eca55385a93a5f9368a64259cdd" name="Preparación" color="#8cb6ce" meeting="false" start="2026-12-04" duration="70" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            <task id="4" uid="779da3a8c2ba5acda02c55c828dcd27b" name="Servicios · Claude Pro (20 USD) + servidor Hetzner (~9 USD) · 3 meses" color="#8cb6ce" meeting="false" start="2026-12-07" duration="67" complete="0" expand="true" cost-manual-value="278400" cost-calculated="false">
+                <notes><![CDATA[29 USD/mes a TRM 3.200; prorrateado en la duración del proyecto.]]></notes>
+            </task>
+            <task id="5" uid="641005d427a75e209112669121b83a8b" name="S0 · documentación · límite de 10 GB" color="#8cb6ce" meeting="false" start="2026-12-07" duration="1" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Corregir documentos y código que dicen 50 GB. Obligatorio antes de S2. Tamaño 1 sesión.]]></notes>
+                <depend id="7" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="6" uid="882423e0c13f54a08afe9633edea34e8" name="S1 · base de datos · aprobación de F05" color="#8cb6ce" meeting="false" start="2026-12-04" duration="2" complete="100" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Hecho: F05 aprobada el 05/12/2026 (marca fase-F05). Tamaño 1–2 sesiones.]]></notes>
+                <depend id="7" type="2" difference="0" hardness="Strong"/>
+            </task>
+        </task>
+        <task id="1" uid="a57abb7faf515e7ba381915f7cb220bd" name="Base de datos y minado (VERTEX_PRUEBA)" color="#8cb6ce" meeting="false" start="2026-12-08" duration="11" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            <task id="7" uid="dede5bc854995a48b146b90afe3c34ff" name="S2 · base de datos · migraciones y procedimientos en VERTEX_PRUEBA" color="#8cb6ce" meeting="false" start="2026-12-08" duration="4" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[V001–V028 con reversas probadas y todos los procedimientos del minado y del cierre. Tamaño 3–4.]]></notes>
+                <depend id="8" type="2" difference="0" hardness="Strong"/>
+                <depend id="9" type="2" difference="0" hardness="Strong"/>
+                <depend id="21" type="2" difference="0" hardness="Strong"/>
+                <depend id="22" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="8" uid="b28b0509769d5183a709b5206add07ac" name="Hito · modelo nuevo listo en VERTEX_PRUEBA" color="#000000" meeting="true" start="2026-12-12" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            </task>
+            <task id="9" uid="1a48c2cbb02552fa9ff177c2bc3d8871" name="S3 · base de datos · minado de julio" color="#8cb6ce" meeting="false" start="2026-12-12" duration="3" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Piloto completo: julio cada 5 min, cierre mensual, 4 copias, prueba de restauración y purga. Configuración congelada. Tamaño 2–3.]]></notes>
+                <depend id="10" type="2" difference="0" hardness="Strong"/>
+                <depend id="12" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="10" uid="4d783dbae230535297f66a6e35698524" name="S5 · base de datos · minado de agosto a noviembre" color="#8cb6ce" meeting="false" start="2026-12-15" duration="4" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Mismo ciclo mes a mes; diciembre queda como mes en curso. Configuración congelada. Tamaño 3–4.]]></notes>
+                <depend id="11" type="2" difference="0" hardness="Strong"/>
+                <depend id="13" type="2" difference="0" hardness="Strong"/>
+                <depend id="14" type="2" difference="0" hardness="Strong"/>
+                <depend id="15" type="2" difference="0" hardness="Strong"/>
+                <depend id="16" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="11" uid="5ee5490dd3ff5db594704500474fdcb9" name="Hito · minado hasta noviembre" color="#000000" meeting="true" start="2026-12-19" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            </task>
+        </task>
+        <task id="2" uid="f1000364417052efb27b1059333d0618" name="Pantallas, consola y costos" color="#8cb6ce" meeting="false" start="2026-12-15" duration="10" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            <task id="12" uid="5ca4e5211bd25c85b624433c7e0d2ba1" name="S4 · frontend · red y nodos" color="#8cb6ce" meeting="false" start="2026-12-15" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Pestaña Red y nodos, casos de Bandeja, Señales y batería. Tamaño 2.]]></notes>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="13" uid="b6dda56c057c5cbbb9192bb34eb53128" name="S6 · consola · configuración de planta" color="#8cb6ce" meeting="false" start="2026-12-19" duration="3" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Planta, Lugares, Modelos, Usuarios, Roles, Registros y Administración › Tablas; quitar «1..6» fijo. Puede ir desde S2 sobre una copia aparte. Tamaño 3.]]></notes>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="14" uid="d748b67491585d26b14603b8fac67f50" name="S7 · producción · carga inmutable y cierre de lote (pantallas)" color="#8cb6ce" meeting="false" start="2026-12-19" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Tamaño 2.]]></notes>
+                <depend id="17" type="2" difference="0" hardness="Strong"/>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="15" uid="d764940833a35ce79e5eb5762ad7eecd" name="S8 · mantenimiento · paros, órdenes y repuestos (pantallas)" color="#8cb6ce" meeting="false" start="2026-12-19" duration="3" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Tamaño 3.]]></notes>
+                <depend id="17" type="2" difference="0" hardness="Strong"/>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="16" uid="c7487d664612510e9c46adc9642b64b5" name="S10 · frontend · gráficas comparables, exportables e historial" color="#8cb6ce" meeting="false" start="2026-12-19" duration="3" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Tamaño 2–3.]]></notes>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="17" uid="46ddfe3a4e865bd29653b524bdbe0c41" name="S9a · costos · precios con vigencia" color="#8cb6ce" meeting="false" start="2026-12-22" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Tamaño 1–2. No depende de factura ni contadores.]]></notes>
+                <depend id="18" type="2" difference="0" hardness="Strong"/>
+                <depend id="19" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="18" uid="1a81eacf91d2538aa52bb990b5292409" name="S9b · costos · cobertura con contadores y factura" color="#8cb6ce" meeting="false" start="2026-12-24" duration="1" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Fuera de la ruta crítica: espera factura y contadores de los ingenieros de planta. No bloquea S11, S12 ni S14. Tamaño 1.]]></notes>
+            </task>
+        </task>
+        <task id="3" uid="66f201909db65927ad5b51329750fac6" name="Volcado, captura real y paso a producción" color="#8cb6ce" meeting="false" start="2026-12-12" duration="62" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            <task id="19" uid="6b3fa1c3b9445f00ae2062a6abd4b1d0" name="S11 · base de datos · espacio y volcado a VERTEX_DEMO" color="#8cb6ce" meeting="false" start="2026-12-24" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Liberar espacio, pasar esquema y minado, desplegar (push y despliegue con permiso). Tamaño 2.]]></notes>
+                <depend id="20" type="2" difference="0" hardness="Strong"/>
+                <depend id="23" type="2" difference="0" hardness="Strong"/>
+                <depend id="29" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="20" uid="279f5138c400538f821396e52b91e7f6" name="Hito · VERTEX_DEMO con el modelo nuevo en producción" color="#000000" meeting="true" start="2026-12-26" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            </task>
+            <task id="21" uid="3a4e01a991935c69b6f8d3e85b56d67e" name="S12 · compra · hardware del piloto (1 caja)" color="#8cb6ce" meeting="false" start="2026-12-12" duration="1" complete="0" expand="true" cost-manual-value="7700000" cost-calculated="false">
+                <notes><![CDATA[Estimado de F01b §1c: 1 caja, 2 SIM por 6 meses y ensayos (7,7 M COP). Compra con aprobación del usuario.]]></notes>
+                <depend id="23" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="22" uid="b8f857bbe3ba57fc8142c4f902c60218" name="S12 · firmware · preparar firmware (RSSI, reinicio, eventos del inversor)" color="#8cb6ce" meeting="false" start="2026-12-12" duration="1" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Puede adelantarse desde S2; no toca VERTEX_PRUEBA.]]></notes>
+                <depend id="23" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="23" uid="46ce63c6cab85abea394840f76583bd4" name="S12 · firmware · captura real en una caja (instalación y envío al servidor)" color="#8cb6ce" meeting="false" start="2026-12-26" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Nodo + inversor + sonda reales. Tamaño total de S12: 3.]]></notes>
+                <depend id="24" type="2" difference="0" hardness="Strong"/>
+                <depend id="26" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="24" uid="f5e78affd46e51708eff816201cf6e6a" name="S12 · prueba · 2 semanas de captura (O7: pérdida &lt; 1 %)" color="#a0a0a0" meeting="false" start="2026-12-28" duration="14" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Espera de medición, sin sesiones de trabajo.]]></notes>
+                <depend id="25" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="25" uid="9dceb807009e5bfbac614e84dc7b26c9" name="Hito · captura real estable" color="#000000" meeting="true" start="2027-01-11" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <depend id="27" type="2" difference="0" hardness="Strong"/>
+                <depend id="29" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="26" uid="54441cb38ee255e1a3ebce5da5900d7a" name="S13 · compra · balizas BLE con acelerómetro" color="#8cb6ce" meeting="false" start="2026-12-28" duration="1" complete="0" expand="true" cost-manual-value="2368000" cost-calculated="false">
+                <notes><![CDATA[Piloto 250–740 USD sin verificar (charter §10); se toma el máximo a TRM 3.200. Compra con aprobación del usuario.]]></notes>
+                <depend id="27" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="27" uid="5862a4a6fcf85c50aac8b13c32a54fa3" name="S13 · hardware · piloto de ubicación BLE (montaje y firmware)" color="#8cb6ce" meeting="false" start="2027-01-11" duration="4" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[1 línea, 4–6 nodos, 5 balizas. Tamaño 3–4.]]></notes>
+                <depend id="28" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="28" uid="da4594ced3435befa32c019d47beeac6" name="S13 · prueba · ~2 semanas en planta" color="#a0a0a0" meeting="false" start="2027-01-15" duration="14" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            </task>
+            <task id="29" uid="01711371dfea5551a3ab48e82ae4613e" name="S14 · operación · paso a datos reales" color="#8cb6ce" meeting="false" start="2027-01-11" duration="2" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Base real con captura estable y cierre mensual real. Tamaño 2.]]></notes>
+                <depend id="30" type="2" difference="0" hardness="Strong"/>
+                <depend id="32" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="30" uid="d2fadd0e060652d8a7e4c27b693f5012" name="S14 · operación · ~1 mes de datos reales" color="#a0a0a0" meeting="false" start="2027-01-13" duration="30" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <depend id="31" type="2" difference="0" hardness="Strong"/>
+            </task>
+            <task id="31" uid="0b6cfc1c53aa536786dd96e69eeb6dd2" name="Hito · borrar VERTEX_DEMO" color="#000000" meeting="true" start="2027-02-12" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+            </task>
+            <task id="32" uid="c99db827602e59a2b82e55855f1db806" name="S15 · equipos · motores de tramo de correa (futuro, por definir)" color="#000000" meeting="true" start="2027-01-13" duration="0" complete="0" expand="true" cost-manual-value="0" cost-calculated="true">
+                <notes><![CDATA[Tamaño por definir; se planifica al cerrar S14.]]></notes>
+            </task>
+        </task>
+    </tasks>
+    <resources>
+        <resource id="0" name="Usuario y Claude" function="Default:0" contacts="" phone="">
+            <rate name="standard" value="480000"/>
+        </resource>
+    </resources>
+    <allocations>
+        <allocation task-id="5" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="6" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="7" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="9" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="10" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="12" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="13" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="14" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="15" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="16" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="17" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="18" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="19" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="22" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="23" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="27" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+        <allocation task-id="29" resource-id="0" function="Default:0" responsible="true" load="100.0"/>
+    </allocations>
+    <vacations/>
+    <previous/>
+    <roles roleset-name="Default"/>
+</project>

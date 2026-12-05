@@ -174,3 +174,4 @@ Si dos fuentes se contradicen, gana la más reciente y se anota en la fila. Abre
 | 97 | Bodega de reserva y lavado: puntos del plano (Lugares), sin dirección | 05/12 | usuario |
 | 98 | Alias con formato **código · área · tema** en fases, sprints y commits (p. ej. `F07: S3 · base de datos · minado de julio · …`) | 05/12 | usuario |
 | 99 | Orden de sprints del charter v0.3 aceptado (S0 con S1; S10 desde S5; S9b fuera de la ruta crítica) | 05/12 | usuario |
+| 100 | **Fechas del Gantt solo de referencia:** trabajo diario en dúo con Claude y agentes (domingos y festivos incluidos), según horas y tokens; calendario de 7 días, 1 día = 1 sesión (4 h). Un sprint nunca espera una fecha. Costos: hora de programador senior (120.000 COP/h, estimado), Claude Pro 20 USD/mes, Hetzner ~9 USD/mes, TRM 3.200. GitHub: hitos E0 S1–S6 ya cerrados. Herramienta: GanttProject 3.3 (instalado) | 05/12 | usuario |

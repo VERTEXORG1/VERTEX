@@ -116,3 +116,17 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
 ## Archivos tocados
 - Este `ESTADO.md`; `boceto_C3/` (nuevo; commit 6221254); `conciliacion_C3_F05_F06.md` (nuevo, sin commit); F05 y F06 `ESTADO.md`, `diccionario_de_datos.md`, `migraciones_en_papel.md` y
   `charter_del_proyecto.md` (preguntas cerradas el 04/12).
+
+## Aprobación de F05 y F06 y siguiente paso (05/12/2026)
+- F05 y F06 aprobadas (commit 11592e6, marcas `fase-F05` y `fase-F06`); CLAUDE.md al día (1360840). Sin push de nada del 05/12.
+- **Siguiente: Gantt e hitos.** Cronograma S0–S15 desde el charter §10 (dependencias, paralelos y tamaños en sesiones) en
+  GanttProject/ProjectLibre (archivo MS Project XML en `docs/fases/F07_implementacion/gantt/`) y hitos S0–S15 en GitHub
+  (además cerrar los hitos E0 «S5» y «S6»), **con permiso aparte** para GitHub y para el push. Luego S0 junto con S1.
+
+## Gantt de F07 (05/12/2026)
+- Entregables en `gantt/`: `F07_cronograma.gan` (GanttProject 3.3, el que se edita), `F07_cronograma.xml` (MS Project XML) y
+  `README.md` (tabla de sprints, ruta crítica, paralelos, hitos y costos). Decisión 100: fechas solo de referencia.
+- Referencia: S0 el 07/12/2026 → volcado S11 el 25/12 → captura estable 11/01/2027 → borrar `VERTEX_DEMO` 12/02/2027.
+  41 sesiones; costo estimado 30,0 M COP (mano de obra 19,7 M; hardware piloto 7,7 M; BLE 2,4 M; servicios 0,3 M).
+- Prueba: GanttProject 3.3 abrió el `.gan` y lo exportó a CSV con las mismas fechas, dependencias y costos.
+- Pendiente con permiso aparte: crear los hitos S0–S15 en GitHub (los de E0 ya están cerrados) y el push del 05/12.
