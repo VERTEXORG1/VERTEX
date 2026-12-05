@@ -17,7 +17,7 @@ export interface Espacio {
   reservaMb: number;
   capacidadMb: number;
   porcentaje: number;
-  limite: 'DISCO' | 'EXPRESS_50GB';
+  limite: 'DISCO' | 'LIMITE_10GB';
   /** null = «nunca» purgar */
   umbralPct: number | null;
   ultimaCompilacion: string | null;
@@ -47,16 +47,16 @@ export const UMBRALES: { valor: number | null; texto: string }[] = [
 ];
 
 export const ESPACIO_DEMO: Espacio = {
-  datosUsadosMb: 12288,
-  datosArchivoMb: 20480,
+  datosUsadosMb: 2458,
+  datosArchivoMb: 4096,
   logUsadosMb: 256,
   logArchivoMb: 1024,
   discoTotalMb: null,
   discoLibreMb: null,
-  reservaMb: 14336,
-  capacidadMb: 51200,
+  reservaMb: 4506,
+  capacidadMb: 10240,
   porcentaje: 24,
-  limite: 'EXPRESS_50GB',
+  limite: 'LIMITE_10GB',
   umbralPct: 80,
   ultimaCompilacion: null,
   ultimaPurgaUtc: null,

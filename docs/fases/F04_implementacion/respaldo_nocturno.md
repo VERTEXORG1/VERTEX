@@ -24,7 +24,7 @@ Medido en el servidor (29/11/2026):
 - Cada noche: ~0,45 GB. **Siete respaldos: ~3,2 GB** (el 12 % de lo libre). `VERTEX_REAL` suma menos de 0,1 GB mientras esté casi vacía; crecerá con los datos reales.
 - Drive (5 semanas): ~2,3 GB de los 15 GB gratuitos.
 - El script se niega a correr si quedan menos de 3 GB libres.
-- Cuando `VERTEX_REAL` crezca (hasta 50 GB por base en Express), revisar este cálculo.
+- Cuando `VERTEX_REAL` crezca (hasta el límite operativo de 10 GB por base), revisar este cálculo.
 
 ## Cómo activarlo (cuando lo apruebes)
 

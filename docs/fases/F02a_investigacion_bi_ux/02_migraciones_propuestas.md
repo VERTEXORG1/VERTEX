@@ -74,7 +74,7 @@ Los 30 días eran solo un supuesto. La regla que decidí:
 - Aplica solo a `VERTEX_REAL`. `VERTEX_DEMO` no se purga.
 
 ### Lo que encontré
-- **Express 2025 admite hasta 50 GB por base; Express 2022, hasta 10 GB** (Microsoft, 2025a; 2025b).
+- **Express 2025 admite más espacio por base que Express 2022** (Microsoft, 2025a; 2025b). [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026].
 - **Express sí admite compresión, particionado y columnstore, pero no SQL Server Agent ni la reconstrucción de índices en línea** (Microsoft, 2025a; 2025b).
 - **Borrar por particiones de fecha ("ventana deslizante") es solo un cambio de metadatos: no borra fila por fila ni llena el registro de transacciones** (Microsoft, 2026a).
 - **Si hay que borrar por filas, conviene hacerlo en lotes de unas 10.000, empezando por las más antiguas** (Microsoft, 2026a).
@@ -99,7 +99,7 @@ Son unas 2 a 3 veces menos que los ~9 GB del informe 07, porque ahora son 5 min 
 
 | Dónde | Límite | Primera purga (80 %) | Cada purga libera (80 → 50 %) |
 |---|---|---|---|
-| Servidor actual (Express 2025) | 50 GB por base, o menos si el disco del servidor tiene menos espacio libre [por confirmar] | A los 10–14 meses (cota) o 18–27 meses (turnos) | 15 GB, unos 4–10 meses de los datos más viejos |
+| Servidor actual (Express 2025) | 10 GB por base (límite operativo), o menos si el disco tiene menos espacio libre [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026] | Por recalcular con 10 GB (el cálculo original usaba el tope del producto) | 3 GB (80 → 50 % de 10 GB) |
 | Base de la empresa con 2 TB | 2 TB | Más de 30 años | — |
 
 Con 2 TB la purga casi nunca ocurriría. Igual queda programada, porque el límite es un parámetro (`LIMITE_ALMACENAMIENTO_GB`) y sirve en cualquier servidor.
@@ -119,7 +119,7 @@ Con 2 TB la purga casi nunca ocurriría. Igual queda programada, porque el lími
 
 1. **Retención:** la regla 80 % / 50 % del §5 reemplaza la de "~1 mes". Cambia la regla "nunca se borran mediciones" solo para `VERTEX_REAL`. Para los períodos ya purgados, el dashboard leerá la caché de V008 y los resúmenes (trabajo de F03).
 2. **Regla de huecos:** un hueco ya no es mantenimiento. Hasta 24 h sin señal = APAGADO. Desde 24 h, aviso rojo, amarillo o gris (§4), y el mantenimiento sale solo de mi marca manual. Esto cambia el cálculo entregado (`sp_vx_resumen_estados`, regla 1).
-3. **SQL Server:** el servidor ya tiene **SQL Server 2025 Express**, según `docs/OPERACION.md`. Es gratis y no hay que instalar nada. Esa nota dice "10 GB por base", pero según Microsoft el límite de 2025 es 50 GB: hay que corregir la nota. Cuando se pase a la base de la empresa, ella fija la edición y el espacio.
+3. **SQL Server:** el servidor ya tiene **SQL Server 2025 Express**, según `docs/OPERACION.md`. Es gratis y no hay que instalar nada. Esa nota debe decir "límite operativo de 10 GB por base" [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026]. Cuando se pase a la base de la empresa, ella fija la edición y el espacio.
 4. **Volumen:** queda el estimado del §5 (1,5–4,1 GB/mes). Lo confirmo midiendo un mes real del piloto.
 5. **Opción A de respaldo:** antes de empezar a programar la Opción B (F03), dejo una copia fija del proyecto tal como está, con la Opción A disponible, por si la empresa no permite leer los inverters (ver `ESTADO.md`).
 

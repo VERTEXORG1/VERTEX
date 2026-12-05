@@ -56,7 +56,7 @@ Las bajas nunca borran: dejan el elemento "dado de baja" con fecha, para no perd
 
 No encontré una fuente de UX sobre este caso. Propongo lo siguiente, sin fuente:
 - La purga es por capacidad: al 80 % de espacio ocupado se borra lo más antiguo hasta bajar al 50 % (`02_migraciones_propuestas.md` §5). Al elegir un período ya purgado aparece un aviso fijo: "Detalle disponible desde el DD/MM. Antes de esa fecha solo hay totales y gráficas".
-- En la sección de administrador, un indicador muestra el espacio ocupado (p. ej. "62 % de 50 GB") y la fecha de la última purga.
+- En la sección de administrador, un indicador muestra el espacio ocupado (p. ej. "62 % de 10 GB" [corregido en S0 (05/12/2026): límite operativo de 10 GB por base]) y la fecha de la última purga.
 - En la tendencia, una línea vertical marca dónde empieza el detalle.
 
 ## Referencias

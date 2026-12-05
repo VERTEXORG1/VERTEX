@@ -37,7 +37,7 @@ const DETALLE = [{ cero: 'CERO-001', variable_codigo: 'TEMPERATURA_MOT', hora: n
 beforeEach(() => {
   ejecutarSp.mockReset();
   ejecutarSp.mockImplementation(async (nombre: string) => {
-    if (nombre.endsWith('espacio_obtener')) return res([{ datos_usados_mb: 1000, disco_libre_mb: null, porcentaje: 12.5, limite: 'EXPRESS_50GB', umbral_pct: 80, ultima_compilacion: new Date('2026-10-01T00:00:00Z') }]);
+    if (nombre.endsWith('espacio_obtener')) return res([{ datos_usados_mb: 1000, disco_libre_mb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbral_pct: 80, ultima_compilacion: new Date('2026-10-01T00:00:00Z') }]);
     if (nombre.endsWith('compilaciones_listar')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 10, graficas: 6 }]);
     if (nombre.endsWith('compilacion_datos')) return res(HORAS, TRAMOS, DETALLE);
     if (nombre.endsWith('compilacion_mensual')) return res([{ resultado: 'OK' }]);
@@ -64,7 +64,7 @@ describe('GET /espacio', () => {
   it('devuelve el procedimiento en camelCase', async () => {
     const r = await request(app).get('/api/admin/espacio').set(admin);
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ datosUsadosMb: 1000, discoLibreMb: null, porcentaje: 12.5, limite: 'EXPRESS_50GB', umbralPct: 80, ultimaCompilacion: '2026-10' });
+    expect(r.body).toMatchObject({ datosUsadosMb: 1000, discoLibreMb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbralPct: 80, ultimaCompilacion: '2026-10' });
   });
 });
 

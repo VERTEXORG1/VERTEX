@@ -137,7 +137,7 @@ export function DialogoEspacio({ espacio, onCerrar, onCambio }: Props) {
             </div>
             <div>
               <dt>Límite</dt>
-              <dd>{espacio.limite === 'DISCO' ? 'Disco' : '50 GB'}</dd>
+              <dd>{espacio.limite === 'DISCO' ? 'Disco' : '10 GB por base'}</dd>
             </div>
           </dl>
           <p className={styles.nota}>

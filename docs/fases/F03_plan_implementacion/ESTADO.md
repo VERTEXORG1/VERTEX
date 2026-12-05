@@ -19,7 +19,7 @@
 ## Etapas
 | Etapa | Contenido |
 |---|---|
-| 0 | Preparación: copia fija de la Opción A, base de ensayo, token en `/api/equipos`, corrección de la nota de 50 GB |
+| 0 | Preparación: copia fija de la Opción A, base de ensayo, token en `/api/equipos`, corrección de la nota del límite por base [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026] |
 | 1 | Sondas (V011) y esqueleto de la consola |
 | 2 | Cajas, nodos y tomas (V012): Distribución y Detalle |
 | 3 | Sesiones, avisos de 24 h, baliza y huérfanas (V013) |

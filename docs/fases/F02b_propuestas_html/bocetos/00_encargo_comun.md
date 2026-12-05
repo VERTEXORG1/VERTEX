@@ -14,7 +14,7 @@
    - Botón **Exportar lista** (CERO, color, último dato, caja y toma donde se vio por última vez).
 2. **Sonda → CERO**: asignar una sonda a un CERO, ver su historial (desde, hasta, quién, motivo) y la **confirmación del traslado**: "La sonda 28-…A1 deja CERO-011 y pasa a CERO-012. CERO-011 queda sin sonda." Botones "Trasladar sonda" y "Cancelar". Motivo obligatorio.
 3. **Cajas → tomas → inverters**, con el último contacto del nodo: En línea / Retrasado (10 min) / Sin contacto (60 min), siempre con texto e ícono.
-4. **Indicador de espacio**: p. ej. "62 % de 50 GB · última purga 12/10/2026" (la purga empieza al 80 % y baja al 50 %).
+4. **Indicador de espacio**: p. ej. "62 % de 10 GB · última purga 12/10/2026" [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026] (la purga empieza al 80 % y baja al 50 %).
 - Las 6 secciones existen en el menú aunque no se dibujen todas: Pendientes, CEROS, Sondas, Cajas, Sesiones huérfanas, Auditoría.
 
 ## Formato del boceto (es un modelo de distribución, NO una página que funcione)

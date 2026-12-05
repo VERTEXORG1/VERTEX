@@ -16,7 +16,7 @@ export function nivelEspacio(porcentaje: number, umbral: number | null): Nivel {
   return cerca >= 0.95 ? 'alto' : cerca >= 0.8 ? 'atencion' : 'ok';
 }
 
-export const textoLimite = (e: Espacio) => (e.limite === 'DISCO' ? 'el espacio libre del disco' : 'el tope de 50 GB de SQL Server Express');
+export const textoLimite = (e: Espacio) => (e.limite === 'DISCO' ? 'el espacio libre del disco' : 'el tope operativo de 10 GB por base');
 
 /** Texto del título (tooltip) y de la etiqueta accesible de la barra */
 export function resumenEspacio(e: Espacio): string {

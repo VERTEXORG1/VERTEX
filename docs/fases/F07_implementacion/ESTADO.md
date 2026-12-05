@@ -130,3 +130,14 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   41 sesiones; costo estimado 30,0 M COP (mano de obra 19,7 M; hardware piloto 7,7 M; BLE 2,4 M; servicios 0,3 M).
 - Prueba: GanttProject 3.3 abrió el `.gan` y lo exportó a CSV con las mismas fechas, dependencias y costos.
 - Pendiente con permiso aparte: crear los hitos S0–S15 en GitHub (los de E0 ya están cerrados) y el push del 05/12.
+
+## S0 · documentación · límite de 10 GB (05/12/2026)
+- Código: `R__sp_vx_espacio_obtener.sql` (capacidad 10.240 MB, límite `LIMITE_10GB`), `database/tests/V016_retencion_pruebas.sql`,
+  `admin-espacio.spec.ts` y la consola de espacio (`espacio.service.ts`, `formato.ts`, `DialogoEspacio.tsx`, `espacio.test.tsx`;
+  demo en 24 % = 2,4 GB de 10 GB). Documentos: `OPERACION.md`, F02a, F03, F04, F05 con la etiqueta «corregido en S0»; bocetos de
+  F02b y F04 con nota de registro histórico.
+- Pruebas: Vitest backend 144/144, frontend 98/98, `tsc` verde; V016 30/30 en `VERTEX_PRUEBA` (procedimiento aplicado ahí:
+  32,8 % de 10 GB). Búsqueda sin resultados vivos. 3 evaluadores Sonnet: sin hallazgos bloqueantes.
+- Inventario de «1..6» fijo (16 sitios en backend, frontend y procedimientos), para S6.
+- Lección: el backend usa Vitest, no Jest (el charter dice Jest).
+- `VERTEX_DEMO` y el servidor no se tocan: el procedimiento y la consola nuevos llegan a producción en S11 (volcado), como todo lo de `VERTEX_PRUEBA`. El push solo con permiso (Cloudflare se actualiza desde `main`).

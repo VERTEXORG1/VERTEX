@@ -8,16 +8,16 @@ const tokenAdmin = () => `${b64({ alg: 'none' })}.${b64({ userId: '1', username:
 const respuesta = (cuerpo: unknown, status = 200) => ({ ok: status < 400, status, json: async () => cuerpo, blob: async () => new Blob(['x']) });
 
 const ESPACIO = {
-  datosUsadosMb: 12288,
-  datosArchivoMb: 20480,
+  datosUsadosMb: 2458,
+  datosArchivoMb: 4096,
   logUsadosMb: 256,
   logArchivoMb: 1024,
   discoTotalMb: 200000,
-  discoLibreMb: 51200,
-  reservaMb: 14336,
-  capacidadMb: 51200,
+  discoLibreMb: 40960,
+  reservaMb: 4506,
+  capacidadMb: 10240,
   porcentaje: 24,
-  limite: 'EXPRESS_50GB',
+  limite: 'LIMITE_10GB',
   umbralPct: 80,
   ultimaCompilacion: '2026-10-01',
   ultimaPurgaUtc: null,
@@ -62,7 +62,7 @@ describe('espacio.service', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const s = await import('./espacio.service');
-    expect((await s.leerEspacio()).capacidadMb).toBe(51200);
+    expect((await s.leerEspacio()).capacidadMb).toBe(10240);
     expect(await s.leerCompilaciones()).toEqual([]);
     await expect(s.guardarUmbral(80, 'motivo')).rejects.toThrow('Solo lectura');
     await expect(s.compilarMes('2026-11')).rejects.toThrow('Solo lectura');
@@ -102,10 +102,10 @@ describe('BarraEspacio', () => {
     await pintar();
     const medidor = await screen.findByRole('meter');
     await waitFor(() => expect(medidor.getAttribute('aria-valuenow')).toBe('24'));
-    expect(medidor.getAttribute('title')).toMatch(/12,0 GB de 50,0 GB/);
+    expect(medidor.getAttribute('title')).toMatch(/2,4 GB de 10,0 GB/);
     expect(medidor.getAttribute('title')).toMatch(/log 256 MB/);
-    expect(medidor.getAttribute('title')).toMatch(/disco libre 50,0 GB/);
-    expect(medidor.getAttribute('title')).toMatch(/50 GB de SQL Server Express/);
+    expect(medidor.getAttribute('title')).toMatch(/disco libre 40,0 GB/);
+    expect(medidor.getAttribute('title')).toMatch(/tope operativo de 10 GB por base/);
     expect(screen.getAllByTestId('marca-umbral')).toHaveLength(1);
     expect(screen.getByTestId('marca-umbral').style.left).toBe('80%');
   });

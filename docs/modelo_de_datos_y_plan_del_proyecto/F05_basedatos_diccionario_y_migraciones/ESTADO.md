@@ -135,8 +135,8 @@ configurable (no supuesto); sedimentación e indicios de falla como advertencias
 - La referencia U1-01 = 0040 no está en el estudio GA500 de F03.
 - No hay sensor de piezas: la producción sale del programa y del cierre de lote.
 - Hitos S5 y S6 abiertos en GitHub; faltan las marcas `fase-F00` y `fase-F04`.
-- **Límite de 10 GB:** `docs/OPERACION.md`, los documentos de F02a, los bocetos y la consola dicen **50 GB**. Pendiente
-  corregirlos (no se editaron en esta fase).
+- **Límite de 10 GB:** corregido en S0 (05/12/2026) en `docs/OPERACION.md`, F02a, F03, F04, el procedimiento de espacio,
+  el backend y la consola; los bocetos de F02b y F04 llevan una nota de registro histórico.
 
 ## Propuestas de pantallas (solo propuestas, pendientes de aprobación)
 

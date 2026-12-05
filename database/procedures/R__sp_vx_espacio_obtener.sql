@@ -7,11 +7,13 @@ GO
 -- Espacio de la base y del disco (V016). Devuelve UNA fila:
 --   datos_usados_mb, datos_archivo_mb, log_usados_mb, log_archivo_mb,
 --   disco_total_mb (NULL sin permiso), disco_libre_mb (NULL sin permiso),
---   reserva_mb, capacidad_mb, porcentaje (DECIMAL(5,1)), limite ('DISCO' | 'EXPRESS_50GB'),
+--   reserva_mb, capacidad_mb, porcentaje (DECIMAL(5,1)), limite ('DISCO' | 'LIMITE_10GB'),
 --   umbral_pct (NULL = nunca), ultima_compilacion (DATE), ultima_purga_utc.
 -- reserva = datos_usados + 2048 (un respaldo + 2 GB de log).
--- capacidad = MIN(51200, datos_usados + disco_libre - reserva); sin permiso para
---   sys.dm_os_volume_stats: 51200 y limite 'EXPRESS_50GB'.
+-- capacidad = MIN(10240, datos_usados + disco_libre - reserva); sin permiso para
+--   sys.dm_os_volume_stats: 10240 y limite 'LIMITE_10GB'.
+--   LIMITE_10GB: limite operativo de 10 GB por base, fijado por el servidor (decision del usuario del 03/12/2026),
+--   no es un tope del producto.
 -- Parametros opcionales (uso interno de sp_vx_purga_ejecutar): @porcentaje_out,
 --   @umbral_out y @silencioso = 1 (no devuelve el conjunto de resultados).
 -- Re-ejecutable. Requiere V016.
@@ -65,13 +67,13 @@ BEGIN
     DECLARE @capacidad DECIMAL(14, 1), @limite VARCHAR(12);
     IF @disco_libre IS NULL
     BEGIN
-        SET @capacidad = 51200;
-        SET @limite = 'EXPRESS_50GB';
+        SET @capacidad = 10240;
+        SET @limite = 'LIMITE_10GB';
     END
     ELSE
     BEGIN
         SET @capacidad = @datos_usados + @disco_libre - @reserva;
-        IF @capacidad >= 51200 BEGIN SET @capacidad = 51200; SET @limite = 'EXPRESS_50GB'; END
+        IF @capacidad >= 10240 BEGIN SET @capacidad = 10240; SET @limite = 'LIMITE_10GB'; END
         ELSE SET @limite = 'DISCO';
         IF @capacidad < 1 SET @capacidad = 1;
     END

@@ -62,8 +62,8 @@ CREATE TABLE #esp (datos_usados_mb DECIMAL(14,1), datos_archivo_mb DECIMAL(14,1)
                    disco_total_mb DECIMAL(14,1), disco_libre_mb DECIMAL(14,1), reserva_mb DECIMAL(14,1), capacidad_mb DECIMAL(14,1),
                    porcentaje DECIMAL(5,1), limite VARCHAR(12), umbral_pct INT, ultima_compilacion DATE, ultima_purga_utc DATETIME2(3));
 INSERT INTO #esp EXEC dbo.sp_vx_espacio_obtener;
-SELECT @c = CASE WHEN COUNT(*) = 1 AND MAX(porcentaje) BETWEEN 0 AND 999.9 AND MAX(capacidad_mb) <= 51200
-                  AND MAX(limite) IN ('DISCO', 'EXPRESS_50GB') AND MAX(datos_usados_mb) > 0 THEN 1 ELSE 0 END,
+SELECT @c = CASE WHEN COUNT(*) = 1 AND MAX(porcentaje) BETWEEN 0 AND 999.9 AND MAX(capacidad_mb) <= 10240
+                  AND MAX(limite) IN ('DISCO', 'LIMITE_10GB') AND MAX(datos_usados_mb) > 0 THEN 1 ELSE 0 END,
        @x = CONCAT(MAX(porcentaje), N' % de ', MAX(capacidad_mb), N' MB, limite ', MAX(limite))
 FROM #esp;
 EXEC #ok N'Espacio: una fila con porcentaje y limite validos', @c, @x;

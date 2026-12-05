@@ -23,7 +23,7 @@ No aplica: es un documento. Las fuentes y sus limitaciones se indican en cada en
 ## Decisiones del usuario (29/11/2026, ver `02_` §4 y §6)
 1. **Retención por capacidad**, solo en `VERTEX_REAL`: al llegar al 80 % del espacio se borra lo más antiguo hasta bajar al 50 %. Los 30 días eran solo un supuesto.
 2. **Regla de huecos:** hasta 24 h sin señal cuenta como APAGADO. Desde 24 h se abre un aviso de color según el ciclo: rojo "Para mantenimiento" (≥ 30 % de eventos), amarillo "Algo pasó" (con eventos) o gris "Sin eventos". Tiene los botones "Mantenimiento" y "Apagado" y una lista exportable. "Parado" pasa a llamarse "apagado".
-3. **SQL Server:** el servidor ya tiene 2025 Express, que es gratis y admite 50 GB por base según Microsoft. La nota "10 GB" de `docs/OPERACION.md` está desactualizada y falta corregirla. En la etapa final se usará la base de la empresa (supuesto: 2 TB).
+3. **SQL Server:** el servidor ya tiene 2025 Express, que es gratis. [corregido en S0 (05/12/2026): límite operativo de 10 GB por base, fijado por el servidor, decisión del usuario del 03/12/2026]. En la etapa final se usará la base de la empresa (supuesto: 2 TB).
 4. **Volumen** para 70 CEROS cada 5 min: 1,5–4,1 GB/mes (estimado). Se confirma midiendo en el piloto.
 5. **Copia fija de la Opción A:** antes de empezar a programar la Opción B (F03), se deja una copia quieta del proyecto con la Opción A disponible, por si la empresa no permite leer los inverters. Propuesta: una marca de git `opcion-A` y una carpeta hermana de solo lectura (`VERTEX.APP-opcionA`, con `git worktree`). Se hará con la aprobación del usuario al iniciar F03.
 
