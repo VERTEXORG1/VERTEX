@@ -111,7 +111,7 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   y recorrido en el navegador sin errores de JavaScript. Respaldo previo del boceto en el scratchpad de la sesión.
 - Por pulir: postdata y receptor en bloques aparte (no dentro del despiece ni de la topología); 5 columnas del programa en
   tabla aparte; en pantalla angosta la fila de botones de Tablas se desplaza de lado.
-- Pendiente: «aprobado» del usuario para el commit (sin `.claude/launch.json`).
+- Commit 09a79cc (05/12, aprobado). CLAUDE.md índice actualizado con la línea de F07 y la remisión a `DECISIONES_CERRADAS.md`.
 
 ## Archivos tocados
 - Este `ESTADO.md`; `boceto_C3/` (nuevo; commit 6221254); `conciliacion_C3_F05_F06.md` (nuevo, sin commit); F05 y F06 `ESTADO.md`, `diccionario_de_datos.md`, `migraciones_en_papel.md` y
