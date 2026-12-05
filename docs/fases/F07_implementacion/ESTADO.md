@@ -141,3 +141,45 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
 - Inventario de «1..6» fijo (16 sitios en backend, frontend y procedimientos), para S6.
 - Lección: el backend usa Vitest, no Jest (el charter dice Jest).
 - `VERTEX_DEMO` y el servidor no se tocan: el procedimiento y la consola nuevos llegan a producción en S11 (volcado), como todo lo de `VERTEX_PRUEBA`. El push solo con permiso (Cloudflare se actualiza desde `main`).
+
+## S2 · respaldo previo (05/12/2026)
+- Remoto `vertex-drive` creado en el servidor (Google Drive del usuario, permiso `drive.file`; la autorización de rclone 1.76 del PC
+  se convirtió al formato de rclone 1.60 del servidor). Los remotos de Sinerbyte no se tocaron. La copia semanal de los domingos
+  ya tiene destino.
+- Copia de `VERTEX_PRUEBA` antes de S2: `VERTEX-respaldos/VERTEX_PRUEBA/VERTEX_PRUEBA-antes-S2-20261205-1040.bak.gz` (920 MB) con
+  su `.sha256`; huella verificada bajándola de Drive y `gzip -t` correcto; borrada del servidor.
+- Aclarado con el usuario: sin semilla mínima aparte; cada prueba SQL crea y borra sus datos; lo primero que entra es julio (S3).
+- **Aprobado por el usuario (05/12, «Sí, recréala»):** borrar y recrear `VERTEX_PRUEBA` vacía; aún no se ha hecho. Sigue: recrearla, aplicar V001–V016 y escribir y aplicar V017–V028 con reversas `database/scripts/15…26` (aplicar → revertir → aplicar), luego procedimientos (4 implementadores Sonnet por grupo), `domains/retencion` (archivo del mes y restauración) y evaluadores. Sin semilla mínima aparte. `CLAUDE.md` (raíz, frontend, backend, database) con la fila de S0 **sin commit**, esperando «aprobado».
+
+## S2 · etapa 1 · VERTEX_PRUEBA recreada (05/12/2026, 16:45 UTC)
+- Respaldo confirmado en Drive antes de borrar. `VERTEX_PRUEBA` borrada y creada vacía (Latin1_General_CI_AS, SIMPLE, nivel 160,
+  dueño `sa`); aplicadas V001–V016 (registradas en `schema_migrations` con su SHA-256), los 64 `R__*` (dos pasadas por
+  dependencias), `seeds/01_reference_data.sql` (catálogos) y `scripts/05_parametros_calculo_estados.sql`. Usuarios
+  `app_demo_user` (SELECT/EXECUTE, DENY INSERT/UPDATE/DELETE) y `vertex_seed_user` como antes; sin datos demo ni mediciones.
+- Guion: `/root/s2e1/run.sh` en el servidor (archivos pasados a UTF-8; sqlcmd con `-S 127.0.0.1` y `< /dev/null`, si no relee la
+  entrada del bucle).
+- Verificado: mismas tablas, columnas, procedimientos, funciones, vistas y disparadores que `VERTEX_DEMO`; `sp_vx_espacio_obtener`
+  corre como `app_demo_user` (0,1 % de 10 GB). V012 deja la estructura de 60 cajas y 120 tomas; no hay CEROS.
+- Para corregir en V017+ (decisión 21): `ConfiguracionSistema` trae `MODO_BASE=DEMO`, `SEEDS_DEMO_APLICADOS=true`,
+  `VERSION_ESQUEMA=V005`, `UMBRAL_ACTUALIDAD_MIN=6`, `OPCION_CAPTURA=A`. `CORTES_REVISADO_HASTA` lo escribe el backend al usarla.
+- Sigue: etapa 2 (V017–V028 con reversas `scripts/15…26`, aplicar → revertir → aplicar).
+
+## S2 · etapa 2 · V017–V028 y reversas 15–26 (05/12/2026, 17:18 UTC)
+- Escritas por 3 implementadores Sonnet (V017–V020, V021–V024, V025–V028) desde el papel; probadas por Opus en el servidor con
+  `/root/s2e2/t2.sh`: restaurar la copia de la etapa 1 (`/var/opt/mssql/backup/VERTEX_PRUEBA-S2-etapa1-vacia.bak`) → aplicar
+  V017–V028 → reaplicar (idempotencia) → recompilar los `R__` → revertir 26…15 → **foto del esquema idéntica a la etapa 1**
+  (objetos, columnas, índices, restricciones, texto de módulos, filas por tabla y configuración) → aplicar otra vez → **igual a la
+  primera aplicación**. `VERTEX_PRUEBA` queda con V001–V028.
+- Correcciones de Opus: tipo GUID en `vw_EquipoLugarVigente` (V024); reversa 19 apaga el trigger «no borrar» de
+  `ParametrosHistorial`; reversa 24 recrea `TR_ProdTramos_inalterable` con el texto exacto de V015; V027 registra
+  `retencion_meta_pct` y el umbral 80 en `ParametrosHistorial` (y la reversa 25 lo deshace).
+- Decisiones [S2] de los implementadores (comentadas en cada archivo): `tipo_equipo_num` SMALLINT junto al GUID `tipo_equipo_id`
+  en `PerfilesEquipo`/`Equipos`; `Motores` reutiliza `modelo`, `potencia_kw`, `rpm_nominal`; `CambiosEstado.tipo` admite
+  `ADVERTENCIA`; `CalendarioLineas` sin semilla (la escribe el minado); `Lugares` sin coordenadas; `ProduccionLotes.codigo` pasa
+  a columna real; roles nuevos `TECNICO` y `CONTABILIDAD` (se reutiliza `DIRECTOR_PRODUCCION`); `VER_COSTOS` en dominio CONFIG;
+  `retencion_meta_pct = 50`; textos con tildes vía `NCHAR()` (archivos solo ASCII).
+- Para la etapa 3 (procedimientos): rotos por el esquema nuevo `sp_vx_caja_detalle_obtener`, `sp_vx_distribucion_obtener`,
+  `sp_vx_inversor_registrar` (`Inversores.perfil_id`); fallarán al ejecutarse `sp_vx_produccion_programa_cargar` (`codigo`,
+  `linea_id`), `sp_vx_registrar_intervencion` (`clase`) y el insert de `GraficasMensuales` (`linea_id`). `PreciosProducto` se
+  siembra desde los lotes existentes (vacía en base nueva): definir en la etapa 3 cómo entran los precios sin re-ejecutar V028.
+  `IntervalosFuncionamiento` queda congelada (los seeds demo viejos ya no corren). Faltan `fn_vx_parametro` y `fn_vx_umbral`.
