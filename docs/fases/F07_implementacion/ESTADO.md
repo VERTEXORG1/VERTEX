@@ -248,7 +248,35 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   falta, pasar a lectura por partes (`request.stream`) y gzip por bloques. Latentes, sin efecto hoy: `literalSql` con DECIMAL en
   notación científica y fechas con más de 3 decimales o TIME (no existen en las tablas exportadas).
 - `CLAUDE.md` raíz, `apps/backend/CLAUDE.md` y `database/CLAUDE.md` actualizados con el «sí» del usuario (05/12/2026).
+- Commit `b054488` (05/12/2026), sin push.
+
+## S3 · plan acordado (05/12/2026, empieza tras renovar el límite semanal el 07/12 08:00 UTC)
+- (06/12) Se hace en una **conversación nueva** (la de S2 pasó del 50 % por el análisis de tokens). Selector: Opus 5.5. Minero Sonnet 5.5,
+  verificador independiente Opus 5.5 (o Sonnet) que no escribió el minado. Referencias: charter S3 (líneas ~329–362),
+  `sin_huecos_minado.md`, decisiones 2, 7, 23, 26, 27, 30, 58 de `DECISIONES_CERRADAS.md`.
+- Guion de minado en `database/scripts/` (bash + sqlcmd en el servidor, con `nohup` y log), **solo procedimientos normales**,
+  por bloques que se prueban uno a uno sobre `VERTEX_PRUEBA` limpia:
+  1. Catálogo y ubicaciones: 24 CEROS dobles + 36 simples (84 de 120 tomas), placas Cemer/Techtop, rodamientos, ubicación MANUAL y
+     lugares, 120 tramos de correa (motor, inversor sin toma, sonda, velocidad), balizas/receptor/medidores (supuesto demo).
+  2. Calendario de líneas con rotación (L3/L5 apagadas ahora, L2/L4 hace 15 días) y programa del mes (+1 edición reautenticada).
+  3. Lecturas de 5 min de julio (inversor y nodo), sesiones, eventos y cambios de frecuencia (~60 % con motivo).
+  4. Interrupciones, bajones, huérfanas (~70 % resueltas), paros con causa propuesta, sedimentación, indicios de falla, A/B/C.
+  5. Mantenimiento: órdenes con horas-hombre y repuestos, prioridad de revisión, «llega al banco», 1–2 «Confirmar revisión».
+  6. Producción: lotes con kWh, m² (incl. tercera), lecturas de contadores jul–nov (`fuente = MINADO`).
+  Vacíos a propósito: `CostosUnitarios`, `PreciosRepuesto`, `caudal_lh`, `LecturasInversorExtra`, datos técnicos del producto,
+  áreas distintas de Líneas; no se mina vibración.
+- Luego: O2 al 100 % → compilar julio → archivos por línea con SHA-256 → copias (Drive asistida; correo 1, correo 2 y USB con
+  permiso del usuario en cada envío, o registro simulado según responda) → restaurar y comparar (diferencia 0 por tabla) → purga →
+  respaldo de `VERTEX_PRUEBA` a Drive con huella. Cifras: espacio < 60 % de 10 GB; dashboard igual antes y después de la purga.
+- Antes de escribir el bloque 3, medir el rendimiento de `exportarLinea` con ~1 M lecturas (lección de S2 · etapa 5).
 - Sigue: commit `F07: S2 · …` con «aprobado» (sin `.claude/launch.json`) → S3.
 
 - (Plan original de la etapa 5:) **etapa 5 · cierre** (3 evaluadores Sonnet según §11 —avisar antes por el límite
   semanal—, correcciones, `ESTADO.md`/`CLAUDE.md` con permiso, commit `F07: S2 · …` solo con «aprobado»; sin `.claude/launch.json`).
+
+## Siguiente conversación (06/12/2026)
+- Normas nuevas (economía de tokens, cambio manual de conversación): `CLAUDE.md` global y
+  `Desktop\MARCO_DE_TRABAJO_IA\01_REGLAS\06_economia_de_tokens.md`; lo retirado está en `Desktop\ARCHIVO_CONTEXTO_VERTEX\INDICE.md`.
+- Sin commit: este `ESTADO.md` (plan de S3 y esta sección) y el `CLAUDE.md` raíz reducido (tabla de fases y reglas).
+- Prompt de inicio:
+  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «S3 · plan acordado» y «Siguiente conversación», y el charter S3 (líneas ~329–362). Tarea: S3 · base de datos · minado de julio, bloque 1 (catálogo y ubicaciones). Antes, commit de ESTADO.md y CLAUDE.md con «aprobado».`
