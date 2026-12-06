@@ -32,7 +32,6 @@ Express y base de datos SQL Server.
 | F06 · Charter y sprints | Aprobada 05/12, `fase-F06` | `docs/modelo_de_datos_y_plan_del_proyecto/F06_gestion_charter_y_sprints/ESTADO.md` |
 | F07 · Modelo nuevo | **Abierta.** Hechos: Gantt, S0, S1, S2 (`b054488`, sin push). Sigue: S3 minado de julio. Antes de preguntar: `DECISIONES_CERRADAS.md` | `docs/fases/F07_implementacion/ESTADO.md` |
 
-> [AR-02] Detalle largo de cada fase retirado de esta tabla el 06/12/2026 (está en el `ESTADO.md` de cada fase) → `Desktop\ARCHIVO_CONTEXTO_VERTEX\claude_md\CLAUDE_raiz_original_2026-12-06.md`.
 
 **Regla de fases:**
 - Cada fase tiene su carpeta `docs/fases/<fase>/` con un `ESTADO.md`: estado, conversación, entregables, archivos tocados, pruebas y cómo corregirla. Al aprobarla, se marca aquí y se hace commit solo con "aprobado".
@@ -73,4 +72,3 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 ## Reglas de trabajo
 - Respuesta, economía de tokens y cambio de conversación: `CLAUDE.md` global del usuario (se carga solo; no releer este archivo a mano).
 - Frontend: mostrar en `localhost:5173` antes de aprobar.
-> [AR-03] Reglas anteriores (contexto, inicio, traspaso, actualización) retiradas el 06/12/2026 → `Desktop\ARCHIVO_CONTEXTO_VERTEX\claude_md\CLAUDE_raiz_original_2026-12-06.md`.
