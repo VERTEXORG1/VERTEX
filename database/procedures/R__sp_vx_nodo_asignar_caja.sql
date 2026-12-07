@@ -24,7 +24,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_nodo_asignar_caja
     @caja_codigo        VARCHAR(8),
     @motivo             NVARCHAR(300),
     @confirmar_traslado BIT = 0,
-    @ip_origen          VARCHAR(45) = NULL
+    @ip_origen          VARCHAR(45) = NULL,
+    @desde              DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -59,7 +60,8 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional (NULL = ahora UTC)
+    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     DECLARE @ant_caja UNIQUEIDENTIFIER, @ant_codigo VARCHAR(8), @ant_desde DATETIME2(3);
     DECLARE @otro_mac VARCHAR(12);
 
@@ -95,6 +97,10 @@ BEGIN
             + @otro_mac + N'. Confirme el reemplazo por ' + @mac + N'.';
         THROW 50409, @m3, 1;
     END
+
+    -- [S3] @desde no solapa vigencias del nodo ni de la caja
+    IF EXISTS (SELECT 1 FROM dbo.AsignacionNodoCaja WHERE (nodo_id = @nodo_id OR caja_id = @caja_id) AND ((hasta IS NULL AND desde > @ahora) OR hasta > @ahora))
+        THROW 50400, N'@desde se solapa con una vigencia del nodo o de la caja.', 1;
 
     UPDATE dbo.AsignacionNodoCaja SET hasta = @ahora
     WHERE hasta IS NULL AND (nodo_id = @nodo_id OR caja_id = @caja_id);

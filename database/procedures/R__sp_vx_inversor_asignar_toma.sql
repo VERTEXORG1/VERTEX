@@ -20,6 +20,7 @@ GO
 --   - Marca la toma como conectada (TomaPresencia).
 -- Audita INVERSOR_ASIGNAR_TOMA con antes/despues.
 -- Devuelve: serie, caja, toma, cero, desde, cambio (0/1), trasladado (0/1), inversor_reemplazado, motor.
+-- [S3] @desde DATETIME2(3) = NULL (al final): inicio de la vigencia (NULL = ahora UTC); no futuro (50400) ni solapado (50400).
 -- @silencioso = 1 no devuelve resultado (lo usa sp_vx_equipo_mover).
 -- ============================================================
 
@@ -33,7 +34,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_inversor_asignar_toma
     @confirmar_traslado BIT = 0,
     @ip_origen          VARCHAR(45) = NULL,
     @motor_codigo       VARCHAR(30) = NULL,
-    @silencioso         BIT = 0
+    @silencioso         BIT = 0,
+    @desde              DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -81,7 +83,8 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional (NULL = ahora UTC)
+    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
 
     -- Estado actual del inversor
     DECLARE @inv_toma UNIQUEIDENTIFIER, @inv_equipo UNIQUEIDENTIFIER, @inv_motor UNIQUEIDENTIFIER, @inv_desde DATETIME2(3), @inv_caja VARCHAR(8), @inv_num TINYINT;
@@ -161,6 +164,11 @@ BEGIN
             THROW 50409, @m3, 1;
         END
     END
+
+    -- [S3] @desde no solapa vigencias de la toma, del inversor ni del CERO
+    IF EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial WHERE (toma_id = @toma_id OR inversor_id = @inversor_id OR (@equipo_id IS NOT NULL AND equipo_id = @equipo_id))
+               AND ((hasta IS NULL AND desde > @ahora) OR hasta > @ahora))
+        THROW 50400, N'@desde se solapa con una vigencia de la toma, del inversor o del CERO.', 1;
 
     -- Inversor que habia en la toma destino
     DECLARE @otro_serie VARCHAR(50);

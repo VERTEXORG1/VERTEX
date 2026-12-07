@@ -15,7 +15,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_caja_activar
     @actor_id    UNIQUEIDENTIFIER,
     @caja_codigo VARCHAR(8),
     @motivo      NVARCHAR(300),
-    @ip_origen   VARCHAR(45) = NULL
+    @ip_origen   VARCHAR(45) = NULL,
+    @desde       DATETIME2(3) = NULL   -- [S3] inicio real (NULL = ahora UTC); no futuro
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,7 +47,8 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional
+    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     UPDATE dbo.CajasInversores SET activa = 1, activada_en = @ahora, actualizada_en = @ahora WHERE caja_id = @caja_id;
 
     DECLARE @antes NVARCHAR(MAX) = (SELECT @caja_codigo AS caja, CAST(0 AS BIT) AS activa FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);

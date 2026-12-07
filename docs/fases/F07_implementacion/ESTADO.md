@@ -274,6 +274,22 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
 - (Plan original de la etapa 5:) **etapa 5 · cierre** (3 evaluadores Sonnet según §11 —avisar antes por el límite
   semanal—, correcciones, `ESTADO.md`/`CLAUDE.md` con permiso, commit `F07: S2 · …` solo con «aprobado»; sin `.claude/launch.json`).
 
+## S3 · bloque 1 · catálogo y ubicaciones (07/12/2026, sin commit)
+- Hecho en `VERTEX_PRUEBA` con `database/scripts/minado_S3_bloque1.sh` (log `/root/s3b1/ultimo.log`) y `verificar_S3_bloque1.sql`:
+  78/78 chequeos y 2 corridas más sin duplicar. Verificador Opus independiente: CONFORME.
+- Cifras: 6 líneas × 10 cajas × 2 tomas (120), cajas encendidas desde 01/07; 70 CEROS (60 en línea al azar con semilla: 24 dobles
+  + 36 simples = 84 tomas; 10 Disponibles = 4 dobles + 6 simples, ubicación MANUAL); 120 inversores y 120 guardamotores de toma;
+  60 nodos ESP32 (uno por caja); 120 tramos (motor Cemer, inversor sin toma, sonda, 18 m/min); 218 motores y 218 sondas;
+  70 balizas + 1 fija del banco y receptor; 7 medidores sin lecturas. Vigencias desde 2026-07-01 00:00 UTC.
+- Usuarios (11): admin (tú; sin contraseña utilizable), 1 ING_MANT_MECANICO, 1 ING_MANT_ELECTRICO, 2 TECNICO_MECANICO,
+  2 TECNICO_ELECTRICO, 3 TECNICO_OPERATIVO (área LINEAS), 1 DIRECTOR_PRODUCCION; correos `@demo.vertex.local`. Roles anteriores intactos.
+- Reglas saltadas con autorización del usuario: V029 (`Tomas.guardamotor`, reversa `scripts/27_revertir_V029.sql` sin ciclo);
+  `@desde` opcional en `sp_vx_{sonda_asignar,inversor_asignar_toma,nodo_asignar_caja,caja_activar}`; `@guardamotor` en
+  `sp_vx_toma_configurar`; nuevos `sp_vx_rol_guardar` (roles digitables) y `sp_vx_usuario_area_asignar`; un INSERT directo (admin inicial).
+- Pendiente posterior (no de S3): que el técnico operativo vea en dashboard, árbol y barra solo su área (`UsuarioAreas`).
+- Observaciones menores del verificador, sin corregir: accesos a pestañas por usuario (`PermisosPestana`) no fijados para los
+  usuarios nuevos; vigencias a 00:00 UTC se verían 30/06 19:00 en hora de Colombia (bloques siguientes desde 05:00 UTC).
+
 ## Siguiente conversación (06/12/2026)
 - Normas nuevas (economía de tokens, cambio manual de conversación): `CLAUDE.md` global y
   `Desktop\MARCO_DE_TRABAJO_IA\01_REGLAS\06_economia_de_tokens.md`; lo retirado está en `Desktop\ARCHIVO_CONTEXTO_VERTEX\INDICE.md`.

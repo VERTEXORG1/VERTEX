@@ -15,6 +15,7 @@ GO
 --   - Sonda dada de baja: 50400. Sonda o CERO inexistente: 50404.
 -- [S2] V018: la sonda se asigna a un equipo y una FUNCION de motor (AsignacionSondaCero.funcion_motor_id; un CERO doble tiene dos
 -- sondas). @funcion_codigo (nuevo, al final) NULL = la del unico motor montado; si no hay, la primera funcion activa del tipo del equipo.
+-- [S3] @desde DATETIME2(3) = NULL (al final): inicio de la vigencia (NULL = ahora UTC); no futuro (50400) ni solapado (50400).
 -- Audita SONDA_ASIGNAR con antes/despues.
 -- Devuelve: rom, cero, desde, cambio (0/1), trasladada (0/1), cero_anterior, sonda_reemplazada.
 -- ============================================================
@@ -26,7 +27,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_sonda_asignar
     @motivo              NVARCHAR(300),
     @confirmar_traslado  BIT = 0,
     @ip_origen           VARCHAR(45) = NULL,
-    @funcion_codigo      VARCHAR(20) = NULL
+    @funcion_codigo      VARCHAR(20) = NULL,
+    @desde               DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -66,7 +68,8 @@ BEGIN
 
     BEGIN TRANSACTION;
 
-    DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
+    DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional (NULL = ahora UTC)
+    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     DECLARE @ant_equipo UNIQUEIDENTIFIER, @ant_codigo VARCHAR(30), @ant_desde DATETIME2(3);
     DECLARE @otra_rom VARCHAR(16);
 
@@ -96,6 +99,11 @@ BEGIN
     FROM dbo.AsignacionSondaCero a WITH (UPDLOCK, HOLDLOCK)
     JOIN dbo.Sondas s ON s.sonda_id = a.sonda_id
     WHERE a.equipo_id = @equipo_id AND a.funcion_motor_id = @funcion_id AND a.hasta IS NULL;
+
+    -- [S3] @desde no solapa vigencias: ni anterior al inicio de la que se cierra ni dentro de una ya cerrada
+    IF EXISTS (SELECT 1 FROM dbo.AsignacionSondaCero WHERE (sonda_id = @sonda_id OR (equipo_id = @equipo_id AND funcion_motor_id = @funcion_id))
+               AND ((hasta IS NULL AND desde > @ahora) OR hasta > @ahora))
+        THROW 50400, N'@desde se solapa con una vigencia de la sonda o de la funcion del CERO.', 1;
 
     UPDATE dbo.AsignacionSondaCero SET hasta = @ahora
     WHERE hasta IS NULL AND (sonda_id = @sonda_id OR (equipo_id = @equipo_id AND funcion_motor_id = @funcion_id));

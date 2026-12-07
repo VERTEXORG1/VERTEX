@@ -14,6 +14,8 @@ GO
 --     un inversor vigente falla con 50409 'TOMA_CON_INVERSOR'. Si ya esta quitada: cambio = 0.
 --   - Caja inexistente o toma inexistente al quitar: 50404.
 -- Audita TOMA_AGREGAR / TOMA_QUITAR con antes/despues.
+-- [S3] V029: @guardamotor NVARCHAR(100) = NULL (al final; NULL = no cambia). Con AGREGAR y @numero fija el guardamotor de la toma
+--   (nueva, reactivada o ya activa: si cambia el texto, cambio = 1 y audita TOMA_GUARDAMOTOR).
 -- Devuelve: caja, numero, activa, cambio (0/1).
 -- ============================================================
 
@@ -23,7 +25,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_toma_configurar
     @accion      VARCHAR(10),
     @numero      TINYINT = NULL,
     @motivo      NVARCHAR(300),
-    @ip_origen   VARCHAR(45) = NULL
+    @ip_origen   VARCHAR(45) = NULL,
+    @guardamotor NVARCHAR(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -74,6 +77,17 @@ BEGIN
         SELECT @toma_id = toma_id, @activa = activa FROM dbo.Tomas WHERE caja_id = @caja_id AND numero = @numero;
         IF @activa = 1
         BEGIN
+            IF @guardamotor IS NOT NULL AND ISNULL((SELECT guardamotor FROM dbo.Tomas WHERE toma_id = @toma_id), N'') <> @guardamotor
+            BEGIN
+                SET @antes = (SELECT @caja_codigo AS caja, @numero AS numero, guardamotor FROM dbo.Tomas WHERE toma_id = @toma_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+                UPDATE dbo.Tomas SET guardamotor = @guardamotor WHERE toma_id = @toma_id;
+                SET @despues = (SELECT @caja_codigo AS caja, @numero AS numero, @guardamotor AS guardamotor FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+                SET @entidad_id = @caja_codigo + N'/T' + CAST(@numero AS NVARCHAR(2));
+                EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'TOMA_GUARDAMOTOR', 'Tomas', @entidad_id, @antes, @despues, @motivo, @ip_origen;
+                COMMIT TRANSACTION;
+                SELECT @caja_codigo AS caja, @numero AS numero, CAST(1 AS BIT) AS activa, CAST(1 AS BIT) AS cambio;
+                RETURN;
+            END
             COMMIT TRANSACTION;
             SELECT @caja_codigo AS caja, @numero AS numero, CAST(1 AS BIT) AS activa, CAST(0 AS BIT) AS cambio;
             RETURN;
@@ -88,6 +102,7 @@ BEGIN
         ELSE
             UPDATE dbo.Tomas SET activa = 1 WHERE toma_id = @toma_id;
 
+        IF @guardamotor IS NOT NULL UPDATE dbo.Tomas SET guardamotor = @guardamotor WHERE toma_id = @toma_id;
         SET @antes = (SELECT @caja_codigo AS caja, @numero AS numero, CAST(0 AS BIT) AS activa FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
         SET @despues = (SELECT @caja_codigo AS caja, @numero AS numero, CAST(1 AS BIT) AS activa FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     END
