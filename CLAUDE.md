@@ -30,7 +30,7 @@ Express y base de datos SQL Server.
 | F04 · Implementación de P6 | Aprobada 03/12, `fase-F04` | `docs/fases/F04_implementacion/ESTADO.md` |
 | F05 · Base de datos (en papel) | Aprobada 05/12, `fase-F05` | `docs/modelo_de_datos_y_plan_del_proyecto/F05_basedatos_diccionario_y_migraciones/ESTADO.md` |
 | F06 · Charter y sprints | Aprobada 05/12, `fase-F06` | `docs/modelo_de_datos_y_plan_del_proyecto/F06_gestion_charter_y_sprints/ESTADO.md` |
-| F07 · Modelo nuevo | **Abierta.** Hechos: Gantt, S0, S1, S2 (`b054488`, sin push). Sigue: S3 minado de julio. Antes de preguntar: `DECISIONES_CERRADAS.md` | `docs/fases/F07_implementacion/ESTADO.md` |
+| F07 · Modelo nuevo | **Abierta.** Hechos: Gantt, S0–S2, S3 bloques 1–2 y V030 (`c69fe1e`, sin push). Sigue: S3 bloque 3 (lecturas de julio). Antes de preguntar: `DECISIONES_CERRADAS.md` | `docs/fases/F07_implementacion/ESTADO.md` |
 
 
 **Regla de fases:**
