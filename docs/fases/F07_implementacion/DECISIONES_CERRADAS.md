@@ -61,7 +61,7 @@ Si dos fuentes se contradicen, gana la más reciente y se anota en la fila. Abre
 | 36 | Datos de producto (m² de tercera, código de lote `L1-2612-03`, espesor, esmalte g/m², absorción y demás de esmaltes): tablas/columnas opcionales; **no bloquean** nada | 04/12 | F07 |
 | 37 | Cierre de lote sella los kWh antes de la purga; formulario de cierre de lote se monta en el boceto (verificar primero Producción › Lotes y cierre / «+ Abrir lote») | 03–04/12 | F05, F07 |
 | 38 | Programa del mes: `m2_stock`, `umbral_pct`, `m2_esperados`, `duracion_estimada_h` y fecha tentativa se minan y salen como **columnas en Producción › Programa del mes**. Edición reautenticada con bitácora; «Pegar programa» con 5 variables | 04/12 | NOCHE, CONC |
-| 39 | No hay sensor de piezas: la producción sale del programa y del cierre de lote | 03/12 | F05 |
+| 39 | ~~No hay sensor de piezas~~ → reescrita 07/12: aún no hay lecturas reales de piezas; el modelo ya las lee por caja (`ProduccionTramoCajas.piezas`) y en la demo se minan. Los m² de un lote abierto salen de piezas × área del formato | 03/12 · 07/12 | F05 · usuario |
 
 ## 5. Mantenimiento
 
@@ -175,3 +175,18 @@ Si dos fuentes se contradicen, gana la más reciente y se anota en la fila. Abre
 | 98 | Alias con formato **código · área · tema** en fases, sprints y commits (p. ej. `F07: S3 · base de datos · minado de julio · …`) | 05/12 | usuario |
 | 99 | Orden de sprints del charter v0.3 aceptado (S0 con S1; S10 desde S5; S9b fuera de la ruta crítica) | 05/12 | usuario |
 | 100 | **Fechas del Gantt solo de referencia:** trabajo diario en dúo con Claude y agentes (domingos y festivos incluidos), según horas y tokens; calendario de 7 días, 1 día = 1 sesión (4 h). Un sprint nunca espera una fecha. Costos: hora de programador senior (120.000 COP/h, estimado), Claude Pro 20 USD/mes, Hetzner ~9 USD/mes, TRM 3.200. GitHub: hitos E0 S1–S6 ya cerrados. Herramienta: GanttProject 3.3 (instalado) | 05/12 | usuario |
+
+## Respuestas del 07/12/2026 (lotes vencidos, cierre encadenado, órdenes SAP) · base de la V030
+
+| N.º | Decisión | Fecha | Fuente |
+|---|---|---|---|
+| 101 | **Cierre de lote:** por ahora solo lo digitan el **director de producción** y el administrador; los técnicos operativos solo ven (dec. 64). A futuro el cierre será automático cuando se identifique la variable de cambio de producción: la fuente de la hora queda `DIGITADO` hoy y `DETECTADO` reservado | 07/12 | usuario |
+| 102 | **Lote vencido:** al pasar el fin vigente sin cierre, el SISTEMA sella `fin_abierto_en` una sola vez; las lecturas siguen cargándose al lote abierto (su producto y formato) y la barra se muestra en **franja roja** desde el fin vigente hasta el cierre | 07/12 | usuario |
+| 103 | **Nunca hay tramo sin lote:** la hora real digitada cierra el lote A (m², kWh, horas y comparativas hasta ese instante) y en ese mismo instante arranca el B (`B.inicio_real = A.fin_real`, misma línea); lo leído desde esa hora hasta ahora pasa a B. Los tramos no se mueven: el abierto de A se cierra con esa hora y se abre el de B | 07/12 | usuario |
+| 104 | **Tras el cierre pregunta si sigue el lote del programa.** Sí → el siguiente toma `inicio_vigente` = cierre real y `fin_vigente` = inicio + duración estimada (cambio marcado SISTEMA). No → adelantar un lote del mes (`adelantado` = 1) o producto nuevo con ficha técnica (`origen_lote` = `FUERA_PROGRAMA`). `inicio_prog`/`fin_prog` quedan como plan original (dec. 17) | 07/12 | usuario |
+| 105 | Cada cambio de fecha de un lote queda en `ProduccionLoteFechas` (inmutable): antes, después, origen SISTEMA·PERSONA·MINADO, quién, motivo e instante (el minado pasa el instante simulado; resuelve el punto 3 del NO CONFORME del bloque 2) | 07/12 | técnica |
+| 106 | **Lote que pasa de mes:** sigue en el programa de su mes; por mes calendario se guardan horas, kWh, piezas, m² y costo energético hasta la fecha en `ProduccionLoteMes` (la llena el cierre de mes, antes de la purga) | 07/12 | usuario |
+| 107 | **Órdenes de mantenimiento por Excel de SAP** (como el programa): `CargasOrdenesMant` BORRADOR → CONFIRMADO con huella; el lector toma solo las columnas que el modelo ya tiene (número SAP como referencia, ubicación → `Lugares`, equipo si viene, fecha propuesta → `fecha_programada`) e ignora el resto; si falta una obligatoria, la carga se detiene y la nombra | 07/12 | usuario |
+| 108 | **Eléctrica/mecánica:** al cargar se indica una vez la columna del tipo de orden; el lector busca «ELECTR» / «MECAN» (sin tildes, mayúsculas) y llena `especialidad`; fila sin ninguna de las dos → no se confirma hasta que el director la clasifique. Cada técnico ve solo las pendientes de su especialidad. Sin tabla de reglas | 07/12 | usuario |
+| 109 | **Última fecha de SAP:** columna `fecha_ultima_sap DATE NULL` en la orden, solo como cruce de control: si difiere más de `PREVENTIVO_TOLERANCIA_DIAS` (7) de la última orden cerrada en VERTEX para ese equipo, aviso en Bandeja. Nunca reemplaza el ciclo (la verdad son las órdenes cerradas). No es costo (dec. 73) | 07/12 | usuario · técnica |
+| 110 | **Ciclo del CERO sin cambios:** al instalar el prototipo se registra el mantenimiento real de ese día (SAP lo alinea) y el ciclo arranca de esa orden; la vista del ciclo (`V025`) no se toca | 07/12 | usuario |

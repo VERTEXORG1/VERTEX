@@ -61,7 +61,7 @@ BEGIN
     BEGIN TRANSACTION;
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional (NULL = ahora UTC)
-    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
+    IF @desde > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     DECLARE @ant_caja UNIQUEIDENTIFIER, @ant_codigo VARCHAR(8), @ant_desde DATETIME2(3);
     DECLARE @otro_mac VARCHAR(12);
 

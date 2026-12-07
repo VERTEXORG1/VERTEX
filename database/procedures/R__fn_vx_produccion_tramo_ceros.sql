@@ -43,8 +43,10 @@ p AS (
            (SELECT variable_id FROM dbo.Variables WHERE codigo = 'OBS_SUMA_MS')     AS v_obs
 ),
 -- Estancias de cada CERO en una caja de la linea, recortadas al tramo
-e AS (
-    SELECT h.historial_id, h.equipo_id, eq.equipo_num, eq.codigo AS cero_codigo,
+-- [S3] Un CERO doble ocupa dos tomas de la caja: la energia se lee por toma y la corriente y las piezas (que son del
+-- equipo) solo en la primera toma (rep = 1), para no contarlas dos veces.
+e0 AS (
+    SELECT h.historial_id, h.equipo_id, eq.equipo_num, eq.codigo AS cero_codigo, tm.toma_num, tm.numero AS toma_numero,
            c.caja_id, c.codigo AS caja_codigo, c.posicion,
            CASE WHEN h.desde > t.ini THEN CAST(h.desde AS DATETIME2(3)) ELSE t.ini END AS e_ini,
            CASE WHEN h.hasta IS NULL OR h.hasta > t.fin THEN t.fin ELSE CAST(h.hasta AS DATETIME2(3)) END AS e_fin
@@ -57,6 +59,10 @@ e AS (
                                      AND (h.hasta IS NULL OR h.hasta > t.ini)
     JOIN dbo.Equipos eq               ON eq.equipo_id = h.equipo_id
 ),
+e AS (
+    SELECT e0.*, ROW_NUMBER() OVER (PARTITION BY e0.equipo_id, e0.caja_id, e0.e_ini, e0.e_fin ORDER BY e0.toma_numero) AS rep
+    FROM e0
+),
 cor0 AS (
     SELECT e.historial_id, m.valor, m.event_time,
            LEAD(CAST(m.event_time AS DATETIME2(3)), 1, e.e_fin) OVER (PARTITION BY e.historial_id ORDER BY m.event_time) AS siguiente
@@ -65,6 +71,7 @@ cor0 AS (
     JOIN dbo.Mediciones m ON m.equipo_id = e.equipo_id
                          AND m.event_time >= e.e_ini AND m.event_time < e.e_fin
                          AND m.variable_id = p.v_corr
+    WHERE e.rep = 1
 ),
 cor AS (
     SELECT c0.historial_id,
@@ -85,6 +92,7 @@ pz AS (
     JOIN dbo.Mediciones m ON m.equipo_id = e.equipo_id
                          AND m.event_time >= e.e_ini AND m.event_time < e.e_fin
                          AND m.variable_id IN (p.v_pz, p.v_obs)
+    WHERE e.rep = 1
     GROUP BY e.historial_id
 ),
 -- [S2] energia y marcha desde la tabla ancha de 5 minutos
@@ -94,7 +102,7 @@ w AS (
            SUM(CAST(li.seg_marcha AS BIGINT))          AS seg_marcha,
            SUM(CAST(li.arranques AS INT))              AS arranques
     FROM e
-    JOIN dbo.LecturasInversor5min li ON li.equipo_num = e.equipo_num
+    JOIN dbo.LecturasInversor5min li ON li.equipo_num = e.equipo_num AND li.toma_num = e.toma_num
                                     AND li.instante >= e.e_ini AND li.instante < e.e_fin
     GROUP BY e.historial_id
 ),

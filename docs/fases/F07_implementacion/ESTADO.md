@@ -290,9 +290,86 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
 - Observaciones menores del verificador, sin corregir: accesos a pestañas por usuario (`PermisosPestana`) no fijados para los
   usuarios nuevos; vigencias a 00:00 UTC se verían 30/06 19:00 en hora de Colombia (bloques siguientes desde 05:00 UTC).
 
-## Siguiente conversación (06/12/2026)
-- Normas nuevas (economía de tokens, cambio manual de conversación): `CLAUDE.md` global y
-  `Desktop\MARCO_DE_TRABAJO_IA\01_REGLAS\06_economia_de_tokens.md`; lo retirado está en `Desktop\ARCHIVO_CONTEXTO_VERTEX\INDICE.md`.
-- Sin commit: este `ESTADO.md` (plan de S3 y esta sección) y el `CLAUDE.md` raíz reducido (tabla de fases y reglas).
+## S3 · bloque 2 · calendario y programa de julio (07/12/2026, sin commit, NO CONFORME)
+- Minado en `VERTEX_PRUEBA` con `database/scripts/minado_S3_bloque2.sh` y `verificar_S3_bloque2.sql`: calendario 16 periodos
+  (L2/L4 apagadas 01–10/07, L3/L5 10–25/07, L1/L6 25/07–09/08; 05:00 UTC), 6 capacidades, programa de julio CONFIRMADO
+  (38 lotes, 5 variables) y 1 edicion reautenticada. 23/23 chequeos e idempotente.
+- Verificador Opus: NO CONFORME. (1) la edicion dejo necesidad + stock ≠ programados y su lote pisa 13 h al siguiente;
+  (2) `duracion_estimada_h` = 79,2 h > ventana de 72 h (m2_esperados suma el umbral 10 %): cada lote pisa 1 h 12 min al
+  siguiente y L3/L5-2607-03 terminan 3 h dentro de APAGADA; (3) la auditoria guarda la fecha real y origen MANUAL (no el
+  instante simulado ni MINADO): comportamiento de los procedimientos, sin decidir.
+- Ya corregido SOLO en el guion local (sin correr): m2 / 1,10, edicion −10 % con necesidad = programados − stock, 3 chequeos nuevos.
+- Julio no se puede rehacer (programa inmutable, calendario no se borra). Decision del usuario: julio pasa despues a
+  `VERTEX_DEMO`, no puede quedar con errores → recrear `VERTEX_PRUEBA` y repetir bloques 1–2 (pedir permiso expreso),
+  DESPUES de modelar los requisitos nuevos.
+
+## Requisitos nuevos del usuario (07/12/2026) · por analizar contra el modelo
+- **Lote vencido sin cierre:** al pasar `fin_prog` sin cierre, el SISTEMA deja el fin ABIERTO (una sola vez, no dia a dia)
+  y registra quien cambio la fecha (SISTEMA o persona). Entre el fin programado y el cierre, los m2 se muestran del lote en
+  franja ROJA, sin cargarse aun. El supervisor digita fecha y hora reales de cierre → la franja desaparece y el lote se
+  queda con los m2 hasta esa hora; lo producido desde ahi (si ya corria el lote siguiente, mismo formato) va al siguiente.
+- **Al cerrar, pregunta si sigue el lote del programa:** Si → el siguiente arranca en la fecha real (cambio marcado SISTEMA).
+  No → primero ofrece ADELANTAR un lote del programa del mes (lista); si no, ficha tecnica del producto nuevo.
+- **Carga de ordenes de mantenimiento** (mientras llega SAP): documento cargado como el programa de produccion; el lector
+  clasifica cada orden en ELECTRICA o MECANICA; cada tecnico ve solo sus pendientes. Se deja construido aunque no se use aun.
+- Pistas: `ProduccionLotes.adelantado` ya existe; revisar `DECISIONES_CERRADAS.md` antes de proponer.
+- **Dudas resueltas el 07/12** → decisiones 101–110 de `DECISIONES_CERRADAS.md` (la 39 reescrita: el modelo ya lee piezas).
+
+## V030 · lote vencido, cierre encadenado y órdenes SAP (07/12/2026, escrita, SIN aplicar ni probar)
+- `database/migrations/V030__lote_vencido_cierre_encadenado_ordenes_sap.sql` y `database/scripts/28_revertir_V030.sql`.
+- `ProduccionLotes` + `inicio_vigente`, `fin_vigente`, `inicio_real`, `fin_real`, `fin_abierto_en`, `origen_lote`
+  (`inicio_prog`/`fin_prog` = plan original). Nuevas: `ProduccionLoteFechas` (inmutable; origen SISTEMA·PERSONA·MINADO,
+  fuente DIGITADO·DETECTADO), `ProduccionLoteMes` (lote por mes calendario), `CargasOrdenesMant` (Excel SAP).
+  `IntervencionesMantenimiento` + `especialidad`, `carga_id`, `fecha_programada`, `fecha_ultima_sap`; origen `ARCHIVO`;
+  `numero_sap` único (no se crea si hay repetidos). Tramos: fuente `CIERRE`.
+- Procedimientos pendientes (siguiente conversación):
+  - `sp_vx_lotes_vencer` (vuelta de 5 min; sella `fin_abierto_en` una vez + fila FIN_ABIERTO SISTEMA).
+  - `sp_vx_produccion_lote_cerrar` (cambia): solo DIRECTOR_PRODUCCION y ADMINISTRADOR; `@fin_real`, `@fuente`; cierra el
+    tramo abierto en `@fin_real`; si `@fin_real` < ahora, devuelve lo leído desde `@fin_real` para el lote siguiente.
+  - `sp_vx_lote_siguiente_elegir` (@modo SIGUE | ADELANTAR @lote_id | NUEVO @producto/@formato): arranca B con
+    `inicio_real` = `A.fin_real`, abre su tramo (fuente CIERRE), reprograma vigentes (SISTEMA) y escribe `ProduccionLoteFechas`.
+  - Vista de franja roja (lote EN_PROCESO con ahora > `COALESCE(fin_vigente, fin_prog)`) y m² parciales = piezas × área.
+  - `ProduccionLoteMes` desde `sp_vx_cierre_mes_archivar` antes de la purga.
+  - `sp_vx_ordenes_cargar` (BORRADOR, mapeo de columnas, «ELECTR»/«MECAN», falta obligatoria → error con su nombre),
+    `sp_vx_orden_clasificar`, `sp_vx_ordenes_confirmar`, `sp_vx_ordenes_pendientes` (por especialidad del usuario) y aviso
+    en Bandeja si `fecha_ultima_sap` difiere > `PREVENTIVO_TOLERANCIA_DIAS` de la última orden cerrada.
+  - Acciones de `AuditoriaAcciones` de lo anterior; pruebas `tests/S3_V030_*.sql` en `BEGIN TRAN … ROLLBACK`.
+- El guion del bloque 2 debe usar las columnas nuevas (vigentes/reales, `ProduccionLoteFechas` con origen MINADO e
+  instante simulado) antes de repetirse.
+
+## V030 · procedimientos y pruebas (07/12/2026, tarde, sin commit)
+- Hecho con 2 implementadores Sonnet (lotes; órdenes SAP) y revisión Opus. `VERTEX_PRUEBA` **recreada** desde
+  `VERTEX_PRUEBA-S2-etapa1-vacia.bak` → V017–V030 → 140 `R__` → pruebas en base limpia, **todas 0 FALLO**:
+  S2_A 89, S2_B 40, S2_C 87, S2_D 60, S3_V030_A 50, S3_V030_B 34. Guion: `database/scripts/rehacer_VERTEX_PRUEBA.sh` (en el servidor `/root/s3r`).
+- Luego bloques 1 y 2 minados de nuevo: 78/78 y 28/28 (2 chequeos V030 nuevos), repetidos sin duplicar. El NO CONFORME
+  del bloque 2 queda resuelto en (1) y (2); (3) se cubre con `ProduccionLoteFechas` (origen MINADO, dec. 105).
+- Nuevos: `R__sp_vx_{lotes_vencer,lote_siguiente_elegir,ordenes_cargar,orden_clasificar,ordenes_confirmar,ordenes_pendientes}`,
+  `R__vw_vx_lotes_franja_roja` (`vw_LotesFranjaRoja`), `tests/S3_V030_{A_lotes,B_ordenes}_pruebas.sql`.
+- Cambiados: `sp_vx_produccion_lote_cerrar` (`@fin_real`, `@fuente`; sella el tramo abierto con fuente CIERRE; 4.º resultado =
+  lo leído desde `@fin_real`), `sp_vx_cierre_mes_archivar` (llena `ProduccionLoteMes`, prorrateo por tiempo, tarifa UNICA),
+  `sp_vx_produccion_horas_confirmar` (la vuelta de 5 min llama a `sp_vx_lotes_vencer`; el backend no cambia).
+- Correcciones: V030 §6 quita `CK_ProdTramos_{inicio,fin}_fte` de V015 (impedían CIERRE); §7 acciones de auditoría; §8
+  `equipo_id` NULL en órdenes y tipo `CRUCE_SAP` en `CambiosEstado` (aviso de Bandeja). Reversa 28 al día.
+  `@desde` de bloque 1 (`caja_activar`, `inversor_asignar_toma`, `nodo_asignar_caja`, `sonda_asignar`): se comparaba el valor
+  redondeado a ms con la hora y daba «futuro» (7 fallos de S2_A). `fn_vx_produccion_tramo_ceros`: el CERO doble contaba dos
+  veces corriente, piezas y kWh (ahora energía por toma y corriente/piezas una vez).
+- Especialidad por rol: `ADMINISTRADOR` e `ING_MANTENIMIENTO` todo; `*_ELECTRICO` eléctricas; `*_MECANICO` mecánicas.
+- Usuario (07/12): la especialidad por rol se deja; lo que ve cada rol lo marca el administrador en la pantalla de permisos
+  (al construirla, la especialidad de órdenes debe ser configurable por rol, no fija en el procedimiento). El aviso `CRUCE_SAP`
+  en el frontend llega con la pantalla de Bandeja del C3 (sprint posterior, no ahora). Pruebas S2_* adaptadas para correr
+  también sobre la base minada (línea, caja y tomas propias; meses de 2025; correos únicos): 0 FALLO en base limpia y en
+  minada (S2_A 89, S2_B 40, S2_C 87, S2_D 60, S3_A 50, S3_B 34). Defecto real corregido: `sp_vx_cambios_estado_detectar`
+  fallaba (PK de `#v`) con un CERO doble en 2 tomas; toma una fila por CERO (la toma abierta más antigua).
+
+## Siguiente conversación (07/12/2026, tarde)
+- Sin commit: todo lo de arriba más bloques 1–2. Orden: evaluador de capa base de datos (opcional) → «aprobado» → bloque 3.
 - Prompt de inicio:
-  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «S3 · plan acordado» y «Siguiente conversación», y el charter S3 (líneas ~329–362). Tarea: S3 · base de datos · minado de julio, bloque 1 (catálogo y ubicaciones). Antes, commit de ESTADO.md y CLAUDE.md con «aprobado».`
+  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «S3 · plan acordado» y «V030 · procedimientos y pruebas», y los archivos que lista. Tarea: bloque 3 del minado (lecturas de 5 min de julio).`
+
+## (Anterior) Siguiente conversación (07/12/2026, noche)
+- Sin commit: bloque 2 (`database/scripts/{minado,verificar}_S3_bloque2.*`), V030 + reversa 28, este `ESTADO.md`,
+  `DECISIONES_CERRADAS.md` (39 reescrita, 101–110) y la línea de `database/CLAUDE.md`.
+- Orden: (1) procedimientos de la V030 y sus pruebas; (2) ajustar el guion del bloque 2; (3) permiso expreso para recrear
+  `VERTEX_PRUEBA`, aplicar V017–V030 y repetir bloques 1–2; (4) bloque 3.
+- Prompt de inicio:
+  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «V030 · lote vencido, cierre encadenado y órdenes SAP» y «Siguiente conversación (07/12/2026, noche)», la V030 y los procedimientos que ahí se nombran. Tarea: escribir los procedimientos de la V030 y sus pruebas.`

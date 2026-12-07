@@ -25,7 +25,15 @@ BEGIN
     SET NOCOUNT ON;
     DELETE FROM #ctx;
     DECLARE @admin UNIQUEIDENTIFIER, @cons UNIQUEIDENTIFIER, @planta UNIQUEIDENTIFIER = (SELECT TOP (1) planta_id FROM dbo.Plantas ORDER BY planta_num);
-    DECLARE @l1 UNIQUEIDENTIFIER = (SELECT linea_id FROM dbo.Lineas WHERE numero = 1), @l2 UNIQUEIDENTIFIER = (SELECT linea_id FROM dbo.Lineas WHERE numero = 2);
+    -- Estructura propia (2 lineas con caja y toma nuevas, numeros libres): no depende de lo que traiga la base (minada o limpia)
+    DECLARE @ar UNIQUEIDENTIFIER = ISNULL((SELECT TOP (1) area_id FROM dbo.Lineas ORDER BY numero), '22222222-2222-2222-2222-222222222201');
+    DECLARE @n1 TINYINT = (SELECT ISNULL(MAX(numero), 0) + 1 FROM dbo.Lineas WHERE planta_id = @planta), @n2 TINYINT;
+    SET @n2 = @n1 + 1;
+    DECLARE @l1 UNIQUEIDENTIFIER = NEWID(), @l2 UNIQUEIDENTIFIER = NEWID(), @cj1 UNIQUEIDENTIFIER = NEWID(), @cj2 UNIQUEIDENTIFIER = NEWID();
+    INSERT INTO dbo.Lineas (linea_id, area_id, codigo, nombre, planta_id, numero)
+    VALUES (@l1, @ar, 'L' + CAST(@n1 AS VARCHAR(3)), N'Linea prueba D1', @planta, @n1), (@l2, @ar, 'L' + CAST(@n2 AS VARCHAR(3)), N'Linea prueba D2', @planta, @n2);
+    INSERT INTO dbo.CajasInversores (caja_id, linea, posicion, linea_id) VALUES (@cj1, @n1, 1, @l1), (@cj2, @n2, 1, @l2);
+    INSERT INTO dbo.Tomas (caja_id, numero) VALUES (@cj1, 1), (@cj2, 1);
     INSERT INTO dbo.Usuarios (username, nombre, email, password_hash) VALUES ('zz_admin_d', N'Admin prueba D', N'zza@prueba.test', '$2b$PRUEBA'), ('zz_cons_d', N'Consulta prueba D', N'zzc@prueba.test', '$2b$PRUEBA');
     SELECT @admin = usuario_id FROM dbo.Usuarios WHERE username = 'zz_admin_d';
     SELECT @cons = usuario_id FROM dbo.Usuarios WHERE username = 'zz_cons_d';
@@ -93,8 +101,8 @@ BEGIN
 
     -- Producto, formato 60x60, lote de la linea 1 con capacidad y cierre
     INSERT INTO dbo.ProduccionProductos (nombre) VALUES (N'Producto prueba D');
-    INSERT INTO dbo.ProduccionFormatos (ancho_cm, largo_cm) VALUES (60, 60);
-    DECLARE @prod INT = (SELECT MAX(producto_id) FROM dbo.ProduccionProductos), @form INT = (SELECT MAX(formato_id) FROM dbo.ProduccionFormatos);
+    IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionFormatos WHERE ancho_cm = 60 AND largo_cm = 60) INSERT INTO dbo.ProduccionFormatos (ancho_cm, largo_cm) VALUES (60, 60);
+    DECLARE @prod INT = (SELECT MAX(producto_id) FROM dbo.ProduccionProductos), @form INT = (SELECT formato_id FROM dbo.ProduccionFormatos WHERE ancho_cm = 60 AND largo_cm = 60);
     INSERT INTO dbo.ProduccionLotes (numero, producto_id, formato_id, linea, inicio_prog, fin_prog, m2_programados, carga_id, creado_por, linea_id, codigo)
     VALUES (9901, @prod, @form, 1, '2025-02-10T00:00:00', '2025-02-20T00:00:00', 1000, NEWID(), @admin, @l1, 'ZZD-L1-2502-01');
     DECLARE @lote INT = (SELECT lote_id FROM dbo.ProduccionLotes WHERE codigo = 'ZZD-L1-2502-01');
@@ -104,7 +112,7 @@ BEGIN
     VALUES (@lote, 1, 800, 150, NULL, 20, 800, 150, 20, 100, 20, 1, @admin);
 
     INSERT INTO #ctx (k, v, n) VALUES ('admin', @admin, NULL), ('cons', @cons, NULL), ('eq1', @eq1, @e1), ('t1', NULL, @t1), ('t2', NULL, @t2),
-           ('nodo', NULL, @nodo), ('prod', NULL, @prod), ('form', NULL, @form), ('l1', @l1, NULL), ('l2', @l2, NULL), ('planta', @planta, NULL);
+           ('nodo', NULL, @nodo), ('prod', NULL, @prod), ('form', NULL, @form), ('l1', @l1, @n1), ('l2', @l2, @n2), ('planta', @planta, NULL);
 END
 GO
 -- Compila el mes, registra los dos archivos (linea 1 y 2) y, si se pide, sus 4 copias simuladas verificadas
@@ -113,14 +121,15 @@ AS
 BEGIN
     SET NOCOUNT ON;
     DECLARE @admin UNIQUEIDENTIFIER = (SELECT v FROM #ctx WHERE k = 'admin');
+    DECLARE @ln1 TINYINT = (SELECT n FROM #ctx WHERE k = 'l1'), @ln2 TINYINT = (SELECT n FROM #ctx WHERE k = 'l2');
     EXEC dbo.sp_vx_compilacion_mensual @mes = '2025-02-01', @silencioso = 1;
     DECLARE @total BIGINT = (SELECT total FROM dbo.fn_vx_detalle_filas_mes('2025-02-01'));
     DECLARE @h BINARY(32) = HASHBYTES('SHA2_256', 'archivo1'), @h2 BINARY(32) = HASHBYTES('SHA2_256', 'archivo2');
     EXEC dbo.sp_vx_archivo_mensual_registrar @actor_id = @admin, @mes = '2025-02-01', @tipo = 'DATOS_5MIN', @nombre_archivo = N'2025-02_L1.csv.gz', @huella_sha256 = @h,
-         @tamano_bytes = 1000, @filas = 600, @tablas_incluidas = 'LecturasInversor5min,LecturasNodo5min', @version_formato = 'VX5-1', @linea = 1;
+         @tamano_bytes = 1000, @filas = 600, @tablas_incluidas = 'LecturasInversor5min,LecturasNodo5min', @version_formato = 'VX5-1', @linea = @ln1;
     DECLARE @f2 BIGINT = @total - 600;
     EXEC dbo.sp_vx_archivo_mensual_registrar @actor_id = @admin, @mes = '2025-02-01', @tipo = 'DATOS_5MIN', @nombre_archivo = N'2025-02_L2.csv.gz', @huella_sha256 = @h2,
-         @tamano_bytes = 900, @filas = @f2, @tablas_incluidas = 'LecturasInversor5min', @version_formato = 'VX5-1', @linea = 2;
+         @tamano_bytes = 900, @filas = @f2, @tablas_incluidas = 'LecturasInversor5min', @version_formato = 'VX5-1', @linea = @ln2;
     IF @con_copias = 1
     BEGIN
         DECLARE @a INT, @d VARCHAR(8);
@@ -207,8 +216,9 @@ BEGIN TRY
     INSERT INTO @r VALUES (N'Archivos DATOS_5MIN de las lineas 1 y 2 registrados', @c, NULL);
     DECLARE @h3 BINARY(32) = HASHBYTES('SHA2_256', 'archivo1b'), @arch1 INT = (SELECT archivo_id FROM dbo.ArchivosMensuales WHERE mes = @mes AND linea_id = @l1);
     EXEC dbo.sp_vx_copia_archivo_registrar @actor_id = @admin, @archivo_id = @arch1, @destino = 'DRIVE', @huella_ok = 1, @simulada = 1;
+    DECLARE @lnd TINYINT = (SELECT n FROM #ctx WHERE k = 'l1');
     EXEC dbo.sp_vx_archivo_mensual_registrar @actor_id = @admin, @mes = @mes, @tipo = 'DATOS_5MIN', @nombre_archivo = N'2025-02_L1.csv.gz', @huella_sha256 = @h3,
-         @tamano_bytes = 1100, @filas = 600, @tablas_incluidas = 'LecturasInversor5min,LecturasNodo5min', @version_formato = 'VX5-1', @linea = 1;
+         @tamano_bytes = 1100, @filas = 600, @tablas_incluidas = 'LecturasInversor5min,LecturasNodo5min', @version_formato = 'VX5-1', @linea = @lnd;
     SET @c = CASE WHEN (SELECT COUNT(*) FROM dbo.ArchivosMensuales WHERE mes = @mes) = 2 AND (SELECT tamano_bytes FROM dbo.ArchivosMensuales WHERE archivo_id = @arch1) = 1100
                    AND EXISTS (SELECT 1 FROM dbo.CopiasArchivoMensual WHERE archivo_id = @arch1 AND destino = 'DRIVE' AND huella_ok IS NULL AND verificado_en IS NULL AND nota LIKE N'%regenerado%') THEN 1 ELSE 0 END;
     INSERT INTO @r VALUES (N'Volver a registrar un archivo lo reemplaza y deja sus copias sin verificar', @c, NULL);
@@ -339,8 +349,9 @@ DECLARE @r TABLE (nombre NVARCHAR(200), ok BIT, detalle NVARCHAR(500));
 BEGIN TRY
     BEGIN TRAN; EXEC #prep; EXEC dbo.sp_vx_compilacion_mensual @mes = '2025-02-01', @silencioso = 1;
     DECLARE @a6 UNIQUEIDENTIFIER = (SELECT v FROM #ctx WHERE k = 'cons'), @h6 BINARY(32) = HASHBYTES('SHA2_256', 'z');
+    DECLARE @lnd TINYINT = (SELECT n FROM #ctx WHERE k = 'l1');
     EXEC dbo.sp_vx_archivo_mensual_registrar @actor_id = @a6, @mes = '2025-02-01', @tipo = 'DATOS_5MIN', @nombre_archivo = N'x', @huella_sha256 = @h6, @tamano_bytes = 10, @filas = 1,
-         @tablas_incluidas = 'x', @version_formato = 'v', @linea = 1;
+         @tablas_incluidas = 'x', @version_formato = 'v', @linea = @lnd;
     ROLLBACK; INSERT INTO @r VALUES (N'Solo el administrador registra archivos (50403)', 0, N'No fallo');
 END TRY
 BEGIN CATCH
@@ -474,7 +485,8 @@ BEGIN TRY
     BEGIN TRAN; EXEC #prep;
     DECLARE @a14 UNIQUEIDENTIFIER = (SELECT v FROM #ctx WHERE k = 'admin'), @c14 BIT, @mid INT;
     CREATE TABLE #med (medidor_id INT, planta_id UNIQUEIDENTIFIER, codigo VARCHAR(20), alcance VARCHAR(6), linea_id UNIQUEIDENTIFIER, area_id UNIQUEIDENTIFIER, activo BIT);
-    INSERT INTO #med EXEC dbo.sp_vx_medidor_guardar @actor_id = @a14, @codigo = 'zzd-m1', @alcance = 'LINEA', @linea = 1, @motivo = N'Medidor de prueba de la linea 1';
+    DECLARE @lnd TINYINT = (SELECT n FROM #ctx WHERE k = 'l1');
+    INSERT INTO #med EXEC dbo.sp_vx_medidor_guardar @actor_id = @a14, @codigo = 'zzd-m1', @alcance = 'LINEA', @linea = @lnd, @motivo = N'Medidor de prueba de la linea 1';
     SELECT @mid = medidor_id, @c14 = CASE WHEN codigo = 'ZZD-M1' AND alcance = 'LINEA' AND linea_id = (SELECT v FROM #ctx WHERE k = 'l1') THEN 1 ELSE 0 END FROM #med;
     INSERT INTO @r VALUES (N'Medidor de linea creado (linea por numero, codigo en mayusculas)', @c14, NULL);
     CREATE TABLE #lec (medidor_id INT, periodo_desde DATE, periodo_hasta DATE, kwh DECIMAL(12,1), fuente VARCHAR(10), reemplazada BIT);
@@ -521,7 +533,7 @@ BEGIN TRY
     INSERT INTO @r VALUES (N'Tarifa nueva: cierra la anterior el dia previo y no se borra nada (2 filas)', @c16, NULL);
     DECLARE @sem TABLE (sembrados INT);
     INSERT INTO @sem EXEC dbo.sp_vx_precios_producto_sembrar @actor_id = @a16, @desde = '2025-01-01', @motivo = N'Siembra de precios del minado de prueba';
-    SET @c16 = CASE WHEN (SELECT sembrados FROM @sem) = 3 AND (SELECT cop_m2 FROM dbo.PreciosProducto p JOIN dbo.CatalogosValores c ON c.valor_id = p.calidad_valor_id WHERE p.producto_id = @prod AND p.formato_id = @form AND c.codigo = 'PRIMERA') = 48000
+    SET @c16 = CASE WHEN (SELECT sembrados FROM @sem) >= 3 AND (SELECT cop_m2 FROM dbo.PreciosProducto p JOIN dbo.CatalogosValores c ON c.valor_id = p.calidad_valor_id WHERE p.producto_id = @prod AND p.formato_id = @form AND c.codigo = 'PRIMERA') = 48000
                      AND (SELECT cop_m2 FROM dbo.PreciosProducto p JOIN dbo.CatalogosValores c ON c.valor_id = p.calidad_valor_id WHERE p.producto_id = @prod AND p.formato_id = @form AND c.codigo = 'SEGUNDA') = 45600
                      AND (SELECT cop_m2 FROM dbo.PreciosProducto p JOIN dbo.CatalogosValores c ON c.valor_id = p.calidad_valor_id WHERE p.producto_id = @prod AND p.formato_id = @form AND c.codigo = 'TERCERA') = 0 THEN 1 ELSE 0 END;
     INSERT INTO @r VALUES (N'Siembra de precios: PRIMERA 48.000, SEGUNDA -5 %, TERCERA 0 (pendiente)', @c16, NULL);

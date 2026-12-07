@@ -48,7 +48,7 @@ BEGIN
     END
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional
-    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
+    IF @desde > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     UPDATE dbo.CajasInversores SET activa = 1, activada_en = @ahora, actualizada_en = @ahora WHERE caja_id = @caja_id;
 
     DECLARE @antes NVARCHAR(MAX) = (SELECT @caja_codigo AS caja, CAST(0 AS BIT) AS activa FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);

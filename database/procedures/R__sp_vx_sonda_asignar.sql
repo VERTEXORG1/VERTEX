@@ -69,7 +69,7 @@ BEGIN
     BEGIN TRANSACTION;
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@desde, SYSUTCDATETIME());   -- [S3] @desde opcional (NULL = ahora UTC)
-    IF @ahora > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
+    IF @desde > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
     DECLARE @ant_equipo UNIQUEIDENTIFIER, @ant_codigo VARCHAR(30), @ant_desde DATETIME2(3);
     DECLARE @otra_rom VARCHAR(16);
 

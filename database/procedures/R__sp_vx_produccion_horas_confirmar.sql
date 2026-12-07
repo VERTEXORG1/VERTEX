@@ -21,6 +21,7 @@ GO
 -- Una sola ejecucion a la vez (sp_getapplock); si otra esta en curso, sale sin hacer nada.
 -- Audita PROD_HORA_CONFIRMAR (AUTOMATICO) por cada hora confirmada.
 -- Devuelve: confirmadas, sellados, ocupado.
+-- [S3] (V030) Al final llama sp_vx_lotes_vencer (sello de fin_abierto_en de los lotes que pasaron su fin vigente, dec. 102); el procedimiento debe existir antes.
 -- [S2] (V026) Parametro opcional @instante (default ahora): es el «ahora» de la confirmacion y del sello, para que
 --      quien procesa horas pasadas (minado, cierre) use el mismo procedimiento. La linea se une por linea_id del lote
 --      (sin «1..6»); PROD_ESPERA_PAQUETE_MIN y CAMBIO_ESTADO_SIN_DATOS_MIN salen de fn_vx_parametro. El sello guarda
@@ -187,6 +188,10 @@ BEGIN
     END CATCH
 
     EXEC sp_releaseapplock @Resource = 'vx_produccion_horas', @LockOwner = 'Session';
+
+    -- [S3] (V030, dec. 102) La vuelta de 5 min tambien sella el vencimiento de los lotes abiertos (idempotente, sin conjuntos de resultados)
+    EXEC dbo.sp_vx_lotes_vencer @instante = @instante;
+
     SELECT @confirmadas AS confirmadas, @sellados AS sellados, CAST(0 AS BIT) AS ocupado;
 END
 GO

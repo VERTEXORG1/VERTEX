@@ -13,9 +13,20 @@ GO
 -- antes); valores >= 0 (50400); correccion sin motivo (50400). Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403).
 -- kWh: suma del kwh sellado de cada tramo (tabla ancha); horas_marcha_ceros = suma de seg_marcha de las cajas / 3600;
 -- ceros_usados = CEROS distintos de las cajas de los tramos. Audita PROD_LOTE_CERRAR.
+-- [S3] (V030, dec. 101 y 103) Cierre con hora real: @fin_real (DATETIME2(3), UTC) y @fuente ('DIGITADO'; 'DETECTADO' esta reservado y da 50400).
+--   Con @fin_real el lote debe estar EN_PROCESO (si no, 50409) y el cierre hace, en una
+--   sola transaccion: valida fin_real > inicio real del lote y del tramo abierto, y no en el futuro respecto a @instante (50400);
+--   cierra el tramo abierto en @fin_real (cierre FINALIZAR, fin_fuente CIERRE) y lo sella con sp_vx_produccion_horas_confirmar
+--   (el mismo sello de siempre; si esa vuelta esta ocupada, 50409: reintenta); pasa el lote a TERMINADO con fin_real (e
+--   inicio_real si faltaba: el del primer tramo); escribe ProduccionLoteFechas FIN_REAL (PERSONA, fuente) e INICIO_REAL (SISTEMA)
+--   si faltaba. Despues sigue el cierre normal (m2 censados, version). Sin @fin_real todo sigue como en S2 (lote ya TERMINADO).
+--   La hora de B y su tramo los abre sp_vx_lote_siguiente_elegir (B.inicio_real = A.fin_real).
+--   Solo ADMINISTRADOR o DIRECTOR_PRODUCCION: lo garantiza sp_vx_actor_produccion_verificar (50403 para los demas roles).
 -- Devuelve: 1) el cierre (lote_id, codigo, version, censado y digitado por calidad, diferencia_pct, kwh_ceros,
 --   horas_marcha_ceros, ceros_usados, kwh_por_m2, cerrado_en); 2) kWh por tramo (tramo_id, numero, kwh, horas);
 --   3) la fila del lote en vw_EnergiaProductoLinea (producto, formato, linea, mes) cuando ya hay cierre.
+--   4) [solo con @fin_real anterior a @instante] lo leido desde @fin_real hasta ahora en la linea (desde, hasta, kwh, horas_marcha,
+--   ceros, ventanas): pasa al lote siguiente (el tramo de B ya lo cuenta porque nace en @fin_real).
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_cerrar
@@ -32,7 +43,9 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_cerrar
     @m2_digitado_segunda  DECIMAL(12, 2) = NULL,
     @m2_digitado_rotura   DECIMAL(12, 2) = NULL,
     @m2_digitado_tercera  DECIMAL(12, 2) = NULL,
-    @instante             DATETIME2(3) = NULL
+    @instante             DATETIME2(3) = NULL,
+    @fin_real             DATETIME2(3) = NULL,
+    @fuente               VARCHAR(9) = 'DIGITADO'
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -44,18 +57,72 @@ BEGIN
     EXEC dbo.sp_vx_actor_produccion_verificar @actor_id, 'PROD_LOTE_CERRAR', 'ProduccionLotes', @id_texto, @ip_origen,
                                               @username OUTPUT, @contexto OUTPUT;
 
+    SET @fuente = UPPER(LTRIM(RTRIM(ISNULL(@fuente, 'DIGITADO'))));
+    IF @fuente = 'DETECTADO'
+        THROW 50400, N'La fuente DETECTADO esta reservada: por ahora la hora real se digita (DIGITADO).', 1;
+    IF @fuente <> 'DIGITADO'
+        THROW 50400, N'Fuente de la hora real no valida: DIGITADO.', 1;
     IF @m2_censado_primera IS NULL OR @m2_censado_segunda IS NULL OR @m2_censado_rotura IS NULL
        OR @m2_censado_primera < 0 OR @m2_censado_segunda < 0 OR @m2_censado_rotura < 0 OR @m2_censado_tercera < 0
        OR @m2_digitado_primera < 0 OR @m2_digitado_segunda < 0 OR @m2_digitado_rotura < 0 OR @m2_digitado_tercera < 0
         THROW 50400, N'Digita los m2 censados de primera, segunda y rotura (cero o mas); la tercera es opcional.', 1;
 
+    DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
+
     BEGIN TRANSACTION;
 
-    DECLARE @estado VARCHAR(12), @codigo VARCHAR(20);
-    SELECT @estado = l.estado, @codigo = l.codigo
+    DECLARE @estado VARCHAR(12), @codigo VARCHAR(20), @linea_id UNIQUEIDENTIFIER, @lote_inicio_real DATETIME2(3);
+    SELECT @estado = l.estado, @codigo = l.codigo, @linea_id = l.linea_id, @lote_inicio_real = l.inicio_real
     FROM dbo.ProduccionLotes l WITH (UPDLOCK, HOLDLOCK) WHERE l.lote_id = @lote_id;
     IF @estado IS NULL
         THROW 50404, N'El lote no existe.', 1;
+
+    -- [S3] Cierre con hora real: cierra el tramo abierto en @fin_real, lo sella y pasa el lote a TERMINADO
+    IF @fin_real IS NOT NULL
+    BEGIN
+        IF @estado <> 'EN_PROCESO'
+            THROW 50409, N'Con hora real de fin solo se cierra un lote EN PROCESO.', 1;
+        IF @fin_real > @ahora
+            THROW 50400, N'La hora real de fin no puede estar en el futuro.', 1;
+
+        DECLARE @tramo_id INT, @tramo_numero SMALLINT, @tramo_ini DATETIME2(3), @tramo_ini_real DATETIME2(3);
+        SELECT @tramo_id = t.tramo_id, @tramo_numero = t.numero, @tramo_ini_real = t.inicio_real, @tramo_ini = COALESCE(t.inicio_real, t.inicio_clic)
+        FROM dbo.ProduccionTramos t WITH (UPDLOCK, HOLDLOCK) WHERE t.lote_id = @lote_id AND t.cierre_clic IS NULL;
+        IF @tramo_id IS NULL
+            THROW 50409, N'El lote EN PROCESO no tiene un tramo abierto que cerrar.', 1;
+
+        DECLARE @ini_lote DATETIME2(3) = COALESCE(@lote_inicio_real,
+            (SELECT MIN(COALESCE(t.inicio_real, t.inicio_clic)) FROM dbo.ProduccionTramos t WHERE t.lote_id = @lote_id));
+        IF @fin_real <= @ini_lote OR @fin_real <= @tramo_ini
+            THROW 50400, N'La hora real de fin debe ser posterior al inicio real del lote y de su tramo abierto.', 1;
+
+        -- Cierra el tramo abierto en la hora real (inicio_real pendiente: se toma la hora del clic)
+        UPDATE dbo.ProduccionTramos
+        SET inicio_real = COALESCE(inicio_real, inicio_clic),
+            inicio_fuente = CASE WHEN inicio_real IS NULL THEN 'CLIC' ELSE inicio_fuente END,
+            cierre_tipo = 'FINALIZAR', cierre_clic = @ahora, cierre_por = @actor_id,
+            cierre_nota = LEFT(CONCAT(N'Cierre del lote con hora real digitada ', CONVERT(VARCHAR(19), @fin_real, 126), N' UTC'), 500),
+            fin_real = @fin_real, fin_fuente = 'CIERRE'
+        WHERE tramo_id = @tramo_id;
+
+        -- Sello: el mismo procedimiento que sella los tramos de siempre
+        DECLARE @sello TABLE (confirmadas INT, sellados INT, ocupado BIT);
+        INSERT INTO @sello EXEC dbo.sp_vx_produccion_horas_confirmar @instante = @ahora;
+        IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE tramo_id = @tramo_id AND sellado_en IS NOT NULL)
+            THROW 50409, N'No se pudo sellar el tramo (la confirmacion de horas esta ocupada): intenta de nuevo en un momento.', 1;
+
+        UPDATE dbo.ProduccionLotes
+        SET estado = 'TERMINADO', fin_real = @fin_real, inicio_real = COALESCE(inicio_real, @ini_lote)
+        WHERE lote_id = @lote_id;
+        SET @estado = 'TERMINADO';
+
+        IF @lote_inicio_real IS NULL
+            INSERT INTO dbo.ProduccionLoteFechas (lote_id, campo, antes, despues, origen, fuente, cambiado_por, motivo, cambiado_en)
+            VALUES (@lote_id, 'INICIO_REAL', NULL, @ini_lote, 'SISTEMA', NULL, NULL, N'Inicio real tomado del primer tramo del lote.', @ahora);
+        INSERT INTO dbo.ProduccionLoteFechas (lote_id, campo, antes, despues, origen, fuente, cambiado_por, motivo, cambiado_en)
+        VALUES (@lote_id, 'FIN_REAL', NULL, @fin_real, 'PERSONA', @fuente, @actor_id, LEFT(ISNULL(@nota, N'Hora real de fin digitada en el cierre.'), 300), @ahora);
+    END
+
     IF @estado <> 'TERMINADO'
         THROW 50409, N'Solo se cierra un lote TERMINADO.', 1;
     IF EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE lote_id = @lote_id AND sellado_en IS NULL)
@@ -84,7 +151,6 @@ BEGIN
            @ceros = COUNT(DISTINCT c.equipo_id)
     FROM dbo.ProduccionTramos t JOIN dbo.ProduccionTramoCajas c ON c.tramo_id = t.tramo_id WHERE t.lote_id = @lote_id;
 
-    DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
     INSERT INTO dbo.ProduccionLoteCierre
         (lote_id, version, corrige_motivo, m2_censado_primera, m2_censado_segunda, m2_censado_tercera, m2_censado_rotura,
          m2_digitado_primera, m2_digitado_segunda, m2_digitado_tercera, m2_digitado_rotura,
@@ -98,6 +164,8 @@ BEGIN
                                              @m2_censado_tercera AS censado_tercera, @m2_censado_rotura AS censado_rotura,
                                              @kwh AS kwh_ceros, @horas AS horas_marcha_ceros, @ceros AS ceros_usados
                                       FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+    IF @fin_real IS NOT NULL
+        SET @despues = JSON_MODIFY(JSON_MODIFY(@despues, '$.fin_real', CONVERT(VARCHAR(23), @fin_real, 126)), '$.fuente', @fuente);
     DECLARE @motivo NVARCHAR(300) = LEFT(CONCAT(@codigo, N' version ', @version, ISNULL(N': ' + ISNULL(@corrige_motivo, @nota), N'')), 300);
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'PROD_LOTE_CERRAR', 'ProduccionLotes', @codigo,
                                   NULL, @despues, @motivo, @ip_origen;
@@ -123,5 +191,17 @@ BEGIN
     WHERE l.lote_id = @lote_id
       AND e.mes = COALESCE((SELECT pm.mes FROM dbo.ProgramasMensuales pm WHERE pm.programa_id = l.programa_id),
                            DATEFROMPARTS(YEAR(l.inicio_prog), MONTH(l.inicio_prog), 1));
+
+    -- [S3] Lo leido desde la hora real de fin hasta ahora (pasa al lote siguiente de la linea)
+    IF @fin_real IS NOT NULL AND @fin_real < @ahora
+        SELECT @fin_real AS desde, @ahora AS hasta,
+               CAST(SUM(li.energia_wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh,
+               CAST(SUM(CAST(li.seg_marcha AS BIGINT)) / 3600.0 AS DECIMAL(10, 2)) AS horas_marcha,
+               COUNT(DISTINCT li.equipo_num) AS ceros,
+               COUNT(*) AS ventanas
+        FROM dbo.LecturasInversor5min li
+        JOIN dbo.Tomas tm ON tm.toma_num = li.toma_num
+        JOIN dbo.CajasInversores cj ON cj.caja_id = tm.caja_id AND cj.linea_id = @linea_id
+        WHERE li.instante >= @fin_real AND li.instante < @ahora;
 END
 GO

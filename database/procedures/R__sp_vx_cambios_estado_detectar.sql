@@ -87,11 +87,15 @@ BEGIN
                 SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
                          WHERE l.equipo_num = q.equipo_num AND l.equipo_num IS NOT NULL AND l.instante <= @ahora
                            AND l.temp_motor_prom_dc IS NOT NULL)) x)
-    FROM dbo.TomaInversorHistorial h
+    -- Un CERO puede estar vigente en mas de una toma (dos inversores): una sola fila por CERO, la toma mas antigua
+    FROM (SELECT hh.equipo_id, hh.toma_id, hh.desde,
+                 ROW_NUMBER() OVER (PARTITION BY hh.equipo_id ORDER BY hh.desde, hh.toma_id) AS rn
+          FROM dbo.TomaInversorHistorial hh
+          JOIN dbo.Tomas tt ON tt.toma_id = hh.toma_id AND tt.activa = 1
+          WHERE hh.hasta IS NULL AND hh.equipo_id IS NOT NULL) h
     JOIN dbo.EquiposCero e ON e.equipo_id = h.equipo_id AND e.activo = 1
     JOIN dbo.Equipos q ON q.equipo_id = h.equipo_id
-    JOIN dbo.Tomas t ON t.toma_id = h.toma_id AND t.activa = 1
-    WHERE h.hasta IS NULL AND h.equipo_id IS NOT NULL;
+    WHERE h.rn = 1;
 
     DECLARE @nuevos INT = 0, @cerrados INT = 0, @reemplazos INT = 0, @cortes INT = 0;
 
