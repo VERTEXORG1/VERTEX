@@ -361,7 +361,82 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   minada (S2_A 89, S2_B 40, S2_C 87, S2_D 60, S3_A 50, S3_B 34). Defecto real corregido: `sp_vx_cambios_estado_detectar`
   fallaba (PK de `#v`) con un CERO doble en 2 tomas; toma una fila por CERO (la toma abierta más antigua).
 
-## Siguiente conversación (07/12/2026, tarde)
+## S3 · bloque 3 · lecturas de 5 min de julio (07/12/2026, sin commit, pendiente de verificación independiente)
+- `database/scripts/minado_S3_bloque3.sh` (rango por argumentos, `IDEMP=1` fuerza reenvío; los días se corren en orden porque la
+  referencia se arrastra) y `verificar_S3_bloque3.sql` (23 chequeos); en el servidor `/root/s3b3`. Solo procedimientos normales:
+  `sp_vx_codigo_falla_guardar`, `sp_vx_umbral_inversor_guardar`, `sp_vx_punto_acceso_guardar`, `sp_vx_captura_lote_recibir`
+  (formato B, `SIMULADA`), `sp_vx_sesiones_revisar`, `sp_vx_evento_inversor_clasificar`. Día de Colombia (05:05–05:00 UTC),
+  semilla 20260701 (SHA2-256), 11 huecos documentados para el bloque 4.
+- **Qué se mina y de dónde sale** (todo lo no listado es ruido de simulación sin significado de negocio):
+  - Marcha solo con línea ACTIVA y lote; motores de 440 V; factor de potencia y corriente programada de la placa (si faltan,
+    el guion aborta: no se inventan). Contadores = suma exacta de las ventanas.
+  - Cambio de frecuencia: 0–3 por toma-día en marcha, saltos 0,8–5 Hz, 40–58 Hz, referencia conservada al parar, **sin relación
+    con lotes ni horas**. El sistema solo registra el movimiento; no infiere causas. `frec_cambios` = cambios de la ventana.
+  - Origen del cambio: siempre `DESCONOCIDO` (decisión 45; si el GA500 distingue botones/PLC se sabrá con la captura real).
+  - Motivo (supuesto de demo, decisión 28; editable en Bandeja por quien sea y cuando sea, decisión 43): ~60 % de los cambios,
+    uniforme entre los valores activos de `MOTIVO_OPERARIO` (catálogo ampliable por el administrador).
+  - `anomalia_idx_m` = NULL hasta tener línea base (diccionario).
+  - Códigos GA500 del manual *GA500 Technical Reference* SIEPC71061752B: fallas (registro 0080, tabla 6.14) oC = 7, oH1 = 10,
+    oL1 = 11; alarmas (007F, tabla 6.15) oH2 = 4, CALL = 22; bits del 0021 (tabla 6.12) oC 0, oH1 3, oL1 9. Los códigos son
+    editables por modelo de inversor (`sp_vx_codigo_falla_guardar`); falta comprobar la pantalla de la consola.
+  - Umbral SOBRECARGA_TERMICA del GA500 = 100 % (U4-16 en 0,1 % del nivel de detección oL1: 100 % = disparo), decisión del usuario.
+  - Red (supuesto de demo, decisión del usuario): AP-1 (lado MECÁNICO, L1/L2/L6, BSSID 02A0B1000001, canal 1) y AP-2 (lado
+    OPUESTO, L3/L4/L5, 02A0B1000002, canal 6); cada nodo reporta el de su lado. RSSI, reconexiones, segundos sin red, uptime y
+    huecos sirven para evaluar la señal de la planta (pantalla «Red y nodos», S4).
+  - Eventos sembrados a propósito: 5 FALLA (con REARME), 7 ALARMA, 3 SOBRECARGA (115 %), 3 episodios de temperatura > 65 °C.
+    El verificador exige que el sistema detecte exactamente esos (no define qué es anomalía).
+- **Corrida (07/12, 23:30–23:49 UTC, con permiso):** `/root/s3r/cadena3.sh` = recrear `VERTEX_PRUEBA` + pruebas (S2_A 89/0,
+  S2_B 40/0, S2_D 60/0, S3_V030 rc 0) + bloque 1 (78/0) + bloque 2 (28/0) + bloque 3. Logs `rehacer_4.log`, `nohup_b{1,2}_4.log`,
+  `/root/s3b3/nohup_b3_4.log`. Bloque 3: **23 OK / 0 FALLO**. Cifras: 749.753 lecturas de inversor, 535.536 de nodo, 1.860 lotes,
+  923 ARRANQUE, 2.222 CAMBIO_FRECUENCIA (1.339 con motivo, 60,3 %: VISCOSIDAD 335, GRAMAJE 313, CAMBIO_PRODUCTO 359, OTRO 332),
+  936 sesiones, FALLA 5, REARME 5, ALARMA 7, SOBRECARGA 3.
+- Verificador escrito por el agente auditor (no minó ni corrigió el guion); el guion lo corrigió el orquestador. Las ALARMA quedan
+  sin `fin` (el procedimiento no las cierra; tenerlo en cuenta en el bloque 4). Limitación del catálogo: clave (modelo, sigla),
+  así que una sigla no puede ser falla y alarma a la vez (el GA500 tiene oL1 en ambos registros: 11 y 23); revisar en el bloque 4.
+- `exportarLinea` (medido con la primera corrida de julio, `/root/s3b3/medir`, fuera de `/opt/vertex`): líneas 5–10 s y
+  0,9–1,5 MB; planta 532 mil filas, 5,7 MB, 17 s; total 62 s; pico de memoria 1 GB (carga cada tabla entera).
+- **Agente B · verificación independiente (08/12/2026, Opus, solo SELECT): CONFORMIDAD NO.**
+  - OK: todas las cifras; nada fuera de 01/07 05:05 – 01/08 05:00 UTC; marcha solo con línea ACTIVA y lote; 440 V; contadores
+    exactos; reglas de frecuencia (0–3 por toma-día, saltos de 0,8–5 Hz, 40–58 Hz, sin cambios en paro); origen DESCONOCIDO;
+    anomalía NULL; códigos GA500 y umbral de 100 %; AP-1/AP-2 por lado; exactamente los 11 huecos documentados.
+  - **FALLO:** en los 24 CEROS dobles, el guion toma el factor de potencia del motor con menor `funcion_motor_id` del equipo y
+    no el de `TomaInversorHistorial.motor_id`. Por eso 136.904 de 454.684 ventanas en marcha tienen una potencia incoherente.
+  - Verificador complaciente:
+    - el chequeo 14 acepta fp 0,60–0,85 y no tiene piso de 1,10 para el pico de arranque;
+    - el 13 no exige que la referencia se conserve en paro;
+    - el 3 compara la lista de huecos consigo misma;
+    - el 15 y el 22 usan `>= 1`, y el 6, el 11 y el 13 tienen umbrales holgados;
+    - no cubre BSSID, canal y lado, rangos del nodo, uptime, datos fuera de julio ni conteos exactos.
+  - Observaciones (no son fallos):
+    - las 7 ALARMA quedan sin `fin`;
+    - hay 144 reinicios sin `causa_reinicio`;
+    - el nodo no deja rastro tras un hueco (reconexiones, `seg_sin_red` y cola en 0, y uptime continuo).
+
+## Siguiente conversación (07/12/2026, noche)
+- Sin commit: bloque 3 (`database/scripts/{minado,verificar}_S3_bloque3.*`) y este `ESTADO.md`.
+- **(08/12, 05:53–06:08 UTC, con permiso) Corrida 5:** `/root/s3r/cadena5.sh`, logs `*_5.log`. Pruebas con rc 0,
+  bloque 1 78/0, bloque 2 28/0, julio con las mismas cifras. Verificador nuevo (auditor, 2 arreglos de compilación en el
+  chequeo 3: subconsulta en PRINT e intercalación de `#hd.fuente`): **27 OK / 0 FALLO**, `/root/s3b3/verif_5.log`; 24 CEROS
+  dobles con potencia por el fp de su motor. **Agente B nuevo (08/12): conformidad SÍ.** Guion del servidor = local,
+  0 discrepancias de potencia en 454.684 ventanas en marcha, regresión exacta; con el fp antiguo el chequeo 14 habría
+  fallado en 136.904 ventanas. Sugerencias para el bloque 4: (a) que el chequeo 14 exija `@dfp = 24`; (b) que el guion y el
+  chequeo 14 usen el motor vigente en cada instante (`desde <= t < hasta`), no `hasta IS NULL`, para cuando un motor cambie
+  a mitad de mes. Hecho (08/12): los guiones de minado de los bloques 1, 2 y 3 ya no llaman a su verificador (local y servidor). En la
+  cadena, cada `verificar_S3_bloqueN.sql` lo corre aparte un agente que no minó.
+- (08/12) Hechos sin correr: guion con fp = `Motores.factor_potencia` de `TomaInversorHistorial.motor_id` (orquestador) y
+  verificador reescrito por un agente auditor nuevo (27 chequeos; 24–27 nuevos: AP, uptime, datos fuera de julio, conteos
+  exactos). Frágiles en la 1.ª corrida: el 13 si un hueco termina en paro y el 15 si hay reconexión con `seg_sin_red` = 0.
+  Falta: «sí» → subir ambos a `/root/s3b3`, recrear y minar julio (cadena completa), correr el verificador y luego el agente B.
+- (08/12) Agente B hecho: conformidad NO (ver bloque 3). Pendiente: corregir el fp en el guion (minero/orquestador) y endurecer
+  el verificador (agente auditor distinto) y luego volver a minar julio con un «sí» nuevo. Después, un nuevo agente B.
+- Orden original: (1) «sí» del usuario para el agente B (Opus nuevo, no escribió guion ni chequeos): verificación SOLO LECTURA de julio
+  con consultas propias, incluida la red (AP-1/AP-2 por lado), y revisión de que el verificador no sea complaciente;
+  (2) «aprobado» → commit; (3) revisión visual de julio en frontend y backend; (4) permisos de vistas por usuario; (5) bloque 4
+  y meses siguientes, con chequeos escritos por un agente distinto del minero.
+- Prompt de inicio:
+  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, sección «S3 · bloque 3 · lecturas de 5 min de julio» y «Siguiente conversación (07/12/2026, noche)». Tarea: proponer el agente B de verificación independiente de julio y esperar mi «sí».`
+
+## (Anterior) Siguiente conversación (07/12/2026, tarde)
 - Sin commit: todo lo de arriba más bloques 1–2. Orden: evaluador de capa base de datos (opcional) → «aprobado» → bloque 3.
 - Prompt de inicio:
   `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «S3 · plan acordado» y «V030 · procedimientos y pruebas», y los archivos que lista. Tarea: bloque 3 del minado (lecturas de 5 min de julio).`

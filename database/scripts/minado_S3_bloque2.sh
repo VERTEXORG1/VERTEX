@@ -137,6 +137,5 @@ RC=${PIPESTATUS[0]}
 echo "== $(date -u +%FT%TZ) fin minado RC=$RC"
 [ "$RC" != "0" ] && { echo "FALLO en el minado (ver arriba)"; exit 1; }
 
-echo "== $(date -u +%FT%TZ) verificacion"
-Q -d $DB -h -1 -s"|" -i $D/verificar_S3_bloque2.sql
-echo "== $(date -u +%FT%TZ) fin (RC verificacion=$?)"
+# Sin verificacion aqui: verificar_S3_bloque2.sql lo corre otro agente, no el minero (regla de separacion, 08/12).
+echo "== $(date -u +%FT%TZ) fin (la verificacion se corre aparte)"
