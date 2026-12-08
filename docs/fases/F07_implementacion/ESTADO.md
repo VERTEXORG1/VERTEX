@@ -450,10 +450,82 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
 - Pendiente en papel (V031): `Inversores.nodo_id` con vigencia (tramo ↔ nodo ↔ CERO), confirmar `Motores` → equipo, suma de
   energía por todo motor con inversor del equipo vigente en la línea (hoy el sellado de lotes suma solo los CEROS por caja),
   vistas por CERO con la conexión vigente en cada instante (`TomaInversorHistorial`).
-- Sigue pendiente el «sí» al replanteo de sprints (S3 bloques 4–6 → S4 pestañas C3 → S4b consola de cierre → conformidad → S5)
-  y al agente del inventario por pestaña.
+- **Replanteo de sprints aprobado («sí», 08/12):** S3 bloques 4–6 → S4 pestañas C3 (frontend y backend sobre `VERTEX_PRUEBA`,
+  incluye Red y nodos) → S4b consola de cierre y compilación del mes → conformidad del usuario en `localhost:5173` → S5.
+  Registrado en `gantt/README.md`; falta pasarlo al `.gan` en GanttProject y regenerar el `.xml`.
+- Sigue pendiente el «sí» al agente del inventario por pestaña (Sonnet, solo lectura, ~60–80 k) y la V031 en papel.
 
-## Siguiente conversación (08/12/2026, noche) · boceto C3: pedido pendiente y aprobación
+## Siguiente conversación (09/12/2026) · inventario por pestaña y Gantt
+- Hecho el 08/12: boceto C3 aprobado (commit `2716a05`, sin push) y replanteo de sprints aprobado («sí»): S3 bloques 4–6 →
+  S4 pestañas C3 → S4b consola de cierre → conformidad → S5. Registrado en este archivo, `gantt/README.md` y `CLAUDE.md` raíz
+  (esos tres cambios **sin commit**: van con el próximo «aprobado»).
+- Tareas:
+  1. Inventario por pestaña (el usuario pidió hacerlo): un agente Sonnet en solo lectura, ~60–80 k, informe ≤ 15 líneas por
+     pestaña: datos que muestra `boceto_C3/boceto_C3_trabajo.html` → tabla o procedimiento que los tiene (F05, V017–V030) →
+     endpoint del backend existente (`apps/backend/src/domains`) → qué falta (incluye lo que depende de los bloques 4–6 y la V031).
+  2. Con el inventario, proponer el orden de construcción de S4 y estimar sesiones de S3–S5; esperar el «sí».
+  3. Pasar el replanteo a `gantt/F07_cronograma.gan` (GanttProject 3.3) y regenerar el `.xml` (o dejar instrucciones si no se puede editar a mano con seguridad).
+- Archivos a leer: este `ESTADO.md` (esta sección y «Siguiente conversación (08/12/2026) · replantear el orden»), `gantt/README.md`.
+- Aún pendiente en papel: V031 (sección «Boceto C3 · árbol único y selección global»).
+- Servidor del boceto: `boceto-c3` ya corre en el puerto 5191 (no arrancar otro: cae en 5192 y no sirve).
+
+## Inventario por pestaña y plan de S3–S5 (08/12/2026, «sí»)
+- Inventario hecho por un agente Sonnet en solo lectura (~106 k tokens). Abreviaturas: LI5/LN5 = `LecturasInversor5min`/`LecturasNodo5min`, SM = `SesionesMarcha`, EI = `EventosInversor`, CE = `CambiosEstado`, TIH = `TomaInversorHistorial`.
+  - **Lo que ya existe:**
+    - `/api/produccion`: lotes, programa, programa/validar, acción de lote, m² por tramo, config.
+    - `/api/admin`: árbol, distribución, cajas, nodos, inversores, sondas, espacio, compilaciones, auditoría, cambios de estado (casi todo exige rol admin).
+    - `/api/identity`: usuarios y roles.
+    - `/api/equipos`: lee el **modelo viejo** (`fn_vx_lecturas_equipo`), no LI5/LN5.
+    - Vistas ya creadas: `vw_Bandeja`, `vw_CicloEquipo`, `vw_CostoOportunidad`, `vw_EnergiaProductoLinea`, `vw_EquipoLugarVigente`, `vw_IntervalosFuncionamiento`.
+  - El boceto tiene una **10.ª vista, «Gráficas»** (series por ámbito, `GraficasGuardadas`). Existe `sp_vx_grafica_guardar`; falta el sp de series.
+  - **Piezas comunes que faltan:**
+    - Árbol de lectura para todos los roles, con estado, lote, RSSI y casillas CERO/Tramo.
+    - Selección global.
+    - Permisos por pestaña (`PermisosPestana`, `sp_vx_permisos_pestana_guardar`) y `VER_COSTOS` en el backend.
+    - Contrato de series sobre LI5/LN5 por CERO, línea y nodo, con SM y EI.
+  - **Tamaño y dependencias por pestaña:**
+
+    | Pestaña | Tamaño | Depende de |
+    |---|---|---|
+    | Dashboard | L | V031 (T1/T2 por TIH), bloque 4 (marcas) |
+    | Planta | L | bloque 5 (fuera de línea), V031 |
+    | Equipos | L | bloque 4 (SM/EI), bloque 5 (vida del equipo), V031 (Motores→equipo) |
+    | Bandeja | L | bloque 4, bloque 6 (costo) |
+    | Mantenimiento | M-L | bloque 5 completo, bloque 4 (horas por SM); sp de órdenes sin ruta HTTP |
+    | Producción | M | bloque 6 (kWh/m², contadores); la mejor cubierta |
+    | Energía y costos | M-L | V031 (energía por todo motor con inversor), bloques 4, 5 y 6 |
+    | Red y nodos | M | V031 (`Inversores.nodo_id`), bloque 4 (cortes y bajones) |
+    | Administración | M | casi cubierta; faltan PUT de permisos, modelos de inversor y la ruta de ~50 tablas por sector |
+    | Gráficas | M-L | sp de series por ámbito |
+- **Plan aprobado** (las sesiones son de referencia documental; el único límite real son los créditos):
+  - S3: V031 (papel, migración, sellado) → bloque 4 → bloque 5 → bloque 6. Son 7 sesiones.
+  - S4 (22 sesiones): piezas comunes 3 · Administración 2 · Producción 2 · Dashboard 2 · Equipos + Gráficas 3 · Planta 2 · Red y nodos 1,5 · Bandeja 2 · Mantenimiento 2 · Energía y costos 2.
+  - S4b: consola de cierre, 2 sesiones.
+  - Conformidad del usuario con julio en `localhost:5173`.
+  - Paso a producción, 1 sesión. Antes se verifica que el respaldo de `VERTEX_DEMO` existe en el servidor; Drive, correo y USB los confirma el usuario. Julio reemplaza `VERTEX_DEMO`, el código nuevo se despliega a la vez y julio queda **sin compilar**.
+  - S5: agosto a noviembre mes a mes, 6 sesiones.
+  - S7, S8 y S10 bajan a 1 sesión cada uno (sus pantallas entran en S4). S11 queda en 1 (revisión final; el volcado ya es mensual).
+- **Ciclo de S5 por mes M:**
+  1. Minar M en `VERTEX_PRUEBA` partiendo de M−1, y verificar.
+  2. El usuario prueba M y revisa el empalme M−1→M.
+  3. Subir M a `VERTEX_DEMO`.
+  4. Un agente que no minó prueba el empalme M−1→M **en el servidor**.
+  5. El usuario compila M−1 desde la consola en `VERTEX_DEMO`.
+  6. Borrar M−1 de `VERTEX_PRUEBA`.
+  - Se mina hasta noviembre. Noviembre queda sin compilar hasta que entren datos reales (S14).
+- Gantt: `gantt/F07_cronograma.gan` editado a mano (XML válido; tareas nuevas 33 S4b, 34 conformidad, 35 paso a producción) y `gantt/README.md` actualizado. **Pendiente del usuario:** abrir el `.gan` en GanttProject para que recalcule las fechas y exportar el `.xml`.
+
+## Siguiente conversación (09/12/2026) · S3 · V031 en papel
+- Cambios sin commit, para el próximo «aprobado»: este `ESTADO.md`, `gantt/README.md`, `gantt/F07_cronograma.gan` y `CLAUDE.md` raíz.
+- Tarea: escribir la V031 en papel con lo pendiente de la sección «Boceto C3 · árbol único y selección global»:
+  - `Inversores.nodo_id` con vigencia (tramo ↔ nodo ↔ CERO);
+  - confirmar `Motores` → equipo;
+  - energía por todo motor con inversor del equipo vigente en la línea;
+  - vistas por CERO con TIH vigente.
+  Esperar el «sí»; después, migración y sellado. Luego, el bloque 4 (con las sugerencias del agente B: chequeo 14 con `@dfp = 24` y motor vigente por instante).
+- Archivos a leer: esta sección, «Boceto C3 · árbol único y selección global» y «Inventario por pestaña y plan de S3–S5».
+
+## (Anterior) Siguiente conversación (08/12/2026, noche) · boceto C3: pedido pendiente y aprobación
 - Boceto `boceto_C3/boceto_C3_trabajo.html` (sin commit; servidor `boceto-c3` de `.claude/launch.json`, puerto 5191). Cambios de hoy en `boceto_C3/CAMBIOS_boceto_C3_08dic_arbol.md` (tandas 1–3) y, después de esa nota:
   - Cabecera 59 px; logo y título −10 %; Dashboard sin «Resumen operativo», con fechas y variables en la cabecera y «Actualizado» como marca de agua; franja inferior de ruta (#caj) oculta.
   - Árbol: sin chip de selección; segundo clic en la línea la repliega; letra 12 px; Señales fija al pie (`.colsc` desplaza solo el árbol, barra casi invisible) y sus íconos en la columna de flechas.
@@ -475,7 +547,7 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   5. Producción › Flujo: quitar ~3 mm de alto para que la pantalla no se desplace (hoy sobran ~5 mm).
   6. Energía › Flujo de energía: el botón «Agregar equipos» va **dentro** del recuadro azul del dibujo, arriba a la izquierda (el menú tapa el dibujo mientras se elige). «Por mes», «Por lote / producto» y el selector vuelven a la izquierda, alineados con el borde izquierdo de ese botón. El dibujo, al máximo alto posible sin desplazamiento de pantalla.
   7. Energía › Precios: los campos de fecha del **mismo ancho** que el del precio por m² (todos iguales).
-- Pendientes del usuario: «sí» al replanteo de sprints e inventario por pestaña (sección del 08/12 de arriba); V031 en papel.
+- Pendientes del usuario: «sí» al inventario por pestaña (el replanteo de sprints ya está aprobado, sección del 08/12 de arriba); V031 en papel.
 
 ## (Anterior) Siguiente conversación (07/12/2026, noche)
 - Sin commit: bloque 3 (`database/scripts/{minado,verificar}_S3_bloque3.*`) y este `ESTADO.md`.
