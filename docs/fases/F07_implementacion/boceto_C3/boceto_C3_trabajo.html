@@ -17,7 +17,7 @@
 *{box-sizing:border-box}
 html,body{height:100%;max-width:100vw;overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.35 var(--f);display:grid;
-  grid-template-rows:56px 72px minmax(0,1fr);grid-template-columns:var(--colw) minmax(0,1fr);overflow:hidden}
+  grid-template-rows:56px 59px minmax(0,1fr);grid-template-columns:var(--colw) minmax(0,1fr);overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
 svg text{font-family:var(--f)}
 .mono{font-family:var(--m)}
@@ -25,12 +25,12 @@ svg text{font-family:var(--f)}
 #logo{grid-column:1;grid-row:1/3;display:flex;align-items:center;gap:12px;padding:0 12px;background:var(--pan);border-right:1px solid var(--ln);
   border-bottom:1px solid var(--ln);position:relative;z-index:4;
   background-image:linear-gradient(90deg,rgba(53,224,210,0),rgba(53,224,210,.55) 80px);background-size:100% 1px;background-position:left bottom;background-repeat:no-repeat}
-#logo .emb{width:104px;height:104px;flex:none;border-radius:24px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 8px 28px rgba(0,0,0,.35)}
+#logo .emb{width:94px;height:94px;flex:none;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 8px 28px rgba(0,0,0,.35)}
 #logo .emb img{display:block;width:100%;height:100%;object-fit:cover}
 #logo .nom{display:flex;flex-direction:column;min-width:0;color:#fff}
-#logo .nom b{font-size:38px;font-weight:700;letter-spacing:.1em;line-height:1}
+#logo .nom b{font-size:34px;font-weight:700;letter-spacing:.1em;line-height:1}
 #logo .nom{align-items:flex-start}
-#logo .nom small{margin-top:8px;color:rgba(255,255,255,.5);font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;line-height:1;white-space:nowrap;padding-top:8px;border-top:1px solid rgba(53,224,210,.35)}
+#logo .nom small{margin-top:7px;color:rgba(255,255,255,.5);font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;line-height:1;white-space:nowrap;padding-top:7px;border-top:1px solid rgba(53,224,210,.35)}
 @media (max-width:1440px){#logo .nom b{letter-spacing:.05em}#logo{gap:10px;padding:0 10px}}
 /* ---------- barra superior ---------- */
 #top{grid-column:2;grid-row:1;min-width:0;overflow:hidden;display:flex;align-items:stretch;background:var(--pan);border-bottom:1px solid var(--ln);position:relative;z-index:3}
@@ -75,7 +75,7 @@ body.claro .tr.on{background:rgba(255,255,255,.14);box-shadow:inset 2px 0 0 #35E
 body.claro .buscar{background:#17294B}
 body.claro #busq::placeholder{color:#35E0D2}
 /* Esquina interior redondeada donde el contenido entra en la L (marcoL.module.css .derecha::before) */
-body.claro #main::before{content:"";position:absolute;left:0;top:0;width:22px;height:22px;z-index:2;pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent 21.5px,#1F3864 22px)}
+body.claro #main::before{display:none;content:"";position:absolute;left:0;top:0;width:22px;height:22px;z-index:2;pointer-events:none;background:radial-gradient(circle at 100% 100%,transparent 21.5px,#1F3864 22px)}
 /* Contenido: fondo #E8EEF3 con cuadrícula de 12 px (.07) y de 60 px (.15), como `.root` de la consola */
 body.claro #main{background-color:#E8EEF3;background-image:linear-gradient(rgba(13,43,56,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(13,43,56,.07) 1px,transparent 1px),
   linear-gradient(rgba(13,43,56,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(13,43,56,.15) 1px,transparent 1px);background-size:12px 12px,12px 12px,60px 60px,60px 60px}
@@ -105,9 +105,13 @@ body.claro .ley .eje,body.claro .ley .chip{fill:#fff}
 /* ---------- columna: árbol estilo VS Code ---------- */
 #col{grid-column:1;grid-row:3;background:var(--pan);border-right:1px solid var(--ln);overflow:auto;display:flex;flex-direction:column;min-height:0;scrollbar-width:thin}
 #col.sinscroll{overflow:hidden}
-.ley{margin-top:auto;padding:10px 14px 12px;border-top:1px solid var(--ln);font-size:11.5px;color:var(--mute)}
-.ley .lt{letter-spacing:.2em;font-size:10px;font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between}
-.ley .li2{display:flex;align-items:center;gap:8px;margin:5px 0}
+#col{overflow:hidden}
+#col>.colsc{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+#col>.colsc::-webkit-scrollbar{width:4px}#col>.colsc::-webkit-scrollbar-track{background:transparent}#col>.colsc::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:2px}
+#col>.ley{flex:none}
+.ley{margin-top:auto;padding:0 0 6px;border-top:1px solid var(--ln);font-size:12px;color:var(--mute)}
+.ley .lt{letter-spacing:.2em;font-size:10px;font-weight:600;padding:8px 14px 3px;display:flex;justify-content:space-between}
+.ley .li2{display:flex;align-items:center;gap:6px;margin:0;min-height:23px;padding:0 10px 0 calc(8px + 4 / 3 * 15px - 4px)}
 .ley .li2 svg{flex:none}.ley .li2 span{flex:1}.ley .li2 b{font:11px var(--m);color:var(--ok);font-weight:400}
 .ley .li2.mal{color:var(--err)}.ley .li2.mal b{color:var(--err)}
 .ley .li2{--c:var(--ok)}.ley .li2.med{--c:var(--warn)}.ley .li2.mal{--c:var(--err)}
@@ -128,16 +132,16 @@ body.claro .ley .eje,body.claro .ley .chip{fill:#fff}
 @keyframes giro{to{transform:rotate(360deg)}}
 @keyframes titila{50%{opacity:.25}}
 @keyframes onda{0%,100%{opacity:.25}40%{opacity:1}}
-.th{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;padding:12px 14px 4px;font-weight:600;display:flex;justify-content:space-between}
-.tree{padding:2px 0 8px}
-.tr{display:flex;align-items:center;gap:6px;width:100%;min-height:27px;padding:3px 10px 3px calc(8px + var(--d,0) * 15px);border:0;background:none;text-align:left;cursor:pointer;color:var(--ink);font-size:12.5px;position:relative}
+.th{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;padding:8px 14px 3px;font-weight:600;display:flex;justify-content:space-between}
+.tree{padding:1px 0 4px}
+.tr{display:flex;align-items:center;gap:6px;width:100%;min-height:23px;padding:2px 10px 2px calc(8px + var(--d,0) * 15px);border:0;background:none;text-align:left;cursor:pointer;color:var(--ink);font-size:12px;position:relative}
 .tr:hover{background:var(--pan2)}
 .tr.on{background:#123039;box-shadow:inset 2px 0 0 var(--dat)}
 .tr.leaf{cursor:default}.tr.leaf:hover{background:none}
 .tr .tw{width:14px;flex:none;color:var(--mute);font-size:9px;display:inline-grid;place-items:center;transition:transform .12s;height:14px}
 .tr.op>.tw{transform:rotate(90deg)}
 .tr .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tr .lb small{color:var(--mute);margin-left:6px;font-size:11px}
+.tr .lb small{color:var(--mute);margin-left:6px;font-size:10.5px}
 .tr .n{font:11px var(--m);color:var(--mute);flex:none}
 .tr .n.r{color:var(--err)} .tr .n.w{color:var(--warn)} .tr .n.g{color:var(--ok)}
 .tr .sw{width:9px;height:9px;border-radius:2px;flex:none}
@@ -153,12 +157,12 @@ body.claro .ley .eje,body.claro .ley .chip{fill:#fff}
 @keyframes faro{0%,100%{box-shadow:0 0 0 0 rgba(43,224,240,0);border-color:rgba(43,224,240,.35)}50%{box-shadow:0 0 0 2px rgba(43,224,240,.45),0 0 18px rgba(43,224,240,.5);border-color:rgba(43,224,240,1)}}
 .colpie{margin-top:auto;padding:10px 14px;border-top:1px solid var(--ln);font-size:11px;color:var(--mute)}
 /* ---------- área principal ---------- */
-#main{grid-column:2;grid-row:2/4;position:relative;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) 30px;min-width:0;min-height:0;
+#main{grid-column:2;grid-row:2/4;position:relative;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;
   background-color:var(--bg);
   background-image:linear-gradient(rgba(120,170,180,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,180,.05) 1px,transparent 1px),
   linear-gradient(rgba(120,170,180,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,180,.025) 1px,transparent 1px);
   background-size:96px 96px,96px 96px,16px 16px,16px 16px}
-#hd{display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid var(--ln);background:rgba(10,16,19,.82);height:72px;box-sizing:border-box;flex-wrap:wrap;align-content:center;overflow:hidden}
+#hd{display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid var(--ln);background:rgba(10,16,19,.82);height:59px;box-sizing:border-box;flex-wrap:wrap;align-content:center;overflow:hidden}
 #hd>.strip{flex:1;min-width:0}
 #hd.cab{flex-wrap:nowrap;gap:12px}
 #hd.cab>.strip{background:none}#hd.cab>.strip>div{padding:4px 12px}#hd.cab>.strip b{font-size:16px;white-space:nowrap}#hd.cab>.strip i{display:block;margin:0;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hd.cab>.strip>div{overflow:hidden;white-space:nowrap}
@@ -188,7 +192,7 @@ body[data-tab=prod] #hd.cab .seg button{flex:none;width:clamp(108px,8.5vw,150px)
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--pan2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--dat)}
 #view{overflow:auto;overflow-x:hidden;padding:14px 20px 24px;position:relative;min-width:0}
-#caj{display:flex;align-items:stretch;border-top:1px solid var(--ln2);background:var(--pan);font:10.5px var(--m);color:var(--mute);overflow:hidden;white-space:nowrap}
+#caj{display:none;align-items:stretch;border-top:1px solid var(--ln2);background:var(--pan);font:10.5px var(--m);color:var(--mute);overflow:hidden;white-space:nowrap}
 #caj>div{padding:0 12px;display:flex;align-items:center;border-right:1px solid var(--ln)}
 #caj b{color:var(--ink);font-weight:600;margin-right:6px}
 #caj .fu{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block;line-height:30px;padding:0 12px}
@@ -254,7 +258,14 @@ details.cx>summary::-webkit-details-marker{display:none}
 .cj:focus{outline:none}
 .lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
 .lblm{font:9.5px var(--m);fill:var(--mute)}
-.tm{cursor:pointer}
+.tm{cursor:pointer}.tmv{transform-box:fill-box;transform-origin:center;pointer-events:none}
+/* 08/12: al pasar por un CERO del mapa, los aros recogen la medida y la vuelven a mostrar */
+.tm:hover .tmv{animation:tmPop .9s cubic-bezier(.3,1.4,.5,1) forwards}
+.tm:hover .sweep{animation:tmRecoge .9s ease-in-out}
+.tm:hover text{fill:#2BE0F0}
+@keyframes tmRecoge{40%{stroke-dasharray:0 999}}
+@keyframes tmPop{40%{transform:scale(.85) rotate(-25deg)}75%{transform:scale(1.18)}100%{transform:scale(1.08)}}
+body.quieto .tm:hover .tmv,body.quieto .tm:hover .sweep{animation:none}
 .tm:hover .tb{stroke:var(--dat)}
 .libre{fill:none;stroke:#2B3D44;stroke-dasharray:4 4}
 .wire{stroke:#2F4952;stroke-width:1.6;fill:none}
@@ -269,6 +280,38 @@ details.cx>summary::-webkit-details-marker{display:none}
 .rot.lento{animation-duration:3.2s}
 @keyframes spin{to{transform:rotate(360deg)}}
 .blink{animation:blink 1.1s steps(2,start) infinite}
+/* Selección global del árbol (08/12) */
+.selchip{margin:8px 10px 0;padding:5px 8px 5px 10px;border:1px solid var(--dat);border-radius:6px;font-size:12px;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600}
+.selchip.vacio{border-color:var(--ln2);color:var(--mute);font-weight:400}
+.selchip .x{margin-left:auto;border:0;background:none;color:var(--mute);cursor:pointer;font-size:14px;line-height:1}
+.selchip .x:hover{color:var(--ink)}
+.gfil{padding:4px 12px 8px calc(8px + 2.3 * 15px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;align-items:center;font-size:11px;color:var(--mute)}
+.gfil .sel{width:100%}
+.cj.parpa .cjbox,.cj.marca .cjbox{stroke:#2BE0F0;stroke-width:3.4}
+.tm.parpa .tb,.tm.marca .tb{stroke:#2BE0F0;stroke-width:3}
+.cj.parpa .cjbox,.tm.parpa .tb{animation:parpaSel .5s steps(2,start) 6}
+@keyframes parpaSel{to{stroke-opacity:.08}}
+.engrid{display:block;margin-top:10px}.engrid>.marco{position:relative}
+.enmenu{position:absolute;left:20px;top:20px;z-index:4}
+/* 08/12 (3): botón dentro del dibujo, un poco hacia adentro para que se vea el borde azul; contorno claro y letra blanca con relieve */
+.enmenu>.btn{background:rgba(11,20,24,.78);border:1px solid rgba(220,236,240,.75);border-radius:5px;color:#fff;font-weight:600;letter-spacing:.02em;
+  text-shadow:0 1px 2px rgba(0,0,0,.85);box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);padding:5px 12px}
+.enmenu>.btn:hover,.enmenu.on>.btn{border-color:#fff;background:rgba(20,38,46,.9)}.enmenu .enpanel{position:absolute;left:0;top:calc(100% + 4px);z-index:5;width:250px}
+.enmbtn{font:600 11.5px var(--m,Consolas,monospace);color:#DCE6E2;background:rgba(15,28,34,.92);border:1px solid #2BE0F0;border-radius:6px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.enmenu .enpanel{text-align:left;background:var(--pan,#0F1C22);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.enpie{font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;margin-top:4px}
+.enpanel{border:1px solid var(--ln2);border-radius:6px;padding:10px;font-size:12px}
+.entipo{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--ln)}
+.entipo label{display:flex;align-items:center;gap:6px;cursor:pointer;flex:1}
+.entipo small{color:var(--mute)}
+.entipo b{font-family:Consolas,monospace;font-size:11px;color:#F2C94C;font-weight:400}
+.enx{border:0;background:none;color:var(--mute);cursor:pointer;font-size:12px;padding:0 2px}
+.enits{max-height:220px;overflow:auto;padding:2px 0 6px 20px;scrollbar-width:thin}
+.enits label{display:flex;align-items:center;gap:6px;padding:1px 0;font-family:Consolas,monospace;font-size:11px;cursor:pointer}
+.enits label b{margin-left:auto;font-weight:400;color:var(--mute)}
+.enits label.off{opacity:.45}
+.entot{display:flex;justify-content:space-between;padding:8px 0 4px;font-weight:600}
+.entot b{font-family:Consolas,monospace;color:#F2C94C}
 @keyframes blink{to{visibility:hidden}}
 .wifi{animation:wifi 2s ease-out infinite;transform-box:fill-box;transform-origin:left bottom}
 @keyframes wifi{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
@@ -335,7 +378,7 @@ details.cx>summary::-webkit-details-marker{display:none}
 .eslabon:not(:last-child)::after{content:"";position:absolute;right:-18px;top:50%;width:18px;height:2px;background:var(--qry)}
 .tabla{width:100%;border-collapse:collapse;font-size:12px}
 .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
-.tabla td{padding:6px 8px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:11.5px}
+.tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px} /* 08/12: mismo formato que el resumen del período del Dashboard */
 .tabla td.f{font-family:var(--f)} .tabla td.r,.tabla th.r{text-align:right}
 .tabla tr.ck{cursor:pointer}.tabla tr.ck:hover td{background:var(--pan2)}
 .tabla .inp{width:100%}
@@ -351,6 +394,12 @@ details.cx>summary::-webkit-details-marker{display:none}
 .mes{display:none;background:rgba(169,139,255,.12);border:1px solid var(--net);color:var(--ink);padding:6px 12px;border-radius:3px;margin-bottom:10px;font-size:12px}
 body.archivo .mes{display:block}
 .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
+.tlin th,.tlin td{white-space:nowrap;padding:4px 8px} /* 08/12: desglose de la línea en una sola pantalla */
+/* 08/12: Planta › Línea N sin desplazamiento de la pantalla; solo la tabla del desglose se desplaza */
+#view:has(>.plin){overflow:hidden;display:flex;flex-direction:column}
+.plin{flex:1;min-height:0;display:flex;flex-direction:column}.plin>*{flex:none}
+.plin>.lista{flex:1 1 auto;min-height:60px;overflow:auto;scrollbar-width:thin}
+.plin>.lista thead th{position:sticky;top:0;background:var(--pan);z-index:1}
 /* ---------- B1 · Administración › Configuración (borrador) ---------- */
 .cfg{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}
 .cfgl{display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:3px;background:var(--bg2);overflow:hidden;position:sticky;top:0}
@@ -392,17 +441,29 @@ body.archivo .mes{display:block}
 .hilo i::after{content:"";position:absolute;right:-1px;top:-3px;border:3.5px solid transparent;border-left:5px solid var(--ln2)}
 .hilo.ajusta{margin:0 0 10px}.hilo.ajusta span{flex:1 1 auto;text-align:center;padding:4px 6px;overflow:hidden;text-overflow:ellipsis}.hilo.ajusta i{width:auto;flex:0 1 14px;min-width:6px}
 .hilo em{font-style:normal;font-size:10.5px;color:var(--dim);margin-left:12px;letter-spacing:.16em}
-@keyframes hglow{0%,14%{color:var(--ink);border-color:var(--qry);box-shadow:0 0 0 3px rgba(246,184,60,.16)}22%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}
+/* 08/12 (2): la pieza que va pasando se rellena del ámbar de Mantenimiento y se queda ~5 s; los fotogramas los arma hilo() según el número de pasos */
+:root{--hon:var(--qry);--honT:#1b1200}body.claro{--hon:var(--qry);--honT:#fff}
 /* ---------- Equipos ---------- */
 .eqcab{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .eqcab h2{margin:0;font-size:26px;letter-spacing:.04em;font-family:var(--m)}
 .eqgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch;margin-bottom:12px}
 #hd .hilo{flex:1;min-width:0;margin:0}#hd .subs{margin:0;flex:none;flex-wrap:nowrap}
+body[data-tab=equipos] #hd .subs{display:flex;gap:6px}body[data-tab=equipos] #hd .subs .subc{flex:1 1 0;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tnw td,.tnw th{white-space:nowrap}
 .eqder{display:flex;flex-direction:column;min-width:0}
 #eqcard{flex:1;display:flex;flex-direction:column;min-height:0}
 #eqcard .eqsen{flex:1;margin-top:12px;display:flex;flex-direction:column}
 .eqizq{display:flex;flex-direction:column;min-width:0}.eqizq>.marco{flex:1}
+#view:has(>.eqgrid.fit){overflow:hidden;display:flex;flex-direction:column}#view:has(>.eqgrid.fit)>*{flex:none}
+#view>.eqgrid.fit{flex:1 1 auto;min-height:0;margin-bottom:0}
+.eqgrid.fit .eqizq,.eqgrid.fit .eqder{min-height:0}.eqgrid.fit .eqizq>.marco{min-height:0;overflow:hidden}
+.eqgrid.fit #eqcard{flex:1;min-height:0;overflow:hidden;scrollbar-width:thin;font-size:11.5px}
+.eqgrid.fit #eqcard .tabla th,.eqgrid.fit #eqcard .tabla td{padding:3px 6px}
+.eqgrid.fit #eqcard .plano{margin-top:6px}
+/* 08/12 (2): el letrero va arriba a la derecha, a la altura del ventilador del motor (ajustarEqHd fija el top), en blanco */
+.eqclic{position:absolute;right:12px;top:100px;max-width:180px;color:#fff;font-size:10.5px;line-height:1.35;background:rgba(10,16,19,.82);padding:3px 9px;border-radius:3px;pointer-events:none;text-shadow:0 1px 2px #000}
+/* 08/12 (2): fuera de Resumen la tarjeta derecha ocupa el mismo alto que el recuadro del dibujo */
+.eqgrid.fit #eqcard>.pl{flex:1;min-height:0;margin:0;box-sizing:border-box}
 .eqsen .mini{flex:1;grid-auto-rows:1fr}.eqsen .mini>div{display:flex;flex-direction:column;min-height:0}.eqsen .mini svg{flex:1;height:auto!important;min-height:44px}
 .eqdona{display:flex;flex-direction:column;align-items:center}.eqdona .plt{align-self:stretch}
 .eqley{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--mute);margin-top:6px}
@@ -471,11 +532,14 @@ code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap
 @media (max-width:1700px){.lente span.lx,#reloj,.dere .vc{display:none}.dere{gap:7px;padding:0 8px}}
 @media (max-width:1440px){.tab{padding:0 4px;font-size:11px}}
 body[data-tab=dash] #view{overflow:hidden;padding:12px 16px}
-.dbx{height:100%;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1.12fr) minmax(0,1fr);grid-auto-flow:column;gap:10px 12px}
+.dbx{height:100%;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:minmax(0,1.12fr) minmax(0,1fr);grid-auto-flow:column;gap:10px 12px}
 .dbcol{display:contents}
+.dbtop{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:center}
+.dbact{position:absolute;top:1px;right:22px;font-size:10px;letter-spacing:.06em;color:var(--mute);opacity:.45;pointer-events:none}
 .dbcard{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:10px 14px}
+
 .dbh{display:flex;align-items:center;gap:10px;margin:0 0 6px;min-width:0;flex:none}
-.dbh>b{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.dbh>b{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
 .dbh>b small{color:var(--mute);font-weight:400;font-size:11.5px;font-family:var(--m)}
 .dbh .seg{flex:none;flex-wrap:nowrap}.dbh .seg~.seg{margin-left:0}
 .dbh .seg button{padding:4px 12px;font-size:12px;white-space:nowrap}
@@ -509,31 +573,41 @@ body.claro .dbper input{color-scheme:light}
 @media (max-width:1440px){.dbvb i{display:none}.dbvb{font-size:11.5px}}
 /* dona */
 .dbcic{display:flex;align-items:center;gap:5px;margin:0 0 4px;flex:none}
-.dbcic>span{font-size:12px;color:var(--mute);margin-right:3px}
+.dbcic>span{font-size:12px;font-weight:700;color:var(--ink);margin-right:3px}
+.dbtit{background:linear-gradient(90deg,var(--ink) 0 40%,var(--dat) 50%,var(--ink) 60% 100%) 100% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dbbrillo 6s ease-in-out infinite}
+@keyframes dbbrillo{0%,70%{background-position:100% 0}100%{background-position:0 0}}
+/* Etiquetas (Producto, Estado, Línea, Unidad): mismo brillo que los títulos, en tono gris y desfasado */
+.dbinfo dt:not(.dbsonr),.dbuni small{width:max-content;background:linear-gradient(90deg,var(--mute) 0 40%,var(--dat) 50%,var(--mute) 60% 100%) 100% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:dbbrillo 6s ease-in-out infinite;animation-delay:.4s}
+.dbinfo>div:nth-child(2) dt{animation-delay:.6s}.dbinfo>div:nth-child(3) dt{animation-delay:.8s}
+@media (prefers-reduced-motion:reduce){.dbtit,.dbinfo dt,.dbuni small{animation:none}}
 .dbb{background:var(--pan);border:1px solid var(--ln2);border-radius:4px;padding:2px 12px;cursor:pointer;color:var(--ink);font:12px var(--m)}
 .dbb:hover:not(:disabled){border-color:var(--dat)}
 .dbb.on{color:var(--dat);border-color:var(--dat);background:rgba(43,224,240,.1)}
 .dbb:disabled{opacity:.5;cursor:default}
 .dbcic .todo{margin-left:auto;font-family:var(--f)}
-.dbbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.5fr) auto;grid-template-rows:minmax(0,1fr);gap:8px;align-items:center}
-.dbinfo{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
-.dbinfo dt{font-size:12px;color:var(--ink);display:flex;align-items:center;gap:6px}
-.dbinfo dt::before{content:"›";color:var(--dat);font-weight:700}
-.dbinfo dd{margin:1px 0 0 12px;font-size:13px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
-.dbinfo .dbson{margin-left:12px;cursor:help}
-.dbdon{position:relative;min-width:0;height:100%;min-height:0}
+.dbcic .dbb:not(.todo){flex:none;width:27px;height:19px;padding:0;text-align:center;font-size:10px;letter-spacing:-.02em;overflow:hidden}
+.dbbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px;align-items:center}
+.dbinfo{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0;align-self:center}
+.dbinfo>div{display:flex;flex-direction:column;gap:0;min-width:0}
+.dbpt{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
+.dbinfo dt{font-size:12px;line-height:15px;font-weight:400;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.dbinfo dt::before{content:"";flex:none;width:5px;height:5px;margin-right:2px;border-top:1.5px solid var(--dat);border-right:1.5px solid var(--dat);transform:rotate(45deg)}
+.dbinfo dd{margin:0;padding-left:13px;font:400 12px/15px var(--m);color:var(--ink);overflow-wrap:normal;word-break:normal;hyphens:none}
+.dbinfo .dbprod{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbinfo .dbson{cursor:help}
+.dbdon{position:relative;justify-self:center;align-self:center;height:min(200px,100%);aspect-ratio:1;max-width:100%;min-height:0}
 .dbdsvg{display:block;width:100%;height:100%}
 .dbdon svg text{pointer-events:none}
 .dbdsvg .dbvac{fill:var(--ln)}
 .dbdsvg .dbrom{font:700 16px var(--m);fill:var(--ink)}
 .dbdsvg .dbdf{font:8px var(--m);fill:var(--mute)}
-.dbuni{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
-.dbuni small{font-size:12px;color:var(--ink);margin-bottom:2px}
-.dbrad{display:flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;cursor:pointer;color:var(--ink);font-size:12.5px}
-.dbley{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 16px;margin-top:4px;font-size:12px;color:var(--mute);flex:none}
-.dbley span{display:inline-flex;align-items:center;gap:5px}
+.dbuni{display:flex;flex-direction:column;gap:6px;align-items:flex-start;justify-self:end;align-self:center}
+.dbuni small{font-size:12px;line-height:15px;font-weight:400;color:var(--mute)}
+.dbrad{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);font-size:12px;line-height:14px;white-space:nowrap}
+.dbley{container-type:inline-size;display:flex;justify-content:center;flex-wrap:wrap;gap:2px 8px;margin-top:16px;font-size:13px;color:var(--mute);flex:none;white-space:nowrap}
+.dbley span{display:inline-flex;align-items:center;gap:.4em;padding-inline:6px;font-size:clamp(9px,calc((100cqi - 124px) / 30),13px)}
 .dbley i{width:10px;height:10px;border-radius:50%;flex:none}
-.dbley b{font:600 12px var(--m);color:var(--ink)}
+.dbley b{font-weight:600;color:var(--ink)}
 @media (max-width:1600px){.dbley{gap:2px 9px;font-size:11px}.dbley b{font-size:11px}.dbley span{gap:4px}}
 body.claro .dbst{color:color-mix(in srgb,var(--c) 60%,#000)}
 body.claro .dbinfo dd[style]{filter:brightness(.7)}
@@ -560,15 +634,17 @@ body.claro .dbinfo dd[style]{filter:brightness(.7)}
 .dbtley .ln.dash{background:repeating-linear-gradient(90deg,var(--err) 0 4px,transparent 4px 7px)}
 .dbtley .pt{width:8px;height:8px;border-radius:50%;background:var(--err)}
 /* resumen del período */
-.dbseg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px;flex:none}
-.dbseg4 button{background:var(--pan);border:1px solid var(--ln2);border-radius:6px;padding:6px 4px;cursor:pointer;color:var(--ink);font-size:13px}
+.dbresh{font-size:12px;font-weight:700;color:var(--ink);margin:-2px 0 4px;flex:none}
+.dbseg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:4px;flex:none}
+.dbseg4 button{background:var(--pan);border:1px solid var(--ln2);border-radius:6px;padding:2px 4px;cursor:pointer;color:var(--ink);font-size:12px}
 .dbseg4 button:hover{border-color:var(--dat)}
 .dbseg4 button.on{border-color:var(--dat);box-shadow:inset 0 0 0 1px var(--dat);background:rgba(43,224,240,.08);font-weight:600}
 .dbtab{position:relative;flex:1 1 0;min-height:0;overflow:auto;scrollbar-width:thin}
-.dbtab .tabla td{padding:4px 8px}
+.dbtab .tabla td{padding:2px 8px;line-height:13px;font-size:10.5px}
+.dbtab .tabla th{padding:3px 8px}
 .dbtab thead th{position:sticky;top:0;background:var(--pan);z-index:1}
 .dbtab .dim{color:var(--dim)}
-.dbhm{display:block;color:var(--mute);font-size:10.5px}
+.dbhm{display:block;color:var(--mute);font-size:9.5px}
 .dbst{display:inline-block;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border-radius:10px;padding:1px 9px;font:11px var(--f);white-space:nowrap}
 /* ubicación de equipos */
 .dbmap{flex:1 1 0;min-height:0;position:relative}
@@ -671,10 +747,11 @@ body.claro .gper input{color-scheme:light}
 .fan.on{animation:giro 1.3s linear infinite}
 .enbar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:nowrap;min-width:0}
 .enbar .nota{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.enseg{display:inline-flex;border:1px solid var(--ln2);border-radius:4px;overflow:hidden;flex:none}
-.enseg button{background:none;border:none;padding:5px 12px;font-size:12px;color:var(--mute);cursor:pointer}
-.enseg button.on{background:rgba(43,224,240,.12);color:var(--dat)}
-.enbar select{flex:none;max-width:420px}
+.enseg{display:inline-flex;gap:6px;flex:none}.enbar{padding-left:21px}
+.enseg button{background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.enseg button:hover{border-color:var(--dat)}
+.enseg button.on{border-color:var(--dat);box-shadow:inset 0 0 0 1px var(--dat);background:rgba(43,224,240,.1);font-weight:600}
+.enbar select{flex:0 1 320px;min-width:120px;max-width:420px}
 body.quieto *,body.quieto *::before,body.quieto *::after{animation:none!important;transition:none!important}
 </style>
 </head>
@@ -1140,7 +1217,7 @@ function pasoSenal() { ESC.forEach(E => { if (!E.seq.length) return; const cyc =
 function cajaLineaSVG(cj, x, act, i) {
   /* caja en el estilo oficial de la consola (ref. caja_oficial_consola.png) */
   const nd = cj.nodo, sin = nd.estado === 'sin';
-  let s = `<g class="cj" data-caja="${cj.code}" tabindex="0" role="button" aria-label="Caja ${cj.code}">
+  let s = `<g class="cj${marcaSel(cj.code)}" data-caja="${cj.code}" tabindex="0" role="button" aria-label="Caja ${cj.code}">
     <rect class="cjbox" x="${x}" y="8" width="136" height="108" rx="7" fill="#0e1b27" stroke="${sin ? '#FF5468' : '#2c4a60'}" stroke-width="1.6"/>
     <text x="${x + 8}" y="25" font-size="13" font-weight="700" fill="#e8f0f6">${cj.code}</text>
     <rect x="${x + 88}" y="13" width="40" height="15" rx="4" fill="#06222b" stroke="${sin ? '#FF5468' : '#22d3ee'}" class="${sin ? 'blink' : ''}"/><text x="${x + 108}" y="24" text-anchor="middle" font-size="8.5" fill="${sin ? '#FF5468' : '#67e8f9'}" font-family="Consolas,monospace">ESP32</text>`;
@@ -1202,7 +1279,7 @@ function bancoSVG(b) {
   list.forEach((c, i) => {
     const x = 120 + i * 190;
     const col = c.revisar ? '#F6B83C' : c.bancoEstado === 'Reparado' ? '#5FE29A' : '#FF8A4C';
-    s += `<g class="tm" data-ficha="cero:${c.code}" role="button" tabindex="0"><rect class="tb" x="${x}" y="14" width="160" height="70" rx="4" fill="#0B1418" stroke="${col}"/>
+    s += `<g class="tm${marcaCero(c.code)}" data-ficha="cero:${c.code}" role="button" tabindex="0"><rect class="tb" x="${x}" y="14" width="160" height="70" rx="4" fill="#0B1418" stroke="${col}"/>
       ${motorGlyph(x + 24, 49, 13, false, col)}<text x="${x + 46}" y="40" font-family="Consolas,monospace" font-size="15" font-weight="700" fill="#DCE6E2">${c.code}</text>
       <text x="${x + 46}" y="56" class="lbl" fill="${col}">${(c.bancoEstado === 'Reparado' ? 'Reparado · sin línea' : c.bancoEstado).toUpperCase()}</text><text x="${x + 46}" y="72" class="lblm">${fx(c.hC)} h · día ${c.dC} SAP</text></g>`;
   });
@@ -1236,10 +1313,10 @@ function vistaPlanta() {
 function vistaLinea(L) {
   /* corrección: la Línea N muestra la línea N (antes abría una caja de L1) */
   const filas = L.cajasArr.filter(k => k.activa).flatMap(cj => cj.tomas.map(tm => ({ cj, tm, c: CEROS[tm.cero] })));
-  let h = `<div class="row" style="margin-bottom:6px"><button class="btn" data-go="planta">← Toda la planta</button>${L.n > 1 ? `<button class="btn" data-linea="${L.n - 1}">‹ Línea ${L.n - 1}</button>` : ''}${L.n < 6 ? `<button class="btn" data-linea="${L.n + 1}">Línea ${L.n + 1} ›</button>` : ''}</div>`;
-  h += lineaHead(L, 0) + `<div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
-  h += `<div class="sec">Desglose de la línea ${L.n} · toma, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Caja</th><th>Toma</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
-    filas.map(({ cj, tm, c }) => `<tr class="ck" ${c ? `data-ficha="cero:${c.code}"` : `data-caja="${cj.code}"`}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : cj.nodo.rssi + ' dBm'}</td></tr>`).join('') + `</tbody></table></div><p class="nota">Clic en una caja del dibujo para verla con el dibujo oficial (caja + CERO + señales); clic en una fila para la ficha del CERO.</p>`;
+  /* 08/12: sin botones «Toda la planta / Línea N», sin lineaHead (el lote va como ruta en la cabecera) y sin la nota inferior */
+  let h = `<div class="plin"><div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
+  h += `<div class="sec">Desglose de la línea ${L.n} · toma, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Toma</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
+    filas.map(({ cj, tm, c }) => `<tr class="ck" ${c ? `data-ficha="cero:${c.code}"` : `data-caja="${cj.code}"`}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : cj.nodo.rssi + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
   return h;
 }
 function vistaFuera(b) {
@@ -1307,8 +1384,14 @@ function leyendaItems() {
 const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['motores', 'Motores y sondas'], ['toma', 'Toma, rol y lugar']];
 const HILO_EQ = ['Toma 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
 function hilo(pasos, fijo, ajusta) {
-  const T = (pasos.length * 0.9 + 1.2).toFixed(1) + 's';
-  return `<div class="hilo${ajusta ? ' ajusta' : ''}" aria-label="Recorrido">${pasos.map((h, i) => `${i ? '<i></i>' : ''}<span style="--T:${T};--d:${(i * .9).toFixed(1)}s">${h}</span>`).join('')}${ajusta ? '' : '<em>RECORRIDO</em>'}</div>`;
+  /* 08/12 (2): cada pieza queda rellena HOLD s y se desvanece en FADE s (la velocidad de antes); el ciclo dura pasos × HOLD */
+  const HOLD = 5, FADE = .45, n = pasos.length, T = n * HOLD, k = 'hglow' + n;
+  if (!document.getElementById('kf-' + k)) {
+    const a = (HOLD / T * 100).toFixed(2), b = ((HOLD + FADE) / T * 100).toFixed(2), st = document.createElement('style'); st.id = 'kf-' + k;
+    st.textContent = `@keyframes ${k}{0%,${a}%{color:var(--honT);background:var(--hon);border-color:var(--hon);box-shadow:0 0 0 3px rgba(246,184,60,.18)}${b}%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}`;
+    document.head.appendChild(st);
+  }
+  return `<div class="hilo${ajusta ? ' ajusta' : ''}" aria-label="Recorrido">${pasos.map((h, i) => `${i ? '<i></i>' : ''}<span style="--T:${T}s;--d:${i * HOLD}s;animation-name:${k}" title="${h}">${h}</span>`).join('')}${ajusta ? '' : '<em>RECORRIDO</em>'}</div>`;
 }
 function narrar(t) { const e = $('#ntext'); if (e) e.innerHTML = t; }
 function donaEq(c) {
@@ -1321,7 +1404,7 @@ function donaEq(c) {
 }
 function cicloCard(c) {
   const fr = c.hC / c.planH, fd = c.dC / c.planD;
-  return `<div class="pl eqdona"><div class="plt"><span>Días calendario vs VERTEX</span><span>PlanesMantenimiento</span></div><svg viewBox="0 0 150 150" width="124" height="124" style="flex:none">${anillo(75, 75, 64, 9, fd, colSap(fd))}${anillo(75, 75, 47, 14, fr, colCiclo(fr))}<text x="75" y="76" text-anchor="middle" fill="#DCE7EA" font-size="22" font-weight="600" font-family="Consolas,monospace">${fx(c.hC)} h</text><text x="75" y="94" text-anchor="middle" fill="#86A0AB" font-size="11" font-weight="600" letter-spacing="1.5">VERTEX</text></svg>
+  return `<div class="pl eqdona"><div class="plt"><span>Horas calendario SAP vs VERTEX</span><span>PlanesMantenimiento</span></div><svg viewBox="0 0 150 150" width="124" height="124" style="flex:none">${anillo(75, 75, 64, 9, fd, colSap(fd))}${anillo(75, 75, 47, 14, fr, colCiclo(fr))}<text x="75" y="76" text-anchor="middle" fill="#DCE7EA" font-size="22" font-weight="600" font-family="Consolas,monospace">${fx(c.hC)} h</text><text x="75" y="94" text-anchor="middle" fill="#86A0AB" font-size="11" font-weight="600" letter-spacing="1.5">VERTEX</text></svg>
     <div class="eqley"><span><i style="background:#F6B83C"></i>SAP ${fx(c.dC * 24)} h</span></div></div>`;
 }
 function posturaPlano(c) {
@@ -1345,6 +1428,9 @@ function vidaSVG(c) {
   const av = c.estado === 'adv' ? [29] : [cut + 4, cut + 11].filter(d => d < 30);
   av.forEach(d => s += `<path d="M${x0 + d * dw + dw / 2},118 l7,12 h-14Z" fill="#FFB547"><title>Advertencia</title></path>`);
   s += `<rect x="${x0 + Math.max(0, cut - 4) * dw}" y="158" width="${3 * dw}" height="14" rx="2" fill="none" stroke="#2EE6D6"/><text x="${x0 + Math.max(0, cut - 4) * dw + 4}" y="169" fill="#2EE6D6" font-size="9">preventivo SAP</text>`;
+  /* 08/12: la postura (baliza) va en la fila Mantenimiento: los días acostado se marcan debajo del preventivo */
+  [Math.max(0, cut - 4), Math.max(0, cut - 3)].forEach(d => { s += `<rect x="${x0 + d * dw + 2}" y="174" width="${dw - 4}" height="4" rx="1" fill="#F6B83C"><title>acostado (baliza) · orden de mantenimiento · EventosPostura</title></rect>`; });
+  s += `<text x="${x0 + Math.max(0, cut - 4) * dw + 3 * dw + 6}" y="179" fill="#F6B83C" font-size="9">acostado</text>`;
   return s + '</svg>';
 }
 function compsDe(c) {
@@ -1401,13 +1487,14 @@ function vistaEquipos() {
   const c = CEROS[S.eq];
   let h = `<div class="mes">Mes cerrado: la vida del equipo sale de los estados y totales del mes (ResumenMensualEquipo).</div>`;
   if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" data-confrev="${c.code}">Confirmar revisión</button></div>`;
-  h += `<div class="eqgrid"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px"><span class="mt">Despiece · ${c.code} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
-      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: S.explica, datos: datosEq(c) })}
-      <div style="color:var(--dim);font-size:11px;padding:0 6px 2px">Clic en una pieza para ver su serie y su historia.</div></div></div>
+  const fit = S.pieza || S.sub.equipos !== 'resumen';   /* 08/12: fuera de Resumen la pantalla no se desplaza */
+  h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${c.code} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
+      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: S.explica, datos: datosEq(c), maxh: fit ? 'calc(100vh - 178px)' : '' })}
+      <div class="eqclic">Clic en una pieza para ver su serie y su historia.</div></div></div>
     <div class="eqder">
       <div id="eqcard">${tarjetaEqCaja(c)}</div>
     </div></div>`;
-  if (S.sub.equipos === 'resumen') h += `<div class="pl"><div class="plt"><span>Vida del equipo · últimos 30 días</span><span>EstadoTramos · CambiosEstado · IntervencionesMantenimiento</span></div>${vidaSVG(c)}</div>${posturaPlano(c)}`;
+  if (S.sub.equipos === 'resumen') h += `<div class="pl"><div class="plt"><span>Vida del equipo · últimos 30 días</span><span>EstadoTramos · CambiosEstado · IntervencionesMantenimiento</span></div>${vidaSVG(c)}</div>`;
   return h;
 }
 
@@ -1487,7 +1574,7 @@ function vistaBandeja() {
   h += `<div class="bjgrid"><div class="lwrap"><div class="lista" id="blist">`;
   items.forEach(b => { h += `<div class="li ${b.i === S.band ? 'on' : ''}" data-band="${b.i}"><span style="color:${b.col};font-size:14px">${b.ico}</span><div><b>${esc(b.tit)}</b><small>${esc(b.sub)}</small></div><span class="t">${b.t}</span></div>`; });
   h += `</div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${it.col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${it.col}" stroke-width="2"/></svg><b>${esc(it.cab)}</b><span>${it.hora}</span></div>
-    <div class="casog"><div class="marco" style="padding:4px"><span class="mt">Dónde ocurre · caja + CERO + señales</span>${escena({ cj: it.cj, c: it.huerf ? null : c, huerf: !!it.huerf, fail: it.fail, warn: it.warn, aviso: it.aviso, estF: it.estF, maxh: 'calc(100vh - 250px)' })}</div>
+    <div class="casog"><div class="marco" style="padding:4px">${escena({ cj: it.cj, c: it.huerf ? null : c, huerf: !!it.huerf, fail: it.fail, warn: it.warn, aviso: it.aviso, estF: it.estF, maxh: 'calc(100vh - 250px)' })}</div>
     <div class="casod">${grafCaso(it)}</div></div>`;
   /* de la señal al costo: en el hueco bajo el dibujo, letra compacta */
   const min = it.min, m2 = L && L.activa ? min * L.ppm * L.area : 0, pr = L && L.precio ? L.precio : 0, cop = m2 * pr;
@@ -1542,7 +1629,7 @@ function vistaMant() {
   grupos.forEach(([n, cs, col], gi) => {
     const y = 30 + gi * 50;
     m += `<text x="4" y="${y + 5}" font-family="Consolas,monospace" font-weight="700" font-size="13" fill="${col}">${n}</text>`;
-    cs.forEach((x, j) => { const cx = 66 + j * 57, fd = x.dC / x.planD, fh = x.hC / x.planH; m += `<g class="tm" data-mant="${x.code}">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fh, colCiclo(fh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${x.code === S.mantSel ? '#2BE0F0' : '#DCE6E2'}">${pad(x.num)}</text>${x.code === S.mantSel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}<title>${x.code} · SAP día ${x.dC} de ${x.planD} · ${fx(x.hC)} de ${fx(x.planH)} h</title></g>`; });
+    cs.forEach((x, j) => { const cx = 66 + j * 57, fd = x.dC / x.planD, fh = x.hC / x.planH; m += `<g class="tm" data-mant="${x.code}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/><g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fh, colCiclo(fh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${x.code === S.mantSel ? '#2BE0F0' : '#DCE6E2'}">${pad(x.num)}</text>${x.code === S.mantSel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${x.code} · SAP ${fx(x.dC * 24)} de ${fx(x.planD * 24)} h calendario · VERTEX ${fx(x.hC)} de ${fx(x.planH)} h reales</title></g>`; });
   });
   m += '</svg>';
   const fH = c.hC / c.planH, fD = c.dC / c.planD;
@@ -1553,16 +1640,15 @@ function vistaMant() {
   for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2 - Math.PI / 2, r1 = k % 5 ? 141 : 146; r += `<path d="M${(160 + 138 * Math.cos(a)).toFixed(1)} ${(160 + 138 * Math.sin(a)).toFixed(1)}L${(160 + r1 * Math.cos(a)).toFixed(1)} ${(160 + r1 * Math.sin(a)).toFixed(1)}" stroke="#35505A"/>`; }
   const an = fD * Math.PI * 2 - Math.PI / 2;
   r += `<path d="M160 160L${(160 + 118 * Math.cos(an)).toFixed(1)} ${(160 + 118 * Math.sin(an)).toFixed(1)}" stroke="#DCE6E2" stroke-width="2"/><circle cx="160" cy="160" r="5" fill="#DCE6E2"/>`;
-  r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">día ${c.dC}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${c.planD} · CALENDARIO SAP</text>
+  r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">${fx(c.dC * 24)} h</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${fx(c.planD * 24)} h · CALENDARIO SAP</text>
     <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="${colCiclo(fH)}">${fx(c.hC)} / ${fx(c.planH)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>`;
-  r += `<g font-size="11"><rect x="300" y="40" width="10" height="10" fill="#F6B83C"/><text x="314" y="49" fill="#DCE6E2">Días calendario SAP</text><rect x="300" y="62" width="10" height="10" fill="#5FE29A"/><text x="314" y="71" fill="#DCE6E2">Horas reales VERTEX</text><text x="300" y="90" fill="#86999A" font-size="10">Rojo: tiempo cumplido</text></g></svg>`;
+  r += `<g font-size="11"><rect x="300" y="40" width="10" height="10" fill="#F6B83C"/><text x="314" y="49" fill="#DCE6E2">Horas calendario SAP</text><rect x="300" y="62" width="10" height="10" fill="#5FE29A"/><text x="314" y="71" fill="#DCE6E2">Horas reales VERTEX</text><text x="300" y="90" fill="#86999A" font-size="10">Rojo: tiempo cumplido</text></g></svg>`;
   let h = `<div class="mes">Mes cerrado: las horas salen de ResumenMensualEquipo (seg_marcha del mes).</div>`;
-  h += `<div class="strip"><div><small>SAP · preventivo por calendario</small><b>~3</b><i>meses (90 días)</i></div><div><small>Uso real en esos 90 días</small><b>≈ 20–30</b><i>días de horas de marcha (480–720 h de 2.160 h posibles)</i></div><div><small>Plan por horas</small><b>${fx(2160)}</b><i>h de marcha (90 d × 24 h)</i></div><div><small>Qué llega primero</small><b style="color:#F6B83C">SAP</b><i>antes de gastar las horas reales</i></div></div>`;
-  h += `<div class="grid2" style="margin-top:16px"><div class="marco" style="padding:12px 10px 4px"><span class="mt">Mapa de desgaste · 70 CEROS · aro exterior días SAP · aro interior horas reales</span>${m}</div>
+  h += `<div class="strip"><div><small>SAP · preventivo por calendario</small><b>${fx(2160)} h</b><i>calendario (90 d × 24 h)</i></div><div><small>VERTEX · horas reales en esos 90 días</small><b>≈ 480–720 h</b><i>de marcha, de ${fx(2160)} h posibles</i></div><div><small>Qué llega primero</small><b style="color:#F6B83C">SAP</b><i>antes de gastar las horas reales</i></div></div>`;
+  h += `<div class="grid2" style="margin-top:16px"><div class="marco" style="padding:12px 10px 4px"><span class="mt">Mapa de desgaste · 70 CEROS · aro exterior horas calendario SAP · aro interior horas reales VERTEX</span>${m}</div>
     <div class="marco" style="padding:12px"><span class="mt">${c.code} · calendario SAP contra horas reales</span>${r}
-    <div class="cap" style="border-color:#F6B83C;background:rgba(246,184,60,.07)"><p>SAP pide el preventivo el <b style="color:#F6B83C">${ff(fechaSap)}</b> (día ${c.planD}). Al ritmo actual (<b>${fx(c.ritmo, 1)} h/día</b>) para entonces llevará <b>≈ ${fx(hAlSap)} h</b> de ${fx(c.planH)} h (≈ ${fx(hAlSap / 24)} días de marcha continua). Las horas llegarían a ${fx(c.planH)} h hasta el <b>${ff(fechaH)}</b>: <b style="color:#F6B83C">el calendario llega antes que el desgaste</b>.</p></div>
+    <div class="cap" style="border-color:#F6B83C;background:rgba(246,184,60,.07)"><p>SAP pide el preventivo el <b style="color:#F6B83C">${ff(fechaSap)}</b> (${fx(c.planD * 24)} h calendario). Al ritmo actual (<b>${fx(c.ritmo, 1)} h/día</b>) para entonces llevará <b>≈ ${fx(hAlSap)} h</b> de ${fx(c.planH)} h (≈ ${fx(hAlSap / 24)} días de marcha continua). Las horas llegarían a ${fx(c.planH)} h hasta el <b>${ff(fechaH)}</b>: <b style="color:#F6B83C">el calendario llega antes que el desgaste</b>.</p></div>
     <div class="row" style="margin-top:10px"><button class="btn pri" data-toast="Boceto: crearía la orden preventiva (IntervencionesMantenimiento)">Programar orden SAP</button><button class="btn" data-eq="${c.code}">Ver equipo →</button></div></div></div>`;
-  h += `<div class="sec">Recorrido de la última orden · OT-41877 · ${c.code}</div><div class="marco" style="padding:8px">${rutaOrden()}</div>`;
   h += `<section class="plano" data-pend="el boceto sigue siendo uno solo: mostrar el recorrido de cada orden elegida, no solo la última"><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Hito</th><th>Cuándo</th><th>Columna</th></tr></thead><tbody>
     <tr><td>Retiro de la línea</td><td>03/11 07:10</td><td><code class="col">IntervencionesMantenimiento.retirado_en</code></td></tr>
     <tr><td><b>Llega al banco</b></td><td>03/11 07:40</td><td><code class="col">IntervencionesMantenimiento.llegada_lugar_en</code> (nueva) · lugar <code class="col">lugar_zona_id</code></td></tr>
@@ -1806,36 +1892,42 @@ function vistaEnergia() {
   if (sub === 'precios') return VER_COSTOS(S.rol) ? precios() : candado();
   if (sub === 'oport') return VER_COSTOS(S.rol) ? costoOportunidad() : candado();
   if (sub === 'medidores') return medidoresEnergia();
-  const P = enPeriodo();
+  const P = enPeriodo(), lsel = selLin(), ls = lsel ? [LIN(lsel)] : LINEAS, c0 = selC(), pan = enPanel(P, ls);
   const W = 1500, RH = S.rh.energia || 78.5, H = LINEAS.length * RH + 60;
-  const kL = LINEAS.map(L => ALLC.filter(c => c.linea === L.n).reduce((a, c) => a + P.kwh(c), 0));
-  const tot = kL.reduce((a, v) => a + v, 0);
+  const kL = LINEAS.map(L => enLinea(P, L.n));
+  const totAll = kL.reduce((a, v) => a + v, 0), tot = pan.tot;
   let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" role="img" data-fit="energia" aria-label="Flujo de energía">`;
   const my = H / 2 - 20;
   s += `<rect x="20" y="${my - 35}" width="140" height="70" class="hb"/><text x="90" y="${my - 7}" text-anchor="middle" font-size="12" fill="#DCE6E2">Red del operador</text><text x="90" y="${my + 11}" text-anchor="middle" class="lblm">13,2 kV</text>`;
   s += `<path d="M160 ${my}H230" stroke="#FF8A4C" stroke-width="10" class="powl"/>`;
-  s += `<rect x="230" y="${my - 50}" width="170" height="100" class="hb" style="stroke:#F2C94C"/><text x="315" y="${my - 22}" text-anchor="middle" font-size="12.5" fill="#DCE6E2">Consumo de equipos</text><text x="315" y="${my + 2}" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#F2C94C">${fx(tot)} kWh</text><text x="315" y="${my + 20}" text-anchor="middle" class="lblm">desde ${P.desde} hasta ${P.hasta}</text><text x="315" y="${my + 36}" text-anchor="middle" class="lblm">CEROS medidos por sus GA500</text>`;
+  s += `<rect x="230" y="${my - 50}" width="170" height="100" class="hb" style="stroke:#F2C94C"/><text x="315" y="${my - 22}" text-anchor="middle" font-size="12.5" fill="#DCE6E2">Consumo de equipos</text><text x="315" y="${my + 2}" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#F2C94C">${fx(tot)} kWh</text><text x="315" y="${my + 20}" text-anchor="middle" class="lblm">desde ${P.desde} hasta ${P.hasta}</text><text x="315" y="${my + 36}" text-anchor="middle" class="lblm">${lsel ? 'Línea ' + lsel + ' · ' : ''}equipos marcados</text>`;
+  const trX = t => 820 + (t - 1) * ((W - 40 - 820) / TR_MAX);
   LINEAS.forEach((L, i) => {
-    const y = 30 + i * RH, cy = y + 22, k = kL[i], a = k > 0, enUso = !P.soloL || P.soloL === L.n, col = a ? LCOLV[L.n] : '#3D4E54', pc = tot ? k / tot * 100 : 0, wd = 2 + pc / 6;
+    const y = 30 + i * RH, cy = y + 22, k = kL[i], a = k > 0, enUso = (!P.soloL || P.soloL === L.n) && (!lsel || lsel === L.n), col = a ? LCOLV[L.n] : '#3D4E54', pc = totAll ? k / totAll * 100 : 0, wd = 2 + pc / 6;
     const p = `M400 ${my}C460 ${my} 460 ${cy} 520 ${cy}`;
-    s += `<g opacity="${enUso ? 1 : .35}"><path d="${p}" stroke="#7A4A2A" stroke-width="${wd.toFixed(1)}" fill="none"/>${a ? `<path d="${p}" class="powl" style="stroke-width:${wd.toFixed(1)}"/>` : ''}`;
-    s += `<rect x="520" y="${y + 4}" width="190" height="36" class="hb"/><text x="532" y="${y + 27}" font-family="Consolas,monospace" font-weight="700" font-size="14" fill="${col}">L${L.n}</text><text x="698" y="${y + 27}" text-anchor="end" font-family="Consolas,monospace" font-size="12" fill="#DCE6E2">${a ? fx(k) + ' kWh' : '—'}</text>`;
+    s += `<g opacity="${enUso ? 1 : .3}"><path d="${p}" stroke="#7A4A2A" stroke-width="${wd.toFixed(1)}" fill="none"/>${a ? `<path d="${p}" class="powl" style="stroke-width:${wd.toFixed(1)}"/>` : ''}`;
+    s += `<rect x="520" y="${y + 4}" width="190" height="36" class="hb" ${lsel === L.n ? 'style="stroke:#2BE0F0;stroke-width:2.5"' : ''}/><text x="532" y="${y + 27}" font-family="Consolas,monospace" font-weight="700" font-size="14" fill="${col}">L${L.n}</text><text x="698" y="${y + 27}" text-anchor="end" font-family="Consolas,monospace" font-size="12" fill="#DCE6E2">${a ? fx(k) + ' kWh' : '—'}</text>`;
     s += `<text x="724" y="${y + 28}" font-family="Consolas,monospace" font-size="16" font-weight="700" fill="${a ? '#F2C94C' : '#506468'}">${fx(pc, 1)} %</text>`;
-    s += `<path d="M800 ${cy}H${W - 20}" stroke="${a ? '#F2C94C' : '#3A4A50'}" stroke-width="3" ${a ? '' : 'stroke-dasharray="6 6"'} opacity="${a ? .85 : .6}"/>`;
-    if (a) s += `<text x="${(800 + W - 20) / 2}" y="${cy - 8}" text-anchor="middle" font-family="Consolas,monospace" font-size="24" font-weight="700" fill="#F2C94C" opacity=".13" pointer-events="none">${fx(k)} kWh · CEROS L${L.n}</text>`;
-    ALLC.filter(c => c.linea === L.n).forEach((c, j) => {
-      const x = 839 + j * 64, kc = P.kwh(c), gira = L.activa && run(c), fc = kc > 0 ? '#F2C94C' : '#35505A';
-      s += `<g data-tip="${c.code} · ${fx(kc)} kWh\ndesde ${P.desde} hasta ${P.hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}" style="cursor:help">${enFan(x, cy, gira, fc)}</g>`;
+    s += `<path d="M800 ${cy + 26}H820" stroke="${a ? '#F2C94C' : '#3A4A50'}" stroke-width="3" opacity="${a ? .85 : .6}"/>`;
+    if (a) s += `<text x="${(800 + W - 20) / 2}" y="${cy - 8}" text-anchor="middle" font-family="Consolas,monospace" font-size="24" font-weight="700" fill="#F2C94C" opacity=".13" pointer-events="none">${fx(k)} kWh · L${L.n}</text>`;
+    if (enOn('TRAMO')) for (let t = 1; t <= TR_MAX; t++) {
+      const act = t <= TR_ACT[L.n], id = trCod(L.n, t), on = act && enOn('TRAMO', id), sel = lsel === L.n && S.sel.tramo === t;
+      const tw = (W - 40 - 820) / TR_MAX - 3;
+      s += `<g data-tip="${id} · ${act ? 'tramo activo · sin lecturas (su inversor aún no se captura)' : 'tramo inactivo en esta línea'}" style="cursor:help"><rect x="${trX(t).toFixed(1)}" y="${cy + 16}" width="${tw.toFixed(1)}" height="20" fill="transparent"/><rect x="${trX(t).toFixed(1)}" y="${cy + 21}" width="${tw.toFixed(1)}" height="10" rx="2" fill="${sel ? '#2BE0F0' : act && on ? 'rgba(242,201,76,.18)' : 'none'}" stroke="${!act ? '#26343A' : on ? '#F2C94C' : '#3D4E54'}" ${act ? '' : 'stroke-dasharray="2 2"'}/></g>`;
+    }
+    if (enOn('CERO')) ALLC.filter(c => c.linea === L.n).forEach((c, j) => {
+      const x = 839 + j * 64, kc = P.kwh(c), gira = L.activa && run(c), fc = kc > 0 ? '#F2C94C' : '#35505A', on = enOn('CERO', c.code);
+      s += `<g data-tip="${c.code} · ${fx(kc)} kWh\ndesde ${P.desde} hasta ${P.hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}" style="cursor:help" opacity="${on ? 1 : .25}">${enFan(x, cy, gira, fc)}${c0 && c0.code === c.code ? `<circle cx="${x}" cy="${cy}" r="15" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
     });
     s += '</g>';
   });
-  s += `<text x="800" y="${H - 8}" class="lbl">CADA VENTILADOR ES UN CERO · GIRA SI ESTÁ EN MARCHA · PASA EL MOUSE PARA VER SU KWH Y EL PERIODO</text></svg>`;
+  s += `<text x="800" y="${H - 8}" class="lbl">CADA VENTILADOR ES UN CERO · LA CORREA DE ABAJO SON LOS TRAMOS · PASA EL MOUSE PARA VER SU KWH Y EL PERIODO</text></svg>`;
   const sel = S.enModo === 'lote'
     ? `<select class="sel" id="enSel" aria-label="Lote o producto">${enLotes().map(l => `<option value="${l.lote}" ${l.lote === S.enLote ? 'selected' : ''}>${l.lote} · ${l.prod} ${l.fmt} · ${l.hasta ? 'terminó ' + l.hasta : 'en curso'}</option>`).join('')}</select>`
     : `<select class="sel" id="enSel" aria-label="Mes">${EN_MESES.map(m => `<option value="${m[0]}" ${m[0] === (S.enMes || 'dic') ? 'selected' : ''}>${m[1]}</option>`).join('')}</select>`;
-  return `<div class="strip"><div><small>Consumo de equipos</small><b>${fx(tot)}</b><i>kWh · ${P.desde}–${P.hasta}</i></div><div><small>Líneas que consumen</small><b>${kL.filter(v => v > 0).length}</b><i>de 6</i></div><div><small>Valor del kWh vigente</small><b>${VER_COSTOS(S.rol) ? '$ ' + fx(KWH_PRECIO) : '🔒'}</b></div></div>
-    <div class="enbar"><span class="enseg"><button class="${S.enModo !== 'lote' ? 'on' : ''}" data-enmodo="mes">Por mes</button><button class="${S.enModo === 'lote' ? 'on' : ''}" data-enmodo="lote">Por lote / producto</button></span>${sel}<span class="nota" style="margin:0">${S.enModo === 'lote' ? 'Solo los CEROS de la línea del lote, desde que empezó hasta hoy o hasta que terminó.' : 'Cuánto gastó cada CERO en el mes, aunque la línea haya tenido varios lotes.'}</span></div>
-    <div class="marco" style="padding:10px;margin-top:10px"><span class="mt">Flujo de energía · ${esc(P.tit)} · red → consumo de equipos → línea → CEROS</span>${s}</div>`;
+  return `<div class="strip"><div><small>Consumo de equipos</small><b>${fx(tot)}</b><i>kWh · ${lsel ? 'Línea ' + lsel : 'todas las líneas'} · ${P.desde}–${P.hasta}</i></div><div><small>Líneas que consumen</small><b>${ls.filter(L => kL[L.n - 1] > 0).length}</b><i>de ${ls.length}</i></div><div><small>Valor del kWh vigente</small><b>${VER_COSTOS(S.rol) ? '$ ' + fx(KWH_PRECIO) : '🔒'}</b></div></div>
+    <div class="enbar"><span class="enseg" title="${S.enModo === 'lote' ? 'Solo los equipos de la línea del lote, desde que empezó hasta hoy o hasta que terminó.' : 'Cuánto gastó cada equipo en el mes, aunque la línea haya tenido varios lotes.'}"><button class="${S.enModo !== 'lote' ? 'on' : ''}" data-enmodo="mes">Por mes</button><button class="${S.enModo === 'lote' ? 'on' : ''}" data-enmodo="lote">Por lote / producto</button></span>${sel}</div>
+    <div class="engrid"><div class="marco" style="padding:10px;margin:0">${pan.html}${s}<div class="enpie">Flujo de energía · ${esc(P.tit)} · red → consumo de equipos → línea → equipos</div></div></div>`;
 }
 function precios() {
   const L = LIN(S.precioL) || LIN(1);
@@ -1849,9 +1941,9 @@ function precios() {
   if (!L.activa) return `<div class="marco" style="padding:20px;color:var(--mute)">La línea ${L.n} está apagada por programa: no fabrica producto ahora. Elige otra línea en el árbol de Precios.</div>`;
   return `<div><div class="pl"><div class="plt"><span>Precios editables con vigencia</span><span>PreciosProducto · TarifasEnergia</span></div>
       <div class="frm"><label>Precio de venta por m²</label><div class="row"><span>$</span><input class="inp" id="pM2" type="number" value="${L.precio}" style="width:130px;text-align:right"></div>
-      <label>Vigente desde · hasta</label><div class="row"><input class="inp" id="pM2d" type="date" value="2026-12-01"><input class="inp" id="pM2h" type="date" value="2026-12-31"></div>
+      <label>Vigente desde · hasta</label><div class="row"><span style="visibility:hidden">$</span><input class="inp" id="pM2d" type="date" value="2026-12-01" style="width:130px"><input class="inp" id="pM2h" type="date" value="2026-12-31" style="width:130px"></div>
       <label>Valor del kWh</label><div class="row"><span>$</span><input class="inp" id="pKwh" type="number" value="${KWH_PRECIO}" style="width:130px;text-align:right"></div>
-      <label>Vigente desde · hasta</label><div class="row"><input class="inp" id="pKd" type="date" value="2026-11-01"><input class="inp" id="pKh" type="date" value="2026-12-31"></div></div>
+      <label>Vigente desde · hasta</label><div class="row"><span style="visibility:hidden">$</span><input class="inp" id="pKd" type="date" value="2026-11-01" style="width:130px"><input class="inp" id="pKh" type="date" value="2026-12-31" style="width:130px"></div></div>
       <div class="row" style="margin-top:10px"><button class="btn pri" data-guardarprecio="${L.n}">Guardar vigencia</button><span class="nota" style="margin:0">Nunca se borra: cada cambio abre una vigencia nueva y se aplica hacia atrás cuando llega el dato.</span></div>
       <div class="tt">Vigencias registradas en esta sesión</div><ul class="pk">${vig.length ? vig.map(v => `<li><span>${v.tipo === 'kwh' ? 'kWh' : 'm² L' + v.linea} · $ ${fx(v.valor)} · ${v.desde} → ${v.hasta}</span><span class="v">${v.cuando}</span></li>`).join('') : '<li><span>Sin cambios todavía</span><span></span></li>'}</ul></div></div>
     ${preciosCalidadPlano()}<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Precios con vigencia · estimado punteado, confirmado sólido</span>${s}</div>`;
@@ -1863,7 +1955,7 @@ function medidoresEnergia() {
   const lin = LINEAS.map(L => { const r = mulberry32(L.n * 97); const k = MED_MES.map(() => Math.round(base[L.n] * (.9 + r() * .2))); const ceros = Math.round(k[4] * (.07 + r() * .03)); return { L, k, ceros }; });
   const pl = MED_MES.map((m, i) => Math.round(lin.reduce((a, x) => a + x.k[i], 0) * 1.62));
   const fila = (cod, nom, amb, k, extra) => `<tr><td>${cod}</td><td class="f">${nom}</td><td>${amb}</td>${k.map(v => `<td class="r">${fx(v)}</td>`).join('')}${extra}</tr>`;
-  return `<section class="plano" data-pend="datos supuestos (fuente = MINADO); la factura o la lectura real los reemplaza; sin medidores de otras áreas">
+  return `<section class="plano plin" data-pend="datos supuestos (fuente = MINADO); la factura o la lectura real los reemplaza; sin medidores de otras áreas">
     <div class="strip"><div><small>Contadores</small><b>7</b><i>6 de línea + 1 de planta</i></div><div><small>Planta · noviembre</small><b>${fx(pl[4])}</b><i>kWh del contador</i></div><div><small>Cobertura de los CEROS</small><b>${fx(lin.reduce((a, x) => a + x.ceros, 0) / pl[4] * 100, 1)} %</b><i>de la planta</i></div></div>
     <div class="plt" style="margin-top:12px"><span>Contadores y lecturas mensuales (kWh)</span><span>MedidoresEnergia · LecturasMedidorEnergia</span></div>
     <div class="lista" style="padding:4px 8px;overflow:auto"><table class="tabla"><thead><tr><th>Código</th><th>Nombre</th><th>Ámbito</th>${MED_MES.map(m => `<th class="r">${m}</th>`).join('')}<th class="r">CEROS (nov.)</th><th class="r">Cobertura</th></tr></thead><tbody>
@@ -1886,14 +1978,14 @@ function costoOportunidad() {
   const filas = LINEAS.map(L => { if (!L.activa) return { L }; const min = MIN[L.n], m2 = min * L.ppm * L.area; return { L, min, m2, cop: m2 * L.precio }; });
   const tot = filas.reduce((a, f) => a + (f.cop || 0), 0), mx = Math.max(...filas.map(f => f.cop || 0));
   let h = `<div class="cap" style="border-color:var(--dat);background:rgba(43,224,240,.06);margin:0 0 12px;white-space:nowrap;overflow:hidden"><p style="overflow:hidden;text-overflow:ellipsis"><b style="color:var(--dat)">Cómo se calcula:</b> min parados × piezas/min × m²/pieza = m² no producidos × precio de venta vigente ($/m²) = $</p></div>`;
-  h += `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Línea</th><th>Lote · producto</th><th class="r">Min parados</th><th class="r">× piezas/min</th><th class="r">× m²/pieza (formato)</th><th class="r">= m² no producidos</th><th class="r">× precio de venta vigente</th><th class="r">= costo de oportunidad</th></tr></thead><tbody>` +
-    filas.map(f => f.L.activa ? `<tr><td style="color:${LCOLV[f.L.n]}">L${f.L.n}</td><td class="f">${f.L.lote} · ${f.L.prod}</td><td class="r">${f.min}</td><td class="r">${f.L.ppm}</td><td class="r">${fx(f.L.area, 3)} (${f.L.fmt})</td><td class="r">${fx(f.m2)} m²</td><td class="r">$ ${fx(f.L.precio)}/m² <small style="color:var(--mute)">desde 01/11</small></td><td class="r" style="color:var(--err)">$ ${fx(f.cop)}</td></tr>` : `<tr><td style="color:#5B6B70">L${f.L.n}</td><td class="f" colspan="7" style="color:var(--mute)">Apagada por programa · no suma costo de oportunidad</td></tr>`).join('') +
+  h += `<div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Línea</th><th>Lote · producto</th><th class="r">Min parados</th><th class="r">× piezas/min</th><th class="r">× m²/pieza (formato)</th><th class="r">= m² no producidos</th><th class="r">× precio de venta vigente</th><th class="r">= costo de oportunidad</th></tr></thead><tbody>` +
+    filas.map(f => f.L.activa ? `<tr><td style="color:${LCOLV[f.L.n]}">L${f.L.n}</td><td class="f">${f.L.lote} · ${f.L.prod}</td><td class="r">${f.min}</td><td class="r">${f.L.ppm}</td><td class="r">${fx(f.L.area, 3)} (${f.L.fmt})</td><td class="r">${fx(f.m2)} m²</td><td class="r">$ ${fx(f.L.precio)}/m² <small style="color:var(--mute)">desde 01/11</small></td><td class="r" style="color:var(--err)">$ ${fx(f.cop)}</td></tr>` : `<tr><td style="color:#5B6B70">L${f.L.n}</td><td class="f" colspan="7" style="color:var(--mute)">Apagada por programa</td></tr>`).join('') +
     `<tr><td></td><td class="f"><b>Total diciembre en curso</b></td><td class="r">${filas.reduce((a, f) => a + (f.min || 0), 0)}</td><td colspan="2"></td><td class="r">${fx(filas.reduce((a, f) => a + (f.m2 || 0), 0))} m²</td><td></td><td class="r" style="color:var(--err)"><b>$ ${fx(tot)}</b></td></tr></tbody></table></div>`;
   h += `<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Diciembre en curso · por línea (estimado)</span><svg class="sheet" viewBox="0 0 1500 ${filas.length * 46 + 10}" role="img" aria-label="Costo de oportunidad por línea">`;
   filas.forEach((f, i) => {
     const y = 10 + i * 46;
     h += `<text x="10" y="${y + 22}" font-family="Consolas,monospace" font-size="16" font-weight="700" fill="${f.L.activa ? LCOLV[f.L.n] : '#3D4E54'}">L${f.L.n}</text>`;
-    if (!f.L.activa) { h += `<text x="80" y="${y + 21}" class="lbl">APAGADA POR PROGRAMA · NO SUMA</text>`; return; }
+    if (!f.L.activa) { h += `<text x="80" y="${y + 21}" class="lbl">APAGADA POR PROGRAMA</text>`; return; }
     const w = f.cop / mx * 760;
     h += `<text x="80" y="${y + 21}" class="lblm">${f.min} min × ${f.L.ppm} × ${fx(f.L.area, 3)} = ${fx(f.m2)} m² × $ ${fx(f.L.precio)}</text><rect x="520" y="${y + 6}" width="${w}" height="22" fill="rgba(255,84,104,.25)" stroke="#FF5468"/><text x="${528 + w}" y="${y + 22}" font-family="Consolas,monospace" font-size="12" fill="#DCE6E2">$ ${fx(f.cop)}</text>`;
   });
@@ -2194,14 +2286,15 @@ function nodoCero(c, act) {
   return { id: 'pc-' + c.code, t: c.code, s: c.doble ? 'A · doble' : '', pt: colPunto(c.estado), ptt: txtEstado(c.estado), a: act, k };
 }
 function senalesPlanta() {
-  const ctx = S.caja ? 'Caja ' + S.caja : S.linea ? 'Línea ' + S.linea : S.fuera ? FUERA_NOM[S.fuera] : 'Planta';
-  const ls = S.caja ? [LIN(CAJA[S.caja].linea)] : S.linea ? [LIN(S.linea)] : S.fuera ? [] : LINEAS;
-  const cjs = (S.caja ? [CAJA[S.caja]] : CAJAS.filter(c => ls.includes(LIN(c.linea)))).filter(c => c.activa && c.nodo);
+  const pl = S.tab === 'planta', sCaja = pl ? S.caja : null, sLin = pl ? S.linea : selLin(), sFue = pl ? S.fuera : selFuera();
+  const ctx = sCaja ? 'Caja ' + sCaja : sLin ? 'Línea ' + sLin : sFue ? FUERA_NOM[sFue] : 'Planta';
+  const ls = sCaja ? [LIN(CAJA[sCaja].linea)] : sLin ? [LIN(sLin)] : sFue ? [] : LINEAS;
+  const cjs = (sCaja ? [CAJA[sCaja]] : CAJAS.filter(c => ls.includes(LIN(c.linea)))).filter(c => c.activa && c.nodo);
   const cs = [...new Set(cjs.flatMap(c => c.tomas.map(t => CEROS[t.cero]).filter(Boolean)))];
   const lAct = ls.filter(L => L.activa).length, enM = cs.filter(c => run(c) && LIN(c.linea).activa).length, sin = cjs.filter(c => c.nodo.estado === 'sin').length, nOk = cjs.length - sin;
   /* amarillo: faltan pocos (hasta 1 de cada 4); rojo: faltan muchos o todos */
   const nivel = (falta, tot) => !tot || falta >= tot ? 'mal' : !falta ? '' : falta / tot > .25 ? 'mal' : 'med';
-  const fuera = !!S.fuera;
+  const fuera = !!sFue;
   const it = (ico, nom, est, nv) => `<div class="li2 ${nv}"><span class="ic">${ico}</span><span>${nom}</span><b>${est}</b></div>`;
   const IC = {
     energia: '<svg viewBox="0 0 22 22"><path class="ray" d="M12.5 2L5 12.5h5.2L8.8 20 17 9h-5.4z"/></svg>',
@@ -2231,53 +2324,30 @@ function arbolEquipos(dash) {
 function renderCol() {
   const t = S.tab, col = $('#col');
   let h = '';
-  col.classList.toggle('sinscroll', t === 'bandeja');
-  if (t === 'planta') {
-    const lin = LINEAS.map(L => { const cs = ALLC.filter(c => c.linea === L.n), rr = cs.filter(run).length; return { id: 'pl-L' + L.n, t: 'Línea ' + L.n, s: L.activa ? `${rr} en marcha` : 'apagada', n: cs.length, on: S.linea === L.n || (S.caja && CAJA[S.caja].linea === L.n), a: `data-linea="${L.n}"`, k: cs.map(c => nodoCero(c, '')) }; });
-    const fuera = [[1, 'Banco 1', 'en mantenimiento', '#A98BFF'], [2, 'Banco 2', 'en mantenimiento', '#A98BFF'], ['disp', 'Disponibles', 'reparados, sin línea', '#5FE29A']].map(([k, n, s, sw]) => ({ id: 'pf-' + k, t: n, s, n: BANCO[k].length, on: S.fuera === String(k), a: `data-fuera="${k}"`, k: BANCO[k].map(code => nodoCero(CEROS[code], '')) }));
-    h += `<div class="th"><span>Líneas</span><span>${ALLC.filter(c => c.linea).length} CEROS</span></div><div class="tree">${arbol([{ id: 'pl-todas', t: 'Todas las líneas', s: 'vista general', n: ALLC.filter(c => c.linea).length, fl: true, on: !S.linea && !S.caja && !S.fuera, a: 'data-go="planta"' }])}${arbol(lin, 4 / 3)}</div><div class="th"><span>Fuera de línea</span><span>${BANCO[1].length + BANCO[2].length + BANCO.disp.length}</span></div><div class="tree">${arbol(fuera, 4 / 3)}</div>${senalesPlanta()}`;
-  } else if (t === 'equipos' || t === 'dash') {
-    h += arbolEquipos(t === 'dash');
-  } else if (t === 'bandeja') {
+  col.classList.remove('sinscroll');
+  if (t === 'admin') {
+    const it = [['cierre', 'Cierres mensuales'], ['espacio', 'Espacio (copias de seguridad)'], ['modelos', 'Modelos'], ['usuarios', 'Usuarios'], ['roles', 'Roles'], ['tablas', 'Tablas'], ['registro', 'Registros']];
+    h += `<div class="th"><span>Administración</span></div><div class="tree">${arbol(it.map(([k, n]) => ({ id: 'ad-' + k, t: n, on: S.sub.admin === k, a: `data-sub="admin:${k}"`, k: k === 'tablas' ? TAB_SEC.map(([c, n, ts]) => ({ id: 'ac-' + c, t: n, n: ts.length, op: S.sub.admin === 'tablas' && cfgSec() === c, k: ts.map(x => ({ id: 'at-' + x[0], t: x[0], on: S.sub.admin === 'tablas' && tabSel() === x[0], a: `data-tabla="${x[0]}"` })) })) : k === 'registro' ? [...new Set(REG.map(r => r[2]))].map(a => ({ id: 'ar-' + a, t: a, n: REG.filter(r => r[2] === a).length, on: S.sub.admin === 'registro' && S.regArea === a, a: `data-sub="admin:registro" data-regarea="${a}"` })) : null })))}</div>`;
+    col.innerHTML = h; return;
+  }
+  h += arbolGlobal();
+  if (t === 'bandeja') {
     const pend = BANDEJA.map((b, i) => ({ ...b, i })).filter(b => !S.resueltos[b.i]);
     const cnt = g => pend.filter(b => b.g === g).length;
     h += `<div class="th"><span>Tipo</span><span>${pend.length} por revisar</span></div><div class="tree">${arbol([{ id: 'bf-todo', t: 'Todos los tipos', n: pend.length, fl: true, on: !S.bfil, a: 'data-bf=""' }])}${arbol([
       { id: 'bf-adv', t: 'Advertencias', n: cnt('adv'), nc: 'w', sw: '#F6B83C', on: S.bfil === 'adv', a: 'data-bf="adv"' },
-      { id: 'bf-paro', t: 'Paros', n: cnt('paro'), nc: 'r', sw: '#FF5468', on: S.bfil === 'paro', a: 'data-bf="paro"' }], 4 / 3)}</div>
-      <div class="th"><span>Líneas</span><span>${S.bfil || S.lfil ? '<a style="color:var(--dat);cursor:pointer" data-bf="" data-lfil="0">quitar filtro</a>' : ''}</span></div><div class="tree">${arbol([{ id: 'bl-todas', t: 'Todas las líneas', n: pend.length, fl: true, on: !S.lfil, a: 'data-lfil="0"' }])}${arbol(LINEAS.map(L => ({ id: 'bl-' + L.n, t: 'Línea ' + L.n, n: pend.filter(b => b.linea === L.n).length || '', on: S.lfil === L.n, a: `data-lfil="${L.n}"` })), 4 / 3)}</div>`;
-  } else if (t === 'mant') {
-    const urg = ALLC.filter(c => c.linea).sort((a, b) => b.dC - a.dC).slice(0, 8);
-    h += `<div class="tree">${arbol([
-      { id: 'mo', t: 'Órdenes', op: true, a: 'data-sub="mant:ordenes"', on: S.sub.mant === 'ordenes', k: [['Abiertas', 2, '#FF8A4C'], ['En banco', 2, '#A98BFF'], ['Esperando repuesto', 1, '#F6B83C'], ['Cerradas (dic.)', 2, '#5FE29A']].map(([n, k, sw]) => ({ id: 'mo-' + n, t: n, n: k, sw, a: 'data-sub="mant:ordenes"' })) },
-      { id: 'mc', t: 'Más cerca de SAP', s: 'día del calendario', op: true, a: 'data-sub="mant:ciclo"', k: urg.map(c => ({ id: 'mc-' + c.code, t: c.code, s: fx(c.hC) + ' h', n: 'día ' + c.dC, nc: c.dC >= 85 ? 'w' : '', sw: colSap(c.dC / c.planD), on: c.code === S.mantSel && S.sub.mant === 'ciclo', a: `data-mant="${c.code}"` })) },
-      { id: 'mr', t: 'Repuestos', a: 'data-sub="mant:rep"', on: S.sub.mant === 'rep' },
-      { id: 'mt', t: 'Técnicos', k: ['TEC-01', 'TEC-02', 'TEC-03', 'TEC-04'].map((x, i) => ({ id: 'mt-' + x, t: x, n: [6, 9, 3, 7][i] + ' h-h' })) }])}</div>`;
-  } else if (t === 'prod') {
-    h += `<div class="tree">${arbol([
-      { id: 'pp', t: 'Programa del mes', op: true, k: [
-        { id: 'pp-dic', t: 'Diciembre 2026 🔒', s: 'confirmado', a: 'data-sub="prod:editar"', on: S.sub.prod === 'editar' },
-        { id: 'pp-ver', t: 'Ver / editar programa del mes', a: 'data-sub="prod:editar"' },
-        { id: 'pp-peg', t: '+ Pegar programa', a: 'data-sub="prod:pegar"', on: S.sub.prod === 'pegar' },
-        { id: 'pp-nl', t: '+ Nuevo lote', a: 'data-nuevolote="1"' }] },
-      { id: 'pl', t: 'Lotes en curso', s: '% producido', op: true, a: 'data-sub="prod:flujo"', k: LINEAS.filter(l => l.activa).map(L => ({ id: 'pl-' + L.n, t: L.lote, s: `${fx(L.m2.reduce((a, b) => a + b, 0))} m²`, big: L.avance + ' %', sw: LCOLV[L.n], a: 'data-sub="prod:flujo"', title: `${L.prod} ${L.fmt} · ${L.avance} % de ${fx(L.meta)} m²` })) },
-      { id: 'pc', t: 'Calendario de líneas', a: 'data-sub="prod:cal"', on: S.sub.prod === 'cal' },
-      { id: 'plc', t: 'Lotes y cierre', op: true, a: 'data-sub="prod:lotes"', on: S.sub.prod === 'lotes', k: [{ id: 'plc-d', t: 'Diciembre confirmado', sw: '#5FE29A', a: 'data-sub="prod:lotes"' }, { id: 'plc-n', t: 'Noviembre cerrado', sw: '#506468', a: 'data-sub="prod:lotes"' }] }])}</div>`;
+      { id: 'bf-paro', t: 'Paros', n: cnt('paro'), nc: 'r', sw: '#FF5468', on: S.bfil === 'paro', a: 'data-bf="paro"' }], 4 / 3)}</div>`;
   } else if (t === 'energia') {
     const vc = VER_COSTOS(S.rol);
-    const EP = enPeriodo(), ekL = n => ALLC.filter(c => c.linea === n).reduce((a, c) => a + EP.kwh(c), 0);
-    h += `<div class="th"><span>Consumo por línea</span><span>kWh · ${S.enModo === 'lote' ? 'lote' : 'mes'}</span></div><div class="tree">${arbol([{ id: 'el-todas', t: 'Todas las líneas', n: fx(LINEAS.reduce((a, l) => a + ekL(l.n), 0)), fl: true, a: 'data-sub="energia:flujo"', on: S.sub.energia === 'flujo' }, { id: 'el-med', t: 'Medidores (supuestos)', n: 7, a: 'data-sub="energia:medidores"', on: S.sub.energia === 'medidores' }])}${arbol(LINEAS.map(L => ({ id: 'el-' + L.n, t: 'Línea ' + L.n, n: fx(ekL(L.n)), sw: L.activa ? LCOLV[L.n] : '#3D4E54', a: 'data-sub="energia:flujo"', k: ALLC.filter(c => c.linea === L.n).map(c => ({ id: 'ec-' + c.code, t: c.code, n: fx(EP.kwh(c)) + ' kWh', sw: '#F2C94C' })) })), 4 / 3)}</div>
+    h += `<div class="th"><span>Vista</span></div><div class="tree">${arbol([{ id: 'ev-flujo', t: 'Flujo de energía', a: 'data-sub="energia:flujo"', on: S.sub.energia === 'flujo' }, { id: 'el-med', t: 'Medidores (supuestos)', n: 7, a: 'data-sub="energia:medidores"', on: S.sub.energia === 'medidores' }])}</div>
       <div class="th"><span>Pesos</span><span>${vc ? '' : '🔒 VER_COSTOS'}</span></div><div class="tree">${arbol([
         { id: 'ep', t: 'Precios', op: S.sub.energia === 'precios', a: 'data-sub="energia:precios"', on: S.sub.energia === 'precios', k: LINEAS.map(L => ({ id: 'epl-' + L.n, t: 'Línea ' + L.n, sw: L.activa ? LCOLV[L.n] : '#3D4E54', op: L.n === S.precioL, s: L.activa ? '' : 'apagada', k: L.activa ? [{ id: 'epp-' + L.n, t: `${L.prod} ${L.fmt}`, s: 'fabrica ahora', on: S.sub.energia === 'precios' && S.precioL === L.n, a: `data-precio="${L.n}"` }] : [{ id: 'epp-' + L.n, t: 'sin producto (apagada por programa)' }] })) },
         { id: 'eo', t: 'Costo de oportunidad', a: 'data-sub="energia:oport"', on: S.sub.energia === 'oport' }])}</div>`;
   } else if (t === 'red') {
     const at = atencionNodos();
-    h += `<div class="th"><span>Nodos por línea</span><span>RSSI dBm</span></div><div class="tree">${arbol([{ id: 'rl-todas', t: 'Todas las líneas', n: NODOS.length + ' nodos', fl: true, on: !S.redSel, a: 'data-red=""' }])}${arbol(LINEAS.map(L => { const ns = L.cajasArr.filter(k => k.activa), mal = ns.filter(k => k.nodo.estado !== 'ok' || k.nodo.rssi < -75).length; return { id: 'rl-' + L.n, t: 'Línea ' + L.n, n: ns.length + (mal ? ` · ${mal}⚠` : ''), nc: mal ? 'w' : '', sw: L.activa ? LCOLV[L.n] : '#3D4E54', k: ns.map(k => ({ id: 'rn-' + k.code, t: k.code, n: k.nodo.estado === 'sin' ? 'sin señal' : k.nodo.rssi + ' dBm', nc: k.nodo.estado === 'sin' ? 'r' : k.nodo.rssi < -75 ? 'w' : 'g', on: S.redSel === k.code, a: `data-red="${k.code}"` })) }; }), 4 / 3)}</div>
-      <div class="th"><span>Atención</span><span>${at.length}</span></div><div class="tree">${arbol([{ id: 'ra', t: 'Requieren atención', op: true, k: at.map(k => ({ id: 'ra-' + k.code, t: (k.nodo.estado === 'sin' ? 'Sin señal · ' : k.nodo.rssi < -75 ? 'Señal débil · ' : 'Reinicios · ') + k.code, n: k.nodo.estado === 'sin' ? '' : k.nodo.rssi + ' dBm', nc: k.nodo.estado === 'sin' ? 'r' : 'w', sw: k.nodo.estado === 'sin' ? '#FF5468' : '#F6B83C', on: S.redSel === k.code, a: `data-red="${k.code}"` })) }, { id: 'rti', t: 'Informe para TI', a: 'data-toast="Boceto: genera el informe para TI (RSSI por nodo, reconexiones, cortes) en PDF"' }])}</div>`;
-  } else if (t === 'admin') {
-    const it = [['cierre', 'Cierres mensuales'], ['espacio', 'Espacio (copias de seguridad)'], ['modelos', 'Modelos'], ['usuarios', 'Usuarios'], ['roles', 'Roles'], ['tablas', 'Tablas'], ['registro', 'Registros']];
-    h += `<div class="th"><span>Administración</span></div><div class="tree">${arbol(it.map(([k, n]) => ({ id: 'ad-' + k, t: n, on: S.sub.admin === k, a: `data-sub="admin:${k}"`, k: k === 'tablas' ? TAB_SEC.map(([c, n, ts]) => ({ id: 'ac-' + c, t: n, n: ts.length, op: S.sub.admin === 'tablas' && cfgSec() === c, k: ts.map(x => ({ id: 'at-' + x[0], t: x[0], on: S.sub.admin === 'tablas' && tabSel() === x[0], a: `data-tabla="${x[0]}"` })) })) : k === 'registro' ? [...new Set(REG.map(r => r[2]))].map(a => ({ id: 'ar-' + a, t: a, n: REG.filter(r => r[2] === a).length, on: S.sub.admin === 'registro' && S.regArea === a, a: `data-sub="admin:registro" data-regarea="${a}"` })) : null })))}</div>`;
+    h += `<div class="th"><span>Atención</span><span>${at.length}</span></div><div class="tree">${arbol([{ id: 'ra', t: 'Requieren atención', op: true, k: at.map(k => ({ id: 'ra-' + k.code, t: (k.nodo.estado === 'sin' ? 'Sin señal · ' : k.nodo.rssi < -75 ? 'Señal débil · ' : 'Reinicios · ') + k.code, n: k.nodo.estado === 'sin' ? '' : k.nodo.rssi + ' dBm', nc: k.nodo.estado === 'sin' ? 'r' : 'w', sw: k.nodo.estado === 'sin' ? '#FF5468' : '#F6B83C', on: S.redSel === k.code, a: `data-red="${k.code}"` })) }, { id: 'rti', t: 'Informe para TI', a: 'data-toast="Boceto: genera el informe para TI (RSSI por nodo, reconexiones, cortes) en PDF"' }])}</div>`;
   }
-  col.innerHTML = h;
+  col.innerHTML = `<div class="colsc">${h}</div>` + senalesPlanta();   /* Señales fija abajo; solo el árbol se desplaza */
 }
 const SUBS = {
   planta: [['dist', 'Distribución'], ['lugares', 'Lugares']],
@@ -2319,10 +2389,12 @@ function renderHd() {
   $('#hd').classList.remove('cab');
   let ruta = '', tit = TITULOS[S.tab];
   if (S.tab === 'planta' && S.caja) { tit = S.caja; ruta = `<span class="ruta"><a data-go="planta">Distribución</a> › <a data-linea="${CAJA[S.caja].linea}">Línea ${CAJA[S.caja].linea}</a> › ${S.caja}</span>`; }
-  else if (S.tab === 'planta' && S.linea) { tit = 'Línea ' + S.linea; ruta = `<span class="ruta"><a data-go="planta">Distribución</a> › Línea ${S.linea}</span>`; }
+  else if (S.tab === 'planta' && S.linea) { const L = LIN(+S.linea), cs = ALLC.filter(c => c.linea === L.n); tit = 'Línea ' + S.linea; ruta = `<span class="ruta">${L.activa ? `Lote <b class="mono">${L.lote}</b> › ${L.prod} ${L.fmt} › ${L.ppm} piezas/min › ` : 'Sin lote en curso › '}${cs.length} CEROS · <span class="live">${cs.filter(run).length} en marcha</span></span>`; }
   else if (S.tab === 'planta' && S.fuera) { tit = FUERA_NOM[S.fuera]; ruta = `<span class="ruta"><a data-go="planta">Distribución</a> › Fuera de línea</span>`; }
-  if (S.tab === 'equipos') { const c = CEROS[S.eq]; $('#hd').innerHTML = `<h1>${c.code}</h1>${hilo(HILO_EQ, 4, true)}<div class="subs">${SUBS_EQ.map(([k, n]) => `<span class="subc ${!S.pieza && S.sub.equipos === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0">${n}</span>`).join('')}</div>`; return; }
-  if (S.tab === 'dash') { const c = CEROS[S.dash]; $('#hd').innerHTML = `<h1>Resumen operativo</h1><span class="ruta dbsub">${c ? `<b>${c.code}</b> · ${c.caja ? c.caja + ' · Línea ' + c.linea : c.lugar}${c.doble ? ' · doble motorización' : ''}` : 'Elige un CERO en el árbol'}</span><span class="ruta" style="margin-left:auto" title="El tablero se actualiza solo cada 5 minutos">Actualizado ${dHM(D_FIN)}</span>`; return; }
+  if (S.tab === 'equipos' && !CEROS[S.eq]) { $('#hd').innerHTML = '<h1>Equipos</h1><span class="ruta">Elige un CERO en el árbol</span>'; return; }
+  if (S.tab === 'equipos') { const c = CEROS[S.eq]; $('#hd').innerHTML = `<h1>${c.code}</h1>${hilo(HILO_EQ, 4, true)}<div class="subs">${SUBS_EQ.map(([k, n]) => `<span class="subc ${!S.pieza && S.sub.equipos === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0" title="${n}">${n}</span>`).join('')}</div>`; return; }
+  if (S.tab === 'dash') { const c = CEROS[S.dash], V = c ? dVista(c) : null; $('#hd').innerHTML = `<div class="dbtop">${dPerSel(c, V)}${dVars()}</div>`; return; }
+  if (S.tab === 'dash-antes') { const c = CEROS[S.dash]; $('#hd').innerHTML = `<h1>Resumen operativo</h1><span class="ruta dbsub">${c ? `<b>${c.code}</b> · ${c.caja ? c.caja + ' · Línea ' + c.linea : c.lugar}${c.doble ? ' · doble motorización' : ''}` : 'Elige un CERO en el árbol'}</span><span class="ruta" style="margin-left:auto" title="El tablero se actualiza solo cada 5 minutos">Actualizado ${dHM(D_FIN)}</span>`; return; }
   if (S.tab === 'admin') ruta = `<span class="ruta">${{ cierre: 'Cierres mensuales', espacio: 'Espacio (copias de seguridad)', modelos: 'Modelos', usuarios: 'Usuarios', roles: 'Roles', registro: 'Registros', tablas: 'Tablas · ' + TAB_INFO[tabSel()].secN + ' › ' + tabSel() }[S.sub.admin]}</span>`;
   if (S.tab === 'red' && S.redSel) ruta = `<span class="ruta">resaltado: ${S.redSel} · <a data-red="">quitar</a></span>`;
   const subs = (S.tab === 'planta' && (S.caja || S.linea || S.fuera)) ? [] : SUBS[S.tab];
@@ -2593,17 +2665,22 @@ function dDona(c, V) {
   }
   return s + '</svg>';
 }
+/* El nombre del producto va siempre en un solo renglón: la letra baja (de 12 a 9 px) hasta caber en su columna; si aun así no cabe, termina en «…» y el nombre completo va en el globo */
+function dUnaLinea() {
+  $$('.dbprod').forEach(e => { let f = 12; e.style.fontSize = f + 'px'; while (e.scrollWidth > e.clientWidth && f > 9) { f -= .5; e.style.fontSize = f + 'px'; }
+    $$('.dbinfo dd:not(.dbprod), .dbinfo .dbsonr').forEach(o => { o.style.fontSize = f + 'px'; }); });
+}
 function dInfo(c, V) {
-  if (!c) return `<dl class="dbinfo"><div><dt>Producto</dt><dd class="dbnd">—</dd></div><div><dt>Estado</dt><dd class="dbnd">—</dd></div><div><dt>Línea</dt><dd class="dbnd">—</dd></div><div><dd class="dbson dbnd">Sonda</dd></div></dl>`;
+  if (!c) return `<dl class="dbinfo"><div><dt>Producto</dt><dd class="dbnd">—</dd></div><div><dt>Estado</dt><dd class="dbnd">—</dd></div><div><dt>Línea</dt><dd class="dbnd">—</dd></div><div><dd class="dbsonr dbnd"><i class="dbpt"></i>Sonda</dd></div></dl>`;
   const e = V.estado, L = c.linea ? LIN(c.linea) : null;
   const prod = !e || e === 'APAGADO' || e === 'MANTENIMIENTO' || !L || !L.activa ? 'Sin asignación' : `${L.prod} ${L.fmt}`;
   const son = e === 'ENCENDIDO' ? DEST.ENCENDIDO[1] : e === 'APAGADO' ? DEST.APAGADO[1] : DEST.EVENTO[1];
   const sonTxt = e === 'ENCENDIDO' ? 'Encendido: envía datos sin problema' : e === 'APAGADO' ? 'Apagado' : 'Evento, mantenimiento, sin señal u otra anomalía';
   const lin = c.caja ? `${c.caja}${c.doble ? ' · T1 + T2' : ''}` : `${c.lugar}`;
-  return `<dl class="dbinfo"><div><dt>Producto</dt><dd title="${L && L.lote ? 'Lote ' + L.lote + ' (ProduccionLotes)' : ''}">${prod}</dd></div>
-    <div><dt>Estado</dt><dd style="color:${e ? DEST[e][1] : 'var(--mute)'}">${e ? DEST[e][0] : '—'}</dd></div>
+  return `<dl class="dbinfo"><div><dt>Producto</dt><dd class="dbprod" title="${prod}${L && L.lote ? ' · Lote ' + L.lote + ' (ProduccionLotes)' : ''}">${prod}</dd></div>
+    <div><dt>Estado</dt><dd style="color:${e ? DEST[e][1] : 'var(--mute)'}"><i class="dbpt"></i>${e ? DEST[e][0] : '—'}</dd></div>
     <div><dt>Línea</dt><dd title="TomaInversorHistorial">${lin}</dd></div>
-    <div><dd class="dbson" style="color:${son}" title="Sonda ${c.sonda} (AsignacionSondaCero, motor de T1)${c.doble ? ' · T2 aspas: 2.ª sonda pendiente' : ''} · ${sonTxt}">Sonda</dd></div></dl>`;
+    <div><dd class="dbsonr dbson" style="color:${son}" title="Sonda ${c.sonda} (AsignacionSondaCero, motor de T1)${c.doble ? ' · T2 aspas: 2.ª sonda pendiente' : ''} · ${sonTxt}"><i class="dbpt"></i>Sonda</dd></div></dl>`;
 }
 function dLeyenda(c, V) {
   const u = S.dsh.uni, dec = u === 'h' ? 0 : 1;
@@ -2611,7 +2688,7 @@ function dLeyenda(c, V) {
   return `<div class="dbley">${DORD.map(e => `<span title="${DEST[e][0]}"><i style="background:${DEST[e][1]}"></i>${DCORTO[e]}<b>${V ? fx(val(e), dec) + ' ' + DUNI[u][1] : '—'}</b></span>`).join('')}</div>`;
 }
 function dDonaCard(c, V) {
-  const cic = `<div class="dbcic" role="group" aria-label="Período de la dona"><span>Período:</span>${V ? V.ciclos.map((ci, i) => `<button class="dbb ${V.sel === ci ? 'on' : ''}" data-dciclo="${i}" title="Ciclo ${romano(i + 1)}: ${dDMA(ci.a)} – ${dDMA(dFinCiclo(ci))}${ci.completo ? '' : ' (en curso)'}">${romano(i + 1)}</button>`).join('') : '<span class="dbnd">—</span>'}<button class="dbb todo ${!V || !V.sel ? 'on' : ''}" data-dciclo="todo" ${V ? '' : 'disabled'} title="Todos los ciclos del período consultado">Todo</button></div>`;
+  const cic = `<div class="dbcic" role="group" aria-label="Período de la dona"><span class="dbtit">Período:</span>${V ? V.ciclos.map((ci, i) => `<button class="dbb ${V.sel === ci ? 'on' : ''}" data-dciclo="${i}" title="Ciclo ${romano(i + 1)}: ${dDMA(ci.a)} – ${dDMA(dFinCiclo(ci))}${ci.completo ? '' : ' (en curso)'}">${romano(i + 1)}</button>`).join('') : '<span class="dbnd">—</span>'}<button class="dbb todo ${!V || !V.sel ? 'on' : ''}" data-dciclo="todo" ${V ? '' : 'disabled'} title="Todos los ciclos del período consultado">Todo</button></div>`;
   const uni = `<div class="dbuni" role="radiogroup" aria-label="Unidad"><small>Unidad</small>${Object.entries(DUNI).map(([k, u]) => `<button class="dbrad ${S.dsh.uni === k ? 'on' : ''}" role="radio" aria-checked="${S.dsh.uni === k}" data-dunit="${k}"><i></i>${u[0]}</button>`).join('')}</div>`;
   return `<div class="pl dbcard dbdona">${cic}<div class="dbbody">${dInfo(c, V)}<div class="dbdon">${dDona(c, V)}${c ? '' : DAVISO}</div>${uni}</div>${dLeyenda(c, V)}</div>`;
 }
@@ -2645,7 +2722,7 @@ function dTrendCard(c) {
     tl = def.id === 'rssi' ? (cj ? 'nodo ' + cj.nodo.code : 'sin nodo') : !cj ? 'sin toma' : `T${t} · GA500 ${cj.tomas[t - 1].inv.serie}`;
     if (c.doble && cj && def.id !== 'rssi') ts = `<div class="seg">${[1, 2].map(k => `<button class="${tm === k ? 'on' : ''}" data-dtoma="${k}" title="Inversor ${cj.tomas[k - 1].inv.serie}">T${k} · ${k === 1 ? 'impeller' : 'aspas'}</button>`).join('')}</div>`;
   }
-  return `<div class="pl dbcard dbtrc"><div class="dbh"><b>Tendencia — ${def.n}${tl ? `<small> · ${tl}</small>` : ''}</b>${ts}<div class="seg">${[['resumen', 'Resumen'], ['detalle', 'Detalle']].map(([k, n]) => `<button class="${S.dsh.modo === k ? 'on' : ''}" data-dmodo="${k}">${n}</button>`).join('')}</div></div><div class="dbtr" id="dbTr"></div><div class="dbtley" id="dbTley"></div></div>`;
+  return `<div class="pl dbcard dbtrc"><div class="dbh"><b><span class="dbtit">Tendencia — ${def.n}</span>${tl ? `<small> · ${tl}</small>` : ''}</b>${ts}<div class="seg">${[['resumen', 'Resumen'], ['detalle', 'Detalle']].map(([k, n]) => `<button class="${S.dsh.modo === k ? 'on' : ''}" data-dmodo="${k}">${n}</button>`).join('')}</div></div><div class="dbtr" id="dbTr"></div><div class="dbtley" id="dbTley"></div></div>`;
 }
 function dTicks(lo, hi, n) {
   const st0 = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(st0))), st = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= st0 - 1e-12);
@@ -2747,7 +2824,7 @@ function dTabla(c, V) {
   const btn = (k, n) => `<button class="${on(k) ? 'on' : ''}" data-dper="${k == null ? 'todo' : k}">${n}</button>`;
   const cel = ms => `${dDMA(ms)}<small class="dbhm">${dHM(ms)}</small>`;
   const cuerpo = !c ? DAVISO : rows.length ? `<table class="tabla"><thead><tr><th class="r">#</th><th>Inicio</th><th>Fin</th><th class="r">Duración</th><th>Estado</th></tr></thead><tbody>${rows.map((x, i) => `<tr title="${esc(x.regla)}${x.marcas ? ' · ' + x.marcas + ' ventanas con marca' : ''}"><td class="r dim">${i + 1}</td><td>${cel(x.a)}</td><td>${cel(x.b)}</td><td class="r">${fx((x.b - x.a) / DHR, 1)} h</td><td><span class="dbst" style="--c:${DEST[x.s][1]}">${DEST[x.s][0]}</span></td></tr>`).join('')}</tbody></table>` : '<p class="nota">Sin estados en el período.</p>';
-  return `<div class="pl dbcard dbres"><div class="dbh"><b>Resumen del período (${rows.length})</b></div><div class="dbseg4">${btn(7, '7 días')}${btn(15, '15 días')}${btn(30, '30 días')}${btn(null, 'Todo')}</div><div class="dbtab">${cuerpo}</div></div>`;
+  return `<div class="pl dbcard dbres"><div class="dbresh"><span class="dbtit">Resumen del período (${rows.length})</span></div><div class="dbseg4">${btn(7, '7 días')}${btn(15, '15 días')}${btn(30, '30 días')}${btn(null, 'Todo')}</div><div class="dbtab">${cuerpo}</div></div>`;
 }
 /* ---------- Ubicación de equipos: plano de la zona de esmaltado con cada CERO en su caja ---------- */
 function dMapa(c) {
@@ -2780,7 +2857,7 @@ function dMapa(c) {
   return s + '</svg>';
 }
 function dUbica(c) {
-  return `<div class="pl dbcard dbubi"><div class="dbh"><b>Ubicación de equipos${c ? `<small> · ${c.code} en ${c.caja ? c.caja + ' · Línea ' + c.linea : c.lugar}</small>` : ''}</b>${c ? '' : '<span class="dbhint">Elige un CERO en el árbol o en el plano</span>'}</div><div class="dbmap">${dMapa(c)}</div></div>`;
+  return `<div class="pl dbcard dbubi"><div class="dbh"><b><span class="dbtit">Ubicación de equipos</span>${c ? `<small> · ${c.code} en ${c.caja ? c.caja + ' · Línea ' + c.linea : c.lugar}</small>` : ''}</b>${c ? '' : '<span class="dbhint">Elige un CERO en el árbol o en el plano</span>'}</div><div class="dbmap">${dMapa(c)}</div></div>`;
 }
 /* ---------- Batería y Disco como anillos en la barra (como el original) ---------- */
 function dAnillo(frac, col, txt) {
@@ -2796,17 +2873,17 @@ function dAnillos() {
 function vistaDash() {
   const c = CEROS[S.dash] || null, V = c ? dVista(c) : null;
   return `<div class="dbx">
-    <div class="dbcol">${dPerSel(c, V)}${dDonaCard(c, V)}${dTabla(c, V)}</div>
-    <div class="dbcol">${dVars()}${dTrendCard(c)}${dUbica(c)}</div>
-  </div>`;
+    <div class="dbcol">${dDonaCard(c, V)}${dTabla(c, V)}</div>
+    <div class="dbcol">${dTrendCard(c)}${dUbica(c)}</div>
+  </div><span class="dbact" title="El tablero se actualiza solo cada 5 minutos">Actualizado ${dHM(D_FIN)}</span>`;
 }
 function dElegir(code) { if (!CEROS[code]) return; if (S.dash !== code) S.dsh.ciclo = null; S.dash = code; S.ficha = null; ir('dash/' + code); }
-addEventListener('resize', () => { clearTimeout(dElegir.k); dElegir.k = setTimeout(() => { if (S.tab === 'dash') dPintar(); }, 120); });
+addEventListener('resize', () => { clearTimeout(dElegir.k); dElegir.k = setTimeout(() => { if (S.tab === 'dash') { dPintar(); dUnaLinea(); } }, 120); });
 
 /* =====================================================================
    Render, eventos y simulación en vivo
    ===================================================================== */
-const VISTAS = { dash: vistaDash, planta: vistaPlanta, equipos: vistaEquipos, bandeja: vistaBandeja, mant: vistaMant, prod: vistaProd, energia: vistaEnergia, red: vistaRed, admin: vistaAdmin };
+const VISTAS = { dash: vistaDash, planta: vistaPlanta, equipos: () => CEROS[S.eq] ? vistaEquipos() : vacioEq(), bandeja: vistaBandeja, mant: vistaMant, prod: vistaProd, energia: vistaEnergia, red: vistaRed, admin: vistaAdmin };
 /* =====================================================================
    B5 · GRÁFICAS (solo administrador) · BORRADOR — datos inventados verosímiles, mes en curso (01/12–04/12)
    ===================================================================== */
@@ -3133,13 +3210,14 @@ document.addEventListener('change', ev => {
   render();
 });
 function render() {
-  const mismo = render.tab === S.tab, st = $('#col').scrollTop; render.tab = S.tab;
+  aplicarSel();
+  const mismo = render.tab === S.tab, st = ($('#col .colsc') || {}).scrollTop || 0; render.tab = S.tab;
   document.body.classList.toggle('tab-admin', S.tab === 'admin'); document.body.dataset.tab = S.tab;
   if (S.tab !== 'admin' && $('#selMes').value !== 'vivo') { $('#selMes').value = 'vivo'; document.body.classList.remove('archivo'); $('#ldot').style.background = ''; }
-  renderTabs(); renderCol(); if (mismo && S.tab === 'dash') $('#col').scrollTop = st;
+  renderTabs(); renderCol(); if (mismo && S.tab === 'dash' && $('#col .colsc')) $('#col .colsc').scrollTop = st;
   renderHd(); renderCaj();
   $('#view').innerHTML = VISTAS[S.tab]();
-  if (S.tab === 'dash') dPintar();
+  if (S.tab === 'dash') { dPintar(); dUnaLinea(); }
   dAnillos();
   subirCabecera();
   renderFicha();
@@ -3147,7 +3225,24 @@ function render() {
   if (S.tab === 'red' && S.redSel) { const f = $('#nodoFoco'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center', behavior: quieto ? 'auto' : 'smooth' }); }
   if (S.tab === 'planta' && S.guia >= 0) { const g = GUIA[S.guia][0]; $$('.esc .pz').forEach(p => p.classList.toggle('foco', p.dataset.k === g)); }
   ajustarRH();
+  ajustarEqHd();
 }
+/* 08/12 · Equipos: la franja de piezas termina en el borde derecho del dibujo y las sub-pestañas
+   empiezan donde empieza «Horas en marcha» y abarcan las dos tarjetas (misma altura de la cabecera) */
+function ajustarEqHd() {
+  const hl = $('#hd .hilo'), sb = $('#hd .subs'), iz = $('#view .eqizq'), de = $('#view .eqder');
+  if (S.tab !== 'equipos' || !hl || !sb || !iz || !de) return;
+  hl.style.flex = 'none'; sb.style.marginLeft = '0';
+  hl.style.width = Math.max(120, iz.getBoundingClientRect().right - hl.getBoundingClientRect().left) + 'px';
+  const r = de.getBoundingClientRect();
+  sb.style.marginLeft = Math.max(0, r.left - sb.getBoundingClientRect().left) + 'px'; sb.style.width = r.width + 'px';
+  /* 08/12: fuera de Resumen la tarjeta derecha achica su letra hasta caber en el mismo alto del dibujo (sin desplazamiento) */
+  const cd = $('#view .eqgrid.fit #eqcard');
+  if (cd) { cd.style.zoom = 1; for (let z = 1; z > .62 && cd.scrollHeight > cd.clientHeight + 1; z -= .03) cd.style.zoom = z.toFixed(2); }
+  const lt = $('#view .eqclic'), mo = $('#view .eqizq [data-pz=motorImp]'), mk = lt && lt.parentElement;
+  if (lt && mo && mk) lt.style.top = Math.max(26, mo.getBoundingClientRect().top - mk.getBoundingClientRect().top) + 'px';
+}
+addEventListener('resize', () => ajustarEqHd());
 /* Producción y Energía: el alto de cada fila se ajusta al espacio libre de la pantalla (sin scroll y sin achicar los elementos).
    Producción llena todo el alto disponible; Energía crece hasta +1 cm sobre su alto base. */
 function ajustarRH() {
@@ -3155,11 +3250,16 @@ function ajustarRH() {
   if (S.tab === 'bandeja') { ajustarBandeja(); return; }
   const sv = document.querySelector('#view svg[data-fit]'); if (!sv || ajustarRH.dentro) return;
   const k = sv.dataset.fit, v = document.querySelector('#view'), sc = sv.getBoundingClientRect().width / (+sv.dataset.w || 1500); if (!sc) return;
-  const libre = v.getBoundingClientRect().bottom - parseFloat(getComputedStyle(v).paddingBottom) - 14 - sv.getBoundingClientRect().top;
-  const fit = (libre / sc - 60) / LINEAS.length;
-  const rh = k === 'prod' ? Math.max(72, Math.min(150, fit)) : Math.max(56, Math.min(78.5 + 38 / sc / LINEAS.length, fit));
-  if (Math.abs((S.rh[k] || 0) - rh) < .5) return;
-  S.rh[k] = rh; ajustarRH.dentro = true; try { render(); } finally { ajustarRH.dentro = false; }
+  /* 08/12 (2): Producción deja ~3 mm (11 px) más de holgura; Energía también llena el alto libre (descuenta su pie de página) */
+  const holg = k === 'prod' ? 25 : 30;
+  const libre = v.getBoundingClientRect().bottom - parseFloat(getComputedStyle(v).paddingBottom) - holg - sv.getBoundingClientRect().top;
+  const fit = (libre / sc - 60) / LINEAS.length, min = k === 'prod' ? 72 : 68;
+  const rh = Math.max(min, Math.min(150, fit));
+  const pinta = h => { S.rh[k] = h; ajustarRH.dentro = true; try { render(); } finally { ajustarRH.dentro = false; } };
+  if (Math.abs((S.rh[k] || 0) - rh) >= .5) pinta(rh);
+  /* si aún sobra (fuentes, barra de desplazamiento, cambio de tamaño), se quita justo lo que se pasa */
+  const sobra = v.scrollHeight - v.clientHeight;
+  if (sobra > 0 && S.rh[k] > min) pinta(Math.max(min, S.rh[k] - (sobra + 2) / sc / LINEAS.length));
 }
 /* Bandeja: el dibujo del CERO toma el mayor ancho que quepa en la pantalla sin scroll; la gráfica llena el resto con el mismo alto */
 function ajustarBandeja() {
@@ -3183,6 +3283,14 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 function modal(html, chico) { $('#mbox').className = 'box' + (chico ? ' chico' : ''); $('#mbox').innerHTML = `<button class="fx" data-mcerrar="1" aria-label="Cerrar">×</button>` + html; $('#modal').classList.add('on'); pausarSMIL(); }
 function cerrarModal() { $('#modal').classList.remove('on'); }
 const ACC = ['enmodo', 'dash', 'dper', 'dciclo', 'dunit', 'dvar', 'dtoma', 'dmodo', 'tab', 'sub', 'linea', 'caja', 'fuera', 'ficha', 'eq', 'band', 'mant', 'bf', 'lfil', 'go', 'guia', 'toast', 'cerrar', 'modelo', 'resolver', 'pz', 'eqsub', 'nar', 'red', 'pp', 'progedit', 'nuevolote', 'mover', 'crear', 'precio', 'guardarprecio', 'altamodelo', 'altausuario', 'preset', 'regarea', 'cfg', 'cfgsave', 'descartar', 'kmes', 'confrev', 'prognodo', 'pzcerrar', 'mcerrar', 'mok'];
+/* 08/12 (2): toda ventana emergente (ficha lateral, menú «Agregar equipos», ventana modal) se cierra con su X, con un clic
+   en el mismo sitio donde se abrió o con un clic en cualquier otra parte de la pantalla. Va en captura: cierra antes de que
+   el clic haga lo suyo, salvo si el clic cae dentro de la emergente o sobre lo que la abre (ese ya alterna abrir/cerrar). */
+document.addEventListener('click', ev => {
+  const t = ev.target; if (!t.closest) return;
+  if (S.ficha && !t.closest('#drawer,[data-ficha],[data-pz],#modal')) { S.ficha = null; renderFicha(); }
+  if (S.enMenu && !t.closest('.enmenu')) { S.enMenu = false; render(); }
+}, true);
 document.addEventListener('click', ev => {
   const sel = '[data-tog],' + ACC.map(a => `[data-${a}]`).join(',');
   if (ev.target.matches && ev.target.matches('.dbper input') && ev.target.showPicker) { try { ev.target.showPicker(); } catch (e) { /* el navegador no abre el calendario */ } }
@@ -3374,6 +3482,127 @@ function tic() {
     else if (k === 'paq') e.textContent = fx(NODOS.reduce((a, n) => a + n.nodo.paquetes, 0));
   });
 }
+/* ================= Selección global del árbol (08/12/2026) =================
+   Un solo árbol (Líneas + Fuera de línea) en todas las pestañas menos Administración. Al elegir una línea se despliegan
+   dos casillas que se completan entre sí: CERO y Tramo (comparten nodo, pero ninguno necesita del otro). La selección
+   no cambia al pasar de pestaña; cada pestaña muestra lo suyo para esa selección. Al entrar, todo se reinicia. */
+S.sel = { linea: null, fuera: null, cero: null, tramo: null }; S.enOff = {}; S.enOpen = {}; S.parpa = 0;
+/* Tramos de correa: todas las líneas con el número mayor (20); se habilitan los que tiene cada una (demo).
+   Cada tramo lo escucha el nodo de la caja más cercana (supuesto del boceto; en la base: Inversores.nodo_id, V031). */
+const TR_MAX = 20, TR_ACT = { 1: 20, 2: 18, 3: 16, 4: 20, 5: 14, 6: 18 };
+const trCod = (n, t) => `L${n}-T${pad(t, 2)}`;
+function trCaja(n, t) { const cjs = LIN(n).cajasArr.filter(k => k.activa); return cjs.length ? cjs[Math.min(cjs.length - 1, Math.floor((t - 1) * cjs.length / TR_ACT[n]))] : null; }
+const trDeCaja = cj => Array.from({ length: TR_ACT[cj.linea] }, (_, i) => i + 1).filter(t => trCaja(cj.linea, t) === cj);
+const bancoDe = c => ['1', '2', 'disp'].find(k => BANCO[k].includes(c.code)) || null;
+const selC = () => S.sel.cero ? CEROS[S.sel.cero] : null;
+const selLin = () => { const c = selC(); return c ? (c.linea || null) : S.sel.linea; };
+const selFuera = () => { const c = selC(); return c ? (c.linea ? null : bancoDe(c)) : S.sel.fuera; };
+const marcaT = () => Date.now() < S.parpa ? ' parpa' : ' marca';
+const marcaSel = code => { const c = selC(); return c && c.caja === code ? marcaT() : ''; };
+const marcaCero = code => S.sel.cero === code ? marcaT() : '';
+function selTxt() { const c = selC(), l = selLin(), f = selFuera(), p = []; if (l) p.push('Línea ' + l); if (f) p.push(FUERA_NOM[f]); if (c) p.push(c.code); if (S.sel.tramo && l) p.push('Tramo ' + S.sel.tramo); return p.join(' › '); }
+/* Cada pestaña toma la selección global */
+function aplicarSel() {
+  if (S.tab === 'planta' && render.tab !== 'planta' && S.sel.cero) S.parpa = Date.now() + 3000;
+  S.dash = S.sel.cero; S.eq = S.sel.cero; S.mantSel = S.sel.cero; S.lfil = selLin() || 0;
+  if (S.tab === 'planta' && !S.caja) { S.linea = selLin(); S.fuera = selFuera(); }
+}
+function refrescar() { S.ficha = null; if (S.tab === 'planta') { S.caja = null; return ir('planta'); } render(); }
+function selDestino(linea, fuera) {
+  linea = linea || null; fuera = fuera || null;
+  if (linea === selLin() && fuera === selFuera()) { if (linea || fuera) S.gPleg = !S.gPleg; refrescar(); return; }
+  const aplica = () => { S.sel = { linea, fuera, cero: null, tramo: null }; S.gPleg = false; S.redSel = null; refrescar(); };
+  if (!S.sel.cero && !S.sel.tramo) return aplica();
+  S.selPend = aplica;
+  modal(`<div class="tt" style="margin-top:0">¿Pasar a ${linea ? 'Línea ' + linea : fuera ? FUERA_NOM[fuera] : 'Todas las líneas'}?</div><p class="nota" style="margin:6px 0 0">Se borrará la selección actual (${esc(selTxt())}).</p><div class="row" style="margin-top:12px"><button class="btn pri" data-gok="1">Aceptar</button><button class="btn" data-mcerrar="1">Cancelar</button></div>`, true);
+}
+function selCero(code, ya) {
+  const c = CEROS[code]; if (!c) return;
+  S.sel = { linea: c.linea || null, fuera: c.linea ? null : bancoDe(c), cero: code, tramo: c.linea && c.linea === selLin() ? S.sel.tramo : null };
+  S.parpa = Date.now() + 3000; S.redSel = c.caja || null; S.gPleg = false;
+  if (ya) refrescar();
+}
+function selLimpiar() { S.gPleg = false; S.sel = { linea: null, fuera: null, cero: null, tramo: null }; S.redSel = null; refrescar(); }
+function gCasillas(n, fuera) {
+  const c = selC(), tr = S.sel.tramo;
+  const cs = fuera ? BANCO[fuera].map(k => CEROS[k]) : ALLC.filter(x => x.linea === n);
+  const oc = x => `<option value="${x.code}" ${c && c.code === x.code ? 'selected' : ''}>${x.code}${x.doble ? ' · doble' : ''}</option>`;
+  let optC = cs.map(oc).join('');
+  if (!fuera && tr) {
+    const cj = trCaja(n, tr), cerca = cs.filter(x => cj && x.caja === cj.code), resto = cs.filter(x => !cerca.includes(x));
+    if (cerca.length) optC = `<optgroup label="En el nodo del tramo ${tr} (${cj.code})">${cerca.map(oc).join('')}</optgroup><optgroup label="Resto de la línea">${resto.map(oc).join('')}</optgroup>`;
+  }
+  let h = `<div class="gfil"><label for="gCero">CERO</label><select class="sel" id="gCero"><option value="">— todos —</option>${optC}</select>`;
+  if (!fuera) {
+    const ot = t => `<option value="${t}" ${tr === t ? 'selected' : ''} ${t > TR_ACT[n] ? 'disabled' : ''}>Tramo ${t}${t > TR_ACT[n] ? ' · inactivo' : ''}</option>`;
+    const todos = Array.from({ length: TR_MAX }, (_, i) => i + 1);
+    let optT = todos.map(ot).join('');
+    if (c && c.caja) { const cerca = trDeCaja(CAJA[c.caja]); if (cerca.length) optT = `<optgroup label="En el nodo de ${c.code} (${c.caja})">${cerca.map(ot).join('')}</optgroup><optgroup label="Resto de la línea">${todos.filter(t => !cerca.includes(t)).map(ot).join('')}</optgroup>`; }
+    h += `<label for="gTramo">Tramo</label><select class="sel" id="gTramo"><option value="">— todos —</option>${optT}</select>`;
+  }
+  return h + '</div>';
+}
+const gNodo = (t, s, n, on, a) => `<button class="tr${on ? ' on' : ''}${on && !S.gPleg ? ' op' : ''}" style="--d:${4 / 3}" ${a}><span class="tw">▶</span><span class="lb">${t}${s ? `<small>${s}</small>` : ''}</span>${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
+function arbolGlobal() {
+  const l = selLin(), f = selFuera(), nada = !l && !f, enL = ALLC.filter(c => c.linea).length;
+  let h = '';
+  h += `<div class="th"><span>Líneas</span><span>${enL} CEROS</span></div><div class="tree">${arbol([{ id: 'g-todas', t: 'Todas las líneas', s: 'vista general', n: enL, on: nada, a: 'data-gall="1"' }])}`;
+  LINEAS.forEach(L => { const cs = ALLC.filter(c => c.linea === L.n), on = l === L.n; h += gNodo('Línea ' + L.n, L.activa ? `${cs.filter(run).length} en marcha` : 'apagada', cs.length, on, `data-gl="${L.n}"`) + (on && !S.gPleg ? gCasillas(L.n, null) : ''); });
+  h += `</div><div class="th"><span>Fuera de línea</span><span>${BANCO[1].length + BANCO[2].length + BANCO.disp.length}</span></div><div class="tree">`;
+  [['1', 'en mantenimiento'], ['2', 'en mantenimiento'], ['disp', 'reparados, sin línea']].forEach(([k, s]) => { const on = f === k; h += gNodo(FUERA_NOM[k], s, BANCO[k].length, on, `data-gf="${k}"`) + (on && !S.gPleg ? gCasillas(null, k) : ''); });
+  return h + '</div>';
+}
+function vacioEq() { return '<div class="marco" style="padding:48px;text-align:center"><p class="nota" style="margin:0">Elige un CERO en el árbol.</p></div>'; }
+/* Energía: catálogo de equipos con motor e inversor (TiposEquipo). Un tipo o un equipo nuevo en la línea aparece solo. */
+const CAT_EN = [
+  { k: 'CERO', n: 'CEROS', items: n => ALLC.filter(c => c.linea === n).map(c => ({ id: c.code, n: c.code, kwh: P => P.kwh(c) })) },
+  { k: 'TRAMO', n: 'Tramos de correa', sinDato: true, items: n => Array.from({ length: TR_ACT[n] }, (_, i) => ({ id: trCod(n, i + 1), n: trCod(n, i + 1), kwh: () => 0 })) }
+];
+const enOn = (k, id) => !S.enOff['t:' + k] && (id == null || !S.enOff[id]);
+const enLinea = (P, n) => CAT_EN.reduce((a, T) => a + (enOn(T.k) ? T.items(n).reduce((b, x) => b + (enOn(T.k, x.id) ? x.kwh(P) : 0), 0) : 0), 0);
+function enPanel(P, ls) {
+  let tot = 0;
+  const filas = CAT_EN.map(T => {
+    const its = ls.flatMap(L => T.items(L.n)), on = enOn(T.k), ab = !!S.enOpen[T.k];
+    const kT = its.reduce((a, x) => a + (enOn(T.k, x.id) ? x.kwh(P) : 0), 0);
+    if (on) tot += kT;
+    return `<div class="entipo"><label><input type="checkbox" data-etipo="${T.k}" ${on ? 'checked' : ''}> ${T.n} <small>${its.length}</small></label><b>${T.sinDato ? 'sin dato' : fx(kT) + ' kWh'}</b><button class="enx" data-eopen="${T.k}" aria-label="Ver uno por uno" title="Ver uno por uno">${ab ? '▾' : '▸'}</button></div>` +
+      (ab ? `<div class="enits">${its.map(x => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${x.id}" ${enOn(T.k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${x.n}<b>${T.sinDato ? '—' : fx(x.kwh(P))}</b></label>`).join('')}</div>` : '');
+  }).join('');
+  /* 08/12: el panel va dentro del dibujo como menú desplegable «Mostrar» */
+  const sop = `<div class="entipo" title="Aún no hay soportes en el modelo de datos"><label style="opacity:.45;cursor:default"><input type="checkbox" disabled> Soportes <small>0</small></label><b>sin dato</b></div>`;
+  return { tot, html: `<div class="enmenu${S.enMenu ? ' on' : ''}"><button class="btn" data-emenu="1">Agregar equipos ${S.enMenu ? '▴' : '▾'}</button>${S.enMenu ? `<div class="enpanel">${filas}${sop}<div class="entot"><span>Total marcado</span><b>${fx(tot)} kWh</b></div></div>` : ''}</div>` };
+}
+document.addEventListener('click', ev => {
+  const g = ev.target.closest && ev.target.closest('[data-gl],[data-gf],[data-gall],[data-gclr],[data-gok],[data-eopen],[data-emenu],[data-linea],[data-fuera],[data-go="planta"],[data-eq],[data-dash],[data-mant]');
+  if (!g || g === document.body) return;
+  const d = g.dataset, corta = () => { ev.stopPropagation(); ev.preventDefault(); };
+  if (d.gok) { corta(); cerrarModal(); const f = S.selPend; S.selPend = null; if (f) f(); return; }
+  if (d.gclr) { corta(); return selLimpiar(); }
+  if (d.eopen) { corta(); S.enOpen[d.eopen] = !S.enOpen[d.eopen]; return render(); }
+  if (d.emenu) { corta(); S.enMenu = !S.enMenu; return render(); }
+  if (d.gall || d.go === 'planta') { corta(); return selDestino(null, null); }
+  if (d.gl || d.linea) { corta(); return selDestino(+(d.gl || d.linea), null); }
+  if (d.gf || d.fuera) { corta(); return selDestino(null, d.gf || d.fuera); }
+  const code = d.eq || d.dash || d.mant;
+  if (code && CEROS[code]) selCero(code, false);       /* elegir un CERO en cualquier pantalla lo deja elegido en el árbol */
+}, true);
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (t.id === 'gCero') { if (t.value) selCero(t.value, true); else { S.sel.cero = null; S.redSel = null; refrescar(); } return; }
+  if (t.id === 'gTramo') { S.sel.tramo = +t.value || null; return refrescar(); }
+  if (t.dataset && t.dataset.etipo) { S.enOff['t:' + t.dataset.etipo] = !t.checked; return render(); }
+  if (t.dataset && t.dataset.eeq) { S.enOff[t.dataset.eeq] = !t.checked; return render(); }
+});
+/* Teclado (sin leyenda en pantalla): 1–9 cambian de pestaña; Esc limpia la selección si no hay ventana ni ficha abierta */
+document.addEventListener('keydown', ev => {
+  const tg = ev.target;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || (tg && tg.matches && (tg.matches('input,select,textarea') || tg.isContentEditable))) return;
+  if (/^[1-9]$/.test(ev.key)) { const b = $$('#tabs .tab')[+ev.key - 1]; if (b && !b.disabled) { S.ficha = null; ir(b.dataset.tab); } return; }
+  if (ev.key === 'Escape' && !$('#modal').classList.contains('on') && !S.ficha && (S.sel.linea || S.sel.fuera || S.sel.cero || S.sel.tramo)) selLimpiar();
+}, true);
+/* Al entrar siempre arranca en Planta, Todas las líneas, sin selección (no se recuerda nada entre sesiones) */
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 aplicarMov(); leerHash(); render(); tic(); setInterval(tic, 2000);
 
 /* Solo para revisar el boceto: si el archivo cambia en el servidor local, la página se recarga sola */

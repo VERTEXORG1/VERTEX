@@ -412,7 +412,72 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
     - hay 144 reinicios sin `causa_reinicio`;
     - el nodo no deja rastro tras un hueco (reconexiones, `seg_sin_red` y cola en 0, y uptime continuo).
 
-## Siguiente conversación (07/12/2026, noche)
+## Siguiente conversación (08/12/2026) · replantear el orden: julio completo y visible antes de minar más meses
+- Hecho: bloque 3 de julio con conformidad del agente B y commit `146974b` (sin push).
+- **Decisión del usuario (08/12):** antes de minar agosto a noviembre (S5), julio tiene que estar COMPLETO y VISIBLE en las
+  pestañas del boceto C3 aprobado dentro de la app real, y el usuario lo prueba. Con su conformidad se minan los demás meses.
+  El cierre y la compilación del mes (O2, archivos por línea con SHA-256, copias, purga) los hace el usuario desde la consola
+  de administración, no el orquestador con guiones.
+- Boceto de referencia: http://localhost:5191/C3_unificado/boceto_trabajo.html#/0 (= `boceto_C3/boceto_C3_trabajo.html`,
+  455.899 bytes; aprobado fijo `boceto_C3_aprobado_04dic.html`). Tiene 9 pestañas (Dashboard, Planta, Equipos, Bandeja,
+  Mantenimiento, Producción, Energía y costos, Red y nodos, Administración) con datos de ejemplo escritos en el HTML (1 `fetch`).
+- Situación (08/12):
+  - `apps/frontend` no tiene esas pestañas.
+  - En el backend solo `cambios-estado` y `retencion` leen las tablas nuevas (`LecturasInversor`, `LecturasNodo`,
+    `EventosInversor`, `SesionesMarcha`).
+  - De julio faltan los bloques 4 (interrupciones, paros, indicios), 5 (mantenimiento) y 6 (producción y contadores).
+  - El Gantt (`gantt/README.md`) ponía S4 y S6–S10 después de S5.
+- Tareas de la próxima conversación:
+  1. Replantear los sprints en este `ESTADO.md` y en `gantt/README.md`:
+     - S3 = julio con los bloques 4–6;
+     - sprint nuevo: pestañas C3 en `apps/frontend/src/modules/<módulo>` y backend en `apps/backend/src/domains/<dominio>`,
+       sobre `VERTEX_PRUEBA` (`backend-tunel` del `.claude/launch.json`);
+     - consola de cierre y compilación del mes;
+     - prueba de conformidad del usuario en `localhost:5173`;
+     - solo entonces S5.
+  2. Inventario por pestaña con un agente Sonnet en solo lectura (~60–80 k): datos que muestra el boceto → tabla o
+     procedimiento que los tiene → endpoint del backend existente → qué falta (incluye lo que depende de los bloques 4–6).
+  3. Proponer el orden de construcción y esperar el «sí».
+- Sugerencias del agente B para el bloque 4 (ver bloque 3): chequeo 14 con `@dfp = 24` y motor vigente por instante.
+
+## Boceto C3 · árbol único y selección global (08/12/2026, sin commit)
+- Hecho en `boceto_C3/boceto_C3_trabajo.html`; detalle en `boceto_C3/CAMBIOS_boceto_C3_08dic_arbol.md`. Se ve con `boceto-c3`
+  (`.claude/launch.json`, puerto 5191). Probado en el navegador: árbol, casillas, aviso, parpadeo, teclas y panel de Energía.
+- Decisiones del usuario: un solo árbol en todas las pestañas; casillas CERO y Tramo que se complementan sin depender;
+  tramos fijos (el número mayor) con activar, desactivar, agregar o quitar por línea; sin pestañas nuevas («Energía y costos»
+  sigue igual; quien no deba ver montos no ve la pestaña); todo equipo con motor e inversor suma a la energía de su línea;
+  entrada en Planta sin selección y sin recordar nada; sin buscador; sin pantallas vacías con listas; teclas sin leyenda.
+- Pendiente en papel (V031): `Inversores.nodo_id` con vigencia (tramo ↔ nodo ↔ CERO), confirmar `Motores` → equipo, suma de
+  energía por todo motor con inversor del equipo vigente en la línea (hoy el sellado de lotes suma solo los CEROS por caja),
+  vistas por CERO con la conexión vigente en cada instante (`TomaInversorHistorial`).
+- Sigue pendiente el «sí» al replanteo de sprints (S3 bloques 4–6 → S4 pestañas C3 → S4b consola de cierre → conformidad → S5)
+  y al agente del inventario por pestaña.
+
+## Siguiente conversación (08/12/2026, noche) · boceto C3: pedido pendiente y aprobación
+- Boceto `boceto_C3/boceto_C3_trabajo.html` (sin commit; servidor `boceto-c3` de `.claude/launch.json`, puerto 5191). Cambios de hoy en `boceto_C3/CAMBIOS_boceto_C3_08dic_arbol.md` (tandas 1–3) y, después de esa nota:
+  - Cabecera 59 px; logo y título −10 %; Dashboard sin «Resumen operativo», con fechas y variables en la cabecera y «Actualizado» como marca de agua; franja inferior de ruta (#caj) oculta.
+  - Árbol: sin chip de selección; segundo clic en la línea la repliega; letra 12 px; Señales fija al pie (`.colsc` desplaza solo el árbol, barra casi invisible) y sus íconos en la columna de flechas.
+  - Dona: medidas de `DonutPanel` (origin/main) adaptadas; etiquetas 12 px gris con brillo; valores monoespaciados sin negrilla, que bajan de 12 a 9 px para caber en un renglón (`dUnaLinea`); Sonda con punto y color como Estado; dona centrada y adaptable al alto.
+  - Títulos de tarjetas 12 px negrita con brillo (`.dbtit`); cuadros de ciclo 27×19 px; resumen del período con tabla de 10,5 px (5 filas a 1100×700).
+  - Esquina superior izquierda de `#main` en tema claro ya recta (`#main::before` oculto); la tarjeta de la dona queda redondeada.
+  - Planta › Línea N: el lote va como ruta en la cabecera (`Línea 1  Lote L1-2612-03 › Kalahari Beige 60×60 › 42 piezas/min › 10 CEROS · 7 en marcha`); sin botones «Toda la planta / Línea N», sin `lineaHead` ni la nota inferior; tabla del desglose sin cortes de renglón (`.tlin`). Cabe sin desplazamiento a 1024×768.
+  - Tanda del 08/12 noche: Planta › Línea N sin desplazamiento de pantalla, solo la tabla se desplaza (`.plin`); Equipos: la franja de piezas termina en el borde del dibujo y las sub-pestañas abarcan las dos tarjetas (`ajustarEqHd`), postura (acostado) dentro de la fila Mantenimiento de «Vida del equipo» (sin recuadro «Postura»); Mantenimiento: sin «Recorrido de la última orden», aros del mapa que se recogen y vuelven a llenar al pasar el mouse, SAP en horas calendario (días × 24) en cabecera, dona, leyenda y mapa; Energía: sin panel izquierdo, menú «Mostrar» dentro del dibujo (CEROS, Tramos, Soportes sin dato), tramos como correa separada debajo de los CEROS.
+  - Tabla de hitos de Mantenimiento: se deja como borrador; se pule cuando la información y los movimientos estén organizados.
+  - Recorridos (Equipos y Bandeja): la pieza que va pasando se rellena del azul de la sub-pestaña elegida (`--hon`); nombre completo al pasar el mouse en piezas y sub-pestañas. Equipos sin desplazamiento en Componentes, Motores y Toma, rol y lugar (`.eqgrid.fit`, dibujo con `maxh`, tarjeta compacta); Resumen sigue con desplazamiento. Bandeja sin el título «Dónde ocurre · caja + CERO + señales».
+  - Última tanda: Equipos (fuera de Resumen) con dibujo a todo el alto, letrero «Clic en una pieza…» dentro del dibujo abajo a la izquierda (blanco sobre fondo oscuro) y tarjeta derecha que se achica con `zoom` hasta igualar el alto del dibujo; Mantenimiento: zona de paso fija por CERO (círculo transparente r 27) y solo se anima el interior (`.tmv`), sin parpadeo; Energía: «Agregar equipos» a la izquierda (despliega CEROS, Tramos, Soportes), «Por mes / Por lote» como botones a la derecha con el selector, título del flujo como pie de página (`.enpie`); Medidores sin desplazamiento de pantalla (solo la tabla, `.plin`); Precios con campos alineados; todas las tablas con el formato del resumen del período (10,5 px); costo de oportunidad: «Apagada por programa» y filas en un renglón.
+- Verificado en el navegador (1366×680 y 1180×640): esquina recta, barra del árbol, Planta, Equipos, Energía, Medidores, Precios y Costo de oportunidad. El parpadeo de Mantenimiento no se pudo ver con el mouse en la prueba: lo revisa el usuario.
+- Mantenimiento (aros del mapa sin parpadeo): el usuario lo dio por bueno.
+- **Pedido del 08/12, noche: HECHO y boceto APROBADO (08/12).** Verificado en 1366×680, 1536×730 y 1180×640. Notas: emergentes cerradas por un oyente de clic en captura; recorridos con fotogramas `hglowN` armados por `hilo()` (5 s por pieza, ámbar `--qry`); `ajustarRH` con holgura 25 px (Producción) / 30 px (Energía) y recorte de lo que sobre; botón «Agregar equipos» a 20 px dentro del dibujo, contorno claro y letra blanca con relieve; `.enbar` alineada a 21 px. Pedido original:
+  1. Ventanas emergentes (ficha del CERO en Planta al elegir una toma, menú «Agregar equipos», cualquier otra emergente y las pestañas): se cierran con la X, con un clic en el mismo sitio donde se abrieron **o con un clic en cualquier parte de la pantalla**.
+  2. Equipos (Componentes, Motores y sondas, Toma, rol y lugar): la tarjeta derecha del **mismo alto** que el contenedor del dibujo, en las tres (hoy en Componentes queda desproporcionada). Resumen queda igual.
+  3. Equipos: el letrero «Clic en una pieza…» no se ve; ponerlo arriba, a la altura del ventilador del motor.
+  4. Recorridos (Equipos y Bandeja): cada pieza se queda **~5 s** rellena antes de pasar a la siguiente (el desvanecido sigue a la velocidad actual). Cambiar el azul `--hon` por un color acorde a las pantallas (el de Mantenimiento), igual en todos los recorridos.
+  5. Producción › Flujo: quitar ~3 mm de alto para que la pantalla no se desplace (hoy sobran ~5 mm).
+  6. Energía › Flujo de energía: el botón «Agregar equipos» va **dentro** del recuadro azul del dibujo, arriba a la izquierda (el menú tapa el dibujo mientras se elige). «Por mes», «Por lote / producto» y el selector vuelven a la izquierda, alineados con el borde izquierdo de ese botón. El dibujo, al máximo alto posible sin desplazamiento de pantalla.
+  7. Energía › Precios: los campos de fecha del **mismo ancho** que el del precio por m² (todos iguales).
+- Pendientes del usuario: «sí» al replanteo de sprints e inventario por pestaña (sección del 08/12 de arriba); V031 en papel.
+
+## (Anterior) Siguiente conversación (07/12/2026, noche)
 - Sin commit: bloque 3 (`database/scripts/{minado,verificar}_S3_bloque3.*`) y este `ESTADO.md`.
 - **(08/12, 05:53–06:08 UTC, con permiso) Corrida 5:** `/root/s3r/cadena5.sh`, logs `*_5.log`. Pruebas con rc 0,
   bloque 1 78/0, bloque 2 28/0, julio con las mismas cifras. Verificador nuevo (auditor, 2 arreglos de compilación en el
