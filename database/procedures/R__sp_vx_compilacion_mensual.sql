@@ -24,6 +24,8 @@ GO
 -- [S2] filas_detalle = suma de LecturasInversor5min + LecturasInversorExtra + LecturasNodo5min + EstadoRegistros +
 --   Mediciones (con equipo) del mes: es lo que debe sumar ArchivosMensuales.filas de los archivos DATOS_5MIN.
 -- [S2] filas_resumen = filas de ResumenMedicionHora del mes.
+-- [S3] (V031, dec. 111) ResumenMensualLinea: kwh_ceros y ceros_distintos solo de equipos tipo CERO (dec. 48; los motores de
+--      tramo tambien ocupan puntos de las cajas). El kWh de cada equipo (CERO, tramo, tipo nuevo) esta en ResumenMensualEquipo.
 -- [S2] El kWh sale de energia_wh (suma de las ventanas); los contadores del inversor, del maximo del mes (solo suben).
 -- [S2] Un CERO sin motor conocido en la toma toma la primera funcion de su tipo (p. ej. BOMBA); paros, ordenes, horas-hombre y
 --   repuestos van en la fila principal del CERO (menor funcion y mayor marcha) porque no pertenecen a una toma.
@@ -309,7 +311,10 @@ BEGIN
                 INSERT INTO dbo.ResumenMensualLinea (mes, linea_id, min_activa, kwh_ceros, kwh_medidor, min_paro_no_planificado,
                        m2_primera, m2_segunda, m2_tercera, m2_rotura, kwh_por_m2, ceros_distintos)
                 SELECT @mes, ln.linea_id, ln.min_activa,
-                       (SELECT CASE WHEN SUM(q.wh) IS NULL THEN NULL ELSE CAST(SUM(q.wh) / 1000.0 AS DECIMAL(12, 3)) END FROM #eq q WHERE q.linea_id = ln.linea_id),
+                       (SELECT CASE WHEN SUM(q.wh) IS NULL THEN NULL ELSE CAST(SUM(q.wh) / 1000.0 AS DECIMAL(12, 3)) END
+                        FROM #eq q JOIN dbo.Equipos e ON e.equipo_num = q.equipo_num
+                        JOIN dbo.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.codigo = 'CERO'
+                        WHERE q.linea_id = ln.linea_id),
                        -- kWh de los medidores de la linea, prorrateados por dias del periodo que caen en el mes
                        (SELECT CAST(SUM(lm.kwh * 1.0 * DATEDIFF(DAY, GREATEST(lm.periodo_desde, @mes), LEAST(lm.periodo_hasta, @sig))
                                         / NULLIF(DATEDIFF(DAY, lm.periodo_desde, lm.periodo_hasta), 0)) AS DECIMAL(12, 1))
@@ -319,7 +324,10 @@ BEGIN
                        ln.min_np,
                        ep.m2_primera, ep.m2_segunda, ep.m2_tercera, ep.m2_rotura,
                        CAST(ep.kwh / NULLIF(ep.m2_total, 0) AS DECIMAL(9, 4)),
-                       CAST((SELECT COUNT(DISTINCT q.equipo_num) FROM #eq q WHERE q.linea_id = ln.linea_id AND q.ventanas > 0) AS SMALLINT)
+                       CAST((SELECT COUNT(DISTINCT q.equipo_num)
+                             FROM #eq q JOIN dbo.Equipos e ON e.equipo_num = q.equipo_num
+                             JOIN dbo.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.codigo = 'CERO'
+                             WHERE q.linea_id = ln.linea_id AND q.ventanas > 0) AS SMALLINT)
                 FROM #lin ln
                 OUTER APPLY (SELECT SUM(v.m2_primera) AS m2_primera, SUM(v.m2_segunda) AS m2_segunda, SUM(v.m2_tercera) AS m2_tercera,
                                     SUM(v.m2_rotura) AS m2_rotura, SUM(v.kwh) AS kwh,

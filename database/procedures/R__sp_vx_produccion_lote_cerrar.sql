@@ -13,6 +13,9 @@ GO
 -- antes); valores >= 0 (50400); correccion sin motivo (50400). Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403).
 -- kWh: suma del kwh sellado de cada tramo (tabla ancha); horas_marcha_ceros = suma de seg_marcha de las cajas / 3600;
 -- ceros_usados = CEROS distintos de las cajas de los tramos. Audita PROD_LOTE_CERRAR.
+-- [S3] (V031, dec. 111) Al cerrar (cualquier version) sella ProduccionLoteEquipo (origen CIERRE_LOTE) de los meses del lote
+--   que aun no estan ARCHIVADOS: kWh, marcha y arranques POR EQUIPO de la linea (fn_vx_lote_equipo_mes); solo filas con
+--   lecturas y que no existan (inalterable: una correccion no las cambia). La lectura posterior a @fin_real cuenta solo CEROS.
 -- [S3] (V030, dec. 101 y 103) Cierre con hora real: @fin_real (DATETIME2(3), UTC) y @fuente ('DIGITADO'; 'DETECTADO' esta reservado y da 50400).
 --   Con @fin_real el lote debe estar EN_PROCESO (si no, 50409) y el cierre hace, en una
 --   sola transaccion: valida fin_real > inicio real del lote y del tramo abierto, y no en el futuro respecto a @instante (50400);
@@ -160,6 +163,19 @@ BEGIN
          @m2_censado_tercera, @m2_censado_rotura, @m2_digitado_primera, @m2_digitado_segunda, @m2_digitado_tercera, @m2_digitado_rotura,
          @kwh, @horas, @ceros, @nota, @actor_id, @ahora);
 
+    -- [S3] (V031, dec. 111) Sello lote x mes x equipo (los meses ya archivados los sello el cierre de mes)
+    INSERT INTO dbo.ProduccionLoteEquipo (lote_id, mes, equipo_id, equipo_num, linea_id, kwh, seg_marcha, arranques, ventanas,
+                                          origen, sellado_en, hash)
+    SELECT @lote_id, x.mes, x.equipo_id, x.equipo_num, x.linea_id, x.kwh, x.seg_marcha, x.arranques, x.ventanas,
+           'CIERRE_LOTE', @ahora,
+           HASHBYTES('SHA2_256', CONCAT_WS('|', @lote_id, CONVERT(CHAR(10), x.mes, 23), x.equipo_num, x.kwh, x.seg_marcha,
+                                                x.arranques, x.ventanas, CONVERT(VARCHAR(23), @ahora, 126)))
+    FROM dbo.fn_vx_lote_equipo_mes(@lote_id, NULL, NULL, @ahora) x
+    WHERE x.ventanas > 0
+      AND NOT EXISTS (SELECT 1 FROM dbo.CompilacionesMensuales cm WHERE cm.mes = x.mes AND cm.estado = 'ARCHIVADO')
+      AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionLoteEquipo pe
+                      WHERE pe.lote_id = @lote_id AND pe.mes = x.mes AND pe.equipo_id = x.equipo_id);
+
     DECLARE @despues NVARCHAR(MAX) = (SELECT @version AS version, @m2_censado_primera AS censado_primera, @m2_censado_segunda AS censado_segunda,
                                              @m2_censado_tercera AS censado_tercera, @m2_censado_rotura AS censado_rotura,
                                              @kwh AS kwh_ceros, @horas AS horas_marcha_ceros, @ceros AS ceros_usados
@@ -202,6 +218,8 @@ BEGIN
         FROM dbo.LecturasInversor5min li
         JOIN dbo.Tomas tm ON tm.toma_num = li.toma_num
         JOIN dbo.CajasInversores cj ON cj.caja_id = tm.caja_id AND cj.linea_id = @linea_id
+        JOIN dbo.Equipos eq ON eq.equipo_num = li.equipo_num                                          -- [V031] solo CEROS
+        JOIN dbo.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
         WHERE li.instante >= @fin_real AND li.instante < @ahora;
 END
 GO

@@ -30,7 +30,7 @@ Express y base de datos SQL Server.
 | F04 · Implementación de P6 | Aprobada 03/12, `fase-F04` | `docs/fases/F04_implementacion/ESTADO.md` |
 | F05 · Base de datos (en papel) | Aprobada 05/12, `fase-F05` | `docs/modelo_de_datos_y_plan_del_proyecto/F05_basedatos_diccionario_y_migraciones/ESTADO.md` |
 | F06 · Charter y sprints | Aprobada 05/12, `fase-F06` | `docs/modelo_de_datos_y_plan_del_proyecto/F06_gestion_charter_y_sprints/ESTADO.md` |
-| F07 · Modelo nuevo | **Abierta.** Hechos: Gantt, S0–S2, V030, S3 bloques 1–3 (sin push) y boceto C3 aprobado (08/12). Inventario por pestaña hecho y plan aprobado: S3 (V031 + bloques 4–6) → S4 pestañas C3 → S4b consola de cierre → conformidad → julio a VERTEX_DEMO → S5 mes a mes hasta noviembre. Sigue: V031 en papel. Antes de preguntar: `DECISIONES_CERRADAS.md` | `docs/fases/F07_implementacion/ESTADO.md` |
+| F07 · Modelo nuevo | **Abierta.** Hechos: Gantt, S0–S2, V030, S3 bloques 1–3 (sin push) y boceto C3 aprobado (08/12). Inventario por pestaña hecho y plan aprobado: S3 (V031 + bloques 4–6) → S4 pestañas C3 → S4b consola de cierre → conformidad → julio a VERTEX_DEMO → S5 mes a mes hasta noviembre. V031 por equipo (dec. 111) aplicada y probada en `VERTEX_PRUEBA` (0 FALLO). Sigue: bloque 1 del minado y re-sellar julio. Antes de preguntar: `DECISIONES_CERRADAS.md` | `docs/fases/F07_implementacion/ESTADO.md` |
 
 
 **Regla de fases:**

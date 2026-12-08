@@ -26,6 +26,9 @@ GO
 --      quien procesa horas pasadas (minado, cierre) use el mismo procedimiento. La linea se une por linea_id del lote
 --      (sin «1..6»); PROD_ESPERA_PAQUETE_MIN y CAMBIO_ESTADO_SIN_DATOS_MIN salen de fn_vx_parametro. El sello guarda
 --      ademas kwh, seg_marcha, arranques y rol_cero (tabla ancha de 5 minutos) en cada caja y el kwh del tramo.
+-- [S3] (V031) Solo los CEROS de la linea dan la hora real (los motores de tramo tambien ocupan puntos de las cajas).
+--      kwh del tramo sigue siendo solo CEROS (dec. 48); la energia de los demas equipos va por equipo en ProduccionLoteEquipo
+--      (dec. 111), que llenan el cierre del lote y el del mes.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_horas_confirmar
@@ -87,6 +90,8 @@ BEGIN
                     FROM dbo.TomaInversorHistorial h
                     JOIN dbo.Tomas tm           ON tm.toma_id = h.toma_id
                     JOIN dbo.CajasInversores c  ON c.caja_id = tm.caja_id AND c.linea_id = @linea_id
+                    JOIN dbo.Equipos eq         ON eq.equipo_id = h.equipo_id
+                    JOIN dbo.TiposEquipo te     ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
                     WHERE h.equipo_id IS NOT NULL AND h.desde <= @clic AND (h.hasta IS NULL OR h.hasta > @clic);
 
                     SELECT TOP (1) @hora = CAST(m.event_time AS DATETIME2(3))

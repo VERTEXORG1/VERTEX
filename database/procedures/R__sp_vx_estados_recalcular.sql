@@ -13,6 +13,7 @@ GO
 -- y repetir la comparacion (apps/backend/scripts/comparar-resumen-estados.ts).
 -- Diferencia deliberada: NIVEL_BATERIA (bateria del prototipo) no forma registros ni marcas.
 --
+-- [S3] (V031) Estados para TODO equipo con inversor (CERO, motor de tramo, tipos nuevos): ya no se filtra por la vista EquiposCero.
 -- [S2] Cambios del esquema nuevo (V019-V022), VERSION_ALGORITMO v2:
 --   * Un hueco > TOLERANCIA_HUECO_MIN ya NO es MANTENIMIENTO: el tramo es SIN_SENAL (fuera de la dona de operacion),
 --     no reinicia el ciclo y, si cae dentro de una InterrupcionesEnergiaRed, la regla lo rotula con su clase.
@@ -53,8 +54,8 @@ BEGIN
 
     DECLARE @equipo_num SMALLINT, @planta_id UNIQUEIDENTIFIER;
     SELECT @equipo_num = e.equipo_num, @planta_id = e.planta_id
-    FROM dbo.EquiposCero c JOIN dbo.Equipos e ON e.equipo_id = c.equipo_id
-    WHERE c.equipo_id = @equipo_id;
+    FROM dbo.Equipos e
+    WHERE e.equipo_id = @equipo_id;
     IF @equipo_num IS NULL
     BEGIN
         RAISERROR('Equipo no encontrado.', 16, 1);

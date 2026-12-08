@@ -515,7 +515,134 @@ pestañas, 17 lugares del resumen por hora). **Aún no aplicado** a F05/F06.
   - Se mina hasta noviembre. Noviembre queda sin compilar hasta que entren datos reales (S14).
 - Gantt: `gantt/F07_cronograma.gan` editado a mano (XML válido; tareas nuevas 33 S4b, 34 conformidad, 35 paso a producción) y `gantt/README.md` actualizado. **Pendiente del usuario:** abrir el `.gan` en GanttProject para que recalcule las fechas y exportar el `.xml`.
 
-## Siguiente conversación (09/12/2026) · S3 · V031 en papel
+## S3 · V031 escrita (09/12/2026, «sí» al papel; SIN aplicar ni probar, sin commit)
+- Decisión 82 reescrita en `DECISIONES_CERRADAS.md` (inversor de tramo con punto en la caja más cercana; sin lecturas en la demo).
+- `database/migrations/V031__inversor_nodo_energia_linea_conexion_vigente.sql`: FK `TomaInversorHistorial.equipo_id` → `Equipos`
+  (verifica; ya lo era tras el renombre de V018); `kwh_otros` en `ProduccionTramos`, `ProduccionLoteCierre`, `ProduccionLoteMes`
+  y `ResumenMensualLinea`; `TR_ProdTramos_inalterable` + `kwh_otros`; `vw_EnergiaProductoLinea` + `kwh_otros` y `kwh_total`.
+- R__ nuevos: `R__fn_vx_motor_vigente.sql`, `R__fn_vx_energia_linea.sql`, `R__fn_vx_conexion_en.sql` (con `vw_NodoEquiposVigente`),
+  `R__fn_vx_lecturas_cero.sql`. Las funciones van como R__ (convención del proyecto), no dentro de la migración.
+- R__ que cambian: `sp_vx_inversor_asignar_toma` (cualquier equipo), `sp_vx_estados_recalcular` (sin la vista `EquiposCero`),
+  `fn_vx_produccion_tramo_ceros` y `sp_vx_produccion_horas_confirmar` (**solo CEROS**: sin este filtro, al dar punto a los tramos
+  se habrían contado como CEROS en el sello y en la hora real; el sello guarda `kwh_otros` y lo mete en el hash),
+  `sp_vx_produccion_lote_cerrar` (`kwh_otros`; la lectura posterior a `fin_real` separa CEROS y otros), `sp_vx_cierre_mes_archivar`
+  (`kwh_otros` prorrateado; `costo_energia` = (kwh + kwh_otros) × tarifa) y `sp_vx_compilacion_mensual` (`kwh_ceros` y
+  `ceros_distintos` solo CERO; `kwh_otros` el resto).
+- `TR_LectInv_EstadoPendiente` (V020) no filtraba por CERO: no cambia (corregido en el papel).
+- Reversa: `29_revertir_V031.sql` escrita y luego borrada el 09/12 (dec. 112: sin reversas con datos minados).
+- Pruebas: `database/tests/S3_V031_conexion_energia_pruebas.sql` (10 chequeos en 7 casos, `BEGIN TRAN … ROLLBACK`; el 6b solo corre
+  si la base tiene un tramo sellado).
+- Pendiente: tabla «Cambios por fase» de `database/CLAUDE.md`; chequeos del punto 2 en el verificador (los escribe otro agente:
+  separación minero/verificador).
+
+## Siguiente conversación (09/12/2026) · revisar la V031 contra «cada equipo es independiente» (SOLO LECTURA Y RESPUESTA)
+**Aclaración del usuario (09/12, textual en lo esencial):** cada equipo es independiente. Cada equipo toma de un inversor y ese
+inversor va a un nodo; un nodo puede tener 1 CERO, 2 CEROS o 3 tramos (ya existe el listado de cuántas señales abarca cada ESP32).
+Los tramos nunca debieron «sumar como CEROS». En la tabla de **costos de energía** el usuario **selecciona cada equipo** para que
+sume al **costo del producto** o al **costo mensual**. Por ahora solo se minan los CEROS, pero al **agregar cualquier equipo** deben
+habilitarse para él todas las consultas y acciones: mantenimiento, consumo eléctrico por lote, consumo por mes y estados, igual
+que a un CERO. El usuario está molesto: 5 conversaciones solo leyendo; quiere que la siguiente responda y la que sigue avance.
+
+**Qué hizo la V031 escrita (sin aplicar, sin commit):** separa la energía en dos cifras, `kwh`/`kwh_ceros` (CEROS) y `kwh_otros`
+(todo lo demás junto). Eso **no** cumple la selección por equipo: agrupa los no-CERO en una sola cifra. El filtro «solo CERO» que se
+puso en `fn_vx_produccion_tramo_ceros` y `horas_confirmar` corrige un defecto del código viejo (contaba todo equipo de la caja como
+CERO), pero tampoco es por equipo.
+
+**Tarea de la siguiente conversación (no escribir código ni tocar la base):** responder al usuario, corto:
+1. ¿Con la inserción actual (tabla ancha `LecturasInversor5min` por `equipo_num` y toma; `ResumenMensualEquipo` por equipo;
+   `TomaInversorHistorial` con vigencias) se puede calcular el costo por producto (lote) y por mes **con la selección de equipos**
+   del usuario? Qué falta (p. ej. tabla de selección equipo → suma al costo, sello del tramo por equipo en vez de `kwh_otros`).
+2. Lista de lo que debe habilitarse al agregar un equipo (mantenimiento, consumo por lote y por mes, estados) y dónde ya está o falta.
+3. Cómo queda la V031: qué se conserva (funciones de conexión vigente, motor vigente, `asignar_toma` y `estados_recalcular` para todo
+   equipo) y qué se cambia (`kwh_otros` → detalle por equipo). Pedir «sí» antes de reescribir.
+**Leer solo (buscar y leer rangos, no archivos enteros):** esta sección; «S3 · V031 escrita» (arriba); `DECISIONES_CERRADAS.md`
+(buscar «Energía y costos», «costo», «48», «82»); `boceto_C3/CAMBIOS_boceto_C3_08dic_arbol.md` y `conciliacion_C3_F05_F06.md`
+(buscar «Energía y costos»); sección «Inventario por pestaña» de este ESTADO; `migraciones_en_papel.md` sección «## V031» y
+«## V028» (medidores, precios y costos). Si hace falta el esquema: `fn_vx_energia_linea` y `R__sp_vx_compilacion_mensual.sql`
+l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
+
+**Respuesta dada y acordada (09/12, «sí»):** decisión 111 en `DECISIONES_CERRADAS.md` (y 82 ajustada).
+- Energía por equipo, suma por casillas en pantalla (no se guarda la selección; sin tabla equipo → costo producto/mensual).
+- Falta en la base: **sello lote × equipo** (kWh, marcha) al cerrar el lote (la purga mensual saca las lecturas de 5 min);
+  `fn_vx_lecturas_cero` → `fn_vx_lecturas_equipo`; revisar el **enlace sonda ↔ equipo** (si falta, agregarlo).
+- Se quita `kwh_otros` de las 4 tablas, del trigger y de la vista; `ResumenMensualLinea` guarda solo lo de CEROS (dec. 48) y el
+  total por equipo sale de `ResumenMensualEquipo`.
+
+## S3 · V031 reescrita por equipo (09/12/2026, dec. 111; SIN aplicar ni probar, sin commit)
+- Papel: `migraciones_en_papel.md` «## V031» reescrita. `kwh_otros` fuera de todo (migración, trigger, vista y 4 R__).
+- Migración: FK `TomaInversorHistorial.equipo_id` → `Equipos`; verifica que `AsignacionSondaCero.equipo_id` → `Equipos` (el enlace
+  sonda ↔ equipo **ya existía**, sin columna nueva); tabla nueva **`ProduccionLoteEquipo`** (lote × mes × equipo: kWh, seg_marcha,
+  arranques, ventanas, origen, sellado_en, hash; PK lote+mes+equipo; `TR_ProdLoteEq_inalterable` INSTEAD OF UPDATE, DELETE → 50400).
+  `TR_ProdTramos_inalterable` y `vw_EnergiaProductoLinea` ya no cambian.
+- Funciones: `fn_vx_energia_linea` (+ `arranques`, `linea_id`; una fila por equipo), `fn_vx_lecturas_equipo_conexion` (renombrada desde
+  `fn_vx_lecturas_cero`; `fn_vx_lecturas_equipo` ya existía en S2 con otro contrato y no se toca), nueva `R__fn_vx_lote_equipo_mes.sql` (corta los tramos del lote por
+  mes calendario, **corte exacto, sin prorrateo**). Sin cambio: `fn_vx_motor_vigente`, `fn_vx_conexion_en`, `vw_NodoEquiposVigente`.
+- R__: `cierre_mes_archivar` sella el mes (origen `CIERRE_MES`, antes de la purga, también lotes abiertos); `lote_cerrar` sella los
+  meses no archivados (`CIERRE_LOTE`) y su lectura posterior a `@fin_real` cuenta solo CEROS; `horas_confirmar`, `tramo_ceros` y
+  `compilacion_mensual` quedan con el filtro «solo CERO» sin `kwh_otros`; `asignar_toma` y `estados_recalcular` sin cambio.
+  `cierre_mes_archivar` y `lote_cerrar` se restauraron de git antes de editarlos (finales de línea pasados a LF).
+- Sin reversa (dec. 112, 09/12: no se escriben ni corren reversas mientras los datos sean minados; `29_revertir_V031.sql` borrado).
+  Pruebas `S3_V031_conexion_energia_pruebas.sql` reescritas (4: energía del tramo en su fila;
+  6a–6d: sin `kwh_otros`, lote que cruza junio→julio, sello inalterable, cierres que sellan; el 6b/6c solo corre si hay productos y formatos).
+- Decisión de diseño a confirmar al aprobar: el sello es por **mes calendario exacto** (no prorrateado como `ProduccionLoteMes`) y
+  solo guarda equipos **con lecturas** (`ventanas > 0`).
+
+## S3 · V031 aplicada y probada en VERTEX_PRUEBA (08/12/2026, 23:45 UTC, «sí»; sin commit)
+- Usuario aprueba el diseño: sello por **mes calendario exacto** y solo equipos **con lecturas** (`ventanas > 0`).
+- Aplicada sobre la base **minada** actual (sin recrear; bloques 1–3 intactos): V031 registrada en `schema_migrations` + 12 R__
+  tocados, 0 fallos en la 1.ª pasada. Carpeta del servidor `/root/s3v031` (guion `v031.sh`, salidas `out_*.txt`). Sin reversa (dec. 112).
+- Pruebas, 0 FALLO: S3_V031 12/0, S2_A 89, S2_B 40, S2_C 87, S2_D 60, S3_V030_A 50, S3_V030_B 34.
+- Corregido en la corrida: (1) prueba 6c de S3_V031: el `THROW` del trigger condena la transacción (3930 en el `SAVE TRANSACTION`);
+  ahora va en un lote aparte, una transacción por intento, sobre un lote y equipo existentes (mes 2000-01). (2) Defecto previo, no de
+  la V031: `sp_vx_interrupciones_revisar` desbordaba (517) sin `INTERRUPCIONES_REVISADO_HASTA` y con `LecturasNodo5min` (bloque 3):
+  `@ini` = 0001-01-01 menos 1 día. Ahora parte de 0001-01-02.
+- Queda en la base la función vieja `fn_vx_lecturas_cero` (renombrada en el repo; nadie la usa). Se quita al recrear `VERTEX_PRUEBA`.
+
+## Siguiente conversación (09/12/2026) · S3 · bloque 1 del minado tras la V031
+- Bloque 1 del minado (puntos que falten, 120 inversores de tramo desde 01/07, `TramosLinea.activo` como el boceto) y re-sellar julio
+  (`ProduccionLoteEquipo`). Necesita «sí» de corrida. Leer solo esta sección y «S3 · V031 aplicada y probada».
+
+## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031: aplicar y probar (necesita «sí» de corrida)
+- Primero: el usuario aprueba (o corrige) el diseño de la V031 reescrita: corte exacto por mes y solo equipos con lecturas.
+- Con permiso de corrida: aplicar V031 + etapa R__ (incluida `R__fn_vx_lote_equipo_mes` antes de `lote_cerrar` y `cierre_mes_archivar`)
+  en `VERTEX_PRUEBA` y correr `S3_V031` y las anteriores (S2, S3_V030 A/B). Sin reversa (dec. 112). Después, bloque 1 del
+  minado (puntos que falten, 120 inversores de tramo desde 01/07, `TramosLinea.activo` como el boceto) y re-sellar julio.
+- Leer solo: esta sección y «S3 · V031 reescrita por equipo».
+
+## (Anterior) Siguiente conversación (09/12/2026) · S3 · reescribir la V031 por equipo (papel + archivos, SIN aplicar)
+- Tarea: reescribir en papel (`migraciones_en_papel.md` «## V031») y en archivos la V031 según la decisión 111:
+  - Se conserva: `fn_vx_motor_vigente`, `fn_vx_conexion_en`, `vw_NodoEquiposVigente`, `fn_vx_energia_linea`, `asignar_toma` y
+    `estados_recalcular` para todo equipo, filtro «solo CERO» en `fn_vx_produccion_tramo_ceros`/`horas_confirmar` para el sello de CEROS.
+  - Sale: `kwh_otros` (migración, `TR_ProdTramos_inalterable`, `vw_EnergiaProductoLinea`, `lote_cerrar`, `cierre_mes_archivar`,
+    `compilacion_mensual`).
+  - Entra: tabla de sello lote × equipo (kWh, seg_marcha, arranques; inalterable, en la huella del sello), llenada al cerrar el lote
+    y prorrateada por mes en el cierre; `fn_vx_lecturas_equipo` (renombra `fn_vx_lecturas_cero`); enlace sonda ↔ equipo si no existe.
+  - Ajustar reversa `29_revertir_V031.sql` y pruebas `S3_V031_*.sql`. No aplicar a la base sin «sí» de corrida.
+- Leer solo: esta sección, «S3 · V031 escrita», decisión 111, `migraciones_en_papel.md` «## V031» y los archivos de la V031
+  (por búsqueda y rangos).
+
+## (Anterior, reemplazada arriba) Siguiente conversación (09/12/2026) · S3 · V031: aplicar y probar
+- Con permiso de corrida: aplicar V031 + etapa R__ en `VERTEX_PRUEBA`, correr `S3_V031` y las anteriores (S2, S3_V030 A/B) y la
+  reversa 29 de ida y vuelta. Después, el bloque 1 del minado (puntos que falten, 120 inversores de tramo desde 01/07,
+  `TramosLinea.activo` como el boceto) y re-sellar julio.
+- Archivos a leer: esta sección y la anterior («S3 · V031 escrita»).
+
+## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031: «sí» y migración
+- Hecho el 08/12: V031 en papel en `migraciones_en_papel.md`, sección «V031__inversor_nodo_energia_linea_conexion_vigente.sql»
+  (corregida con el usuario: «toma» = punto de la caja, enchufe o cable directo; cada caja tiene los puntos que necesite, 1–8; el inversor
+  de tramo ocupa un punto de la caja más cercana en `TomaInversorHistorial`; sin tablas nuevas; estados para todo equipo con inversor;
+  `kwh_otros` aparte de los CEROS). Espera el «sí»; con el «sí» se reescribe la decisión 82 en `DECISIONES_CERRADAS.md`.
+- Tarea: con el «sí», escribir `database/migrations/V031__…sql` y `database/scripts/29_revertir_V031.sql`, los R__ que cambian y
+  `tests/S3_V031_*.sql`. No aplicar ni minar sin permiso de corrida.
+- **Esquema ya revisado (no volver a explorar):** `TomaInversorHistorial` (V012 l.168: toma_id, inversor_id, equipo_id, desde, hasta;
+  + motor_id en V018); `Tomas` (V012 l.108, numero 1–8); `AsignacionNodoCaja` (V012 l.86); `TramosLinea` (V017 l.273, activo);
+  `Inversores.motor_id` (V018 l.357); `EquipoMotorHistorial` (fecha_inicio, fecha_fin, funcion_motor_id; ver `R__sp_vx_motor_guardar.sql`
+  l.155); `LecturasInversor5min` (V020 l.37, PK instante+toma_num); kWh: `ProduccionTramos.kwh` (V026 l.175), `ProduccionLoteCierre.kwh_ceros`
+  (V026 l.142), `vw_EnergiaProductoLinea` (V026 l.262), `ResumenMensualLinea.kwh_ceros` (V027 l.92), `ProduccionLoteMes.kwh` (V030 l.86);
+  sello: `R__sp_vx_produccion_horas_confirmar.sql` y `R__fn_vx_produccion_tramo_ceros.sql` (kwh l.98–121). Leer solo esos rangos.
+- Archivos a leer: esta sección y la sección V031 de `migraciones_en_papel.md` (≈ 60 líneas; buscar «## V031»).
+
+## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031 en papel
 - Cambios sin commit, para el próximo «aprobado»: este `ESTADO.md`, `gantt/README.md`, `gantt/F07_cronograma.gan` y `CLAUDE.md` raíz.
 - Tarea: escribir la V031 en papel con lo pendiente de la sección «Boceto C3 · árbol único y selección global»:
   - `Inversores.nodo_id` con vigencia (tramo ↔ nodo ↔ CERO);

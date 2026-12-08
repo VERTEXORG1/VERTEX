@@ -15,6 +15,9 @@ GO
 --   (inicio_real a fin_real; tramo abierto, hasta ahora), y kWh, piezas y m2 = lo del tramo prorrateado por tiempo cuando el tramo
 --   cruza el mes (la suma de los meses da el total). costo_energia = kWh x COP/kWh de la tarifa UNICA vigente de la planta de la linea
 --   en el mes (TarifasEnergia; sin tarifa = NULL, no se estima).
+-- [S3] (V031, dec. 111) En la misma transaccion sella ProduccionLoteEquipo del mes (origen CIERRE_MES): por cada lote con
+--   tramos que tocan el mes, kWh, marcha y arranques POR EQUIPO de la linea del lote (fn_vx_lote_equipo_mes, corte exacto
+--   por mes), antes de que la purga saque las lecturas de 5 min. Solo filas con lecturas y que no existan (inalterable).
 -- Audita CIERRE_MES_ARCHIVAR. Devuelve 1 fila: mes, estado, archivado_en, archivos, filas.
 -- Re-ejecutable. Requiere V027.
 -- ============================================================
@@ -91,6 +94,20 @@ BEGIN
                  JOIN dbo.CatalogosValores cv ON cv.valor_id = te.franja_valor_id AND cv.catalogo = 'FRANJA_TARIFA' AND cv.codigo = 'UNICA'
                  WHERE te.planta_id = ln.planta_id AND te.desde < @mes_sig AND (te.hasta IS NULL OR te.hasta >= @mes)
                  ORDER BY te.desde DESC) tf;
+
+    -- [S3] (V031, dec. 111) Sello lote x mes x equipo del mes que se archiva
+    INSERT INTO dbo.ProduccionLoteEquipo (lote_id, mes, equipo_id, equipo_num, linea_id, kwh, seg_marcha, arranques, ventanas,
+                                          origen, sellado_en, hash)
+    SELECT lt.lote_id, x.mes, x.equipo_id, x.equipo_num, x.linea_id, x.kwh, x.seg_marcha, x.arranques, x.ventanas,
+           'CIERRE_MES', @ahora,
+           HASHBYTES('SHA2_256', CONCAT_WS('|', lt.lote_id, CONVERT(CHAR(10), x.mes, 23), x.equipo_num, x.kwh, x.seg_marcha,
+                                                x.arranques, x.ventanas, CONVERT(VARCHAR(23), @ahora, 126)))
+    FROM (SELECT DISTINCT t.lote_id FROM dbo.ProduccionTramos t
+          WHERE t.inicio_real IS NOT NULL AND t.inicio_real < @mes_sig AND COALESCE(t.fin_real, @ahora) > @mes) lt
+    CROSS APPLY dbo.fn_vx_lote_equipo_mes(lt.lote_id, @mes, @mes, @ahora) x
+    WHERE x.ventanas > 0
+      AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionLoteEquipo pe
+                      WHERE pe.lote_id = lt.lote_id AND pe.mes = x.mes AND pe.equipo_id = x.equipo_id);
 
     UPDATE dbo.CompilacionesMensuales SET estado = 'ARCHIVADO', archivado_en = @ahora WHERE mes = @mes AND estado = 'COMPILADO';
     IF @@ROWCOUNT = 0 THROW 50409, N'El mes cambio de estado mientras se archivaba.', 1;

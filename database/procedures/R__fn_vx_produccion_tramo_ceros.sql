@@ -18,6 +18,8 @@ GO
 --   kwh (suma de energia_wh / 1000), seg_marcha, arranques; rol_cero = rol de la ultima sesion de marcha del lapso.
 -- [S2] Los parametros salen de dbo.fn_vx_parametro (PROD_HUECO_MAX_MIN, CORRIENTE_CERO_MAX); la linea se une por
 --      linea_id (sin «1..6»). Piezas y obstruido siguen en Mediciones (variables del sensor, no estan en la tabla ancha).
+-- [S3] (V031) Solo equipos de tipo CERO: desde la V031 los motores de tramo tambien ocupan puntos de las cajas y su
+--      energia va por equipo (dec. 111: ProduccionLoteEquipo, fn_vx_energia_linea), no en el sello de cajas.
 -- Re-ejecutable. Requiere V015, V020, V021 y fn_vx_parametro.
 -- ============================================================
 
@@ -58,6 +60,7 @@ e0 AS (
                                      AND h.desde < t.fin
                                      AND (h.hasta IS NULL OR h.hasta > t.ini)
     JOIN dbo.Equipos eq               ON eq.equipo_id = h.equipo_id
+    JOIN dbo.TiposEquipo te           ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
 ),
 e AS (
     SELECT e0.*, ROW_NUMBER() OVER (PARTITION BY e0.equipo_id, e0.caja_id, e0.e_ini, e0.e_fin ORDER BY e0.toma_numero) AS rep

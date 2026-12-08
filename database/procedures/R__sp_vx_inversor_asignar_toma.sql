@@ -22,6 +22,8 @@ GO
 -- Devuelve: serie, caja, toma, cero, desde, cambio (0/1), trasladado (0/1), inversor_reemplazado, motor.
 -- [S3] @desde DATETIME2(3) = NULL (al final): inicio de la vigencia (NULL = ahora UTC); no futuro (50400) ni solapado (50400).
 -- @silencioso = 1 no devuelve resultado (lo usa sp_vx_equipo_mover).
+-- [S3] (V031) @cero_codigo acepta el codigo de CUALQUIER equipo (CERO, motor de tramo MOTOR_TRAMO_CORREA, tipos nuevos): el
+--   inversor de un tramo ocupa un punto de la caja mas cercana, con el motor montado en el equipo del tramo.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_inversor_asignar_toma
@@ -74,9 +76,9 @@ BEGIN
         THROW 50400, N'La toma esta quitada. Agreguela de nuevo antes de asignarle un inversor.', 1;
     IF @cero_codigo IS NOT NULL
     BEGIN
-        SELECT @equipo_id = equipo_id FROM dbo.EquiposCero WHERE codigo = @cero_codigo;
+        SELECT @equipo_id = equipo_id FROM dbo.Equipos WHERE codigo = @cero_codigo;
         IF @equipo_id IS NULL
-            THROW 50404, N'El CERO no existe.', 1;
+            THROW 50404, N'El equipo no existe.', 1;
     END
     IF @cero_codigo IS NULL AND @motor_codigo IS NOT NULL
         THROW 50400, N'Para indicar un motor hay que indicar el CERO.', 1;

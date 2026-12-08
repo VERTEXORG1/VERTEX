@@ -1054,6 +1054,63 @@ factura real); precios = solo la semilla; `CostosUnitarios` y `PreciosRepuesto` 
 
 ---
 
+## V031__inversor_nodo_energia_linea_conexion_vigente.sql (F07 S3, «sí» 09/12/2026; reescrita por equipo, dec. 111; sin aplicar)
+
+Origen: boceto C3 del 08/12 y decisión 111 (**cada equipo es independiente**: energía por equipo, suma por casillas en pantalla).
+Requiere V011, V012, V017, V018, V020, V026, V027 y V030. **Sin volumen nuevo** en la demo (dec. 82: tramos sin lecturas).
+
+> «Tramo» sin más = `TramosLinea` (tramo de la cinta); `ProduccionTramos` = tramo de un lote.
+
+**1. Tramo ↔ nodo ↔ CERO por la caja (sin cambios respecto al papel del 08/12).** «Toma» = punto de la caja (1–8). El inversor
+de un tramo ocupa un punto de la caja más cercana en `TomaInversorHistorial` (`motor_id` + `equipo_id` del motor de tramo), igual
+que un CERO; el nodo sale de la caja (`AsignacionNodoCaja`). Sin tabla ni columna nueva. La migración comprueba que la FK
+`TomaInversorHistorial.equipo_id` apunta a `Equipos`; `sp_vx_inversor_asignar_toma` acepta cualquier tipo de equipo.
+Demo: tramo de orden *k* → caja ⌈*k*/2⌉ de su línea.
+
+**2. Motor y sonda → equipo (confirmación, sin columna nueva).** Motor: `EquipoMotorHistorial` con vigencia;
+`fn_vx_motor_vigente(@equipo_id, @funcion_motor_id, @instante)`. **Sonda: el enlace ya existe** (`AsignacionSondaCero.equipo_id`
+→ `Equipos` tras el renombre de V018, con `funcion_motor_id` desde V018; `sp_vx_sonda_asignar` no filtra por CERO): la migración
+solo verifica su FK (error 50500 si no apunta a `Equipos`).
+
+**3. Energía por equipo (dec. 111; `kwh_otros` descartado).**
+- `fn_vx_energia_linea(@linea_id, @desde, @hasta)`: una fila **por equipo** conectado a un punto de una caja de la línea en la
+  ventana (`kwh`, `seg_marcha`, `arranques`, `ventanas`, `es_cero` solo informativo). Nunca totales por tipo; un tipo nuevo entra solo.
+- **Tabla nueva `ProduccionLoteEquipo`** (sello lote × mes × equipo): `lote_id`, `mes` (día 1), `equipo_id`, `equipo_num`,
+  `linea_id`, `kwh`, `seg_marcha`, `arranques`, `ventanas` (> 0), `origen` (`CIERRE_LOTE` | `CIERRE_MES`), `sellado_en`, `hash`
+  (SHA-256 de la fila). PK (`lote_id`, `mes`, `equipo_id`). Inalterable: `TR_ProdLoteEq_inalterable` (INSTEAD OF UPDATE, DELETE → 50400).
+- `fn_vx_lote_equipo_mes(@lote_id, @mes_desde, @mes_hasta, @ahora)`: corta cada tramo del lote en los límites de mes y lee cada
+  trozo con `fn_vx_energia_linea`. **Corte exacto por mes, sin prorrateo** (cada lectura de 5 min cae en su mes).
+- Quién sella (solo filas con lecturas y que no existan; nunca se reescriben):
+  - `sp_vx_cierre_mes_archivar`: el mes que se archiva, para todo lote con tramos en el mes (aunque siga abierto), **antes de la
+    purga** de las lecturas de 5 min.
+  - `sp_vx_produccion_lote_cerrar`: los meses del lote que aún no están `ARCHIVADO` (una corrección de versión no cambia nada).
+- Pantalla Energía y costos: el usuario **marca casillas** (CEROS, tramos, cualquier equipo) y se suma lo marcado: por lote
+  (`ProduccionLoteEquipo`) o por mes (`ResumenMensualEquipo`). La selección no se guarda.
+- Se conserva para CEROS (dec. 48): `ProduccionTramos.kwh`, `ProduccionLoteCierre.kwh_ceros`, `ProduccionLoteMes.kwh`,
+  `ResumenMensualLinea.kwh_ceros` y `vw_EnergiaProductoLinea` (sin cambios). Por eso `fn_vx_produccion_tramo_ceros`,
+  `sp_vx_produccion_horas_confirmar` (sello de cajas y hora real), `sp_vx_compilacion_mensual` (`kwh_ceros`, `ceros_distintos`) y la
+  lectura posterior a `@fin_real` de `lote_cerrar` filtran tipo CERO: sin el filtro, los tramos con punto contarían como CEROS.
+- **Estados para todo equipo con inversor:** `sp_vx_estados_recalcular` deja de filtrar por CERO (`TR_LectInv_EstadoPendiente` ya no
+  filtraba). `TR_ProdTramos_inalterable` no cambia.
+
+**4. Consultas por equipo con la conexión vigente en cada instante.**
+- `fn_vx_lecturas_equipo_conexion(@equipo_num, @desde, @hasta)` (antes `fn_vx_lecturas_cero`; `fn_vx_lecturas_equipo` de S2 no cambia): filas de la tabla ancha de **cualquier**
+  equipo con punto, caja, línea, inversor, `motor_id`, `funcion_motor_id` y nodo vigentes en su instante. Base del contrato de
+  series de S4 (Dashboard, Equipos, Gráficas, mantenimiento).
+- `vw_NodoEquiposVigente` (por nodo, sus CEROS y tramos) y `fn_vx_conexion_en(@instante)` (la misma foto en una fecha pasada).
+
+**Fuera de la V031:** vigencia de `TramosLinea.activo`; captura real de tramos (S15); órdenes de no-CEROS (no se minan, dec. 111).
+**Reversa:** no se escribe (dec. 112: datos minados; si falla, se recrea `VERTEX_PRUEBA`).
+**Pruebas** `tests/S3_V031_conexion_energia_pruebas.sql` (`BEGIN TRAN … ROLLBACK`): tramo en un punto de caja y su nodo; motor
+vigente antes y después de un cambio; `fn_vx_lecturas_equipo_conexion` con un CERO movido de caja; energía del tramo en su propia fila;
+estado de un tramo; `kwh_otros` ausente; `fn_vx_lote_equipo_mes` con un tramo que cruza junio→julio; sello inalterable (UPDATE y
+DELETE → 50400); `lote_cerrar` y `cierre_mes_archivar` sellan; cajas del sello solo CEROS.
+**Minado (con permiso de corrida aparte):** el bloque 1 agrega los puntos que falten y asigna los 120 inversores de tramo con
+`sp_vx_inversor_asignar_toma` (desde 01/07) y deja `TramosLinea.activo` como el boceto (106 activos, 14 inactivos). Re-sellar julio:
+`ProduccionLoteEquipo` de julio solo con CEROS mientras los tramos no tengan lecturas.
+
+---
+
 ## Procedimientos y vistas que el minado y el cierre llaman (conciliación C3)
 
 Existen desde S2, antes del minado, porque tras la purga el detalle ya no está en la base (ver V027). Se suman a los de cada migración:

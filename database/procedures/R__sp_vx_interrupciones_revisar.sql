@@ -49,7 +49,7 @@ BEGIN
 
     -- Desde donde revisar: la marca de la ultima revision menos 1 dia; nunca despues de una interrupcion abierta
     DECLARE @marca DATETIME2(0) = (SELECT TRY_CAST(valor AS DATETIME2(0)) FROM dbo.ConfiguracionSistema WHERE clave = 'INTERRUPCIONES_REVISADO_HASTA');
-    DECLARE @ini DATETIME2(0) = COALESCE(@desde, DATEADD(DAY, -1, @marca), '0001-01-01');
+    DECLARE @ini DATETIME2(0) = COALESCE(@desde, DATEADD(DAY, -1, @marca), '0001-01-02');  -- (no '0001-01-01': luego se le resta 1 dia)
     DECLARE @abierta DATETIME2(0) = (SELECT MIN(CAST(inicio AS DATETIME2(0))) FROM dbo.InterrupcionesEnergiaRed WHERE fin IS NULL);
     IF @desde IS NULL AND @abierta IS NOT NULL AND @abierta < @ini SET @ini = DATEADD(DAY, -1, @abierta);
     IF @ini > @hasta SET @ini = @hasta;
