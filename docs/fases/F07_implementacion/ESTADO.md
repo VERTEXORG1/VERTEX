@@ -752,6 +752,19 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
      respetan; no se borran triggers ni tablas.
   6. Pruebas en `database/tests/`.
 
+## Administración · tanda 1 (hecha 09/12; commit con permiso del usuario)
+- Base (09): `sp_vx_minado_accion` con `WITH EXECUTE AS OWNER` (actor por `@Usuario`, respaldo `ORIGINAL_LOGIN()`); guion
+  `database/scripts/31_admin_minado_permisos_utf8.sh` (local, `sqlcmd -E -f 65001`) corrido en `VERTEX_PRUEBA`: catálogo 33 y
+  errores 87 ABIERTO / 1 CANCELADO sin mojibake; ELIMINAR como `app_demo_user` ya no da error 229 (probado con ROLLBACK).
+  El control del guion dice «NO EXECUTE» porque solo mira permiso por objeto; `app_demo_user` sí ejecuta (por rol).
+- Backend (08): `GET /api/admin/cierres`, `GET /api/admin/modelos` (dominio `admin-modelos`), `/api/admin/espacio` con `grupos` y
+  `limiteMb`; token con `nombre` y `correo: null`. tsc limpio, vitest 196/196.
+- Frontend (07): `src/modules/c3/admin/` (AdminC3, ArbolAdmin, Cierres, EspacioAdmin, Modelos, Usuarios) reemplaza la consola
+  embebida; Registros y Errores del minado reutilizan los de la consola; «Cancelar» pide confirmación. Roles y Tablas «En
+  construcción · tanda 2». Modelos abre el modelo con mapa (GA500). tsc, vitest 137/137, build. Probado a 1366×768 sin errores.
+- Pendiente tanda 2: Tablas (60 tablas, sectores) y Roles/permisos (`PermisosPestana`, `VER_COSTOS`); botones de copias/purga
+  sin endpoint; Registros y Errores con estilo claro de la consola dentro del C3.
+
 ## Siguiente conversación (13/12/2026) · S4 · siguiente pestaña con julio: Administración
 - Dashboard **aprobado** (09/12, commit «F07: S4 · barra…»). Siguiente según el orden del plan (línea «S4 (22 sesiones)»): **Administración**
   (2 sesiones), que incluye corregir los defectos de «Errores del minado» (permisos con `EXECUTE AS OWNER`, codificación `-f 65001`,

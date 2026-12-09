@@ -133,6 +133,58 @@ function DialogoEliminar({ fila, onListo, onCancelar }: { fila: ErrorMinado; onL
   );
 }
 
+/** Confirmación de «Cancelar»: acepta el error y lo deja como está (como las otras acciones, pide confirmar) */
+function DialogoCancelar({ fila, onListo, onCancelar }: { fila: ErrorMinado; onListo: (mensaje: string, ok: boolean) => void; onCancelar: () => void }) {
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
+    setError('');
+    try {
+      const r = await ejecutarAccion(fila.errorId, { accion: 'CANCELAR' });
+      onListo(r.mensaje, r.ok);
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo aceptar el error.'));
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Modal
+      rotulo={`${fila.tabla} · ${fila.clave ?? fila.codigo}`}
+      titulo="Aceptar el error"
+      onCerrar={onCancelar}
+      onEnviar={enviar}
+      pie={
+        <>
+          <button type="button" className={d4.btn} onClick={onCancelar} disabled={enviando}>
+            Volver
+          </button>
+          <button type="submit" className={`${d4.btn} ${d4.pr}`} disabled={enviando}>
+            {enviando ? 'Aceptando…' : 'Sí, aceptar el error'}
+          </button>
+        </>
+      }
+    >
+      <p className={d4.lead}>
+        Se acepta el error y <b>la fila queda como está</b> en la tabla {fila.tabla}; el aviso sale de la lista de errores abiertos.
+      </p>
+      <p className={d4.lead}>
+        {fila.descripcion}
+        {fila.clave ? ` · ${fila.clave}` : ''} · {fechaHoraColombia(fila.fechaDato)}
+      </p>
+      {error && (
+        <p className={styles.aviso2} role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
 /**
  * Pestaña «Errores del minado» (F07, solo administrador): filas con un chequeo del minado en error abierto.
  * Fichas por código, tabla con la explicación al desplegar y cuatro acciones por fila. Horas en Colombia.
@@ -148,6 +200,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
   const [abierta, setAbierta] = useState<string | null>(null);
   const [fecha, setFecha] = useState<ErrorMinado | null>(null);
   const [eliminar, setEliminar] = useState<ErrorMinado | null>(null);
+  const [cancelar, setCancelar] = useState<ErrorMinado | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [version, setVersion] = useState(0);
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
@@ -180,12 +233,13 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
   const alTerminar = (mensaje: string, ok: boolean) => {
     setFecha(null);
     setEliminar(null);
+    setCancelar(null);
     setAbierta(null);
     setAviso({ texto: mensaje, ok });
     recargar();
   };
 
-  async function accion(fila: ErrorMinado, a: Exclude<AccionMinado, 'CAMBIAR_FECHA' | 'ELIMINAR'>) {
+  async function accion(fila: ErrorMinado, a: Exclude<AccionMinado, 'CAMBIAR_FECHA' | 'ELIMINAR' | 'CANCELAR'>) {
     if (ocupado) return;
     setOcupado(true);
     try {
@@ -314,7 +368,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
                           <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => accion(f, 'CORRER')}>
                             Correr
                           </button>
-                          <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => accion(f, 'CANCELAR')} title="Aceptar el error y dejarlo como está">
+                          <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => setCancelar(f)} title="Aceptar el error y dejarlo como está">
                             Cancelar
                           </button>
                           <button type="button" className={`${styles.btn} ${styles.btnS} ${styles.btnPeligro}`} disabled={ocupado} onClick={() => setEliminar(f)}>
@@ -344,6 +398,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
       </div>
 
       {fecha && <DialogoFecha fila={fecha} columnas={columnas[fecha.tabla] ?? []} onListo={alTerminar} onCancelar={() => setFecha(null)} />}
+      {cancelar && <DialogoCancelar fila={cancelar} onListo={alTerminar} onCancelar={() => setCancelar(null)} />}
       {eliminar && <DialogoEliminar fila={eliminar} onListo={alTerminar} onCancelar={() => setEliminar(null)} />}
     </main>,
   );

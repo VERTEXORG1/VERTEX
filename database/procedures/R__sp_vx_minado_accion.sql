@@ -20,6 +20,11 @@ GO
 --                  fila tiene dependientes, NO borra y devuelve el motivo (nunca se desactiva ningun disparador).
 -- Una transaccion por accion (XACT_ABORT ON). Resultado en @Ok / @Mensaje y, con @Silencioso = 0, en una fila.
 -- Si el error se corrige (la revision ya no lo ve), queda CORREGIDO con Accion, Usuario, ValorAnterior y ValorNuevo.
+-- PERMISOS (09/12): WITH EXECUTE AS OWNER. El usuario de la app (app_demo_user) solo tiene EXECUTE; el SQL dinamico (sp_executesql) rompe el
+--   encadenamiento de propietario y le negaba UPDATE/DELETE. No se dan permisos a tablas. Como dentro SUSER_SNAME()/USER_NAME() devuelven al
+--   propietario (dbo), el actor sale de @Usuario (lo pasa el backend: admin-minado.repository.ts) y, si viene vacio, de ORIGINAL_LOGIN().
+--   Al correr como propietario el SQL dinamico es mas delicado: solo se arma con tablas de la lista fija, columnas de la lista blanca validadas
+--   contra sys.columns, nombres con QUOTENAME y valores por parametro (nunca concatenados).
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_minado_accion
     @ErrorId    BIGINT,
@@ -30,6 +35,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_minado_accion
     @Silencioso BIT           = 0,
     @Ok         BIT           = NULL OUTPUT,
     @Mensaje    NVARCHAR(400) = NULL OUTPUT
+WITH EXECUTE AS OWNER
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -43,7 +49,8 @@ BEGIN
     DECLARE @propia BIT = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @abierta BIT = 0, @tx BIT = 0;   -- @tx: esta accion ya abrio transaccion o punto de guardado
 
-    SET @Usuario = ISNULL(NULLIF(LTRIM(RTRIM(@Usuario)), N''), CONVERT(NVARCHAR(100), SUSER_SNAME()));
+    SET @Columna = NULLIF(LTRIM(RTRIM(@Columna)), N'');
+    SET @Usuario = ISNULL(NULLIF(LTRIM(RTRIM(@Usuario)), N''), CONVERT(NVARCHAR(100), ORIGINAL_LOGIN()));
 
     SELECT @FilaId = e.FilaId, @Cod = e.Codigo, @EEst = e.Estado, @Tabla = f.Tabla, @Clave = f.Clave, @FEst = f.Estado, @Mes = c.Mes
     FROM dbo.MinadoError e
@@ -66,7 +73,8 @@ BEGIN
          N'CambiosEstado', N'EventosInversor', N'IntervencionesMantenimiento', N'CargasOrdenesMant', N'LecturasMedidorEnergia',
          N'AvisosLecturasSinIdentificar', N'PaquetesAdquisicion')
     BEGIN
-        SET @obj = OBJECT_ID(N'dbo.' + QUOTENAME(@Tabla), N'U');
+        SET @obj = OBJECT_ID(N'dbo.' + QUOTENAME(@Tabla), N'U');   -- NULL si no es una tabla de dbo: entonces @pred queda NULL y no se arma SQL
+        IF @obj IS NOT NULL
         SELECT @pred = CASE WHEN COUNT(*) = 1
                             THEN N'CONVERT(NVARCHAR(100), ' + MAX(QUOTENAME(c.name)) + N') = @clave'
                             ELSE N'CONVERT(NVARCHAR(100), CONCAT_WS(N''|'', ' + STRING_AGG(CONVERT(NVARCHAR(MAX), QUOTENAME(c.name)), N', ') WITHIN GROUP (ORDER BY ic.key_ordinal) + N')) = @clave' END

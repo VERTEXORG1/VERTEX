@@ -10,6 +10,7 @@ const admin = [authenticate, authorize('ADMINISTRADOR')];
 
 adminEspacioRouter.get('/espacio', ...admin, c.getEspacio);
 adminEspacioRouter.put('/espacio/umbral', ...admin, c.putUmbral);
+adminEspacioRouter.get('/cierres', ...admin, c.getCierres);
 adminEspacioRouter.get('/compilaciones', ...admin, c.getCompilaciones);
 adminEspacioRouter.post('/compilaciones/:mes', ...admin, c.postCompilar);
 adminEspacioRouter.get('/compilaciones/:mes/lineas/:linea/grafica.svg', ...admin, c.getGrafica);

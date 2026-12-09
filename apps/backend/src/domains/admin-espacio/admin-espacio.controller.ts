@@ -36,6 +36,15 @@ export async function getEspacio(_req: Request, res: Response) {
   }
 }
 
+/** GET /api/admin/cierres → { cierres: CierreMes[] } (mes, estado, archivos con huella y copias) */
+export async function getCierres(_req: Request, res: Response) {
+  try {
+    res.json({ cierres: await svc.listarCierres() });
+  } catch (err) {
+    responder(res, err, 'cierres mensuales');
+  }
+}
+
 export async function putUmbral(req: Request, res: Response) {
   try {
     const u: unknown = req.body?.umbralPct;

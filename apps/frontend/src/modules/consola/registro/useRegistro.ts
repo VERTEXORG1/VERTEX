@@ -7,7 +7,7 @@ const CERO: ContadoresRegistro = { cambios: 0, manuales: 0, automaticos: 0, fall
 const CERO_AREA: PorAreaRegistro = { todo: 0, SEG: 0, PLA: 0, AJU: 0, PRO: 0, MAN: 0 };
 
 /** Registro de cambios con filtros (área y días); al cambiar un filtro vuelve a pedir desde el principio */
-export function useRegistro() {
+export function useRegistro(activo = true) {
   const [area, setArea] = useState<AreaRegistro | ''>('');
   /** Acción elegida en el árbol (id de `ACCIONES_POR_AREA`): el servidor filtra por su área y aquí se afinan las filas */
   const [accionId, setAccionId] = useState('');
@@ -25,6 +25,7 @@ export function useRegistro() {
   const cargando = cargadoClave !== clave;
 
   useEffect(() => {
+    if (!activo) return;
     const mia = ++version.current;
     let vigente = true;
     setCargandoMas(false);
@@ -47,7 +48,7 @@ export function useRegistro() {
     return () => {
       vigente = false;
     };
-  }, [area, desde, hasta, vuelta]);
+  }, [area, desde, hasta, vuelta, activo]);
 
   const masFilas = useCallback(() => {
     const mia = version.current;

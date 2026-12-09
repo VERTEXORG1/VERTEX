@@ -3,11 +3,13 @@ import emblema from '../../assets/vertex-emblema.jpg';
 import { leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { ConsolaPage } from '../consola/ConsolaPage';
 import { fechaHoraColombia } from '../consola/fechaColombia';
 import { puedeVerConsola } from '../consola/puedeVerConsola';
 import { guardarTema, useTema } from '../consola/tema';
 import { AnilloBateria, AnilloDisco } from './Anillos';
+import { AdminC3 } from './admin/AdminC3';
+import { AdminProvider, tituloSub, useAdmin } from './admin/adminContext';
+import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolC3 } from './ArbolC3';
 import { DashCabecera } from './DashCabecera';
 import { DashboardC3 } from './DashboardC3';
@@ -56,8 +58,17 @@ interface C3Props {
 export function C3Page(props: C3Props) {
   return (
     <SeleccionProvider>
-      <C3Interior {...props} />
+      <C3Admin {...props} />
     </SeleccionProvider>
+  );
+}
+
+/** Estado de Administración (subvista y registro de cambios) vive fuera de C3Interior para no perderse al cambiar de pestaña */
+function C3Admin(props: C3Props) {
+  return (
+    <AdminProvider>
+      <C3Interior {...props} />
+    </AdminProvider>
   );
 }
 
@@ -140,12 +151,16 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   }, [limpiar, visibles]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
+  const { sub: subAdmin, abrir: abrirAdmin } = useAdmin();
+  useEffect(() => {
+    if (enAdmin) abrirAdmin();
+  }, [enAdmin, abrirAdmin]);
   const actual = PESTANAS.find((p) => p.clave === pestana)!;
   const texto = textoSeleccion(seleccion);
 
   let contenido: React.ReactNode;
   if (enAdmin) {
-    contenido = <ConsolaPage embebida onVolver={() => setPestana('planta')} onLogout={onLogout} onUsuarios={onUsuarios} />;
+    contenido = <AdminC3 onUsuarios={onUsuarios} />;
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
@@ -161,7 +176,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   }
 
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} c3claro` : ''} ${quieto ? styles.quieto : ''} ${enAdmin ? styles.admin : ''}`} data-tema={claro ? 'claro' : 'oscuro'} data-movimiento={quieto ? 'quieto' : 'activo'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} c3claro` : ''} ${quieto ? styles.quieto : ''}`} data-tema={claro ? 'claro' : 'oscuro'} data-movimiento={quieto ? 'quieto' : 'activo'}>
       <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
         <span className={styles.emb}>
           <img src={emblema} alt="" />
@@ -208,14 +223,18 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
         ) : (
           <>
             <h1>{actual.texto}</h1>
-            <span className={styles.ruta}>{texto || 'Todas las líneas'}</span>
+            <span className={styles.ruta}>{enAdmin ? tituloSub(subAdmin) : texto || 'Todas las líneas'}</span>
           </>
         )}
         {pestana !== 'dash' && arbol.status === 'data' && arbol.data.actualizado && (
           <span className={styles.actualizado}>Actualizado {fechaHoraColombia(arbol.data.actualizado)}</span>
         )}
       </div>
-      {!enAdmin && (
+      {enAdmin ? (
+        <aside className={styles.col} aria-label="Administración">
+          <ArbolAdmin />
+        </aside>
+      ) : (
         <aside className={styles.col} aria-label="Árbol de la planta">
           {arbol.status === 'data' ? (
             <ArbolC3 arbol={arbol.data} />

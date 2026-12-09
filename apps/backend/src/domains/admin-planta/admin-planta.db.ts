@@ -61,6 +61,16 @@ export async function ejecutarSp(nombre: string, parametros: Parametro[]): Promi
   }
 }
 
+/** Consulta de solo lectura (texto fijo, sin parametros del usuario) → filas */
+export async function ejecutarConsulta(texto: string): Promise<Record<string, unknown>[]> {
+  try {
+    const r = await new sql.Request().query(texto);
+    return (r.recordset ?? []) as Record<string, unknown>[];
+  } catch (err) {
+    throw traducir(err);
+  }
+}
+
 /** Parametros comunes de toda escritura */
 export function escritura(actorId: string, ip: string | null): Parametro[] {
   return [

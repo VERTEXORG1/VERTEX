@@ -2,6 +2,10 @@
 export interface TokenPayload {
   userId: string;
   email: string | null;
+  /** Nombre completo, para el menú (tokens anteriores no lo traen) */
+  nombre?: string;
+  /** Reservado: correo visible en el menú; vacío (null) hasta que se decida mostrarlo */
+  correo?: string | null;
   username: string;
   /** Role codes from dbo.Roles (e.g. ADMINISTRADOR); a user may have several */
   rol: string[];

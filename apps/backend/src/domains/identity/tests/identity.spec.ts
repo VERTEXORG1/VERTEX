@@ -32,6 +32,8 @@ describe('POST /api/identity/login', () => {
       expect(res.body.debe_cambiar).toBe(false);
       const payload = jwt.decode(res.body.token) as TokenPayload;
       expect(payload).toMatchObject({ username: 'operador', rol: ['CONSULTA'], debe_cambiar: false });
+      expect(typeof payload.nombre).toBe('string');
+      expect(payload.correo).toBeNull();
     }
     expect(fake.porNombre('operador')!.ultimo_acceso).toBeInstanceOf(Date);
     expect(fake.auditoria.filter((a) => a.accion === 'LOGIN' && a.resultado === 'EXITO')).toHaveLength(2);

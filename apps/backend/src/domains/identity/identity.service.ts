@@ -57,6 +57,8 @@ function firmarToken(usuario: UsuarioLogin, debeCambiar: boolean): Sesion {
   const payload: TokenPayload = {
     userId: usuario.usuario_id,
     email: usuario.email,
+    nombre: usuario.nombre,
+    correo: null,
     username: usuario.username,
     rol: usuario.roles,
     debe_cambiar: debeCambiar,

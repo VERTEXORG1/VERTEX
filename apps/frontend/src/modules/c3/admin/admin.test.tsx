@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+const llamar = vi.hoisted(() => vi.fn());
+vi.mock('../../consola/adminApi', async (orig) => ({ ...(await orig<object>()), llamarAdmin: llamar }));
+
+import { AdminC3 } from './AdminC3';
+import { ArbolAdmin } from './ArbolAdmin';
+import { AdminProvider, useAdmin } from './adminContext';
+import { estadoDestino } from './adminC3.service';
+import { fx } from './formato';
+
+const REG = { filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 12, SEG: 5, PLA: 3, AJU: 2, PRO: 1, MAN: 1 }, desplazar: 0, tam: 50 };
+const ESPACIO = {
+  datosUsadosMb: 2610, datosArchivoMb: 0, logUsadosMb: 10, logArchivoMb: 0, discoTotalMb: null, discoLibreMb: null, reservaMb: 0, capacidadMb: 10240, porcentaje: 25.5,
+  limite: 'LIMITE_10GB', umbralPct: 80, metaPct: 50, ultimaCompilacion: null, ultimaPurgaUtc: null, limiteMb: 10240,
+  grupos: [{ codigo: 'INV', nombre: 'LecturasInversor5min', mb: 1454, filas: 100 }, { codigo: 'NODO', nombre: 'LecturasNodo5min', mb: 389, filas: 10 }],
+};
+const MODELOS = {
+  modelos: [
+    { modeloInversorId: 1, marca: 'Yaskawa', modelo: 'GA500', protocolo: 'MODBUS_RTU', funcionesModbus: '3,6', baudios: 19200, paridad: 'E', notas: null, activo: true, inversores: 120,
+      registros: [{ mapaId: 1, variableCodigo: 'FRECUENCIA_SALIDA', variableNombre: 'Frecuencia', unidad: 'Hz', registro: 36, registroAlto: null, tipoDato: 'UINT16', escala: 0.01, columnaLectura: 'frecuencia', confirmado: true, vigenteDesde: '2026-07-01' }] },
+    { modeloInversorId: 2, marca: 'ABB', modelo: 'ACS', protocolo: 'MODBUS_RTU', funcionesModbus: null, baudios: 9600, paridad: 'N', notas: null, activo: false, inversores: 0,
+      registros: [{ mapaId: 2, variableCodigo: 'BUS_DC', variableNombre: null, unidad: 'V', registro: 49, registroAlto: null, tipoDato: 'UINT16', escala: 1, columnaLectura: null, confirmado: false, vigenteDesde: null }] },
+  ],
+};
+const USUARIOS = { usuarios: [{ usuario_id: 'u1', username: 'admin.demo', nombre: 'Administración', email: null, activo: true, roles: ['ADMINISTRADOR'], debe_cambiar_password: false, bloqueado: false, ultimo_acceso: '2026-12-09T15:00:00Z', creado_en: null }] };
+const ERRORES_RESUMEN = [{ codigo: 'X1', descripcion: 'Fila rara', tabla: 'Paros', accionSugerida: 'Revisar', abiertos: 1 }];
+const ERROR_FILA = { errorId: 7, filaId: 1, codigo: 'X1', tabla: 'Paros', clave: 'k1', fechaDato: '2026-07-02T10:00:00Z', detalle: null, descripcion: 'Fila rara', explicacion: null, accionSugerida: null, estado: 'ABIERTO', creado: null, usuario: null, accion: null, valorAnterior: null, valorNuevo: null };
+
+const respuestas: Record<string, unknown> = {
+  '/api/admin/cierres': { cierres: [] },
+  '/api/admin/compilaciones': { compilaciones: [] },
+  '/api/admin/espacio': ESPACIO,
+  '/api/admin/modelos': MODELOS,
+  '/api/identity/usuarios': USUARIOS,
+};
+
+function Cambiar({ a }: { a: Parameters<ReturnType<typeof useAdmin>['setSub']>[0] }) {
+  const { setSub, abrir } = useAdmin();
+  return <button onClick={() => { abrir(); setSub(a); }}>ir-{a}</button>;
+}
+function Abrir() {
+  const { abrir } = useAdmin();
+  useEffect(() => abrir(), [abrir]);
+  return null;
+}
+const montar = (extra?: React.ReactNode, onUsuarios?: () => void) =>
+  render(
+    <AdminProvider>
+      <Abrir />
+      <ArbolAdmin />
+      <AdminC3 onUsuarios={onUsuarios} />
+      {extra}
+    </AdminProvider>,
+  );
+
+beforeEach(() => {
+  llamar.mockImplementation(async (path: string) => {
+    if (path.startsWith('/api/admin/auditoria')) return REG;
+    if (path.startsWith('/api/admin/minado/resumen')) return ERRORES_RESUMEN;
+    if (path.startsWith('/api/admin/minado/errores')) return [ERROR_FILA];
+    if (path.startsWith('/api/admin/minado/columnas-fecha')) return { Paros: ['Instante'] };
+    if (path.startsWith('/api/admin/minado/errores/') ) return { ok: true, mensaje: 'hecho' };
+    const clave = path.split('?')[0];
+    if (clave in respuestas) return respuestas[clave];
+    throw new Error(`ruta sin simular ${path}`);
+  });
+});
+afterEach(() => {
+  cleanup();
+  llamar.mockReset();
+});
+
+describe('Administración del C3', () => {
+  it('árbol con las subvistas en el orden del boceto y Errores del minado tras Registros', () => {
+    montar();
+    const nombres = within(screen.getByRole('tree')).getAllByRole('button').map((b) => b.textContent);
+    expect(nombres.slice(0, 5)).toEqual(['Cierres mensuales', 'Espacio (copias de seguridad)', 'Modelos', 'Usuarios', 'Roles']);
+    const i = nombres.findIndex((n) => n?.startsWith('▶Registros'));
+    expect(i).toBe(5);
+    expect(nombres[i + 1]).toBe('Errores del minado');
+    expect(nombres[nombres.length - 1]).toBe('Tablas');
+  });
+
+  it('Cierres mensuales vacío: aviso, 5 pasos en gris y nada inventado', async () => {
+    montar();
+    expect(await screen.findByText(/Aún no hay meses cerrados/)).toBeTruthy();
+    const dibujo = screen.getByRole('img', { name: 'Cierre mensual' });
+    expect(within(dibujo as unknown as HTMLElement).getByText('Purga del detalle')).toBeTruthy();
+    expect(dibujo.querySelectorAll('circle')).toHaveLength(5);
+    expect(dibujo.textContent).not.toContain('✓');
+  });
+
+  it('Espacio: indicadores con coma decimal y leyenda por grupo', async () => {
+    montar();
+    fireEvent.click(screen.getByText('Espacio (copias de seguridad)'));
+    expect(await screen.findByText('2,55')).toBeTruthy();
+    expect(screen.getByText(/LecturasInversor5min 1,42 GB/)).toBeTruthy();
+    expect(screen.getAllByText(/Aún no hay meses cerrados/).length).toBeGreaterThan(0);
+  });
+
+  it('Modelos: el clic en la fila cambia el mapa de registros y el alta está deshabilitada', async () => {
+    montar();
+    fireEvent.click(screen.getByText('Modelos'));
+    expect(await screen.findByText('FRECUENCIA_SALIDA')).toBeTruthy();
+    expect(screen.getByText('0024')).toBeTruthy();
+    fireEvent.click(screen.getByText('ABB'));
+    expect(screen.getByText('BUS_DC')).toBeTruthy();
+    expect(screen.queryByText('FRECUENCIA_SALIDA')).toBeNull();
+    expect(screen.getByText('por confirmar')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Dar de alta' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('Usuarios: lista y «Crear usuario» abre la gestión existente', async () => {
+    const abrir = vi.fn();
+    montar(undefined, abrir);
+    fireEvent.click(screen.getByRole('tree').querySelectorAll('button')[3]);
+    expect(await screen.findByText('admin.demo')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }));
+    expect(abrir).toHaveBeenCalledTimes(1);
+  });
+
+  it('Roles y Tablas: marco en construcción', () => {
+    montar(<><Cambiar a="roles" /></>);
+    fireEvent.click(screen.getByText('ir-roles'));
+    expect(screen.getByText('En construcción · tanda 2')).toBeTruthy();
+  });
+
+  it('Registros: el árbol muestra las áreas con su número', async () => {
+    montar();
+    fireEvent.click(screen.getByText('Registros'));
+    await waitFor(() => expect(screen.getByText('Seguridad').closest('button')!.textContent).toContain('5'));
+  });
+
+  it('Errores del minado: «Cancelar» pide confirmación antes de aceptar el error', async () => {
+    montar();
+    fireEvent.click(screen.getByText('Errores del minado'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    const llamadasAccion = () => llamar.mock.calls.filter((c) => String(c[0]).includes('/accion'));
+    expect(llamadasAccion()).toHaveLength(0);
+    expect(screen.getByText('Aceptar el error')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, aceptar el error' }));
+    await waitFor(() => expect(llamadasAccion()).toHaveLength(1));
+    expect(llamadasAccion()[0][1]).toMatchObject({ method: 'POST', body: { accion: 'CANCELAR' } });
+  });
+});
+
+describe('utilidades', () => {
+  it('fx usa coma decimal', () => {
+    expect(fx(2.5, 2)).toBe('2,50');
+  });
+  it('estadoDestino: ok, parcial o falta', () => {
+    const copia = (destino: 'DRIVE' | 'USB', v: string | null) => ({ destino, copiadoEn: v, verificadoEn: v, huellaOk: true, referencia: null, nota: null });
+    const arch = (copias: ReturnType<typeof copia>[]) => ({ archivoId: 1, linea: 1, lineaCodigo: 'L1', tipo: 'X', nombreArchivo: 'a', huellaHex: null, tamanoBytes: 1, filas: 1, generadoEn: null, copiasRequeridas: 4, copiasVerificadas: 0, destinosFaltantes: [], copias });
+    const c = { mes: '2026-07', estado: 'COMPILADO', archivadoEn: null, restauracionOk: null, filasDetalle: null, archivos: [arch([copia('DRIVE', 'x')]), arch([])] };
+    expect(estadoDestino(c, 'DRIVE')).toBe('parcial');
+    expect(estadoDestino(c, 'USB')).toBe('falta');
+    expect(estadoDestino({ ...c, archivos: [arch([copia('DRIVE', 'x')])] }, 'DRIVE')).toBe('ok');
+  });
+});

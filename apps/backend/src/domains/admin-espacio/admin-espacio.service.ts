@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { ejecutarSp } from '../admin-planta/admin-planta.db';
+import { ejecutarConsulta, ejecutarSp } from '../admin-planta/admin-planta.db';
 import type { FilaCero, FilaLote } from './csv';
 import { generarSvg, type PuntoHora, type TramoProduccion } from './grafica-svg';
 
@@ -45,9 +45,148 @@ export function mesAnterior(ahora = new Date()): string {
   return new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 }
 
+export type GrupoEspacioCodigo = 'LECTURAS_INVERSOR' | 'LECTURAS_NODO' | 'MEDICIONES' | 'CAMBIOS_PAROS' | 'RESUMENES' | 'OTRAS';
+
+export interface GrupoEspacio {
+  codigo: GrupoEspacioCodigo;
+  nombre: string;
+  mb: number;
+  filas: number;
+}
+
+/** Grupos del boceto: tablas (con sus índices) que cuenta cada uno; «Otras» es el resto de la base */
+const GRUPOS: { codigo: Exclude<GrupoEspacioCodigo, 'OTRAS'>; nombre: string; tablas: string[] }[] = [
+  { codigo: 'LECTURAS_INVERSOR', nombre: 'LecturasInversor5min', tablas: ['LecturasInversor5min'] },
+  { codigo: 'LECTURAS_NODO', nombre: 'LecturasNodo5min', tablas: ['LecturasNodo5min'] },
+  { codigo: 'MEDICIONES', nombre: 'Mediciones', tablas: ['Mediciones'] },
+  { codigo: 'CAMBIOS_PAROS', nombre: 'CambiosEstado y Paros', tablas: ['CambiosEstado', 'Paros'] },
+  {
+    codigo: 'RESUMENES',
+    nombre: 'Resúmenes mensuales',
+    tablas: ['ResumenMensualEquipo', 'ResumenMensualToma', 'ResumenMensualLinea', 'ResumenMensualNodo', 'ResumenMedicionHora', 'CompilacionesMensuales', 'GraficasMensuales'],
+  },
+];
+
+const lista = (t: string[]) => t.map((x) => `'${x}'`).join(',');
+
+/** Tamaño (MB de páginas usadas, con índices y LOB) y filas por tabla de la base actual; tablas fijas del código, sin entrada del usuario */
+const SQL_TAMANO_TABLAS = `
+  SELECT t.name AS tabla,
+         CAST(SUM(CASE WHEN p.index_id IN (0, 1) THEN p.rows ELSE 0 END) AS BIGINT) AS filas,
+         CAST(SUM(a.used_pages) * 8 / 1024.0 AS DECIMAL(14, 1)) AS mb
+  FROM sys.tables t
+  JOIN sys.partitions p ON p.object_id = t.object_id
+  JOIN sys.allocation_units a ON a.container_id = p.partition_id
+  WHERE t.name IN (${lista(GRUPOS.flatMap((g) => g.tablas))})
+  GROUP BY t.name`;
+
+/** Tamaño por grupo de tablas; «Otras» = datos usados − suma de los demás grupos. Tablas ausentes cuentan 0 */
+export async function gruposEspacio(datosUsadosMb: number): Promise<GrupoEspacio[]> {
+  const filas = await ejecutarConsulta(SQL_TAMANO_TABLAS);
+  const porTabla = new Map(filas.map((f) => [String(f.tabla), { mb: Number(f.mb ?? 0), filas: Number(f.filas ?? 0) }]));
+  const grupos: GrupoEspacio[] = GRUPOS.map((g) => ({
+    codigo: g.codigo,
+    nombre: g.nombre,
+    mb: Math.round(g.tablas.reduce((s, t) => s + (porTabla.get(t)?.mb ?? 0), 0) * 10) / 10,
+    filas: g.tablas.reduce((s, t) => s + (porTabla.get(t)?.filas ?? 0), 0),
+  }));
+  const suma = grupos.reduce((s, g) => s + g.mb, 0);
+  grupos.push({ codigo: 'OTRAS', nombre: 'Otras', mb: Math.max(0, Math.round((datosUsadosMb - suma) * 10) / 10), filas: 0 });
+  return grupos;
+}
+
+/**
+ * Espacio de la base (campos del procedimiento en camelCase) + `grupos` (MB por grupo de tablas) y
+ * `limiteMb` = capacidadMb (10 240 = 10 GB, `limite` 'LIMITE_10GB'). El total frente al límite es datosUsadosMb / limiteMb.
+ */
 export async function obtenerEspacio() {
   const r = await ejecutarSp('dbo.sp_vx_espacio_obtener', []);
-  return camel(r.recordset[0] ?? {});
+  const base = camel(r.recordset[0] ?? {});
+  const usados = Number(base.datosUsadosMb ?? 0);
+  return { ...base, grupos: await gruposEspacio(usados), limiteMb: Number(base.capacidadMb ?? 10240) };
+}
+
+export interface CopiaCierre {
+  destino: string;
+  copiadoEn: string | null;
+  verificadoEn: string | null;
+  huellaOk: boolean | null;
+  referencia: string | null;
+  nota: string | null;
+}
+
+export interface ArchivoCierre {
+  archivoId: number;
+  linea: number | null;
+  lineaCodigo: string | null;
+  tipo: string;
+  nombreArchivo: string;
+  huellaHex: string;
+  tamanoBytes: number;
+  filas: number;
+  generadoEn: string | null;
+  copiasRequeridas: number;
+  copiasVerificadas: number;
+  destinosFaltantes: string[];
+  copias: CopiaCierre[];
+}
+
+export interface CierreMes {
+  mes: string;
+  estado: string;
+  archivadoEn: string | null;
+  /** La restauración con diferencia 0 es requisito para archivar: ARCHIVADO/PURGADO = true; si no, false */
+  restauracionOk: boolean;
+  filasDetalle: number | null;
+  archivos: ArchivoCierre[];
+}
+
+const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
+
+/** Un mes por fila (compilaciones) con sus archivos y el estado de cada copia (DRIVE, CORREO_1, CORREO_2, USB). Sin datos → [] */
+export async function listarCierres(): Promise<CierreMes[]> {
+  const [comp, arch] = await Promise.all([ejecutarSp('dbo.sp_vx_compilaciones_listar', []), ejecutarSp('dbo.sp_vx_archivo_mensual_listar', [['mes', sql.Date, null], ['planta_id', sql.UniqueIdentifier, null]])]);
+  const [archivos = [], copias = []] = arch.recordsets;
+  const copiasDe = new Map<number, CopiaCierre[]>();
+  for (const k of copias) {
+    const id = Number(k.archivo_id);
+    const l = copiasDe.get(id) ?? [];
+    l.push({ destino: String(k.destino), copiadoEn: iso(k.copiado_en), verificadoEn: iso(k.verificado_en), huellaOk: k.huella_ok == null ? null : Boolean(k.huella_ok), referencia: txt(k.referencia), nota: txt(k.nota) });
+    copiasDe.set(id, l);
+  }
+  const porMes = new Map<string, ArchivoCierre[]>();
+  for (const a of archivos) {
+    const mes = textoMes(a.mes) ?? '';
+    const l = porMes.get(mes) ?? [];
+    l.push({
+      archivoId: Number(a.archivo_id),
+      linea: num(a.linea),
+      lineaCodigo: txt(a.linea_codigo),
+      tipo: String(a.tipo),
+      nombreArchivo: String(a.nombre_archivo),
+      huellaHex: String(a.huella_hex ?? '').toLowerCase(),
+      tamanoBytes: Number(a.tamano_bytes ?? 0),
+      filas: Number(a.filas ?? 0),
+      generadoEn: iso(a.generado_en),
+      copiasRequeridas: Number(a.copias_requeridas ?? 0),
+      copiasVerificadas: Number(a.copias_verificadas ?? 0),
+      destinosFaltantes: String(a.destinos_faltantes ?? '').split(',').filter(Boolean),
+      copias: copiasDe.get(Number(a.archivo_id)) ?? [],
+    });
+    porMes.set(mes, l);
+  }
+  return comp.recordset.map((c) => {
+    const mes = textoMes(c.mes) ?? '';
+    const estado = String(c.estado);
+    return {
+      mes,
+      estado,
+      archivadoEn: iso(c.archivado_en),
+      restauracionOk: estado === 'ARCHIVADO' || estado === 'PURGADO',
+      filasDetalle: num(c.filas_detalle),
+      archivos: porMes.get(mes) ?? [],
+    };
+  });
 }
 
 export async function guardarUmbral(actorId: string, umbralPct: number | null, motivo: string) {

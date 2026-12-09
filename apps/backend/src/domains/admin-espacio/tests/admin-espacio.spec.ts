@@ -10,10 +10,11 @@ import { mesAnterior, tareaDiaria } from '../admin-espacio.service';
 type Fila = Record<string, unknown>;
 const res = (...sets: Fila[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
 
-const { ejecutarSp } = vi.hoisted(() => ({ ejecutarSp: vi.fn() }));
+const { ejecutarSp, ejecutarConsulta } = vi.hoisted(() => ({ ejecutarSp: vi.fn(), ejecutarConsulta: vi.fn() }));
 vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../admin-planta/admin-planta.db')>()),
   ejecutarSp,
+  ejecutarConsulta,
 }));
 
 const app = createApp();
@@ -36,6 +37,11 @@ const DETALLE = [{ cero: 'CERO-001', variable_codigo: 'TEMPERATURA_MOT', hora: n
 
 beforeEach(() => {
   ejecutarSp.mockReset();
+  ejecutarConsulta.mockReset().mockResolvedValue([
+    { tabla: 'LecturasInversor5min', filas: 100, mb: 177.1 },
+    { tabla: 'Paros', filas: 5, mb: 0.6 },
+    { tabla: 'CambiosEstado', filas: 2, mb: 0.1 },
+  ]);
   ejecutarSp.mockImplementation(async (nombre: string) => {
     if (nombre.endsWith('espacio_obtener')) return res([{ datos_usados_mb: 1000, disco_libre_mb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbral_pct: 80, ultima_compilacion: new Date('2026-10-01T00:00:00Z') }]);
     if (nombre.endsWith('compilaciones_listar')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 10, graficas: 6 }]);
@@ -49,6 +55,7 @@ describe('seguridad', () => {
   it.each([
     ['get', '/api/admin/espacio'],
     ['put', '/api/admin/espacio/umbral'],
+    ['get', '/api/admin/cierres'],
     ['get', '/api/admin/compilaciones'],
     ['post', '/api/admin/compilaciones/2026-10'],
     ['get', '/api/admin/compilaciones/2026-10/lineas/1/grafica.svg'],
@@ -65,6 +72,33 @@ describe('GET /espacio', () => {
     const r = await request(app).get('/api/admin/espacio').set(admin);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ datosUsadosMb: 1000, discoLibreMb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbralPct: 80, ultimaCompilacion: '2026-10' });
+  });
+
+  it('agrega el tamaño por grupo de tablas (las ausentes en 0) y el total frente al límite', async () => {
+    const r = await request(app).get('/api/admin/espacio').set(admin);
+    const g = Object.fromEntries(r.body.grupos.map((x: { codigo: string; mb: number }) => [x.codigo, x.mb]));
+    expect(r.body.grupos.map((x: { codigo: string }) => x.codigo)).toEqual(['LECTURAS_INVERSOR', 'LECTURAS_NODO', 'MEDICIONES', 'CAMBIOS_PAROS', 'RESUMENES', 'OTRAS']);
+    expect(g).toMatchObject({ LECTURAS_INVERSOR: 177.1, LECTURAS_NODO: 0, MEDICIONES: 0, CAMBIOS_PAROS: 0.7, RESUMENES: 0, OTRAS: 822.2 });
+    expect(r.body.limiteMb).toBe(10240);
+  });
+});
+
+describe('GET /cierres', () => {
+  it('une compilaciones con archivos y copias; sin archivos devuelve lista vacía por mes', async () => {
+    ejecutarSp.mockImplementation(async (nombre: string) => {
+      if (nombre.endsWith('compilaciones_listar')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'ARCHIVADO', filas_detalle: 10, archivado_en: new Date('2026-11-05T00:00:00Z') }, { mes: new Date('2026-11-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 4 }]);
+      return res(
+        [{ archivo_id: 1, mes: new Date('2026-10-01T00:00:00Z'), linea: 2, linea_codigo: 'L2', tipo: 'DATOS_5MIN', nombre_archivo: 'a.vx', huella_hex: 'ABCD', tamano_bytes: 99, filas: 10, copias_requeridas: 4, copias_verificadas: 1, destinos_faltantes: 'USB,CORREO_2' }],
+        [{ archivo_id: 1, destino: 'DRIVE', copiado_en: new Date('2026-11-01T00:00:00Z'), verificado_en: new Date('2026-11-01T00:00:00Z'), huella_ok: true, referencia: 'r', nota: null }],
+      );
+    });
+    const r = await request(app).get('/api/admin/cierres').set(admin);
+    expect(r.status).toBe(200);
+    expect(r.body.cierres).toHaveLength(2);
+    expect(r.body.cierres[0]).toMatchObject({ mes: '2026-10', estado: 'ARCHIVADO', restauracionOk: true, archivadoEn: '2026-11-05T00:00:00.000Z' });
+    expect(r.body.cierres[0].archivos[0]).toMatchObject({ archivoId: 1, linea: 2, huellaHex: 'abcd', copiasRequeridas: 4, copiasVerificadas: 1, destinosFaltantes: ['USB', 'CORREO_2'] });
+    expect(r.body.cierres[0].archivos[0].copias[0]).toMatchObject({ destino: 'DRIVE', huellaOk: true });
+    expect(r.body.cierres[1]).toMatchObject({ mes: '2026-11', restauracionOk: false, archivos: [] });
   });
 });
 
