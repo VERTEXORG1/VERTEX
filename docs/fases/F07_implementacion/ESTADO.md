@@ -598,7 +598,22 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   `@ini` = 0001-01-01 menos 1 día. Ahora parte de 0001-01-02.
 - Queda en la base la función vieja `fn_vx_lecturas_cero` (renombrada en el repo; nadie la usa). Se quita al recrear `VERTEX_PRUEBA`.
 
-## Siguiente conversación (09/12/2026) · S3 · bloque 1 del minado tras la V031
+## S3 · bloque 1b tras la V031 (09/12/2026, «sí»; sin commit)
+- `database/scripts/minado_S3_bloque1b.sh` (servidor `/root/s3b1b`), solo `sp_vx_*`, idempotente (2.ª corrida: 0 cambios):
+  - `TramosLinea.activo` como el boceto C3: 106 activos (L1 20, L2 18, L3 16, L4 20, L5 14, L6 18), 14 inactivos.
+  - Puntos 3 y 4 en las 60 cajas (tramo Tnn → caja `Lx-Cyy`, yy = ceil(nn/2); impar 3, par 4; guardamotor 1,6–2,5 A): 240 puntos.
+  - Los 120 inversores de tramo (también los de tramos inactivos) en su punto desde 01/07 00:00 UTC, con equipo `MT-nnn` y motor.
+- Verificador aparte (agente Sonnet): `verificar_S3_bloque1b.sql` 39/0, CONFORME. `verificar_S3_bloque1.sql` ajustado en 9 chequeos
+  (cuenta solo puntos 1–2 e inversores de CERO; «tramos sin toma» espera 0): 77/1. El fallo restante es previo, del bloque 3
+  («LecturasInversor5min sin lecturas» espera 0); queda pendiente actualizar ese chequeo.
+- Decisión del usuario (09/12): **no se sella ni se cierra nada ahora**. El sello de julio se revisa solo después de minar julio y
+  agosto; luego: verificar julio → comprimir → a la nube, y en el servidor quedan solo los eventos.
+
+## Siguiente conversación (09/12/2026) · S3 · bloque 4
+- Bloque 4 del minado de julio (con las sugerencias del agente B: chequeo 14 con `@dfp = 24` y motor vigente por instante). Necesita
+  «sí» de corrida. Sin sellar ni cerrar meses (ver «S3 · bloque 1b»). Leer solo esta sección, «S3 · bloque 1b» y lo que liste el plan de S3.
+
+## (Anterior) Siguiente conversación (09/12/2026) · S3 · bloque 1 del minado tras la V031
 - Bloque 1 del minado (puntos que falten, 120 inversores de tramo desde 01/07, `TramosLinea.activo` como el boceto) y re-sellar julio
   (`ProduccionLoteEquipo`). Necesita «sí» de corrida. Leer solo esta sección y «S3 · V031 aplicada y probada».
 

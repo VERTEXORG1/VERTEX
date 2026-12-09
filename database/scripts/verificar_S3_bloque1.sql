@@ -14,7 +14,7 @@ DECLARE @vig TABLE (equipo_id UNIQUEIDENTIFIER, motor_id UNIQUEIDENTIFIER, inver
 -- ---------- Estructura sembrada (catalogo) ----------
 INSERT #r (chk, esperado, real) SELECT 'Lineas', 6, COUNT(*) FROM dbo.Lineas;
 INSERT #r (chk, esperado, real) SELECT 'Cajas (6 x 10)', 60, COUNT(*) FROM dbo.CajasInversores;
-INSERT #r (chk, esperado, real) SELECT 'Tomas (2 por caja)', 120, COUNT(*) FROM dbo.Tomas;
+INSERT #r (chk, esperado, real) SELECT 'Tomas de CERO (puntos 1-2, 2 por caja)', 120, COUNT(*) FROM dbo.Tomas WHERE numero IN (1,2);
 INSERT #r (chk, esperado, real) SELECT 'Usuarios (admin + 10)', 11, COUNT(*) FROM dbo.Usuarios;
 INSERT #r (chk, esperado, real) SELECT 'admin ADMINISTRADOR con hash no utilizable', 1, COUNT(*) FROM dbo.Usuarios u JOIN dbo.UsuarioRoles ur ON ur.usuario_id = u.usuario_id JOIN dbo.Roles r ON r.rol_id = ur.rol_id WHERE u.username = 'admin' AND r.codigo = 'ADMINISTRADOR' AND u.password_hash = '$2b$SIN-CONTRASENA';
 INSERT #r (chk, esperado, real) SELECT 'Usuarios ' + x.rol, x.n, (SELECT COUNT(*) FROM dbo.Usuarios u JOIN dbo.UsuarioRoles ur ON ur.usuario_id = u.usuario_id JOIN dbo.Roles r ON r.rol_id = ur.rol_id WHERE r.codigo = x.rol)
@@ -23,7 +23,7 @@ INSERT #r (chk, esperado, real) SELECT 'TECNICO_OPERATIVO con area LINEAS', 3, C
 INSERT #r (chk, esperado, real) SELECT 'Roles nuevos activos (3)', 3, COUNT(*) FROM dbo.Roles WHERE codigo IN ('ING_MANT_MECANICO','ING_MANT_ELECTRICO','TECNICO_OPERATIVO') AND activo = 1;
 INSERT #r (chk, esperado, real) SELECT 'Roles existentes intactos y activos (' + x.c + ')', 1, (SELECT COUNT(*) FROM dbo.Roles WHERE codigo = x.c AND activo = 1)
 FROM (VALUES ('ADMINISTRADOR'),('AUDITOR'),('CONSULTA'),('CONTABILIDAD'),('DIRECTOR_PRODUCCION'),('ING_MANTENIMIENTO'),('TECNICO'),('TECNICO_ELECTRICO'),('TECNICO_MECANICO')) x(c);
-INSERT #r (chk, esperado, real) SELECT 'Guardamotores en tomas (120)', 120, COUNT(*) FROM dbo.Tomas WHERE guardamotor IS NOT NULL;
+INSERT #r (chk, esperado, real) SELECT 'Guardamotores en tomas de CERO (120)', 120, COUNT(*) FROM dbo.Tomas WHERE numero IN (1,2) AND guardamotor IS NOT NULL;
 INSERT #r (chk, esperado, real) SELECT 'Nodos de caja (60)', 60, COUNT(*) FROM dbo.Nodos WHERE tipo = 'CAJA';
 INSERT #r (chk, esperado, real) SELECT 'Nodos asignados a caja vigentes, desde julio 2026 (60)', 60, COUNT(*) FROM dbo.AsignacionNodoCaja WHERE hasta IS NULL AND desde >= '2026-07-01' AND desde < '2026-08-01';
 INSERT #r (chk, esperado, real) SELECT 'Repuestos rodamiento 6205 y 6202', 2, COUNT(*) FROM dbo.Repuestos WHERE codigo IN ('RODAMIENTO_6205_2RS_C3', 'RODAMIENTO_6202_2RZ_C3');
@@ -49,13 +49,13 @@ INSERT #r (chk, esperado, real) SELECT 'CEROS dobles con 2 motores vigentes', 28
 
 -- ---------- Tomas, inversores ----------
 INSERT #r (chk, esperado, real) SELECT 'Inversores (120 tomas + 120 tramos)', 240, COUNT(*) FROM dbo.Inversores;
-INSERT #r (chk, esperado, real) SELECT 'Tomas con inversor vigente', 120, COUNT(*) FROM dbo.TomaInversorHistorial WHERE hasta IS NULL;
-INSERT #r (chk, esperado, real) SELECT 'Tomas OCUPADAS por un CERO (24x2 + 36)', 84, COUNT(*) FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NOT NULL;
-INSERT #r (chk, esperado, real) SELECT 'Tomas ocupadas con motor (cada toma = un motor)', 84, COUNT(*) FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NOT NULL AND motor_id IS NOT NULL;
-INSERT #r (chk, esperado, real) SELECT 'CEROS en linea (dobles 2 tomas, simples 1)', 60, COUNT(*) FROM (SELECT equipo_id FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NOT NULL GROUP BY equipo_id) x;
-INSERT #r (chk, esperado, real) SELECT 'CEROS dobles con exactamente 2 tomas', 24, COUNT(*) FROM (SELECT equipo_id FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NOT NULL GROUP BY equipo_id HAVING COUNT(*) = 2) x;
-INSERT #r (chk, esperado, real) SELECT 'CEROS simples con exactamente 1 toma', 36, COUNT(*) FROM (SELECT equipo_id FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NOT NULL GROUP BY equipo_id HAVING COUNT(*) = 1) x;
-INSERT #r (chk, esperado, real) SELECT 'Tomas libres (con inversor, sin CERO)', 36, COUNT(*) FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND equipo_id IS NULL;
+INSERT #r (chk, esperado, real) SELECT 'Tomas de CERO con inversor vigente', 120, COUNT(*) FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL;
+INSERT #r (chk, esperado, real) SELECT 'Tomas OCUPADAS por un CERO (24x2 + 36)', 84, COUNT(*) FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NOT NULL;
+INSERT #r (chk, esperado, real) SELECT 'Tomas ocupadas con motor (cada toma = un motor)', 84, COUNT(*) FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NOT NULL AND t.motor_id IS NOT NULL;
+INSERT #r (chk, esperado, real) SELECT 'CEROS en linea (dobles 2 tomas, simples 1)', 60, COUNT(*) FROM (SELECT equipo_id FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NOT NULL GROUP BY equipo_id) x;
+INSERT #r (chk, esperado, real) SELECT 'CEROS dobles con exactamente 2 tomas', 24, COUNT(*) FROM (SELECT equipo_id FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NOT NULL GROUP BY equipo_id HAVING COUNT(*) = 2) x;
+INSERT #r (chk, esperado, real) SELECT 'CEROS simples con exactamente 1 toma', 36, COUNT(*) FROM (SELECT equipo_id FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NOT NULL GROUP BY equipo_id HAVING COUNT(*) = 1) x;
+INSERT #r (chk, esperado, real) SELECT 'Tomas libres (con inversor, sin CERO)', 36, COUNT(*) FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.equipo_id IS NULL;
 
 -- ---------- CEROS fuera de linea (Disponibles) ----------
 INSERT #r (chk, esperado, real) SELECT 'CEROS sin toma (Disponibles)', 10, COUNT(*) FROM dbo.Equipos e WHERE e.codigo LIKE 'CERO-[0-9][0-9][0-9]'
@@ -79,7 +79,7 @@ INSERT #r (chk, esperado, real) SELECT 'Lineas con 20 tramos', 6, COUNT(*) FROM 
 INSERT #r (chk, esperado, real) SELECT 'Tramos con velocidad_nominal_m_min fija', 120, COUNT(*) FROM dbo.TramosLinea WHERE velocidad_nominal_m_min IS NOT NULL;
 INSERT #r (chk, esperado, real) SELECT 'Tramos con motor montado vigente', 120, COUNT(DISTINCT e.tramo_id) FROM dbo.Equipos e JOIN dbo.EquipoMotorHistorial h ON h.equipo_id = e.equipo_id AND h.fecha_fin IS NULL WHERE e.tramo_id IS NOT NULL;
 INSERT #r (chk, esperado, real) SELECT 'Tramos con inversor (Inversores.motor_id)', 120, COUNT(*) FROM dbo.Inversores WHERE motor_id IS NOT NULL;
-INSERT #r (chk, esperado, real) SELECT 'Inversores de tramo SIN toma', 120, COUNT(*) FROM dbo.Inversores i WHERE i.motor_id IS NOT NULL
+INSERT #r (chk, esperado, real) SELECT 'Inversores de tramo SIN toma (tras el bloque 1b: 0)', 0, COUNT(*) FROM dbo.Inversores i WHERE i.motor_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial t WHERE t.inversor_id = i.inversor_id AND t.hasta IS NULL);
 INSERT #r (chk, esperado, real) SELECT 'Tramos con sonda vigente (TRACCION_CORREA)', 120, COUNT(*) FROM dbo.AsignacionSondaCero a JOIN dbo.FuncionesMotor f ON f.funcion_motor_id = a.funcion_motor_id WHERE a.hasta IS NULL AND f.codigo = 'TRACCION_CORREA';
 
@@ -89,7 +89,7 @@ INSERT #r (chk, esperado, real) SELECT 'Sondas vigentes BOMBA', 70, COUNT(*) FRO
 INSERT #r (chk, esperado, real) SELECT 'Sondas vigentes AGITADOR', 28, COUNT(*) FROM dbo.AsignacionSondaCero a JOIN dbo.FuncionesMotor f ON f.funcion_motor_id = a.funcion_motor_id WHERE a.hasta IS NULL AND f.codigo = 'AGITADOR';
 
 -- ---------- Vigencias con desde en julio 2026 ----------
-INSERT #r (chk, esperado, real) SELECT 'Vigencias de toma con desde en julio 2026 (120)', 120, COUNT(*) FROM dbo.TomaInversorHistorial WHERE hasta IS NULL AND desde >= '2026-07-01' AND desde < '2026-08-01';
+INSERT #r (chk, esperado, real) SELECT 'Vigencias de toma de CERO con desde en julio 2026 (120)', 120, COUNT(*) FROM (SELECT h.* FROM dbo.TomaInversorHistorial h JOIN dbo.Inversores v ON v.inversor_id = h.inversor_id WHERE v.serie NOT LIKE 'GA500-L_T__') t WHERE t.hasta IS NULL AND t.desde >= '2026-07-01' AND t.desde < '2026-08-01';
 INSERT #r (chk, esperado, real) SELECT 'Vigencias de sonda con desde en julio 2026 (218)', 218, COUNT(*) FROM dbo.AsignacionSondaCero WHERE hasta IS NULL AND desde >= '2026-07-01' AND desde < '2026-08-01';
 INSERT #r (chk, esperado, real) SELECT 'Montajes de motor con inicio en julio 2026 (218)', 218, COUNT(*) FROM dbo.EquipoMotorHistorial WHERE fecha_fin IS NULL AND fecha_inicio >= '2026-07-01' AND fecha_inicio < '2026-08-01';
 INSERT #r (chk, esperado, real) SELECT 'Asignaciones de baliza con desde en julio 2026 (70)', 70, COUNT(*) FROM dbo.AsignacionBalizaEquipo WHERE hasta IS NULL AND desde >= '2026-07-01' AND desde < '2026-08-01';
