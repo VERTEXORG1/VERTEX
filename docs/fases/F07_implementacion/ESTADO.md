@@ -752,8 +752,16 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
      respetan; no se borran triggers ni tablas.
   6. Pruebas en `database/tests/`.
 
-## Siguiente conversación (13/12/2026) · S4 · siguiente pestaña con julio
-- Seguir con el siguiente paso de S4 según «Plan aprobado» (inventario por pestaña), mismo ciclo: 08 → 07 → revisión Opus → `localhost:5173` → «sí».
+## Siguiente conversación (13/12/2026) · S4 · siguiente pestaña con julio: Administración
+- Dashboard **aprobado** (09/12, commit «F07: S4 · barra…»). Siguiente según el orden del plan (línea «S4 (22 sesiones)»): **Administración**
+  (2 sesiones), que incluye corregir los defectos de «Errores del minado» (permisos con `EXECUTE AS OWNER`, codificación `-f 65001`,
+  confirmación de «Cancelar») y la Administración del boceto. Si el usuario prefiere, Equipos + Gráficas reutilizan el contrato de series.
+  Mismo ciclo: 08/09 → 07 → revisión Opus → `localhost:5173` → «sí» → «aprobado».
+- Barra aprobada por el usuario (09/12): pestañas del mismo ancho, sin números ni ⚙, letra 13/12,5/12/11,5 px («Energía y costos» en dos
+  renglones está bien); menú de usuario con silueta ▾ (nombre, Modo claro/oscuro, Cerrar sesión; correo preparado y oculto); Movimiento y
+  anillos Batería/Disco apagados con `MOSTRAR_EN_BARRA` (Batería pendiente: el nodo se alimenta de 110 V, el usuario confirmará si hace
+  falta); «Usuarios» en Administración; Señales: el administrador ve «Espacio de la base» en lugar de «CERO en marcha».
+- Pendiente pequeño de backend: firmar el nombre (y luego el correo) en el token para que el menú no muestre solo el login.
 - Reutilizar el contrato de series (`/api/series`, `/api/dashboard/resumen`, `src/contracts/series.ts`). No usar `/api/equipos`.
 - Correcciones del Dashboard hechas el 09/12 (pedidas por el usuario): plano con todos los CEROS (C01–C10; 014/022/037/035 ya salen),
   fechas de ciclo solo en el globo (ya no se montan sobre «Sonda»), tendencia Resumen | Detalle, anillos Batería/Disco **solo para el

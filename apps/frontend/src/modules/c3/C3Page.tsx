@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import emblema from '../../assets/vertex-emblema.jpg';
 import { leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
@@ -32,6 +32,13 @@ export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
   { clave: 'admin', num: '⚙', texto: 'Administración' },
 ];
 
+/**
+ * Decisión 09/12: Movimiento y los anillos Batería y Disco salen de la barra (más ancho para las pestañas).
+ * El código queda; ponga `true` para volver a mostrarlos. Disco ya vive en Señales (fila «Espacio de la base», administrador).
+ * Batería: pendiente de que el usuario confirme si hace falta (el nodo hoy se alimenta de 110 V).
+ */
+const MOSTRAR_EN_BARRA = false;
+
 /** Pestañas que necesitan un CERO elegido */
 const NECESITAN_CERO: ClavePestana[] = ['equipos'];
 
@@ -51,6 +58,57 @@ export function C3Page(props: C3Props) {
     <SeleccionProvider>
       <C3Interior {...props} />
     </SeleccionProvider>
+  );
+}
+
+/** Menú de usuario: botón redondo con silueta; abre nombre, modo claro/oscuro y cierre de sesión */
+function MenuUsuario({ nombre, correo, claro, onTema, onLogout }: { nombre: string; correo?: string; claro: boolean; onTema: () => void; onLogout: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const alClic = (e: MouseEvent) => {
+      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false);
+    };
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', alClic);
+    window.addEventListener('keydown', alTeclear, true);
+    return () => {
+      document.removeEventListener('mousedown', alClic);
+      window.removeEventListener('keydown', alTeclear, true);
+    };
+  }, [abierto]);
+  return (
+    <div className={styles.menuU} ref={caja}>
+      <button type="button" className={styles.menuBtn} aria-label="Menú de usuario" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="8.5" r="3.6" />
+          <path d="M4.8 20c.6-3.7 3.5-5.8 7.2-5.8s6.6 2.1 7.2 5.8" />
+        </svg>
+        <svg viewBox="0 0 10 6" width="9" height="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M1 1l4 4 4-4" />
+        </svg>
+      </button>
+      {abierto && (
+        <div className={styles.menuPop} role="menu" aria-label="Menú de usuario">
+          <div className={styles.menuCab}>
+            <span className={styles.menuNom} data-testid="usuario-sesion">{nombre}</span>
+            {correo && <span className={styles.menuCorreo}>{correo}</span>}
+          </div>
+          <button type="button" role="menuitem" className={styles.menuIt} onClick={() => { onTema(); setAbierto(false); }}>
+            {claro ? 'Modo oscuro' : 'Modo claro'}
+          </button>
+          <button type="button" role="menuitem" className={styles.menuIt} onClick={() => { setAbierto(false); onLogout(); }}>
+            Cerrar sesión
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -87,7 +145,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
 
   let contenido: React.ReactNode;
   if (enAdmin) {
-    contenido = <ConsolaPage embebida onVolver={() => setPestana('planta')} onLogout={onLogout} />;
+    contenido = <ConsolaPage embebida onVolver={() => setPestana('planta')} onLogout={onLogout} onUsuarios={onUsuarios} />;
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
@@ -114,7 +172,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
         </span>
       </div>
       <header className={styles.top}>
-        <nav className={styles.tabs} aria-label="Pestañas">
+        <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${visibles.length}, minmax(0, 1fr))` }}>
           {visibles.map((p) => (
             <button
               key={p.clave}
@@ -123,31 +181,25 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
               aria-current={pestana === p.clave ? 'page' : undefined}
               onClick={() => setPestana(p.clave)}
             >
-              <i>{p.num}</i>
               {p.texto}
             </button>
           ))}
         </nav>
         <div className={styles.dere}>
-          {esAdmin && pestana === 'dash' && <AnilloBateria b={dash.bateria} />}
-          {esAdmin && <AnilloDisco />}
-          <div className={styles.tgls}>
+          {MOSTRAR_EN_BARRA && esAdmin && pestana === 'dash' && <AnilloBateria b={dash.bateria} />}
+          {MOSTRAR_EN_BARRA && esAdmin && <AnilloDisco />}
+          {MOSTRAR_EN_BARRA && (
             <button type="button" id="mov" className={`${styles.tgl} ${quieto ? '' : styles.tglOn}`} aria-pressed={!quieto} title="Encender o apagar el movimiento" onClick={() => setQuieto((q) => !q)}>
               Movimiento
             </button>
-            <button type="button" id="tema" className={styles.tgl} title="Cambiar entre modo oscuro y claro" onClick={() => guardarTema(claro ? 'oscuro' : 'claro')}>
-              {claro ? '☀ Claro' : '☾ Oscuro'}
-            </button>
-          </div>
-          {onUsuarios && (
-            <button type="button" className={styles.tgl} onClick={onUsuarios}>
-              Usuarios
-            </button>
           )}
-          <span className={styles.usr}>{sesion?.username ?? ''}</span>
-          <button type="button" className={styles.tgl} onClick={onLogout}>
-            Cerrar sesión
-          </button>
+          <MenuUsuario
+            nombre={sesion?.nombre || sesion?.username || ''}
+            correo={(sesion as { email?: string } | null)?.email}
+            claro={claro}
+            onTema={() => guardarTema(claro ? 'oscuro' : 'claro')}
+            onLogout={onLogout}
+          />
         </div>
       </header>
       <div className={styles.hd}>

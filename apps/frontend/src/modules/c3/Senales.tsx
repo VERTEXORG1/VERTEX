@@ -1,4 +1,7 @@
 import type { ArbolData, CeroArbol } from '../../contracts/arbol';
+import { puedeVerConsola } from '../consola/puedeVerConsola';
+import { useEspacio } from '../consola/espacio/useEspacio';
+import { fx } from './dashComun';
 import { NOMBRE_BANCO, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
 
@@ -52,6 +55,25 @@ function Fila({ icono, nombre, estado, nv }: { icono: keyof typeof ICONOS; nombr
   );
 }
 
+/** Administrador: porcentaje usado de los 10 GB de la base, en lugar de «CERO en marcha» (se monta solo para ese rol) */
+function FilaEspacio() {
+  const { espacio } = useEspacio();
+  const pct = espacio?.porcentaje ?? null;
+  const nv: Nivel = pct === null ? '' : pct >= 85 ? 'mal' : pct >= 70 ? 'med' : '';
+  return (
+    <div className={`${styles.li2} ${nv ? styles[nv] : ''}`} data-testid="fila-espacio" title="Espacio usado de los 10 GB de la base">
+      <span className={styles.ic}>
+        <svg viewBox="0 0 22 22" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" fill="none" className={styles.anf} strokeWidth="3" />
+          {pct !== null && pct > 0 && <circle cx="11" cy="11" r="8" fill="none" stroke="var(--c, var(--dat))" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(2 * Math.PI * 8 * Math.min(pct, 100)) / 100} ${2 * Math.PI * 8}`} transform="rotate(-90 11 11)" />}
+        </svg>
+      </span>
+      <span>Espacio de la base</span>
+      <b>{pct === null ? '—' : `${fx(pct, 0)} % · ${fx(100 - pct, 0)} % libre`}</b>
+    </div>
+  );
+}
+
 /** Señales al pie del árbol, según la selección global (línea, banco o toda la planta) */
 export function Senales({ arbol, ahora = Date.now() }: { arbol: ArbolData; ahora?: number }) {
   const { seleccion } = useSeleccion();
@@ -83,7 +105,7 @@ export function Senales({ arbol, ahora = Date.now() }: { arbol: ArbolData; ahora
         <span>{contexto}</span>
       </div>
       <Fila icono="energia" nombre="Energía" estado={fuera ? 'sin energía' : `${lAct}/${lineas.length}${lineas.length > 1 ? ' líneas' : ' con energía'}`} nv={fuera || !lAct ? 'mal' : ''} />
-      <Fila icono="marcha" nombre="CERO en marcha" estado={fuera ? 'fuera de línea' : `${marcha}/${ceros.length}`} nv={fuera || !marcha ? 'mal' : ''} />
+      {puedeVerConsola() ? <FilaEspacio /> : <Fila icono="marcha" nombre="CERO en marcha" estado={fuera ? 'fuera de línea' : `${marcha}/${ceros.length}`} nv={fuera || !marcha ? 'mal' : ''} />}
       <Fila icono="esp" nombre="ESP32" estado={fuera ? 'sin nodo' : `${conSenal}/${totNodos} nodos`} nv={fuera ? 'mal' : nivel(sin, totNodos)} />
       <Fila icono="wifi" nombre="Wi-Fi" estado={fuera ? 'sin comunicación' : sin ? `${sin} sin señal` : 'en línea'} nv={fuera ? 'mal' : nivel(sin, totNodos)} />
     </div>

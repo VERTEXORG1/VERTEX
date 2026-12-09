@@ -122,6 +122,8 @@ export const ROLES_ADMIN_USUARIOS = ['ADMINISTRADOR', 'ING_MANTENIMIENTO'];
 export interface Sesion {
   userId: string;
   username: string;
+  /** Nombre visible si el token lo trae (claim `nombre`); si no, se muestra el login */
+  nombre?: string;
   email: string | null;
   rol: string[];
   debeCambiar: boolean;
@@ -135,6 +137,7 @@ export function leerSesion(): Sesion | null {
     const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as {
       userId?: string;
       username?: string;
+      nombre?: string;
       email?: string | null;
       rol?: string[];
       debe_cambiar?: boolean;
@@ -142,6 +145,7 @@ export function leerSesion(): Sesion | null {
     return {
       userId: p.userId ?? '',
       username: p.username ?? '',
+      nombre: typeof p.nombre === 'string' && p.nombre.trim() ? p.nombre.trim() : undefined,
       email: p.email ?? null,
       rol: Array.isArray(p.rol) ? p.rol : [],
       debeCambiar: p.debe_cambiar === true,
