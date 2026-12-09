@@ -52,7 +52,7 @@ INSERT @r SELECT N'Edicion con motivo y huella', 1, COUNT(*) FROM dbo.ProgramaMe
 INSERT @r SELECT N'Auditoria PROD_PROGRAMA_CARGAR y PROD_PROGRAMA_MODIFICAR', 2, COUNT(DISTINCT accion) FROM dbo.Auditoria WHERE accion IN ('PROD_PROGRAMA_CARGAR', 'PROD_PROGRAMA_MODIFICAR');
 
 -- Fuera del bloque
-INSERT @r SELECT N'Sin cierres de lote ni lecturas (bloques 3 y 6)', 0, (SELECT COUNT(*) FROM dbo.ProduccionLotes WHERE estado <> 'PROGRAMADO') + (SELECT COUNT(*) FROM dbo.LecturasInversor5min);
+INSERT @r SELECT N'Sin cierres de lote ni lecturas fuera de julio (bloques 3 y 6)', 0, (SELECT COUNT(*) FROM dbo.ProduccionLotes WHERE estado <> 'PROGRAMADO') + (SELECT COUNT(*) FROM dbo.LecturasInversor5min WHERE instante < '2026-07-01T05:05:00' OR instante > '2026-08-01T05:00:00');   -- las lecturas de julio son del bloque 3 (su verificador las prueba); aqui ninguna fuera de julio
 -- V030: en el bloque 2 los lotes solo estan programados (rige el plan: vigentes y reales NULL, origen PROGRAMA, sin bitacora)
 INSERT @r SELECT N'V030: lotes sin fechas vigentes ni reales, origen PROGRAMA', 38, (SELECT COUNT(*) FROM dbo.ProduccionLotes
     WHERE inicio_vigente IS NULL AND fin_vigente IS NULL AND inicio_real IS NULL AND fin_real IS NULL AND fin_abierto_en IS NULL AND origen_lote = 'PROGRAMA');

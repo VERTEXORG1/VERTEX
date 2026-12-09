@@ -15,6 +15,12 @@
   - Claude ve su `AppData` redirigido (carpeta del paquete de Claude): lo que instale con `arduino-cli` no lo ve el IDE del usuario. Los paquetes se instalan desde el IDE.
 - Pendiente: cortar el diodo de carga del DS3231 antes de usarlo con batería. Las lecturas del CERO-011 ya se ven en la tendencia (Temperatura), con el complemento PRUEBA-CERO011.
 
+## Alarma de lecturas sin identificar (F07 · S3)
+
+- El nodo recibe `alarma` en la respuesta del envío de lotes (`POST /api/captura/lotes`): lista de `{ inversor_en_caja, toma_en_caja, desde, ventanas }`.
+- Si trae filas, enciende la baliza/sirena de la caja indicando `inversor_en_caja` (el número que programó el administrador; si no lo programó, el de la entrada del ESP32). Vacía, la apaga.
+- Cada entrada del ESP32 es una toma de la caja (`Tomas.numero` 1–4). Solo se anota el contrato: el firmware aún no lo implementa.
+
 ## Cambios por fase
 
 Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y qué cambió. Para corregir una fase, leer solo su línea y esos archivos.
@@ -22,3 +28,4 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | Fase | Fecha | Archivos | Cambio |
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
+| F07 | 10/12/2026 | `CLAUDE.md` | S3: contrato de la alarma de lecturas sin identificar (el nodo recibe `alarma` en la respuesta y enciende/apaga la baliza indicando `inversor_en_caja`); sin código |

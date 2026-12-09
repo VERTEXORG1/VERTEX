@@ -1,0 +1,45 @@
+import { leerFilas, type FilaCero } from './arbol.repository';
+
+/** Une las filas planas en el arbol del contrato: lineas 1..6 (20 tramos cada una) + fuera de linea */
+
+const FUERA = [
+  { clave: 'BANCO_1', nombre: 'Banco 1' },
+  { clave: 'BANCO_2', nombre: 'Banco 2' },
+  { clave: 'DISPONIBLES', nombre: 'Disponibles' },
+] as const;
+
+const iso = (d: Date | string | null) => (d == null ? null : new Date(d).toISOString());
+
+function cero(f: FilaCero) {
+  return {
+    codigo: f.codigo,
+    caja_codigo: f.caja_codigo ?? null,
+    nodo_mac: f.nodo_mac ?? null,
+    estado: f.estado ?? null,
+    lote: f.lote_codigo ? { codigo: f.lote_codigo, producto: f.lote_producto ?? null } : null,
+    rssi: f.rssi ?? null,
+    rssi_ts: iso(f.rssi_ts),
+  };
+}
+
+export async function leerArbol() {
+  const { lineas, tramos, ceros } = await leerFilas();
+  return {
+    actualizado: new Date().toISOString(),
+    lineas: [1, 2, 3, 4, 5, 6].map((n) => ({
+      numero: n,
+      nombre: lineas.find((l) => l.numero === n)?.nombre ?? `Línea ${n}`,
+      ceros: ceros.filter((c) => c.lugar === `LINEA_${n}`).map(cero),
+      tramos: Array.from({ length: 20 }, (_, i) => {
+        const t = tramos.find((x) => x.linea === n && x.numero === i + 1);
+        return {
+          numero: i + 1,
+          activo: t ? Boolean(t.activo) : false,
+          caja_codigo: t?.caja_codigo ?? null,
+          nodo_mac: t?.nodo_mac ?? null,
+        };
+      }),
+    })),
+    fuera: FUERA.map((f) => ({ ...f, ceros: ceros.filter((c) => c.lugar === f.clave).map(cero) })),
+  };
+}

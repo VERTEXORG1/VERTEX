@@ -6,6 +6,10 @@
 -- NULL hasta tener linea base; codigos del GA500 del manual SIEPC71061752B (0080: oC=7, oH1=10, oL1=11; 007F: oH2=4, CALL=22; 0021: bits 1/8/512);
 -- umbral SOBRECARGA_TERMICA del GA500 = 100 %. Red Wi-Fi (supuesto de demo, 07/12): AP-1 02A0B1000001 canal 1 lado MECANICO (L1, L2, L6);
 -- AP-2 02A0B1000002 canal 6 lado OPUESTO (L3, L4, L5).
+-- Senales del bloque 4 (09/12): huecos con tipo S sin evidencia (3: el nodo calla, el inversor sigue), E corte de energia de la caja (6: motores parados, el nodo
+-- vuelve con causa 1 POWERON o 9 BROWNOUT), N falla del nodo (2: 4 PANIC / 7 WDT, el inversor sigue) y P corte de PLANTA (60 cajas 23/07 15:00-15:35, POWERON);
+-- red local con lecturas reenviadas 12 min tarde (L2-C05 y L4-C08, NO son huecos); 4 escenarios de sedimentacion (pico 4,00 x); 5 bajones (bus DC 72 %);
+-- 10 huerfanas (tomas con inversor y sin CERO); fp por instante (TomaInversorHistorial desde <= t < hasta).
 -- Revision del auditor (08/12): ningun chequeo compara algo consigo mismo; la unica lista copiada del guion son los huecos (#hu), que se contrastan
 -- con los huecos DETECTADOS en los datos (chequeo 3).
 SET NOCOUNT ON;
@@ -15,32 +19,40 @@ DECLARE @dias INT = DATEDIFF(DAY, @d, @h), @ok INT = 0, @fa INT = 0, @om INT = 0
 DECLARE @mes BIT = CASE WHEN @d <= '2026-07-01T05:00:00' AND @h >= '2026-08-01T05:00:00' THEN 1 ELSE 0 END;   -- rango = todo julio
 DECLARE @j0 DATETIME2(0) = '2026-07-01T05:05:00', @j1 DATETIME2(0) = '2026-08-01T05:00:00';                     -- primera y ultima ventana de julio
 
-CREATE TABLE #hu (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL);   -- los huecos de la cabecera de minado_S3_bloque3.sh
-INSERT #hu (caja, ini, fin) SELECT caja, ini, DATEADD(MINUTE, dur, ini) FROM (VALUES
- ('L6-C10', CAST('2026-07-01T14:10:00' AS DATETIME2(0)), 20), ('L1-C03', '2026-07-08T14:00:00', 45), ('L1-C07', '2026-07-19T03:30:00', 120),
- ('L2-C02', '2026-07-15T18:20:00', 30), ('L2-C09', '2026-07-28T09:00:00', 90), ('L3-C05', '2026-07-04T22:00:00', 60),
- ('L3-C01', '2026-07-29T12:45:00', 15), ('L4-C04', '2026-07-12T07:10:00', 105), ('L5-C08', '2026-07-06T16:00:00', 75),
- ('L5-C02', '2026-07-27T20:30:00', 40), ('L6-C06', '2026-07-21T10:00:00', 120)) v(caja, ini, dur);
+CREATE TABLE #hu (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL, tipo CHAR(1) NOT NULL, causa TINYINT NULL);   -- los huecos de la cabecera de minado_S3_bloque3.sh
+INSERT #hu (caja, ini, fin, tipo, causa) SELECT caja, ini, DATEADD(MINUTE, dur, ini), tipo, causa FROM (VALUES
+ ('L6-C10', CAST('2026-07-01T14:10:00' AS DATETIME2(0)), 20, 'S', CAST(NULL AS TINYINT)), ('L1-C03', '2026-07-08T14:00:00', 45, 'E', 1), ('L1-C07', '2026-07-19T03:30:00', 120, 'E', 9),
+ ('L2-C02', '2026-07-15T18:20:00', 30, 'S', NULL), ('L2-C09', '2026-07-28T09:00:00', 90, 'E', 1), ('L3-C05', '2026-07-04T22:00:00', 60, 'N', 4),
+ ('L3-C01', '2026-07-29T12:45:00', 15, 'S', NULL), ('L4-C04', '2026-07-12T07:10:00', 105, 'E', 1), ('L5-C08', '2026-07-06T16:00:00', 75, 'E', 9),
+ ('L5-C02', '2026-07-27T20:30:00', 40, 'N', 7), ('L6-C06', '2026-07-21T10:00:00', 120, 'E', 1)) v(caja, ini, dur, tipo, causa);
+CREATE TABLE #rl (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL);   -- red local: lecturas reenviadas fin + 12 min (no son huecos)
+INSERT #rl (caja, ini, fin) VALUES ('L2-C05', '2026-07-10T11:00:00', '2026-07-10T11:40:00'), ('L4-C08', '2026-07-25T16:30:00', '2026-07-25T17:00:00');
 CREATE TABLE #cj (caja VARCHAR(8) COLLATE DATABASE_DEFAULT PRIMARY KEY, lnum TINYINT, nodo_num SMALLINT, ntomas INT);
 INSERT #cj SELECT c.codigo, c.linea, n.nodo_num,
-       (SELECT COUNT(*) FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL WHERE t.caja_id = c.caja_id)
+       (SELECT COUNT(*) FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) WHERE t.caja_id = c.caja_id)
 FROM dbo.CajasInversores c JOIN dbo.AsignacionNodoCaja a ON a.caja_id = c.caja_id AND a.hasta IS NULL JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id;
+INSERT #hu (caja, ini, fin, tipo, causa) SELECT caja, '2026-07-23T15:00:00', '2026-07-23T15:35:00', 'P', 1 FROM #cj;   -- corte de planta: todas las cajas
 CREATE TABLE #dias (d0 DATETIME2(0) PRIMARY KEY);
 INSERT #dias SELECT TOP (@dias) DATEADD(DAY, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1, @d) FROM sys.all_objects;
 -- esperado por caja y dia
 CREATE TABLE #ex (caja VARCHAR(8) COLLATE DATABASE_DEFAULT, lnum TINYINT, d0 DATETIME2(0), vn INT, vi INT);
-INSERT #ex SELECT c.caja, c.lnum, d.d0, 288 - ISNULL(o.m, 0), 0
+--   faltan las ventanas de TODOS los huecos (S, E, N, P), en el nodo y en las tomas de la caja: las lecturas del inversor solo llegan al servidor por el nodo, asi que
+--   aunque en S y N el inversor siga moviendo el motor no queda lectura (comprobado con los datos, 09/12) ni salto en los contadores (el 12 suma solo ventanas enviadas).
+INSERT #ex SELECT c.caja, c.lnum, d.d0, 288 - ISNULL(o.m, 0), 288 - ISNULL(o.mi, 0)
 FROM #cj c CROSS JOIN #dias d
-OUTER APPLY (SELECT SUM(x.mm / 5) AS m FROM (SELECT DATEDIFF(MINUTE, CASE WHEN h.ini > d.d0 THEN h.ini ELSE d.d0 END, CASE WHEN h.fin < DATEADD(DAY, 1, d.d0) THEN h.fin ELSE DATEADD(DAY, 1, d.d0) END) AS mm
-                                            FROM #hu h WHERE h.caja = c.caja AND h.ini < DATEADD(DAY, 1, d.d0) AND h.fin > d.d0) x) o;
-UPDATE e SET vi = e.vn * c.ntomas FROM #ex e JOIN #cj c ON c.caja = e.caja;
+OUTER APPLY (SELECT SUM(x.mm / 5) AS m, SUM(x.mm / 5) AS mi
+             FROM (SELECT h.tipo, DATEDIFF(MINUTE, CASE WHEN h.ini > d.d0 THEN h.ini ELSE d.d0 END, CASE WHEN h.fin < DATEADD(DAY, 1, d.d0) THEN h.fin ELSE DATEADD(DAY, 1, d.d0) END) AS mm
+                   FROM #hu h WHERE h.caja = c.caja AND h.ini < DATEADD(DAY, 1, d.d0) AND h.fin > d.d0) x) o;
+UPDATE e SET vi = e.vi * c.ntomas FROM #ex e JOIN #cj c ON c.caja = e.caja;
 -- toma -> linea (para lotes y calendario)
 CREATE TABLE #tl (toma_num SMALLINT PRIMARY KEY, linea_id UNIQUEIDENTIFIER NOT NULL, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL);
 INSERT #tl SELECT t.toma_num, c.linea_id, c.codigo FROM dbo.Tomas t JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id;
 -- tomas con CERO vigente en cajas con nodo (las que deben enviar)
 CREATE TABLE #tc (toma_num SMALLINT PRIMARY KEY, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL);
 INSERT #tc SELECT DISTINCT t.toma_num, c.codigo FROM dbo.Tomas t JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id JOIN #cj j ON j.caja = c.codigo
-WHERE EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL);
+WHERE EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero));
+-- (b1b dejo en TomaInversorHistorial 120 tomas de punto 3-4 con el equipo MT-nnn de cada tramo de correa: no son CEROS y no tienen lecturas; todo «toma con CERO»
+--  de este archivo es una toma cuyo equipo vigente esta en dbo.EquiposCero)
 -- eventos CAMBIO_FRECUENCIA del rango (se usan en varios chequeos)
 CREATE TABLE #cf (evento_id BIGINT PRIMARY KEY, toma_num SMALLINT, instante DATETIME2(1), antes INT, despues INT, motivo SMALLINT, origen_frecuencia VARCHAR(16));
 INSERT #cf SELECT evento_id, toma_num, instante, valor_antes, valor_despues, motivo_valor_id, origen_frecuencia
@@ -60,7 +72,7 @@ ELSE BEGIN PRINT 'FALLO 1 LecturasNodo5min: ' + CAST(@r AS VARCHAR(9)) + ' pares
 -- 2. LecturasInversor5min por linea y dia
 CREATE TABLE #ai (lnum TINYINT, d0 DATETIME2(0), n INT);
 INSERT #ai SELECT c.lnum, DATEADD(HOUR, 5, CAST(CAST(DATEADD(HOUR, -5, DATEADD(SECOND, -1, l.instante)) AS DATE) AS DATETIME2(0))), COUNT(*)
-FROM dbo.LecturasInversor5min l JOIN dbo.Tomas t ON t.toma_num = l.toma_num JOIN dbo.CajasInversores cj ON cj.caja_id = t.caja_id JOIN #cj c ON c.caja = cj.codigo
+FROM dbo.LecturasInversor5min l JOIN #tc tc ON tc.toma_num = l.toma_num JOIN #cj c ON c.caja = tc.caja   -- solo tomas con CERO (las 80 de las huerfanas se cuentan en el 4)
 WHERE l.instante > @d AND l.instante <= @h
 GROUP BY c.lnum, DATEADD(HOUR, 5, CAST(CAST(DATEADD(HOUR, -5, DATEADD(SECOND, -1, l.instante)) AS DATE) AS DATETIME2(0)));
 SET @r = (SELECT COUNT(*) FROM (SELECT lnum, d0, SUM(vi) AS e FROM #ex GROUP BY lnum, d0) x LEFT JOIN #ai a ON a.lnum = x.lnum AND a.d0 = x.d0 WHERE ISNULL(a.n, 0) <> x.e);
@@ -71,8 +83,8 @@ ELSE BEGIN PRINT 'FALLO 2 LecturasInversor5min: ' + CAST(@r AS VARCHAR(9)) + ' p
 -- 3. Huecos REALES: se detectan en los datos las ventanas faltantes de cada nodo y de cada toma con CERO dentro del rango (los bordes del rango
 --    hacen de centinela, asi un nodo o toma sin nada tambien aparece). El conjunto detectado (caja, inicio, fin) debe ser exactamente el de la
 --    cabecera del guion recortado al rango: ni uno de mas (hueco no previsto) ni uno de menos (en el nodo y en cada toma de la caja). Julio: 11.
-CREATE TABLE #hx (caja VARCHAR(8) COLLATE DATABASE_DEFAULT, ini DATETIME2(0), fin DATETIME2(0));   -- esperado: (ini = ultima ventana enviada, fin = ultima faltante]
-INSERT #hx SELECT caja, CASE WHEN ini > @d THEN ini ELSE @d END, CASE WHEN fin < @h THEN fin ELSE @h END FROM #hu WHERE ini < @h AND fin > @d;
+CREATE TABLE #hx (caja VARCHAR(8) COLLATE DATABASE_DEFAULT, ini DATETIME2(0), fin DATETIME2(0), tipo CHAR(1));   -- esperado: (ini = ultima ventana enviada, fin = ultima faltante]
+INSERT #hx SELECT caja, CASE WHEN ini > @d THEN ini ELSE @d END, CASE WHEN fin < @h THEN fin ELSE @h END, tipo FROM #hu WHERE ini < @h AND fin > @d;
 CREATE TABLE #hd (fuente CHAR(1) COLLATE DATABASE_DEFAULT, num SMALLINT, caja VARCHAR(8) COLLATE DATABASE_DEFAULT, ini DATETIME2(0), fin DATETIME2(0));
 ;WITH s AS (SELECT c.caja, c.nodo_num AS num, l.instante FROM #cj c JOIN dbo.LecturasNodo5min l ON l.nodo_num = c.nodo_num WHERE l.instante > @d AND l.instante <= @h
             UNION ALL SELECT caja, nodo_num, @d FROM #cj UNION ALL SELECT caja, nodo_num, DATEADD(MINUTE, 5, @h) FROM #cj),
@@ -92,20 +104,40 @@ SET @r3 = (SELECT COUNT(*) FROM #hd WHERE fuente = 'N');
 SET @txt = (SELECT STRING_AGG(q.fuente + CAST(q.num AS VARCHAR(5)) + ' ' + q.caja + ' ' + CONVERT(VARCHAR(16), q.ini, 126) + ' +' + CAST(DATEDIFF(MINUTE, q.ini, q.fin) AS VARCHAR(6)) + 'min', '; ')
             FROM (SELECT TOP (5) d.* FROM #hd d WHERE NOT EXISTS (SELECT 1 FROM #hx x WHERE x.caja = d.caja AND x.ini = d.ini AND x.fin = d.fin) ORDER BY d.ini) q);
 DECLARE @ht INT = (SELECT COUNT(*) FROM #hd WHERE fuente = 'T');
-IF @r = 0 AND @r2 = 0 AND (@mes = 0 OR (@r3 = 11 AND (SELECT COUNT(DISTINCT caja) FROM #hd WHERE fuente = 'N') = 11
-                                        AND (SELECT SUM(DATEDIFF(MINUTE, ini, fin)) FROM #hd WHERE fuente = 'N') = 720))
-BEGIN PRINT 'OK    3 huecos detectados en los datos = los de la cabecera del guion (' + CAST(@r3 AS VARCHAR(5)) + ' de nodo, ' + CAST(@ht AS VARCHAR(5)) + ' de toma), ningun otro'; SET @ok += 1; END
+DECLARE @hs INT = (SELECT COUNT(*) FROM #hd d JOIN #hx x ON x.caja = d.caja AND x.ini = d.ini AND x.fin = d.fin WHERE d.fuente = 'N' AND x.tipo = 'S'),
+        @he INT = (SELECT COUNT(*) FROM #hd d JOIN #hx x ON x.caja = d.caja AND x.ini = d.ini AND x.fin = d.fin WHERE d.fuente = 'N' AND x.tipo = 'E'),
+        @hn INT = (SELECT COUNT(*) FROM #hd d JOIN #hx x ON x.caja = d.caja AND x.ini = d.ini AND x.fin = d.fin WHERE d.fuente = 'N' AND x.tipo = 'N'),
+        @hp INT = (SELECT COUNT(*) FROM #hd d JOIN #hx x ON x.caja = d.caja AND x.ini = d.ini AND x.fin = d.fin WHERE d.fuente = 'N' AND x.tipo = 'P');
+IF @r = 0 AND @r2 = 0 AND (@mes = 0 OR (@r3 = 71 AND (SELECT COUNT(DISTINCT caja) FROM #hd WHERE fuente = 'N') = 60 AND @hs = 3 AND @he = 6 AND @hn = 2 AND @hp = 60
+                                        AND (SELECT SUM(DATEDIFF(MINUTE, ini, fin)) FROM #hd WHERE fuente = 'N') = 720 + 60 * 35))
+BEGIN PRINT 'OK    3 huecos detectados en los datos = los de la cabecera del guion (' + CAST(@r3 AS VARCHAR(5)) + ' de nodo: S ' + CAST(@hs AS VARCHAR(3)) + ', E ' + CAST(@he AS VARCHAR(3)) + ', N '
+            + CAST(@hn AS VARCHAR(3)) + ', corte de planta ' + CAST(@hp AS VARCHAR(3)) + ' cajas; ' + CAST(@ht AS VARCHAR(5)) + ' de toma), ningun otro'; SET @ok += 1; END
 ELSE BEGIN PRINT 'FALLO 3 huecos: no previstos=' + CAST(@r AS VARCHAR(9)) + ' previstos sin detectar=' + CAST(@r2 AS VARCHAR(9)) + ' huecos de nodo=' + CAST(@r3 AS VARCHAR(5))
-             + CASE WHEN @mes = 1 THEN ' (julio: 11, 720 min)' ELSE '' END + ' ' + ISNULL(@txt, ''); SET @fa += 1; END
+             + CASE WHEN @mes = 1 THEN ' (julio: 71 = S 3 + E 6 + N 2 + planta 60; ' + CAST(720 + 60 * 35 AS VARCHAR(6)) + ' min; obtenido S ' + CAST(@hs AS VARCHAR(3)) + ' E ' + CAST(@he AS VARCHAR(3)) + ' N ' + CAST(@hn AS VARCHAR(3)) + ' P ' + CAST(@hp AS VARCHAR(3)) + ')' ELSE '' END + ' ' + ISNULL(@txt, ''); SET @fa += 1; END
 
--- 4. Sin lecturas en tomas sin CERO, en CEROS Disponibles ni en tramos; solo nodos de caja
-SET @r = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l WHERE l.instante > @d AND l.instante <= @h
-          AND (l.equipo_num IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL WHERE t.toma_num = l.toma_num)));
+-- 4. Lecturas ajenas. Las unicas lecturas fuera de una toma con CERO son las de las 10 HUERFANAS (tomas con inversor y sin CERO: alguien conecto un CERO
+--    «Disponible»): 10 tomas distintas x 8 ventanas (j = -1 parado, 0-5 marcha, 6 parado), sin tramos de correa ni receptores. Una huerfana asociada en la Bandeja
+--    (bloque 4) lleva equipo_num en sus 6 ventanas de marcha; ese equipo debe ser el de su sesion ASOCIADA_A_MANO. Ninguna otra lectura con equipo sin toma.
+CREATE TABLE #ho (toma_num SMALLINT, n INT, nmar INT, neq INT, eqmin INT, eqmax INT);
+INSERT #ho SELECT l.toma_num, COUNT(*), SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END), COUNT(l.equipo_num), MIN(l.equipo_num), MAX(l.equipo_num)
+FROM dbo.LecturasInversor5min l WHERE l.instante > @d AND l.instante <= @h
+  AND NOT EXISTS (SELECT 1 FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) WHERE t.toma_num = l.toma_num)
+GROUP BY l.toma_num;
+DECLARE @nho INT = (SELECT COUNT(*) FROM #ho), @lho INT = (SELECT ISNULL(SUM(n), 0) FROM #ho),
+        @hoq INT = (SELECT COUNT(*) FROM #ho WHERE neq > 0 AND (neq <> nmar OR eqmin <> eqmax
+                    OR NOT EXISTS (SELECT 1 FROM dbo.SesionesMarcha s WHERE s.toma_num = #ho.toma_num AND s.estado = 'ASOCIADA_A_MANO' AND s.equipo_num = #ho.eqmin)));
+SET @r = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l WHERE l.instante > @d AND l.instante <= @h AND l.toma_num IN (SELECT toma_num FROM #ho) AND l.equipo_num IS NULL AND l.seg_marcha > 0)
+       - (SELECT COUNT(*) FROM #ho WHERE neq = 0) * 6;    -- marcha sin equipo: solo las huerfanas sin asociar (6 ventanas cada una)
 SET @r2 = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l JOIN dbo.Equipos e ON e.equipo_num = l.equipo_num
-           WHERE l.instante > @d AND l.instante <= @h AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.equipo_id = e.equipo_id AND h.hasta IS NULL));
-IF @r = 0 AND @r2 = 0 AND (SELECT COUNT(DISTINCT nodo_num) FROM dbo.LecturasNodo5min WHERE instante > @d AND instante <= @h AND nodo_num NOT IN (SELECT nodo_num FROM #cj)) = 0
-BEGIN PRINT 'OK    4 0 lecturas en tomas sin CERO, CEROS Disponibles, tramos de correa ni receptores'; SET @ok += 1; END
-ELSE BEGIN PRINT 'FALLO 4 lecturas ajenas: toma sin CERO=' + CAST(@r AS VARCHAR(9)) + ' equipo sin toma=' + CAST(@r2 AS VARCHAR(9)); SET @fa += 1; END
+           WHERE l.instante > @d AND l.instante <= @h AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.equipo_id = e.equipo_id AND h.hasta IS NULL)
+             AND l.toma_num NOT IN (SELECT toma_num FROM #ho));
+DECLARE @nasoc INT = (SELECT COUNT(*) FROM #ho WHERE neq > 0);
+IF @hoq = 0 AND @r = 0 AND @r2 = 0 AND (SELECT COUNT(*) FROM #ho WHERE n <> 8 OR nmar <> 6) = 0 AND (@mes = 0 OR (@nho = 10 AND @lho = 80))
+   AND (SELECT COUNT(DISTINCT nodo_num) FROM dbo.LecturasNodo5min WHERE instante > @d AND instante <= @h AND nodo_num NOT IN (SELECT nodo_num FROM #cj)) = 0
+BEGIN PRINT 'OK    4 lecturas fuera de toma con CERO = ' + CAST(@nho AS VARCHAR(4)) + ' huerfanas x 8 ventanas (' + CAST(@lho AS VARCHAR(5)) + '; 6 en marcha); ' + CAST(@nasoc AS VARCHAR(3))
+            + ' asociadas a mano con su equipo; 0 en tramos de correa ni receptores'; SET @ok += 1; END
+ELSE BEGIN PRINT 'FALLO 4 lecturas ajenas: huerfanas=' + CAST(@nho AS VARCHAR(5)) + ' (esperado 10) lecturas=' + CAST(@lho AS VARCHAR(5)) + ' (80) asociacion incoherente=' + CAST(@hoq AS VARCHAR(5))
+             + ' marcha sin equipo de mas=' + CAST(@r AS VARCHAR(9)) + ' equipo sin toma=' + CAST(@r2 AS VARCHAR(9)); SET @fa += 1; END
 
 -- 5. 0 marcha con la linea apagada y 0 marcha sin lote vigente
 SET @r = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l JOIN dbo.Tomas t ON t.toma_num = l.toma_num JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
@@ -122,12 +154,12 @@ SET @r2 = (SELECT COUNT(*) FROM dbo.LecturasInversor5min WHERE instante > @d AND
 PRINT 'INFO   ventanas en marcha=' + CAST(@r AS VARCHAR(12)) + ' de ' + CAST(@r2 AS VARCHAR(12));
 
 -- 6. % de CAMBIO_FRECUENCIA con motivo: el guion clasifica cada evento con H(evento_id) % 100 < 60, una binomial de p = 0,6.
---    Se exige |con motivo - 0,6 n| <= 3 sigma (sigma = raiz(0,24 n)), al menos uno con y uno sin motivo; con todo julio, exacto: 1.339 de 2.222.
+--    Se exige |con motivo - 0,6 n| <= 3 sigma (sigma = raiz(0,24 n)), al menos uno con y uno sin motivo; con todo julio, exacto: 1.335 de 2.221 (era 1.339 de 2.222 antes de las senales del bloque 4: el corte de planta quita ventanas y los evento_id cambian la clasificacion por hash).
 DECLARE @pc DECIMAL(5, 1) = CASE WHEN @ef = 0 THEN 0 ELSE 100.0 * @ec / @ef END;
-IF @ef > 0 AND @ec > 0 AND @ec < @ef AND ABS(@ec - 0.6 * @ef) <= 3 * SQRT(0.24 * @ef) AND (@mes = 0 OR (@ef = 2222 AND @ec = 1339))
+IF @ef > 0 AND @ec > 0 AND @ec < @ef AND ABS(@ec - 0.6 * @ef) <= 3 * SQRT(0.24 * @ef) AND (@mes = 0 OR (@ef = 2221 AND @ec = 1335))
 BEGIN PRINT 'OK    6 CAMBIO_FRECUENCIA=' + CAST(@ef AS VARCHAR(9)) + ' con motivo=' + CAST(@ec AS VARCHAR(9)) + ' (' + CAST(@pc AS VARCHAR(8)) + ' %, dentro de 60 % +- 3 sigma)'; SET @ok += 1; END
 ELSE BEGIN PRINT 'FALLO 6 CAMBIO_FRECUENCIA=' + CAST(@ef AS VARCHAR(9)) + ' con motivo=' + CAST(@ec AS VARCHAR(9)) + ' (' + CAST(@pc AS VARCHAR(8)) + ' %, esperado 60 % +- '
-             + CAST(CAST(CASE WHEN @ef = 0 THEN 0 ELSE 300 * SQRT(0.24 * @ef) / @ef END AS DECIMAL(5, 1)) AS VARCHAR(8)) + ' puntos' + CASE WHEN @mes = 1 THEN '; julio: 1339 de 2222' ELSE '' END + ')'; SET @fa += 1; END
+             + CAST(CAST(CASE WHEN @ef = 0 THEN 0 ELSE 300 * SQRT(0.24 * @ef) / @ef END AS DECIMAL(5, 1)) AS VARCHAR(8)) + ' puntos' + CASE WHEN @mes = 1 THEN '; julio: 1335 de 2221' ELSE '' END + ')'; SET @fa += 1; END
 SET @txt = (SELECT STRING_AGG(tipo + '=' + CAST(n AS VARCHAR(9)), ' ') FROM (SELECT tipo, COUNT(*) n FROM dbo.EventosInversor WHERE instante > @d AND instante <= @h GROUP BY tipo) q);
 PRINT 'INFO   eventos del rango: ' + ISNULL(@txt, 'ninguno');
 
@@ -209,7 +241,11 @@ CROSS APPLY (SELECT CAST(DATEADD(SECOND, -1, DATEADD(HOUR, -5, l.instante)) AS D
 JOIN #lw lw ON lw.linea_id = tl.linea_id AND lw.dia = x.dia AND lw.ok = 288
 WHERE l.instante > @d AND l.instante <= @h
 GROUP BY l.toma_num, x.dia;
-DELETE #tp WHERE n <> 288 OR fc > 0;
+-- toma-dia de los escenarios de sedimentacion (arranque con pico > 1,5 x la corriente: 4,00 x): su paro de 35 min no es un paro corto y se prueba en el 30
+CREATE TABLE #sd (toma_num SMALLINT, dia DATE, instante DATETIME2(0), prom INT, pico INT);
+INSERT #sd SELECT l.toma_num, CAST(DATEADD(SECOND, -1, DATEADD(HOUR, -5, l.instante)) AS DATE), l.instante, l.corr_prom_ca, l.corr_pico_arranque_ca
+FROM dbo.LecturasInversor5min l WHERE l.instante > @d AND l.instante <= @h AND l.arranques > 0 AND l.corr_pico_arranque_ca > 1.5 * l.corr_prom_ca;
+DELETE #tp WHERE n <> 288 OR fc > 0 OR EXISTS (SELECT 1 FROM #sd s WHERE s.toma_num = #tp.toma_num AND s.dia = #tp.dia);
 SET @r = (SELECT COUNT(*) FROM #tp);
 SET @r2 = (SELECT COUNT(*) FROM #tp WHERE z > 0);
 SET @r3 = (SELECT COUNT(*) FROM #tp WHERE z > 0 AND (z NOT BETWEEN 2 AND 4 OR DATEDIFF(MINUTE, zmin, zmax) <> 5 * (z - 1)));
@@ -296,12 +332,15 @@ ELSE BEGIN PRINT 'FALLO 13 frecuencia: fuera de 40-58 Hz=' + CAST(@f1 AS VARCHAR
 --     pico de arranque entre 1,10 y 1,40 x corriente de trabajo (+-1 cA) y siempre mayor que ella; solo en ventanas con arranque;
 --     ARRANQUE = ventanas con arranque, uno a uno (valor_despues = pico); temperatura > 65 C en episodios de 6 ventanas seguidas de 66-71 C (julio: 3).
 --     CEROS dobles: 24 equipos con dos tomas vigentes y dos motores distintos (bloque 1), y sus lecturas pasan la misma prueba de potencia.
-DECLARE @e_v INT, @e_bus INT, @e_pot INT, @e_en INT, @e_paro INT, @e_in INT, @e_pico INT, @n14 INT;
+DECLARE @n_bj INT, @e_v INT, @e_bus INT, @e_pot INT, @e_en INT, @e_paro INT, @e_in INT, @e_pico INT, @n14 INT;
 SELECT @n14 = COUNT(*),
        @e_v = SUM(CASE WHEN l.seg_marcha > 0 AND (ABS(ISNULL(l.volt_sal_prom_dv, -9) - ROUND(4400.0 * l.frec_prom_chz / 6000.0, 0)) > 1
                                                   OR ABS(ISNULL(l.frec_prom_chz, -9) - l.frec_ref_chz) > 3) THEN 1 ELSE 0 END),
-       @e_bus = SUM(CASE WHEN ISNULL(l.bus_dc_prom_v, 0) NOT BETWEEN 602 AND 638
+       -- bus DC: normal 602-638 con minimo = prom - 6 (marcha) o - 2 (paro); bajon (minimo < 85 % del promedio, el umbral): promedio 594-630 y minimo = 72 % del promedio
+       @e_bus = SUM(CASE WHEN l.bus_dc_min_v < 0.85 * l.bus_dc_prom_v THEN CASE WHEN l.bus_dc_prom_v BETWEEN 594 AND 630 AND ABS(l.bus_dc_min_v - ROUND(0.72 * l.bus_dc_prom_v, 0)) <= 1 THEN 0 ELSE 1 END
+                         WHEN ISNULL(l.bus_dc_prom_v, 0) NOT BETWEEN 602 AND 638
                            OR ISNULL(l.bus_dc_min_v, 0) <> l.bus_dc_prom_v - CASE WHEN l.seg_marcha > 0 THEN 6 ELSE 2 END THEN 1 ELSE 0 END),
+       @n_bj = SUM(CASE WHEN l.bus_dc_min_v < 0.85 * l.bus_dc_prom_v THEN 1 ELSE 0 END),
        @e_pot = SUM(CASE WHEN l.seg_marcha > 0 AND (m.factor_potencia IS NULL
                            OR ABS(ISNULL(l.pot_prom_w, -9) - ROUND(1.732 * (l.volt_sal_prom_dv / 10.0) * (l.corr_prom_ca / 100.0) * CAST(m.factor_potencia AS FLOAT), 0)) > 1) THEN 1 ELSE 0 END),
        @e_en = SUM(CASE WHEN ABS(ISNULL(l.pot_max_w, -9) - ROUND(CAST(l.pot_prom_w AS INT) * 1.08, 0)) > 1
@@ -309,27 +348,46 @@ SELECT @n14 = COUNT(*),
        @e_paro = SUM(CASE WHEN l.seg_marcha = 0 AND (ISNULL(l.corr_prom_ca, -1) <> 0 OR ISNULL(l.volt_sal_prom_dv, -1) <> 0 OR ISNULL(l.pot_prom_w, -1) <> 0
                                                      OR ISNULL(l.energia_wh, -1) <> 0 OR ISNULL(l.frec_prom_chz, -1) <> 0) THEN 1 ELSE 0 END),
        @e_in = SUM(CASE WHEN l.seg_marcha > 0 AND (m.corriente_nominal_a IS NULL OR ISNULL(l.corr_prom_ca, 0) <= 0 OR l.corr_prom_ca > 100 * m.corriente_nominal_a) THEN 1 ELSE 0 END),
+       -- pico tipico 1,10-1,40 x; el de un escenario de sedimentacion es 4,00 x (los 4 de #sd, probados en el 30)
        @e_pico = SUM(CASE WHEN l.arranques > 0 AND (l.corr_pico_arranque_ca IS NULL OR ISNULL(l.corr_prom_ca, 0) <= 0 OR l.corr_pico_arranque_ca <= l.corr_prom_ca
-                                                   OR l.corr_pico_arranque_ca < ROUND(1.10 * l.corr_prom_ca, 0) - 1 OR l.corr_pico_arranque_ca > ROUND(1.40 * l.corr_prom_ca, 0) + 1) THEN 1
+                                                   OR (l.corr_pico_arranque_ca < ROUND(1.10 * l.corr_prom_ca, 0) - 1
+                                                    OR l.corr_pico_arranque_ca > ROUND(1.40 * l.corr_prom_ca, 0) + 1)
+                                                   AND sd.toma_num IS NULL) THEN 1
                           WHEN l.arranques = 0 AND l.corr_pico_arranque_ca IS NOT NULL THEN 1 ELSE 0 END)
 FROM dbo.LecturasInversor5min l
 JOIN dbo.Tomas t ON t.toma_num = l.toma_num
-LEFT JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL
+LEFT JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) AND h.desde <= l.instante AND (h.hasta IS NULL OR h.hasta > l.instante)   -- motor vigente en el instante
 LEFT JOIN dbo.Motores m ON m.motor_id = h.motor_id
-WHERE l.instante > @d AND l.instante <= @h;
+LEFT JOIN #sd sd ON sd.toma_num = l.toma_num AND sd.instante = l.instante AND ABS(sd.pico - ROUND(4.0 * sd.prom, 0)) <= 1
+WHERE l.instante > @d AND l.instante <= @h
+  AND h.historial_id IS NOT NULL;   -- las huerfanas (sin CERO) se prueban aparte
+-- Huerfanas (tomas sin CERO): fp y corriente de placa de un CERO sin toma (el «Disponible» que se conecto): en marcha, potencia = ROUND(1,732 x V x I x fp) con el
+-- motor de algun CERO sin toma vigente y corriente <= su placa; tension = ROUND(440 x f/60); bus DC normal; en paro todo 0.
+DECLARE @ho_pot INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l
+        WHERE l.instante > @d AND l.instante <= @h AND l.seg_marcha > 0
+          AND NOT EXISTS (SELECT 1 FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) AND h.desde <= l.instante AND (h.hasta IS NULL OR h.hasta > l.instante) WHERE t.toma_num = l.toma_num)
+          AND (ABS(ISNULL(l.volt_sal_prom_dv, -9) - ROUND(4400.0 * l.frec_prom_chz / 6000.0, 0)) > 1
+               OR NOT EXISTS (SELECT 1 FROM dbo.EquiposCero e JOIN dbo.EquipoMotorHistorial mh ON mh.equipo_id = e.equipo_id AND mh.fecha_fin IS NULL JOIN dbo.Motores m ON m.motor_id = mh.motor_id
+                              WHERE NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h2 WHERE h2.equipo_id = e.equipo_id AND h2.hasta IS NULL)
+                                AND ABS(ISNULL(l.pot_prom_w, -9) - ROUND(1.732 * (l.volt_sal_prom_dv / 10.0) * (l.corr_prom_ca / 100.0) * CAST(m.factor_potencia AS FLOAT), 0)) <= 1
+                                AND l.corr_prom_ca <= 100 * m.corriente_nominal_a))),
+        @ho_paro INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l
+        WHERE l.instante > @d AND l.instante <= @h AND l.seg_marcha = 0
+          AND NOT EXISTS (SELECT 1 FROM dbo.Tomas t JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) AND h.desde <= l.instante AND (h.hasta IS NULL OR h.hasta > l.instante) WHERE t.toma_num = l.toma_num)
+          AND (ISNULL(l.corr_prom_ca, -1) <> 0 OR ISNULL(l.pot_prom_w, -1) <> 0 OR ISNULL(l.energia_wh, -1) <> 0 OR ISNULL(l.bus_dc_prom_v, 0) NOT BETWEEN 602 AND 638));
 DECLARE @e_mot INT = (SELECT COUNT(*) FROM #tc tc JOIN dbo.Tomas t ON t.toma_num = tc.toma_num
-                      JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL
+                      JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero)
                       LEFT JOIN dbo.Motores m ON m.motor_id = h.motor_id
                       WHERE m.motor_id IS NULL OR m.factor_potencia IS NULL OR m.factor_potencia NOT BETWEEN 0.50 AND 1.00
                          OR ISNULL(m.voltaje_trabajo_v, m.voltaje_nominal_v) <> 440 OR m.corriente_nominal_a IS NULL);
 CREATE TABLE #dob (equipo_id UNIQUEIDENTIFIER, ntomas INT, nmot INT, nfp INT);
 INSERT #dob SELECT h.equipo_id, COUNT(*), COUNT(DISTINCT h.motor_id), COUNT(DISTINCT m.factor_potencia)
 FROM dbo.TomaInversorHistorial h JOIN dbo.Tomas t ON t.toma_id = h.toma_id JOIN #tc tc ON tc.toma_num = t.toma_num LEFT JOIN dbo.Motores m ON m.motor_id = h.motor_id
-WHERE h.hasta IS NULL AND h.equipo_id IS NOT NULL GROUP BY h.equipo_id;
+WHERE h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero) GROUP BY h.equipo_id;
 DECLARE @ndob INT = (SELECT COUNT(*) FROM #dob WHERE ntomas = 2 AND nmot = 2), @dmal INT = (SELECT COUNT(*) FROM #dob WHERE ntomas > 2 OR (ntomas = 2 AND nmot <> 2)),
         @dfp INT = (SELECT COUNT(*) FROM #dob WHERE ntomas = 2 AND nfp = 2);
 DECLARE @ldob INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l JOIN dbo.Tomas t ON t.toma_num = l.toma_num
-                     JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NOT NULL
+                     JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IN (SELECT equipo_id FROM dbo.EquiposCero)
                      JOIN #dob b ON b.equipo_id = h.equipo_id AND b.ntomas = 2
                      WHERE l.instante > @d AND l.instante <= @h AND l.seg_marcha > 0);
 DECLARE @nar INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min WHERE instante > @d AND instante <= @h AND arranques > 0);
@@ -346,14 +404,15 @@ FROM dbo.LecturasInversor5min WHERE instante > @d AND instante <= @h AND temp_mo
 GROUP BY toma_num, CAST(DATEADD(SECOND, -1, DATEADD(HOUR, -5, instante)) AS DATE);
 DECLARE @te INT = (SELECT COUNT(*) FROM #tep), @teb INT = (SELECT COUNT(*) FROM #tep WHERE n <> 6 OR DATEDIFF(MINUTE, mn, mx) <> 25 OR fuera > 0);
 DECLARE @rt INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min WHERE instante > @d AND instante <= @h AND (temp_motor_max_dc IS NULL OR temp_motor_max_dc < 0 OR temp_motor_max_dc > 800));
-IF @n14 > 0 AND @e_v = 0 AND @e_bus = 0 AND @e_pot = 0 AND @e_en = 0 AND @e_paro = 0 AND @e_in = 0 AND @e_pico = 0 AND @e_mot = 0
-   AND @ndob = 24 AND @dmal = 0 AND @ldob > 0 AND @nar > 0 AND @nae = @nar AND @ae1 = 0 AND @ae2 = 0 AND @rt = 0 AND @teb = 0 AND (@mes = 0 OR @te = 3)
+DECLARE @nsd INT = (SELECT COUNT(*) FROM #sd);
+IF @n14 > 0 AND @e_v = 0 AND @e_bus = 0 AND @e_pot = 0 AND @e_en = 0 AND @e_paro = 0 AND @e_in = 0 AND @e_pico = 0 AND @e_mot = 0 AND @ho_pot = 0 AND @ho_paro = 0
+   AND @dfp = 24 AND (@mes = 0 OR (SELECT COUNT(*) FROM #sd) = 4) AND @ndob = 24 AND @dmal = 0 AND @ldob > 0 AND @nar > 0 AND @nae = @nar AND @ae1 = 0 AND @ae2 = 0 AND @rt = 0 AND @teb = 0 AND (@mes = 0 OR @te = 3)
 BEGIN PRINT 'OK   14 440 V: tension, bus DC, potencia con el fp del motor de cada toma (CEROS dobles=' + CAST(@ndob AS VARCHAR(4)) + ', ' + CAST(@dfp AS VARCHAR(4)) + ' con fp distinto por motor; '
-            + CAST(@ldob AS VARCHAR(9)) + ' ventanas), corriente <= placa, pico 1,10-1,40x (' + CAST(@nar AS VARCHAR(9)) + ' arranques = eventos ARRANQUE); temp. motor > 65 C en '
+            + CAST(@ldob AS VARCHAR(9)) + ' ventanas), bajones de bus DC al 72 % en ' + CAST(@n_bj AS VARCHAR(5)) + ' ventanas-toma, huerfanas con el fp de un CERO sin toma, corriente <= placa, pico 1,10-1,40x (' + CAST(@nsd AS VARCHAR(3)) + ' de sedimentacion a 4,00x; ' + CAST(@nar AS VARCHAR(9)) + ' arranques = eventos ARRANQUE); temp. motor > 65 C en '
             + CAST(@te AS VARCHAR(4)) + ' episodios de 6 ventanas'; SET @ok += 1; END
 ELSE BEGIN PRINT 'FALLO 14 electricas: tension/frec=' + CAST(ISNULL(@e_v, -1) AS VARCHAR(9)) + ' bus DC=' + CAST(ISNULL(@e_bus, -1) AS VARCHAR(9)) + ' potencia=' + CAST(ISNULL(@e_pot, -1) AS VARCHAR(9))
              + ' pot_max/energia=' + CAST(ISNULL(@e_en, -1) AS VARCHAR(9)) + ' paro no nulo=' + CAST(ISNULL(@e_paro, -1) AS VARCHAR(9)) + ' corriente > placa=' + CAST(ISNULL(@e_in, -1) AS VARCHAR(9))
-             + ' pico=' + CAST(ISNULL(@e_pico, -1) AS VARCHAR(9)) + ' tomas con motor sin placa o no 440 V=' + CAST(@e_mot AS VARCHAR(5)) + ' CEROS dobles=' + CAST(@ndob AS VARCHAR(4))
+             + ' pico=' + CAST(ISNULL(@e_pico, -1) AS VARCHAR(9)) + ' huerfanas potencia=' + CAST(ISNULL(@ho_pot, -1) AS VARCHAR(9)) + ' huerfanas paro=' + CAST(ISNULL(@ho_paro, -1) AS VARCHAR(9)) + ' picos 4,00x=' + CAST(@nsd AS VARCHAR(5)) + ' (4) CEROS con fp distinto=' + CAST(@dfp AS VARCHAR(5)) + ' (24)' + ' tomas con motor sin placa o no 440 V=' + CAST(@e_mot AS VARCHAR(5)) + ' CEROS dobles=' + CAST(@ndob AS VARCHAR(4))
              + ' (esperado 24, mal formados=' + CAST(@dmal AS VARCHAR(4)) + ', ventanas=' + CAST(@ldob AS VARCHAR(9)) + ') arranques=' + CAST(@nar AS VARCHAR(9)) + ' eventos ARRANQUE=' + CAST(@nae AS VARCHAR(9))
              + ' (sin evento=' + CAST(@ae1 AS VARCHAR(9)) + ' sin lectura=' + CAST(@ae2 AS VARCHAR(9)) + ') temp fuera de 0-80 C=' + CAST(@rt AS VARCHAR(9))
              + ' episodios > 65 C=' + CAST(@te AS VARCHAR(4)) + ' mal formados=' + CAST(@teb AS VARCHAR(4)) + CASE WHEN @mes = 1 THEN ' (julio: 3)' ELSE '' END; SET @fa += 1; END
@@ -473,12 +532,12 @@ SET @r2 = (SELECT COUNT(*) FROM dbo.UmbralesInversor u JOIN dbo.Variables v ON v
 IF @mid IS NOT NULL AND @r = 1 AND @r2 = 1 BEGIN PRINT 'OK   22 umbral SOBRECARGA_TERMICA del GA500 = 100 %, unico y vigente en todo el rango'; SET @ok += 1; END
 ELSE BEGIN PRINT 'FALLO 22 umbrales SOBRECARGA_TERMICA del GA500 que tocan el rango=' + CAST(@r AS VARCHAR(5)) + ' (esperado 1), de 100 % habilitado en todo el rango=' + CAST(@r2 AS VARCHAR(5)); SET @fa += 1; END
 
--- 23. Huecos a proposito en linea ACTIVA con lote vigente (como dice la cabecera del guion): cada ventana faltante dentro del rango
+-- 23. Huecos a proposito S/E/N en linea ACTIVA con lote vigente (como dice la cabecera del guion): cada ventana faltante dentro del rango
 CREATE TABLE #hw (caja VARCHAR(8) COLLATE DATABASE_DEFAULT, linea_id UNIQUEIDENTIFIER, t DATETIME2(0));
 INSERT #hw SELECT h.caja, c.linea_id, w.t
 FROM #hu h JOIN dbo.CajasInversores c ON c.codigo = h.caja
 CROSS APPLY (SELECT TOP (DATEDIFF(MINUTE, h.ini, h.fin) / 5) DATEADD(MINUTE, 5 * ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), h.ini) AS t FROM sys.all_objects) w
-WHERE w.t > @d AND w.t <= @h;
+WHERE w.t > @d AND w.t <= @h AND h.tipo <> 'P';   -- el corte de PLANTA (tipo P) alcanza a las 60 cajas de todas las lineas, este activa o no (se prueba en el 3)
 SET @r2 = (SELECT COUNT(*) FROM #hw);
 SET @r = (SELECT COUNT(*) FROM #hw w
           WHERE NOT EXISTS (SELECT 1 FROM dbo.CalendarioLineas cl WHERE cl.linea_id = w.linea_id AND cl.estado = 'ACTIVA'
@@ -515,21 +574,36 @@ ELSE BEGIN PRINT 'FALLO 24 red: AP conformes=' + CAST(@a1 AS VARCHAR(3)) + ' de 
 -- 25. uptime del nodo: siempre 300 k + 5 s y entre dos lecturas seguidas crece 300 s por ventana (tambien a traves de huecos: el reloj sigue);
 --     un reinicio solo baja a lo que cabe en el intervalo (uptime <= 60 x minutos - 295). Reinicios por nodo: el contador da la vuelta cada
 --     4032 ventanas (14 dias), asi que en 288 x dias ventanas hay entre FLOOR(288 dias / 4032) y uno mas.
-CREATE TABLE #up (nodo_num SMALLINT, instante DATETIME2(0), u INT, pu INT, pt DATETIME2(0));
-INSERT #up SELECT nodo_num, instante, u, pu, pt
-FROM (SELECT nodo_num, instante, uptime_s AS u, LAG(uptime_s) OVER (PARTITION BY nodo_num ORDER BY instante) AS pu, LAG(instante) OVER (PARTITION BY nodo_num ORDER BY instante) AS pt
+--     Causa de cada reinicio (nuevo, 09/12): la de los huecos E y N (1 POWERON / 9 BROWNOUT / 4 PANIC / 7 WDT) y 1 POWERON en TODOS los nodos al volver el corte de
+--     planta, en la primera ventana despues del hueco; cualquier otro reinicio es el periodico con causa 3; el hueco S (sin evidencia) NO reinicia el nodo.
+CREATE TABLE #up (nodo_num SMALLINT, instante DATETIME2(0), u INT, pu INT, pt DATETIME2(0), c TINYINT);
+INSERT #up SELECT nodo_num, instante, u, pu, pt, c
+FROM (SELECT nodo_num, instante, uptime_s AS u, LAG(uptime_s) OVER (PARTITION BY nodo_num ORDER BY instante) AS pu, LAG(instante) OVER (PARTITION BY nodo_num ORDER BY instante) AS pt, causa_reinicio AS c
       FROM dbo.LecturasNodo5min WHERE instante > DATEADD(DAY, -1, @d) AND instante <= @h) q
 WHERE instante > @d;
 DECLARE @u1 INT = (SELECT COUNT(*) FROM #up WHERE u <= 0 OR u % 300 <> 5),
         @u2 INT = (SELECT COUNT(*) FROM #up WHERE pu IS NOT NULL AND u <> pu + 60 * DATEDIFF(MINUTE, pt, instante)
                    AND NOT (u < pu AND u <= 60 * DATEDIFF(MINUTE, pt, instante) - 295)),
-        @u3 INT = (SELECT COUNT(*) FROM (SELECT c.nodo_num, (SELECT COUNT(*) FROM #up x WHERE x.nodo_num = c.nodo_num AND x.u < x.pu) AS rb FROM #cj c) q
-                   WHERE rb NOT BETWEEN (288 * @dias) / 4032 AND (288 * @dias) / 4032 + 1),
-        @u4 INT = (SELECT COUNT(*) FROM #up WHERE u < pu);
-IF @u1 = 0 AND @u2 = 0 AND @u3 = 0 AND (SELECT COUNT(*) FROM #up) > 0
-BEGIN PRINT 'OK   25 uptime: +300 s por ventana salvo reinicios (' + CAST(@u4 AS VARCHAR(5)) + ' reinicios, ' + CAST((288 * @dias) / 4032 AS VARCHAR(3)) + '-' + CAST((288 * @dias) / 4032 + 1 AS VARCHAR(3)) + ' por nodo)'; SET @ok += 1; END
+        @u3 INT = (SELECT COUNT(*) FROM (SELECT c.nodo_num, (SELECT COUNT(*) FROM #up x WHERE x.nodo_num = c.nodo_num AND x.u < x.pu AND ISNULL(x.c, 0) = 3) AS rb FROM #cj c) q
+                   WHERE rb NOT BETWEEN (288 * @dias) / 4032 - (SELECT COUNT(*) FROM #hx x JOIN #cj c2 ON c2.caja = x.caja WHERE c2.nodo_num = q.nodo_num AND x.tipo IN ('E', 'N')) AND (288 * @dias) / 4032 + 1),
+       -- reinicios periodicos (causa 3); un hueco E/N puede tragarse uno (si el contador da la vuelta dentro del hueco, el reinicio sale con la causa del hueco)
+        @u4 INT = (SELECT COUNT(*) FROM #up WHERE u < pu),
+        -- reinicios con causa de hueco: esperados exactamente uno por nodo y hueco E/N/P del rango (en la primera ventana tras el hueco), con la causa del hueco
+        @u5 INT = (SELECT COUNT(*) FROM #hx x JOIN #cj c ON c.caja = x.caja WHERE x.tipo IN ('E', 'N', 'P') AND x.fin < @h
+                   AND NOT EXISTS (SELECT 1 FROM #up u WHERE u.nodo_num = c.nodo_num AND u.instante = DATEADD(MINUTE, 5, x.fin) AND u.u < u.pu
+                                   AND u.c = (SELECT TOP (1) h.causa FROM #hu h WHERE h.caja = x.caja AND h.ini = x.ini))),
+        @u6 INT = (SELECT COUNT(*) FROM #up u WHERE u.u < u.pu AND ISNULL(u.c, 0) <> 3
+                   AND NOT EXISTS (SELECT 1 FROM #hx x JOIN #cj c ON c.caja = x.caja WHERE c.nodo_num = u.nodo_num AND x.tipo IN ('E', 'N', 'P') AND DATEADD(MINUTE, 5, x.fin) = u.instante)),
+        @u7 INT = (SELECT COUNT(*) FROM #up u WHERE ISNULL(u.c, 0) <> 0 AND NOT (u.u < u.pu)),                          -- causa sin reinicio
+        @u8 INT = (SELECT COUNT(*) FROM #hx x JOIN #cj c ON c.caja = x.caja JOIN #up u ON u.nodo_num = c.nodo_num AND u.instante = DATEADD(MINUTE, 5, x.fin)
+                   WHERE x.tipo = 'S' AND u.u < u.pu);                                                                     -- hueco S que reinicia (no debe)
+DECLARE @u9 INT = (SELECT COUNT(*) FROM #up WHERE u < pu AND ISNULL(c, 0) <> 3);
+IF @u1 = 0 AND @u2 = 0 AND @u3 = 0 AND @u5 = 0 AND @u6 = 0 AND @u7 = 0 AND @u8 = 0 AND (SELECT COUNT(*) FROM #up) > 0
+BEGIN PRINT 'OK   25 uptime: +300 s por ventana salvo reinicios (' + CAST(@u4 AS VARCHAR(5)) + ' reinicios: periodicos con causa 3, ' + CAST((288 * @dias) / 4032 AS VARCHAR(3)) + '-' + CAST((288 * @dias) / 4032 + 1 AS VARCHAR(3))
+            + ' por nodo, y uno con la causa del hueco tras cada hueco E/N/P: ' + CAST(@u9 AS VARCHAR(4)) + ')'; SET @ok += 1; END
 ELSE BEGIN PRINT 'FALLO 25 uptime: fuera de 300 k + 5=' + CAST(@u1 AS VARCHAR(9)) + ' saltos que no son +300 s por ventana ni reinicio=' + CAST(@u2 AS VARCHAR(9)) + ' nodos con reinicios fuera de '
-             + CAST((288 * @dias) / 4032 AS VARCHAR(3)) + '-' + CAST((288 * @dias) / 4032 + 1 AS VARCHAR(3)) + '=' + CAST(@u3 AS VARCHAR(5)); SET @fa += 1; END
+             + CAST((288 * @dias) / 4032 AS VARCHAR(3)) + '-' + CAST((288 * @dias) / 4032 + 1 AS VARCHAR(3)) + ' (periodicos)=' + CAST(@u3 AS VARCHAR(5))
+             + ' huecos E/N/P sin reinicio con su causa=' + CAST(@u5 AS VARCHAR(5)) + ' reinicios sin explicacion=' + CAST(@u6 AS VARCHAR(5)) + ' causa sin reinicio=' + CAST(@u7 AS VARCHAR(5)) + ' hueco S que reinicia=' + CAST(@u8 AS VARCHAR(5)); SET @fa += 1; END
 
 -- 26. Ningun dato fuera de julio (01/07 05:05 - 01/08 05:00 UTC), buscando en las tablas ENTERAS sin filtrar por fecha: lecturas de toma y de nodo,
 --     eventos, sesiones (inicio desde 01/07 05:00, inicio de la primera ventana; ultima lectura hasta 01/08 05:00) y lotes crudos de los nodos de caja.
@@ -543,6 +617,11 @@ ELSE BEGIN PRINT 'FALLO 26 fuera de julio: lecturas toma=' + CAST(@o1 AS VARCHAR
              + ' lotes crudos=' + CAST(@o5 AS VARCHAR(9)); SET @fa += 1; END
 
 -- 27. Conteos exactos del mes (solo con todo julio; tablas enteras, que el 26 deja sin nada fuera de julio). Dependen de la semilla, no del fp.
+--     Cambios frente a los del 08/12 (antes de las senales del bloque 4), cada uno explicado por el diseno: lecturas de nodo 535.536 - 420 = 535.116 (corte de planta:
+--     60 cajas x 7 ventanas; los huecos S/N/E/L no cambian el nodo respecto del diseno anterior); lecturas de inversor 749.753 - 508 = 749.245 (planta 7 ventanas x tomas con CERO
+--     y E, menos las ventanas que ahora si existen en los huecos S/N, mas 80 de las 10 huerfanas: lo prueba el 2 por linea y dia); ARRANQUE 923 -> 1.009 y sesiones 936 -> 1.014
+--     (+ un rearranque por toma que marchaba antes de cada corte E/P, + las 10 huerfanas, + los 4 escenarios de sedimentacion con su nuevo arranque; el 29 prueba los rearranques);
+--     CAMBIO_FRECUENCIA 2.222 -> 2.221 y motivos 335/313/359/332 -> 331/327/353/324 (menos ventanas y otros evento_id: el motivo se sortea por hash del evento_id).
 IF @mes = 1
 BEGIN
     DECLARE @k1 INT = (SELECT COUNT(*) FROM dbo.LecturasInversor5min), @k2 INT = (SELECT COUNT(*) FROM dbo.LecturasNodo5min), @k3 INT = (SELECT COUNT(*) FROM #ro),
@@ -560,14 +639,59 @@ BEGIN
     DECLARE @m1 INT = (SELECT n FROM @mv WHERE codigo = 'VISCOSIDAD'), @m2 INT = (SELECT n FROM @mv WHERE codigo = 'GRAMAJE'),
             @m3 INT = (SELECT n FROM @mv WHERE codigo = 'CAMBIO_PRODUCTO'), @m4 INT = (SELECT n FROM @mv WHERE codigo = 'OTRO');
     SET @txt = (SELECT STRING_AGG(q.n + '=' + CAST(q.o AS VARCHAR(12)) + '/' + CAST(q.e AS VARCHAR(12)), ' ')
-                FROM (SELECT * FROM (VALUES ('lect_inversor', @k1, 749753), ('lect_nodo', @k2, 535536), ('lotes_crudos', @k3, 1860), ('ARRANQUE', @k4, 923),
-                                            ('CAMBIO_FRECUENCIA', @k5, 2222), ('con_motivo', @k6, 1339), ('sesiones', @k7, 936), ('FALLA', @k8, 5), ('REARME', @k9, 5),
+                FROM (SELECT * FROM (VALUES ('lect_inversor', @k1, 749245), ('lect_nodo', @k2, 535116), ('lotes_crudos', @k3, 1860), ('ARRANQUE', @k4, 1009),
+                                            ('CAMBIO_FRECUENCIA', @k5, 2221), ('con_motivo', @k6, 1335), ('sesiones', @k7, 1014), ('FALLA', @k8, 5), ('REARME', @k9, 5),
                                             ('ALARMA', @k10, 7), ('SOBRECARGA', @k11, 3), ('sobrecarga_no_1150', @k12, 0), ('ventanas_1150', @k13, 3), ('episodios_temp', @te, 3),
-                                            ('VISCOSIDAD', @m1, 335), ('GRAMAJE', @m2, 313), ('CAMBIO_PRODUCTO', @m3, 359), ('OTRO', @m4, 332)) v(n, o, e)
+                                            ('VISCOSIDAD', @m1, 331), ('GRAMAJE', @m2, 327), ('CAMBIO_PRODUCTO', @m3, 353), ('OTRO', @m4, 324)) v(n, o, e)
                       WHERE v.o IS NULL OR v.o <> v.e) q);
-    IF @txt IS NULL BEGIN PRINT 'OK   27 conteos de julio exactos: 749753 lect. inversor, 535536 nodo, 1860 lotes, 923 ARRANQUE, 2222 CAMBIO_FRECUENCIA (1339 con motivo: 335/313/359/332), 936 sesiones, 5 FALLA, 5 REARME, 7 ALARMA, 3 SOBRECARGA de 1150, 3 episodios de temperatura'; SET @ok += 1; END
+    IF @txt IS NULL BEGIN PRINT 'OK   27 conteos de julio exactos: 749245 lect. inversor, 535116 nodo, 1860 lotes, 1009 ARRANQUE, 2221 CAMBIO_FRECUENCIA (1335 con motivo: 331/327/353/324), 1014 sesiones, 5 FALLA, 5 REARME, 7 ALARMA, 3 SOBRECARGA de 1150, 3 episodios de temperatura'; SET @ok += 1; END
     ELSE BEGIN PRINT 'FALLO 27 conteos de julio (obtenido/esperado): ' + @txt; SET @fa += 1; END
 END
 ELSE BEGIN PRINT 'OMITIDO 27 conteos exactos del mes: el rango no cubre todo julio'; SET @om += 1; END
+
+-- 28. Red local (L2-C05 10/07 11:00 +40 min y L4-C08 25/07 16:30 +30 min): las ventanas de esos tramos NO faltan; el nodo las guardo y las reenvio 12 min despues de
+--     la ultima (recibido_en = fin + 12 min, mas 1-6 s de latencia de envio). En todo el resto del rango recibido_en llega a los 1-6 s de su instante.
+CREATE TABLE #tard (nodo_num SMALLINT, instante DATETIME2(0), seg INT, caja VARCHAR(8) COLLATE DATABASE_DEFAULT);
+INSERT #tard SELECT l.nodo_num, l.instante, DATEDIFF(SECOND, l.instante, l.recibido_en), c.caja
+FROM dbo.LecturasNodo5min l LEFT JOIN #cj c ON c.nodo_num = l.nodo_num WHERE l.instante > @d AND l.instante <= @h AND DATEDIFF(SECOND, l.instante, l.recibido_en) > 10;
+DECLARE @q1 INT = (SELECT COUNT(*) FROM #tard t WHERE NOT EXISTS (SELECT 1 FROM #rl r WHERE r.caja = t.caja AND t.instante > r.ini AND t.instante <= r.fin
+                    AND t.seg BETWEEN DATEDIFF(SECOND, t.instante, DATEADD(MINUTE, 12, r.fin)) + 1 AND DATEDIFF(SECOND, t.instante, DATEADD(MINUTE, 12, r.fin)) + 6)),   -- tardias que no son de la siembra
+        @q2 INT = (SELECT COUNT(*) FROM #rl r JOIN #cj c ON c.caja = r.caja CROSS APPLY (SELECT TOP (DATEDIFF(MINUTE, r.ini, r.fin) / 5) DATEADD(MINUTE, 5 * ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), r.ini) AS t FROM sys.all_objects) w
+                    WHERE r.ini < @h AND r.fin > @d AND w.t > @d AND w.t <= @h AND NOT EXISTS (SELECT 1 FROM #tard x WHERE x.nodo_num = c.nodo_num AND x.instante = w.t)),   -- ventanas sembradas sin llegar tarde
+        @q3 INT = (SELECT COUNT(*) FROM #tard);
+IF @q1 = 0 AND @q2 = 0 AND (@mes = 0 OR @q3 = 14)
+BEGIN PRINT 'OK   28 red local: ' + CAST(@q3 AS VARCHAR(4)) + ' ventanas reenviadas 12 min tarde (L2-C05 8 + L4-C08 6), todas dentro de sus tramos; el resto llega a los 1-6 s'; SET @ok += 1; END
+ELSE BEGIN PRINT 'FALLO 28 red local: tardias ajenas a la siembra=' + CAST(@q1 AS VARCHAR(5)) + ' ventanas sembradas que no llegan tarde=' + CAST(@q2 AS VARCHAR(5)) + ' tardias=' + CAST(@q3 AS VARCHAR(5)) + CASE WHEN @mes = 1 THEN ' (esperado 14)' ELSE '' END; SET @fa += 1; END
+
+-- 29. Tras un corte de energia de la caja (E) o de la planta (P) los motores arrancan solos al volver la luz: toda toma que marchaba en la ultima ventana antes del hueco
+--     tiene un arranque en la primera ventana despues (salvo que su linea se apague o termine el lote en ese lapso, o que justo ahi caiga un paro corto sorteado de 2-4 ventanas), y no hay marcha dentro del hueco (check 3: sin lecturas).
+CREATE TABLE #rea (toma_num SMALLINT, tipo CHAR(1), tras DATETIME2(0), ok BIT);
+INSERT #rea SELECT t.toma_num, x.tipo, DATEADD(MINUTE, 5, x.fin),
+       CASE WHEN EXISTS (SELECT 1 FROM dbo.LecturasInversor5min b WHERE b.toma_num = t.toma_num AND b.instante = DATEADD(MINUTE, 5, x.fin) AND b.arranques > 0) THEN 1
+            -- o cae justo ahi un paro corto sorteado (2-4 ventanas paradas desde la primera ventana de vuelta) y arranca al terminar
+            WHEN EXISTS (SELECT 1 FROM dbo.LecturasInversor5min b WHERE b.toma_num = t.toma_num AND b.instante = DATEADD(MINUTE, 5, x.fin) AND b.seg_marcha = 0)
+             AND EXISTS (SELECT 1 FROM dbo.LecturasInversor5min b WHERE b.toma_num = t.toma_num AND b.instante > DATEADD(MINUTE, 5, x.fin) AND b.instante <= DATEADD(MINUTE, 25, x.fin) AND b.arranques > 0) THEN 1 ELSE 0 END
+FROM #hx x JOIN #tc t ON t.caja = x.caja JOIN #tl tl ON tl.toma_num = t.toma_num
+WHERE x.tipo IN ('E', 'P') AND x.ini > @d AND x.fin < @h
+  AND EXISTS (SELECT 1 FROM dbo.LecturasInversor5min a WHERE a.toma_num = t.toma_num AND a.instante = x.ini AND a.seg_marcha > 0)
+  AND EXISTS (SELECT 1 FROM dbo.CalendarioLineas c WHERE c.linea_id = tl.linea_id AND c.estado = 'ACTIVA' AND c.desde <= x.ini AND (c.hasta IS NULL OR c.hasta >= DATEADD(MINUTE, 5, x.fin)))
+  AND EXISTS (SELECT 1 FROM dbo.ProduccionLotes pl WHERE pl.linea_id = tl.linea_id AND pl.cancelado_en IS NULL AND COALESCE(pl.inicio_vigente, pl.inicio_prog) <= x.ini AND COALESCE(pl.fin_vigente, pl.fin_prog) >= DATEADD(MINUTE, 5, x.fin));
+DECLARE @z1 INT = (SELECT COUNT(*) FROM #rea), @z2 INT = (SELECT COUNT(*) FROM #rea WHERE ok = 0), @z3 INT = (SELECT COUNT(*) FROM #rea WHERE tipo = 'P'), @z4 INT = (SELECT COUNT(*) FROM #rea WHERE tipo = 'P' AND ok = 1);
+IF @z2 = 0 AND (@mes = 0 OR (@z1 > 0 AND @z3 > 0))
+BEGIN PRINT 'OK   29 tras cada corte E/P todas las tomas que marchaban arrancan al volver (' + CAST(@z1 AS VARCHAR(5)) + ' tomas, ' + CAST(@z3 AS VARCHAR(5)) + ' del corte de planta)'; SET @ok += 1; END
+ELSE BEGIN PRINT 'FALLO 29 corte E/P: tomas que marchaban y no arrancan al volver=' + CAST(@z2 AS VARCHAR(5)) + ' de ' + CAST(@z1 AS VARCHAR(5)) + ' (planta: ' + CAST(@z3 - @z4 AS VARCHAR(5)) + ' de ' + CAST(@z3 AS VARCHAR(5)) + ')'; SET @fa += 1; END
+
+-- 30. Posibles sedimentaciones (pico 4,00 x): ventana previa parada, arranque con pico = 4,00 x la corriente de trabajo, 2 ventanas de marcha y luego 35 min (7 ventanas) parado;
+--     una por caja y desde el 12/07 (el CERO necesita historia de arranques para que el pico destaque). Julio: 4.
+DECLARE @y1 INT = (SELECT COUNT(*) FROM #sd s WHERE NOT (
+                   EXISTS (SELECT 1 FROM dbo.LecturasInversor5min p WHERE p.toma_num = s.toma_num AND p.instante = DATEADD(MINUTE, -5, s.instante) AND p.seg_marcha = 0)
+               AND (SELECT COUNT(*) FROM dbo.LecturasInversor5min m WHERE m.toma_num = s.toma_num AND m.instante IN (DATEADD(MINUTE, 5, s.instante), DATEADD(MINUTE, 10, s.instante)) AND m.seg_marcha > 0) = 2
+               AND (SELECT COUNT(*) FROM dbo.LecturasInversor5min z WHERE z.toma_num = s.toma_num AND z.instante > DATEADD(MINUTE, 10, s.instante) AND z.instante <= DATEADD(MINUTE, 45, s.instante) AND z.seg_marcha = 0) = 7)),
+        @y2 INT = (SELECT COUNT(DISTINCT tl.caja) FROM #sd s JOIN #tl tl ON tl.toma_num = s.toma_num),
+        @y3 INT = (SELECT COUNT(*) FROM #sd WHERE dia < '2026-07-12'),
+        @y4 INT = (SELECT COUNT(*) FROM #sd);
+IF @y1 = 0 AND @y3 = 0 AND (@mes = 0 OR (@y4 = 4 AND @y2 = 4))
+BEGIN PRINT 'OK   30 sedimentacion: ' + CAST(@y4 AS VARCHAR(3)) + ' arranques a 4,00 x en ' + CAST(@y2 AS VARCHAR(3)) + ' cajas distintas, desde el 12/07, cada uno con marcha de 2 ventanas y 35 min parado'; SET @ok += 1; END
+ELSE BEGIN PRINT 'FALLO 30 sedimentacion: escenarios mal formados=' + CAST(@y1 AS VARCHAR(3)) + ' antes del 12/07=' + CAST(@y3 AS VARCHAR(3)) + ' escenarios=' + CAST(@y4 AS VARCHAR(3)) + ' cajas=' + CAST(@y2 AS VARCHAR(3)) + ' (esperado 4 y 4)'; SET @fa += 1; END
 
 PRINT 'TOTAL OK=' + CAST(@ok AS VARCHAR(3)) + ' FALLO=' + CAST(@fa AS VARCHAR(3)) + CASE WHEN @om > 0 THEN ' OMITIDOS=' + CAST(@om AS VARCHAR(3)) ELSE '' END;

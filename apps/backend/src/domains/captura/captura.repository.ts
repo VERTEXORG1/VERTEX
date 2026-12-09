@@ -34,6 +34,15 @@ export interface ResultadoLote {
   nuevas: number;
   duplicadas: number;
   mediciones: number;
+  /** [V032] alarma de lecturas sin identificar de las cajas del nodo; vacio = baliza apagada */
+  alarma?: AlarmaCaja[];
+}
+
+export interface AlarmaCaja {
+  inversor_en_caja: number | null;
+  toma_en_caja: number | null;
+  desde: Date | string;
+  ventanas: number;
 }
 
 // dbo.Dispositivos.codigo is VARCHAR(50)
@@ -64,7 +73,14 @@ export function recibirLote(dispositivo: string, registros: RegistroLote[]): Pro
       .input('dispositivo_codigo', sql.VarChar(MAX_CODIGO_DISPOSITIVO), dispositivo)
       .input('registros', sql.NVarChar(sql.MAX), JSON.stringify(registros))
       .input('provenance', sql.VarChar(20), 'REAL')
+      .input('con_alarma', sql.Bit, 1)
       .execute<ResultadoLote>('dbo.sp_vx_captura_lote_recibir');
-    return result.recordset[0];
+    const alarma = ((result.recordsets as unknown as AlarmaCaja[][])[1] ?? []).map((f) => ({
+      inversor_en_caja: f.inversor_en_caja,
+      toma_en_caja: f.toma_en_caja,
+      desde: f.desde,
+      ventanas: f.ventanas,
+    }));
+    return { ...result.recordset[0], alarma };
   });
 }

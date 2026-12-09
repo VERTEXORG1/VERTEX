@@ -37,6 +37,11 @@ GO
 --    omite (cuenta en omitidas). Las sesiones de marcha y las interrupciones se derivan despues con dbo.sp_vx_sesiones_revisar y
 --    dbo.sp_vx_interrupciones_revisar (las llama el cron del backend / el minado).
 --
+-- [V032] REGLA DE SONDA: equipo_num sale SOLO de la sonda (Sondas.rom -> AsignacionSondaCero -> Equipos, cualquier equipo). El historial
+--    de la toma (TomaInversorHistorial) solo da el inversor. Sin sonda que identifique el equipo la ventana queda huerfana (equipo_num NULL),
+--    se abre/actualiza el aviso por caja e inversor (dbo.AvisosLecturasSinIdentificar) y, cuando una sonda identifica el equipo, el lote llama
+--    a dbo.sp_vx_huerfanas_reatribuir y las huerfanas anteriores pasan solas al equipo y el aviso se apaga. Con @con_alarma = 1 se devuelve
+--    ademas un segundo conjunto: caja_num, caja_codigo, inversor_num, toma_en_caja, desde, ventanas de los avisos ACTIVOS de las cajas del nodo.
 -- Devuelve: recibidas, nuevas, duplicadas, mediciones (como siempre; en B recibidas/nuevas cuentan lecturas de toma y mediciones = 0)
 --           y al final, [S2]: ventanas_nodo (filas nuevas de LecturasNodo5min), eventos (EventosInversor nuevos), omitidas.
 -- ============================================================
@@ -46,7 +51,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_captura_lote_recibir
     @registros          NVARCHAR(MAX) = NULL,
     @provenance         VARCHAR(20)   = 'REAL',
     @lecturas           NVARCHAR(MAX) = NULL,
-    @nodo_mac           VARCHAR(12)   = NULL
+    @nodo_mac           VARCHAR(12)   = NULL,
+    @con_alarma         BIT           = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -236,21 +242,20 @@ BEGIN
         IF @toma_mala IS NOT NULL
             THROW 50400, N'El lote trae una toma que no existe.', 1;
 
-        -- Cada toma se resuelve en el instante de su ventana: inversor y CERO vigentes
+        -- Cada toma se resuelve en el instante de su ventana: inversor vigente (historial de la toma) y equipo SOLO por la sonda (regla de sonda, V032)
         CREATE TABLE #rs (instante DATETIME2(0) NOT NULL, toma_num SMALLINT NOT NULL, caja_id UNIQUEIDENTIFIER NOT NULL,
                           inversor_num SMALLINT NULL, inversor_id UNIQUEIDENTIFIER NULL, modelo_inversor_id SMALLINT NULL,
                           equipo_num SMALLINT NULL, PRIMARY KEY (instante, toma_num));
         INSERT INTO #rs (instante, toma_num, caja_id, inversor_num, inversor_id, modelo_inversor_id, equipo_num)
         SELECT l.instante, l.toma_num, t.caja_id, i.inversor_num, i.inversor_id, i.modelo_inversor_id,
-               COALESCE(es.equipo_num, eh.equipo_num)
+               es.equipo_num
         FROM #lt l
         JOIN dbo.Tomas t ON t.toma_num = l.toma_num
-        OUTER APPLY (SELECT TOP (1) h.inversor_id, h.equipo_id
+        OUTER APPLY (SELECT TOP (1) h.inversor_id
                      FROM dbo.TomaInversorHistorial h
                      WHERE h.toma_id = t.toma_id AND h.desde <= l.instante AND (h.hasta IS NULL OR h.hasta > l.instante)
                      ORDER BY h.desde DESC) tih
         LEFT JOIN dbo.Inversores i ON i.inversor_id = tih.inversor_id
-        LEFT JOIN dbo.Equipos eh ON eh.equipo_id = tih.equipo_id
         OUTER APPLY (SELECT TOP (1) q.equipo_num
                      FROM dbo.Sondas s
                      JOIN dbo.AsignacionSondaCero a ON a.sonda_id = s.sonda_id AND a.desde <= l.instante AND (a.hasta IS NULL OR a.hasta > l.instante)
@@ -409,6 +414,45 @@ BEGIN
         JOIN #ev e ON e.toma_num = f.toma_num AND e.tipo = 'REARME'
         WHERE f.tipo = 'FALLA' AND f.fin IS NULL AND f.instante < e.instante;
 
+        -- ---------- Regla de sonda (V032) ----------
+        -- (a) Las tomas del lote que traen sonda con equipo identificado pasan a ese equipo sus ventanas huerfanas anteriores
+        --     (y sesiones, eventos y avisos); (b) por caja e inversor se abre o actualiza el aviso de lecturas sin identificar.
+        CREATE TABLE #ct (toma_num SMALLINT NOT NULL PRIMARY KEY, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL);
+        INSERT INTO #ct (toma_num, ini, fin)
+        SELECT r.toma_num, MIN(r.instante), MAX(r.instante)
+        FROM #rs r WHERE r.equipo_num IS NOT NULL AND r.inversor_num IS NOT NULL GROUP BY r.toma_num;
+        DECLARE @ct_toma SMALLINT, @ct_ini DATETIME2(0), @ct_fin DATETIME2(0);
+        WHILE EXISTS (SELECT 1 FROM #ct)
+        BEGIN
+            SELECT TOP (1) @ct_toma = toma_num, @ct_ini = ini, @ct_fin = fin FROM #ct ORDER BY toma_num;
+            DELETE FROM #ct WHERE toma_num = @ct_toma;
+            EXEC dbo.sp_vx_huerfanas_reatribuir @toma_num = @ct_toma, @instante = @ct_ini, @hasta = @ct_fin, @silencioso = 1;
+        END
+
+        CREATE TABLE #orf (caja_id UNIQUEIDENTIFIER NOT NULL, inversor_num SMALLINT NOT NULL, mn DATETIME2(0) NOT NULL, mx DATETIME2(0) NOT NULL,
+                           toma_num SMALLINT NOT NULL, PRIMARY KEY (caja_id, inversor_num));
+        INSERT INTO #orf (caja_id, inversor_num, mn, mx, toma_num)
+        SELECT r.caja_id, r.inversor_num, MIN(n.instante), MAX(n.instante), MAX(n.toma_num)
+        FROM #nu n
+        JOIN #rs r ON r.instante = n.instante AND r.toma_num = n.toma_num AND r.inversor_num IS NOT NULL
+        JOIN dbo.LecturasInversor5min l ON l.instante = n.instante AND l.toma_num = n.toma_num AND l.equipo_num IS NULL
+        GROUP BY r.caja_id, r.inversor_num;
+
+        UPDATE a SET desde = CASE WHEN o.mn < a.desde THEN o.mn ELSE a.desde END, hasta = CASE WHEN o.mx > a.hasta THEN o.mx ELSE a.hasta END,
+                     toma_num = o.toma_num
+        FROM dbo.AvisosLecturasSinIdentificar a
+        JOIN #orf o ON o.caja_id = a.caja_id AND o.inversor_num = a.inversor_num
+        WHERE a.estado = 'ACTIVO';
+        INSERT INTO dbo.AvisosLecturasSinIdentificar (caja_id, toma_num, inversor_num, desde, hasta, ventanas, estado)
+        SELECT o.caja_id, o.toma_num, o.inversor_num, o.mn, o.mx, 0, 'ACTIVO'
+        FROM #orf o
+        WHERE NOT EXISTS (SELECT 1 FROM dbo.AvisosLecturasSinIdentificar a WHERE a.caja_id = o.caja_id AND a.inversor_num = o.inversor_num AND a.estado = 'ACTIVO');
+        UPDATE a SET ventanas = (SELECT COUNT(*) FROM dbo.LecturasInversor5min l JOIN dbo.Tomas t ON t.toma_num = l.toma_num
+                                 WHERE t.caja_id = a.caja_id AND l.inversor_num = a.inversor_num AND l.equipo_num IS NULL AND l.instante BETWEEN a.desde AND a.hasta)
+        FROM dbo.AvisosLecturasSinIdentificar a
+        JOIN #orf o ON o.caja_id = a.caja_id AND o.inversor_num = a.inversor_num
+        WHERE a.estado = 'ACTIVO';
+
         UPDATE dbo.Dispositivos SET ultimo_contacto = CASE WHEN ultimo_contacto IS NULL OR ultimo_contacto < @ahora THEN @ahora ELSE ultimo_contacto END
         WHERE dispositivo_id = @dispositivo_id;
         UPDATE dbo.Nodos SET ultimo_contacto = (SELECT MAX(recibido) FROM #v)
@@ -424,5 +468,12 @@ BEGIN
            @ventanas_nodo             AS ventanas_nodo,
            @eventos                   AS eventos,
            @omitidas                  AS omitidas;
+
+    -- [V032] Con @con_alarma = 1, segundo conjunto de resultados para la baliza/alarma de las cajas del nodo: una fila por
+    -- caja e inversor con lecturas sin identificar (sin sonda). Sin filas = alarma apagada. El primero queda igual (INSERT ... EXEC).
+    IF @con_alarma = 1
+        SELECT caja_num, caja_codigo, inversor_num, toma_en_caja, desde, ventanas, inversor_en_caja
+        FROM dbo.vw_AlarmaLecturasSinIdentificar WHERE nodo_id = @nodo_id
+        ORDER BY caja_num, inversor_num;
 END
 GO

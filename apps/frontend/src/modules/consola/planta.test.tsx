@@ -413,7 +413,7 @@ describe('Navegación de la consola', () => {
     const { onVolver } = await pintarConsola();
     const nav = screen.getByRole('navigation', { name: 'Secciones de la consola' });
     await within(nav).findByText('1');
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Cambios de estado1', 'Registro de cambios', 'Producción']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Cambios de estado1', 'Registro de cambios', 'Producción', 'Errores del minado']);
     expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
     fireEvent.click(within(nav).getByRole('button', { name: 'Dashboard' }));
     expect(onVolver).toHaveBeenCalled();
@@ -427,7 +427,7 @@ describe('Navegación de la consola', () => {
     expect(within(migas).getAllByRole('button').map((b) => b.textContent)).toEqual(['← Volver', 'Distribución', 'Línea L1']);
     // La barra muestra Dashboard, Distribución y Detalle (la activa)
     const barra = screen.getByRole('navigation', { name: 'Secciones de la consola' });
-    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle', expect.stringMatching(/^Cambios de estado/), 'Registro de cambios', 'Producción']);
+    expect(within(barra).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dashboard', 'Distribución', 'Detalle', expect.stringMatching(/^Cambios de estado/), 'Registro de cambios', 'Producción', 'Errores del minado']);
     expect(within(barra).getByRole('button', { name: 'Detalle' }).getAttribute('aria-current')).toBe('page');
     expect(within(barra).getByRole('button', { name: 'Distribución' }).getAttribute('aria-current')).toBeNull();
     expect(within(migas).getByText('L1-C01')).toBeTruthy();

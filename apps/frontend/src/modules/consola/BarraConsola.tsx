@@ -9,7 +9,7 @@ import { Simbolos } from './Iconos';
 import styles from './d4.module.css';
 
 /** Secciones de la consola que se abren desde la barra del dashboard */
-export type SeccionConsola = 'distribucion' | 'cambios' | 'registro' | 'produccion';
+export type SeccionConsola = 'distribucion' | 'cambios' | 'registro' | 'produccion' | 'minado';
 
 interface BarraConsolaProps {
   onSeccion: (s: SeccionConsola) => void;
@@ -34,6 +34,7 @@ export function BarraConsola({ onSeccion, onLogout, celular, bateria }: BarraCon
     onCambios: () => onSeccion('cambios'),
     onRegistro: () => onSeccion('registro'),
     onProduccion: () => onSeccion('produccion'),
+    onMinado: () => onSeccion('minado'),
     onLogout,
     pendientes: cambios.lista?.pendientes_total ?? 0,
   };
@@ -45,6 +46,7 @@ export function BarraConsola({ onSeccion, onLogout, celular, bateria }: BarraCon
       { clave: 'cambios', texto: 'Cambios de estado', icono: ICONOS_L.cambios, cuenta: comunes.pendientes, onClick: comunes.onCambios },
       { clave: 'registro', texto: 'Registro de cambios', icono: ICONOS_L.registro, onClick: comunes.onRegistro },
       { clave: 'produccion', texto: 'Producción', icono: ICONOS_L.produccion, onClick: comunes.onProduccion },
+      { clave: 'minado', texto: 'Errores del minado', icono: ICONOS_L.minado, onClick: comunes.onMinado },
     ];
     return <BarraL pestanas={pestanas} usuario={sesion?.username ?? ''} rol="Administrador" bateria={bateria} />;
   }

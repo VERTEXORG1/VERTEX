@@ -13,3 +13,8 @@ docs/db-snapshot.xlsx
 
 # Credenciales Wi-Fi del ESP32
 firmware/**/secrets.h
+
+# Respaldos locales de la base (.bak)
+database/respaldos/
+*.bak
+*.bak.gz

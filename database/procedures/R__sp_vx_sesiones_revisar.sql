@@ -16,15 +16,15 @@ GO
 --   * Cierre: PARADA (ventana siguiente sin marcha), FALLA (esa ventana o la ultima traen falla), SIN_SENAL (hueco, o la toma
 --     calla mas que la tolerancia hasta @hasta), CORTE (SIN_SENAL dentro de una interrupcion de energia de InterrupcionesEnergiaRed),
 --     DESCONEXION (cambio de CERO). Sin cierre: la sesion sigue ABIERTA (fin NULL).
---   * Dueno: el CERO de las ventanas (sonda / CERO vigente de la toma, resuelto por la captura). Si la racha no lo trae, se busca
---     en TomaInversorHistorial un CERO de la toma dentro de +- SESION_VENTANA_SONDA_MIN minutos del inicio; si se encuentra, las
---     ventanas se actualizan con ese equipo_num. Cerrada con CERO = ASIGNADA; sin CERO = HUERFANA (a resolver en Bandeja:
---     dbo.sp_vx_sesion_resolver).
+--   * Dueno (regla de sonda, V032): el equipo de las ventanas, que la captura toma SOLO de la sonda (cualquier equipo con
+--     inversor, no solo CEROS). Ya no se busca el equipo en TomaInversorHistorial: si la racha no lo trae queda sin equipo.
+--     Cerrada con equipo = ASIGNADA; sin equipo = HUERFANA (se resuelve sola cuando una sonda identifica el equipo, con
+--     dbo.sp_vx_huerfanas_reatribuir, o a mano en la Bandeja: dbo.sp_vx_sesion_resolver).
 --   * Totales: seg_marcha, kwh (energia_wh), arranques, pico de arranque, frecuencia promedio ponderada, cambios de frecuencia,
 --     temperatura maxima del motor; motor_id y rol_cero del motor de la toma, sonda_id de la sonda del CERO.
 --
 -- @desde/@hasta: rango de ventanas (hasta NULL = la ultima ventana de la tabla). @toma_num: solo esa toma.
--- Devuelve una fila: nuevas, actualizadas, cerradas, abiertas, huerfanas_nuevas, asignadas_por_historial.
+-- Devuelve una fila: nuevas, actualizadas, cerradas, abiertas, huerfanas_nuevas, asignadas_por_historial (siempre 0 desde V032; se conserva por compatibilidad).
 -- Re-ejecutable. Requiere V020, V021.
 -- ============================================================
 
@@ -170,25 +170,6 @@ BEGIN
       AND EXISTS (SELECT 1 FROM dbo.InterrupcionesEnergiaRed i
                   WHERE i.clase IN ('ENERGIA_PLANTA', 'ENERGIA_CAJA') AND i.inicio <= ISNULL(r.sig_i, @hasta) AND ISNULL(i.fin, '9999-12-31') >= r.last_i
                     AND (i.alcance = 'PLANTA' OR i.caja_id = c.caja_id OR i.linea_id = c.linea_id));
-
-    -- CERO por historial de la toma cuando la racha no lo trae (ventana de SESION_VENTANA_SONDA_MIN minutos)
-    UPDATE r SET equipo_num = h.equipo_num, equipo_hist = 1
-    FROM #rr r
-    JOIN dbo.Tomas t ON t.toma_num = r.toma_num
-    CROSS APPLY (SELECT TOP (1) e.equipo_num
-                 FROM dbo.TomaInversorHistorial x
-                 JOIN dbo.Equipos e ON e.equipo_id = x.equipo_id
-                 WHERE x.toma_id = t.toma_id
-                   AND x.desde <= DATEADD(MINUTE, ISNULL(TRY_CAST(dbo.fn_vx_parametro('SESION_VENTANA_SONDA_MIN', 'GLOBAL', NULL, r.inicio) AS INT), 30), r.inicio)
-                   AND (x.hasta IS NULL OR x.hasta > DATEADD(MINUTE, -ISNULL(TRY_CAST(dbo.fn_vx_parametro('SESION_VENTANA_SONDA_MIN', 'GLOBAL', NULL, r.inicio) AS INT), 30), r.inicio))
-                 ORDER BY ABS(DATEDIFF(SECOND, x.desde, r.inicio))) h
-    WHERE r.equipo_num IS NULL;
-    SET @por_historial = @@ROWCOUNT;
-    IF @por_historial > 0
-        UPDATE l SET equipo_num = r.equipo_num
-        FROM dbo.LecturasInversor5min l
-        JOIN #rr r ON r.toma_num = l.toma_num AND r.equipo_hist = 1 AND l.instante >= r.first_i AND l.instante <= r.last_i
-        WHERE l.equipo_num IS NULL;
 
     -- Sesion abierta de la toma que esta racha continua (la primera racha de la toma que contiene su inicio)
     UPDATE r SET sesion_abierta = s.sesion_id

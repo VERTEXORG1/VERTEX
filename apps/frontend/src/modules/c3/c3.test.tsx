@@ -1,0 +1,161 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ArbolData } from '../../contracts/arbol';
+import { ArbolC3 } from './ArbolC3';
+import { SeleccionProvider, useSeleccion } from './seleccion';
+
+const cero = (n: number, caja: string | null, estado = 'EN_MARCHA') => ({
+  codigo: `CERO-0${n}`, caja_codigo: caja, nodo_mac: caja ? `mac-${caja}` : null, estado, lote: null, rssi: -60, rssi_ts: '2026-12-09T15:00:00Z',
+});
+const tramos = (activos: number, cajas: Record<number, string>) =>
+  Array.from({ length: activos }, (_, i) => ({ numero: i + 1, activo: true, caja_codigo: cajas[i + 1] ?? null, nodo_mac: null }));
+
+const ARBOL: ArbolData = {
+  actualizado: '2026-12-09T15:00:00Z',
+  lineas: [
+    { numero: 1, nombre: 'Línea 1', ceros: [cero(11, 'L1-C01'), cero(12, 'L1-C02'), cero(13, 'L1-C02')], tramos: tramos(18, { 3: 'L1-C02', 4: 'L1-C02', 1: 'L1-C01' }) },
+    { numero: 2, nombre: 'Línea 2', ceros: [cero(21, 'L2-C01')], tramos: tramos(10, {}) },
+  ],
+  fuera: [
+    { clave: 'BANCO_1', nombre: 'Banco 1', ceros: [cero(50, null, 'APAGADO')] },
+    { clave: 'BANCO_2', nombre: 'Banco 2', ceros: [] },
+    { clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(60, null, 'APAGADO')] },
+  ],
+};
+
+function Sonda() {
+  const { seleccion, limpiar } = useSeleccion();
+  return (
+    <>
+      <output data-testid="sel">{JSON.stringify(seleccion)}</output>
+      <button onClick={limpiar}>limpiar-ext</button>
+    </>
+  );
+}
+const montar = () =>
+  render(
+    <SeleccionProvider>
+      <ArbolC3 arbol={ARBOL} />
+      <Sonda />
+    </SeleccionProvider>,
+  );
+const sel = () => JSON.parse(screen.getByTestId('sel').textContent!);
+
+afterEach(cleanup);
+
+describe('árbol y selección de C3', () => {
+  it('arranca sin selección y con Todas las líneas', () => {
+    montar();
+    expect(sel()).toEqual({ linea: null, banco: null, cero: null, tramo: null });
+    expect(screen.getByTestId('selchip').textContent).toBe('Sin selección');
+    expect(screen.queryByLabelText('CERO')).toBeNull();
+  });
+
+  it('elegir línea muestra solo sus CEROS y 20 tramos, los inexistentes inactivos', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    const ceros = within(screen.getByLabelText('CERO')).getAllByRole('option').map((o) => o.textContent);
+    expect(ceros).toEqual(['— todos —', 'CERO-011', 'CERO-012', 'CERO-013']);
+    const tr = within(screen.getByLabelText('Tramo')).getAllByRole('option');
+    expect(tr).toHaveLength(21);
+    expect(tr[19].textContent).toBe('Tramo 19 · inactivo');
+    expect((tr[19] as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  it('en un banco solo hay casilla CERO', () => {
+    montar();
+    fireEvent.click(screen.getByText('Banco 1'));
+    expect(screen.getByLabelText('CERO')).toBeTruthy();
+    expect(screen.queryByLabelText('Tramo')).toBeNull();
+  });
+
+  it('el CERO completa el tramo por el nodo (grupo «En el nodo de…» primero) y viceversa', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-012' } });
+    const grupos = screen.getByLabelText('Tramo').querySelectorAll('optgroup');
+    expect(grupos[0].label).toBe('En el nodo de CERO-012 (L1-C02)');
+    expect(Array.from(grupos[0].children).map((o) => o.textContent)).toEqual(['Tramo 3', 'Tramo 4']);
+    fireEvent.change(screen.getByLabelText('Tramo'), { target: { value: '3' } });
+    expect(screen.getByTestId('selchip').textContent).toContain('Línea 1 › CERO-012 › Tramo 3');
+    const gCero = screen.getByLabelText('CERO').querySelectorAll('optgroup');
+    expect(gCero[0].label).toBe('En el nodo del tramo 3 (L1-C02)');
+    expect(Array.from(gCero[0].children).map((o) => o.textContent)).toEqual(['CERO-012', 'CERO-013']);
+  });
+
+  it('cambiar de línea con selección pide aviso; Cancelar conserva y Aceptar borra', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
+    fireEvent.click(screen.getByText('Línea 2'));
+    expect(screen.getByRole('dialog').textContent).toContain('¿Pasar a Línea 2?');
+    expect(screen.getByRole('dialog').textContent).toContain('Se borrará la selección actual');
+    fireEvent.click(screen.getByText('Cancelar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sel().cero).toBe('CERO-011');
+    fireEvent.click(screen.getByText('Línea 2'));
+    fireEvent.click(screen.getByText('Aceptar'));
+    expect(sel()).toEqual({ linea: 2, banco: null, cero: null, tramo: null });
+  });
+
+  it('sin CERO ni tramo elegidos el cambio de línea es directo; el aviso se cierra con clic afuera', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.click(screen.getByText('Línea 2'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sel().linea).toBe(2);
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-021' } });
+    fireEvent.click(screen.getByText('Banco 1'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.mouseDown(screen.getByTestId('emergente-velo'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('segundo clic en la línea elegida la repliega y la abre conservando CERO y tramo', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
+    fireEvent.click(screen.getByText('Línea 1'));
+    expect(screen.queryByLabelText('CERO')).toBeNull();
+    expect(sel().cero).toBe('CERO-011');
+    fireEvent.click(screen.getByText('Línea 1'));
+    expect((screen.getByLabelText('CERO') as HTMLSelectElement).value).toBe('CERO-011');
+  });
+
+  it('la ✕ del chip limpia la selección', () => {
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
+    fireEvent.click(screen.getByLabelText('Limpiar selección'));
+    expect(sel()).toEqual({ linea: null, banco: null, cero: null, tramo: null });
+  });
+});
+
+describe('C3Page: teclado y carga', () => {
+  it('1–9 cambian de pestaña, Esc limpia y los campos ignoran las teclas; error con reintento', async () => {
+    vi.resetModules();
+    vi.doMock('../consola/ConsolaPage', () => ({ ConsolaPage: () => <div>consola</div> }));
+    const { C3Page } = await import('./C3Page');
+    const respuesta = { ok: true, status: 200, json: async () => ARBOL };
+    const f = vi.fn().mockResolvedValue(respuesta);
+    vi.stubGlobal('fetch', f);
+    render(<C3Page onLogout={() => {}} />);
+    expect((await screen.findAllByText('Línea 2')).length).toBeGreaterThan(0);
+    // Entrada en Planta
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Planta');
+    fireEvent.keyDown(window, { key: '3' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Equipos');
+    expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Línea 1'));
+    fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
+    // Con el foco en un campo se ignoran las teclas
+    fireEvent.keyDown(screen.getByLabelText('CERO'), { key: '1' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Equipos');
+    expect(screen.getByTestId('pestana-contenido').textContent).toContain('CERO-011');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
+    expect(screen.getByTestId('selchip').textContent).toBe('Sin selección');
+    vi.unstubAllGlobals();
+    vi.doUnmock('../consola/ConsolaPage');
+  });
+});

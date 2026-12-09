@@ -62,6 +62,6 @@ INSERT #r SELECT 'auditoria con el motivo, acciones distintas de las 3', 0, COUN
 INSERT #r SELECT 'ProduccionLoteEquipo vacia', 0, COUNT(*) FROM dbo.ProduccionLoteEquipo;
 INSERT #r SELECT 'lotes PROGRAMADO (38 de 38)', 38, COUNT(*) FROM dbo.ProduccionLotes WHERE estado = 'PROGRAMADO';
 INSERT #r SELECT 'lotes en total', 38, COUNT(*) FROM dbo.ProduccionLotes;
-INSERT #r SELECT 'LecturasInversor5min filas (749753)', 749753, COUNT(*) FROM dbo.LecturasInversor5min;
+INSERT #r SELECT 'LecturasInversor5min filas (749245: las del bloque 3 con las senales del bloque 4; 1b no agrega ni quita)', 749245, COUNT(*) FROM dbo.LecturasInversor5min;
 SELECT CASE WHEN esperado = real THEN 'OK' ELSE 'FALLO' END + ' ' + CAST(n AS VARCHAR(3)) + ' ' + d + CASE WHEN esperado = real THEN '' ELSE ' (esperado=' + CAST(esperado AS VARCHAR(12)) + ' real=' + CAST(real AS VARCHAR(12)) + ')' END FROM #r ORDER BY n;
 SELECT 'TOTAL OK=' + CAST(SUM(CASE WHEN esperado=real THEN 1 ELSE 0 END) AS VARCHAR(4)) + ' FALLO=' + CAST(SUM(CASE WHEN esperado<>real THEN 1 ELSE 0 END) AS VARCHAR(4)) FROM #r;

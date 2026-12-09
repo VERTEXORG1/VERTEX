@@ -1,0 +1,166 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ArbolData } from '../../contracts/arbol';
+import type { ResumenRespuesta, SeriesRespuesta } from '../../contracts/series';
+import { DashboardC3 } from './DashboardC3';
+import { DashCabecera } from './DashCabecera';
+import { useDashEstado } from './dashEstado';
+import { diaColombia, finExclusivoUtc, inicioDiaUtc, sumarDias } from './dash.service';
+import { SeleccionProvider } from './seleccion';
+
+const H = { ENCENDIDO: 100, APAGADO: 50, EVENTO: 10, MANTENIMIENTO: 4 };
+const RESUMEN: ResumenRespuesta = {
+  cero: 'CERO-011', desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', primer_dato: '2026-07-02T10:00:00Z', horas: H,
+  ciclos: [{ numero: 1, romano: 'I', inicio: '2026-07-02T10:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H }],
+  info: { estado: 'ENCENDIDO', producto: 'Esmalte blanco', lote: 'L-1', linea: 1, caja_codigo: 'L1-C01', doble: true, tomas: [], sondas: [{ alias: 'S1', estado: 'OK', funcion: 'MOTOR', desde: '2026-07-01T00:00:00Z' }] },
+  bloques: [
+    { n: 1, estado: 'APAGADO', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-02T12:30:00Z', minutos: 150 },
+    { n: 2, estado: 'ENCENDIDO', inicio: '2026-07-02T12:30:00Z', fin: '2026-07-02T20:30:00Z', minutos: 480 },
+  ],
+  bloques_total: 2,
+  ubicacion: { lugar_codigo: null, lugar_nombre: null, linea: 1, caja_codigo: 'L1-C01', caja_posicion: 1 },
+};
+const SERIE: SeriesRespuesta = {
+  cero: 'CERO-011', variable: 'corr', nombre: 'Corriente', unidad: 'A', desde: RESUMEN.desde, hasta: RESUMEN.hasta, paso_min: 60, agregacion: 'max', fuente: 'inversor', toma: 1,
+  tomas: [{ numero: 1, inversor_serie: 'GA-1', funcion: 'IMPELLER', nodo_num: 1 }, { numero: 2, inversor_serie: 'GA-2', funcion: 'ASPAS', nodo_num: 1 }],
+  aviso: 'Aviso del backend', nominal: 4.5, umbral_min: null, umbral_max: 5, 
+  puntos: [{ t: '2026-07-02T12:00:00Z', v: 3.2 }, { t: '2026-07-02T13:00:00Z', v: 4.1 }],
+  eventos: [{ instante: '2026-07-02T14:00:00Z', fin: null, tipo: 'FALLA', codigo_falla_id: 3 }],
+};
+const cero = (n: number, caja: string | null) => ({ codigo: `CERO-0${n}`, caja_codigo: caja, nodo_mac: null, estado: 'EN_MARCHA', lote: null, rssi: -60, rssi_ts: null });
+const ARBOL: ArbolData = {
+  actualizado: '2026-12-09T15:00:00Z',
+  lineas: [{ numero: 1, nombre: 'Línea 1', ceros: [cero(11, 'L1-C01')], tramos: [{ numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: null }] }],
+  fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(60, null)] }],
+};
+
+function Montaje({ inicial, arbol = ARBOL }: { inicial: string | null; arbol?: ArbolData }) {
+  const d = useDashEstado();
+  return (
+    <SeleccionProvider inicial={{ linea: null, banco: null, cero: inicial, tramo: null }}>
+      <DashCabecera d={d} necesitaCero={!inicial} />
+      <DashboardC3 d={d} arbol={arbol} />
+    </SeleccionProvider>
+  );
+}
+
+let llamadas: string[];
+beforeEach(() => {
+  llamadas = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    llamadas.push(String(url));
+    const cuerpo = String(url).includes('/api/series') ? SERIE : RESUMEN;
+    return { ok: true, status: 200, json: async () => cuerpo } as Response;
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe('fechas de Colombia → UTC', () => {
+  it('inicio del día = 05:00Z y «hasta» exclusivo = 05:00Z del día siguiente', () => {
+    expect(inicioDiaUtc('2026-07-01')).toBe('2026-07-01T05:00:00Z');
+    expect(finExclusivoUtc('2026-07-31')).toBe('2026-08-01T05:00:00Z');
+    expect(finExclusivoUtc('2026-12-31')).toBe('2027-01-01T05:00:00Z');
+  });
+  it('día de Colombia de un instante UTC y suma de días', () => {
+    expect(diaColombia('2026-07-02T03:00:00Z')).toBe('2026-07-01');
+    expect(diaColombia('2026-07-02T05:00:00Z')).toBe('2026-07-02');
+    expect(sumarDias('2026-07-31', -6)).toBe('2026-07-25');
+  });
+});
+
+describe('pestaña Dashboard', () => {
+  it('sin CERO muestra el aviso y no consulta al backend', () => {
+    render(<Montaje inicial={null} />);
+    expect(screen.getAllByText('Elige un CERO en el árbol').length).toBeGreaterThan(0);
+    expect(llamadas).toHaveLength(0);
+  });
+
+  it('con CERO consulta con el rango de julio en UTC y pinta las cuatro tarjetas', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await waitFor(() => expect(screen.getByText('Esmalte blanco')).toBeTruthy());
+    const res = llamadas.find((u) => u.includes('/api/dashboard/resumen'))!;
+    expect(res).toContain('cero=CERO-011');
+    expect(res).toContain('desde=2026-07-01T05%3A00%3A00Z');
+    expect(res).toContain('hasta=2026-08-01T05%3A00%3A00Z');
+    expect(llamadas.some((u) => u.includes('/api/series') && u.includes('var=corr'))).toBe(true);
+    expect(screen.getByText('L1-C01 · T1 + T2')).toBeTruthy();
+    expect(screen.getByText('Resumen del período (2)')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Aviso del backend')).toBeTruthy());
+    expect(screen.getByText('Ubicación de equipos')).toBeTruthy();
+    expect(screen.getByText(/CERO-011 en L1-C01 · Línea 1/)).toBeTruthy();
+    // horas de la leyenda
+    expect(screen.getByText('100 h')).toBeTruthy();
+  });
+
+  it('la tabla muestra la hora de Colombia (UTC−5)', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await waitFor(() => expect(screen.getByText('Resumen del período (2)')).toBeTruthy());
+    const celdas = Array.from(document.querySelectorAll('tbody tr')).map((tr) => tr.textContent);
+    expect(celdas.some((t) => t!.includes('07:30') && t!.includes('15:30'))).toBe(true);
+  });
+
+  it('selector de toma si hay dos tomas; elegir T2 vuelve a consultar con toma=2', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    const grupo = await screen.findByRole('group', { name: 'Toma' });
+    fireEvent.click(within(grupo).getByText(/^T2/));
+    await waitFor(() => expect(llamadas.some((u) => u.includes('toma=2'))).toBe(true));
+  });
+
+  it('cambiar de variable consulta la nueva variable', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
+    fireEvent.click(screen.getByRole('radio', { name: 'Temperatura' }));
+    await waitFor(() => expect(llamadas.some((u) => u.includes('var=temp'))).toBe(true));
+  });
+
+  it('clic en un CERO del plano lo elige en la selección global', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
+    fireEvent.click(document.querySelector('[data-cero="CERO-060"]')!);
+    await waitFor(() => expect(llamadas.some((u) => u.includes('cero=CERO-060'))).toBe(true));
+  });
+
+  it('un error del backend se muestra en la tarjeta', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ mensaje: 'CERO sin datos en el rango' }) }) as Response));
+    render(<Montaje inicial="CERO-011" />);
+    await waitFor(() => expect(screen.getAllByText('CERO sin datos en el rango').length).toBeGreaterThan(0));
+  });
+
+  it('«Hasta» anterior a «Desde» muestra el mensaje y no consulta', async () => {
+    render(<Montaje inicial={null} />);
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-06-01' } });
+    expect(screen.getByRole('alert').textContent).toContain('igual o posterior');
+  });
+
+  it('el plano pinta todos los CEROS de cada caja, los sin caja de la línea y los 10 de Disponibles', async () => {
+    const ceros = (...n: number[]) => n.map((x) => cero(x, null));
+    const grande: ArbolData = {
+      actualizado: ARBOL.actualizado,
+      lineas: [{ numero: 1, nombre: 'Línea 1', ceros: [cero(11, 'L1-C01'), cero(14, 'L1-C01'), cero(22, 'L1-C01'), cero(37, 'L1-C02'), cero(35, null)], tramos: [{ numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: null }] }],
+      fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: ceros(60, 61, 62, 63, 64, 65, 66, 67, 68, 69) }],
+    };
+    render(<Montaje inicial={null} arbol={grande} />);
+    for (const n of [11, 14, 22, 37, 35, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]) expect(document.querySelector(`[data-cero="CERO-0${n}"]`), `CERO-0${n}`).toBeTruthy();
+    expect(screen.getByText('s/c')).toBeTruthy();
+  });
+
+  it('la dona no escribe las fechas del corte como texto; van en el globo', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
+    const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
+    expect(dona.querySelector('text')?.textContent ?? '').not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    expect(dona.querySelector('line title')?.textContent).toMatch(/Mantenimiento: \d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}/);
+    expect(screen.getByText('Sonda').getAttribute('title')).toContain('Sonda S1 · MOTOR · OK');
+  });
+
+  it('modo Detalle: pide solo los últimos 14 días del período y dibuja con desplazamiento', async () => {
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Aviso del backend');
+    fireEvent.click(screen.getByRole('button', { name: 'Detalle' }));
+    await waitFor(() => expect(llamadas.some((u) => u.includes('/api/series') && u.includes('desde=2026-07-18T05%3A00%3A00Z') && u.includes('hasta=2026-08-01T05%3A00%3A00Z'))).toBe(true));
+    await waitFor(() => expect(document.querySelector('svg[data-detalle="si"]')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Detalle' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
+    await waitFor(() => expect(document.querySelector('svg[data-detalle="si"]')).toBeNull());
+  });
+});

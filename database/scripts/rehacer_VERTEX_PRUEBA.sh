@@ -1,6 +1,6 @@
 #!/bin/bash
-# Corre EN EL SERVIDOR desde /root/s3r: restaura VERTEX_PRUEBA vacia (copia de S2 etapa 1), aplica V017-V030,
-# todos los procedimientos R__ (varias pasadas por dependencias) y las pruebas S2_A-D y S3_V030_A-B.
+# Corre EN EL SERVIDOR desde /root/s3r: restaura VERTEX_PRUEBA vacia (copia de S2 etapa 1), aplica V017-V031,
+# todos los procedimientos R__ (varias pasadas por dependencias) y las pruebas S2_A-D, S3_V030_A-B y S3_V031.
 set -u
 cd /root/s3r
 P=$(cat /root/.vertex-sql-sa); DB=VERTEX_PRUEBA
@@ -27,7 +27,7 @@ for pasada in 1 2 3 4; do
 done
 while read f; do echo "PROC_FALLA $f"; grep -m3 "Msg\|Invalid\|Cannot" "err_$(basename $f).txt"; done < falla.txt
 echo "== pruebas"
-for t in tests/S2_A*.sql tests/S2_B*.sql tests/S2_C*.sql tests/S2_D*.sql tests/S3_V030_*.sql; do
+for t in tests/S2_A*.sql tests/S2_B*.sql tests/S2_C*.sql tests/S2_D*.sql tests/S3_V030_*.sql tests/S3_V031_*.sql; do
   Q -d $DB -W -i $t > out_$(basename $t).txt 2>&1; rc=$?
   ok=$(grep -c "^OK\b\|| *1 *|\| OK " out_$(basename $t).txt)
   echo "$(basename $t) rc=$rc"; grep -iE "FALLO|total|Msg [0-9]" out_$(basename $t).txt | head -12

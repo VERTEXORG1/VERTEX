@@ -1,0 +1,273 @@
+import * as repo from './series.repository';
+
+/** Error de validacion con estado HTTP (lo contesta responderError) */
+export class ErrorHttp extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+const MIN = 60_000;
+const DIA = 86_400_000;
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+/* ---------- parametros ---------- */
+
+const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+
+function leerInstante(valor: unknown, nombre: string, esHasta: boolean): Date {
+  const s = typeof valor === 'string' ? valor : '';
+  let d: Date;
+  if (RE_FECHA.test(s)) {
+    d = new Date(`${s}T00:00:00Z`);
+    if (!Number.isNaN(d.getTime()) && esHasta) d = new Date(d.getTime() + DIA); // «hasta» como fecha incluye ese dia
+  } else if (RE_ISO.test(s)) d = new Date(s);
+  else throw new ErrorHttp(400, `«${nombre}» debe ser una fecha AAAA-MM-DD (o instante ISO en UTC terminado en Z).`);
+  if (Number.isNaN(d.getTime())) throw new ErrorHttp(400, `«${nombre}» no es una fecha válida.`);
+  return d;
+}
+
+export function leerRango(q: { desde?: unknown; hasta?: unknown }) {
+  const desde = leerInstante(q.desde, 'desde', false);
+  const hasta = leerInstante(q.hasta, 'hasta', true);
+  if (hasta <= desde) throw new ErrorHttp(400, '«hasta» debe ser igual o posterior a «desde».');
+  if (hasta.getTime() - desde.getTime() > 366 * DIA) throw new ErrorHttp(400, 'El rango máximo es de 366 días.');
+  return { desde, hasta };
+}
+
+export function leerCodigoCero(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim().toUpperCase() : '';
+  if (!/^CERO-\d{3}$/.test(s)) throw new ErrorHttp(400, 'Indica un CERO válido, por ejemplo CERO-011.');
+  return s;
+}
+
+/** Paso (min) segun el largo del rango: 5 min hasta 3 dias, 15 min hasta 14, 1 h hasta 60, 4 h despues */
+export function pasoParaRango(desde: Date, hasta: Date): number {
+  const dias = (hasta.getTime() - desde.getTime()) / DIA;
+  return dias <= 3 ? 5 : dias <= 14 ? 15 : dias <= 60 ? 60 : 240;
+}
+
+/* ---------- series ---------- */
+
+export const VARIABLES = {
+  corr: { nombre: 'Corriente', unidad: 'A', codigo: 'CORRIENTE_MOTOR', escala: 0.01, sentido: 'max', dec: 2 },
+  frec: { nombre: 'Frecuencia', unidad: 'Hz', codigo: 'FRECUENCIA_SALIDA', escala: 0.01, sentido: 'max', dec: 2 },
+  pot: { nombre: 'Potencia', unidad: 'kW', codigo: 'POTENCIA_MOT', escala: 0.001, sentido: 'max', dec: 3 },
+  volt: { nombre: 'Voltaje de salida', unidad: 'V', codigo: 'VOLTAJE_MOTOR', escala: 0.1, sentido: 'max', dec: 1 },
+  temp: { nombre: 'Temperatura del motor', unidad: '°C', codigo: 'TEMP_MOTOR', escala: 0.1, sentido: 'max', dec: 1 },
+  sobre: { nombre: 'Sobrecarga térmica', unidad: '%', codigo: 'SOBRECARGA_TERMICA', escala: 0.1, sentido: 'max', dec: 1 },
+  rssi: { nombre: 'RSSI del nodo', unidad: 'dBm', codigo: 'RSSI', escala: 1, sentido: 'min', dec: 0 },
+} as const;
+export type IdVariable = keyof typeof VARIABLES;
+
+/** Umbral de temperatura de advertencia del motor (°C): la advertencia «Temperatura del motor» de CambiosEstado lo usa y no vive en una tabla */
+const TEMP_UMBRAL_C = 65;
+
+const redondear = (x: number, dec: number) => Math.round(x * 10 ** dec) / 10 ** dec;
+
+export async function leerSerie(q: Record<string, unknown>) {
+  const codigo = leerCodigoCero(q.cero);
+  const { desde, hasta } = leerRango(q);
+  const id = typeof q.var === 'string' && Object.hasOwn(VARIABLES, q.var) ? (q.var as IdVariable) : null;
+  if (!id) throw new ErrorHttp(400, `Variable no válida. Usa una de: ${Object.keys(VARIABLES).join(', ')}.`);
+  const def = VARIABLES[id];
+
+  const cero = await repo.buscarCero(codigo);
+  if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
+  const tomas = await repo.tomasDelCero(cero.equipo_id);
+
+  let toma: repo.FilaToma | null = tomas[0] ?? null;
+  if (q.toma !== undefined && q.toma !== '') {
+    const n = Number(q.toma);
+    toma = tomas.find((t) => t.toma_numero === n) ?? null;
+    if (!toma) throw new ErrorHttp(400, `El ${codigo} no tiene la toma ${String(q.toma)}.`);
+  }
+
+  const paso = pasoParaRango(desde, hasta);
+  const rssi = id === 'rssi';
+  let aviso: string | null = null;
+  let filas: repo.FilaPunto[] = [];
+  if (!toma) aviso = `El ${codigo} no está conectado a una toma.`;
+  else if (rssi) {
+    if (toma.nodo_num == null) aviso = 'Sin nodo: el RSSI es del nodo ESP32 de la caja.';
+    else filas = await repo.puntosNodo(toma.nodo_num, desde, hasta, paso);
+  } else filas = await repo.puntosInversor(cero.equipo_num, toma.toma_num, id, desde, hasta, paso);
+
+  const [eventos, umb, rssiDeb] = await Promise.all([
+    repo.eventosDelCero(cero.equipo_num, desde, hasta),
+    rssi ? Promise.resolve(null) : repo.umbralesDe(def.codigo, toma?.inversor_num ?? null, toma?.modelo_inversor_id ?? null),
+    rssi ? repo.rssiDebil() : Promise.resolve(null),
+  ]);
+
+  let nominal: number | null = null;
+  let umbralMin: number | null = null;
+  let umbralMax: number | null = null;
+  if (rssi) umbralMin = rssiDeb;
+  else if (umb) {
+    umbralMin = umb.umbral?.umbral_min ?? umb.minCfg;
+    umbralMax = umb.umbral?.umbral_max ?? umb.maxCfg;
+    nominal = umb.nominalCfg;
+    if (id === 'corr' && toma?.corriente_programada_ca != null) nominal = redondear(toma.corriente_programada_ca * 0.01, 2);
+    if (id === 'pot' && toma?.potencia_kw != null) nominal = Number(toma.potencia_kw);
+    if (id === 'temp') umbralMax = TEMP_UMBRAL_C;
+    if (id === 'sobre') nominal = umbralMax; // el 100 % del disparo termico es la referencia
+  }
+
+  return {
+    cero: codigo,
+    variable: id,
+    nombre: def.nombre,
+    unidad: def.unidad,
+    desde: desde.toISOString(),
+    hasta: hasta.toISOString(),
+    paso_min: paso,
+    agregacion: def.sentido, // max: maximo de la cubeta; min: minimo (RSSI: la peor señal)
+    fuente: rssi ? 'nodo' : 'inversor',
+    toma: toma?.toma_numero ?? null,
+    tomas: tomas.map((t) => ({ numero: t.toma_numero, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, nodo_num: t.nodo_num })),
+    aviso,
+    nominal,
+    umbral_min: umbralMin,
+    umbral_max: umbralMax,
+    puntos: filas.map((f) => ({ t: new Date(f.t).toISOString(), v: redondear(Number(f.v) * def.escala, def.dec) })),
+    eventos: eventos.map((e) => ({ instante: e.instante.toISOString(), fin: iso(e.fin), tipo: e.tipo, codigo_falla_id: e.codigo_falla_id })),
+  };
+}
+
+/* ---------- linea de tiempo de estados ---------- */
+
+export type EstadoCero = 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO';
+export const ORDEN_ESTADOS: EstadoCero[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'];
+export interface Bloque { estado: EstadoCero; inicio: Date; fin: Date }
+type Iv = { a: number; b: number };
+
+const recorta = (xs: { inicio: Date; fin: Date | null }[], a: number, b: number, finDefecto: number): Iv[] =>
+  xs
+    .map((x) => ({ a: Math.max(x.inicio.getTime(), a), b: Math.min(x.fin ? x.fin.getTime() : finDefecto, b) }))
+    .filter((x) => x.b > x.a);
+
+/**
+ * Estado de cada instante de [desde, hasta): MANTENIMIENTO (retiro→regreso) pesa mas que EVENTO
+ * (falla/sobrecarga con su fin, o 5 min), este mas que ENCENDIDO (sesion de marcha) y el resto es APAGADO.
+ * Bloques contiguos del mismo estado se funden.
+ */
+export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIntervalo[], mtto: repo.FilaIntervalo[], eventos: repo.FilaEvento[]): Bloque[] {
+  const a = desde.getTime(), b = hasta.getTime();
+  const sesIv = recorta(sesiones, a, b, b);
+  const mtIv = recorta(mtto, a, b, b);
+  const evIv = recorta(
+    eventos.filter((e) => e.tipo === 'FALLA' || e.tipo === 'SOBRECARGA').map((e) => ({ inicio: e.instante, fin: e.fin ?? new Date(e.instante.getTime() + 5 * MIN) })),
+    a, b, b,
+  );
+  const cortes = new Set<number>([a, b]);
+  for (const x of [...sesIv, ...mtIv, ...evIv]) { cortes.add(x.a); cortes.add(x.b); }
+  const puntos = [...cortes].sort((x, y) => x - y);
+  const dentro = (xs: Iv[], t: number) => xs.some((x) => x.a <= t && t < x.b);
+  const out: Bloque[] = [];
+  for (let i = 0; i < puntos.length - 1; i++) {
+    const t = puntos[i];
+    const estado: EstadoCero = dentro(mtIv, t) ? 'MANTENIMIENTO' : dentro(evIv, t) ? 'EVENTO' : dentro(sesIv, t) ? 'ENCENDIDO' : 'APAGADO';
+    const ult = out[out.length - 1];
+    if (ult && ult.estado === estado) ult.fin = new Date(puntos[i + 1]);
+    else out.push({ estado, inicio: new Date(t), fin: new Date(puntos[i + 1]) });
+  }
+  return out;
+}
+
+export function horasPorEstado(bloques: Bloque[]) {
+  const h: Record<EstadoCero, number> = { ENCENDIDO: 0, APAGADO: 0, EVENTO: 0, MANTENIMIENTO: 0 };
+  for (const x of bloques) h[x.estado] += (x.fin.getTime() - x.inicio.getTime()) / 3_600_000;
+  for (const k of ORDEN_ESTADOS) h[k] = Math.round(h[k] * 100) / 100;
+  return h;
+}
+
+const MAX_BLOQUES = 500;
+const romano = (n: number) => {
+  const t: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let r = '';
+  for (const [v, s] of t) while (n >= v) { r += s; n -= v; }
+  return r;
+};
+
+/**
+ * Ciclos entre mantenimientos que reinician ciclo: cada corte abre uno nuevo; el primero arranca
+ * en el primer dato del CERO. Se devuelven los que se cruzan con el rango, recortados a el.
+ */
+export function construirCiclos(desde: Date, hasta: Date, primer: Date | null, cortes: Date[]) {
+  const marcas = [...new Set(cortes.map((c) => c.getTime()))].sort((x, y) => x - y);
+  const inicios = [primer ? primer.getTime() : desde.getTime(), ...marcas.filter((m) => !primer || m > primer.getTime())];
+  const res: { numero: number; romano: string; inicio: Date; fin: Date; completo: boolean }[] = [];
+  inicios.forEach((ini, i) => {
+    const fin = i + 1 < inicios.length ? inicios[i + 1] : Infinity;
+    const a = Math.max(ini, desde.getTime()), b = Math.min(fin, hasta.getTime());
+    if (b > a) res.push({ numero: i + 1, romano: romano(i + 1), inicio: new Date(a), fin: new Date(b), completo: fin !== Infinity });
+  });
+  return res;
+}
+
+export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
+  const codigo = leerCodigoCero(q.cero);
+  const { desde, hasta } = leerRango(q);
+  const cero = await repo.buscarCero(codigo);
+  if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
+
+  const [tomas, sesiones, mtto, eventos, primer, sondas] = await Promise.all([
+    repo.tomasDelCero(cero.equipo_id),
+    repo.sesionesDelCero(cero.equipo_num, desde, hasta),
+    repo.mantenimientosDelCero(cero.equipo_id, hasta),
+    repo.eventosDelCero(cero.equipo_num, desde, hasta),
+    repo.primerDato(cero.equipo_num),
+    repo.sondasDelCero(cero.equipo_id, hasta),
+  ]);
+
+  const mttoIv = mtto.filter((m) => m.fin && m.fin > desde);
+  const bloques = construirBloques(desde, hasta, sesiones, mttoIv, eventos);
+  const ciclos = construirCiclos(desde, hasta, primer, mtto.filter((m) => m.reinicia_ciclo && m.corte).map((m) => m.corte as Date)).map((c) => {
+    const bl = construirBloques(c.inicio, c.fin, sesiones, mttoIv, eventos);
+    return { numero: c.numero, romano: c.romano, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(), completo: c.completo, horas: horasPorEstado(bl) };
+  });
+
+  const linea = tomas[0]?.linea_codigo ? Number(tomas[0].linea_codigo.replace(/\D/g, '')) : cero.lugar_codigo?.startsWith('LINEA_') ? Number(cero.lugar_codigo.slice(6)) : null;
+  const lote = linea ? await repo.loteDe(linea, hasta) : null;
+  const nodoBat = tomas.find((t) => t.nodo_num != null)?.nodo_num ?? null;
+  const lecBat = esAdmin && nodoBat != null ? await repo.bateriaNodo(nodoBat, hasta) : null;
+  const bateria = lecBat ? { pct: lecBat.pct, instante: lecBat.instante.toISOString() } : null; // solo ADMINISTRADOR y solo si el nodo la envia
+  const ultimo = bloques[bloques.length - 1];
+  const recientes = bloques.slice(-MAX_BLOQUES).reverse(); // el boceto lista el mas reciente primero
+
+  return {
+    cero: codigo,
+    desde: desde.toISOString(),
+    hasta: hasta.toISOString(),
+    primer_dato: iso(primer),
+    horas: horasPorEstado(bloques),
+    ciclos,
+    info: {
+      estado: ultimo?.estado ?? null,
+      producto: lote?.producto ?? null,
+      lote: lote?.codigo ?? null,
+      linea,
+      caja_codigo: tomas[0]?.caja_codigo ?? null,
+      doble: tomas.length > 1,
+      tomas: tomas.map((t) => ({ numero: t.toma_numero, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, nodo_num: t.nodo_num })),
+      bateria,
+      sondas: sondas.map((s) => ({ alias: s.alias, estado: s.estado, funcion: s.funcion_codigo, desde: s.desde.toISOString() })),
+    },
+    bloques: recientes.map((x, i) => ({
+      n: recientes.length - i,
+      estado: x.estado,
+      inicio: x.inicio.toISOString(),
+      fin: x.fin.toISOString(),
+      minutos: Math.round((x.fin.getTime() - x.inicio.getTime()) / MIN),
+    })),
+    bloques_total: bloques.length,
+    ubicacion: {
+      lugar_codigo: cero.lugar_codigo,
+      lugar_nombre: cero.lugar_nombre,
+      linea,
+      caja_codigo: tomas[0]?.caja_codigo ?? null,
+      caja_posicion: tomas[0]?.caja_posicion ?? null,
+    },
+  };
+}

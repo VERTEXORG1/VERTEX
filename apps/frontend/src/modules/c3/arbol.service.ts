@@ -1,0 +1,21 @@
+import { cabeceraAuth } from '../auth/auth.service';
+import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
+import type { ArbolData } from '../../contracts/arbol';
+
+const NETWORK_ERROR = 'Sin conexión con el servidor';
+const GENERIC_ERROR = 'No se pudo consultar el árbol de la planta';
+
+/** GET /api/arbol: el árbol único de la pantalla principal (líneas, tramos, CEROS y bancos) */
+export async function fetchArbol(signal?: AbortSignal): Promise<ArbolData> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/arbol`, { signal, headers: cabeceraAuth() });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const body = (await res.json().catch(() => null)) as (Partial<ArbolData> & { mensaje?: string; error?: string }) | null;
+  if (!res.ok || !body) throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
+  if (!Array.isArray(body.lineas) || !Array.isArray(body.fuera)) throw new Error(GENERIC_ERROR);
+  return { actualizado: typeof body.actualizado === 'string' ? body.actualizado : '', lineas: body.lineas, fuera: body.fuera };
+}

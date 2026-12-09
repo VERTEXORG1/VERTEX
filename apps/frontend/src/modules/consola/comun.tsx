@@ -110,6 +110,9 @@ interface CabeceraProps {
   /** Pestaña "Producción" (programa de producción, E6c) activa */
   produccion?: boolean;
   onProduccion?: () => void;
+  /** Pestaña «Errores del minado» (F07) activa */
+  minado?: boolean;
+  onMinado?: () => void;
   /** Avisos pendientes: contador rojo junto a "Cambios de estado" */
   pendientes?: number;
   /** La barra está puesta en el dashboard: "Dashboard" es la pestaña activa */
@@ -128,8 +131,8 @@ function Cuenta({ n }: { n: number }) {
 }
 
 /** Barra superior del escritorio: solo dos botones (Dashboard y Distribución), espacio, rol y cerrar sesión */
-export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, produccion = false, onProduccion, pendientes = 0, dashboard = false, sinLogo = false }: CabeceraProps) {
-  const enDistribucion = !dashboard && !detalle && !cambios && !registro && !produccion;
+export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, produccion = false, onProduccion, minado = false, onMinado, pendientes = 0, dashboard = false, sinLogo = false }: CabeceraProps) {
+  const enDistribucion = !dashboard && !detalle && !cambios && !registro && !produccion && !minado;
   return (
     <div className={styles.top}>
       {!sinLogo && (
@@ -164,6 +167,11 @@ export function Cabecera({ rol, onVolver, onDistribucion, onLogout, detalle = fa
         {onProduccion && (
           <button type="button" className={`${styles.nb} ${produccion ? styles.on : ''}`} onClick={onProduccion} aria-current={produccion ? 'page' : undefined}>
             Producción
+          </button>
+        )}
+        {onMinado && (
+          <button type="button" className={`${styles.nb} ${minado ? styles.on : ''}`} onClick={onMinado} aria-current={minado ? 'page' : undefined}>
+            Errores del minado
           </button>
         )}
       </nav>
@@ -205,9 +213,9 @@ export function SelectorTema({ enMenu = false }: { enMenu?: boolean }) {
 }
 
 /** Cabecera y pestañas del celular (cuadro D) */
-export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, produccion = false, onProduccion, pendientes = 0, dashboard = false, sinLogo = false }: Omit<CabeceraProps, 'rol'>) {
+export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = false, cambios = false, onCambios, registro = false, onRegistro, produccion = false, onProduccion, minado = false, onMinado, pendientes = 0, dashboard = false, sinLogo = false }: Omit<CabeceraProps, 'rol'>) {
   const [abierto, setAbierto] = useState(false);
-  const enDistribucion = !dashboard && !detalle && !cambios && !registro && !produccion;
+  const enDistribucion = !dashboard && !detalle && !cambios && !registro && !produccion && !minado;
   return (
     <>
       {!sinLogo && (
@@ -253,6 +261,11 @@ export function CabeceraCelular({ onVolver, onDistribucion, onLogout, detalle = 
         {onProduccion && (
           <button type="button" className={produccion ? styles.on : undefined} onClick={onProduccion} aria-current={produccion ? 'page' : undefined}>
             Producción
+          </button>
+        )}
+        {onMinado && (
+          <button type="button" className={minado ? styles.on : undefined} onClick={onMinado} aria-current={minado ? 'page' : undefined}>
+            Minado
           </button>
         )}
       </div>

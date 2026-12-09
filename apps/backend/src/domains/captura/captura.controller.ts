@@ -128,7 +128,7 @@ export async function recibirLote(req: Request, res: Response) {
     const resultado =
       validas.length > 0
         ? await repositorio.recibirLote(dispositivo.codigo, validas)
-        : { recibidas: 0, nuevas: 0, duplicadas: 0, mediciones: 0 };
+        : { recibidas: 0, nuevas: 0, duplicadas: 0, mediciones: 0, alarma: [] };
 
     res.json({ ...resultado, recibidas: lote.length, rechazadas });
   } catch (err) {

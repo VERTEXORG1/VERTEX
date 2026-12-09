@@ -119,20 +119,11 @@ BEGIN
                 SELECT toma_num, equipo_num FROM dbo.EventosInversor
                 WHERE instante >= @mes AND instante < @sig AND equipo_num IS NOT NULL;
 
-                -- Sesiones huerfanas del mes: el CERO es el de la sesion o el que ocupaba la toma al iniciar
+                -- Sesiones huerfanas del mes: una HUERFANA no pertenece a ningun equipo (regla de sonda); solo cuenta si ya tiene equipo_num
+                -- (re-atribuida o asociada). No se atribuye por historial de la toma ni por «unico CERO de la toma».
                 CREATE TABLE #huer (toma_num SMALLINT NOT NULL, equipo_num SMALLINT NULL);
                 INSERT INTO #huer (toma_num, equipo_num)
-                SELECT s.toma_num,
-                       COALESCE(s.equipo_num, (SELECT TOP (1) e.equipo_num
-                                               FROM dbo.TomaInversorHistorial h
-                                               JOIN dbo.Tomas t  ON t.toma_id = h.toma_id
-                                               JOIN dbo.Equipos e ON e.equipo_id = h.equipo_id
-                                               WHERE t.toma_num = s.toma_num AND h.equipo_id IS NOT NULL
-                                                 AND h.desde <= s.inicio AND (h.hasta IS NULL OR h.hasta > s.inicio)
-                                               ORDER BY h.desde DESC),
-                                -- [S2] sin historial de la toma: el unico CERO que dio lecturas en esa toma durante el mes
-                                (SELECT MAX(b.equipo_num) FROM #base b WHERE b.toma_num = s.toma_num AND b.equipo_num IS NOT NULL
-                                 HAVING COUNT(DISTINCT b.equipo_num) = 1))
+                SELECT s.toma_num, s.equipo_num
                 FROM dbo.SesionesMarcha s
                 WHERE s.estado = 'HUERFANA' AND s.inicio >= @mes AND s.inicio < @sig;
                 DELETE FROM #huer WHERE equipo_num IS NULL;

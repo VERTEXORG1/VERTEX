@@ -8,6 +8,8 @@ export default defineConfig({
       'src/domains/equipos/tests/**/*.spec.ts',
       'src/domains/admin-sondas/tests/**/*.spec.ts',
       'src/domains/admin-planta/tests/**/*.spec.ts',
+      'src/domains/arbol/tests/**/*.spec.ts',
+      'src/domains/series/tests/**/*.spec.ts',
       'src/domains/cambios-estado/tests/**/*.spec.ts',
       'src/domains/auditoria/tests/**/*.spec.ts',
       'src/domains/produccion/tests/**/*.spec.ts',

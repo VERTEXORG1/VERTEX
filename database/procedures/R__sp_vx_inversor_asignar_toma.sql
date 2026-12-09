@@ -37,7 +37,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_inversor_asignar_toma
     @ip_origen          VARCHAR(45) = NULL,
     @motor_codigo       VARCHAR(30) = NULL,
     @silencioso         BIT = 0,
-    @desde              DATETIME2(3) = NULL
+    @desde              DATETIME2(3) = NULL,
+    @numero_en_caja     TINYINT = NULL   -- [V032] numero del inversor en su caja para la alarma; NULL = el de la entrada del ESP32 (Tomas.numero)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -89,8 +90,8 @@ BEGIN
     IF @desde > SYSUTCDATETIME() THROW 50400, N'@desde no puede ser futuro.', 1;
 
     -- Estado actual del inversor
-    DECLARE @inv_toma UNIQUEIDENTIFIER, @inv_equipo UNIQUEIDENTIFIER, @inv_motor UNIQUEIDENTIFIER, @inv_desde DATETIME2(3), @inv_caja VARCHAR(8), @inv_num TINYINT;
-    SELECT @inv_toma = h.toma_id, @inv_equipo = h.equipo_id, @inv_motor = h.motor_id, @inv_desde = h.desde, @inv_caja = c.codigo, @inv_num = t.numero
+    DECLARE @inv_toma UNIQUEIDENTIFIER, @inv_equipo UNIQUEIDENTIFIER, @inv_motor UNIQUEIDENTIFIER, @inv_desde DATETIME2(3), @inv_caja VARCHAR(8), @inv_num TINYINT, @inv_numcaja TINYINT;
+    SELECT @inv_toma = h.toma_id, @inv_equipo = h.equipo_id, @inv_motor = h.motor_id, @inv_desde = h.desde, @inv_caja = c.codigo, @inv_num = t.numero, @inv_numcaja = h.numero_en_caja
     FROM dbo.TomaInversorHistorial h WITH (UPDLOCK, HOLDLOCK)
     JOIN dbo.Tomas t ON t.toma_id = h.toma_id
     JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
@@ -129,6 +130,7 @@ BEGIN
 
     IF @inv_toma = @toma_id AND ISNULL(@inv_equipo, '00000000-0000-0000-0000-000000000000') = ISNULL(@equipo_id, '00000000-0000-0000-0000-000000000000')
        AND ISNULL(@inv_motor, '00000000-0000-0000-0000-000000000000') = ISNULL(@motor_id, '00000000-0000-0000-0000-000000000000')
+       AND ISNULL(@inv_numcaja, 0) = ISNULL(@numero_en_caja, 0)   -- [V032] cambiar solo el numero en la caja tambien es un cambio
     BEGIN
         COMMIT TRANSACTION;
         IF @silencioso = 0
@@ -192,8 +194,8 @@ BEGIN
     UPDATE dbo.TomaInversorHistorial SET hasta = @ahora
     WHERE hasta IS NULL AND (inversor_id = @inversor_id OR toma_id = @toma_id);
 
-    INSERT INTO dbo.TomaInversorHistorial (toma_id, inversor_id, equipo_id, desde, motivo, usuario_id, motor_id)
-    VALUES (@toma_id, @inversor_id, @equipo_id, @ahora, @motivo, @actor_id, @motor_id);
+    INSERT INTO dbo.TomaInversorHistorial (toma_id, inversor_id, equipo_id, desde, motivo, usuario_id, motor_id, numero_en_caja)
+    VALUES (@toma_id, @inversor_id, @equipo_id, @ahora, @motivo, @actor_id, @motor_id, @numero_en_caja);
 
     UPDATE dbo.TomaPresencia SET conectada = 1, actualizada_en = @ahora, origen = 'CONSOLA' WHERE toma_id = @toma_id;
     UPDATE dbo.CajasInversores SET actualizada_en = @ahora WHERE caja_id = @caja_id;

@@ -609,121 +609,277 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
 - Decisión del usuario (09/12): **no se sella ni se cierra nada ahora**. El sello de julio se revisa solo después de minar julio y
   agosto; luego: verificar julio → comprimir → a la nube, y en el servidor quedan solo los eventos.
 
-## Siguiente conversación (09/12/2026) · S3 · bloque 4
-- Bloque 4 del minado de julio (con las sugerencias del agente B: chequeo 14 con `@dfp = 24` y motor vigente por instante). Necesita
-  «sí» de corrida. Sin sellar ni cerrar meses (ver «S3 · bloque 1b»). Leer solo esta sección, «S3 · bloque 1b» y lo que liste el plan de S3.
+## S3 · bloque 4 · minado de julio (09/12/2026, «sí»; sin commit, sin verificador todavía)
+- **Bloque 3 ampliado** con las señales que necesita el bloque 4 (`scripts/minado_S3_bloque3.sh`, cabecera «SEÑALES PARA EL BLOQUE 4»):
+  - huecos de nodo con tipo y causa de reinicio: S sin evidencia (3); E energía de caja POWERON/BROWNOUT (6); N falla de nodo PANIC/WDT (2);
+  - corte de planta: 23/07 15:00–15:35 (P);
+  - red local: L2-C05 y L4-C08, ventanas reenviadas 12 min tarde;
+  - 4 escenarios de sedimentación (tipo D), con pico de arranque 4,00× (era 3,00×; ver los pendientes);
+  - bajones: 3 de toma, 1 de caja y 1 de línea, con bus DC al 72 %;
+  - 10 huérfanas: tomas con inversor y sin CERO, emparejadas con los 10 CERO Disponibles, con el fp y la corriente de placa de su motor;
+  - fp por instante, del motor vigente (`desde <= t < hasta`), y `causa_reinicio` en el JSON del nodo.
+- **Bloque 4 nuevo** (`scripts/minado_S3_bloque4.sh`, en `/root/s3b4`), siempre por procedimientos normales:
+  - Pasos, en este orden:
+    1. derivar: `sp_vx_interrupciones_revisar` de julio y `sp_vx_cambios_estado_detectar`;
+    2. huérfanas: k 1–5 ASOCIAR, k 6 PRUEBA_PENDIENTE, k 7 DESCARTAR, k 8–10 pendientes;
+    3. `sp_vx_paros_revisar` día a día;
+    4. Bandeja para el resto.
+  - Interrupciones: todas resueltas salvo la última ENERGIA_CAJA y las SIN_DATOS.
+  - Bajones: todos resueltos menos el último.
+  - Paros:
+    - sedimentación: k 1–2 SEDIMENTACION, k 3 FALLA_MECANICA, k 4 pendiente;
+    - eléctricos: k 1–3 SOSPECHA_DEFECTO con desenlace A/B/C, el resto FALLA_ELECTRICA;
+    - otros: confirmados con la sugerencia el 60 %, descartados el 3 %.
+  - `IDEMP=1` repite todo y compara los conteos.
+- **Orden de la cadena**: rehacer → b1 → b2 → reaplicar procedimientos → b3 → **b1b** → b4. El 1b va después del 3: si va antes, el 3 cuenta más
+  de 84 tomas con equipo y aborta.
+  - `/root/s3r/reaplicar_procs.sh` hace falta porque `minado_S3_bloque1.sh` aplica copias viejas de 7 procedimientos (anteriores a la V031).
+    Ya se reemplazaron por las actuales en `/root/s3b1`.
+- **Cadena 7** (`/root/s3r/cadena7.sh`, registros `*_7.log`): todo RC=0.
+  - b3: 1.014 sesiones, 3.250 eventos, 317 MB usados.
+  - b1b: 106 tramos activos, 240 puntos, 120 inversores.
+  - b4: interrupciones 21 (18 resueltas: ENERGIA_CAJA 6, PLANTA 1, FALLA_NODO 2, RED_LOCAL 9, SIN_DATOS 3) · bajones 5 (LINEA 1, TOMA 4) ·
+    paros 798 (475 confirmados, 19 descartados) · A/B/C 1/1/1 · huérfanas 5 asociadas, 1 descartada y 1 PRUEBA_PENDIENTE (las 3 sin
+    resolver figuran como «pend») · cambios: POSIBLE_SEDIMENTACION 1 y RECALENTAMIENTO 3.
+  - **Falló la idempotencia** (+5 paros en la 2.ª corrida). Causa: los paros de los 5 CERO asociados a mano solo salían en la segunda corrida.
+    Ya corregido: las huérfanas se resuelven antes de los paros.
+  - **Solo 1 sedimentación de 4**: el pico típico promedia los arranques de 1,1 a 1,4× y la razón quedó entre 1,7 y 2,2 (el umbral es 2,0).
+    Ya corregido: el pico del escenario D pasa a 4,00×.
+- Las dos correcciones están subidas al servidor. `/root/s3r/cadena8.sh` está lista y **sin correr**: la base de `VERTEX_PRUEBA` es la
+  de la cadena 7.
 
-## (Anterior) Siguiente conversación (09/12/2026) · S3 · bloque 1 del minado tras la V031
-- Bloque 1 del minado (puntos que falten, 120 inversores de tramo desde 01/07, `TramosLinea.activo` como el boceto) y re-sellar julio
-  (`ProduccionLoteEquipo`). Necesita «sí» de corrida. Leer solo esta sección y «S3 · V031 aplicada y probada».
+## S3 · bloque 4 · cadena 8 y verificadores (09/12/2026, «sí» de corrida y opción A; sin commit, sin sello)
+- **Cadena 8**: todo RC=0. `OK idempotencia` (803 paros, 21 interrupciones, 5 bajones). POSIBLE_SEDIMENTACION 4 y RECALENTAMIENTO 3.
+- **Decisión (opción A)**: se acepta lo que da el procedimiento y se ajusta siembra/verificador, sin parchar la base.
+  - Bajón de caja → TOMA: la regla (≥2 cajas LINEA, ≥2 tomas CAJA, si no TOMA) se cumple; su caja L5-C02 solo tiene 1 toma con CERO.
+  - 9 RED_LOCAL (no 2): son 2 reenvíos reales (L2-C05 10/07, L4-C08 25/07) que el bloque 3 siembra con `recibido_en` distinto por ventana
+    (+1–6 s) y el procedimiento agrupa por lote: 4 + 5 lotes. Defecto de la siembra, no del procedimiento. Pendiente menor: sembrar un
+    solo `recibido_en` por reenvío si se vuelve a minar julio.
+- **Verificadores (agente aparte, Sonnet)**: bloque 1 78/0 · 1b 39/0 · 2 28/0 · 3 30/0 (chequeo 14 con `@dfp = 24` y motor por instante) ·
+  **bloque 4 nuevo: OK 21, FALLO 1, AVISO 3**.
+  - **FALLO**: la interrupción 10 (ENERGIA_CAJA, L2-C09, 28/07) queda resuelta sin `clasificado_por`, causa ni nota: se resolvió por
+    arrastre al clasificarse su paro enlazado (18 resueltas, no 17). Decidir: aceptar (arrastre legítimo) o que el procedimiento
+    registre quién/cuándo.
+  - **AVISO**: 2 de 796 paros no calzan con el hueco entre sesiones (paro 405, toma 71, 16/07: termina ~4 min antes; paro 665, toma 23,
+    corte 23/07: 20 min sin paro).
+  - Observación: los huecos S y N también dejan sin lecturas de inversor (la cabecera del bloque 3 dice lo contrario); ajustar el texto.
+- No se selló ni cerró ningún mes.
 
-## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031: aplicar y probar (necesita «sí» de corrida)
-- Primero: el usuario aprueba (o corrige) el diseño de la V031 reescrita: corte exacto por mes y solo equipos con lecturas.
-- Con permiso de corrida: aplicar V031 + etapa R__ (incluida `R__fn_vx_lote_equipo_mes` antes de `lote_cerrar` y `cierre_mes_archivar`)
-  en `VERTEX_PRUEBA` y correr `S3_V031` y las anteriores (S2, S3_V030 A/B). Sin reversa (dec. 112). Después, bloque 1 del
-  minado (puntos que falten, 120 inversores de tramo desde 01/07, `TramosLinea.activo` como el boceto) y re-sellar julio.
-- Leer solo: esta sección y «S3 · V031 reescrita por equipo».
+## Decisiones del usuario (09/12/2026)
+- **Julio conforme con sus pendientes** (interrupción 10, 2 paros, 9 RED_LOCAL por siembra, 3 huérfanas por resolver). No se corrige ni se re-mina.
+- **Regla de sonda desde agosto**: sin sonda, la lectura no se asigna a ningún equipo (hoy `sp_vx_captura_lote_recibir` usa el equipo vigente de
+  la toma y `sp_vx_sesiones_revisar` busca un CERO por ventana de tiempo: ambos se cambian). Va a huérfanas, enciende la alarma de la caja
+  indicando el inversor 1 o 2, y se re-atribuye sola cuando la sonda identifica el equipo. El minado de julio no manda `sonda_rom`; el de
+  agosto sí. Detalle en `docs/PROMPT_MAESTRO.md` §6.
+- Sin ciclos de reversa; la reversión se hace una sola vez, al final. Prompt maestro en `docs/PROMPT_MAESTRO.md`.
 
-## (Anterior) Siguiente conversación (09/12/2026) · S3 · reescribir la V031 por equipo (papel + archivos, SIN aplicar)
-- Tarea: reescribir en papel (`migraciones_en_papel.md` «## V031») y en archivos la V031 según la decisión 111:
-  - Se conserva: `fn_vx_motor_vigente`, `fn_vx_conexion_en`, `vw_NodoEquiposVigente`, `fn_vx_energia_linea`, `asignar_toma` y
-    `estados_recalcular` para todo equipo, filtro «solo CERO» en `fn_vx_produccion_tramo_ceros`/`horas_confirmar` para el sello de CEROS.
-  - Sale: `kwh_otros` (migración, `TR_ProdTramos_inalterable`, `vw_EnergiaProductoLinea`, `lote_cerrar`, `cierre_mes_archivar`,
-    `compilacion_mensual`).
-  - Entra: tabla de sello lote × equipo (kWh, seg_marcha, arranques; inalterable, en la huella del sello), llenada al cerrar el lote
-    y prorrateada por mes en el cierre; `fn_vx_lecturas_equipo` (renombra `fn_vx_lecturas_cero`); enlace sonda ↔ equipo si no existe.
-  - Ajustar reversa `29_revertir_V031.sql` y pruebas `S3_V031_*.sql`. No aplicar a la base sin «sí» de corrida.
-- Leer solo: esta sección, «S3 · V031 escrita», decisión 111, `migraciones_en_papel.md` «## V031» y los archivos de la V031
-  (por búsqueda y rangos).
+## S3 · regla de sonda (V032) y minado de agosto (10/12/2026, «sí» y «conforme»; sin commit)
+- **Regla de sonda (V032, solo `VERTEX_PRUEBA`)**: `sp_vx_captura_lote_recibir` asigna equipo SOLO por `sonda_rom` (cualquier equipo, no solo
+  CEROS); `sp_vx_sesiones_revisar` ya no busca CERO por historial (`asignadas_por_historial` siempre 0; `SESION_VENTANA_SONDA_MIN` sin uso).
+  Nuevo `sp_vx_huerfanas_reatribuir` (automático desde la captura al volver la sonda; sin parámetros revisa todo, sirve para la Bandeja):
+  pasa ventanas, eventos y sesiones HUERFANA sin causa / ABIERTA al equipo, sin cruzar otro equipo ni cambio de inversor; no toca
+  ASOCIADA_A_MANO ni DESCARTADA. Tabla `AvisosLecturasSinIdentificar` (caja × inversor, ACTIVO/RESUELTO), tipo LECTURAS_SIN_IDENTIFICAR en
+  `vw_Bandeja` (tipo VARCHAR(30)), vista `vw_AlarmaLecturasSinIdentificar`. Reversa `scripts/29_revertir_V032.sql` (no corrida: una sola al final).
+- **Número del inversor en la caja**: `TomaInversorHistorial.numero_en_caja` (1–9) lo programa el administrador (`sp_vx_inversor_asignar_toma
+  @numero_en_caja`); si falta, la alarma usa `Tomas.numero` (entrada del ESP32 en la caja). Decisión del usuario 10/12.
+- **Señal al nodo**: `captura.repository.ts` pide `@con_alarma = 1` y responde `alarma: [{inversor_en_caja, toma_en_caja, desde, ventanas}]`
+  (vacío = apagar baliza); contrato en `firmware/CLAUDE.md`, sin código de firmware (el firmware aún no lee inversores).
+- **Compilación mensual**: una sesión HUERFANA solo cuenta para un equipo si ya tiene `equipo_num` (sin historial ni «único CERO»).
+- **Pruebas**: `tests/S3_regla_sonda_pruebas.sql` 17/0 (e.4 no distingue regla vieja/nueva: falta fixture con CERO completo). Backend tsc
+  limpio, 9 pruebas de captura OK (no cubren `alarma`). `S2_B_lecturas_pruebas.sql` 39/1 por el cambio de regla: se omite (decisión 10/12).
+- **Agosto** (`scripts/minado_S3_agosto.sh`, servidor `/root/s3ago/`; mes Colombia (01/08 05:00, 01/09 05:00] UTC; solo CEROS, `sonda_rom`
+  por toma, un `recibido` por reenvío; calendario supuesto 06–22 h lun–sáb): 749.141 ventanas de inversor, 535.111 de nodo, 2.184 sin equipo
+  (caso b), sesiones 2.484 ASIGNADA / 5 HUERFANA, avisos 3 RESUELTO / 1 ACTIVO, interrupciones 10, bajones 5, paros 476. Casos: (a) L1-C02
+  10/08, L4-C09 14/08, L6-C05 21/08 re-atribuidos solos; (b) L3-C07 (toma 54) sin sonda desde 24/08 15:00.
+- **Verificador aparte** (`scripts/verificar_S3_agosto.sql`): OK 20, FALLO 2, AVISO 6 — todos de siembra o del umbral, ninguno de la regla:
+  FALLO 21 paros 986 (5 min por ventanas), 1169 (abierto: sin sonda no se cierra, correcto con la regla) y hueco 15,5 min toma 8 sin paro;
+  FALLO 23 paros 933/934 (07/08 festivo, sin calendario de agosto). AVISOS: julio 749.245 ventanas sin cifra previa para comparar;
+  `numero_en_caja` sin sembrar; interrupción 38 resuelta por arrastre; un SIN_DATOS; 22 y 28 repiten el paro 1169.
+- **Agosto conforme (10/12/2026)** con esos pendientes. Julio sigue conforme; puede ajustarse o re-minarse más adelante si la mejora lo pide.
 
-## (Anterior, reemplazada arriba) Siguiente conversación (09/12/2026) · S3 · V031: aplicar y probar
-- Con permiso de corrida: aplicar V031 + etapa R__ en `VERTEX_PRUEBA`, correr `S3_V031` y las anteriores (S2, S3_V030 A/B) y la
-  reversa 29 de ida y vuelta. Después, el bloque 1 del minado (puntos que falten, 120 inversores de tramo desde 01/07,
-  `TramosLinea.activo` como el boceto) y re-sellar julio.
-- Archivos a leer: esta sección y la anterior («S3 · V031 escrita»).
+## S3 · bloques 5 y 6 (09/12/2026, «sí» de plan y de corrida; sin commit)
+- **Bloque 5 · mantenimiento** (`scripts/minado_S3_bloque5.sh`, servidor `/root/s3b5/`; minero Sonnet): RC=0 y `OK idempotencia`.
+  - 54 órdenes solo de CEROS (jul–ago): 7 correctivas enlazadas a paros confirmados, 3 inspecciones por advertencia, 44 preventivos
+    trimestrales (42 CERRADA, 1 EN_CURSO, 1 ESPERA_REPUESTO); 54 con llegada al banco; horas-hombre 430,65 h en 52 órdenes (89 filas);
+    repuestos en 32 órdenes (8 sin existencia); 42 ciclos de motor reiniciados; 2 «Confirmar revisión» (CERO-019, 028); siguen marcados
+    «revisar antes de usar» CERO-012, 054, 068; carga SAP de 12 órdenes confirmada (2 clasificadas a mano, 3 avisos CRUCE_SAP).
+  - Procedimientos: `sp_vx_registrar_intervencion`, `_intervencion_personal_guardar`, `_intervencion_repuestos_guardar`, `_revision_confirmar`,
+    `_ordenes_cargar`, `_orden_clasificar`, `_ordenes_confirmar`. Huecos: no hay repuestos eléctricos en el catálogo; las órdenes no cierran
+    las advertencias de `CambiosEstado`; el preventivo de CERO doble reinicia solo el motor principal.
+  - **Verificador aparte** (`scripts/verificar_S3_bloque5.sql`, Sonnet): **OK 27, FALLO 0, AVISO 5** (siembra o comportamiento del
+    procedimiento): 4 paros de falla sin correctiva (CEROS marcados a propósito; ninguna correctiva abierta a fin de agosto); 26 de 52
+    estancias en banco con lecturas de marcha (4.156 ventanas, siembra previa); 16 preventivos en día con marcha; 8 órdenes no retroactivas
+    (son la última de su CERO, correcto); 2 preventivos abiertos con `reinicia_ciclo = 1` sin reiniciar (correcto: solo al cerrar).
+    Informativo: LI5 jul–ago 1.498.386, LN5 1.070.227, sesiones 3.503; lo minado antes sin cambios (paros 803/476).
+- **Bloque 6 · producción** (`scripts/minado_S3_bloque6.sh`, servidor `/root/s3b6/`; minero Sonnet): **NO CORRIDO COMPLETO**.
+  - Corrida 1: error de sintaxis T-SQL del guion (expresiones dentro de `EXEC`); no escribió nada.
+  - Corrida 2 (09/12 15:38 UTC): L1-2607-01…06 TERMINADO bien (con sello); el lote 115 **L1-2607-07** quedó dañado: `inicio_real` NULL →
+    `@instante` NULL → el procedimiento tomó la **hora real del servidor** y selló el tramo 1 del 19/07 al 09/12, abrió el tramo 2 el 09/12 y
+    marcó vencido el 09/12. Error del guion **y del orquestador, que lo lanzó sin revisarlo** (regla nueva, ver abajo).
+  - **Borrado con autorización expresa del usuario** (excepción puntual a «sin parches», solo `VERTEX_PRUEBA`, `/root/s3b6/borrar_lote115.sql`,
+    una transacción con triggers deshabilitados y re-habilitados, 0 quedan deshabilitados): 10 `ProduccionTramoCajas`, 1 `ProduccionTramoM2`,
+    2 `ProduccionTramos` (37, 38), 1 `ProduccionLoteFechas` (113, FIN_ABIERTO) y el lote 115 vuelve a PROGRAMADO. Quedan en `Auditoria` 5 filas
+    de la corrida fallida (registro histórico). L2–L6: 31 lotes PROGRAMADO sin tocar.
+  - **Guion corregido y revisado por el orquestador**: horas tomadas del tramo si falta la del lote (THROW si siguen NULL); pausa solo si cabe
+    en el mes; THROW si un tramo detenido no tiene hora de cierre; **cada línea × mes en una transacción** con guarda final (ninguna hora de
+    tramo, fecha, cierre, sello ni vencido después del fin del mes; si no, ROLLBACK y THROW 50006); lote que no cabe en el mes queda
+    EN_PROCESO y cruza al mes siguiente (`# ARRASTRADO`), se cierra primero en la pasada del mes siguiente. `bash -n` y `SET PARSEONLY` 0 errores.
+  - Espera: 6 líneas de julio (L1 desde el lote 07), programa de agosto (~60 lotes, 6 líneas desde 01/08), ~98 lotes cerrados con sello
+    lote × mes × equipo, 0–3 EN_PROCESO al cierre de agosto, 70 lecturas de contadores (`fuente = MINADO`). Pendiente de siembra: el
+    calendario del bloque 2 deja L1/L6 apagadas hasta el 09/08 pero las lecturas de agosto las muestran trabajando.
+- **Regla nueva (usuario, 09/12)**: el orquestador revisa la lógica de cada guion (horas simuladas, NULL, fechas fuera del mes, qué queda si
+  falla a mitad) antes de pedir el «sí» de corrida. En `docs/PROMPT_MAESTRO.md` §5.
+- **Pregunta del usuario por responder** (siguiente conversación): lotes que cruzan de mes en la vida real (p. ej. 27/07 → 05/08): ¿la energía
+  y su costo se parten por mes (parte en julio, parte en agosto) y la compilación del producto une ambos meses para dar el consumo total y los
+  m² del lote sin problema?
 
-## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031: «sí» y migración
-- Hecho el 08/12: V031 en papel en `migraciones_en_papel.md`, sección «V031__inversor_nodo_energia_linea_conexion_vigente.sql»
-  (corregida con el usuario: «toma» = punto de la caja, enchufe o cable directo; cada caja tiene los puntos que necesite, 1–8; el inversor
-  de tramo ocupa un punto de la caja más cercana en `TomaInversorHistorial`; sin tablas nuevas; estados para todo equipo con inversor;
-  `kwh_otros` aparte de los CEROS). Espera el «sí»; con el «sí» se reescribe la decisión 82 en `DECISIONES_CERRADAS.md`.
-- Tarea: con el «sí», escribir `database/migrations/V031__…sql` y `database/scripts/29_revertir_V031.sql`, los R__ que cambian y
-  `tests/S3_V031_*.sql`. No aplicar ni minar sin permiso de corrida.
-- **Esquema ya revisado (no volver a explorar):** `TomaInversorHistorial` (V012 l.168: toma_id, inversor_id, equipo_id, desde, hasta;
-  + motor_id en V018); `Tomas` (V012 l.108, numero 1–8); `AsignacionNodoCaja` (V012 l.86); `TramosLinea` (V017 l.273, activo);
-  `Inversores.motor_id` (V018 l.357); `EquipoMotorHistorial` (fecha_inicio, fecha_fin, funcion_motor_id; ver `R__sp_vx_motor_guardar.sql`
-  l.155); `LecturasInversor5min` (V020 l.37, PK instante+toma_num); kWh: `ProduccionTramos.kwh` (V026 l.175), `ProduccionLoteCierre.kwh_ceros`
-  (V026 l.142), `vw_EnergiaProductoLinea` (V026 l.262), `ResumenMensualLinea.kwh_ceros` (V027 l.92), `ProduccionLoteMes.kwh` (V030 l.86);
-  sello: `R__sp_vx_produccion_horas_confirmar.sql` y `R__fn_vx_produccion_tramo_ceros.sql` (kwh l.98–121). Leer solo esos rangos.
-- Archivos a leer: esta sección y la sección V031 de `migraciones_en_papel.md` (≈ 60 líneas; buscar «## V031»).
+## Rediseño de producción por mes y prueba local (10/12/2026, «sí»; SIN aplicar, sin commit)
+- Respuesta a la pregunta de lotes entre meses: el total del lote ya cuadra al cerrarlo, pero `ProduccionLoteMes` prorratea por tiempo,
+  deja m² = 0 en el mes en que el lote sigue abierto y la compilación (`vw_EnergiaProductoLinea`) pone todo el lote en el mes del programa.
+  El usuario lo corrigió: decisiones **113–116** (`DECISIONES_CERRADAS.md`).
+- Revisión del guion del bloque 6: 2 fallas en arrastrados (pausa y vencido con hora de julio en la pasada de agosto). El bloque 6 del
+  servidor **queda sin correr** (dec. 116).
+- Espacio: `VERTEX_PRUEBA` en el servidor ≈ 0,65 GB de datos + 0,26 GB de registro; disco C: local con 32 GB libres; servicio
+  `MSSQLSERVER` instalado en el PC.
+- **Diseño de la V033 (a escribir en la siguiente conversación, agente Sonnet de base de datos):**
+  1. `ProduccionLoteMes` → corte exacto por mes (sin prorrateo): horas de tramo dentro del mes, m² censados del mes (piezas × m² por pieza
+     del formato, desde las lecturas de 5 min), kWh por equipo (`fn_vx_lote_equipo_mes`), equipos participantes, costo con la tarifa del mes;
+     columnas desde/hasta del trozo. Corte a las 23:59 Colombia (04:59 UTC del día 1).
+  2. Procedimiento nuevo `sp_vx_produccion_corte_mes` (re-ejecutable, sin esperar archivo ni cierre de lote); `sp_vx_cierre_mes_archivar` lo llama.
+  3. `sp_vx_compilacion_mensual` y `vw_EnergiaProductoLinea`: m² del mes real (corte), no del mes del programa.
+  4. `sp_vx_produccion_lote_cerrar`: total del lote = suma de sus meses + m² digitados; muestra rotura cruda (censado − digitado).
+  5. Interruptor de modo demo (`ConfiguracionSistema`, p. ej. `MODO_DEMO_SIN_SELLO = 1`) que todos los triggers de inalterable y bloqueos
+     respetan; no se borran triggers ni tablas.
+  6. Pruebas en `database/tests/`.
 
-## (Anterior) Siguiente conversación (09/12/2026) · S3 · V031 en papel
-- Cambios sin commit, para el próximo «aprobado»: este `ESTADO.md`, `gantt/README.md`, `gantt/F07_cronograma.gan` y `CLAUDE.md` raíz.
-- Tarea: escribir la V031 en papel con lo pendiente de la sección «Boceto C3 · árbol único y selección global»:
-  - `Inversores.nodo_id` con vigencia (tramo ↔ nodo ↔ CERO);
-  - confirmar `Motores` → equipo;
-  - energía por todo motor con inversor del equipo vigente en la línea;
-  - vistas por CERO con TIH vigente.
-  Esperar el «sí»; después, migración y sellado. Luego, el bloque 4 (con las sugerencias del agente B: chequeo 14 con `@dfp = 24` y motor vigente por instante).
-- Archivos a leer: esta sección, «Boceto C3 · árbol único y selección global» y «Inventario por pestaña y plan de S3–S5».
+## Siguiente conversación (13/12/2026) · S4 · siguiente pestaña con julio
+- Seguir con el siguiente paso de S4 según «Plan aprobado» (inventario por pestaña), mismo ciclo: 08 → 07 → revisión Opus → `localhost:5173` → «sí».
+- Reutilizar el contrato de series (`/api/series`, `/api/dashboard/resumen`, `src/contracts/series.ts`). No usar `/api/equipos`.
+- Correcciones del Dashboard hechas el 09/12 (pedidas por el usuario): plano con todos los CEROS (C01–C10; 014/022/037/035 ya salen),
+  fechas de ciclo solo en el globo (ya no se montan sobre «Sonda»), tendencia Resumen | Detalle, anillos Batería/Disco **solo para el
+  administrador** (decisión del usuario), botones Movimiento y modo claro/oscuro (claro por defecto, como el boceto), cabe a 1366×768.
+  Ningún nodo de `VERTEX_PRUEBA` tiene `bateria_pct` → el anillo dice «no aplica». Falta probar la dona por ciclos con CERO-035 (L4-C10).
+  Supuestos del 08 a confirmar: umbral de temperatura 65 °C fijo en código (no está en la base), RSSI con
+  el nodo vigente hoy, SIN_SENAL no se calcula.
+- Pendiente de piezas comunes: permisos por pestaña (`PermisosPestana`, `VER_COSTOS`) y matriz de roles del boceto.
+- El panel del navegador pierde la sesión al recargar (token en memoria): pedir al usuario el login `admin` una vez y no recargar.
 
-## (Anterior) Siguiente conversación (08/12/2026, noche) · boceto C3: pedido pendiente y aprobación
-- Boceto `boceto_C3/boceto_C3_trabajo.html` (sin commit; servidor `boceto-c3` de `.claude/launch.json`, puerto 5191). Cambios de hoy en `boceto_C3/CAMBIOS_boceto_C3_08dic_arbol.md` (tandas 1–3) y, después de esa nota:
-  - Cabecera 59 px; logo y título −10 %; Dashboard sin «Resumen operativo», con fechas y variables en la cabecera y «Actualizado» como marca de agua; franja inferior de ruta (#caj) oculta.
-  - Árbol: sin chip de selección; segundo clic en la línea la repliega; letra 12 px; Señales fija al pie (`.colsc` desplaza solo el árbol, barra casi invisible) y sus íconos en la columna de flechas.
-  - Dona: medidas de `DonutPanel` (origin/main) adaptadas; etiquetas 12 px gris con brillo; valores monoespaciados sin negrilla, que bajan de 12 a 9 px para caber en un renglón (`dUnaLinea`); Sonda con punto y color como Estado; dona centrada y adaptable al alto.
-  - Títulos de tarjetas 12 px negrita con brillo (`.dbtit`); cuadros de ciclo 27×19 px; resumen del período con tabla de 10,5 px (5 filas a 1100×700).
-  - Esquina superior izquierda de `#main` en tema claro ya recta (`#main::before` oculto); la tarjeta de la dona queda redondeada.
-  - Planta › Línea N: el lote va como ruta en la cabecera (`Línea 1  Lote L1-2612-03 › Kalahari Beige 60×60 › 42 piezas/min › 10 CEROS · 7 en marcha`); sin botones «Toda la planta / Línea N», sin `lineaHead` ni la nota inferior; tabla del desglose sin cortes de renglón (`.tlin`). Cabe sin desplazamiento a 1024×768.
-  - Tanda del 08/12 noche: Planta › Línea N sin desplazamiento de pantalla, solo la tabla se desplaza (`.plin`); Equipos: la franja de piezas termina en el borde del dibujo y las sub-pestañas abarcan las dos tarjetas (`ajustarEqHd`), postura (acostado) dentro de la fila Mantenimiento de «Vida del equipo» (sin recuadro «Postura»); Mantenimiento: sin «Recorrido de la última orden», aros del mapa que se recogen y vuelven a llenar al pasar el mouse, SAP en horas calendario (días × 24) en cabecera, dona, leyenda y mapa; Energía: sin panel izquierdo, menú «Mostrar» dentro del dibujo (CEROS, Tramos, Soportes sin dato), tramos como correa separada debajo de los CEROS.
-  - Tabla de hitos de Mantenimiento: se deja como borrador; se pule cuando la información y los movimientos estén organizados.
-  - Recorridos (Equipos y Bandeja): la pieza que va pasando se rellena del azul de la sub-pestaña elegida (`--hon`); nombre completo al pasar el mouse en piezas y sub-pestañas. Equipos sin desplazamiento en Componentes, Motores y Toma, rol y lugar (`.eqgrid.fit`, dibujo con `maxh`, tarjeta compacta); Resumen sigue con desplazamiento. Bandeja sin el título «Dónde ocurre · caja + CERO + señales».
-  - Última tanda: Equipos (fuera de Resumen) con dibujo a todo el alto, letrero «Clic en una pieza…» dentro del dibujo abajo a la izquierda (blanco sobre fondo oscuro) y tarjeta derecha que se achica con `zoom` hasta igualar el alto del dibujo; Mantenimiento: zona de paso fija por CERO (círculo transparente r 27) y solo se anima el interior (`.tmv`), sin parpadeo; Energía: «Agregar equipos» a la izquierda (despliega CEROS, Tramos, Soportes), «Por mes / Por lote» como botones a la derecha con el selector, título del flujo como pie de página (`.enpie`); Medidores sin desplazamiento de pantalla (solo la tabla, `.plin`); Precios con campos alineados; todas las tablas con el formato del resumen del período (10,5 px); costo de oportunidad: «Apagada por programa» y filas en un renglón.
-- Verificado en el navegador (1366×680 y 1180×640): esquina recta, barra del árbol, Planta, Equipos, Energía, Medidores, Precios y Costo de oportunidad. El parpadeo de Mantenimiento no se pudo ver con el mouse en la prueba: lo revisa el usuario.
-- Mantenimiento (aros del mapa sin parpadeo): el usuario lo dio por bueno.
-- **Pedido del 08/12, noche: HECHO y boceto APROBADO (08/12).** Verificado en 1366×680, 1536×730 y 1180×640. Notas: emergentes cerradas por un oyente de clic en captura; recorridos con fotogramas `hglowN` armados por `hilo()` (5 s por pieza, ámbar `--qry`); `ajustarRH` con holgura 25 px (Producción) / 30 px (Energía) y recorte de lo que sobre; botón «Agregar equipos» a 20 px dentro del dibujo, contorno claro y letra blanca con relieve; `.enbar` alineada a 21 px. Pedido original:
-  1. Ventanas emergentes (ficha del CERO en Planta al elegir una toma, menú «Agregar equipos», cualquier otra emergente y las pestañas): se cierran con la X, con un clic en el mismo sitio donde se abrieron **o con un clic en cualquier parte de la pantalla**.
-  2. Equipos (Componentes, Motores y sondas, Toma, rol y lugar): la tarjeta derecha del **mismo alto** que el contenedor del dibujo, en las tres (hoy en Componentes queda desproporcionada). Resumen queda igual.
-  3. Equipos: el letrero «Clic en una pieza…» no se ve; ponerlo arriba, a la altura del ventilador del motor.
-  4. Recorridos (Equipos y Bandeja): cada pieza se queda **~5 s** rellena antes de pasar a la siguiente (el desvanecido sigue a la velocidad actual). Cambiar el azul `--hon` por un color acorde a las pantallas (el de Mantenimiento), igual en todos los recorridos.
-  5. Producción › Flujo: quitar ~3 mm de alto para que la pantalla no se desplace (hoy sobran ~5 mm).
-  6. Energía › Flujo de energía: el botón «Agregar equipos» va **dentro** del recuadro azul del dibujo, arriba a la izquierda (el menú tapa el dibujo mientras se elige). «Por mes», «Por lote / producto» y el selector vuelven a la izquierda, alineados con el borde izquierdo de ese botón. El dibujo, al máximo alto posible sin desplazamiento de pantalla.
-  7. Energía › Precios: los campos de fecha del **mismo ancho** que el del precio por m² (todos iguales).
-- Pendientes del usuario: «sí» al inventario por pestaña (el replanteo de sprints ya está aprobado, sección del 08/12 de arriba); V031 en papel.
+## (Hecha) Siguiente conversación (12/12/2026) · S4 · pestaña Dashboard con julio
+Hecho el 09/12 («sí» del usuario; SIN commit hasta «aprobado»; probado en `localhost:5173` con CERO-011 a 1600 px, sin errores de consola):
+- Backend (agente 08): `src/domains/series/` con `GET /api/series` y `GET /api/dashboard/resumen`; tsc limpio, vitest 19/19; julio < 0,5 s.
+  Estados: MANTENIMIENTO > EVENTO (FALLA/SOBRECARGA) > ENCENDIDO (`SesionesMarcha` no DESCARTADA) > APAGADO; ciclos cortan en
+  mantenimiento con `reinicia_ciclo`. Temperatura del inversor (`temp_motor_max_dc`). Instantes en ISO UTC.
+- Frontend (agente 07): `modules/c3/Dash*` + `contracts/series.ts`; tsc, vitest 117/117, build. CERO-011: 500 h encendido / 244 h apagado
+  (= 744 h), 29 bloques, tendencia hasta el 23/07, nominal 2,7 A, umbrales 65 °C y −75 dBm.
+Decisión del usuario (09/12): **opción 1**, pestaña por pestaña con datos reales de julio (`VERTEX_PRUEBA`), empezando por el
+**Dashboard**. Nada de pasar primero el boceto con datos simulados. Ciclo: agente 08 (consulta/ruta) y 07 (pestaña igual al boceto),
+Opus revisa, se muestra en `localhost:5173`, «sí» del usuario; commit con «aprobado»; push solo con permiso.
+- Archivos a leer: esta sección; en el boceto `boceto_C3/boceto_C3_trabajo.html` solo la vista Dashboard (buscar `dash` con grep, no
+  leerlo entero) y la tanda «Cabecera y Dashboard» de `CAMBIOS_boceto_C3_08dic_arbol.md`.
+- Pieza común que entra con el Dashboard: **contrato de series** sobre `LecturasInversor5min`/`LecturasNodo5min` por CERO, con
+  `SesionesMarcha` y `EventosInversor` (lo reutilizan Equipos, Gráficas y Energía). `/api/equipos` actual lee el modelo viejo: no usarlo.
+  Fechas Desde → Hasta y botones de variables en la cabecera; «Actualizado HH:MM» arriba a la derecha; dona con medidas del DonutPanel.
+- Pendientes de piezas comunes (después): permisos por pestaña (`PermisosPestana`, `VER_COSTOS`) y matriz de roles del boceto (hoy
+  Gráficas y Administración solo con `puedeVerConsola()`).
+- Servidores `vx-backend`/`vx-frontend` pueden estar corriendo desde otra conversación (3000/5173); se reutilizan. Login `admin` lo hace el usuario.
 
-## (Anterior) Siguiente conversación (07/12/2026, noche)
-- Sin commit: bloque 3 (`database/scripts/{minado,verificar}_S3_bloque3.*`) y este `ESTADO.md`.
-- **(08/12, 05:53–06:08 UTC, con permiso) Corrida 5:** `/root/s3r/cadena5.sh`, logs `*_5.log`. Pruebas con rc 0,
-  bloque 1 78/0, bloque 2 28/0, julio con las mismas cifras. Verificador nuevo (auditor, 2 arreglos de compilación en el
-  chequeo 3: subconsulta en PRINT e intercalación de `#hd.fuente`): **27 OK / 0 FALLO**, `/root/s3b3/verif_5.log`; 24 CEROS
-  dobles con potencia por el fp de su motor. **Agente B nuevo (08/12): conformidad SÍ.** Guion del servidor = local,
-  0 discrepancias de potencia en 454.684 ventanas en marcha, regresión exacta; con el fp antiguo el chequeo 14 habría
-  fallado en 136.904 ventanas. Sugerencias para el bloque 4: (a) que el chequeo 14 exija `@dfp = 24`; (b) que el guion y el
-  chequeo 14 usen el motor vigente en cada instante (`desde <= t < hasta`), no `hasta IS NULL`, para cuando un motor cambie
-  a mitad de mes. Hecho (08/12): los guiones de minado de los bloques 1, 2 y 3 ya no llaman a su verificador (local y servidor). En la
-  cadena, cada `verificar_S3_bloqueN.sql` lo corre aparte un agente que no minó.
-- (08/12) Hechos sin correr: guion con fp = `Motores.factor_potencia` de `TomaInversorHistorial.motor_id` (orquestador) y
-  verificador reescrito por un agente auditor nuevo (27 chequeos; 24–27 nuevos: AP, uptime, datos fuera de julio, conteos
-  exactos). Frágiles en la 1.ª corrida: el 13 si un hueco termina en paro y el 15 si hay reconexión con `seg_sin_red` = 0.
-  Falta: «sí» → subir ambos a `/root/s3b3`, recrear y minar julio (cadena completa), correr el verificador y luego el agente B.
-- (08/12) Agente B hecho: conformidad NO (ver bloque 3). Pendiente: corregir el fp en el guion (minero/orquestador) y endurecer
-  el verificador (agente auditor distinto) y luego volver a minar julio con un «sí» nuevo. Después, un nuevo agente B.
-- Orden original: (1) «sí» del usuario para el agente B (Opus nuevo, no escribió guion ni chequeos): verificación SOLO LECTURA de julio
-  con consultas propias, incluida la red (AP-1/AP-2 por lado), y revisión de que el verificador no sea complaciente;
-  (2) «aprobado» → commit; (3) revisión visual de julio en frontend y backend; (4) permisos de vistas por usuario; (5) bloque 4
-  y meses siguientes, con chequeos escritos por un agente distinto del minero.
-- Prompt de inicio:
-  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, sección «S3 · bloque 3 · lecturas de 5 min de julio» y «Siguiente conversación (07/12/2026, noche)». Tarea: proponer el agente B de verificación independiente de julio y esperar mi «sí».`
+## (Hecha) Siguiente conversación (11/12/2026) · S4 · piezas comunes del C3
+Hecho el 09/12 («sí» del usuario al plan; SIN commit; probado en `localhost:5173` contra `VERTEX_PRUEBA`):
+- Backend (agente 08): `apps/backend/src/domains/arbol/` (routes, controller, service, repository, `tests/arbol.spec.ts` 2/2),
+  `GET /api/arbol` para cualquier usuario autenticado; montado en `src/app.ts`; spec registrado en `vitest.config.mts`; tsc limpio;
+  consultas 0,49 s. Estado del CERO derivado de `SesionesMarcha` (abierta = MARCHA, cerrada = PARO; la base no guarda estado vigente).
+  Lote = `ProduccionLotes` EN_PROCESO (hoy ninguno → null). `nodo_mac` sin dos puntos. Bancos 1–2 vacíos; Disponibles 10 sin caja.
+- Frontend (agente 07): `src/modules/c3/` (`C3Page.tsx`, `ArbolC3.tsx`, `Senales.tsx`, `seleccion.tsx`, `Emergente.tsx`,
+  `arbol.service.ts`, `c3.module.css`, `c3.test.tsx`), `src/contracts/arbol.ts`; `App.tsx` entra a C3 tras el login;
+  `consola/ConsolaPage.tsx` con prop `embebida` (Administración = consola antigua, para no perder «Errores del minado»; la
+  Administración del boceto llega después). tsc, build y vitest 107/107. Opus corrigió el orden de pestañas al del boceto
+  (Dashboard 01 … Red 08, Gráficas 09, ⚙ Administración); entrada en Planta.
+- Probado en el navegador: aviso «¿Pasar a Línea 2?», cierre con clic afuera, Esc limpia, tecla 3 → Equipos pide CERO. Defecto 3 de la
+  lista de abajo resuelto. Las demás pestañas son marco vacío «En construcción» (el usuario lo notó; se aclaró y eligió la opción 1).
+- Señales al pie: criterio provisional del agente 07 (MARCHA/OPERA; nodo sin señal si `rssi_ts` > 12 min; con julio, todos sin señal).
 
-## (Anterior) Siguiente conversación (07/12/2026, tarde)
-- Sin commit: todo lo de arriba más bloques 1–2. Orden: evaluador de capa base de datos (opcional) → «aprobado» → bloque 3.
-- Prompt de inicio:
-  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «S3 · plan acordado» y «V030 · procedimientos y pruebas», y los archivos que lista. Tarea: bloque 3 del minado (lecturas de 5 min de julio).`
+## (Anterior) Piezas comunes · contexto del 09/12
+Decisión del usuario (09/12, tarde): la aplicación en `localhost:5173` debe ser el **boceto C3 aprobado** conectado al backend y a
+`VERTEX_PRUEBA`, y se trabaja siempre sobre él. Se arranca S4 por las **piezas comunes** (barra, árbol único, selección global,
+emergentes que se cierran con clic afuera). Ciclo del marco: agente 07/08 (Sonnet) escribe, Opus revisa, el usuario ve en local y da «sí».
+- Archivos a leer: esta sección, «Plan aprobado» (inventario por pestaña) y `boceto_C3/boceto_C3_trabajo.html` (+ `CAMBIOS_boceto_C3_08dic_arbol.md`).
+- Servidores: `vx-backend` y `vx-frontend` pueden estar ya corriendo desde otra conversación (puertos 3000/5173); se reutilizan.
+- Login local: usuario **`admin`** (sin correo; con correo o usuario personal da «Credencial sin usuario activo» y 5 fallos en
+  15 min bloquean la IP aunque luego la clave sea correcta — es a propósito). El panel de la app no comparte sesión con Chrome.
 
-## (Anterior) Siguiente conversación (07/12/2026, noche)
-- Sin commit: bloque 2 (`database/scripts/{minado,verificar}_S3_bloque2.*`), V030 + reversa 28, este `ESTADO.md`,
-  `DECISIONES_CERRADAS.md` (39 reescrita, 101–110) y la línea de `database/CLAUDE.md`.
-- Orden: (1) procedimientos de la V030 y sus pruebas; (2) ajustar el guion del bloque 2; (3) permiso expreso para recrear
-  `VERTEX_PRUEBA`, aplicar V017–V030 y repetir bloques 1–2; (4) bloque 3.
-- Prompt de inicio:
-  `Proyecto VERTEX. Sigue las normas del CLAUDE.md. Lee solo docs/fases/F07_implementacion/ESTADO.md, secciones «V030 · lote vencido, cierre encadenado y órdenes SAP» y «Siguiente conversación (07/12/2026, noche)», la V030 y los procedimientos que ahí se nombran. Tarea: escribir los procedimientos de la V030 y sus pruebas.`
+Resultado de la prueba de «Errores del minado» sobre julio (09/12; SIN commit; todo en `VERTEX_PRUEBA`):
+| Acción | Caso | Resultado |
+|---|---|---|
+| CANCELAR (aceptar el error) | lote 120 | **Bien**: error 55 CANCELADO por admin, contador 88→87. No pide confirmación. |
+| CORRER | interrupción 17 | **Bien**: corrió `sp_vx_interrupciones_revisar`; sigue ABIERTO (falta causa, correcto). |
+| CAMBIAR_FECHA | lote 117, fin_prog → 02/08 06:00 Col | **Falla**: «UPDATE permission denied on ProduccionLotes»; se revirtió. |
+| ELIMINAR | paro 232 | **Falla**: «DELETE permission denied on Paros» (error 229). |
+Defectos a corregir (agente 09 / 07, revisión Opus, con «sí»; antes de la conformidad de julio):
+1. Permisos: `app_demo_user` no tiene UPDATE/DELETE directos y `sp_vx_minado_accion` usa SQL dinámico (rompe el encadenamiento de
+   propietario). Arreglo propuesto: `EXECUTE AS OWNER` en el procedimiento (o firma por certificado), no GRANT a la tabla.
+2. Codificación: textos de `sp_vx_minado_revisar` / `sp_vx_minado_accion` y del catálogo de chequeos salen como «BajÃ³n», «Ã­».
+   Reinstalar con `sqlcmd -f 65001` y regenerar los `Detalle` de julio (revisar de nuevo).
+3. Interfaz: con 7 pestañas la última («Errores del minado») queda tapada por los indicadores Batería/Disco a ~1300 px.
+   Queda resuelto si la barra del C3 la reemplaza en S4; si no, que la barra se ajuste.
+4. «Cancelar» resuelve sin confirmación (las otras sí la tienen); decidir si se pide.
+Siguen pendientes de la sección anterior: recuperar los 39 disparadores desde el `.bak` del 10/12 (`VERTEX_PRUEBA_ANTES`, con «sí»),
+revisión Opus del frontend del minado, commit con «aprobado» (todo lo de la V033 sigue sin commit) y la V034 de producción.
+
+## (Hecha en parte) Siguiente conversación (10/12/2026, noche) · probar la pestaña «Errores del minado»
+Hecho («sí» del usuario; SIN commit; solo en `VERTEX_PRUEBA` local):
+- **V033 = registro del minado** (la de producción pasa a **V034**). Agente 09 escribió, Opus revisó:
+  `migrations/V033__registro_minado.sql` (MinadoCorrida, MinadoFila, MinadoChequeo con 32 chequeos, MinadoError; interruptor
+  `MODO_DEMO_SIN_SELLO = 1` + `fn_vx_modo_demo()`; 32 disparadores no_borrar/inmutable/solo_insertar recreados que en modo demo
+  dejan pasar), `procedures/R__fn_vx_minado_filas.sql`, `R__sp_vx_minado_indexar.sql`, `R__sp_vx_minado_revisar.sql`,
+  `R__sp_vx_minado_accion.sql` (CAMBIAR_FECHA 2026–2027 con lista blanca, CORRER con procedimientos normales, CANCELAR, ELIMINAR),
+  `scripts/30_revertir_V033.sql`, `tests/V033_registro_minado_pruebas.sql` (**49/0**). Intercalación: tempdb local Latin1 → COLLATE DATABASE_DEFAULT.
+- Julio indexado sin captura (corrida 3, 2.080 filas) y revisado (0,6 s): **88 errores abiertos** — PARO_CLASIFICADO_ANTES_DEL_FIN 44,
+  LOTE_VENCIDO_SIN_CERRAR 32, PARO_SIN_FIN 5, INTERRUPCION_SIN_RESOLVER 3, SESION_HUERFANA_SIN_REATRIBUIR 3, BAJON_SIN_RESOLVER 1.
+- Backend (agente 08): `apps/backend/src/domains/admin-minado/` (5 rutas `/api/admin/minado/...`, solo ADMINISTRADOR) + `src/app.ts`; tsc limpio.
+- Frontend (agente 07): `apps/frontend/src/modules/admin/ErroresMinadoPage.tsx`, `minado.service.ts`, `minado.module.css`; pestaña en la
+  consola (`consola/ConsolaPage.tsx`, `BarraL.tsx`, `BarraConsola.tsx`, `comun.tsx`, `planta.test.tsx`); tsc, build y vitest 79/79.
+- Usuario `admin` de `VERTEX_PRUEBA` no tenía contraseña: el usuario se la puso con un guion local (sin guardarla). El login quedó con
+  bloqueo de IP 15 min por intentos fallidos (se levanta solo; no se borra `Auditoria`).
+- **Falla de Opus:** el respaldo de los disparadores antes de la V033 no se guardó (opciones de sqlcmd incompatibles). La reversa 30 usa
+  el texto de las migraciones.
+
+Qué sigue, en este orden:
+1. Arrancar `vx-backend` y `vx-frontend` (`.claude/launch.json`), entrar como `admin` en `localhost:5173`, abrir «Errores del minado»
+   y probar una acción de cada tipo sobre julio.
+2. Con «sí»: restaurar el `.bak` del 10/12 como `VERTEX_PRUEBA_ANTES`, sacar las definiciones de los 39 disparadores a
+   `database/respaldos/disparadores_antes_V033.sql` y borrar esa base.
+3. Revisión de Opus del frontend (conversión hora Colombia ↔ UTC, confirmaciones). Commit con «aprobado» (incluye lo anterior sin commit).
+4. V034 de producción (diseño en «Rediseño de producción por mes y prueba local»; el punto 5 del interruptor ya está en la V033).
+
+## (Hecha) Siguiente conversación (10/12/2026, tarde) · registro del minado y pestaña de errores
+Hecho en esta conversación («sí» del usuario):
+- Marco nuevo `Desktop\MARCO_DE_TRABAJO_VERTEX` (copia de `MARCO_DE_TRABAJO_IA` + `CLAUDE.md` propio arriba) con el proyecto
+  completo en `06_PROYECTO` (copia de VERTEX.APP con git; VERTEX.APP queda como respaldo local). Un agente Sonnet por carpeta escribe;
+  Opus revisa antes de ejecutar e informa; el usuario da el último «sí».
+- SQL Server del PC actualizado a **2025 Enterprise Developer** (17.0, misma versión que el servidor); `StratumDB` (vacía) borrada.
+- `VERTEX_PRUEBA` restaurada en local desde `.bak` del 10/12 (huella verificada; 119 tablas; usuarios enlazados). `.bak` en
+  `database/respaldos/` (fuera de git). `VERTEX_DEMO` sin tocar.
+- Backend local con `apps/backend/.env` → `VERTEX_PRUEBA` (`/health` = conectada); dashboard en `localhost:5173`
+  (configuraciones `vx-backend` y `vx-frontend` de `.claude/launch.json`). Falta entrar con un usuario y ver julio.
+- ESTADO compactado: se quitaron las secciones «(Anterior)» (siguen en git).
+
+Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; push solo con permiso):
+1. **Registro del minado:** cada fila que inyecta el minado queda indexada con su número de fila; las pruebas marcan error por fila
+   sin detenerse. Agente 09 (Sonnet) escribe la tabla/migración; Opus revisa antes de ejecutar.
+2. **Pestaña del administrador** que muestra solo las filas con error (julio: RED_LOCAL, huérfanas, paros, etc.), con la explicación
+   de Opus y acciones: cambiar fecha, correr, cancelar, eliminar; modifica directo la base local. Agentes 08 y 07 (Sonnet).
+3. **V033** (diseño en «Rediseño de producción por mes y prueba local») y sellos apagados (dec. 115).
+4. Corte de mes de julio; sus errores caen en la pestaña. Verificador aparte.
+- Pendiente de «aprobado»: commit de lo que está sin commit (V032, bloques 4–5, marco, `.gitignore`).
+- Se pueden borrar ~4 GB: `C:\Users\Public\vertex\sql2025` y la copia del `.bak` en `C:\Users\Public\vertex`.
+
+## (Hecha en parte) Siguiente conversación (10/12/2026) · base local, V033 y pantalla de corrección
+1. Traer `VERTEX_PRUEBA` del servidor (copia de seguridad `.bak` → restaurar en el SQL Server local; scp; sin tocar `VERTEX_DEMO`).
+   Backend local apuntando a la base local (`.env` de prueba, no versionado) y dashboard en `localhost:5173`.
+2. Escribir y aplicar la V033 y sus procedimientos (diseño en «Rediseño de producción por mes y prueba local»); apagar sellos y bloqueos.
+3. Correr el corte de mes de julio y revisar el reporte por línea × lote (desde–hasta, m², kWh, equipos, costo).
+4. Lista de errores de minado de julio (lote, fecha, motivo, cómo corregir) y pestaña de administrador para corregirlos (frontend + backend).
+5. Verificador aparte (Sonnet que no escribió la V033). Cada corrida pide «sí»; commit con «aprobado».
+- Archivos: `DECISIONES_CERRADAS.md` (113–116), este ESTADO (sección «Rediseño…»), `database/procedures/R__sp_vx_cierre_mes_archivar.sql`,
+  `R__sp_vx_produccion_lote_cerrar.sql`, `R__fn_vx_lote_equipo_mes.sql`, `R__sp_vx_compilacion_mensual.sql`, migraciones V030/V031/V026.
+

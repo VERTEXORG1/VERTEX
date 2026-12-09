@@ -102,7 +102,8 @@ INSERT #r (chk, esperado, real) SELECT 'Medidor de PLANTA', 1, COUNT(*) FROM dbo
 -- ---------- Vacios a proposito (deben seguir en 0) ----------
 INSERT #r (chk, esperado, real) SELECT 'CostosUnitarios vacia', 0, COUNT(*) FROM dbo.CostosUnitarios;
 INSERT #r (chk, esperado, real) SELECT 'PreciosRepuesto vacia', 0, COUNT(*) FROM dbo.PreciosRepuesto;
-INSERT #r (chk, esperado, real) SELECT 'LecturasInversor5min sin lecturas (bloque 1)', 0, COUNT(*) FROM dbo.LecturasInversor5min;
+-- Desde el bloque 3 (julio) hay lecturas de inversor: aqui solo se exige que ninguna caiga fuera de julio (01/07 05:05 - 01/08 05:00 UTC); su contenido lo prueba verificar_S3_bloque3.sql
+INSERT #r (chk, esperado, real) SELECT 'LecturasInversor5min fuera de julio (el bloque 1 no mina lecturas; el 3 solo julio)', 0, COUNT(*) FROM dbo.LecturasInversor5min WHERE instante < '2026-07-01T05:05:00' OR instante > '2026-08-01T05:00:00';
 INSERT #r (chk, esperado, real) SELECT 'LecturasMedidorEnergia sin lecturas (bloque 6)', 0, COUNT(*) FROM dbo.LecturasMedidorEnergia;
 INSERT #r (chk, esperado, real) SELECT 'Areas distintas de LINEAS sin equipos', 0, COUNT(*) FROM dbo.Equipos e JOIN dbo.Areas a ON a.area_id = e.area_id WHERE a.codigo <> 'LINEAS';
 

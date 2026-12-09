@@ -36,6 +36,13 @@
 #      L5-C08  2026-07-06T16:00         75 min        L5-C02  2026-07-27T20:30   40 min
 #      L6-C06  2026-07-21T10:00        120 min
 #    (faltan las ventanas con instante en (desde, desde+duracion]; todos caen en periodos de linea ACTIVA con lote.)
+#  - SENALES PARA EL BLOQUE 4 (09/12, «si» del usuario; el bloque 4 solo deriva y resuelve con procedimientos):
+#      tipo de cada hueco: S sin evidencia (L6-C10, L2-C02, L3-C01); E corte de energia de la caja, motores parados y el nodo vuelve con
+#      causa_reinicio 1 POWERON (L1-C03, L2-C09, L4-C04, L6-C06) o 9 BROWNOUT (L1-C07, L5-C08); N falla del nodo 4 PANIC (L3-C05) o 7 WDT (L5-C02).
+#      Corte de PLANTA: las 60 cajas 2026-07-23T15:00 + 35 min, POWERON. Red local con lecturas reenviadas 12 min tarde: L2-C05 07-10T11:00 40 min,
+#      L4-C08 07-25T16:30 30 min. Reinicio periodico del nodo (cada 14 dias) con causa 3. Bajones: bus DC minimo al 72 % (umbral 85 %) en 3 tomas,
+#      1 caja y 1 linea (2 ventanas). 4 posibles sedimentaciones (pico 3,0 x desde el 12/07, luego 35 min parado). 10 huerfanas: 30 min de marcha
+#      en tomas con inversor sin CERO, cada una con el fp de un CERO «Disponible». fp por instante (TomaInversorHistorial desde <= t < hasta).
 #  - Motivos: ~60 % de los CAMBIO_FRECUENCIA por sp_vx_evento_inversor_clasificar (por hash de evento_id). Ese procedimiento solo admite al ADMINISTRADOR
 #    (sp_vx_actor_admin_verificar): el actor es 'admin', no un tecnico operativo.
 # Idempotente: antes de cada nodo-dia se comprueba si ya esta completo; ademas el procedimiento ignora ventanas repetidas y lotes con la misma huella.
@@ -72,13 +79,19 @@ IF DB_NAME() <> 'VERTEX_PRUEBA' THROW 50000, N'Solo VERTEX_PRUEBA.', 1;
 DECLARE @seed INT = 20260701;
 DECLARE @desde DATE = '$(DESDE)', @hasta DATE = '$(HASTA)', @forzar BIT = $(FORZAR);
 
--- Huecos a proposito (ver cabecera del guion)
-CREATE TABLE #b3_hu (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL);
-INSERT #b3_hu (caja, ini, fin) SELECT caja, ini, DATEADD(MINUTE, dur, ini) FROM (VALUES
- ('L6-C10', CAST('2026-07-01T14:10:00' AS DATETIME2(0)), 20), ('L1-C03', '2026-07-08T14:00:00', 45), ('L1-C07', '2026-07-19T03:30:00', 120),
- ('L2-C02', '2026-07-15T18:20:00', 30), ('L2-C09', '2026-07-28T09:00:00', 90), ('L3-C05', '2026-07-04T22:00:00', 60),
- ('L3-C01', '2026-07-29T12:45:00', 15), ('L4-C04', '2026-07-12T07:10:00', 105), ('L5-C08', '2026-07-06T16:00:00', 75),
- ('L5-C02', '2026-07-27T20:30:00', 40), ('L6-C06', '2026-07-21T10:00:00', 120)) v(caja, ini, dur);
+-- Huecos a proposito (ver cabecera del guion). tipo: S = sin evidencia (el nodo calla, el inversor sigue); E = corte de energia
+-- de la caja (motores parados, el nodo vuelve con causa_reinicio 1 POWERON o 9 BROWNOUT); N = falla del nodo (4 PANIC / 7 WDT,
+-- el inversor sigue); P = corte de toda la planta (se agrega abajo, con las cajas).
+CREATE TABLE #b3_hu (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL, tipo CHAR(1) NOT NULL, causa TINYINT NULL);
+INSERT #b3_hu (caja, ini, fin, tipo, causa) SELECT caja, ini, DATEADD(MINUTE, dur, ini), tipo, causa FROM (VALUES
+ ('L6-C10', CAST('2026-07-01T14:10:00' AS DATETIME2(0)), 20, 'S', CAST(NULL AS TINYINT)), ('L1-C03', '2026-07-08T14:00:00', 45, 'E', 1), ('L1-C07', '2026-07-19T03:30:00', 120, 'E', 9),
+ ('L2-C02', '2026-07-15T18:20:00', 30, 'S', NULL), ('L2-C09', '2026-07-28T09:00:00', 90, 'E', 1), ('L3-C05', '2026-07-04T22:00:00', 60, 'N', 4),
+ ('L3-C01', '2026-07-29T12:45:00', 15, 'S', NULL), ('L4-C04', '2026-07-12T07:10:00', 105, 'E', 1), ('L5-C08', '2026-07-06T16:00:00', 75, 'E', 9),
+ ('L5-C02', '2026-07-27T20:30:00', 40, 'N', 7), ('L6-C06', '2026-07-21T10:00:00', 120, 'E', 1)) v(caja, ini, dur, tipo, causa);
+-- Red local caida con lecturas guardadas y reenviadas al volver (recibido_en = fin + 12 min): no son huecos.
+CREATE TABLE #b3_rl (caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, ini DATETIME2(0) NOT NULL, fin DATETIME2(0) NOT NULL);
+INSERT #b3_rl (caja, ini, fin) SELECT caja, ini, DATEADD(MINUTE, dur, ini) FROM (VALUES
+ ('L2-C05', CAST('2026-07-10T11:00:00' AS DATETIME2(0)), 40), ('L4-C08', '2026-07-25T16:30:00', 30)) v(caja, ini, dur);
 
 -- Cajas con nodo, tomas con CERO
 CREATE TABLE #b3_cj (caja VARCHAR(8) COLLATE DATABASE_DEFAULT PRIMARY KEY, lnum TINYINT, nodo_num SMALLINT, disp VARCHAR(50) COLLATE DATABASE_DEFAULT, mac VARCHAR(12) COLLATE DATABASE_DEFAULT, bssid VARCHAR(12) COLLATE DATABASE_DEFAULT, ntomas INT);
@@ -93,9 +106,11 @@ JOIN dbo.AsignacionNodoCaja a ON a.caja_id = c.caja_id AND a.hasta IS NULL
 JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id
 JOIN dbo.Dispositivos d ON d.dispositivo_id = n.dispositivo_id;
 IF EXISTS (SELECT 1 FROM #b3_cj WHERE bssid IS NULL) THROW 50005, N'Hay cajas cuya linea no tiene punto de acceso con BSSID en su lado.', 1;
-CREATE TABLE #b3_tm (toma_num SMALLINT PRIMARY KEY, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, linea_id UNIQUEIDENTIFIER NOT NULL, prog INT NULL, fp FLOAT NULL);
-INSERT #b3_tm (toma_num, caja, linea_id, prog, fp)
-SELECT t.toma_num, c.codigo, c.linea_id, i.corriente_motor_programada_ca,
+-- Corte de toda la planta (todas las cajas a la vez, POWERON al volver): ENERGIA_PLANTA para el bloque 4
+INSERT #b3_hu (caja, ini, fin, tipo, causa) SELECT caja, '2026-07-23T15:00:00', '2026-07-23T15:35:00', 'P', 1 FROM #b3_cj;
+CREATE TABLE #b3_tm (toma_num SMALLINT PRIMARY KEY, toma_id UNIQUEIDENTIFIER NOT NULL, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, linea_id UNIQUEIDENTIFIER NOT NULL, prog INT NULL, fp FLOAT NULL);
+INSERT #b3_tm (toma_num, toma_id, caja, linea_id, prog, fp)
+SELECT t.toma_num, t.toma_id, c.codigo, c.linea_id, i.corriente_motor_programada_ca,
        -- fp del motor de ESTA toma (CERO doble: cada toma mueve su propio motor; agente B, 08/12)
        (SELECT m.factor_potencia FROM dbo.Motores m WHERE m.motor_id = h.motor_id)
 FROM dbo.Tomas t
@@ -139,6 +154,75 @@ INSERT #b3_esc SELECT TOP (3) 'S', toma_num, dn, kd, 1, 0 FROM #b3_cd c WHERE ok
     AND NOT EXISTS (SELECT 1 FROM #b3_esc e WHERE e.toma_num = c.toma_num AND e.dn = c.dn) ORDER BY H(toma_num, dn, 83);
 INSERT #b3_esc SELECT TOP (3) 'T', toma_num, dn, kd, 6, 0 FROM #b3_cd c WHERE ok = 8
     AND NOT EXISTS (SELECT 1 FROM #b3_esc e WHERE e.toma_num = c.toma_num AND e.dn = c.dn) ORDER BY H(toma_num, dn, 84);
+-- D = posible sedimentacion (4, desde el 12/07 para que el CERO tenga historia de arranques, una por caja): ventana j=0 parado,
+-- j=1 arranque con pico 3,0 x la corriente de trabajo (el tipico es 1,10-1,40), j=2-3 marcha, j=4-10 parado 35 min, luego sigue.
+INSERT #b3_esc SELECT TOP (4) 'D', toma_num, dn, kd - 1, 11, 0 FROM (
+    SELECT c.toma_num, c.dn, c.kd, ROW_NUMBER() OVER (PARTITION BY m.caja ORDER BY H(c.toma_num, c.dn, 88)) AS rc
+    FROM #b3_cd c JOIN #b3_tm m ON m.toma_num = c.toma_num
+    WHERE c.ok = 8 AND c.dn >= DATEDIFF(DAY, '2000-01-01', '2026-07-12')
+      AND NOT EXISTS (SELECT 1 FROM #b3_esc e WHERE e.toma_num = c.toma_num AND e.dn = c.dn)) q
+WHERE rc = 1 ORDER BY H(toma_num, dn, 87);
+-- Bajones de tension (bus DC minimo al 72 % del promedio; el umbral es TENSION_BUS_DC_MIN_PCT = 85 %): 3 de una toma, 1 de una caja
+-- entera y 1 de una linea entera (2 ventanas). En ventanas de linea activa, enviadas y sin otro evento ese toma-dia.
+CREATE TABLE #b3_bj (t DATETIME2(0) NOT NULL, toma_num SMALLINT NOT NULL, alcance VARCHAR(5) NOT NULL, PRIMARY KEY (t, toma_num));
+;WITH c AS (SELECT c.toma_num, c.dn, c.kd, m.caja, m.linea_id, ROW_NUMBER() OVER (ORDER BY H(c.toma_num, c.dn, 89)) AS rn
+            FROM #b3_cd c JOIN #b3_tm m ON m.toma_num = c.toma_num
+            WHERE c.ok = 8 AND NOT EXISTS (SELECT 1 FROM #b3_esc e WHERE e.toma_num = c.toma_num AND e.dn = c.dn)),
+      b AS (SELECT rn, toma_num, caja, linea_id, DATEADD(MINUTE, 5 * (kd + 2), DATEADD(HOUR, 5, DATEADD(DAY, dn, CAST('2000-01-01' AS DATETIME2(0))))) AS t
+            FROM c WHERE rn <= 5),
+      u AS (SELECT b.t, b.toma_num, 'TOMA' AS alcance FROM b WHERE b.rn <= 3
+            UNION ALL SELECT b.t, m.toma_num, 'CAJA' FROM b JOIN #b3_tm m ON m.caja = b.caja WHERE b.rn = 4
+            UNION ALL SELECT DATEADD(MINUTE, 5 * w.w, b.t), m.toma_num, 'LINEA' FROM b JOIN #b3_tm m ON m.linea_id = b.linea_id CROSS JOIN (VALUES (0), (1)) w(w) WHERE b.rn = 5)
+INSERT #b3_bj (t, toma_num, alcance) SELECT t, toma_num, MIN(alcance) FROM u GROUP BY t, toma_num;
+-- Huerfanas: 10 marchas de 30 min en tomas con inversor y SIN CERO registrado (alguien conecto uno de los 10 CEROS «Disponibles»;
+-- el bloque 4 asocia algunas). Una toma distinta y un CERO disponible por huerfana; ventanas j=-1 parado, j=0 arranque, j=1-5 marcha,
+-- j=6 parado. fp = el del motor vigente del CERO disponible (no se inventa); corriente = programada del inversor de la toma o, si el
+-- inversor de la toma vacia no la tiene (E2-01 sin cargar), la nominal de la placa de ese motor (lo que se programa en E2-01).
+CREATE TABLE #b3_ho (n INT PRIMARY KEY, toma_num SMALLINT NOT NULL, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, linea_id UNIQUEIDENTIFIER NOT NULL,
+                     prog INT NULL, cero VARCHAR(30) COLLATE DATABASE_DEFAULT NOT NULL, fp FLOAT NULL, dn INT NULL, kd INT NULL);
+;WITH tv AS (SELECT t.toma_num, c.codigo AS caja, c.linea_id, i.corriente_motor_programada_ca AS prog, ROW_NUMBER() OVER (ORDER BY H(t.toma_num, 90)) AS n
+             FROM dbo.Tomas t JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
+             JOIN dbo.TomaInversorHistorial h ON h.toma_id = t.toma_id AND h.hasta IS NULL AND h.equipo_id IS NULL
+             JOIN dbo.Inversores i ON i.inversor_id = h.inversor_id
+             WHERE EXISTS (SELECT 1 FROM #b3_cj j WHERE j.caja = c.codigo)),
+      cv AS (SELECT e.codigo, mo.fp, mo.pc, ROW_NUMBER() OVER (ORDER BY e.codigo) AS n
+             FROM dbo.EquiposCero e
+             OUTER APPLY (SELECT TOP (1) m.factor_potencia AS fp, CAST(ROUND(m.corriente_nominal_a * 100, 0) AS INT) AS pc
+                          FROM dbo.EquipoMotorHistorial mh JOIN dbo.Motores m ON m.motor_id = mh.motor_id
+                          WHERE mh.equipo_id = e.equipo_id AND mh.fecha_fin IS NULL ORDER BY mh.funcion_motor_id) mo
+             WHERE e.activo = 1 AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.equipo_id = e.equipo_id AND h.hasta IS NULL))
+INSERT #b3_ho (n, toma_num, caja, linea_id, prog, cero, fp)
+SELECT tv.n, tv.toma_num, tv.caja, tv.linea_id, ISNULL(tv.prog, cv.pc), cv.codigo, cv.fp FROM tv JOIN cv ON cv.n = tv.n WHERE tv.n <= 10;
+IF (SELECT COUNT(*) FROM #b3_ho) <> 10 THROW 50006, N'Se esperaban 10 tomas con inversor sin CERO y 10 CEROS disponibles.', 1;
+IF EXISTS (SELECT 1 FROM #b3_ho WHERE prog IS NULL OR fp IS NULL)
+    THROW 50007, N'Hay una toma sin corriente programada o un CERO disponible sin factor de potencia de su motor.', 1;
+-- dia objetivo 02/07 + 3 (n-1); se toma el toma-dia mas cercano con 8 ventanas de linea activa con lote y sin hueco
+;WITH hc AS (
+    SELECT o.n, x.dn, x.kd,
+           (SELECT COUNT(*) FROM (VALUES (-1), (0), (1), (2), (3), (4), (5), (6)) p(p)
+            CROSS APPLY (SELECT DATEADD(MINUTE, 5 * (x.kd + p.p), DATEADD(HOUR, 5, CAST(d.d AS DATETIME2(0)))) AS t) w
+            WHERE EXISTS (SELECT 1 FROM dbo.CalendarioLineas c WHERE c.linea_id = o.linea_id AND c.estado = 'ACTIVA'
+                          AND c.desde <= DATEADD(MINUTE, -5, w.t) AND (c.hasta IS NULL OR c.hasta >= w.t))
+              AND EXISTS (SELECT 1 FROM dbo.ProduccionLotes pl WHERE pl.linea_id = o.linea_id AND pl.cancelado_en IS NULL
+                          AND COALESCE(pl.inicio_vigente, pl.inicio_prog) <= DATEADD(MINUTE, -5, w.t) AND COALESCE(pl.fin_vigente, pl.fin_prog) >= w.t)
+              AND NOT EXISTS (SELECT 1 FROM #b3_hu h WHERE h.caja = o.caja AND w.t > h.ini AND w.t <= h.fin)) AS ok
+    FROM #b3_ho o
+    CROSS JOIN (SELECT TOP (31) DATEADD(DAY, ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1, CAST('2026-07-01' AS DATE)) AS d FROM sys.all_objects) d
+    CROSS APPLY (SELECT DATEDIFF(DAY, '2000-01-01', d.d) AS dn0) q
+    CROSS APPLY (SELECT dn = q.dn0, kd = 40 + H(o.toma_num, q.dn0, 91) % 190) x),
+      best AS (SELECT n, dn, kd, ROW_NUMBER() OVER (PARTITION BY n ORDER BY ABS(dn - (DATEDIFF(DAY, '2000-01-01', '2026-07-02') + 3 * (n - 1))), dn) AS r
+               FROM hc WHERE ok = 8)
+UPDATE o SET dn = b.dn, kd = b.kd FROM #b3_ho o JOIN best b ON b.n = o.n AND b.r = 1;
+IF EXISTS (SELECT 1 FROM #b3_ho WHERE dn IS NULL) THROW 50008, N'Una huerfana no encontro dia con linea activa.', 1;
+CREATE TABLE #b3_hw (toma_num SMALLINT NOT NULL, t DATETIME2(0) NOT NULL, j INT NOT NULL, caja VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL, prog INT NOT NULL, fp FLOAT NOT NULL,
+                     PRIMARY KEY (toma_num, t));
+INSERT #b3_hw (toma_num, t, j, caja, prog, fp)
+SELECT o.toma_num, DATEADD(MINUTE, 5 * (o.kd + j.j), DATEADD(HOUR, 5, DATEADD(DAY, o.dn, CAST('2000-01-01' AS DATETIME2(0))))), j.j, o.caja, o.prog, o.fp
+FROM #b3_ho o CROSS JOIN (VALUES (-1), (0), (1), (2), (3), (4), (5), (6)) j(j);
+DECLARE @sn NVARCHAR(300) = 'senales para el bloque 4: huecos=' + CAST((SELECT COUNT(*) FROM #b3_hu WHERE tipo <> 'P') AS VARCHAR(5)) + ' planta(cajas)=' + CAST((SELECT COUNT(*) FROM #b3_hu WHERE tipo = 'P') AS VARCHAR(5))
+    + ' red_local=' + CAST((SELECT COUNT(*) FROM #b3_rl) AS VARCHAR(5)) + ' bajones(toma-ventana)=' + CAST((SELECT COUNT(*) FROM #b3_bj) AS VARCHAR(5))
+    + ' huerfanas=' + CAST((SELECT COUNT(*) FROM #b3_ho) AS VARCHAR(5));
+PRINT @sn;
 DECLARE @pe NVARCHAR(200) = (SELECT STRING_AGG(tipo + '=' + CAST(n AS VARCHAR(3)), ' ') FROM (SELECT tipo, COUNT(*) n FROM #b3_esc GROUP BY tipo) q);
 PRINT 'eventos a proposito del mes: ' + ISNULL(@pe, 'ninguno');
 
@@ -158,6 +242,8 @@ BEGIN
                              AND c.desde <= DATEADD(MINUTE, -5, x.t) AND (c.hasta IS NULL OR c.hasta >= x.t)) THEN 1 ELSE 0 END AS activa,
            lo.lk,
            CASE WHEN NOT EXISTS (SELECT 1 FROM #b3_hu h WHERE h.caja = m.caja AND x.t > h.ini AND x.t <= h.fin) THEN 1 ELSE 0 END AS enviada,
+           -- corte de energia (caja o planta): los motores se paran y arrancan al volver
+           CASE WHEN EXISTS (SELECT 1 FROM #b3_hu h WHERE h.caja = m.caja AND h.tipo IN ('E', 'P') AND x.t > h.ini AND x.t <= h.fin) THEN 1 ELSE 0 END AS corte,
            CAST(NULL AS CHAR(1)) AS esc_tipo, CAST(0 AS INT) AS esc_code, CAST(0 AS INT) AS esc_j,
            CAST(0 AS BIT) AS run, CAST(0 AS INT) AS falla, CAST(0 AS INT) AS alarma, CAST(0 AS TINYINT) AS arr, CAST(0 AS INT) AS ref
     INTO #b3_R
@@ -177,7 +263,8 @@ BEGIN
     UPDATE r SET
         falla  = CASE WHEN r.esc_tipo = 'F' AND r.lk IS NOT NULL AND r.activa = 1 THEN r.esc_code ELSE 0 END,
         alarma = CASE WHEN r.esc_tipo = 'A' AND r.lk IS NOT NULL AND r.activa = 1 THEN r.esc_code ELSE 0 END,
-        run    = CASE WHEN r.lk IS NOT NULL AND r.activa = 1 AND ISNULL(r.esc_tipo, 'x') <> 'F'
+        run    = CASE WHEN r.lk IS NOT NULL AND r.activa = 1 AND r.corte = 0 AND ISNULL(r.esc_tipo, 'x') <> 'F'
+                       AND NOT (ISNULL(r.esc_tipo, 'x') = 'D' AND r.esc_j NOT IN (1, 2, 3))
                        AND NOT (h.hp % 4 = 0 AND r.kd >= h.sm AND r.kd < h.sm + h.lm
                                 AND NOT EXISTS (SELECT 1 FROM #b3_esc e WHERE e.toma_num = r.toma_num AND e.dn = r.dayno)) THEN 1 ELSE 0 END
     FROM #b3_R r CROSS APPLY (SELECT hp = H(r.toma_num, r.dayno, 5), sm = 20 + H(r.toma_num, r.dayno, 6) % 250, lm = 2 + H(r.toma_num, r.dayno, 7) % 3) h;
@@ -240,15 +327,42 @@ BEGIN
                   ELSE 300 + ROUND(n.n2 * 10, 0) END AS INT) AS temp_motor_prom_dc,
         CAST(NULL AS INT) AS anomalia_idx_m,   -- NULL hasta tener linea base (diccionario)
         CAST(r.falla AS INT) AS falla_codigo, CAST(r.alarma AS INT) AS alarma_codigo,
-        CAST(CASE WHEN r.arr = 1 THEN 1.10 + 0.30 * (H(r.toma_num, r.kk, 42) % 1000) / 1000.0 END AS FLOAT) AS f_pico,
+        CAST(CASE WHEN r.arr = 1 AND r.esc_tipo = 'D' AND r.esc_j = 1 THEN 4.00
+                  WHEN r.arr = 1 THEN 1.10 + 0.30 * (H(r.toma_num, r.kk, 42) % 1000) / 1000.0 END AS FLOAT) AS f_pico,
         CAST(CASE WHEN r.esc_tipo = 'T' THEN 60 WHEN r.run = 1 THEN 25 ELSE 5 END AS INT) AS dtmax,
-        (SELECT m.fp FROM #b3_tm m WHERE m.toma_num = r.toma_num) AS fp
+        -- fp del motor vigente de la toma EN ESE INSTANTE (desde <= t < hasta; agente B, 08/12), no el de la fila abierta
+        (SELECT TOP (1) mo.factor_potencia FROM dbo.TomaInversorHistorial h JOIN dbo.Motores mo ON mo.motor_id = h.motor_id
+         WHERE h.toma_id = tm.toma_id AND h.equipo_id IS NOT NULL AND h.desde <= r.t AND (h.hasta IS NULL OR h.hasta > r.t) ORDER BY h.desde DESC) AS fp
     INTO #b3_V
     FROM #b3_R r
+    JOIN #b3_tm tm ON tm.toma_num = r.toma_num
     CROSS APPLY (SELECT n1 = (H(r.toma_num, r.kk, 31) % 2001 - 1000) / 1000.0,
                         n2 = (H(r.toma_num, r.kk, 32) % 2001 - 1000) / 1000.0,
                         n3 = (H(r.toma_num, r.kk, 33) % 2001 - 1000) / 1000.0) n
     WHERE r.k >= 1;
+    IF EXISTS (SELECT 1 FROM #b3_V WHERE fp IS NULL)
+        THROW 50009, N'Hay ventanas sin motor vigente en la toma en ese instante (TomaInversorHistorial.desde/hasta).', 1;
+    -- Huerfanas del dia (tomas sin CERO registrado): solo sus 8 ventanas
+    INSERT #b3_V (toma_num, caja, k, t, enviada, prog, seg_marcha, arranques, estado_bits, falla_bits, frec_cambios, frec_ref_chz, frec_prom_chz,
+                  frec_min_chz, frec_max_chz, corr_prom_ca, par_prom_dpct, sobrecarga_max_dpct, bus_dc_prom_v, t_disipador_max_c, temp_motor_prom_dc,
+                  anomalia_idx_m, falla_codigo, alarma_codigo, f_pico, dtmax, fp)
+    SELECT w.toma_num, w.caja, DATEDIFF(MINUTE, @t0, w.t) / 5, w.t, 1, w.prog,
+           CASE WHEN w.j = 0 THEN 300 - 5 - H(w.toma_num, kk.kk, 41) % 55 WHEN w.j BETWEEN 1 AND 5 THEN 300 ELSE 0 END,
+           CASE WHEN w.j = 0 THEN 1 ELSE 0 END, CASE WHEN w.j BETWEEN 0 AND 5 THEN 1 ELSE 0 END, 0, 0, 5000,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 5000 + ROUND(n.n1 * 3, 0) ELSE 0 END,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 4994 ELSE 0 END, CASE WHEN w.j BETWEEN 0 AND 5 THEN 5006 ELSE 0 END,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN ROUND(w.prog * (0.70 + n.n2 * 0.02), 0) ELSE 0 END,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 550 + ROUND(n.n1 * 30, 0) ELSE 0 END, 0, CAST(602 + (n.n3 + 1) * 18 AS INT),
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 40 + ROUND(n.n2 * 3, 0) ELSE 30 END,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 430 + ROUND(n.n1 * 10, 0) ELSE 300 + ROUND(n.n2 * 10, 0) END,
+           NULL, 0, 0, CASE WHEN w.j = 0 THEN 1.10 + 0.30 * (H(w.toma_num, kk.kk, 42) % 1000) / 1000.0 END,
+           CASE WHEN w.j BETWEEN 0 AND 5 THEN 25 ELSE 5 END, w.fp
+    FROM #b3_hw w
+    CROSS APPLY (SELECT DATEDIFF(MINUTE, '2000-01-01', w.t) / 5 AS kk) kk
+    CROSS APPLY (SELECT n1 = (H(w.toma_num, kk.kk, 31) % 2001 - 1000) / 1000.0,
+                        n2 = (H(w.toma_num, kk.kk, 32) % 2001 - 1000) / 1000.0,
+                        n3 = (H(w.toma_num, kk.kk, 33) % 2001 - 1000) / 1000.0) n
+    WHERE w.t > @t0 AND w.t <= @t1;
     ALTER TABLE #b3_V ADD corr_min_ca INT NULL, corr_max_ca INT NULL, corr_desv_ca INT NULL, corr_pico_arranque_ca INT NULL, volt_sal_prom_dv INT NULL,
                        bus_dc_min_v INT NULL, pot_prom_w INT NULL, pot_max_w INT NULL, energia_wh INT NULL, temp_motor_max_dc INT NULL, muestras INT NULL,
                        kwh_contador_dkwh INT NULL, horas_oper_contador INT NULL, horas_vent_contador INT NULL, arranques_contador INT NULL;
@@ -257,6 +371,9 @@ BEGIN
                   volt_sal_prom_dv = CASE WHEN seg_marcha > 0 THEN ROUND(4400.0 * frec_prom_chz / 6000.0, 0) ELSE 0 END,
                   bus_dc_min_v = bus_dc_prom_v - CASE WHEN seg_marcha > 0 THEN 6 ELSE 2 END, muestras = seg_marcha,
                   temp_motor_max_dc = temp_motor_prom_dc + dtmax;
+    -- bajones de tension a proposito: el minimo del bus DC cae al 72 % del promedio (el promedio baja 8 V)
+    UPDATE v SET bus_dc_min_v = ROUND((v.bus_dc_prom_v - 8) * 0.72, 0), bus_dc_prom_v = v.bus_dc_prom_v - 8
+    FROM #b3_V v JOIN #b3_bj b ON b.t = v.t AND b.toma_num = v.toma_num;
     UPDATE #b3_V SET pot_prom_w = ROUND(1.732 * (volt_sal_prom_dv / 10.0) * (corr_prom_ca / 100.0) * fp, 0);
     UPDATE #b3_V SET pot_max_w = ROUND(pot_prom_w * 1.08, 0), energia_wh = ROUND(pot_prom_w * seg_marcha / 3600.0, 0);
 
@@ -283,13 +400,22 @@ BEGIN
         CAST(-(52 + H(c.nodo_num, 60) % 22) - H(c.nodo_num, x.kk, 61) % 9 + 4 - 3 - H(c.nodo_num, x.kk, 62) % 8 AS INT) AS rssi_min_dbm,
         CAST(CASE WHEN H(c.nodo_num, x.kk, 63) % 3000 = 1 THEN 1 ELSE 0 END AS INT) AS reconexiones,
         CAST(8 + H(c.nodo_num, x.kk, 69) % 50 AS INT) AS seg_red,
-        CAST(((x.kk + c.nodo_num * 37) % 4032) * 300 + 5 AS INT) AS uptime_s,
+        -- uptime desde el ultimo reinicio: el periodico (cada 14 dias, causa 3 = reinicio por software) o el de la vuelta de un
+        -- corte de energia / falla del nodo (causa del hueco: 1 POWERON, 9 BROWNOUT, 4 PANIC, 7 WDT), el que sea mas reciente
+        CAST((x.kk - rs.kr) * 300 + 5 AS INT) AS uptime_s,
+        CAST(CASE WHEN x.kk = rs.kr AND rs.ch IS NULL THEN 3 WHEN x.kk = rs.kr + 1 AND rs.ch IS NOT NULL THEN rs.ch END AS INT) AS causa_reinicio,
         CAST(8 + H(c.nodo_num, x.kk, 64) % 30 AS INT) AS latencia_ms,
         CAST(160 + H(c.nodo_num, x.kk, 65) % 25 AS INT) AS heap_libre_kb,
         CAST(38 + H(c.nodo_num, x.kk, 66) % 10 AS INT) AS t_nodo_c,
         CAST(5000 + H(c.nodo_num, x.kk, 67) % 60 AS INT) AS v_alim_mv,
         CAST(CASE WHEN H(c.nodo_num, x.kk, 68) % 1500 = 1 THEN 1 + H(c.nodo_num, x.kk, 71) % 3 ELSE 0 END AS INT) AS modbus_errores
-    INTO #b3_NV FROM #b3_cj c CROSS JOIN #b3_k k CROSS APPLY (SELECT DATEDIFF(MINUTE, '2000-01-01', DATEADD(MINUTE, 5 * k.k, @t0)) / 5 AS kk) x WHERE k.k >= 1;
+    INTO #b3_NV FROM #b3_cj c CROSS JOIN #b3_k k CROSS APPLY (SELECT DATEDIFF(MINUTE, '2000-01-01', DATEADD(MINUTE, 5 * k.k, @t0)) / 5 AS kk) x
+    CROSS APPLY (SELECT x.kk - (x.kk + c.nodo_num * 37) % 4032 AS kp) p
+    OUTER APPLY (SELECT TOP (1) DATEDIFF(MINUTE, '2000-01-01', h.fin) / 5 AS kh, h.causa FROM #b3_hu h
+                 WHERE h.caja = c.caja AND h.causa IS NOT NULL AND DATEDIFF(MINUTE, '2000-01-01', h.fin) / 5 < x.kk ORDER BY h.fin DESC) hz
+    CROSS APPLY (SELECT CASE WHEN hz.kh IS NOT NULL AND hz.kh >= p.kp THEN hz.kh ELSE p.kp END AS kr,
+                        CASE WHEN hz.kh IS NOT NULL AND hz.kh >= p.kp THEN hz.causa END AS ch) rs
+    WHERE k.k >= 1;
     CREATE UNIQUE CLUSTERED INDEX ix_NV ON #b3_NV (caja, k);
 
     DECLARE cn CURSOR LOCAL FAST_FORWARD FOR SELECT caja, nodo_num, disp, mac, ntomas FROM #b3_cj ORDER BY caja;
@@ -305,9 +431,11 @@ BEGIN
 
         SET @j = (
             SELECT CONVERT(VARCHAR(19), w.t, 126) AS instante,
-                   CONVERT(VARCHAR(19), DATEADD(SECOND, 1 + H(w.k, @nn, 60) % 6, w.t), 126) AS recibido_en,
+                   -- red local caida: el nodo guardo las ventanas y las reenvio 12 min despues de volver la red
+                   CONVERT(VARCHAR(19), DATEADD(SECOND, 1 + H(w.k, @nn, 60) % 6,
+                       ISNULL((SELECT TOP (1) DATEADD(MINUTE, 12, rl.fin) FROM #b3_rl rl WHERE rl.caja = @caja AND w.t > rl.ini AND w.t <= rl.fin), w.t)), 126) AS recibido_en,
                    JSON_QUERY((SELECT n.rssi_prom_dbm, n.rssi_min_dbm, c.bssid, CASE c.bssid WHEN '02A0B1000001' THEN 1 ELSE 6 END AS canal, n.reconexiones, CASE WHEN n.reconexiones > 0 THEN n.seg_red ELSE 0 END AS seg_sin_red,
-                                      n.uptime_s, 0 AS cola, n.modbus_errores, n.latencia_ms, n.heap_libre_kb, n.t_nodo_c, n.v_alim_mv
+                                      n.causa_reinicio, n.uptime_s, 0 AS cola, n.modbus_errores, n.latencia_ms, n.heap_libre_kb, n.t_nodo_c, n.v_alim_mv
                                FROM #b3_NV n JOIN #b3_cj c ON c.caja = n.caja WHERE n.caja = @caja AND n.k = w.k FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)) AS nodo,
                    JSON_QUERY((SELECT v.toma_num, v.seg_marcha, v.arranques, v.muestras, v.estado_bits, v.falla_bits, v.frec_ref_chz, v.frec_prom_chz, v.frec_min_chz,
                                       v.frec_max_chz, v.frec_cambios, v.corr_prom_ca, v.corr_min_ca, v.corr_max_ca, v.corr_desv_ca, v.corr_pico_arranque_ca,
