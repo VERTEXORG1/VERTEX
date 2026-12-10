@@ -752,7 +752,31 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
      respetan; no se borran triggers ni tablas.
   6. Pruebas en `database/tests/`.
 
-## Siguiente conversación (12/12/2026) · Producción y Energía y costos fieles al boceto, con datos de la base
+## Siguiente conversación (13/12/2026) · Gráficas y Administración tanda 2, con datos de la base
+**Punto exacto (12/12/2026):** Producción (corregida: contexto global, proceso del lote), Energía y costos y Red y nodos
+HECHAS con datos de `VERTEX_PRUEBA`; **el usuario aún no las ha visto** en `localhost:5173` (lo pidió para el final de las
+tres pestañas). Commits locales `44326be` (todo lo previo), `24dec4c` (carpeta `BOCETO_C3/`), `ea845c4` (Red y nodos); sin push.
+- **Boceto aprobado fuera de docs:** `06_PROYECTO/BOCETO_C3/` (`boceto_C3_aprobado.html` + `LEEME.md` con mapa de líneas,
+  reglas del porte y ajustes finos pendientes). Rangos: Gráficas `vistaGraf` línea 3117–; Administración `vistaAdmin` 2055–2872.
+- **Decisión del usuario (12/12):** «guardar» = commit local por pestaña, solo con sus archivos; al terminar las tres pestañas
+  se le pregunta para la visualización. Push solo con permiso.
+- **Patrón (igual que Producción/Energía/Red):** Opus lee el rango, consulta con sqlcmd y fija `contracts/<x>.ts`; agentes 08
+  (`domains/<x>/`, copia literal, middleware `authenticate`, montaje en `app.ts` y `vitest.config.mts`) y 07 (`c3/<x>/`,
+  `<X>C3.tsx` en `C3Page.tsx`, contexto global obligatorio: línea resaltada y demás al 30 %, CERO con aro cian, clic en CERO →
+  `elegirCero`; sin período = último mes con datos) en paralelo, Sonnet; Opus revisa tsc/vitest/401; commit.
+- **Tareas, en orden:**
+  1. **Gráficas** (`vistaGraf`, solo ADMINISTRADOR en la barra).
+  2. **Administración tanda 2:** Roles y Tablas (hoy «En construcción · tanda 2» en `c3/admin/AdminC3.tsx`).
+  3. Preguntar al usuario para ver las cinco pestañas nuevas (Producción, Energía, Red, Gráficas, Admin) en :5173.
+- Datos clave de julio: lote 158 L2-2607-01 (180.000 m², 2.435,8 kWh, 5 CEROS 010/033/053/056/060); Energía L2 2.436,25 kWh
+  (1.583.563 COP a 650); Red 61 nodos, 6 con lecturas (L2), 2 AP, ResumenMensualNodo e InterrupcionesEnergiaRed vacías.
+- Decisiones abiertas: permiso VER_COSTOS (hoy todo usuario con sesión ve pesos); Red: panel «Atención» del árbol y
+  subpestaña «Informe para TI» sin portar; Producción: cierre con tercera, variables al lanzar, `ajustarRH`.
+- Prueba intermitente: `consola/planta.test.tsx` «Esc cierra solo el diálogo de encima» falló una vez con la suite completa y
+  pasó al repetir.
+- Archivos a leer: esta sección y `BOCETO_C3/LEEME.md`; del boceto solo el rango de la pestaña en curso.
+
+## (Hecha 12/12) Siguiente conversación (12/12/2026) · Producción y Energía y costos fieles al boceto, con datos de la base
 **Punto exacto (11/12/2026):** Bandeja y Mantenimiento HECHAS y vistas por el usuario («se ve bien»); detalle en la sección
 (Hecha 11/12) de abajo. **Sin commit** (el commit es local, no toca GitHub; push solo con permiso expreso). Backend :3000 lo
 arranca el usuario (`npm run dev` en `apps/backend`); si está apagado, el C3 parece «congelado» (sin árbol ni datos).

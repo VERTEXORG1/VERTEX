@@ -22,7 +22,7 @@ Copia de trabajo original: `docs/fases/F07_implementacion/boceto_C3/boceto_C3_tr
 | Mantenimiento | `vistaMant` | 1617– | Portada (11/12) |
 | Producción | `vistaProd` | 1710– | Portada (12/12) |
 | Energía y costos | `vistaEnergia` | 1860– | Portada (12/12) |
-| Red y nodos | `vistaRed` | 1996– | En curso |
+| Red y nodos | `vistaRed` | 1996– | Portada (12/12); falta panel «Atención» e «Informe para TI» |
 | Administración | `vistaAdmin` | 2055– | Tanda 1 hecha; Roles y Tablas pendientes |
 | Dashboard | `vistaDash` | 2873– | Portado (09/12) |
 | Gráficas | `vistaGraf` | 3117– | Pendiente |
