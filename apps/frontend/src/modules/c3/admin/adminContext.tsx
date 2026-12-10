@@ -19,6 +19,9 @@ export const SUBVISTAS: { clave: SubAdmin; texto: string }[] = [
 interface Ctx {
   sub: SubAdmin;
   setSub: (s: SubAdmin) => void;
+  /** Tabla elegida en Tablas (null: la primera del catálogo) */
+  tabla: string | null;
+  setTabla: (t: string) => void;
   /** Registro de cambios compartido entre el árbol (áreas, fechas) y la subvista Registros */
   registro: ReturnType<typeof useRegistro>;
   /** Se llama al abrir la pestaña: desde entonces el registro se pide (una vez) */
@@ -29,10 +32,11 @@ const AdminCtx = createContext<Ctx | null>(null);
 /** Estado de la pestaña Administración; el registro solo se pide mientras la pestaña está abierta */
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [sub, setSub] = useState<SubAdmin>('cierres');
+  const [tabla, setTabla] = useState<string | null>(null);
   const [activo, setActivo] = useState(false);
   const registro = useRegistro(activo);
   const abrir = useCallback(() => setActivo(true), []);
-  const valor = useMemo(() => ({ sub, setSub, registro, abrir }), [sub, registro, abrir]);
+  const valor = useMemo(() => ({ sub, setSub, tabla, setTabla, registro, abrir }), [sub, tabla, registro, abrir]);
   return <AdminCtx.Provider value={valor}>{children}</AdminCtx.Provider>;
 }
 

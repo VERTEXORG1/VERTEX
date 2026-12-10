@@ -1,5 +1,7 @@
 import { llamarAdmin } from '../../consola/adminApi';
 import type { Espacio } from '../../consola/espacio/espacio.service';
+import type { GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
+import type { NuevaVigencia, RespuestaCatalogoTablas, RespuestaParametros, RespuestaTabla } from '../../../contracts/tablas';
 
 /** Servicios de la pestaña Administración del C3: solo ADMINISTRADOR; las fechas llegan en UTC */
 
@@ -110,3 +112,20 @@ export function estadoDestino(c: Cierre, destino: DestinoCopia): EstadoCopia {
   const bien = c.archivos.filter((a) => a.copias.some((x) => x.destino === destino && !!x.verificadoEn && x.huellaOk !== false)).length;
   return bien === c.archivos.length ? 'ok' : bien > 0 ? 'parcial' : 'falta';
 }
+
+/** Roles: matriz de permisos por pestaña (contrato en src/contracts/roles.ts) */
+export const fetchRoles = () => llamarAdmin<RespuestaRoles>('/api/admin/roles');
+export const guardarRoles = (usuarioId: string, cuerpo: GuardarPermisos) =>
+  llamarAdmin<RespuestaRoles>(`/api/admin/roles/${encodeURIComponent(usuarioId)}`, { method: 'PUT', body: cuerpo });
+
+/** Tablas del C3 (tanda 2b): catálogo, grilla de solo lectura y vigencias de ParametrosHistorial */
+export const fetchCatalogoTablas = () => llamarAdmin<RespuestaCatalogoTablas>('/api/admin/tablas').then((r) => r.sectores);
+export const fetchTabla = (tabla: string) => llamarAdmin<RespuestaTabla>(`/api/admin/tablas/${encodeURIComponent(tabla)}`);
+export function fetchParametros(ambito: string, ambitoId: string, todos: boolean) {
+  const q = new URLSearchParams();
+  if (ambito) q.set('ambito', ambito);
+  if (ambito && ambitoId) q.set('ambitoId', ambitoId);
+  q.set('todos', todos ? '1' : '0');
+  return llamarAdmin<RespuestaParametros>(`/api/admin/parametros?${q.toString()}`).then((r) => r.filas);
+}
+export const guardarVigencia = (cuerpo: NuevaVigencia) => llamarAdmin<RespuestaParametros>('/api/admin/parametros', { method: 'POST', body: cuerpo });

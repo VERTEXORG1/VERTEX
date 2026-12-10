@@ -3,6 +3,8 @@ import express from 'express';
 import { adminEspacioRouter } from './domains/admin-espacio/admin-espacio.routes';
 import { adminMinadoRouter } from './domains/admin-minado/admin-minado.routes';
 import { adminModelosRouter } from './domains/admin-modelos/admin-modelos.routes';
+import { adminRolesRouter } from './domains/admin-roles/admin-roles.routes';
+import { adminTablasRouter } from './domains/admin-tablas/admin-tablas.routes';
 import { adminPlantaRouter } from './domains/admin-planta/admin-planta.routes';
 import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { cambiosEstadoRouter } from './domains/cambios-estado/cambios-estado.routes';
@@ -52,6 +54,8 @@ export function createApp() {
   app.use('/api/admin', adminEspacioRouter);
   app.use('/api/admin', adminMinadoRouter);
   app.use('/api/admin', adminModelosRouter);
+  app.use('/api/admin', adminRolesRouter);
+  app.use('/api/admin', adminTablasRouter);
   app.use('/api/produccion', produccionRouter);
   app.use('/api/arbol', arbolRouter);
   app.use('/api/periodo', periodoRouter);

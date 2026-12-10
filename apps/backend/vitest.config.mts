@@ -20,6 +20,8 @@ export default defineConfig({
       'src/domains/produccion/tests/**/*.spec.ts',
       'src/domains/admin-espacio/tests/**/*.spec.ts',
       'src/domains/admin-modelos/tests/**/*.spec.ts',
+      'src/domains/admin-roles/tests/**/*.spec.ts',
+      'src/domains/admin-tablas/tests/**/*.spec.ts',
       'src/domains/retencion/tests/**/*.spec.ts',
       'src/domains/captura/tests/**/*.spec.ts',
       'src/__tests__/e2e/auth-permissions.e2e.spec.ts'],

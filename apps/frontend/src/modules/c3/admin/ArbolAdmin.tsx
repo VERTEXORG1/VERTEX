@@ -1,11 +1,16 @@
 import { AREAS, NOMBRE_AREA } from '../../consola/registro/textos';
+import { useBackend } from '../../dashboard/useBackend';
 import { useAdmin, SUBVISTAS } from './adminContext';
+import { fetchCatalogoTablas } from './adminC3.service';
 import styles from '../c3.module.css';
 import a from './admin.module.css';
 
 /** Columna izquierda de la pestaña Administración: subvistas y, bajo Registros, las áreas con su número */
 export function ArbolAdmin() {
-  const { sub, setSub, registro: r } = useAdmin();
+  const { sub, setSub, registro: r, tabla, setTabla } = useAdmin();
+  const cat = useBackend(sub === 'tablas' ? 'adm|tablas' : null, () => fetchCatalogoTablas());
+  const sectores = cat.status === 'data' ? cat.data : [];
+  const sel = tabla ?? sectores[0]?.tablas[0]?.tabla ?? null;
   return (
     <div className={styles.colsc}>
       <div className={styles.th}>
@@ -29,6 +34,24 @@ export function ArbolAdmin() {
                 <span className={styles.lb}>{texto}</span>
                 {clave === 'registro' && <span className={styles.n}>{r.porArea.todo}</span>}
               </button>
+              {clave === 'tablas' && on && sectores.map((sec) => {
+                const abierto = sec.tablas.some((t) => t.tabla === sel);
+                return (
+                  <div key={sec.codigo}>
+                    <button type="button" className={`${styles.tr} ${a.nodoSub} ${abierto ? styles.op : ''}`} aria-expanded={abierto} onClick={() => sec.tablas[0] && setTabla(sec.tablas[0].tabla)}>
+                      <span className={styles.tw}>▶</span>
+                      <span className={styles.lb}>{sec.nombre}</span>
+                      <span className={styles.n}>{sec.tablas.length}</span>
+                    </button>
+                    {abierto && sec.tablas.map((t) => (
+                      <button key={t.tabla} type="button" className={`${styles.tr} ${a.nodoSub2} ${t.tabla === sel ? styles.on : ''}`} aria-pressed={t.tabla === sel} onClick={() => setTabla(t.tabla)}>
+                        <span className={styles.tw} />
+                        <span className={styles.lb}>{t.tabla}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
               {clave === 'registro' && on && (
                 <>
                   {AREAS.map(([k]) => (

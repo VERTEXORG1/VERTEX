@@ -1,0 +1,82 @@
+/**
+ * Contrato de Administración › Tablas del C3, tanda 2b (fijado por el orquestador, 10/12/2026). El backend lo copia tal cual.
+ * Boceto: BOCETO_C3/boceto_C3_aprobado.html — TAB_SEC (2111–2142: 8 sectores), tabT (2143), configAdmin (2245–2256),
+ * ParametrosHistorial (2228–2229, «Ámbito» + «Parámetros vigentes»).
+ * 2b = SOLO LECTURA de todas las tablas + «+ Agregar vigencia» en ParametrosHistorial (así PORCENTAJE_EVENTO es editable).
+ * Editar/Agregar en las demás tablas queda para otra tanda: el botón se muestra deshabilitado con title «Tanda siguiente».
+ * Todo solo ADMINISTRADOR (401 sin sesión, 403 sin rol).
+ *
+ * GET /api/admin/tablas → RespuestaCatalogoTablas
+ *   Sectores y tablas = TAB_SEC del boceto, copiado literal del boceto (sectores, tabla, qué guarda, edición,
+ *   vacía) en el backend como lista blanca `tablas.catalogo.ts` (60 tablas; todas existen en VERTEX_PRUEBA).
+ *   filas = conteo aproximado de sys.partitions (index_id IN (0,1)).
+ *
+ * GET /api/admin/tablas/:tabla?limite=200 → RespuestaTabla
+ *   :tabla debe estar en la lista blanca (si no, 404). Columnas de INFORMATION_SCHEMA.COLUMNS en su orden, EXCEPTO las
+ *   sensibles: nombre que contenga hash, password, contrasena, token, secret, salt (no se envían jamás). SELECT TOP (limite ≤ 500)
+ *   ordenado por la clave primaria DESC (si no hay, por la 1.ª columna). Valores: fechas ISO UTC, binarios → «(binario)»,
+ *   uniqueidentifier → texto. Nombre de tabla y columnas siempre con QUOTENAME, nunca concatenados desde la petición.
+ *
+ * GET /api/admin/parametros?ambito=&ambitoId=&todos=0 → RespuestaParametros
+ *   ParametrosHistorial: por defecto solo vigentes (vigente_hasta IS NULL); todos=1 trae el historial. Filtro por ámbito opcional.
+ *   Orden: clave, ambito, ambito_id, vigente_desde DESC.
+ *
+ * POST /api/admin/parametros → RespuestaParametros (vigentes, tras guardar)
+ *   Cuerpo NuevaVigencia. Llama sp_vx_parametro_guardar (@clave, @ambito, @ambito_id NULL si GLOBAL, @valor, @motivo,
+ *   @usuario_id = sesión, @vigente_desde (NULL → ahora), @ip_origen, @sin_auditoria = 0). La fila nueva cierra la vigente.
+ *   THROW 50400 → 400, 50403 → 403, 50404 → 404, con { error } = mensaje del SP.
+ */
+
+export type Edicion = 'VAE' | 'VA' | 'H' | 'V'; // ver·agregar·editar | ver·agregar | historial (solo se agrega) | solo ver
+
+export interface TablaCatalogo {
+  tabla: string;
+  queGuarda: string;     // texto del boceto
+  edicion: Edicion;
+  vaciaPermitida: boolean;
+  filas: number | null;  // null si no se pudo contar
+}
+
+export interface SectorTablas {
+  codigo: string;        // ele, mec, pro, ene, pla, red, usr, par
+  nombre: string;        // Eléctrico, Mecánico y mantenimiento, …
+  tablas: TablaCatalogo[];
+}
+
+export interface RespuestaCatalogoTablas { sectores: SectorTablas[]; }
+
+export interface ColumnaTabla { nombre: string; tipo: string; nula: boolean; esClave: boolean; }
+
+export interface RespuestaTabla {
+  tabla: string;
+  columnas: ColumnaTabla[];
+  filas: (string | number | boolean | null)[][]; // en el orden de `columnas`
+  total: number | null;  // conteo de sys.partitions
+  limite: number;
+}
+
+export const AMBITOS = ['GLOBAL', 'PLANTA', 'LINEA', 'TIPO_EQUIPO', 'EQUIPO', 'NODO', 'MODELO_INVERSOR', 'INVERSOR', 'VARIABLE'] as const;
+export type Ambito = (typeof AMBITOS)[number];
+
+export interface ParametroFila {
+  id: number;            // param_hist_id
+  clave: string;
+  valor: string;
+  ambito: string;
+  ambitoId: string | null;
+  vigenteDesde: string;  // ISO UTC
+  vigenteHasta: string | null;
+  motivo: string | null;
+  cambiadoPor: string | null; // username si se puede unir con Usuarios, si no null
+}
+
+export interface RespuestaParametros { filas: ParametroFila[]; }
+
+export interface NuevaVigencia {
+  clave: string;
+  ambito: Ambito;
+  ambitoId: string | null;
+  valor: string;
+  vigenteDesde: string | null; // ISO UTC; el formulario manda el día de Colombia a las 05:00Z
+  motivo: string;
+}

@@ -752,6 +752,171 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
      respetan; no se borran triggers ni tablas.
   6. Pruebas en `database/tests/`.
 
+## Fase 1a · V038 cálculo por sonda y kWh por equipo (10/12/2026, «sí»; aplicada en VERTEX_PRUEBA, sin commit)
+- Plan nuevo por fases (usuario, 10/12): 1a base por sonda y kWh → 1b completar lote A (tablas vacías: estados, horas/ciclos, paros,
+  eventos, roles/componentes, precios, medidores, permisos; señales de baliza; temperatura y postura como fuentes de EVENTO) →
+  2 verificador independiente del lote A → 3 diferencias boceto vs pestañas y pulido (incluye Gráficas y Admin tanda 2) →
+  4 lote B → 5 lote C (relevos 053→021 y 010→039 solo al aparecer su sonda) → 6 líneas 3, 5 y 6 → 7 cierre y VERTEX_DEMO.
+  `verificar_L2_jul_ago.sql` quedó obsoleto (era del generador de 3 lotes descartado).
+- Reglas del usuario (10/12): identidad = sonda; ubicación = caja donde se lee la sonda (conectado) o baliza (desconectado), por la
+  señal más reciente, sin ventanas ni tiempos fijos; la toma no decide nada; estado de cada equipo = inversor. Estados del CERO fijos:
+  encendido/apagado (corriente del inversor), evento (variables del inversor, temperatura de la sonda, postura de la baliza),
+  mantenimiento (hoy por orden; automático a futuro: desconectado + acostado + hacia el banco). Movimiento manual = señal de ubicación (1b).
+- Las 240 tomas son correctas: 60 cajas × (tomas 1–2 de CERO + 3–4 de motor de tramo).
+- Aplicado (`database/scripts/38_aplicar_V038.sh`): V038 (CK origen CORTE_MES), `fn_vx_ubicacion_cero_en`/`vw_UbicacionCeroVigente`,
+  `fn_vx_lote_equipo_5min`, `fn_vx_lote_equipo_total`; por sonda: `sp_vx_compilacion_datos`, `sp_vx_estados_recalcular`,
+  `sp_vx_resumen_estados`, `fn_vx_lecturas_equipo_conexion`; el corte de mes llena `ProduccionLoteEquipo`. Pruebas V038 15/15 OK.
+  Lote A: 473,92 h, 180.000 m², 2.435,803 kWh en 5 CEROS (162/185/205/208/212), 1.583.272 COP.
+- Pendiente 1b: `sp_vx_cambios_estado_detectar` y `fn_vx_conexion_en` siguen por listado; no hay tabla de señales de baliza
+  (solo `UbicacionesActivo.desde` fuente BALIZA, 10 filas).
+
+## Fase 3 · `tsc -b` limpio y Administración tanda 2 (10/12/2026, «sí» y «aprobado»; commit local, sin push)
+- **tsc -b (agente 07):** 0 errores. EnergiaC3.tsx:44 cast vía `unknown`; `vi`/`waitFor` y `esc` sobraban (quitados);
+  prod.test.tsx lee el CSS con `import()` no literal (sin @types/node). Estos 4 archivos llevan además cambios de V044 sin aprobar:
+  **no entran en el commit** de la tanda 2; van con el commit de V038–V044.
+- **2a · Roles:** contrato `contracts/roles.ts`; backend `domains/admin-roles` (GET/PUT `/api/admin/roles`, sp_vx_permisos_pestana_listar
+  y _guardar, solo ADMINISTRADOR); frontend `c3/admin/Roles.tsx` (matriz usuario × 10 pestañas del catálogo —incluye GRAFICAS—,
+  atajos, Pesos ●/🔒, guardado inmediato con motivo automático «usuario: Pestaña pasa a «Editar»»; admin fijo en Editar).
+- **2b · Tablas:** contrato `contracts/tablas.ts`; backend `domains/admin-tablas` (catálogo 8 sectores / 60 tablas del boceto como lista
+  blanca, grilla TOP ≤ 500 con QUOTENAME y sin columnas sensibles; GET/POST `/api/admin/parametros` con sp_vx_parametro_guardar);
+  frontend `Tablas.tsx` + `Parametros.tsx` (solo lectura; Editar/Agregar deshabilitados «Tanda siguiente» salvo «+ Agregar vigencia»
+  de ParametrosHistorial → PORCENTAJE_EVENTO editable).
+- Pruebas: backend tsc limpio y 301/301; frontend tsc -b 0 y 215/215; rutas nuevas 401 sin sesión. **Sin ver en :5173 por el
+  usuario; PUT de Roles y POST de parámetros sin probar contra la base.**
+- **Siguiente:** 2c tope del «no asignado» del medidor de línea (parámetro nuevo = migración agente 09 + cálculo de Energía; «sí»
+  aparte) → edición de las demás tablas (tanda siguiente) → Gráficas → repaso del resto.
+
+## Siguiente conversación (11/12/2026, 4.ª) · Fase 3: boceto C3 vs pestañas
+- Hecho (sección de abajo «INFO de la Fase 2 cerrados y V044»). Sin commit.
+- Hecho 10/12 («sí»): los 4 SIN_DATOS antiguos (029/039/058/069) clasificados con `sp_vx_cambio_estado_clasificar` (actor `admin`,
+  motivo APAGADO, nota «aviso previo a V042»); quedan CLASIFICADO.
+- **Tarea · Fase 3:** una pestaña a la vez, boceto manda. Orden propuesto: Administración tanda 2 (PORCENTAJE_EVENTO editable; tope
+  del «no asignado» del medidor de línea) → Gráficas → repaso del resto. Primero arreglar los 5 errores de `tsc -b` ya existentes
+  (EnergiaC3.tsx:44 cast, pestanas.test.tsx vi/waitFor, prod.test.tsx @types/node, ProduccionC3.tsx `esc`). Agentes 07/08 Sonnet, Opus revisa.
+- Pendiente aparte (encargo propio): CERO CON lecturas y mantenimiento fuera del rango leído → no sale en la dona (recorte a 1.ª/última lectura).
+- Archivos a leer: esta sección y la de abajo.
+
+## INFO de la Fase 2 cerrados y V044 (10/12/2026, «sí» de plan y de corrida; sin commit)
+- **Decisiones del usuario:** a) la dona muestra el mantenimiento aunque el CERO no tenga lecturas (estados independientes: apagado sin
+  lecturas = APAGADO; mantenimiento = su tramo y su cambio de estado; tras mantenimiento los contadores de eventos se reinician — ya existía).
+  b) Energía SIEMPRE por equipo (CERO y tramo por separado; por minuto, lote —también en curso— y mes); en Energía se suman los equipos que
+  se elijan; el medidor de línea es fuente aparte y su diferencia es «no asignado», no se reparte. MED-L2 +41,3 % es esperado: el minado lo
+  fijó como kWh CEROS ÷ 0,60–0,74 (tramos y auxiliares sin minar). Al minar los 20 motores de tramo de L2 (lecturas por equipo) recalcular
+  MED-L2 = (CEROS + tramos) ÷ 0,90–0,97. c) 021 sin aviso es correcto: los 5 apagados nunca enviaron (el detector los trata como
+  «recién asignado»); los avisos de 029/039/058/069 son de una corrida previa a V042. d) **TERCERA no existe**: solo PRIMERA, SEGUNDA y
+  ROTURA (pérdida); solo se desactiva (columnas m2_tercera quedan sin uso). Productos (7), formatos (3) y precios sí estaban cargados.
+- **V044 aplicada** (`scripts/44_aplicar_V044.sh`; copia previa en `%TEMP%\vx_s44\previo_*.sql`; reversa `scripts/44_revertir_V044.sql`):
+  TERCERA activo=0, su precio cerrado hasta 10/12/2026 con fuente « [V044]»; sembrar/guardar precio y m²/lote_accion/lote_cerrar rechazan
+  tercera (50400). Nuevo `R__sp_vx_resumen_estados_sin_lecturas.sql` (agente 09; Opus: ciclo nuevo al TERMINAR el mantenimiento) llamado
+  desde `sp_vx_resumen_estados` y `_cache` cuando no hay lecturas y hay periodo. Pruebas `tests/V044_tercera_y_dona_sin_lecturas_pruebas_qa.sql`
+  (agente 13): 26 OK, 0 FALLO, 5 INFO; la dona de los 5 CEROS coincide en minutos y estado con lo esperado; CERO-010 sin cambios.
+- Backend (agente 08): `M2Calidades` = `[primera, segunda, rotura]` (rotura índice 2); typecheck y 285/285. Frontend (agente 07): sin tercera
+  en Producción y Energía; 10/10 pruebas; `tsc -b` con 5 errores previos.
+
+## (Hecha 10/12) Siguiente conversación (11/12/2026, 3.ª) · cerrar los INFO de la Fase 2 y empezar la Fase 3 (boceto vs pestañas)
+**Punto exacto (10/12, noche):** Fase 2 hecha (sección de abajo): verificador del lote A 92/1/9 (lote A conforme; el FALLO era del
+detector → V042), V042 (24/24) y V043 (27/27) aplicadas en `VERTEX_PRUEBA`. Sin commit. Plan por fases en «Fase 1a · V038».
+- **Tarea 1 · decidir con el usuario los INFO** (solo análisis y propuesta, sin escribir código hasta su «sí»):
+  a) mantenimiento de los 5 apagados sin lecturas NO visible en la dona (EstadoTramos/sp_vx_resumen_estados salen de lecturas; el ciclo
+  vive en IntervencionesMantenimiento/UbicacionesActivo/EventosPostura): ¿la dona debe mostrarlo?; b) MED-L2 3.443,5 kWh vs inversores
+  2.436,25 (+41,3 %): ¿qué cubre el medidor de línea y cuánto debe diferir?; c) avisos SIN_DATOS de julio en 029/039/058/069 (021 sin
+  aviso); d) precio de calidad 0 COP/m².
+- **Tarea 2 · Fase 3:** diferencias boceto C3 vs pestañas y pulido (incluye Gráficas y Administración tanda 2; PORCENTAJE_EVENTO
+  editable en Administración). Regla: boceto manda, una pestaña a la vez. Agentes: 07 frontend / 08 backend (Sonnet), Opus revisa.
+- Regla: quien escribe un procedimiento o guion no escribe ni corre sus pruebas (agente 13). Cada corrida con «sí».
+- Archivos a leer: esta sección y la de abajo («Fase 2 · verificador…»). Nada más hasta que la tarea lo pida.
+
+## Fase 2 · verificador independiente del lote A y V042 (10/12/2026, «sí»; sin commit)
+- Agente 13: `database/tests/verificar_loteA_fase2_qa.sql` (partes 1–6 solo lectura sobre el lote A; parte 7 = V039 rehecha con datos
+  sintéticos 2027 y ROLLBACK). Corrida: **92 OK, 1 FALLO, 9 INFO**; lote A conforme (1–6 sin FALLO). FALLO 7.3h: el detector no era
+  idempotente (CERO REEMPLAZADO recibía un SIN_DATOS nuevo en la corrida siguiente) → corregido en V042.
+- INFO a decidir: mantenimiento de los 5 apagados sin lecturas NO visible en la dona (EstadoTramos solo de CEROS con lecturas); MED-L2
+  3.443,5 kWh vs inversores 2.436,25 (+41,3 %); 029/039/058/069 con SIN_DATOS pendiente de julio, 021 sin aviso; precio de calidad 0 COP/m².
+- **V042 aplicada** (`scripts/42_aplicar_V042.sh`; agente 09 escribió, agente 13 probó `tests/V042_detector_y_horas_pruebas_qa.sql`
+  24/24 OK): `sp_vx_cambios_estado_detectar` no avisa de un CERO reemplazado que no volvió a leerse; `sp_vx_resultados_individuales_recalcular`
+  deja `ContadoresCicloMotor.horas_acumuladas` del contador activo = HORAS_CICLO (decisión del usuario, opción A). Respaldo de las versiones
+  previas en `%TEMP%\vx_s42\previo_*.sql`. Resultado: los 5 apagados con contador activo en 0 h; **los 5 en marcha (010/033/053/056/060)
+  no tenían contador de ciclo** → V043.
+- **V043 aplicada (10/12, «sí»):** procedimiento nuevo `procedures/R__sp_vx_contador_ciclo_inicial.sql` (agente 09; abre el ciclo 1 de un CERO
+  con lecturas y sin contador activo, idempotente, audita `CONTADOR_CICLO_INICIAL`; inicio = fecha_inicio del motor vigente de menor
+  funcion_motor_id, o 1.ª lectura − 1 s) y `scripts/minado_1b2_loteA/43_contadores_iniciales.sh` (Opus corrigió 2 fallas del guion:
+  separador de STRING_AGG y WITH RESULT SETS NONE → INSERT EXEC). Pruebas `tests/V043_contador_ciclo_inicial_pruebas_qa.sql` (agente 13;
+  Opus corrigió la 5a, que contradecía su contrato): 27 OK. Resultado: ciclo 1 desde 01/07 00:00 en 010/033/053/056/060 con
+  horas_acumuladas = HORAS_CICLO = HORAS_EQUIPO_AGREGADO (473,73 / 473,99 / 473,91 / 473,99 / 473,82 h); apagados en 0 h.
+- Pendiente (opcional): llamar a `sp_vx_contador_ciclo_inicial` en la operación real cuando un CERO empiece a enviar lecturas.
+- **Siguiente:** decidir los INFO del verificador (dona de los apagados, MED-L2 +41,3 %) y Fase 3 (boceto vs pestañas).
+
+## (Hecha 10/12) Siguiente conversación (11/12/2026, 2.ª) · Fase 2: verificador independiente del lote A
+**Punto exacto (10/12, noche):** aplicadas en `VERTEX_PRUEBA` V039, V040 (detector incremental, QA 16/16) y V041
+(`sp_vx_resultados_individuales_recalcular`, QA 19/19 tras corregir COLLATE en `#c` y la prueba 4c del propio QA); minado 1b-2 del
+lote A corrido (0 errores, 0 choques) + etapa 50: HORAS_EQUIPO_AGREGADO ≈ 473,7–474,0 h en 010/033/053/056/060, HORAS_CICLO 0 h en
+los 5 apagados. Detalle en la sección de abajo (tareas 1–3). Sin commit. Backend y frontend locales arrancados (`vx-backend`, `vx-frontend`).
+- **Tarea:** agente 13 (QA, Sonnet, nuevo) escribe y corre el verificador del lote A desde los requisitos (no ve los guiones de minado):
+  tablas llenas y coherentes, CEROS en marcha sin mantenimiento/postura/traslado/paro, ciclo completo de los apagados dentro del lote,
+  horas por reloj (CERO-053 doble), MED-L2 coherente con kWh de inversores y SIN MED-PLANTA ni consumos de L1/L3–L6 (corrección de
+  Opus a revisar), estados de los 10 CEROS (9 tramos para 10 CEROS: ¿el mantenimiento de los apagados sin lecturas se ve en la dona?),
+  y las 20 pruebas de V039 (mismo autor) como verificación independiente. Opus informa; «sí» del usuario para correr.
+- **Pendientes de decisión:** `ContadoresCicloMotor.horas_acumuladas` en 0 (¿sincronizar con ResultadosIndividuales?);
+  ResultadosIndividuales no la lee el frontend/backend.
+- Luego Fase 3 (boceto vs pestañas). Regla: quien escribe un procedimiento o guion no escribe ni corre sus pruebas.
+- Archivos a leer: esta sección y la de abajo («(Hecha 10/12) … correr V039»). Nada más hasta que la tarea lo pida.
+
+## (Hecha 10/12) Siguiente conversación (11/12/2026) · correr V039 (1b-1) y encargo 1b-2: completar el lote A
+**Punto exacto (10/12):** V038 aplicada (sección anterior). **1b-1 escrito y revisado por Opus, SIN aplicar**:
+`database/scripts/39_aplicar_V039.sh` (guarda MODO_DEMO_SIN_SELLO = 1), `migrations/V039__eventos_sonda_postura_y_conexion_por_sonda.sql`,
+`tests/V039_eventos_sonda_postura_pruebas.sql` (17 pruebas, ROLLBACK), R__ tocados: `fn_vx_ubicacion_cero_en` (lectura/baliza/MANUAL, la
+más reciente), `fn_vx_conexion_en` y `sp_vx_cambios_estado_detectar` (por sonda), `fn_vx_estados_parametros` v3, `sp_vx_estados_recalcular`
+y `sp_vx_resumen_estados` (postura ACOSTADO = marca de evento; temperatura ya por `TEMPERATURA_MOT` UMBRAL_MAX 65 editable; **Opus cambió
+`> pe` a `>= pe`**: el 30 % exacto ya dispara), `sp_vx_equipo_mover` (deja fila en UbicacionesActivo), y respetan modo demo
+`sp_vx_compilacion_mensual`, `sp_vx_archivo_mensual_registrar`, `sp_vx_produccion_lote_cerrar`. Triggers: los 34 que bloquean respetan
+MODO_DEMO_SIN_SELLO = 1 (verificado); no se desactivan a mano.
+- **Reglas del usuario (10/12) para el minado 1b-2:**
+  - PORCENTAJE_EVENTO (30, `ConfiguracionCalculo`) es INDICADOR de mantenimiento recomendado el mes siguiente; el CERO sigue funcional;
+    pasar el tope NO deshace nada. Hoy no es editable en la consola (`sp_vx_parametro_guardar` sin ruta): va en Fase 3, Administración.
+  - CEROS en marcha en A (060, 010, 053, 033, 056): SOLO eventos (inversor y temperatura). Nada de mantenimiento, postura acostado,
+    traslado ni paro mientras trabajan. Apagados (058, 039, 029, 069, 021): pueden tener ciclo completo (baliza acostado → banco →
+    mantenimiento → regreso). Guarda que hace ROLLBACK: solo un choque real (mantenimiento/postura/traslado/paro sobre lecturas en marcha).
+  - Llenar con procedimientos normales: estados (EstadoRegistros/Ciclos/Tramos/Calculo), intervalos, ResultadosIndividuales,
+    ContadoresCicloMotor, EquipoRolHistorial, Componentes, precios/costos, LecturasMedidorEnergia (7 medidores), PermisosPestana, señales de
+    baliza y postura de apagados, eventos leves de tensión. Cambio de formato del 21/07 va con el lote B.
+- **Requisito nuevo (usuario, 10/12) · resúmenes previos para el Dashboard:** botones 7, 15, 30 días y «todo», contados hacia atrás desde
+  la fecha actual (o la del período elegido). «Todo» = desde el último mantenimiento hasta hoy, y si en el rango hubo varios
+  mantenimientos, la dona los muestra todos. Cada ciclo de mantenimiento reinicia SOLO los contadores de eventos (no energía ni lotes).
+  Respuesta sin esperar 5–6 s: tablas de resumen precalculadas por CERO y ciclo, mantenidas al llegar las lecturas (incremental, no
+  recorrer todo). Ya existen y están vacías `EstadoCiclos`, `EstadoRegistros`, `EstadoTramos`, `EstadoCalculo` y
+  `sp_vx_resumen_estados_cache`: revisar si cubren esto antes de crear nada. El detector de relevos (`sp_vx_cambios_estado_detectar`)
+  también debe ser incremental (desde el último instante procesado), no recorrer todas las lecturas cada 5 min.
+- **Tareas, en orden (cada una con su «sí»):**
+  1. ~~Pedir «sí» y correr V039~~ **Hecho 10/12 («sí»)**: migración + 10 procedimientos ok, pruebas V039 20/20 OK, CERO 162 v3:
+     ENCENDIDO 2 tramos/5.684 reg., APAGADO 1/3. Sin commit.
+  2. ~~Resúmenes previos e incremental~~ **Corregido por el usuario (10/12):** el Dashboard YA tiene 7/15/30/Todo, calendario y
+     dona con períodos I, II, III por mantenimiento; «Todo» = todo lo registrado del CERO. Solo faltaba el detector incremental.
+     **Hecho 10/12 («sí»): V040** (`scripts/40_aplicar_V040.sh`): marca `DETECTOR_RELEVOS_HASTA` + margen `DETECTOR_RELEVOS_MARGEN_MIN`=60,
+     `sp_vx_cambios_estado_detectar` con `@completo`/`@hasta` (agente 09). Pruebas escritas por el agente 13 QA independiente
+     (`tests/V040_detector_incremental_pruebas_qa.sql`): 16/16 OK. Reversa `scripts/40_revertir_V040.sql`. Sin commit.
+     **Regla nueva (usuario, 10/12):** quien escribe un procedimiento o guion no escribe ni corre sus pruebas (otro agente, el 13).
+     Las 20 pruebas de V039 son del mismo autor: la verificación independiente de la Fase 2 las cubre.
+  3. **Hecho 10/12 («sí»): minado 1b-2 del lote A** (`scripts/minado_1b2_loteA/41_minado_1b2_loteA.sh` + 10/20/30/90 .sql, se
+     conservan para reutilizar en lotes B/C, meses y líneas). Lote L2-2607-01 (01/07 19:05–21/07 13:00 UTC). 0 errores de siembra,
+     0 choques. Roles 10 (5 PRINCIPAL, 5 RESERVA), precios 3, costos 2, permisos 100, componentes 12, MED-L2 3 lecturas semanales;
+     ciclo completo de los 5 apagados (058 04/07, 039 07/07, 029 10/07, 069 13/07, 021 17/07): postura 5, ubicaciones 30,
+     intervenciones 5, contadores 5; estados de 10 CEROS (EstadoRegistros 28.440, Tramos 9, Ciclos 5), CambiosEstado 54.
+     Corrección de Opus pedida por el usuario: SOLO MED-L2 (quitado el consumo inventado de L1/L3–L6 y MED-PLANTA); la revisa el verificador.
+     **Vacías, pendientes de V041 (NO son decisión del usuario; el usuario pidió llenar todo):** IntervalosFuncionamiento y
+     ResultadosIndividuales (sin procedimiento que las escriba) y EventosTension (las lecturas minadas no tienen caídas de tensión:
+     se siembran en el generador de lecturas, no después).
+     **V041 aplicada (10/12, «sí»; QA 19/19; etapa 50 corrida):** `procedures/R__sp_vx_resultados_individuales_recalcular.sql` (horas por reloj: MAX por
+     instante, CERO-053 doble = 473,91 h), `scripts/41b_aplicar_V041.sh` (falta hueco C: pruebas del agente 13),
+     `scripts/minado_1b2_loteA/50_intervalos_resultados.sql`, generador: bajones solo con `seg_marcha > 0`. IntervalosFuncionamiento
+     es obsoleta (congelada desde V021, `TR_IntFun_congelada`; la marcha sale de SesionesMarcha). Pendiente decidir:
+     `ContadoresCicloMotor.horas_acumuladas` en 0. **Decisión del usuario:** lote A sin caídas de tensión; cargarlas en los lotes siguientes.
+     **Reglas para minar otras líneas el mismo mes (usuario aceptó el plan L2 jul–ago → sep–nov → otras líneas):**
+     a) detector de relevos y `sp_vx_interrupciones_revisar` con recorrido completo al minar meses ya pasados (marcas globales
+     `DETECTOR_RELEVOS_HASTA`, `CORTES_REVISADO_HASTA` = 21/07 13:00); b) no cerrar/compilar/archivar un mes hasta que esté minado
+     en todas las líneas; c) MED-PLANTA del mes al final, con todas las líneas; d) guarda: un CERO no puede estar en dos líneas a la vez.
+  4. Fase 2: verificador independiente del lote A (agente que no minó). Luego Fase 3 (boceto vs pestañas).
+- Archivos a leer: esta sección y la anterior («Fase 1a · V038»). Nada más hasta que la tarea lo pida.
+
 ## Siguiente conversación (13/12/2026) · Gráficas y Administración tanda 2, con datos de la base
 **Punto exacto (12/12/2026):** Producción (corregida: contexto global, proceso del lote), Energía y costos y Red y nodos
 HECHAS con datos de `VERTEX_PRUEBA`; **el usuario aún no las ha visto** en `localhost:5173` (lo pidió para el final de las

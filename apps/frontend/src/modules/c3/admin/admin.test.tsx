@@ -29,12 +29,20 @@ const USUARIOS = { usuarios: [{ usuario_id: 'u1', username: 'admin.demo', nombre
 const ERRORES_RESUMEN = [{ codigo: 'X1', descripcion: 'Fila rara', tabla: 'Paros', accionSugerida: 'Revisar', abiertos: 1 }];
 const ERROR_FILA = { errorId: 7, filaId: 1, codigo: 'X1', tabla: 'Paros', clave: 'k1', fechaDato: '2026-07-02T10:00:00Z', detalle: null, descripcion: 'Fila rara', explicacion: null, accionSugerida: null, estado: 'ABIERTO', creado: null, usuario: null, accion: null, valorAnterior: null, valorNuevo: null };
 
+const ROLES_RESP = {
+  pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
+  filas: [
+    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
+    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'NO', ADMINISTRACION: 'NO' } },
+  ],
+};
 const respuestas: Record<string, unknown> = {
   '/api/admin/cierres': { cierres: [] },
   '/api/admin/compilaciones': { compilaciones: [] },
   '/api/admin/espacio': ESPACIO,
   '/api/admin/modelos': MODELOS,
   '/api/identity/usuarios': USUARIOS,
+  '/api/admin/roles': ROLES_RESP,
 };
 
 function Cambiar({ a }: { a: Parameters<ReturnType<typeof useAdmin>['setSub']>[0] }) {
@@ -122,12 +130,6 @@ describe('Administración del C3', () => {
     expect(abrir).toHaveBeenCalledTimes(1);
   });
 
-  it('Roles y Tablas: marco en construcción', () => {
-    montar(<><Cambiar a="roles" /></>);
-    fireEvent.click(screen.getByText('ir-roles'));
-    expect(screen.getByText('En construcción · tanda 2')).toBeTruthy();
-  });
-
   it('Registros: el árbol muestra las áreas con su número', async () => {
     montar();
     fireEvent.click(screen.getByText('Registros'));
@@ -158,5 +160,55 @@ describe('utilidades', () => {
     expect(estadoDestino(c, 'DRIVE')).toBe('parcial');
     expect(estadoDestino(c, 'USB')).toBe('falta');
     expect(estadoDestino({ ...c, archivos: [arch([copia('DRIVE', 'x')])] }, 'DRIVE')).toBe('ok');
+  });
+
+  describe('Roles', () => {
+    const abrirRoles = async () => {
+      montar(<Cambiar a="roles" />);
+      fireEvent.click(screen.getByText('ir-roles'));
+      await screen.findByLabelText('tec.l2 Producción');
+    };
+    const puts = () => llamar.mock.calls.filter((c) => c[1]?.method === 'PUT');
+
+    it('dibuja la matriz, el rol bajo el usuario y la fila de administrador deshabilitada', async () => {
+      await abrirRoles();
+      expect((screen.getByLabelText('tec.l2 Dashboard') as HTMLSelectElement).value).toBe('VER');
+      expect((screen.getByLabelText('admin.demo Producción') as HTMLSelectElement).disabled).toBe(true);
+      expect((screen.getByLabelText('admin.demo Producción') as HTMLSelectElement).value).toBe('EDITAR');
+      expect(screen.getByText('●')).toBeTruthy();
+      expect(screen.getByText('🔒')).toBeTruthy();
+      expect(screen.getByText('Los cambios de permisos quedan en Registros (área Roles).')).toBeTruthy();
+      const sel = screen.getByLabelText('Usuario del atajo') as HTMLSelectElement;
+      expect(Array.from(sel.options).map((o) => o.text)).toEqual(['tec.l2']);
+    });
+
+    it('cambiar una celda hace PUT con el motivo del boceto', async () => {
+      await abrirRoles();
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(screen.getByLabelText('tec.l2 Producción'), { target: { value: 'EDITAR' } });
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      const [ruta, init] = puts()[0];
+      expect(ruta).toBe('/api/admin/roles/u2');
+      expect(init.body.motivo).toBe('tec.l2: Producción pasa a «Editar»');
+      expect(init.body.matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'VER' }, { pestana: 'PRODUCCION', nivel: 'EDITAR' }, { pestana: 'ADMINISTRACION', nivel: 'NO' }]);
+    });
+
+    it('un atajo guarda toda la matriz del usuario elegido', async () => {
+      await abrirRoles();
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.click(screen.getByRole('button', { name: 'Solo Producción' }));
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      const { motivo, matriz } = puts()[0][1].body;
+      expect(motivo).toBe('tec.l2: atajo «Solo Producción»');
+      expect(matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'NO' }, { pestana: 'PRODUCCION', nivel: 'EDITAR' }, { pestana: 'ADMINISTRACION', nivel: 'NO' }]);
+    });
+
+    it('si el PUT falla avisa y vuelve al estado del servidor', async () => {
+      await abrirRoles();
+      llamar.mockImplementationOnce(async () => { throw new Error('rechazado'); });
+      fireEvent.change(screen.getByLabelText('tec.l2 Producción'), { target: { value: 'EDITAR' } });
+      expect((await screen.findByRole('alert')).textContent).toContain('rechazado');
+      await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('NO'));
+    });
   });
 });
