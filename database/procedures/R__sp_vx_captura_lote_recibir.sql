@@ -19,7 +19,8 @@ GO
 --         "recibido_en": "...",                           -- solo con @provenance <> 'REAL' (reenvio/minado); si no, la hora del servidor
 --         "nodo":  { "rssi_prom_dbm": -61, "rssi_min_dbm": -70, "bssid": "AABBCCDDEEFF", "canal": 6, "reconexiones": 0,
 --                    "seg_sin_red": 0, "causa_reinicio": 1, "uptime_s": 3600, "cola": 0, "modbus_errores": 0,
---                    "latencia_ms": 12, "heap_libre_kb": 180, "t_nodo_c": 41, "v_alim_mv": 5030, "bateria_pct": null },
+--                    "latencia_ms": 12, "heap_libre_kb": 180, "t_nodo_c": 41, "v_alim_mv": 5030, "bateria_pct": null,
+--                    "piezas": 110, "obs_suma_ms": 4200 },   -- [V037] solo el nodo de la caja con sensor de piezas (opcional)
 --         "tomas": [{ "toma_num": 1, "sonda_rom": "28FF...",  -- sonda_rom opcional: identifica el CERO
 --                     "seg_marcha": 300, "arranques": 0, "muestras": 300, "estado_bits": 1, "falla_bits": 0,
 --                     "frec_ref_chz": 4500, ... }] }]      -- demas columnas = las de LecturasInversor5min, ya en enteros
@@ -306,6 +307,19 @@ BEGIN
             t_nodo_c TINYINT '$.t_nodo_c', v_alim_mv SMALLINT '$.v_alim_mv', bateria_pct TINYINT '$.bateria_pct') j
         WHERE NOT EXISTS (SELECT 1 FROM dbo.LecturasNodo5min n WITH (UPDLOCK, HOLDLOCK) WHERE n.instante = v.instante AND n.nodo_num = @nodo_num);
         SET @ventanas_nodo = @@ROWCOUNT;
+
+        -- [V037] Piezas del NODO (sensor de piezas de la caja de fin de linea): se guardan por caja y ventana, haya o no CERO, sonda o lectura de inversor.
+        -- No cuentan para el arranque de un lote ni para las sesiones de marcha (eso lo dan solo las lecturas de un CERO en marcha). La caja es la que tenia el nodo
+        -- en ese instante; si no tenia caja, no se guarda. Una ventana repetida se ignora.
+        INSERT INTO dbo.LecturasPiezasNodo (caja_id, instante, nodo_num, piezas, obs_suma_ms, paquete_id, origen)
+        SELECT ac.caja_id, v.instante, @nodo_num, j.piezas, j.obs_suma_ms, @paquete_id, @origen
+        FROM (SELECT * FROM #v WHERE nodo IS NOT NULL) v
+        CROSS APPLY OPENJSON(v.nodo) WITH (piezas INT '$.piezas', obs_suma_ms INT '$.obs_suma_ms') j
+        CROSS APPLY (SELECT TOP (1) a.caja_id FROM dbo.AsignacionNodoCaja a
+                     WHERE a.nodo_id = @nodo_id AND a.desde <= v.instante AND (a.hasta IS NULL OR a.hasta > v.instante)
+                     ORDER BY a.desde DESC) ac
+        WHERE j.piezas IS NOT NULL AND j.piezas >= 0 AND (j.obs_suma_ms IS NULL OR j.obs_suma_ms >= 0)
+          AND NOT EXISTS (SELECT 1 FROM dbo.LecturasPiezasNodo p WITH (UPDLOCK, HOLDLOCK) WHERE p.caja_id = ac.caja_id AND p.instante = v.instante);
 
         -- Tabla ancha (sin las tomas sin inversor)
         INSERT INTO #nu (instante, toma_num)

@@ -1,0 +1,114 @@
+/**
+ * Contrato de la pestaña Bandeja (fijado por el orquestador, 11/12/2026). El backend lo copia tal cual.
+ * GET /api/bandeja?linea=<n>&desde=<ISO>&hasta=<ISO>   (sin desde/hasta = últimos 15 min, como /api/periodo/momento)
+ * GET /api/bandeja/caso/:id/serie                        (gráfica del caso)
+ * Solo lectura. Horas en UTC (ISO); el frontend las muestra en hora de Colombia. Lo que la base no tiene va en null → «—».
+ */
+
+/** Origen en la base de cada caso */
+export type OrigenCaso = 'CAMBIO_ESTADO' | 'EVENTO_INVERSOR' | 'AVISO_SIN_IDENTIFICAR' | 'PARO';
+
+/** Tipo visual del boceto (ícono y color): adv ▲ ámbar · paro ■ rojo · red/tension ◆ violeta · huerf ? ámbar · rev ✓ / frec ≈ cian */
+export type TipoCaso = 'adv' | 'paro' | 'red' | 'huerf' | 'corte' | 'tension' | 'rev' | 'frec';
+
+/** Filtro del boceto: advertencias o paros */
+export type GrupoCaso = 'adv' | 'paro';
+
+/** Gráfica del caso, según el boceto (grafCaso) */
+export type GraficaCaso = 'arranque' | 'corriente' | 'temp' | 'nodo' | 'huerf' | 'corte' | 'tension' | 'frec' | 'componente';
+
+export interface CausaParo {
+  id: number;
+  codigo: string;
+  nombre: string;
+}
+
+export interface CambioFrecuencia {
+  antesHz: number;
+  despuesHz: number;
+  /** EventosInversor.origen_frecuencia (p. ej. DESCONOCIDO) */
+  origen: string | null;
+  /** EventosInversor.motivo_valor_id → texto, o null */
+  motivo: string | null;
+  caudalLh: number | null;
+}
+
+export interface LoteCaso {
+  codigo: string;
+  producto: string | null;
+  formato: string | null;
+}
+
+/** «De la señal al costo»: m² perdidos × precio vigente. null = sin dato en la base */
+export interface CostoCaso {
+  m2Perdidos: number | null;
+  precioM2: number | null;
+  total: number | null;
+}
+
+export interface CasoBandeja {
+  /** Prefijo + clave: «CE:<cambio_id>», «EV:<evento_id>», «AV:<aviso_id>», «PA:<paro_id>» */
+  id: string;
+  origen: OrigenCaso;
+  tipo: TipoCaso;
+  grupo: GrupoCaso;
+  grafica: GraficaCaso;
+  /** Inicio del caso (UTC ISO) */
+  instante: string;
+  fin: string | null;
+  /** Título de la fila (boceto: tit) */
+  titulo: string;
+  /** Línea secundaria (boceto: sub) */
+  detalle: string;
+  /** Cabecera corta del caso (boceto: cab) */
+  cabecera: string;
+  linea: number | null;
+  /** Código de caja, p. ej. «L2-C04» */
+  caja: string | null;
+  /** Código del CERO; null si no hay equipo asignado (sesión huérfana) */
+  cero: string | null;
+  toma: number | null;
+  /** Rol del CERO en ese momento (BOMBA, AGITADOR…) o null */
+  rol: string | null;
+  /** Resuelto/cerrado → subpestaña Historial; si no → Pendientes */
+  resuelto: boolean;
+  prioridad: string | null;
+  minutosParo: number | null;
+  causaSugeridaId: number | null;
+  causaId: number | null;
+  refuerzos: number | null;
+  frecuencia: CambioFrecuencia | null;
+  lote: LoteCaso | null;
+  costo: CostoCaso;
+}
+
+export interface FilaPareto {
+  causa: string;
+  minutos: number;
+}
+
+export interface RespuestaBandeja {
+  periodo: { desde: string | null; hasta: string | null };
+  causas: CausaParo[];
+  casos: CasoBandeja[];
+  /** Minutos de paro por causa en el período (de Paros); vacío si no hay paros minados */
+  pareto: FilaPareto[];
+}
+
+export interface PuntoSerie {
+  t: string;
+  v: number | null;
+}
+
+export interface SerieCaso {
+  casoId: string;
+  grafica: GraficaCaso;
+  /** Título de la gráfica como en el boceto, p. ej. «FRECUENCIA DE SALIDA · <cero> · <caja>» */
+  titulo: string;
+  unidad: string;
+  umbral: { valor: number; texto: string } | null;
+  /** Ya en unidades físicas (Hz, A, °C, kW, paquetes por ventana) */
+  puntos: PuntoSerie[];
+  /** Marca del instante del caso */
+  marca: { t: string; texto: string } | null;
+}

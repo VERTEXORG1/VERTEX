@@ -1,0 +1,96 @@
+/* Energía y costos C3: reglas del boceto (boceto_C3_trabajo.html, líneas 748–754, 294–302, 323, 746–747) + base compartida; todo bajo .vxEne; @keyframes con prefijo ene- */
+.vxEne *{box-sizing:border-box}
+.vxEne svg text{font-family:var(--f)}
+.vxEne .btn{background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;cursor:pointer;font-size:12px;white-space:nowrap}
+.vxEne .btn:hover{border-color:var(--dat)}
+.vxEne .btn.pri{background:rgba(43,224,240,.12);border-color:var(--dat);color:var(--dat)}
+.vxEne .btn.dan{border-color:rgba(255,84,104,.6);color:var(--err)}
+.vxEne .btn[disabled]{opacity:.4;cursor:not-allowed}
+.vxEne .btn.on{border-color:var(--dat);color:var(--dat)}
+.vxEne .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vxEne .lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
+.vxEne .lblm{font:9.5px var(--m);fill:var(--mute)}
+.vxEne .pulse{stroke:var(--pow);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:4 12;animation:ene-dash 1.1s linear infinite;filter:drop-shadow(0 0 3px var(--pow))}
+.vxEne .powl{stroke:var(--pow);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:4 11;animation:ene-dash2 .7s linear infinite;filter:drop-shadow(0 0 2px var(--pow))}
+.vxEne .netl{stroke:var(--net);stroke-width:2;fill:none;stroke-dasharray:2 6;animation:ene-dash2 1.4s linear infinite}
+@keyframes ene-dash{to{stroke-dashoffset:-32}}
+@keyframes ene-dash2{to{stroke-dashoffset:-15}}
+.vxEne .sec{margin:18px 0 6px;font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.vxEne .sec::after{content:"";flex:1;height:1px;background:var(--ln)}
+.vxEne .mes + .sec.secpl{margin-top:-2px}
+.vxEne .marco{border:1px solid var(--ln2);background:rgba(13,22,26,.72);border-radius:3px;position:relative;min-width:0}
+.vxEne .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxEne .strip{display:flex;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:rgba(13,22,26,.72)}
+.vxEne .strip>div{flex:1;padding:8px 12px;border-right:1px solid var(--ln);min-width:0}
+.vxEne .strip>div:last-child{border-right:0}
+.vxEne .strip small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxEne .strip b{font:600 18px var(--m)}
+.vxEne .strip i{font-style:normal;color:var(--mute);font-size:11px;margin-left:3px}
+.vxEne .cap{display:flex;align-items:center;gap:12px;border:1px solid var(--qry);background:rgba(246,184,60,.07);border-radius:3px;padding:8px 12px;margin-top:8px}
+.vxEne .cap p{margin:0;flex:1}
+.vxEne .cap b{color:var(--qry);font-family:var(--m)}
+.vxEne .lista{border:1px solid var(--ln2);border-radius:3px;background:rgba(13,22,26,.72)}
+.vxEne .tabla{width:100%;border-collapse:collapse;font-size:12px}
+.vxEne .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
+.vxEne .tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px}
+.vxEne .tabla td.f{font-family:var(--f)}
+.vxEne .tabla td.r,
+.vxEne .tabla th.r{text-align:right}
+.vxEne .tabla tr.ck{cursor:pointer}
+.vxEne .tabla tr.ck:hover td{background:var(--pan2)}
+.vxEne .tabla .inp{width:100%}
+.vxEne .tlin th,
+.vxEne .tlin td{white-space:nowrap;padding:4px 8px}
+@keyframes ene-chispa{0%,100%{opacity:1}45%{opacity:.55}50%{opacity:1}55%{opacity:.6}}
+@keyframes ene-giro{to{transform:rotate(360deg)}}
+@keyframes ene-titila{50%{opacity:.25}}
+@keyframes ene-onda{0%,100%{opacity:.25}40%{opacity:1}}
+.vxEne{--pow:#FF8A4C;--net:#A98BFF;--ok:#5FE29A;--warn:#F6B83C;--err:#FF5468;--off:#5B6B70;--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+.vxEne .plToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--pan2,#16242A);border:1px solid var(--dat,#2BE0F0);border-radius:4px;padding:8px 14px;font-size:12px;z-index:50}
+.vxEne .plVista{min-width:0}
+.vxEne svg.sheet text{font-family:var(--f)}
+.vxEne{--hon:var(--qry,#F6B83C);--honT:#1b1200;--bg2:var(--pan2,#16242A);--dim:#5B737E}
+.vxEne .plHd{align-items:center}
+.vxEne .pl{position:relative;border:1px solid var(--ln2);background:rgba(15,26,32,.78);border-radius:3px;padding:10px 12px;min-width:0}
+.vxEne .pl::before,.vxEne .pl::after{content:"";position:absolute;width:10px;height:10px;border-color:var(--dat,#2BE0F0);border-style:solid;opacity:.7;pointer-events:none}
+.vxEne .pl::before{left:-1px;top:-1px;border-width:2px 0 0 2px}.vxEne .pl::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+.vxEne .plt{font:600 10.5px var(--m);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.vxEne .plt span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vxEne .plt span:first-child{flex:none;max-width:100%}
+.vxEne .plt span:last-child{color:var(--dim);font-weight:400;letter-spacing:.06em;text-align:right}
+.vxEne .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.vxEne .tt{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin:14px 0 6px}
+.vxEne .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
+.vxEne code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap}
+.vxEne .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:10px;margin:10px 0;min-width:0}
+.vxEne .plano .plano{margin:8px 0}
+.vxEne .pk{font:11.5px var(--m);margin:0;padding:0;list-style:none}
+.vxEne .pk li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--ln)}
+.vxEne .pk li .v{color:var(--dat,#2BE0F0)}
+.vxEne .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vxEne .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:none}
+.vxEne .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vxEne .subc:hover{color:var(--ink,#DCE6E2)}
+.vxEne .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+.vxEne .frm{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:12.5px}
+.vxEne .frm label{color:var(--mute)}
+.vxEne .inp{background:var(--bg2);border:1px solid var(--ln2);border-radius:3px;padding:5px 7px;font-size:12px;min-width:0;color:var(--ink,#DCE6E2)}
+.vxEne .inp[readonly],.vxEne .inp:disabled{opacity:.7}
+.vxEne .hb{fill:#0F1C22;stroke:#3E5B66;stroke-width:1.5}
+.vxEne .fan{transform-box:fill-box;transform-origin:center}
+.vxEne .fan.on{animation:ene-giro 1.3s linear infinite}
+.vxEne .ene-ven{cursor:pointer}
+.vxEne .ene-ven:focus{outline:none}
+.vxEne .ene-ven:hover circle:first-child{stroke:var(--dat)}
+.vxEne .engrid{display:block;margin-top:10px}.vxEne .engrid>.marco{position:relative}
+.vxEne .enpie{font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;margin-top:4px}
+.vxEne .enbar{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:nowrap;min-width:0;padding-left:21px}
+.vxEne .enbar .nota{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vxEne .enseg{display:inline-flex;gap:6px;flex:none}
+.vxEne .enseg button{background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.vxEne .enseg button:hover{border-color:var(--dat)}
+.vxEne .enseg button.on{border-color:var(--dat);box-shadow:inset 0 0 0 1px var(--dat);background:rgba(43,224,240,.1);font-weight:600}
+.vxEne .sel{background:var(--bg2);border:1px solid var(--ln2);border-radius:3px;padding:3px 6px;font-size:11px;color:var(--ink)}
+.vxEne .enbar select{flex:0 1 320px;min-width:120px;max-width:420px}
+.vxEne .cod{display:none}
+.vxEne .tabla.pr td.r input.inp{width:96px;text-align:right}
+.vxEne .btn[disabled]{opacity:.4;cursor:not-allowed}

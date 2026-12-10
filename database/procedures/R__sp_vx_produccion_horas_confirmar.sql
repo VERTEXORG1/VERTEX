@@ -10,12 +10,19 @@ GO
 --
 -- Hora real de un clic (inicio_clic o cierre_clic) en la linea L:
 --   el event_time (reloj del ESP32) del primer paquete (menor received_time) de un
---   CERO que estaba en una toma de la linea L al hacer clic, con received_time >= clic.
+--   CERO de la linea L al hacer clic (por SONDA: lecturas atribuidas a la linea en la ventana del clic), con received_time >= clic.
 --   Se usa la hora del clic (fuente CLIC) si:
 --     * ningun CERO de la linea envio datos en los CAMBIO_ESTADO_SIN_DATOS_MIN
 --       minutos antes del clic, o
 --     * pasaron PROD_ESPERA_PAQUETE_MIN minutos desde el clic sin paquete.
 --   fin_real nunca queda antes de inicio_real.
+-- [V037] Arranque: el inicio (y el fin) por PAQUETE es la primera lectura de 5 min (LecturasInversor5min, formato B de los nodos) de una toma de la linea, con CERO ubicado por
+--   SONDA (equipo_num NOT NULL, tipo CERO) y EN MARCHA (seg_marcha > 0 o corr_prom_ca / 100 > CORRIENTE_CERO_MAX), cuya llegada (instante + atraso_min minutos, la columna de
+--   recepcion de la fila) sea >= la hora del clic. Hora real = instante de esa fila (fin de la ventana de 5 min). Un paquete solo de nodo (LecturasPiezasNodo, salud) nunca arranca.
+--   (Antes V036: primer paquete de Mediciones CORRIENTE_MOTOR > CORRIENTE_CERO_MAX.) Un CERO conectado pero parado (corriente <= ese umbral) no arranca el lote.
+--   PROD_ESPERA_PAQUETE_MIN y la hora del clic como respaldo (CLIC) no cambian.
+-- [V036] MODO_DEMO_SIN_SELLO (dbo.fn_vx_modo_demo() = 1, mientras se mina): se confirman las horas pero NO se sella el tramo
+--   (sin ProduccionTramoCajas, sin sellado_en ni hash); el tramo queda abierto al calculo en vivo. Con modo demo = 0 sella como siempre.
 -- Sello (al tener fin_real): foto por caja y CERO en ProduccionTramoCajas, totales,
 -- sellado_en y hash SHA2_256. Nadie puede editar las horas (trigger de V015).
 -- Una sola ejecucion a la vez (sp_getapplock); si otra esta en curso, sale sin hacer nada.
@@ -29,6 +36,7 @@ GO
 -- [S3] (V031) Solo los CEROS de la linea dan la hora real (los motores de tramo tambien ocupan puntos de las cajas).
 --      kwh del tramo sigue siendo solo CEROS (dec. 48); la energia de los demas equipos va por equipo en ProduccionLoteEquipo
 --      (dec. 111), que llenan el cierre del lote y el del mes.
+--      [S3] (sonda, 10/12) @ceros sale de LecturasInversor5min.equipo_num (atribucion por sonda, V032), no de TomaInversorHistorial.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_horas_confirmar
@@ -54,6 +62,8 @@ BEGIN
         DECLARE @espera INT = ISNULL(TRY_CAST(dbo.fn_vx_parametro('PROD_ESPERA_PAQUETE_MIN', 'GLOBAL', NULL, @ahora) AS INT), 15);
         DECLARE @silencio INT = ISNULL(TRY_CAST(dbo.fn_vx_parametro('CAMBIO_ESTADO_SIN_DATOS_MIN', 'GLOBAL', NULL, @ahora) AS INT), 30);
         DECLARE @contexto VARCHAR(20) = CASE WHEN DB_NAME() LIKE N'%DEMO' THEN 'DEMO' ELSE 'REAL' END;
+        DECLARE @cero_max DECIMAL(18, 6) = ISNULL(TRY_CAST(dbo.fn_vx_parametro('CORRIENTE_CERO_MAX', 'GLOBAL', NULL, @ahora) AS DECIMAL(18, 6)), 0.1);
+        DECLARE @sin_sello BIT = dbo.fn_vx_modo_demo();
 
         DECLARE @tramo_id INT, @linea_id UNIQUEIDENTIFIER, @lote VARCHAR(20), @numero SMALLINT,
                 @inicio_clic DATETIME2(3), @inicio_real DATETIME2(3), @cierre_clic DATETIME2(3), @fin_real DATETIME2(3);
@@ -82,34 +92,43 @@ BEGIN
 
                 IF @clic IS NOT NULL
                 BEGIN
-                    -- CEROS de la linea al hacer clic
-                    DECLARE @ceros TABLE (equipo_id UNIQUEIDENTIFIER PRIMARY KEY);
+                    -- CEROS de la linea al hacer clic, POR SONDA (regla V032): los equipos con lecturas atribuidas por su sonda a una
+                    -- toma de la linea en la ventana del clic (un ciclo de lectura de 5 min antes y despues). No se usa el listado
+                    -- TomaInversorHistorial: lo que dice la sonda manda; una lectura huerfana (equipo_num NULL) no cuenta.
+                    DECLARE @ceros TABLE (equipo_id UNIQUEIDENTIFIER PRIMARY KEY, equipo_num SMALLINT NOT NULL);
                     DELETE FROM @ceros;
-                    INSERT INTO @ceros (equipo_id)
-                    SELECT DISTINCT h.equipo_id
-                    FROM dbo.TomaInversorHistorial h
-                    JOIN dbo.Tomas tm           ON tm.toma_id = h.toma_id
-                    JOIN dbo.CajasInversores c  ON c.caja_id = tm.caja_id AND c.linea_id = @linea_id
-                    JOIN dbo.Equipos eq         ON eq.equipo_id = h.equipo_id
-                    JOIN dbo.TiposEquipo te     ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
-                    WHERE h.equipo_id IS NOT NULL AND h.desde <= @clic AND (h.hasta IS NULL OR h.hasta > @clic);
+                    INSERT INTO @ceros (equipo_id, equipo_num)
+                    SELECT DISTINCT eq.equipo_id, eq.equipo_num
+                    FROM dbo.CajasInversores c
+                    JOIN dbo.Tomas tm                  ON tm.caja_id = c.caja_id
+                    JOIN dbo.LecturasInversor5min li   ON li.toma_num = tm.toma_num AND li.equipo_num IS NOT NULL
+                                                      AND li.instante >= DATEADD(MINUTE, -5, @clic) AND li.instante <= DATEADD(MINUTE, 5, @clic)
+                    JOIN dbo.Equipos eq                ON eq.equipo_num = li.equipo_num
+                    JOIN dbo.TiposEquipo te            ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
+                    WHERE c.linea_id = @linea_id;
 
-                    SELECT TOP (1) @hora = CAST(m.event_time AS DATETIME2(3))
-                    FROM @ceros x
-                    JOIN dbo.Mediciones m ON m.equipo_id = x.equipo_id
-                                         AND m.event_time >= DATEADD(HOUR, -1, @clic)
-                                         AND m.received_time >= @clic
-                    ORDER BY m.received_time, m.event_time;
+                    -- [V037] primera lectura EN MARCHA de un CERO (por sonda) de cualquier toma de la linea, llegada (instante + atraso_min) >= clic
+                    SELECT TOP (1) @hora = CAST(li.instante AS DATETIME2(3))
+                    FROM dbo.CajasInversores c
+                    JOIN dbo.Tomas tm                  ON tm.caja_id = c.caja_id
+                    JOIN dbo.LecturasInversor5min li   ON li.toma_num = tm.toma_num AND li.equipo_num IS NOT NULL
+                                                      AND li.instante >= DATEADD(HOUR, -1, @clic)
+                                                      AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @clic
+                                                      AND (li.seg_marcha > 0 OR li.corr_prom_ca / 100.0 > @cero_max)
+                    JOIN dbo.Equipos eq                ON eq.equipo_num = li.equipo_num
+                    JOIN dbo.TiposEquipo te            ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
+                    WHERE c.linea_id = @linea_id
+                    ORDER BY DATEADD(MINUTE, li.atraso_min, li.instante), li.instante;
 
                     IF @hora IS NOT NULL
                         SET @fuente = 'PAQUETE';
                     ELSE IF @ahora >= DATEADD(MINUTE, @espera, @clic)
                          OR NOT EXISTS (SELECT 1
                                         FROM @ceros x
-                                        JOIN dbo.Mediciones m ON m.equipo_id = x.equipo_id
-                                                             AND m.event_time >= DATEADD(MINUTE, -@silencio - 60, @clic)
-                                                             AND m.received_time >= DATEADD(MINUTE, -@silencio, @clic)
-                                                             AND m.received_time < @clic)
+                                        JOIN dbo.LecturasInversor5min li ON li.equipo_num = x.equipo_num
+                                                             AND li.instante >= DATEADD(MINUTE, -@silencio - 60, @clic)
+                                                             AND DATEADD(MINUTE, li.atraso_min, li.instante) >= DATEADD(MINUTE, -@silencio, @clic)
+                                                             AND DATEADD(MINUTE, li.atraso_min, li.instante) < @clic)
                         SELECT @hora = @clic, @fuente = 'CLIC';
 
                     IF @hora IS NOT NULL
@@ -142,7 +161,7 @@ BEGIN
             END
 
             -- Sello
-            IF @fin_real IS NOT NULL
+            IF @fin_real IS NOT NULL AND @sin_sello = 0
             BEGIN
                 INSERT INTO dbo.ProduccionTramoCajas
                     (tramo_id, caja_id, caja_codigo, posicion, equipo_id, cero_codigo, piezas, m2, perdida, obstruido_s, horas, ah,

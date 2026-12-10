@@ -1,0 +1,165 @@
+/**
+ * Contrato de la pestaña Producción del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
+ * GET /api/produccion/c3?desde=<ISO>&hasta=<ISO>   (período ≤ 62 días)
+ * Sin período (corrección 12/12): el mes Colombia del último lote con inicio_real (o inicio_prog) ≤ ahora; si no hay lotes,
+ * el mes en curso. Así la pestaña nunca abre vacía cuando hay datos minados (julio 2026).
+ * El frontend aplica la selección global (línea, CERO, período) igual que las pestañas anteriores: línea elegida → solo
+ * esa fila resaltada (las demás al 30 %); CERO elegido → resalta el lote cuyo `ceros` lo contiene y su línea.
+ * Solo lectura. Horas UTC ISO. Lo que la base no tiene va en null → «—» en pantalla.
+ *
+ * Alcance de los datos: los MESES que toca el período (corte por mes, dec. 113–116): mes(desde) … mes(hasta),
+ * mes = calendario Colombia (UTC−5). m² y kWh salen del corte por mes (ProduccionLoteMes) y del cierre
+ * (ProduccionLoteCierre, última versión); nunca se inventan ni se prorratean en el backend.
+ */
+
+export type EstadoCalendario = 'ACTIVA' | 'PARO_PROGRAMADO' | 'APAGADA_PROGRAMA';
+
+/** m² por calidad: [primera, segunda, tercera, rotura]; cada uno null si no hay dato */
+export type M2Calidades = [number | null, number | null, number | null, number | null];
+
+export interface LoteFlujo {
+  loteId: number;
+  codigo: string;
+  producto: string;
+  formato: string;
+  estado: string; // ProduccionLotes.estado
+  /** m² del lote en los meses del período ÷ m2_programados × 100, entero 0–100; null si m2_programados es 0/null */
+  avancePct: number | null;
+  /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes, solo es_cero = 1), por kWh desc.
+   *  Sirve para: resaltar el lote del CERO elegido en el árbol y la lista clicable del detalle */
+  ceros: { cero: string; kwh: number | null; horas: number | null }[];
+}
+
+/**
+ * Detalle del lote para la interactividad del proceso (clic en la fila del Flujo):
+ * GET /api/produccion/c3/lote/:loteId?desde&hasta   (mismo período que la vista; recortado al período)
+ */
+export interface DetalleLoteC3 {
+  lote: LoteFlujo & { linea: number; inicio: string | null; fin: string | null; m2Programados: number | null };
+  /** Tramos del lote (ProduccionTramos): formato y horas reales; fin null = abierto */
+  tramos: { numero: number; formato: string; inicio: string | null; fin: string | null }[];
+  /** Por CERO dentro del período: kWh (energia_wh/1000), horas (seg_marcha/3600), arranques, caja al momento (código) */
+  ceros: { cero: string; caja: string | null; kwh: number | null; horas: number | null; arranques: number | null }[];
+  /** Serie por día Colombia dentro del período ∩ lote: piezas (LecturasPiezasNodo de la línea), m² = piezas × area_m2
+   *  del formato del tramo, kWh de los CEROS del lote; ppm = piezas ÷ (lecturas con piezas > 0 × 5) */
+  dias: { dia: string; piezas: number | null; m2: number | null; kwh: number | null; ppm: number | null }[];
+}
+
+/** Una fila del «Flujo · línea → lote → m² → kWh» (una por cada línea 1–6, siempre las 6) */
+export interface FilaFlujo {
+  linea: number;
+  /** Estado del calendario (CalendarioLineas) que más tiempo cubre el período; sin filas = 'ACTIVA' */
+  estadoCalendario: EstadoCalendario;
+  /** true si estadoCalendario = 'ACTIVA' */
+  activa: boolean;
+  /** Piezas por minuto en el período: Σ piezas de LecturasPiezasNodo de las cajas de la línea
+   *  ÷ (nº de lecturas con piezas > 0 × 5); null si no hay lecturas */
+  ppm: number | null;
+  /** Formato del lote mostrado (ProduccionFormatos.codigo); null sin lote */
+  formato: string | null;
+  /** Lote de la línea con mayor solape con el período (inicio_real/fin_real; si no hay real, inicio_prog/fin_prog);
+   *  null si ninguno */
+  lote: LoteFlujo | null;
+  /** m² por calidad del lote en los meses del período: cierre censado (última versión) si está cerrado;
+   *  si no, ProduccionTramoM2 sumado; si ninguno, [m2 de ProduccionLoteMes, null, null, null]; null sin lote */
+  m2: M2Calidades | null;
+  /** m² totales (Σ m2 no nulos); null sin lote o si todos son null */
+  m2Total: number | null;
+  /** kWh de CEROS: Σ ProduccionLoteMes.kwh del lote en los meses del período; null si no hay filas */
+  kwh: number | null;
+  /** kwh / m2Total; null si alguno es null o m2Total = 0 */
+  kwhPorM2: number | null;
+}
+
+export interface Flujo {
+  filas: FilaFlujo[];
+  /** Totales de las líneas activas con dato; null si no hay ninguno */
+  m2Total: number | null;
+  kwhTotal: number | null;
+  /** promedio planta = kwhTotal / m2Total; null si alguno es null o 0 */
+  kwhPorM2Prom: number | null;
+  /** true si todos los meses del período están cerrados (el boceto muestra «Mes cerrado: …») */
+  mesCerrado: boolean;
+}
+
+/** Calendario de líneas del mes de `hasta` (recortado a ese mes, Colombia) */
+export interface TramoCalendario {
+  linea: number;
+  desde: string; // ISO, recortado al inicio del mes
+  hasta: string; // ISO, recortado al fin del mes (NULL en la base = fin del mes)
+  estado: EstadoCalendario;
+  motivo: string | null;
+}
+
+export interface Calendario {
+  mes: string; // 'AAAA-MM'
+  diasMes: number;
+  tramos: TramoCalendario[];
+}
+
+/** Fila de «Lotes y cierre»: lotes de la planta que tocan los meses del período */
+export interface FilaLote {
+  loteId: number;
+  codigo: string;
+  linea: number;
+  producto: string;
+  formato: string;
+  estado: string;
+  /** Σ m² censados de la última versión del cierre; si no hay cierre, Σ ProduccionLoteMes.m2 de los meses; null si nada */
+  m2Censados: number | null;
+  /** Σ m² digitados de la última versión del cierre; null sin cierre */
+  m2Digitados: number | null;
+  /** Calidades del cierre (para el formulario de corrección); null sin cierre */
+  censado: M2Calidades | null;
+  digitado: M2Calidades | null;
+  kwhCeros: number | null; // ProduccionLoteCierre.kwh_ceros
+  version: number | null;
+  corrigeMotivo: string | null;
+  cerradoEn: string | null;
+  finTentativo: string | null; // ProduccionLotes.fin_tentativo
+  /** Tramo abierto (para «Cerrar lote…» con m² del tramo); null si no hay */
+  tramoAbiertoId: number | null;
+}
+
+/** Fila de «Programa del mes»: un lote del programa del mes de `hasta` */
+export interface FilaPrograma {
+  loteId: number;
+  linea: number;
+  producto: string;
+  formato: string;
+  desde: string; // inicio_prog
+  hasta: string; // fin_prog
+  m2Meta: number | null; // m2_programados
+  ppm: number | null; // la base no guarda piezas/min del programa → null
+  m2Stock: number | null;
+  umbralPct: number | null;
+  m2Esperados: number | null;
+  duracionEstimadaH: number | null;
+  finTentativo: string | null;
+}
+
+export interface Programa {
+  programaId: number;
+  mes: string; // 'AAAA-MM'
+  estado: string; // ProgramasMensuales.estado
+  confirmadoEn: string | null;
+  fechaLanzamiento: string | null; // 'AAAA-MM-DD'
+  turnosDia: number | null;
+  horasTurno: number | null;
+  rendimientoPct: number | null;
+  m2Total: number | null;
+  filas: FilaPrograma[];
+}
+
+export interface RespuestaProduccionC3 {
+  desde: string;
+  hasta: string;
+  meses: string[]; // 'AAAA-MM' de los meses que toca el período
+  flujo: Flujo;
+  calendario: Calendario;
+  lotes: FilaLote[];
+  /** Programa del mes de `hasta`; null si no hay */
+  programa: Programa | null;
+  /** Registro de modificaciones del programa: la base no lo guarda aún → siempre [] (pantalla: «Sin modificaciones») */
+  modificaciones: { cuando: string; quien: string; motivo: string; cambio: string }[];
+}

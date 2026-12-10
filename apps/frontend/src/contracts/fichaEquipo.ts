@@ -1,0 +1,41 @@
+/** GET /api/equipos/:cero/ficha?desde&hasta: ficha de un CERO (motores, sondas, toma, lugar, señales y mantenimiento) */
+export interface FichaMotor {
+  funcion: string;
+  motorId: string;
+  serie: string | null;
+  modelo: string | null;
+  marca: string | null;
+  placa: string | null;
+  placaVerificada: boolean | null;
+  desde: string | null;
+  sonda: { codigo: string; desde: string | null } | null;
+  toma: { cajaCodigo: string; toma: number | string; inversor: { modelo: string | null; serie: string | null } | null; desde: string | null } | null;
+}
+
+export interface FichaEquipo {
+  cero: { equipoId: string; codigo: string; num: number | string | null; tienePostdata: boolean | null; rol: string | null };
+  motores: FichaMotor[];
+  baliza: { mac: string; codigo: string | null; desde: string | null; pila: number | null; ultimaVez: string | null } | null;
+  lugar: {
+    vigente: { lugar: string | null; linea: number | string | null; cajaCodigo: string | null; desde: string | null } | null;
+    historial: { lugar: string | null; desde: string | null; hasta: string | null }[];
+  };
+  tomaHistorial: { cajaCodigo: string; toma: number | string; desde: string | null; hasta: string | null }[];
+  senales: {
+    frecuenciaHz: number | null;
+    corrienteA: number | null;
+    potenciaKw: number | null;
+    temperaturaC: number | null;
+    busDcV: number | null;
+    energiaKwh: number | null;
+    horasMarcha: number | null;
+    ultimaLectura: string | null;
+  };
+  serie: { t: string; frecuenciaHz: number | null; corrienteA: number | null; potenciaKw: number | null; temperaturaC: number | null; segMarcha: number | null }[];
+  mantenimiento: {
+    plan: { horasPlan: number | null; diasPlan: number | null } | null;
+    ultimaOrden: { codigo: string; fecha: string | null; tipo: string | null } | null;
+    horasDesdeMant: number | null;
+  };
+  componentes: { tipo: string; serie: string | null; desde: string | null; horas: number | null }[];
+}

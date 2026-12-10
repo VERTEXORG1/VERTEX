@@ -6,6 +6,7 @@ import type { Periodo } from './periodo';
 import type { BackendState } from './useBackend';
 import { BotonReintentar } from './BotonReintentar';
 import styles from './dashboard.module.css';
+import { ZONA_COLOMBIA } from '../../shared/hora/horaColombia';
 
 /** Fixed periods of the table: they set the same shared period as the donut selector */
 const RANGE_OPTIONS = [
@@ -23,19 +24,18 @@ const ESTADOS: Record<ValidationStatus, { label: string; corto: string; classNam
   MANTENIMIENTO: { label: 'Mantenimiento', corto: 'Mtto.', className: styles.eventStateMaint },
 };
 
-// Times are shown as stored (the backend sends them with a Z suffix), so
-// format in UTC to avoid shifting them to the browser's time zone
+// The backend sends UTC (Z suffix); they are shown in Colombia time (UTC-5)
 const DATE_FORMAT = new Intl.DateTimeFormat('es', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
-  timeZone: 'UTC',
+  timeZone: ZONA_COLOMBIA,
 });
 const TIME_FORMAT = new Intl.DateTimeFormat('es', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
-  timeZone: 'UTC',
+  timeZone: ZONA_COLOMBIA,
 });
 const HOURS_FORMAT = new Intl.NumberFormat('es', {
   minimumFractionDigits: 1,

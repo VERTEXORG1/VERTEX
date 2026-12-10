@@ -6,6 +6,8 @@ import { llamarAdmin } from '../adminApi';
  */
 
 export type EstadoLote = 'PROGRAMADO' | 'EN_PROCESO' | 'DETENIDO' | 'TERMINADO' | 'CANCELADO';
+/** Estado que se muestra (dec. 118): 6 estados; EN_TRANSICION = lote abierto nacido en un mes anterior */
+export type EstadoCodigo = 'PROGRAMADO' | 'EN_PROCESO' | 'SUSPENDIDO' | 'EN_TRANSICION' | 'CERRADO' | 'CANCELADO';
 export type AccionLote = 'INICIAR' | 'DETENER' | 'REANUDAR' | 'FINALIZAR' | 'CANCELAR';
 
 export interface Lote {
@@ -16,6 +18,9 @@ export interface Lote {
   area_m2: number;
   linea: number;
   estado: EstadoLote;
+  condicion?: 'EN_TRANSICION' | null;
+  estado_codigo?: EstadoCodigo;
+  estado_mostrado?: string;
   inicio_prog: string;
   fin_prog: string;
   m2_programados: number;
@@ -37,7 +42,7 @@ export interface Recuadros {
 export interface CajaTramo {
   caja_codigo: string;
   posicion: number;
-  cero_codigo: string;
+  cero_codigo: string | null;
   piezas: number | null;
   m2: number | null;
   perdida: number | null;
@@ -145,15 +150,16 @@ export interface Ajuste {
   actualizado_por: string | null;
 }
 
-export function listarLotes(linea: string, estado: string) {
+export function listarLotes(linea: string, estado: string, mes = '') {
   const q = new URLSearchParams();
+  if (mes) q.set('mes', mes);
   if (linea) q.set('linea', linea);
   if (estado) q.set('estado', estado);
   const s = q.toString();
   return llamarAdmin<{ lotes: Lote[]; recuadros: Recuadros }>(`/api/produccion/lotes${s ? `?${s}` : ''}`);
 }
 
-export const detalleLote = (id: number) => llamarAdmin<DetalleLote>(`/api/produccion/lotes/${id}`);
+export const detalleLote = (id: number, mes = '') => llamarAdmin<DetalleLote>(`/api/produccion/lotes/${id}${mes ? `?mes=${encodeURIComponent(mes)}` : ''}`);
 
 export const validarPrograma = (texto: string) => llamarAdmin<Carga>('/api/produccion/programa/validar', { method: 'POST', body: { texto } });
 

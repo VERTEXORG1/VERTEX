@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middleware/authenticate';
+import { getFicha } from './ficha.controller';
 import { getBateria, getBloques, getEquipo, getEquipos, getMediciones, getResumen } from './equipos.controller';
 
 export const equiposRouter = Router();
@@ -14,3 +15,5 @@ equiposRouter.get('/:codigo/bateria', getBateria);
 equiposRouter.get('/:codigo/bloques', getBloques);
 equiposRouter.get('/:codigo/resumen', getResumen);
 equiposRouter.get('/:codigo/mediciones', getMediciones);
+// Ficha del CERO (solo lectura): :cero = codigo, equipo_id o equipo_num
+equiposRouter.get('/:cero/ficha', getFicha);

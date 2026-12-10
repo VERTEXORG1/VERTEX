@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const repo = vi.hoisted(() => ({
+  leerCiclos: vi.fn(), leerUbicaciones: vi.fn(), mesCerrado: vi.fn(), leerOrdenes: vi.fn(), leerRepuestos: vi.fn(),
+  leerPersonal: vi.fn(), leerHorasMes: vi.fn(), leerFallasMes: vi.fn(), leerMttrMes: vi.fn(), leerPreventivosMes: vi.fn(),
+  leerToleranciaDias: vi.fn(),
+}));
+vi.mock('../mantenimiento.repository', () => repo);
+
+import { calcularCero, columnaOrden, leerKpi, leerMantenimiento, mesDelCorte, romano } from '../mantenimiento.service';
+
+const D = (s: string) => new Date(s);
+const CORTE = D('2026-08-01T05:00:00Z');
+const ciclo = (extra: object = {}) => ({
+  equipo_num: 153, codigo: 'CERO-001', prev_ultimo: null, n_reinicios: 0, primera: D('2026-07-01T19:05:00Z'),
+  plan_cada_dias: 90, plan_cada_horas: null, plan_desde: D('2026-07-01T00:00:00Z'),
+  seg_ciclo: 360 * 3600, seg_7d: 70 * 3600, n_7d: 2016, ...extra,
+});
+const ubic = { equipo_num: 153, lugar_nombre: 'Línea 2', lugar_linea: 2, conn_linea_codigo: 'L2', caja_codigo: 'L2-C03', rol: 'BOMBA' };
+
+beforeEach(() => {
+  Object.values(repo).forEach((m) => m.mockReset());
+  repo.leerCiclos.mockResolvedValue([]);
+  repo.leerUbicaciones.mockResolvedValue([]);
+  repo.mesCerrado.mockResolvedValue(false);
+  repo.leerOrdenes.mockResolvedValue([]);
+  repo.leerRepuestos.mockResolvedValue([]);
+  repo.leerPersonal.mockResolvedValue([]);
+  repo.leerHorasMes.mockResolvedValue([]);
+  repo.leerFallasMes.mockResolvedValue([]);
+  repo.leerMttrMes.mockResolvedValue([]);
+  repo.leerPreventivosMes.mockResolvedValue([]);
+  repo.leerToleranciaDias.mockResolvedValue(null);
+});
+
+describe('ciclo de un CERO', () => {
+  it('fechas SAP y de horas, horas al dia SAP y ubicacion', () => {
+    const c = calcularCero(ciclo(), ubic, CORTE);
+    // inicio = max(vigente_desde, primera lectura) = 01/07 19:05; SAP = +90 d; ritmo = 70/7 = 10 h/dia; cada_horas = 90*24 = 2160
+    expect(c.cicloInicio).toBe('2026-07-01T19:05:00.000Z');
+    expect(c.fechaSap).toBe('2026-09-29T19:05:00.000Z');
+    expect(c.cadaHoras).toBe(2160);
+    expect(c.ritmoHorasDia).toBe(10);
+    expect(c.horasCiclo).toBe(360);
+    // faltan 1800 h a 10 h/dia = 180 dias desde el corte
+    expect(c.fechaHoras).toBe(new Date(CORTE.getTime() + 180 * 86_400_000).toISOString());
+    // SAP en ~59 dias: 360 + 10 * 59.6 h
+    expect(c.horasAlSap).toBeGreaterThan(950);
+    expect(c.diasCiclo).toBe(30);
+    expect(c).toMatchObject({ grupo: 'L2', linea: 2, caja: 'L2-C03', rol: 'BOMBA', cicloNumero: 1, cicloRomano: 'I' });
+  });
+
+  it('ritmo 0 -> fechaHoras null (con lecturas en marcha 0 h y sin lecturas)', () => {
+    expect(calcularCero(ciclo({ seg_7d: 0 }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: 0, fechaHoras: null });
+    expect(calcularCero(ciclo({ seg_7d: null, n_7d: 0 }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: null, fechaHoras: null, horasAlSap: null });
+  });
+
+  it('preventivo que reinicia: ciclo II desde esa fecha; sin ubicacion -> DISP', () => {
+    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-20T12:00:00Z'), n_reinicios: 1 }), undefined, CORTE);
+    expect(c).toMatchObject({ cicloNumero: 2, cicloRomano: 'II', cicloInicio: '2026-07-20T12:00:00.000Z', grupo: 'DISP', linea: null, caja: null });
+  });
+
+  it('sin lecturas usa vigente_desde; Banco 1 -> B1', () => {
+    const c = calcularCero(ciclo({ primera: null }), { ...ubic, lugar_nombre: 'Banco 1', lugar_linea: null, conn_linea_codigo: null }, CORTE);
+    expect(c.cicloInicio).toBe('2026-07-01T00:00:00.000Z');
+    expect(c.grupo).toBe('B1');
+  });
+
+  it('romano y mes del corte (hora de Colombia)', () => {
+    expect(romano(4)).toBe('IV');
+    expect(mesDelCorte(CORTE).mes).toBe('2026-07');
+    expect(mesDelCorte(D('2026-12-10T15:00:00Z')).mes).toBe('2026-12');
+  });
+});
+
+describe('columnas de ordenes', () => {
+  const base = { estado: 'ABIERTA', espera_repuesto_min: null, llegada_lugar_en: null, regreso_en: null };
+  it('CERRADA / ESPERANDO REPUESTO / EN BANCO / ABIERTA', () => {
+    expect(columnaOrden({ ...base, estado: 'CERRADA', regreso_en: D('2026-07-02T00:00:00Z') })).toBe('CERRADA');
+    expect(columnaOrden({ ...base, espera_repuesto_min: 30, llegada_lugar_en: D('2026-07-02T00:00:00Z') })).toBe('ESPERANDO REPUESTO');
+    expect(columnaOrden({ ...base, llegada_lugar_en: D('2026-07-02T00:00:00Z') })).toBe('EN BANCO');
+    expect(columnaOrden({ ...base, espera_repuesto_min: 30, llegada_lugar_en: D('2026-07-02T00:00:00Z'), regreso_en: D('2026-07-03T00:00:00Z') })).toBe('ABIERTA');
+    expect(columnaOrden(base)).toBe('ABIERTA');
+  });
+});
+
+describe('leerMantenimiento', () => {
+  it('arma la respuesta; repuestos null sin intervenciones del mes y 0 con ellas', async () => {
+    repo.leerCiclos.mockResolvedValue([ciclo()]);
+    repo.leerUbicaciones.mockResolvedValue([ubic]);
+    repo.leerOrdenes.mockResolvedValue([{
+      intervencion_id: 'A', numero_sap: '4001', cero: 'CERO-001', tipo: 'CORRECTIVO', estado: 'ABIERTA', lugar: 'Banco 1', trabajo_min: 90,
+      fecha_inicio: D('2026-07-05T10:00:00Z'), fecha_fin: null, retirado_en: D('2026-07-05T10:00:00Z'), llegada_lugar_en: D('2026-07-05T11:00:00Z'),
+      regreso_en: null, espera_repuesto_min: 0, prioridad: 'ALTA',
+    }]);
+    repo.leerRepuestos.mockResolvedValue([{ codigo: 'R1', nombre: 'Sello', tipo_componente: 'Sellos', usados: null, sin_existencia: null, intervenciones_mes: 0 }]);
+    let r = await leerMantenimiento({ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' });
+    expect(r.corte).toBe('2026-08-01T05:00:00.000Z');
+    expect(r.ceros[0].cero).toBe('CERO-001');
+    expect(r.ordenes[0]).toMatchObject({ columna: 'EN BANCO', horas: 1.5, lugar: 'Banco 1' });
+    expect(r.repuestos[0]).toMatchObject({ usadosMes: null, vecesSinExistencia: null });
+    repo.leerRepuestos.mockResolvedValue([{ codigo: 'R1', nombre: 'Sello', tipo_componente: 'Sellos', usados: null, sin_existencia: null, intervenciones_mes: 3 }]);
+    r = await leerMantenimiento({ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' });
+    expect(r.repuestos[0]).toMatchObject({ usadosMes: 0, vecesSinExistencia: 0 });
+    expect(repo.leerCiclos).toHaveBeenCalledWith(D('2026-08-01T05:00:00Z'));
+  });
+
+  it('sin periodo usa ahora como corte; 400 por parametros invalidos', async () => {
+    const ahora = D('2026-12-10T15:00:00Z');
+    expect((await leerMantenimiento({}, ahora)).corte).toBe(ahora.toISOString());
+    await expect(leerMantenimiento({ desde: 'x', hasta: '2026-08-01' })).rejects.toMatchObject({ status: 400 });
+    await expect(leerMantenimiento({ desde: '2026-07-01' })).rejects.toMatchObject({ status: 400 });
+    await expect(leerMantenimiento({ desde: '2026-08-01', hasta: '2026-07-01' })).rejects.toMatchObject({ status: 400 });
+    await expect(leerMantenimiento({ desde: '2026-01-01', hasta: '2026-08-01' })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('leerKpi', () => {
+  it('0 fallas -> mtbf null; mttr y preventivo null sin datos; top por CERO', async () => {
+    repo.leerHorasMes.mockResolvedValue([{ equipo_num: 153, codigo: 'CERO-001', seg: 100 * 3600 }, { equipo_num: 154, codigo: 'CERO-002', seg: 50 * 3600 }]);
+    repo.leerUbicaciones.mockResolvedValue([ubic, { ...ubic, equipo_num: 154, lugar_linea: 3 }]);
+    const r = await leerKpi({ mes: '2026-07' });
+    expect(r.mes).toBe('2026-07');
+    expect(r.planta).toMatchObject({ horasMarcha: 150, fallas: 0, mtbf: null, mttr: null, preventivoATiempo: null });
+    expect(r.porLinea).toHaveLength(6);
+    expect(r.porLinea[1]).toMatchObject({ etiqueta: 'L2', horasMarcha: 100 });
+    expect(r.porCero[0]).toMatchObject({ etiqueta: 'CERO-001', horasMarcha: 100, mtbf: null });
+  });
+
+  it('con fallas calcula mtbf, mttr y % de preventivos a tiempo (tolerancia)', async () => {
+    repo.leerHorasMes.mockResolvedValue([{ equipo_num: 153, codigo: 'CERO-001', seg: 100 * 3600 }]);
+    repo.leerUbicaciones.mockResolvedValue([ubic]);
+    repo.leerFallasMes.mockResolvedValue([{ equipo_num: 153, fallas: 4 }]);
+    repo.leerMttrMes.mockResolvedValue([{ equipo_num: 153, horas: 2 }, { equipo_num: 153, horas: 4 }]);
+    repo.leerToleranciaDias.mockResolvedValue(7);
+    const prog = D('2026-07-10T00:00:00Z');
+    const p = { equipo_num: 153, fecha_programada: prog, fecha_ultima_sap: null, prev_fin: null, cada_dias: 90, plan_desde: null };
+    repo.leerPreventivosMes.mockResolvedValue([
+      { ...p, fecha_fin: D('2026-07-16T00:00:00Z') }, // dentro de 7 d
+      { ...p, fecha_fin: D('2026-07-20T00:00:00Z') }, // tarde
+    ]);
+    const r = await leerKpi({ mes: '2026-07' });
+    expect(r.planta).toMatchObject({ fallas: 4, mtbf: 25, mttr: 3, preventivoATiempo: 50 });
+  });
+
+  it('400 con mes invalido', async () => {
+    for (const mes of [undefined, '2026-13', '2026-7', 'julio']) await expect(leerKpi({ mes })).rejects.toMatchObject({ status: 400 });
+  });
+});

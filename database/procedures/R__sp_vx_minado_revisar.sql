@@ -170,7 +170,15 @@ BEGIN
                LEFT(CONCAT(N'Paro ', p.paro_id, N' (', p.alcance, N', ', p.estado, N'): inicio ', CONVERT(VARCHAR(19), p.inicio, 120),
                            N' UTC sin fin; el mes terminó el ', CONVERT(VARCHAR(19), @fin, 120), N' UTC.'), 400)
         FROM #f f JOIN dbo.Paros p ON f.Tabla = N'Paros' AND f.Clave = CONVERT(NVARCHAR(100), p.paro_id)
-        WHERE p.fin IS NULL AND p.inicio < DATEADD(DAY, -1, @fin);
+        LEFT JOIN dbo.Tomas tm ON tm.toma_id = p.toma_id
+        LEFT JOIN dbo.Equipos eq ON eq.equipo_id = p.equipo_id
+        WHERE p.fin IS NULL AND p.inicio < DATEADD(DAY, -1, @fin)
+          -- [09/12/2026] Es normal que siga abierto si el equipo/toma no volvio a marchar en el mes (sigue parado): solo es error si
+          -- hay una sesion de marcha posterior al inicio del paro dentro del mes. Un paro sin toma ni equipo (linea, caja) conserva la regla anterior.
+          AND (p.toma_id IS NULL AND p.equipo_id IS NULL
+               OR EXISTS (SELECT 1 FROM dbo.SesionesMarcha s
+                          WHERE s.estado <> 'DESCARTADA' AND s.inicio > p.inicio AND s.inicio < @fin
+                            AND ((tm.toma_num IS NOT NULL AND s.toma_num = tm.toma_num) OR (eq.equipo_num IS NOT NULL AND s.equipo_num = eq.equipo_num))));
         INSERT #ok VALUES ('PARO_SIN_FIN');
     END TRY
     BEGIN CATCH
@@ -362,7 +370,9 @@ BEGIN
                LEFT(CONCAT(N'Tramo ', t.tramo_id, N' (lote ', t.lote_id, N', línea ', t.linea, N'): inicio ', CONVERT(VARCHAR(19), t.inicio_real, 120),
                            N' UTC sin fin real.'), 400)
         FROM #f f JOIN dbo.ProduccionTramos t ON f.Tabla = N'ProduccionTramos' AND f.Clave = CONVERT(NVARCHAR(100), t.tramo_id)
-        WHERE t.fin_real IS NULL AND t.inicio_real < DATEADD(DAY, -1, @fin);
+        JOIN dbo.ProduccionLotes lx ON lx.lote_id = t.lote_id
+        WHERE t.fin_real IS NULL AND t.inicio_real < DATEADD(DAY, -1, @fin)
+          AND NOT (lx.estado IN ('EN_PROCESO', 'DETENIDO') AND COALESCE(lx.fin_vigente, lx.fin_prog) >= DATEADD(DAY, -1, @fin));   -- lote en curso al fin del mes (EN TRANSICION): no es error
         INSERT #ok VALUES ('TRAMO_SIN_CIERRE');
     END TRY
     BEGIN CATCH

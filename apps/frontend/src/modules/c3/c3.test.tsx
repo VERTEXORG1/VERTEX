@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
 import { ArbolC3 } from './ArbolC3';
 import { SeleccionProvider, useSeleccion } from './seleccion';
@@ -131,6 +131,34 @@ describe('árbol y selección de C3', () => {
   });
 });
 
+describe('árbol: CEROS activos en el período', () => {
+  const momento = {
+    periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', esAhora: false },
+    linea: { id: 'g1', codigo: 'L1', activaPorCalendario: true }, lote: null, lotes: [],
+    ceros: [
+      { ceroId: 'a', codigo: 'CERO-011', cajaId: 'x', cajaCodigo: 'L1-C01', activoEnPeriodo: true, lote: null, horasEnMarcha: 10, ultimaLectura: null },
+      { ceroId: 'b', codigo: 'CERO-012', cajaId: 'y', cajaCodigo: 'L1-C02', activoEnPeriodo: false, lote: null, horasEnMarcha: 0, ultimaLectura: null },
+    ],
+    cajas: [],
+  };
+  it('lista todos los CEROS de la línea, pero solo los activos en el período se pueden elegir; pide el momento una sola vez', async () => {
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => momento }) as Response);
+    vi.stubGlobal('fetch', f);
+    montar();
+    fireEvent.click(screen.getByText('Línea 1'));
+    await waitFor(() => expect((within(screen.getByLabelText('CERO')).getByText('CERO-012 · inactivo') as HTMLOptionElement).disabled).toBe(true));
+    const op = (t: string) => within(screen.getByLabelText('CERO')).getByText(t) as HTMLOptionElement;
+    expect(op('CERO-011').disabled).toBe(false);
+    // CERO-013 no vino en el momento: visible pero no seleccionable
+    expect(op('CERO-013 · inactivo').disabled).toBe(true);
+    expect(within(screen.getByLabelText('CERO')).getAllByRole('option')).toHaveLength(4);
+    const urls = f.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls.filter((u) => u.includes('/api/periodo/momento'))).toHaveLength(1);
+    expect(urls[0]).toContain('linea=1');
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('C3Page: teclado y carga', () => {
   it('1–9 cambian de pestaña, Esc limpia y los campos ignoran las teclas; error con reintento', async () => {
     vi.resetModules();
@@ -153,7 +181,7 @@ describe('C3Page: teclado y carga', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Equipos');
     expect(screen.getByTestId('pestana-contenido').textContent).toContain('CERO-011');
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
+    expect(screen.getAllByText('Elige un CERO en el árbol.').length).toBeGreaterThan(0);
     expect(screen.getByTestId('selchip').textContent).toBe('Sin selección');
     vi.unstubAllGlobals();
     vi.doUnmock('../consola/ConsolaPage');

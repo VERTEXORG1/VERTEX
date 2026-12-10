@@ -1,0 +1,147 @@
+// @ts-nocheck
+/*
+ * Reproducción fiel de la pestaña Bandeja del boceto C3 (boceto_C3_trabajo.html, «03 · BANDEJA», líneas ~1502–1616):
+ * grafCaso, vistaBandeja, frecPlano, sospPlano y paretoBandeja. Devuelven las mismas cadenas HTML/SVG del boceto.
+ * Solo cambian los datos: salen del contrato (src/contracts/bandeja.ts) y la serie real del caso; lo que falta es «—».
+ * El dibujo de la caja/CERO (escena) es el de Planta (plantaSvg.ts). Código portado casi literal, sin tipos a propósito.
+ */
+import { crearPlanta } from '../planta/plantaSvg';
+import { REFUERZOS, TIPOS, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
+import { formatearFechaHora } from '../../../shared/hora/horaColombia';
+
+export const SUBS_BJ = [['rev', 'Pendientes'], ['hist', 'Historial'], ['pareto', 'Pareto']];
+const PASOS = ['Lectura cada segundo', 'Regla con umbral', 'Advertencia «posible»', 'Una persona revisa', 'Causa anotada'];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fx = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
+
+function hilo(pasos, fijo) {
+  const HOLD = 5, n = pasos.length, T = n * HOLD, k = 'vxb-hglow' + n;
+  return `<div class="hilo" aria-label="Recorrido">${pasos.map((h, i) => `${i ? '<i></i>' : ''}<span class="${i === fijo ? 'fijo' : ''}" style="--T:${T}s;--d:${i * HOLD}s;--kf:${k}" title="${h}">${h}</span>`).join('')}</div>`;
+}
+
+const paso = (rango) => { const raw = rango / 4 || 1, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+
+/** Gráfica del caso con la serie real; '' si no hay lecturas (la vista pone «Sin lecturas para este caso»). */
+export function grafCaso(b, serie, H = 240) {
+  const W = 520, B = H - 40, A = H - 70, x0 = 42, x1 = W - 10;
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="sheet" role="img" aria-label="Gráfica del caso">`;
+  const tit = (t) => { s += `<text x="0" y="14" font-size="13" letter-spacing="2" fill="#2BE0F0">${esc(String(t).toUpperCase())}</text>`; };
+  if (b.grafica === 'componente') {
+    tit(`DESDE EL CAMBIO DE COMPONENTE · ${b.cero ?? '—'}`);
+    s += `<rect x="${x0}" y="80" width="${(x1 - x0) * .55}" height="40" fill="#A98BFF" opacity=".35"/><text x="${x0 + 8}" y="105" font-size="12" fill="#DCE6E2">${esc(b.detalle || '—')}</text><rect x="${x0 + (x1 - x0) * .55}" y="80" width="${(x1 - x0) * .45}" height="40" fill="none" stroke="#F6B83C" stroke-dasharray="5 4"/><text x="${x0 + (x1 - x0) * .55 + 8}" y="105" font-size="12" fill="#F6B83C">prueba pendiente</text><text x="${x0}" y="160" font-size="12" fill="#86999A">Antes de ponerlo en marcha: revisar impeller y cuerpo de bomba.</text>`;
+    return s + '</svg>';
+  }
+  const pts = (serie?.puntos || []).filter((p) => p.v != null && Number.isFinite(new Date(p.t).getTime()));
+  if (!serie || !pts.length) return '';
+  const u = serie.unidad || '';
+  const ts = pts.map((p) => new Date(p.t).getTime()), t0 = Math.min(...ts), t1 = Math.max(...ts);
+  const xT = (ms) => (t1 === t0 ? (x0 + x1) / 2 : x0 + (ms - t0) / (t1 - t0) * (x1 - x0));
+  const vs = pts.map((p) => p.v), um = serie.umbral?.valor;
+  let lo = Math.min(0, ...vs), hi = Math.max(...vs, Number.isFinite(um) ? um : -Infinity);
+  const st = paso(hi - lo || 1); lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st; if (hi === lo) hi = lo + st;
+  const yV = (v) => B - (v - lo) / (hi - lo) * A;
+  tit(serie.titulo || b.cabecera);
+  if (!(st > 0) || !Number.isFinite(lo) || !Number.isFinite(hi)) return ''; // guarda: un paso nulo dejaría el bucle sin fin
+  for (let v = lo, k = 0; v <= hi + st / 100 && k < 50; v += st, k++) s += `<path d="M${x0} ${yV(v)}H${x1}" stroke="#16242A"/><text x="${x0 - 6}" y="${yV(v) + 3}" text-anchor="end" class="lblm">${fx(v, st < 1 ? 1 : 0)} ${esc(u)}</text>`;
+  if (Number.isFinite(um)) s += `<path d="M${x0} ${yV(um)}H${x1}" stroke="#F6B83C" stroke-dasharray="5 4"/><text x="${x1}" y="${yV(um) - 5}" text-anchor="end" font-size="10.5" fill="#F6B83C">${esc(serie.umbral.texto || '')}</text>`;
+  if (b.grafica === 'nodo') {
+    const w = Math.max(2, (x1 - x0) / pts.length - 4);
+    pts.forEach((p, i) => { const ok = p.v > 0, x = xT(ts[i]); s += `<rect x="${x - w / 2}" y="${ok ? 30 : B - 8}" width="${w}" height="${ok ? A : 8}" fill="${ok ? '#2BE0F0' : '#FF5468'}" opacity="${ok ? .55 : 1}"/>`; });
+  } else {
+    let p = ''; pts.forEach((q, i) => { p += (i ? 'L' : 'M') + xT(ts[i]).toFixed(1) + ' ' + yV(q.v).toFixed(1); });
+    s += `<path d="${p}" fill="none" stroke="#2BE0F0" stroke-width="2"/>`;
+  }
+  if (serie.marca) {
+    const m = new Date(serie.marca.t).getTime();
+    if (Number.isFinite(m)) {
+      const xm = Math.min(x1, Math.max(x0, xT(m))), ym = (() => { let k = 0; ts.forEach((t, i) => { if (Math.abs(t - m) < Math.abs(ts[k] - m)) k = i; }); return yV(vs[k]); })();
+      if (b.grafica === 'corte' || b.grafica === 'tension') s += `<rect x="${xm - 8}" y="30" width="16" height="${A}" fill="#FF5468" opacity=".1"/>`;
+      s += `<circle cx="${xm}" cy="${ym}" r="5.5" fill="none" stroke="#F6B83C" stroke-width="2" class="halo"/><text x="${xm > (x0 + x1) / 2 ? xm - 8 : xm + 8}" y="${ym - 8}" text-anchor="${xm > (x0 + x1) / 2 ? 'end' : 'start'}" font-size="11" fill="#F6B83C">${esc(serie.marca.texto || '')}</text>`;
+    }
+  }
+  s += `<text x="${x0}" y="${H - 18}" class="lblm">${formatearFechaHora(t0)} → ${formatearFechaHora(t1)}</text>`;
+  return s + '</svg>';
+}
+
+/** Caso «cambio de frecuencia»: motivo corregible; origen y caudal solo lectura */
+function frecPlano(f, frecMot) {
+  const m = frecMot || f.motivo || '';
+  const opts = ['VISCOSIDAD', 'GRAMAJE', 'OTRO'];
+  if (m && !opts.includes(m)) opts.unshift(m);
+  return `<section class="plano" data-pend="motivo minado en ~60 % de los cambios; el origen queda DESCONOCIDO hasta el estudio del GA500 (¿informa teclado vs PLC?)"><div class="plt"><span>Cambio de frecuencia · ${fx(f.antesHz, 1)} → ${fx(f.despuesHz, 1)} Hz</span><span>EventosInversor (V021)</span></div><div class="frm"><label>Motivo</label><span class="cfgc"><select class="inp" id="frecMot">${m ? '' : '<option value="">—</option>'}${opts.map((x) => `<option ${x === m ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><code>motivo_valor_id · MOTIVO_OPERARIO</code></span>
+    <label>Origen</label><span class="cfgc"><input class="inp" value="${esc(f.origen ?? '—')}" readonly><code>origen_frecuencia (solo lectura)</code></span><label>Caudal del flujómetro</label><span class="cfgc"><input class="inp" value="${f.caudalLh == null ? '— no adquirido' : fx(f.caudalLh, 1) + ' L/h'}" readonly style="color:var(--dim)"><code>caudal_lh (L/h)</code></span></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" data-toast="Boceto: guarda el motivo del cambio (EventosInversor.motivo_valor_id); queda en Registros">Guardar motivo</button></div></section>`;
+}
+
+/** Desenlace A/B/C: solo cuando la causa es «Sospecha de defecto» (Paros.desenlace_defecto) */
+function sospPlano(causa) {
+  return `<section class="plano" id="sospABC" data-pend="se cierra al confirmar si el problema siguió en la línea" style="${/Sospecha de defecto/.test(causa || '') ? '' : 'display:none'}"><div class="plt"><span>Desenlace de la sospecha de defecto</span><span>Paros.desenlace_defecto</span></div><div class="row">${[['A', 'desapareció · con anomalía en el CERO'], ['B', 'desapareció · sin anomalía'], ['C', 'siguió · no era el CERO']].map(([k, n]) => `<label class="nota" style="margin:0"><input type="radio" name="desABC" value="${k}" ${k === 'A' ? 'checked' : ''}> <b>${k}</b> ${n}</label>`).join('')}</div></section>`;
+}
+
+export function paretoBandeja(pareto) {
+  const d = (pareto || []).map((x) => [x.causa, x.minutos]);
+  const cab = hilo(PASOS, 4);
+  if (!d.length) return cab + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin paros minados en el período</div>`;
+  const mx = Math.max(...d.map((x) => x[1]), 1), tot = d.reduce((a, x) => a + x[1], 0) || 1; let acc = 0;
+  let s = `<div class="marco" style="padding:14px"><span class="mt">Pareto de causas · minutos de paro del período</span><svg class="sheet" viewBox="0 0 1200 ${d.length * 44 + 30}" role="img" aria-label="Pareto">`;
+  d.forEach(([n, m], i) => {
+    acc += m; const y = 14 + i * 44, w = m / mx * 700;
+    s += `<text x="0" y="${y + 20}" font-size="12.5" fill="#DCE6E2">${esc(n)}</text><rect x="260" y="${y + 6}" width="${w}" height="20" fill="${i < 3 ? 'rgba(246,184,60,.35)' : 'rgba(134,153,154,.25)'}" stroke="${i < 3 ? '#F6B83C' : '#506468'}"/>
+      <text x="${266 + w}" y="${y + 21}" font-family="Consolas,monospace" font-size="11.5" fill="#DCE6E2">${fx(m)} min</text><text x="1190" y="${y + 21}" text-anchor="end" font-family="Consolas,monospace" font-size="11.5" fill="#86999A">${fx(acc / tot * 100)} % acumulado</text>`;
+  });
+  return cab + s + '</svg></div>';
+}
+
+/**
+ * E: { sub, bfil, linea, band (id), causaSel {id: causaId}, frecMot, serie (SerieCaso | 'cargando' | 'error' | null), ahora, cargando }
+ * R: RespuestaBandeja
+ */
+export function crearBandeja(D, R, E) {
+  const P = crearPlanta(D, { caja: null, linea: null, fuera: null, guia: -1, ficha: null, sel: { cero: null }, flash: false });
+  const { escena } = P;
+  const subs = `<div class="subs" style="margin:0 0 8px;justify-content:flex-end">${SUBS_BJ.map(([k, n]) => `<button type="button" class="subc ${E.sub === k ? 'on' : ''}" data-bjsub="${k}">${n}</button>`).join('')}</div>`;
+  function vistaBandeja() {
+    if (E.sub === 'pareto') return subs + paretoBandeja(R.pareto);
+    const items = filtrarCasos(R.casos, E);
+    const cnt = (g) => R.casos.filter((c) => (E.sub === 'hist') === !!c.resuelto && (!E.linea || c.linea === E.linea) && c.grupo === g).length;
+    const filtros = `<div class="seg" style="margin:0 0 8px"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos los tipos</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cnt('adv')}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cnt('paro')}</button></div>`;
+    let h = hilo(PASOS, 3) + subs + filtros;
+    if (R.cargando) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Cargando…</div>`;
+    if (!items.length) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Nada ${E.sub === 'hist' ? 'resuelto todavía en este filtro' : 'pendiente en este filtro'}.</div>`;
+    const it = items.find((b) => b.id === E.band) || items[0];
+    const [ico, col] = TIPOS[it.tipo] || ['▲', '#F6B83C'];
+    const c = it.cero ? D.CEROS[it.cero] : null;
+    const sug = nombreCausa(R.causas, it.causaSugeridaId);
+    const elegidaId = E.causaSel[it.id] ?? it.causaId ?? null;
+    const elegida = elegidaId != null;
+    const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
+    h += `<div class="bjgrid"><div class="lwrap"><div class="lista" id="blist">`;
+    items.forEach((b) => { const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C']; h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(b.titulo)}</b><small>${esc(b.detalle)}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`; });
+    h += `</div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(it.cabecera)}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
+    let esc1 = '';
+    const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
+    if (cj || (c && !huerf)) { try { esc1 = escena({ cj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
+    let graf = '';
+    if (it.grafica !== 'componente' && E.serie === 'cargando') graf = '<div class="nota" style="padding:20px 0">Cargando…</div>';
+    else {
+      graf = grafCaso(it, E.serie && typeof E.serie === 'object' ? E.serie : null);
+      if (!graf) graf = '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">Sin lecturas para este caso</div>';
+    }
+    const ref = REFUERZOS[it.grafica];
+    const refH = ref ? `<div class="ref">${ref.map((x) => `<div>${esc(x)}</div>`).join('')}<div class="si">Refuerzos cumplidos: ${it.refuerzos == null ? '—' : fx(it.refuerzos)} de ${ref.length}</div></div>` : '';
+    h += `<div class="casog"><div class="marco" style="padding:4px">${esc1 || '<div class="nota" style="padding:20px">Sin dibujo para este caso</div>'}</div><div class="casod">${graf}${refH}</div></div>`;
+    /* de la señal al costo: m² reales del contrato; el precio y el total quedan «—» (VER_COSTOS aún no existe en este frontend) */
+    const min = it.minutosParo, m2 = it.costo?.m2Perdidos;
+    const calc = m2 == null ? '—' : `${fx(m2)} m² × precio 🔒 = $ —`;
+    h += `<div class="sec cmp">De la señal al costo: qué afecta esta alerta</div><div class="cad1 cmp">
+    <div class="es1"><small>${it.grupo === 'paro' ? 'Paro' : 'Señal'}</small><div>${min ? `«Paró ${fx(min)} min»` : `«${esc(it.cabecera)}» · sin paro aún`}</div></div><i></i>
+    <div class="es1 causa"><small>Causa ${elegida ? 'elegida' : 'sugerida'}</small><div id="cadCausa">${esc(causa)}</div></div><i></i>
+    <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero)} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
+    <div class="es1"><small>Lote</small><div>${it.lote ? `${esc(it.lote.codigo)} · ${esc(it.lote.producto ?? '—')} ${esc(it.lote.formato ?? '')}` : 'sin lote'}</div></div><i></i>
+    <div class="es1 cal" title="m² perdidos × precio de venta vigente; el precio requiere permiso de costos"><small>m² perdidos × precio vigente = $</small><div>${calc}</div></div></div>`;
+    h += `<div class="acciones">${E.sub !== 'hist' ? `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><button class="btn pri" data-toast="Solo lectura por ahora: «Anotar causa» aún no escribe en la base">Anotar causa</button><button class="btn" data-toast="Solo lectura por ahora: «Crear revisión» aún no escribe en la base">Crear revisión</button><button class="btn" data-toast="Solo lectura por ahora: «Descartar» aún no escribe en la base" title="No es un paro real: se guarda con estado DESCARTADO y su motivo">Descartar</button><button class="btn" data-toast="Solo lectura por ahora: «Mover» aún no escribe en la base">Mover</button>` : `<span class="chip ok">${esc(nombreCausa(R.causas, it.causaId) ?? 'Resuelto')}</span>`}
+      ${it.cero ? `<button class="btn" data-eq="${esc(it.cero)}">Ver equipo →</button>` : `<button class="btn" data-caja="${esc(it.caja ?? '')}" data-linea="${it.linea ?? ''}">Ver caja →</button>`}</div>${it.frecuencia ? frecPlano(it.frecuencia, E.frecMot) : ''}${sospPlano(causa)}</div></div>`;
+    return h;
+  }
+  return { vistaBandeja };
+}

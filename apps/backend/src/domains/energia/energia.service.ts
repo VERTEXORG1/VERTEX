@@ -1,0 +1,283 @@
+import * as repo from './energia.repository';
+import type { FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
+import type {
+  EnergiaCero, EnergiaLinea, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergiaC3, Tarifa,
+} from './energia.types';
+
+export const MAX_DIAS = 62;
+/** Colombia = UTC-5 (sin horario de verano): el mes de la planta empieza a las 05:00 UTC. */
+const OFFSET_H = 5;
+const H = 3_600_000;
+const DIA_MS = 86_400_000;
+const LINEAS = [1, 2, 3, 4, 5, 6];
+
+export class ErrorEnergia extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+/**
+ * VER_COSTOS: Bandeja no filtra precios por rol (cualquier usuario autenticado ve precio y total), así que aquí es igual:
+ * todo usuario autenticado ve los pesos. Es el único punto a tocar el día que exista el permiso VER_COSTOS.
+ */
+export function puedeVerCostos(roles: string[] | undefined): boolean {
+  return Array.isArray(roles);
+}
+
+export interface EntradaEnergia { desde?: unknown; hasta?: unknown; lote?: unknown }
+
+function fechaIso(valor: unknown, nombre: string): Date | null {
+  if (valor === undefined || valor === '') return null;
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(valor)) throw new ErrorEnergia(400, `«${nombre}» debe ser una fecha ISO.`);
+  const conZona = /(Z|[+-]\d{2}:?\d{2})$/.test(valor) || !valor.includes('T') ? valor : `${valor}Z`;
+  const f = new Date(valor.includes('T') ? conZona : `${valor}T00:00:00Z`);
+  const [a, m, d] = valor.slice(0, 10).split('-').map(Number);
+  const dia = new Date(Date.UTC(a, m - 1, d));
+  if (Number.isNaN(f.getTime()) || dia.getUTCMonth() !== m - 1 || dia.getUTCDate() !== d) throw new ErrorEnergia(400, `«${nombre}» no es una fecha válida.`);
+  return f;
+}
+
+export function inicioMes(f: Date): Date {
+  const c = new Date(f.getTime() - OFFSET_H * H);
+  return new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), 1, OFFSET_H));
+}
+export function sumarMeses(inicio: Date, n: number): Date {
+  const c = new Date(inicio.getTime() - OFFSET_H * H);
+  return new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + n, 1, OFFSET_H));
+}
+const claveMes = (inicio: Date): string => new Date(inicio.getTime() - OFFSET_H * H).toISOString().slice(0, 7);
+/** Fecha calendario de Colombia (medianoche UTC) del instante. */
+const diaColombia = (f: Date): Date => {
+  const c = new Date(f.getTime() - OFFSET_H * H);
+  return new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate()));
+};
+
+const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
+const fecha = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+const redondeo = (v: number, d = 3): number => Math.round(v * 10 ** d) / 10 ** d;
+const suma = (xs: (number | null)[]): number | null => {
+  const v = xs.filter((x): x is number => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+};
+
+/** Estado de calendario que más tiempo cubre [desde,hasta); sin filas = ACTIVA (misma regla de Producción). */
+export function activaDominante(filas: FilaCalendario[], linea: number, desde: Date, hasta: Date): boolean {
+  const t: Record<string, number> = {};
+  for (const c of filas.filter((x) => x.linea === linea)) {
+    const a = Math.max(c.desde.getTime(), desde.getTime());
+    const b = Math.min(c.hasta ? c.hasta.getTime() : hasta.getTime(), hasta.getTime());
+    if (b > a) t[c.estado] = (t[c.estado] ?? 0) + (b - a);
+  }
+  let mejor = 'ACTIVA';
+  let max = 0;
+  for (const e of ['ACTIVA', 'PARO_PROGRAMADO', 'APAGADA_PROGRAMA']) if ((t[e] ?? 0) > max) { max = t[e]; mejor = e; }
+  return mejor === 'ACTIVA';
+}
+
+/** Tarifa vigente el día `dia` (la de desde más reciente que cubre el día). */
+export function tarifaDelDia(tarifas: FilaTarifa[], dia: Date): FilaTarifa | null {
+  const t = dia.getTime();
+  const vig = tarifas.filter((x) => x.cop_kwh !== null && x.desde.getTime() <= t && (!x.hasta || x.hasta.getTime() >= t));
+  return vig.length ? vig.reduce((a, b) => (b.desde.getTime() >= a.desde.getTime() ? b : a)) : null;
+}
+
+/** Corta [desde,hasta) en los límites de mes de Colombia. */
+export function segmentosPorMes(desde: Date, hasta: Date): { ini: Date; fin: Date }[] {
+  const seg: { ini: Date; fin: Date }[] = [];
+  let ini = desde;
+  while (ini < hasta) {
+    const corte = sumarMeses(inicioMes(ini), 1);
+    const fin = corte < hasta ? corte : hasta;
+    seg.push({ ini, fin });
+    ini = fin;
+  }
+  return seg;
+}
+
+async function resolverPeriodo(entrada: EntradaEnergia, ahora: Date) {
+  if (entrada.lote !== undefined && entrada.lote !== '') {
+    const s = String(entrada.lote);
+    if (!/^\d{1,9}$/.test(s) || Number(s) < 1) throw new ErrorEnergia(400, '«lote» debe ser un número de lote.');
+    const l = await repo.leerLote(Number(s));
+    if (!l) throw new ErrorEnergia(404, 'El lote no existe.');
+    const d = l.inicio_real ?? l.inicio_prog;
+    if (!d) throw new ErrorEnergia(400, 'El lote aún no tiene fecha de inicio.');
+    let h = l.fin_real ?? ahora;
+    if (h.getTime() <= d.getTime()) h = new Date(d.getTime() + 60_000);
+    return { desde: d, hasta: h, modo: 'lote' as const, loteId: l.lote_id, soloLinea: l.linea };
+  }
+  const d = fechaIso(entrada.desde, 'desde');
+  const h = fechaIso(entrada.hasta, 'hasta');
+  if (!d && !h) {
+    const ult = await repo.leerUltimoLote(ahora);
+    const ini = inicioMes(ult ? (ult.inicio_real ?? ult.inicio_prog ?? ahora) : ahora);
+    return { desde: ini, hasta: sumarMeses(ini, 1), modo: 'mes' as const, loteId: null, soloLinea: null };
+  }
+  if (!d || !h) throw new ErrorEnergia(400, 'Indique «desde» y «hasta» juntos, o ninguno para el mes del último lote.');
+  if (h.getTime() <= d.getTime()) throw new ErrorEnergia(400, '«hasta» debe ser posterior a «desde».');
+  if ((h.getTime() - d.getTime()) / DIA_MS > MAX_DIAS) throw new ErrorEnergia(400, `El período no puede pasar de ${MAX_DIAS} días.`);
+  return { desde: d, hasta: h, modo: 'mes' as const, loteId: null, soloLinea: null };
+}
+
+export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean, ahora: Date = new Date()): Promise<RespuestaEnergiaC3> {
+  const { desde, hasta, modo, loteId, soloLinea } = await resolverPeriodo(entrada, ahora);
+  const segs = segmentosPorMes(desde, hasta);
+  const ventanaMeses = { ini: inicioMes(desde), fin: sumarMeses(inicioMes(new Date(hasta.getTime() - 1)), 1) };
+  const mesHasta = inicioMes(new Date(hasta.getTime() - 1));
+  const fechaMes = (i: Date) => new Date(`${claveMes(i)}-01T00:00:00Z`);
+
+  const [energiaSegs, cajas, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
+    await Promise.all([
+      Promise.all(segs.map((s) => repo.leerEnergia(s.ini, s.fin, soloLinea))),
+      repo.leerCajas(desde, hasta, soloLinea),
+      repo.leerUltimasLecturas(desde, hasta),
+      repo.leerConectados(hasta, soloLinea),
+      repo.leerCalendario(desde, hasta),
+      repo.leerLotes(ventanaMeses.ini, ventanaMeses.fin),
+      repo.leerTarifas(),
+      repo.leerPrecios(),
+      repo.leerMedidores(),
+      repo.leerLecturasMedidor(fechaMes(sumarMeses(mesHasta, -4)), fechaMes(mesHasta)),
+      repo.leerOportunidad(desde, hasta, soloLinea),
+      repo.leerHorasTecnico(desde, hasta, soloLinea),
+      repo.leerRepuestos(desde, hasta, soloLinea),
+      verCostos ? repo.leerPrecioHora(diaColombia(new Date(hasta.getTime() - 1))) : Promise.resolve(null),
+    ]);
+
+  // --- CEROS: kWh y horas por equipo (todas las líneas/segmentos), línea y caja de la mayor parte del período
+  const energiaPlana = energiaSegs.flat();
+  const porCero = new Map<number, { codigo: string; kwh: number; seg: number; conDato: boolean; ventLinea: Map<number, number> }>();
+  for (const f of energiaPlana) {
+    const c = porCero.get(f.equipo_num) ?? { codigo: f.codigo, kwh: 0, seg: 0, conDato: false, ventLinea: new Map() };
+    c.kwh += Number(f.kwh ?? 0);
+    c.seg += Number(f.seg_marcha ?? 0);
+    c.conDato = true;
+    c.ventLinea.set(f.linea, (c.ventLinea.get(f.linea) ?? 0) + Number(f.ventanas ?? 0));
+    porCero.set(f.equipo_num, c);
+  }
+  const marcha = new Map(ultimas.map((u) => [u.equipo_num, Number(u.seg_marcha ?? 0) > 0]));
+  const ceros: EnergiaCero[] = [];
+  const equipos = new Set<number>([...porCero.keys(), ...conectados.map((c) => c.equipo_num)]);
+  for (const num_ of equipos) {
+    const e = porCero.get(num_);
+    const con = conectados.find((c) => c.equipo_num === num_);
+    let linea = con?.linea ?? 0;
+    if (e) linea = [...e.ventLinea.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const cajasCero = cajas.filter((c) => c.equipo_num === num_ && c.linea === linea).sort((a, b) => Number(b.ventanas) - Number(a.ventanas));
+    ceros.push({
+      cero: e?.codigo ?? con!.codigo,
+      linea,
+      caja: cajasCero[0]?.caja ?? (con && con.linea === linea ? con.caja : null),
+      kwh: e?.conDato ? redondeo(e.kwh) : null,
+      horas: e?.conDato ? redondeo(e.seg / 3600) : null,
+      enMarcha: marcha.get(num_) ?? false,
+    });
+  }
+  ceros.sort((a, b) => a.linea - b.linea || (a.caja ?? '').localeCompare(b.caja ?? '') || a.cero.localeCompare(b.cero));
+
+  // --- Líneas: Σ kWh de sus CEROS (por segmento de mes, para tarifar mes a mes)
+  const kwhLineaSeg = (linea: number) => energiaSegs.map((filas) => {
+    const f = filas.filter((x) => x.linea === linea);
+    return f.length ? f.reduce((a, x) => a + Number(x.kwh ?? 0), 0) : null;
+  });
+  const kwhLinea = new Map(LINEAS.map((l) => [l, suma(kwhLineaSeg(l))]));
+  const totalKwh = suma([...kwhLinea.values()]);
+  const activaDe = new Map(LINEAS.map((l) => [l, activaDominante(calendario, l, desde, hasta)]));
+  const lineas: EnergiaLinea[] = LINEAS.map((l) => {
+    const k = kwhLinea.get(l) ?? null;
+    return {
+      linea: l,
+      kwh: k === null ? null : redondeo(k),
+      pct: k !== null && totalKwh ? redondeo((k / totalKwh) * 100, 1) : null,
+      activa: activaDe.get(l) ?? true,
+    };
+  });
+
+  // --- Tarifas
+  const tarifaFin = tarifaDelDia(tarifas, diaColombia(new Date(hasta.getTime() - 1)));
+  const tarifasOut: Tarifa[] = tarifas.map((t) => ({
+    desde: fecha(t.desde) as string, hasta: fecha(t.hasta), copKwh: verCostos ? num(t.cop_kwh) : null,
+    esEstimado: Boolean(t.es_estimado), fuente: t.fuente,
+  }));
+  const productosOut: PrecioProducto[] = productos.map((p) => ({
+    producto: p.producto ?? '', formato: p.formato ?? '', calidad: p.calidad ?? '', desde: fecha(p.desde) as string, hasta: fecha(p.hasta),
+    copM2: verCostos ? num(p.cop_m2) : null, esEstimado: Boolean(p.es_estimado),
+  }));
+
+  // --- Lotes y selector
+  const lotes: LoteOpcion[] = lotesRaw.map((l: FilaLote) => ({
+    loteId: l.lote_id, codigo: l.codigo, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
+    desde: iso(l.inicio_real ?? l.inicio_prog), hasta: iso(l.fin_real),
+  }));
+  const loteDeLinea = (linea: number): string | null => {
+    let mejor: FilaLote | null = null;
+    let max = 0;
+    for (const l of lotesRaw.filter((x) => x.linea === linea)) {
+      const i = l.inicio_real ?? l.inicio_prog;
+      if (!i) continue;
+      const f = l.fin_real ?? l.fin_prog ?? hasta;
+      const sol = Math.min(f.getTime(), hasta.getTime()) - Math.max(i.getTime(), desde.getTime());
+      if (sol > max) { max = sol; mejor = l; }
+    }
+    return mejor ? `${(mejor as FilaLote).codigo} · ${(mejor as FilaLote).producto ?? ''}` : null;
+  };
+
+  // --- Medidores (lecturas mensuales de los últimos 5 meses hasta el mes de `hasta`)
+  const medidores: Medidor[] = medidoresRaw.map((m) => ({
+    codigo: m.codigo, nombre: m.codigo, ambito: m.alcance, linea: m.linea,
+    lecturas: lecturasMed.filter((x) => x.medidor_id === m.medidor_id)
+      .map((x) => ({ mes: x.periodo_desde.toISOString().slice(0, 7), kwh: num(x.kwh) })),
+  }));
+
+  // --- Oportunidad
+  const oportunidad: FilaOportunidad[] = LINEAS.map((l) => {
+    const o = oport.find((x) => x.linea === l);
+    const cop = verCostos ? num(o?.cop) : null;
+    const m2 = num(o?.m2_perdidos);
+    return {
+      linea: l, activa: activaDe.get(l) ?? true, lote: loteDeLinea(l),
+      minParados: num(o?.minutos), piezasMin: o?.piezas_min == null ? null : redondeo(Number(o.piezas_min), 2), areaM2: num(o?.area_m2),
+      formato: o?.formato ?? null, m2Perdidos: m2 === null ? null : redondeo(m2, 2),
+      copM2: cop !== null && m2 ? redondeo(cop / m2, 0) : null, cop: cop === null ? null : redondeo(cop, 0),
+    };
+  });
+
+  // --- Informe por línea
+  const informe: FilaInforme[] = LINEAS.map((l) => {
+    const segKwh = kwhLineaSeg(l);
+    let energiaCop: number | null = null;
+    if (verCostos && segKwh.some((k) => k !== null)) {
+      let total = 0;
+      let completo = true;
+      segs.forEach((s, i) => {
+        const k = segKwh[i];
+        if (k === null) return;
+        const t = tarifaDelDia(tarifas, diaColombia(s.ini));
+        if (!t) completo = false; else total += k * Number(t.cop_kwh);
+      });
+      energiaCop = completo ? redondeo(total, 0) : null;
+    }
+    const h = num(horas.find((x) => x.linea === l)?.horas);
+    const r = repuestos.find((x) => x.linea === l);
+    const oc = oportunidad.find((x) => x.linea === l)?.cop ?? null;
+    return {
+      linea: l, activa: activaDe.get(l) ?? true,
+      kwh: kwhLinea.get(l) === null ? null : redondeo(kwhLinea.get(l) as number),
+      energiaCop,
+      horasTecnico: h === null ? null : redondeo(h, 2),
+      manoObraCop: verCostos && h !== null && precioHora !== null ? redondeo(h * precioHora, 0) : null,
+      repuestosUnd: num(r?.und),
+      repuestosCop: verCostos ? (r?.cop == null ? null : redondeo(Number(r.cop), 0)) : null,
+      oportunidadCop: oc,
+    };
+  });
+
+  return {
+    desde: desde.toISOString(), hasta: hasta.toISOString(), modo, loteId, soloLinea, verCostos,
+    tarifaVigente: verCostos && tarifaFin ? num(tarifaFin.cop_kwh) : null,
+    flujo: { totalKwh: totalKwh === null ? null : redondeo(totalKwh), lineas, ceros },
+    lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe,
+  };
+}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { DialogoClave } from './DialogoClave';
-import { dur, fmt, n0, NOMBRE_ACCION, TEXTO_ESTADO } from './formato';
+import { EtiquetaEstado } from './EtiquetaEstado';
+import { dur, fmt, n0, NOMBRE_ACCION } from './formato';
 import { accionLote } from './produccion.service';
 import type { AccionLote, CajaTramo, DetalleLote as Detalle, M2Tramo, Tramo } from './produccion.service';
 import styles from './produccion.module.css';
@@ -192,7 +193,7 @@ function TramoCard({ t, linea, abierto }: { t: Tramo; linea: number; abierto: bo
                     >
                       <td>{i > 0 && t.cajas[i - 1].caja_codigo === c.caja_codigo ? <span className={styles.rep}>{c.caja_codigo}</span> : <b>{c.caja_codigo}</b>}</td>
                       <td>
-                        <span className={styles.code}>{c.cero_codigo}</span>
+                        <span className={styles.code}>{c.cero_codigo ?? `Nodo ${c.caja_codigo} · sensor de piezas`}</span>
                       </td>
                       <td>
                         {anomalas.has(i) ? (
@@ -256,9 +257,9 @@ const TITULO_TRAMO: Record<AccionTramo, string> = {
   CANCELAR: 'Cancelar lote',
 };
 const AVISO_TRAMO: Record<AccionTramo, string> = {
-  DETENER: 'Suspender deja el lote DETENIDO; Reanudar crea un tramo nuevo.',
+  DETENER: 'Suspender deja el lote SUSPENDIDO; Reanudar crea un tramo nuevo.',
   REANUDAR: 'Reanudar crea un tramo nuevo; el tramo anterior y sus m² quedan inalterables.',
-  FINALIZAR: 'Cerrar deja el lote TERMINADO.',
+  FINALIZAR: 'Cerrar deja el lote CERRADO.',
   CANCELAR: 'Cancelar es para un lote que se desmonta y no se vuelve a producir. Deja el lote CANCELADO.',
 };
 
@@ -400,9 +401,9 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
     const a = tramoAccion;
     abrirTramo(null);
     const conM2 = valores ? ` con los m² del tramo ${ult.numero}` : '';
-    if (a === 'DETENER') onCambio(`Lote suspendido (DETENIDO)${conM2}. La hora real será la del primer paquete de la línea ${x.linea}.`);
+    if (a === 'DETENER') onCambio(`Lote suspendido${conM2}. La hora real será la del primer paquete de la línea ${x.linea}.`);
     else if (a === 'REANUDAR') onCambio(`Reanudar: tramo ${r.tramo_numero ?? ''} creado. La hora real será la del primer paquete de la línea ${x.linea}.`);
-    else if (a === 'FINALIZAR') onCambio(`Lote cerrado (TERMINADO)${conM2}.`);
+    else if (a === 'FINALIZAR') onCambio(`Lote cerrado${conM2}.`);
     else onCambio(`Lote cancelado${conM2}.`);
   };
 
@@ -411,11 +412,11 @@ export function DetalleLote({ detalle, error, onCerrar, onCambio, onDialogo }: D
       <div className={styles.hd}>
         <div>
           <h2>
-            {x.producto} {x.formato} <small>· Línea {x.linea} ·</small> <span className={`${styles.tag} ${styles[`t${x.estado}`]}`}>{TEXTO_ESTADO[x.estado]}</span>
+            {x.producto} {x.formato} <small>· Línea {x.linea} ·</small> <EtiquetaEstado lote={x} />
             {x.adelantado && (
               <>
                 {' '}
-                <span className={`${styles.tag} ${styles.tDETENIDO}`}>Adelantado</span>
+                <span className={`${styles.tag} ${styles.tSUSPENDIDO}`}>Adelantado</span>
               </>
             )}
           </h2>

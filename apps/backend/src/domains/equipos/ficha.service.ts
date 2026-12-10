@@ -1,0 +1,148 @@
+import { ErrorPeriodo, resolverPeriodo } from '../periodo/periodo.service';
+import * as repo from './ficha.repository';
+import type { FilaMotor, FilaSonda, FilaToma } from './ficha.repository';
+
+/** Sin periodo: ultimas 24 h (el tope de 32 dias y desde/hasta juntos los valida resolverPeriodo). */
+export const VENTANA_FICHA_H = 24;
+/** Maximo de puntos de la serie; si el periodo trae mas ventanas de 5 min, se agrega por hora. */
+export const MAX_PUNTOS_SERIE = 2016;
+const VENTANA_MS = 5 * 60_000;
+
+const redondear = (v: number | null | undefined, dec: number): number | null =>
+  v === null || v === undefined || Number.isNaN(Number(v)) ? null : Math.round(Number(v) * 10 ** dec) / 10 ** dec;
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
+const bool = (v: boolean | number | null | undefined) => (v === null || v === undefined ? null : !!v);
+
+export function resolverPeriodoFicha(entrada: { desde?: unknown; hasta?: unknown }, ahora: Date) {
+  const sin = (v: unknown) => v === undefined || v === '';
+  if (sin(entrada.desde) && sin(entrada.hasta)) {
+    return { desde: new Date(ahora.getTime() - VENTANA_FICHA_H * 3_600_000), hasta: ahora };
+  }
+  const { desde, hasta } = resolverPeriodo(entrada, ahora);
+  return { desde, hasta };
+}
+
+/** Resumen de la placa como texto (la tabla Motores no tiene un campo «placa»); null si no hay ningun dato. */
+export function textoPlaca(m: FilaMotor): string | null {
+  const partes = [
+    m.potencia_kw != null ? `${Number(m.potencia_kw)} kW` : null,
+    m.corriente_nominal_a != null ? `${Number(m.corriente_nominal_a)} A` : null,
+    m.voltaje_nominal_v != null ? `${Number(m.voltaje_nominal_v)} V` : null,
+    m.frecuencia_nominal_hz != null ? `${Number(m.frecuencia_nominal_hz)} Hz` : null,
+    m.rpm_nominal != null ? `${Number(m.rpm_nominal)} rpm` : null,
+  ].filter((p): p is string => p !== null);
+  return partes.length ? partes.join(' · ') : null;
+}
+
+/** Toma del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
+function tomaDe(m: FilaMotor, tomas: FilaToma[], totalMotores: number): FilaToma | null {
+  return (
+    tomas.find((t) => t.motor_id && t.motor_id.toLowerCase() === m.motor_id.toLowerCase()) ??
+    tomas.find((t) => !t.motor_id && t.funcion_motor_id === m.funcion_motor_id) ??
+    (totalMotores === 1 ? (tomas.find((t) => !t.motor_id) ?? null) : null)
+  );
+}
+
+function sondaDe(m: FilaMotor, sondas: FilaSonda[], totalMotores: number): FilaSonda | null {
+  return sondas.find((s) => s.funcion_motor_id === m.funcion_motor_id) ?? (totalMotores === 1 ? (sondas[0] ?? null) : null);
+}
+
+export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?: unknown }, ahora: Date = new Date()) {
+  const clave = ref.trim();
+  if (!clave || clave.length > 40) throw new ErrorPeriodo(404, 'CERO no encontrado.');
+  const { desde, hasta } = resolverPeriodoFicha(entrada, ahora);
+
+  const cero = await repo.buscarCero(clave);
+  if (!cero) throw new ErrorPeriodo(404, 'CERO no encontrado.');
+
+  const porHora = (hasta.getTime() - desde.getTime()) / VENTANA_MS > MAX_PUNTOS_SERIE;
+  const d = await repo.leerFicha(cero, desde, hasta, porHora);
+
+  const motores = d.motores.map((m) => {
+    const sonda = sondaDe(m, d.sondas, d.motores.length);
+    const toma = tomaDe(m, d.tomas, d.motores.length);
+    return {
+      funcion: m.funcion,
+      motorId: m.motor_id,
+      serie: m.codigo, // Motores no tiene columna de serie: se usa su codigo
+      modelo: m.modelo,
+      marca: m.marca ?? m.fabricante,
+      placa: textoPlaca(m),
+      placaVerificada: bool(m.placa_verificada),
+      desde: iso(m.desde),
+      sonda: sonda ? { codigo: sonda.alias ?? sonda.rom, desde: iso(sonda.desde) } : null,
+      toma: toma
+        ? {
+            cajaCodigo: toma.caja_codigo,
+            toma: toma.toma,
+            inversor: toma.inversor_modelo || toma.inversor_serie ? { modelo: toma.inversor_modelo, serie: toma.inversor_serie } : null,
+            desde: iso(toma.desde),
+          }
+        : null,
+    };
+  });
+
+  const conexion = d.tomas.find((t) => t.caja_codigo) ?? null;
+  const lugarVigente =
+    d.lugarVigente?.lugar || conexion
+      ? {
+          lugar: d.lugarVigente?.lugar ?? conexion?.caja_codigo ?? null,
+          linea: conexion?.linea_codigo ?? null,
+          cajaCodigo: conexion?.caja_codigo ?? null,
+          desde: iso(d.lugarVigente?.desde ?? conexion?.desde ?? null),
+        }
+      : null;
+
+  const s = d.senales;
+  const hayLecturas = !!s && (s.ventanas ?? 0) > 0;
+  const senales = {
+    frecuenciaHz: hayLecturas ? redondear(s.frec_hz, 2) : null,
+    corrienteA: hayLecturas ? redondear(s.corr_a, 2) : null,
+    potenciaKw: hayLecturas ? redondear(s.pot_kw, 3) : null,
+    temperaturaC: hayLecturas ? redondear(s.temp_c, 1) : null,
+    busDcV: hayLecturas ? redondear(s.bus_v, 0) : null,
+    energiaKwh: hayLecturas && s.energia_wh != null ? redondear(Number(s.energia_wh) / 1000, 3) : null,
+    horasMarcha: hayLecturas ? redondear(Number(s.seg_marcha ?? 0) / 3600, 2) : null,
+    ultimaLectura: hayLecturas ? iso(s.ultima_llegada) : null,
+  };
+
+  const serie = d.serie.map((p) => ({
+    t: p.t.toISOString(),
+    frecuenciaHz: redondear(p.frec_hz, 2),
+    corrienteA: redondear(p.corr_a, 2),
+    potenciaKw: redondear(p.pot_kw, 3),
+    temperaturaC: redondear(p.temp_c, 1),
+    segMarcha: p.seg_marcha ?? 0,
+  }));
+
+  const mant = d.mantenimiento;
+  const mantenimiento = {
+    plan: mant && (mant.cada_horas != null || mant.cada_dias != null) ? { horasPlan: mant.cada_horas ?? null, diasPlan: mant.cada_dias ?? null } : null,
+    ultimaOrden: d.ultimaOrden ? { codigo: d.ultimaOrden.codigo, fecha: iso(d.ultimaOrden.fecha), tipo: d.ultimaOrden.tipo } : null,
+    horasDesdeMant: redondear(mant?.horas_ciclo, 2),
+  };
+
+  return {
+    cero: {
+      equipoId: cero.equipo_id,
+      codigo: cero.codigo,
+      num: cero.equipo_num,
+      tienePostdata: bool(cero.tiene_postdata),
+      rol: d.rol,
+    },
+    motores,
+    baliza: d.baliza
+      ? { mac: d.baliza.mac, codigo: d.baliza.mac, desde: iso(d.baliza.desde), pila: d.baliza.pila_pct ?? null, ultimaVez: iso(d.baliza.ultima_lectura_en) }
+      : null,
+    lugar: {
+      vigente: lugarVigente,
+      historial: d.lugarHistorial.map((l) => ({ lugar: l.lugar, desde: iso(l.desde), hasta: iso(l.hasta) })),
+    },
+    tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
+    senales,
+    serie,
+    mantenimiento,
+    // horas del componente: sin columna de horas acumuladas en la base, queda null
+    componentes: d.componentes.map((c) => ({ tipo: c.tipo, serie: c.serie, desde: iso(c.desde), horas: null as number | null })),
+  };
+}

@@ -1,6 +1,7 @@
 import type { Estado, ResumenRespuesta } from '../../contracts/series';
 import type { DashEstado } from './dashEstado';
 import { DCORTO, DEST, DORD, DUNI, dDMA, enU, fx } from './dashComun';
+import { useSeleccion } from './seleccion';
 import styles from './dash.module.css';
 
 type Ciclo = ResumenRespuesta['ciclos'][number];
@@ -69,7 +70,11 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
   const vistos = !r ? [] : sel ? [sel] : ciclos.length ? ciclos : unico;
   const horas = !r ? SIN_HORAS : sel ? sel.horas : r.horas;
   const info = r?.info;
-  const estado = info?.estado ?? null;
+  // Lo del período elegido (GET /api/periodo/momento) sustituye al producto y al encendido de la consulta de resumen
+  const { momento } = useSeleccion();
+  const mc = cero && momento ? momento.ceros.find((m) => m.codigo === cero) ?? null : null;
+  const estado = mc ? (mc.activoEnPeriodo ? 'ENCENDIDO' : 'APAGADO') : info?.estado ?? null;
+  const horasMarcha = mc && mc.horasEnMarcha != null ? `${(Math.round(mc.horasEnMarcha * 10) / 10).toLocaleString('es-CO')} h en marcha` : null;
   const sondas = info?.sondas ?? [];
   const sonda = sondas[0];
   const tituloSonda = sondas.length
@@ -77,7 +82,9 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
     : 'Sin sonda asignada';
   const colSonda = !estado ? 'var(--dim)' : estado === 'ENCENDIDO' ? DEST.ENCENDIDO[1] : estado === 'APAGADO' ? DEST.APAGADO[1] : DEST.EVENTO[1];
   const linea = info?.caja_codigo ? `${info.caja_codigo}${info.doble ? ' · T1 + T2' : ''}` : r?.ubicacion.lugar_nombre ?? null;
-  const prod = info ? info.producto ?? 'Sin asignación' : null;
+  const loteP = mc ? mc.lote : null;
+  const prod = mc ? loteP?.producto ?? 'Sin asignación' : info ? info.producto ?? 'Sin asignación' : null;
+  const codLote = mc ? loteP?.codigo : info?.lote;
   return (
     <div className={`${styles.pl} ${styles.dbcard} ${styles.dbdona}`}>
       <div className={styles.dbcic} role="group" aria-label="Período de la dona">
@@ -90,8 +97,8 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
       </div>
       <div className={styles.dbbody}>
         <dl className={styles.dbinfo}>
-          <div><dt>Producto</dt><dd className={`${styles.dbprod} ${prod ? '' : styles.dbnd}`} title={prod ? `${prod}${info?.lote ? ` · Lote ${info.lote}` : ''}` : undefined}>{prod ?? '—'}</dd></div>
-          <div><dt>Estado</dt><dd className={estado ? '' : styles.dbnd} style={estado ? { color: DEST[estado][1] } : undefined}><i className={styles.dbpt} />{estado ? DEST[estado][0] : '—'}</dd></div>
+          <div><dt>Producto</dt><dd className={`${styles.dbprod} ${prod ? '' : styles.dbnd}`} title={prod ? `${prod}${codLote ? ` · Lote ${codLote}` : ''}` : undefined}>{prod ?? '—'}</dd></div>
+          <div><dt>Estado</dt><dd className={estado ? '' : styles.dbnd} style={estado ? { color: DEST[estado][1] } : undefined} title={horasMarcha ?? undefined}><i className={styles.dbpt} />{estado ? DEST[estado][0] : '—'}{horasMarcha && <small> · {horasMarcha}</small>}</dd></div>
           <div><dt>Línea</dt><dd className={linea ? '' : styles.dbnd}>{linea ?? '—'}</dd></div>
           <div><dd className={`${styles.dbsonr} ${styles.dbson} ${sonda ? '' : styles.dbnd}`} style={{ color: sonda ? colSonda : undefined }}
             title={tituloSonda}><i className={styles.dbpt} />Sonda</dd></div>

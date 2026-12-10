@@ -8,6 +8,10 @@ import { adminSondasRouter } from './domains/admin-sondas/admin-sondas.routes';
 import { cambiosEstadoRouter } from './domains/cambios-estado/cambios-estado.routes';
 import { auditoriaRouter } from './domains/auditoria/auditoria.routes';
 import { arbolRouter } from './domains/arbol/arbol.routes';
+import { bandejaRouter } from './domains/bandeja/bandeja.routes';
+import { periodoRouter } from './domains/periodo/periodo.routes';
+import { mantenimientoRouter } from './domains/mantenimiento/mantenimiento.routes';
+import { energiaRouter } from './domains/energia/energia.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
@@ -49,6 +53,10 @@ export function createApp() {
   app.use('/api/admin', adminModelosRouter);
   app.use('/api/produccion', produccionRouter);
   app.use('/api/arbol', arbolRouter);
+  app.use('/api/periodo', periodoRouter);
+  app.use('/api/bandeja', bandejaRouter);
+  app.use('/api/mantenimiento', mantenimientoRouter);
+  app.use('/api/energia', energiaRouter);
   app.use('/api/series', seriesRouter);
   app.use('/api/dashboard', dashboardRouter);
 

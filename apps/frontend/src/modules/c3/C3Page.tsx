@@ -13,8 +13,15 @@ import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolC3 } from './ArbolC3';
 import { DashCabecera } from './DashCabecera';
 import { DashboardC3 } from './DashboardC3';
+import { BandejaC3 } from './BandejaC3';
+import { MantenimientoC3 } from './MantenimientoC3';
+import { EnergiaC3 } from './EnergiaC3';
+import { EquiposC3 } from './EquiposC3';
+import { PlantaC3 } from './PlantaC3';
+import { ProduccionC3 } from './ProduccionC3';
 import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
+import { finExclusivoUtc, inicioDiaUtc } from './dash.service';
 import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
 
@@ -42,7 +49,7 @@ export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
 const MOSTRAR_EN_BARRA = false;
 
 /** Pestañas que necesitan un CERO elegido */
-const NECESITAN_CERO: ClavePestana[] = ['equipos'];
+const NECESITAN_CERO: ClavePestana[] = [];
 
 function esCampo(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -126,9 +133,13 @@ function MenuUsuario({ nombre, correo, claro, onTema, onLogout }: { nombre: stri
 function C3Interior({ onLogout, onUsuarios }: C3Props) {
   // Entrada siempre en Planta; nada se recuerda entre sesiones
   const [pestana, setPestana] = useState<ClavePestana>('planta');
-  const { seleccion, limpiar } = useSeleccion();
+  const { seleccion, limpiar, setPeriodo } = useSeleccion();
   const arbol = useBackend('arbol', fetchArbol);
   const dash = useDashEstado();
+  // El período del Dashboard es el período global: árbol, Dashboard y Planta lo comparten
+  useEffect(() => {
+    setPeriodo({ desde: inicioDiaUtc(dash.desde), hasta: finExclusivoUtc(dash.hasta) });
+  }, [dash.desde, dash.hasta, setPeriodo]);
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
   // Movimiento: arranca apagado si el sistema pide menos animación; no se recuerda entre sesiones
@@ -163,6 +174,20 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
     contenido = <AdminC3 onUsuarios={onUsuarios} />;
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
+  } else if (pestana === 'prod') {
+    contenido = <ProduccionC3 />;
+  } else if (pestana === 'planta' && arbol.status === 'data') {
+    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} />;
+  } else if (pestana === 'equipos' && arbol.status === 'data') {
+    contenido = <EquiposC3 arbol={arbol.data} />;
+  } else if (pestana === 'bandeja' && arbol.status === 'data') {
+    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} />;
+  } else if (pestana === 'energia') {
+    contenido = <EnergiaC3 />;
+  } else if (pestana === 'mant') {
+    contenido = <MantenimientoC3 onIrPestana={setPestana} />;
+  } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
+    contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
     contenido = <p className={styles.vacioCentro}>Elige un CERO en el árbol.</p>;
   } else {

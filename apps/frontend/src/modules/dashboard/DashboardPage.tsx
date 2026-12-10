@@ -37,6 +37,7 @@ import { BarraConsola } from '../consola/BarraConsola';
 import { useCelular } from '../consola/useCelular';
 import type { SeccionConsola } from '../consola/BarraConsola';
 import { UsuariosIcon } from './UsuariosIcon';
+import { formatearFechaHora, formatearHora } from '../../shared/hora/horaColombia';
 import styles from './dashboard.module.css';
 
 type Notice = { text: string; error?: boolean; reintentar?: () => void };
@@ -191,16 +192,14 @@ function seleccionDe(
   return { cero: equipo.cero };
 }
 
-/** PRUEBA-CERO011: dd/mm/aaaa hh:mm UTC */
+/** PRUEBA-CERO011: dd/mm/aaaa hh:mm en hora de Colombia */
 function fechaHoraUtc(iso: string) {
-  const f = new Date(iso);
-  const dos = (n: number) => String(n).padStart(2, '0');
-  return `${dos(f.getUTCDate())}/${dos(f.getUTCMonth() + 1)}/${f.getUTCFullYear()} ${dos(f.getUTCHours())}:${dos(f.getUTCMinutes())} UTC`;
+  return formatearFechaHora(iso);
 }
 
 /** hh:mm of the browser clock (Colombia on the plant's computers) */
 function horaLocal(fecha: Date) {
-  return fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return formatearHora(fecha);
 }
 
 /** Card with a title and a message in place of its content */

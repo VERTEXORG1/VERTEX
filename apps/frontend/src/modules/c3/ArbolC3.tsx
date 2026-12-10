@@ -15,13 +15,16 @@ type Destino = { linea: number | null; banco: ClaveBanco | null };
 
 /** Casillas CERO y Tramo; se completan entre sí por el nodo (el grupo «En el nodo de…» va primero) */
 function Casillas({ linea, ceros }: { linea: LineaArbol | null; ceros: CeroArbol[] }) {
-  const { seleccion, elegirCero, elegirTramo } = useSeleccion();
+  const { seleccion, elegirCero, elegirTramo, momento } = useSeleccion();
+  // Con el período de la línea a la vista, solo los CEROS activos en él se pueden elegir (los demás se ven atenuados)
+  const delPeriodo = linea && momento && momento.linea.codigo ? new Map(momento.ceros.map((m) => [m.codigo, m.activoEnPeriodo])) : null;
+  const activoEn = (codigo: string) => (delPeriodo ? delPeriodo.get(codigo) === true : true);
   const cero = ceros.find((c) => c.codigo === seleccion.cero) ?? null;
   const tramoSel = linea && seleccion.tramo ? linea.tramos.find((t) => t.numero === seleccion.tramo) ?? null : null;
 
   const opCero = (c: CeroArbol) => (
-    <option key={c.codigo} value={c.codigo}>
-      {c.codigo}
+    <option key={c.codigo} value={c.codigo} disabled={!activoEn(c.codigo)} data-activo={activoEn(c.codigo)} className={activoEn(c.codigo) ? undefined : styles.ceroInactivo}>
+      {activoEn(c.codigo) ? c.codigo : `${c.codigo} · inactivo`}
     </option>
   );
   let opcionesCero: React.ReactNode = ceros.map(opCero);

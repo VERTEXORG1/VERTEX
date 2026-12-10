@@ -34,10 +34,22 @@ const ARBOL: ArbolData = {
   fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(60, null)] }],
 };
 
-function Montaje({ inicial, arbol = ARBOL }: { inicial: string | null; arbol?: ArbolData }) {
+const MOMENTO = {
+  periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', esAhora: false },
+  linea: { id: 'g1', codigo: 'L1', activaPorCalendario: true },
+  lote: { codigo: 'LT-9', producto: 'Barniz mate', inicio: null, fin: null }, lotes: [],
+  ceros: [
+    { ceroId: 'a', codigo: 'CERO-011', cajaId: 'x', cajaCodigo: 'L1-C01', activoEnPeriodo: true, lote: { codigo: 'LT-9', producto: 'Barniz mate' }, horasEnMarcha: 12.5, ultimaLectura: null },
+    { ceroId: 'b', codigo: 'CERO-012', cajaId: 'x', cajaCodigo: 'L1-C01', activoEnPeriodo: false, lote: null, horasEnMarcha: 0, ultimaLectura: null },
+  ],
+  cajas: [{ cajaId: 'x', codigo: 'L1-C01', orden: 1, esSensorPiezas: false, activaEnPeriodo: true, cerosActivos: 1 }],
+};
+const ARBOL_2: ArbolData = { ...ARBOL, lineas: [{ ...ARBOL.lineas[0], ceros: [cero(11, 'L1-C01'), cero(12, 'L1-C01')] }] };
+
+function Montaje({ inicial, arbol = ARBOL, linea = null }: { inicial: string | null; arbol?: ArbolData; linea?: number | null }) {
   const d = useDashEstado();
   return (
-    <SeleccionProvider inicial={{ linea: null, banco: null, cero: inicial, tramo: null }}>
+    <SeleccionProvider inicial={{ linea, banco: null, cero: inicial, tramo: null }}>
       <DashCabecera d={d} necesitaCero={!inicial} />
       <DashboardC3 d={d} arbol={arbol} />
     </SeleccionProvider>
@@ -49,7 +61,7 @@ beforeEach(() => {
   llamadas = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     llamadas.push(String(url));
-    const cuerpo = String(url).includes('/api/series') ? SERIE : RESUMEN;
+    const cuerpo = String(url).includes('/api/series') ? SERIE : String(url).includes('/api/periodo/momento') ? MOMENTO : RESUMEN;
     return { ok: true, status: 200, json: async () => cuerpo } as Response;
   }));
 });
@@ -90,6 +102,26 @@ describe('pestaña Dashboard', () => {
     expect(screen.getByText(/CERO-011 en L1-C01 · Línea 1/)).toBeTruthy();
     // horas de la leyenda
     expect(screen.getByText('100 h')).toBeTruthy();
+  });
+
+  it('con línea elegida pide el momento y el mapa pone punto verde solo a los CEROS activos en el período', async () => {
+    render(<Montaje inicial="CERO-011" arbol={ARBOL_2} linea={1} />);
+    await waitFor(() => expect(document.querySelector('[data-cero="CERO-011"]')?.getAttribute('data-activo')).toBe('true'));
+    expect(llamadas.filter((u) => u.includes('/api/periodo/momento'))).toHaveLength(1);
+    expect(llamadas.find((u) => u.includes('/api/periodo/momento'))).toContain('linea=1');
+    const fill = (c: string) => document.querySelector(`[data-cero="${c}"] circle:not([class])`)?.getAttribute('fill');
+    expect(fill('CERO-011')).toBe('#5FE29A');
+    expect(document.querySelector('[data-cero="CERO-012"]')?.getAttribute('data-activo')).toBe('false');
+    expect(fill('CERO-012')).not.toBe('#5FE29A');
+    // El banco (otra ubicación) no tiene dato del período: nunca verde
+    expect(fill('CERO-060')).not.toBe('#5FE29A');
+  });
+
+  it('la dona muestra el producto del lote y el encendido del período, no los del resumen', async () => {
+    render(<Montaje inicial="CERO-011" linea={1} />);
+    await waitFor(() => expect(screen.getByText('Barniz mate')).toBeTruthy());
+    expect(screen.queryByText('Esmalte blanco')).toBeNull();
+    expect(screen.getAllByText('Estado')[0].parentElement?.textContent).toContain('Encendido · 12,5 h en marcha');
   });
 
   it('la tabla muestra la hora de Colombia (UTC−5)', async () => {

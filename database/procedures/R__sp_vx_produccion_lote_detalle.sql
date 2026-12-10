@@ -21,11 +21,14 @@ GO
 -- [S2] (V026) Columnas nuevas al final: cabecera (linea_id, linea_codigo, programa_id, m2_necesidad, m2_stock, umbral_pct,
 --      m2_esperados, duracion_estimada_h, fin_tentativo); tramos (kwh, m2_tercera); cajas (kwh, seg_marcha, arranques,
 --      rol_cero); recuadros (m2_tercera, kwh). La linea «en proceso» y los «anteriores» se buscan por linea_id.
+-- [Lote entre meses] Parametro opcional @mes (DATE; NULL = mes actual, hora de Colombia) y tres columnas al final de la cabecera:
+--      condicion (EN_TRANSICION | NULL), estado_codigo y estado_mostrado (dec. 118: Programado, En proceso, Suspendido, En transición, Cerrado, Cancelado).
 -- Solo lectura. Re-ejecutable.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_detalle
-    @lote_id INT
+    @lote_id INT,
+    @mes DATE = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -33,6 +36,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionLotes WHERE lote_id = @lote_id)
         THROW 50404, N'El lote no existe.', 1;
 
+    SET @mes = ISNULL(@mes, CAST(DATEADD(HOUR, -5, SYSUTCDATETIME()) AS DATE));
     DECLARE @t1_inicio DATETIME2(3), @ult_fin DATETIME2(3);
     SELECT TOP (1) @t1_inicio = inicio_real FROM dbo.ProduccionTramos WHERE lote_id = @lote_id ORDER BY numero;
     SELECT TOP (1) @ult_fin = fin_real FROM dbo.ProduccionTramos WHERE lote_id = @lote_id ORDER BY numero DESC;
@@ -50,9 +54,11 @@ BEGIN
             WHERE o.linea_id = l.linea_id AND o.estado = 'PROGRAMADO' AND o.lote_id <> l.lote_id
               AND o.inicio_prog < l.inicio_prog) AS anteriores,
            l.linea_id, ln.codigo AS linea_codigo, l.programa_id, l.m2_necesidad, l.m2_stock, l.umbral_pct, l.m2_esperados,
-           l.duracion_estimada_h, l.fin_tentativo
+           l.duracion_estimada_h, l.fin_tentativo,
+           lc.condicion, lc.estado_codigo, lc.estado_mostrado
     FROM dbo.ProduccionLotes l
     LEFT JOIN dbo.Lineas ln        ON ln.linea_id = l.linea_id
+    LEFT JOIN dbo.fn_vx_lote_condicion(@mes) lc ON lc.lote_id = l.lote_id
     JOIN dbo.ProduccionProductos p ON p.producto_id = l.producto_id
     JOIN dbo.ProduccionFormatos f  ON f.formato_id = l.formato_id
     LEFT JOIN dbo.Usuarios uc ON uc.usuario_id = l.creado_por

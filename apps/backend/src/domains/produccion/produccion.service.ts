@@ -37,17 +37,24 @@ export async function confirmarHorasSinFallar(): Promise<void> {
   }
 }
 
-export async function listar(linea: number | null, estado: Estado | null) {
+/** mes: 'AAAA-MM' (primer día del mes) o null = mes actual en hora de Colombia (lo resuelve el procedimiento) */
+const primerDia = (mes: string | null) => (mes ? `${mes}-01` : null);
+
+export async function listar(linea: number | null, estado: Estado | null, mes: string | null = null) {
   const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lotes_listar', [
     ['linea', sql.TinyInt, linea],
     ['estado', sql.VarChar(12), estado],
+    ['mes', sql.VarChar(10), primerDia(mes)],
   ]);
   const [lotes, recuadros] = recordsets;
   return { lotes: lotes ?? [], recuadros: recuadros?.[0] ?? {} };
 }
 
-export async function detalle(loteId: number) {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lote_detalle', [['lote_id', sql.Int, loteId]]);
+export async function detalle(loteId: number, mes: string | null = null) {
+  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lote_detalle', [
+    ['lote_id', sql.Int, loteId],
+    ['mes', sql.VarChar(10), primerDia(mes)],
+  ]);
   const [cabecera, tramos, cajas, movimientos, recuadros] = recordsets;
   return {
     lote: cabecera?.[0] ?? null,

@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { buscarLinea, leerMomento: leerRepo } = vi.hoisted(() => ({ buscarLinea: vi.fn(), leerMomento: vi.fn() }));
+vi.mock('../periodo.repository', () => ({ buscarLinea, leerMomento: leerRepo }));
+
+import { leerMomento } from '../periodo.service';
+
+const AHORA = new Date('2026-12-10T15:00:00Z');
+const D = (s: string) => new Date(s);
+const cero = (codigo: string, cajaId: string | null, marcha: number, extra: object = {}) => ({
+  equipo_id: `id-${codigo}`, codigo, caja_id: cajaId, caja_codigo: cajaId ? `L1-${cajaId}` : null,
+  ventanas: marcha, ventanas_marcha: marcha, seg_marcha: marcha * 300,
+  ultima_llegada: marcha ? D('2026-12-10T14:58:00Z') : null, ...extra,
+});
+const base = () => ({
+  calendario: [],
+  cajas: [
+    { caja_id: 'C01', codigo: 'L1-C01', posicion: 1, es_sensor_piezas: 0 },
+    { caja_id: 'C02', codigo: 'L1-C02', posicion: 2, es_sensor_piezas: 1 },
+    { caja_id: 'C03', codigo: 'L1-C03', posicion: 3, es_sensor_piezas: 0 },
+  ],
+  ceros: [cero('CERO-001', 'C01', 3), cero('CERO-002', 'C01', 2), cero('CERO-003', 'C02', 0)],
+  lotes: [{ codigo: 'LT-00001', producto: 'Mármol', inicio_real: D('2026-12-10T10:00:00Z'), fin_real: null }],
+});
+
+beforeEach(() => {
+  buscarLinea.mockReset().mockResolvedValue({ linea_id: 'L-ID', codigo: 'L1' });
+  leerRepo.mockReset().mockResolvedValue(base());
+});
+
+describe('leerMomento', () => {
+  it('sin periodo = ahora: ventana de 15 min terminando en ahora', async () => {
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.periodo).toEqual({ desde: '2026-12-10T14:45:00.000Z', hasta: '2026-12-10T15:00:00.000Z', esAhora: true });
+    expect(leerRepo).toHaveBeenCalledWith('L-ID', D('2026-12-10T14:45:00Z'), AHORA);
+  });
+
+  it('CERO activo (con marcha) e inactivo (sin lecturas en marcha)', async () => {
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    const por = Object.fromEntries(r.ceros.map((c) => [c.codigo, c]));
+    expect(por['CERO-001'].activoEnPeriodo).toBe(true);
+    expect(por['CERO-003'].activoEnPeriodo).toBe(false);
+    expect(por['CERO-003'].lote).toBeNull();
+    expect(por['CERO-001'].horasEnMarcha).toBe(0.25);
+    expect(r.ceros).toHaveLength(3);
+  });
+
+  it('CERO con lecturas pero sin marcha = inactivo', async () => {
+    leerRepo.mockResolvedValue({ ...base(), ceros: [cero('CERO-009', 'C01', 0, { ventanas: 3 })] });
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.ceros[0].activoEnPeriodo).toBe(false);
+  });
+
+  it('caja activa con 2 CEROS; caja con inactivo y caja sin CEROS no activas', async () => {
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.cajas[0]).toMatchObject({ codigo: 'L1-C01', orden: 1, activaEnPeriodo: true, cerosActivos: 2, esSensorPiezas: false });
+    expect(r.cajas[1]).toMatchObject({ activaEnPeriodo: false, cerosActivos: 0, esSensorPiezas: true });
+    expect(r.cajas[2]).toMatchObject({ activaEnPeriodo: false, cerosActivos: 0 });
+  });
+
+  it('lote con fin NULL (abierto) se entrega con fin null', async () => {
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.lote).toEqual({ codigo: 'LT-00001', producto: 'Mármol', inicio: '2026-12-10T10:00:00.000Z', fin: null });
+    expect(r.ceros[0].lote).toEqual(r.lote);
+  });
+
+  it('varios lotes: el de mayor solape y la lista completa', async () => {
+    leerRepo.mockResolvedValue({
+      ...base(),
+      lotes: [
+        { codigo: 'LT-A', producto: 'A', inicio_real: D('2026-12-09T00:00:00Z'), fin_real: D('2026-12-10T01:00:00Z') },
+        { codigo: 'LT-B', producto: 'B', inicio_real: D('2026-12-10T01:00:00Z'), fin_real: null },
+      ],
+    });
+    const r = await leerMomento({ linea: 'L1', desde: '2026-12-10T00:00:00Z', hasta: '2026-12-10T12:00:00Z' }, AHORA);
+    expect(r.lote?.codigo).toBe('LT-B');
+    expect(r.lotes.map((l) => l.codigo)).toEqual(['LT-A', 'LT-B']);
+    expect(r.periodo.esAhora).toBe(false);
+  });
+
+  it('sin lote cruzado: lote null', async () => {
+    leerRepo.mockResolvedValue({ ...base(), lotes: [] });
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.lote).toBeNull();
+    expect(r.ceros[0].lote).toBeNull();
+  });
+
+  it('calendario: sin filas = activa; apagada cubriendo todo = no; apagada parcial = sí', async () => {
+    expect((await leerMomento({ linea: 'L1' }, AHORA)).linea.activaPorCalendario).toBe(true);
+    leerRepo.mockResolvedValue({ ...base(), calendario: [{ desde: D('2026-12-01T00:00:00Z'), hasta: null, estado: 'APAGADA_PROGRAMA' }] });
+    expect((await leerMomento({ linea: 'L1' }, AHORA)).linea.activaPorCalendario).toBe(false);
+    leerRepo.mockResolvedValue({ ...base(), calendario: [{ desde: D('2026-12-10T14:50:00Z'), hasta: null, estado: 'PARO_PROGRAMADO' }] });
+    expect((await leerMomento({ linea: 'L1' }, AHORA)).linea.activaPorCalendario).toBe(true);
+    leerRepo.mockResolvedValue({ ...base(), calendario: [{ desde: D('2026-12-01T00:00:00Z'), hasta: null, estado: 'ACTIVA' }] });
+    expect((await leerMomento({ linea: 'L1' }, AHORA)).linea.activaPorCalendario).toBe(true);
+  });
+
+  it('la línea apagada por calendario no depende de los CEROS en marcha', async () => {
+    leerRepo.mockResolvedValue({ ...base(), calendario: [{ desde: D('2026-12-01T00:00:00Z'), hasta: D('2026-12-20T00:00:00Z'), estado: 'APAGADA_PROGRAMA' }] });
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    expect(r.linea.activaPorCalendario).toBe(false);
+    expect(r.ceros[0].activoEnPeriodo).toBe(true);
+  });
+
+  it('validaciones: línea faltante, desde sin hasta, rango inválido, periodo largo, línea inexistente', async () => {
+    await expect(leerMomento({}, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerMomento({ linea: 'L1', desde: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerMomento({ linea: 'L1', desde: '2026-12-02T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerMomento({ linea: 'L1', desde: '2026-10-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerMomento({ linea: 'L1', desde: 'basura', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    buscarLinea.mockResolvedValue(null);
+    await expect(leerMomento({ linea: 'L9' }, AHORA)).rejects.toMatchObject({ status: 404 });
+  });
+});

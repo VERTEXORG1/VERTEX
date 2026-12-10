@@ -1,5 +1,5 @@
 import { ZONA_COLOMBIA } from '../fechaColombia';
-import type { EstadoLote } from './produccion.service';
+import type { EstadoCodigo, EstadoLote, Lote } from './produccion.service';
 
 /* Textos y cifras del Programa de producción (boceto E6c). */
 
@@ -36,15 +36,34 @@ export function dur(minutos: number): string {
   return [d ? `${d} d` : '', h ? `${h} h` : '', !d && mi ? `${mi} min` : ''].filter(Boolean).join(' ') || '0 min';
 }
 
-export const TEXTO_ESTADO: Record<EstadoLote, string> = {
+/** Los 6 estados que ve el usuario (dec. 118) */
+export const TEXTO_ESTADO: Record<EstadoCodigo, string> = {
   PROGRAMADO: 'PROGRAMADO',
   EN_PROCESO: 'EN PROCESO',
-  DETENIDO: 'DETENIDO',
-  TERMINADO: 'TERMINADO',
+  SUSPENDIDO: 'SUSPENDIDO',
+  EN_TRANSICION: 'EN TRANSICIÓN',
+  CERRADO: 'CERRADO',
   CANCELADO: 'CANCELADO',
 };
 
-export const ESTADOS: EstadoLote[] = ['PROGRAMADO', 'EN_PROCESO', 'DETENIDO', 'TERMINADO', 'CANCELADO'];
+export const ESTADOS: EstadoCodigo[] = ['PROGRAMADO', 'EN_PROCESO', 'SUSPENDIDO', 'EN_TRANSICION', 'CERRADO', 'CANCELADO'];
+
+/** Código viejo que entiende el filtro ?estado= del backend; En transición no tiene (se filtra aquí) */
+export const FILTRO_ESTADO: Record<EstadoCodigo, EstadoLote | ''> = {
+  PROGRAMADO: 'PROGRAMADO',
+  EN_PROCESO: 'EN_PROCESO',
+  SUSPENDIDO: 'DETENIDO',
+  EN_TRANSICION: '',
+  CERRADO: 'TERMINADO',
+  CANCELADO: 'CANCELADO',
+};
+
+const DE_VIEJO: Record<EstadoLote, EstadoCodigo> = { PROGRAMADO: 'PROGRAMADO', EN_PROCESO: 'EN_PROCESO', DETENIDO: 'SUSPENDIDO', TERMINADO: 'CERRADO', CANCELADO: 'CANCELADO' };
+
+/** Estado a mostrar de un lote: estado_codigo del backend o, si falta, el viejo traducido */
+export function codigoEstado(l: Pick<Lote, 'estado' | 'estado_codigo'>): EstadoCodigo {
+  return l.estado_codigo ?? DE_VIEJO[l.estado];
+}
 
 export const NOMBRE_ACCION: Record<string, string> = {
   INICIAR: 'Iniciar',

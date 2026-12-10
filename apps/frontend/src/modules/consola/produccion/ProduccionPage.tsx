@@ -9,9 +9,10 @@ import { AjustesProduccion } from './AjustesProduccion';
 import { CargarPrograma } from './CargarPrograma';
 import { DetalleLote } from './DetalleLote';
 import { DialogoClave } from './DialogoClave';
-import { ESTADOS, fmt, n0, TEXTO_ESTADO } from './formato';
+import { EtiquetaEstado } from './EtiquetaEstado';
+import { codigoEstado, ESTADOS, FILTRO_ESTADO, fmt, n0, TEXTO_ESTADO } from './formato';
 import { accionLote, detalleLote, listarLotes } from './produccion.service';
-import type { DetalleLote as Detalle, Lote, Recuadros } from './produccion.service';
+import type { DetalleLote as Detalle, EstadoCodigo, Lote, Recuadros } from './produccion.service';
 import styles from './produccion.module.css';
 
 /** La tabla se actualiza sola cada minuto (las horas reales se confirman en el servidor) */
@@ -25,6 +26,8 @@ const REFRESCO_MS = 60_000;
 export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }: { marco?: Marco; onLogout?: () => void }) {
   const [linea, setLinea] = useState('');
   const [estado, setEstado] = useState('');
+  /** Mes que se ve (AAAA-MM); vacío = mes actual */
+  const [mes, setMes] = useState('');
   const [lotes, setLotes] = useState<Lote[] | null>(null);
   const [error, setError] = useState('');
   const [cargar, setCargar] = useState(false);
@@ -36,7 +39,7 @@ export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [errorDetalle, setErrorDetalle] = useState('');
   const [toast, setToast] = useState<{ t: string; w: boolean } | null>(null);
-  /** Lote DETENIDO que se reanuda desde su fila (clave + nota) */
+  /** Lote SUSPENDIDO que se reanuda desde su fila (clave + nota) */
   const [reanudar, setReanudar] = useState<Lote | null>(null);
   const dialogo = useRef(false);
   const pedido = useRef(0);
@@ -47,26 +50,28 @@ export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }
   const recargar = useCallback(async () => {
     const n = ++pedido.current;
     try {
-      const r = await listarLotes(linea, estado);
+      const r = await listarLotes(linea, estado ? FILTRO_ESTADO[estado as EstadoCodigo] : '', mes);
       if (n !== pedido.current) return;
-      setLotes(r.lotes);
+      // El servidor filtra con el código viejo; el estado mostrado (p. ej. En transición) se afina aquí
+      const vistos = estado ? r.lotes.filter((x) => codigoEstado(x) === estado) : r.lotes;
+      setLotes(vistos);
       // Si el lote seleccionado ya no está en la tabla (filtros), se quita la selección
-      setSel((s) => (s != null && !r.lotes.some((x) => x.lote_id === s) ? null : s));
+      setSel((s) => (s != null && !vistos.some((x) => x.lote_id === s) ? null : s));
       setError('');
     } catch (err) {
       if (n === pedido.current) setError(err instanceof Error ? err.message : 'No se pudo leer el programa.');
     }
-  }, [linea, estado]);
+  }, [linea, estado, mes]);
 
   const recargarDetalle = useCallback(async (id: number) => {
     try {
-      const d = await detalleLote(id);
+      const d = await detalleLote(id, mes);
       setDetalle((actual) => (actual && actual.lote.lote_id !== id ? actual : d));
       setErrorDetalle('');
     } catch (err) {
       setErrorDetalle(err instanceof Error ? err.message : 'No se pudo leer el lote.');
     }
-  }, []);
+  }, [mes]);
 
   useEffect(() => {
     void recargar();
@@ -158,6 +163,10 @@ export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }
           Copia las filas en Excel y pégalas aquí (botón «Pegar programa»).
         </span>
         <span className={styles.sp} />
+        <label className={styles.note} style={{ margin: 0 }}>
+          Mes{' '}
+          <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mes que se ve" />
+        </label>
         <button type="button" onClick={() => setAjustes(true)}>
           Ajustes
         </button>
@@ -232,7 +241,7 @@ export function ProduccionPage({ marco = SIN_MARCO, onLogout = () => undefined }
                   <td>{x.formato}</td>
                   <td>{x.linea}</td>
                   <td>
-                    <span className={`${styles.tag} ${styles[`t${x.estado}`]}`}>{TEXTO_ESTADO[x.estado]}</span>
+                    <EtiquetaEstado lote={x} />
                     {x.pendiente && <span className={styles.pend}>· pendiente</span>}
                     {x.estado === 'DETENIDO' && (
                       <button

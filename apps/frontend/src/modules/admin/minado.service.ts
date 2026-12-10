@@ -27,6 +27,8 @@ export interface ErrorMinado {
   accion: string | null;
   valorAnterior: string | null;
   valorNuevo: string | null;
+  /** Lote al que pertenece la fila, si el servidor lo informa (en ProduccionLotes la clave ya es el lote) */
+  loteId?: number | string | null;
 }
 
 export type AccionMinado = 'CAMBIAR_FECHA' | 'CORRER' | 'CANCELAR' | 'ELIMINAR';

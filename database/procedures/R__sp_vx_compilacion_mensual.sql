@@ -299,6 +299,10 @@ BEGIN
                 WHERE l.instante >= @mes AND l.instante < @sig
                 GROUP BY n.nodo_num, n.fecha_instalacion, n.intervalo_envio_min;
 
+                -- [V034, dec. 113] m2, kWh y costo por MES REAL del corte (ProduccionLoteMes), no por el mes del programa del lote.
+                -- Se rehace el corte del mes (re-ejecutable; tramo abierto cuenta hasta el corte del mes) antes de leer la vista.
+                EXEC dbo.sp_vx_produccion_corte_mes @mes = @mes, @instante = NULL, @devolver = 0;
+
                 INSERT INTO dbo.ResumenMensualLinea (mes, linea_id, min_activa, kwh_ceros, kwh_medidor, min_paro_no_planificado,
                        m2_primera, m2_segunda, m2_tercera, m2_rotura, kwh_por_m2, ceros_distintos)
                 SELECT @mes, ln.linea_id, ln.min_activa,
@@ -322,7 +326,7 @@ BEGIN
                 FROM #lin ln
                 OUTER APPLY (SELECT SUM(v.m2_primera) AS m2_primera, SUM(v.m2_segunda) AS m2_segunda, SUM(v.m2_tercera) AS m2_tercera,
                                     SUM(v.m2_rotura) AS m2_rotura, SUM(v.kwh) AS kwh,
-                                    SUM(v.m2_primera + v.m2_segunda + ISNULL(v.m2_tercera, 0)) AS m2_total
+                                    SUM(v.m2_total) AS m2_total
                              FROM dbo.vw_EnergiaProductoLinea v WHERE v.linea_id = ln.linea_id AND v.mes = @mes) ep;
 
                 -- ---- ResumenMedicionHora: paso intermedio de la grafica (Mediciones del piloto + variables de la tabla ancha) ----

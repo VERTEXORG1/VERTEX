@@ -5,11 +5,169 @@ import type { Marco } from '../consola/MarcoL';
 import { Modal } from '../consola/dialogos/Modal';
 import { fechaHoraColombia } from '../consola/fechaColombia';
 import d4 from '../consola/d4.module.css';
+import { EtiquetaEstado } from '../consola/produccion/EtiquetaEstado';
+import { codigoEstado, NOMBRE_ACCION } from '../consola/produccion/formato';
+import { accionLote, detalleLote } from '../consola/produccion/produccion.service';
+import type { AccionLote, CabeceraLote, EstadoCodigo } from '../consola/produccion/produccion.service';
 import { aColombiaLocal, deColombiaAUtc, ejecutarAccion, listarColumnasFecha, listarErrores, listarResumen, revisarMes } from './minado.service';
 import type { AccionMinado, ErrorMinado, ResumenCodigo } from './minado.service';
 import styles from './minado.module.css';
 
 const MES_INICIAL = '2026-07';
+
+const NOTA_MIN = 10;
+const NOTA_MAX = 500;
+
+/** Acciones válidas según el estado mostrado del lote (dec. 118) */
+const ACCIONES_POR_ESTADO: Record<EstadoCodigo, { accion: AccionLote; texto: string }[]> = {
+  PROGRAMADO: [
+    { accion: 'INICIAR', texto: 'Iniciar' },
+    { accion: 'CANCELAR', texto: 'Cancelar' },
+  ],
+  EN_PROCESO: [
+    { accion: 'DETENER', texto: 'Suspender' },
+    { accion: 'FINALIZAR', texto: 'Cerrar' },
+    { accion: 'CANCELAR', texto: 'Cancelar' },
+  ],
+  EN_TRANSICION: [
+    { accion: 'DETENER', texto: 'Suspender' },
+    { accion: 'FINALIZAR', texto: 'Cerrar' },
+    { accion: 'CANCELAR', texto: 'Cancelar' },
+  ],
+  SUSPENDIDO: [
+    { accion: 'REANUDAR', texto: 'Reanudar' },
+    { accion: 'FINALIZAR', texto: 'Cerrar' },
+    { accion: 'CANCELAR', texto: 'Cancelar' },
+  ],
+  CERRADO: [],
+  CANCELADO: [],
+};
+
+/** Número del lote de una fila del error: la clave de ProduccionLotes o el lote que informe el servidor; null si no se sabe */
+function loteDe(f: ErrorMinado): number | null {
+  const v = f.loteId ?? (f.tabla === 'ProduccionLotes' ? f.clave : null);
+  return v != null && /^\d+$/.test(String(v)) ? Number(v) : null;
+}
+const esDeLote = (f: ErrorMinado) => f.tabla === 'ProduccionLotes' || f.tabla === 'ProduccionTramos';
+
+/** Lee el lote (con su estado mostrado) del mes del minado */
+function useLote(loteId: number | null, mes: string, version = 0) {
+  const [lote, setLote] = useState<CabeceraLote | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (loteId == null) return;
+    let vigente = true;
+    detalleLote(loteId, mes).then(
+      (d) => vigente && (setLote(d.lote), setError('')),
+      (e: unknown) => vigente && setError(mensajeDe(e, 'No se pudo leer el lote.')),
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [loteId, mes, version]);
+  return { lote, error };
+}
+
+/** Insignia del estado del lote de la fila (se lee al desplegarla) */
+function EstadoDelLote({ fila, mes }: { fila: ErrorMinado; mes: string }) {
+  const id = loteDe(fila);
+  const { lote, error } = useLote(id, mes);
+  if (id == null) return <span className={styles.sugerida}>El error no trae el número del lote: falta el campo loteId en la respuesta del servidor.</span>;
+  if (error) return <span className={styles.sugerida}>{error}</span>;
+  return lote ? (
+    <span>
+      Lote {lote.codigo}: <EtiquetaEstado lote={lote} />
+    </span>
+  ) : (
+    <span className={styles.sugerida}>Leyendo el lote…</span>
+  );
+}
+
+/** «Cambiar estado del lote»: acciones válidas según el estado, nota 10–500 y clave del administrador */
+function DialogoEstadoLote({ fila, mes, onListo, onCancelar }: { fila: ErrorMinado; mes: string; onListo: (mensaje: string, ok: boolean) => void; onCancelar: () => void }) {
+  const id = loteDe(fila);
+  const { lote, error: errorLote } = useLote(id, mes);
+  const acciones = lote ? ACCIONES_POR_ESTADO[codigoEstado(lote)] : [];
+  const [accion, setAccion] = useState<AccionLote | ''>('');
+  const [nota, setNota] = useState('');
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const elegida = accion || acciones[0]?.accion || '';
+  const notaOk = nota.trim().length >= NOTA_MIN && nota.trim().length <= NOTA_MAX;
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!elegida || id == null || enviando) return;
+    if (!notaOk) return setError(`La nota es obligatoria (${NOTA_MIN} a ${NOTA_MAX} caracteres).`);
+    if (!clave) return setError('Falta la clave.');
+    setEnviando(true);
+    setError('');
+    try {
+      await accionLote(id, elegida, nota.trim(), clave);
+      onListo(`Lote ${lote?.codigo ?? id}: ${NOMBRE_ACCION[elegida] ?? elegida} hecho.`, true);
+    } catch (err) {
+      setError(mensajeDe(err, 'No se pudo cambiar el estado del lote.'));
+      setClave('');
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Modal
+      rotulo={`${fila.tabla} · ${fila.clave ?? fila.codigo}`}
+      titulo="Cambiar estado del lote"
+      onCerrar={onCancelar}
+      onEnviar={enviar}
+      pie={
+        <>
+          <button type="button" className={d4.btn} onClick={onCancelar} disabled={enviando}>
+            Cancelar
+          </button>
+          <button type="submit" className={`${d4.btn} ${d4.pr}`} disabled={!elegida || enviando}>
+            {enviando ? 'Guardando…' : 'Confirmar'}
+          </button>
+        </>
+      }
+    >
+      {lote ? (
+        <p className={d4.lead}>
+          Lote {lote.codigo} · estado actual: <EtiquetaEstado lote={lote} />
+        </p>
+      ) : (
+        <p className={d4.lead}>{id == null ? 'No se sabe a qué lote pertenece este error.' : (errorLote || 'Leyendo el lote…')}</p>
+      )}
+      {lote && acciones.length === 0 && <p className={d4.lead}>Este lote ya está cerrado o cancelado: no admite cambios de estado.</p>}
+      {acciones.length > 0 && (
+        <>
+          <label className={d4.etiqueta} htmlFor="lote-accion">
+            Acción
+          </label>
+          <select id="lote-accion" className={d4.campo} value={elegida} onChange={(e) => setAccion(e.target.value as AccionLote)}>
+            {acciones.map((a) => (
+              <option key={a.accion} value={a.accion}>
+                {a.texto}
+              </option>
+            ))}
+          </select>
+          <label className={d4.etiqueta} htmlFor="lote-nota">
+            Nota ({NOTA_MIN} a {NOTA_MAX} caracteres)
+          </label>
+          <textarea id="lote-nota" className={d4.campo} rows={3} maxLength={NOTA_MAX} value={nota} onChange={(e) => setNota(e.target.value)} />
+          <label className={d4.etiqueta} htmlFor="lote-clave">
+            Tu clave
+          </label>
+          <input id="lote-clave" type="password" className={d4.campo} autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} />
+        </>
+      )}
+      {error && (
+        <p className={styles.aviso2} role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
 
 const mensajeDe = (e: unknown, defecto: string) => (e instanceof Error && e.message ? e.message : defecto);
 
@@ -201,6 +359,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
   const [fecha, setFecha] = useState<ErrorMinado | null>(null);
   const [eliminar, setEliminar] = useState<ErrorMinado | null>(null);
   const [cancelar, setCancelar] = useState<ErrorMinado | null>(null);
+  const [estadoLote, setEstadoLote] = useState<ErrorMinado | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [version, setVersion] = useState(0);
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
@@ -234,6 +393,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
     setFecha(null);
     setEliminar(null);
     setCancelar(null);
+    setEstadoLote(null);
     setAbierta(null);
     setAviso({ texto: mensaje, ok });
     recargar();
@@ -365,6 +525,11 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
                           <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => setFecha(f)}>
                             Cambiar fecha
                           </button>
+                          {esDeLote(f) && (
+                            <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => setEstadoLote(f)} title="Suspender, reanudar, cerrar o cancelar el lote de esta fila">
+                              Cambiar estado del lote
+                            </button>
+                          )}
                           <button type="button" className={`${styles.btn} ${styles.btnS}`} disabled={ocupado} onClick={() => accion(f, 'CORRER')}>
                             Correr
                           </button>
@@ -380,6 +545,11 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
                     {abierto && (
                       <tr className={styles.det}>
                         <td colSpan={6}>
+                          {esDeLote(f) && (
+                            <p className={styles.explicacion}>
+                              <EstadoDelLote fila={f} mes={mes} />
+                            </p>
+                          )}
                           {f.explicacion && <p className={styles.explicacion}>{f.explicacion}</p>}
                           {f.accionSugerida && (
                             <span className={styles.sugerida}>
@@ -398,6 +568,7 @@ export function ErroresMinadoPage({ marco = SIN_MARCO, onLogout = () => undefine
       </div>
 
       {fecha && <DialogoFecha fila={fecha} columnas={columnas[fecha.tabla] ?? []} onListo={alTerminar} onCancelar={() => setFecha(null)} />}
+      {estadoLote && <DialogoEstadoLote fila={estadoLote} mes={mes} onListo={alTerminar} onCancelar={() => setEstadoLote(null)} />}
       {cancelar && <DialogoCancelar fila={cancelar} onListo={alTerminar} onCancelar={() => setCancelar(null)} />}
       {eliminar && <DialogoEliminar fila={eliminar} onListo={alTerminar} onCancelar={() => setEliminar(null)} />}
     </main>,

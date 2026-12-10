@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ArbolData } from '../../contracts/arbol';
+import type { LineaPlanta } from '../consola/planta.types';
+import { EquiposVista } from './EquiposC3';
+import type { FichaEquipo } from '../../contracts/fichaEquipo';
+import { PlantaVista } from './PlantaC3';
+import { SIN_SELECCION, SeleccionProvider } from './seleccion';
+import type { Momento } from '../../contracts/momento';
+
+
+afterEach(cleanup);
+
+const c = (n: number, caja: string | null, estado: string | null = 'MARCHA') => ({
+  codigo: `CERO-0${n}`, caja_codigo: caja, nodo_mac: caja ? `mac-${caja}` : null, estado, lote: null, rssi: -60, rssi_ts: '2026-07-31T15:00:00Z',
+});
+const ARBOL: ArbolData = {
+  actualizado: '2026-07-31T15:00:00Z',
+  lineas: [{ numero: 2, nombre: 'Línea 2', ceros: [c(15, 'L2-C01'), c(17, 'L2-C02', 'PARO')], tramos: [{ numero: 1, activo: true, caja_codigo: 'L2-C01', nodo_mac: 'mac-L2-C01' }] }],
+  fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [c(60, null, null)] }],
+};
+
+describe('Equipos (reproducción del boceto con datos reales)', () => {
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', linea: 2, caja: 'L2-C01', toma: 1 }];
+  const mom: Momento = {
+    periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-07-02T05:00:00Z', esAhora: false },
+    linea: { id: 'g2', codigo: 'L2', activaPorCalendario: true }, lote: null, lotes: [],
+    ceros: [{ ceroId: 'a', codigo: 'CERO-015', cajaId: null, cajaCodigo: 'L2-C01', activoEnPeriodo: true, lote: null, horasEnMarcha: 12.5, ultimaLectura: null }],
+    cajas: [],
+  };
+  it('sin CERO elegido muestra el aviso del boceto', () => {
+    render(<EquiposVista arbol={ARBOL} cero={null} equipos={eqs} />);
+    expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
+  });
+  it('dibuja el CERO elegido, cambia de subpestaña y abre la ficha de una pieza; lo que falta es «—»', () => {
+    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} momento={mom} />);
+    expect(container.querySelector('svg.esc')).toBeTruthy();
+    expect(screen.getByText('Resumen')).toBeTruthy();
+    expect(screen.getByText('Motores y sondas')).toBeTruthy();
+    expect(screen.getByText('Horas en marcha · período')).toBeTruthy();
+    expect(container.querySelector('.eqdona text')?.textContent).toBe('12,5');
+    fireEvent.click(screen.getByText('Componentes'));
+    expect(screen.getByText('Componentes serializados')).toBeTruthy();
+    expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
+    fireEvent.click(screen.getByText('Toma, rol y lugar'));
+    expect(screen.getByText('Historial')).toBeTruthy();
+    fireEvent.click(container.querySelector('svg.esc [data-pz="tanque"]') as Element);
+    expect(screen.getByText(/Pieza · Tanque de esmalte/)).toBeTruthy();
+    fireEvent.click(screen.getByText('← Volver a la subpestaña'));
+    expect(screen.queryByText(/Pieza · Tanque/)).toBeNull();
+  });
+});
+
+describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', linea: 2, caja: 'L2-C01', toma: 1 }];
+  const ficha = (ver: boolean | null, comps: FichaEquipo['componentes'] = []): FichaEquipo => ({
+    cero: { equipoId: 'e1', codigo: 'CERO-015', num: 15, tienePostdata: false, rol: 'PRODUCCION' },
+    motores: [{ funcion: 'BOMBA', motorId: 'm1', serie: 'S1', modelo: 'ZX-90', marca: 'MARCAX', placa: 'P-480', placaVerificada: ver, desde: null, sonda: { codigo: 'SONDA-77', desde: null }, toma: { cajaCodigo: 'L2-C01', toma: 1, inversor: { modelo: 'GA500', serie: 'GA5-1' }, desde: null } }],
+    baliza: null, lugar: { vigente: { lugar: 'Cúcuta', linea: 2, cajaCodigo: 'L2-C01', desde: null }, historial: [] }, tomaHistorial: [],
+    senales: { frecuenciaHz: 41.5, corrienteA: 2.3, potenciaKw: 0.9, temperaturaC: 55, busDcV: null, energiaKwh: null, horasMarcha: null, ultimaLectura: null },
+    serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: comps,
+  });
+  it('muestra modelo, sonda y placa reales; chip verificada solo si es true; sin texto fijo CEMER', () => {
+    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(true)} />);
+    fireEvent.click(screen.getByText('Motores y sondas'));
+    const t = container.textContent || '';
+    expect(t).toContain('MARCAX ZX-90');
+    expect(t).toContain('SONDA-77');
+    expect(t).toContain('P-480');
+    expect(container.querySelector('.chip.ok')?.textContent).toBe('verificada');
+    expect(t).not.toMatch(/CEMER|TECHTOP/i);
+  });
+  it('sin verificar no hay chip y los componentes vacíos dejan la tabla en «—»', () => {
+    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null)} />);
+    fireEvent.click(screen.getByText('Motores y sondas'));
+    expect(container.querySelector('.chip.ok')).toBeNull();
+    fireEvent.click(screen.getByText('Componentes'));
+    expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
+  });
+  it('sin ficha todo es «—» y la pieza del motor no muestra marca fija', () => {
+    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} />);
+    fireEvent.click(container.querySelector('svg.esc [data-pz="motorImp"]') as Element);
+    expect(container.textContent).not.toMatch(/CEMER|TECHTOP/i);
+  });
+});
+
+describe('Planta (reproducción del boceto con datos reales)', () => {
+  const planta: LineaPlanta[] = [{
+    linea: 2,
+    cajas: [{
+      linea: 2, posicion: 1, caja: 'L2-C01', estado: 'ACTIVA_CON_NODO', activa: true, ubicacion: null, observaciones: null,
+      nodo: { mac: 'm', nombre: 'L2-C01', desde: '', firmware_version: '1.4.2', intervalo_envio_min: 5 }, tomas_activas: 2,
+      tomas: [
+        { toma: 1, conectada: true, inversor: { serie: 'GA5-2007', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-015', sonda: { rom: 'r', alias: 'S1' } },
+        { toma: 2, conectada: true, inversor: { serie: 'GA5-2014', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-017', sonda: null },
+      ],
+      ...({ es_sensor_piezas: true } as object),
+    }],
+  }];
+  const arbol: ArbolData = {
+    ...ARBOL,
+    fuera: [
+      { clave: 'BANCO_1', nombre: 'Banco 1', ceros: [c(41, null, null)] },
+      { clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [c(60, null, null)] },
+    ],
+  };
+  /** Momento de una línea: calendario, CEROS activos y cajas que envían (GET /api/periodo/momento) */
+  const mom = (linea: number, activaPorCalendario: boolean, activos: string[], cajasEnviando: string[], lote: { codigo: string; producto: string } | null = null): Momento => ({
+    periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', esAhora: false },
+    linea: { id: `g${linea}`, codigo: `L${linea}`, activaPorCalendario }, lote, lotes: [],
+    ceros: ['CERO-015', 'CERO-017'].map((codigo) => ({ ceroId: codigo, codigo, cajaId: null, cajaCodigo: null, activoEnPeriodo: activos.includes(codigo), lote: null, horasEnMarcha: null, ultimaLectura: null })),
+    cajas: ['L2-C01', 'L2-C02'].map((codigo, i) => ({ cajaId: codigo, codigo, orden: i + 1, esSensorPiezas: false, activaEnPeriodo: cajasEnviando.includes(codigo), cerosActivos: cajasEnviando.includes(codigo) ? 1 : 0 })),
+  });
+  const MOMS = { 2: mom(2, true, ['CERO-015'], ['L2-C01'], { codigo: 'L2-2607-01', producto: 'Porcelanato' }) };
+  const ver = (sel = SIN_SELECCION, p: LineaPlanta[] | null = planta, momentos: Record<number, Momento> | null = MOMS) =>
+    render(<SeleccionProvider inicial={sel}><PlantaVista arbol={arbol} planta={p} momentos={momentos} /></SeleccionProvider>);
+
+  it('vista general: strip, lado del banco 1, pasillo con bancos, lado del banco 2 y las 6 líneas', () => {
+    const { container } = ver();
+    expect(screen.getByText('Lado del banco 1 · L1 · L2 · L6')).toBeTruthy();
+    expect(screen.getByText('Lado del banco 2 · L3 · L4 · L5')).toBeTruthy();
+    expect(screen.getByText(/Pasillo · fuera de línea/)).toBeTruthy();
+    expect(container.querySelectorAll('svg[aria-label^="Esquema de la línea"]').length).toBe(6);
+    for (const b of ['Banco 1', 'Banco 2', 'Disponibles']) expect(container.querySelector(`svg[aria-label="${b}"]`)).toBeTruthy();
+    expect(screen.getByText('Líneas activas')).toBeTruthy();
+    // Solo la línea 2 está activa por calendario: las demás salen apagadas
+    expect(screen.getByText('de 6 · L1, L3, L4, L5 y L6 apagadas')).toBeTruthy();
+    expect(screen.getByText('Paquetes recibidos hoy').parentElement?.textContent).toContain('—');
+    expect(container.querySelector('[data-caja="L2-C01"]')).toBeTruthy();
+  });
+
+  it('cajas: solo envía datos (wifi, pulso y motor girando) la que tiene un CERO activo en el período, aunque la otra esté instalada', () => {
+    const { container } = ver({ ...SIN_SELECCION, linea: 2 }, null);
+    const wifi = (caja: string) => container.querySelectorAll(`[data-caja="${caja}"] .wifi`).length;
+    expect(container.querySelector('[data-caja="L2-C02"]')).toBeTruthy();
+    expect(wifi('L2-C01')).toBe(1);
+    expect(wifi('L2-C02')).toBe(0);
+    // Un pulso hacia la línea por el CERO activo (CERO-015); el inactivo (CERO-017) queda quieto
+    const lin = container.querySelector('svg[aria-label="Esquema de la línea 2"]')!;
+    expect(lin.querySelectorAll('.pulse')).toHaveLength(1);
+    expect(lin.querySelectorAll('g.rot')).toHaveLength(2); // su motor del esquema + el de la toma en la caja
+  });
+
+  it('dos CEROS activos en la misma caja se animan igual que uno (la caja envía una sola vez)', () => {
+    const m2 = mom(2, true, ['CERO-015', 'CERO-017'], ['L2-C01', 'L2-C02']);
+    m2.cajas[0].cerosActivos = 2;
+    const { container } = ver({ ...SIN_SELECCION, linea: 2 }, null, { 2: { ...m2, cajas: [m2.cajas[0]] } });
+    expect(container.querySelectorAll('[data-caja="L2-C01"] .wifi')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-caja="L2-C02"] .wifi')).toHaveLength(0);
+  });
+
+  it('línea apagada por calendario: no depende de que sus CEROS estén en marcha', () => {
+    const { container } = ver({ ...SIN_SELECCION, linea: 2 }, null, { 2: mom(2, false, [], []) });
+    expect(screen.getByText('APAGADA')).toBeTruthy();
+    expect(container.textContent).toContain('APAGADA POR PROGRAMA');
+    expect(container.querySelectorAll('.pulse, .wifi')).toHaveLength(0);
+    expect(container.textContent).toContain('Sin lote en curso');
+  });
+
+  it('el lote y el producto de la línea son los del período', () => {
+    ver({ ...SIN_SELECCION, linea: 2 });
+    expect(screen.getByText('L2-2607-01')).toBeTruthy();
+    expect(screen.getByText(/Porcelanato/)).toBeTruthy();
+  });
+
+  it('sin planta completa (no administrador) arma las líneas y cajas desde el árbol', () => {
+    const { container } = ver(SIN_SELECCION, null);
+    expect(container.querySelectorAll('svg[aria-label^="Esquema de la línea"]').length).toBe(6);
+    expect(container.querySelector('[data-caja="L2-C01"]')).toBeTruthy();
+  });
+
+  it('vista de línea: dibujo y desglose con caja, toma, CERO, inversor y sonda; la ficha se abre desde la fila', () => {
+    const { container } = ver({ ...SIN_SELECCION, linea: 2 });
+    expect(screen.getByText('Desglose de la línea 2 · toma, inversor, sonda y caja de cada CERO')).toBeTruthy();
+    const fila = container.querySelector('tr[data-ficha="cero:CERO-015"]') as HTMLElement;
+    expect(fila.textContent).toContain('GA500 · GA5-2007');
+    expect(fila.textContent).toContain('S1');
+    fireEvent.click(fila);
+    expect(screen.getByLabelText('Ficha').textContent).toContain('CERO-015');
+  });
+
+  it('vista de caja: dibujo oficial, sensor de piezas y recorrido guiado', () => {
+    const { container } = ver();
+    fireEvent.click(container.querySelector('[data-caja="L2-C01"]')!);
+    expect(container.querySelector('svg[aria-label="Dibujo oficial: caja y CERO"]')).toBeTruthy();
+    expect(container.textContent).toContain('Caja L2-C01 · lugar Cúcuta / Líneas / Línea 2 · dibujo oficial · sensor de piezas');
+    fireEvent.click(screen.getByText('▶ Recorrido guiado: cómo funciona'));
+    expect(screen.getByText('1/8')).toBeTruthy();
+    fireEvent.click(screen.getByText('Siguiente →'));
+    expect(screen.getByText('2/8')).toBeTruthy();
+    fireEvent.click(container.querySelector('[data-pz="motorImp"]')!);
+    expect(screen.getByLabelText('Ficha').textContent).toContain('Motor vertical grande');
+  });
+
+  it('con un CERO elegido muestra su línea y marca (parpadea) su caja; uno de banco muestra el banco', () => {
+    const { container, unmount } = ver({ ...SIN_SELECCION, linea: 2, cero: 'CERO-015' });
+    expect(screen.getByText('Desglose de la línea 2 · toma, inversor, sonda y caja de cada CERO')).toBeTruthy();
+    expect(container.querySelector('.cj.parpa[data-caja="L2-C01"]')).toBeTruthy();
+    unmount();
+    ver({ ...SIN_SELECCION, banco: 'BANCO_1', cero: 'CERO-041' });
+    expect(screen.getByText(/Banco 1 · CEROS en mantenimiento/)).toBeTruthy();
+  });
+});

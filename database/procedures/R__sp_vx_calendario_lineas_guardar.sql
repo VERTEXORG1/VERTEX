@@ -11,6 +11,10 @@ GO
 --   * Rechaza (50409) el solape con cualquier periodo de la misma linea, salvo el periodo vigente (hasta NULL) que
 --     empieza antes de @desde: ese se PARTE (su hasta pasa a @desde) y, si el periodo nuevo tiene fin, se abre una
 --     continuacion con el estado anterior desde @hasta, de modo que siga habiendo un solo periodo vigente.
+--   * [09/12/2026] Tambien se acepta el solape con periodos YA CERRADOS (hasta no NULL) si el periodo nuevo solo les muerde la cola o
+--     la cabeza: el que empieza antes de @desde se recorta (hasta = @desde; si termina despues de @hasta, queda una continuacion con
+--     su mismo estado desde @hasta) y el que termina despues de @hasta se recorta (desde = @hasta). Un periodo cerrado contenido por
+--     completo, o el vigente cuando el nuevo empieza antes que el, se rechazan (50409): el calendario nunca se borra.
 --   * hasta > desde (50400); linea inexistente (50404); estado no valido (50400). Se permite el retroactivo.
 --   * Si el mismo estado ya cubre ese rango en el periodo vigente, no cambia nada (cambio = 0).
 --   * Aviso (no rechazo): si al inicio del periodo hay mas lineas APAGADA_PROGRAMA que LINEAS_APAGADAS_PROGRAMA
@@ -69,7 +73,7 @@ BEGIN
         FROM dbo.CalendarioLineas
         WHERE linea_id = @linea_id AND hasta IS NULL AND desde < @desde;
 
-        IF @n_solapes > 1 OR @vig_id IS NULL
+        IF @n_solapes > 1 AND @vig_id IS NOT NULL   -- sin vigente que partir, el solape lo resuelve (o rechaza) el recorte de mas abajo
         BEGIN
             SELECT TOP (1) @otro = CONCAT(CONVERT(VARCHAR(16), desde, 120), N' a ', ISNULL(CONVERT(VARCHAR(16), hasta, 120), N'sin fin'))
             FROM dbo.CalendarioLineas
@@ -79,6 +83,23 @@ BEGIN
             DECLARE @msg NVARCHAR(300) = CONCAT(N'El periodo se solapa con otro de la linea ', @linea_cod, N' (', @otro, N').');
             THROW 50409, @msg, 1;
         END
+    END
+
+    -- Recorte de periodos cerrados (sin vigente que partir): ver cabecera
+    DECLARE @recorta BIT = 0;
+    IF @n_solapes > 0 AND @vig_id IS NULL AND NOT EXISTS (
+           SELECT 1 FROM dbo.CalendarioLineas
+           WHERE linea_id = @linea_id AND desde < ISNULL(@hasta, @tope) AND ISNULL(hasta, @tope) > @desde
+             AND (hasta IS NULL OR (desde >= @desde AND hasta <= ISNULL(@hasta, @tope))))
+       AND (SELECT COUNT(*) FROM dbo.CalendarioLineas WHERE linea_id = @linea_id AND desde < @desde AND hasta > @desde) <= 1
+       AND (SELECT COUNT(*) FROM dbo.CalendarioLineas WHERE linea_id = @linea_id AND desde >= @desde AND desde < ISNULL(@hasta, @tope) AND hasta > ISNULL(@hasta, @tope)) <= 1
+        SET @recorta = 1;
+    IF @n_solapes > 0 AND @vig_id IS NULL AND @recorta = 0
+    BEGIN
+        SELECT TOP (1) @otro = CONCAT(CONVERT(VARCHAR(16), desde, 120), N' a ', ISNULL(CONVERT(VARCHAR(16), hasta, 120), N'sin fin'))
+        FROM dbo.CalendarioLineas WHERE linea_id = @linea_id AND desde < ISNULL(@hasta, @tope) AND ISNULL(hasta, @tope) > @desde ORDER BY desde;
+        DECLARE @msg2 NVARCHAR(300) = CONCAT(N'El periodo se solapa con otro de la linea ', @linea_cod, N' (', @otro, N').');
+        THROW 50409, @msg2, 1;
     END
 
     DECLARE @cambio BIT = 1, @cal_id INT;
@@ -92,6 +113,23 @@ BEGIN
     BEGIN
         IF @vig_id IS NOT NULL
             UPDATE dbo.CalendarioLineas SET hasta = @desde WHERE cal_id = @vig_id;
+
+        IF @recorta = 1
+        BEGIN
+            DECLARE @t_id INT, @t_hasta DATETIME2(0), @t_estado VARCHAR(16), @t_motivo NVARCHAR(300);
+            SELECT TOP (1) @t_id = cal_id, @t_hasta = hasta, @t_estado = estado, @t_motivo = motivo
+            FROM dbo.CalendarioLineas WHERE linea_id = @linea_id AND desde < @desde AND hasta > @desde;
+            IF @t_id IS NOT NULL
+            BEGIN
+                UPDATE dbo.CalendarioLineas SET hasta = @desde WHERE cal_id = @t_id;
+                IF @hasta IS NOT NULL AND @t_hasta > @hasta
+                    INSERT INTO dbo.CalendarioLineas (linea_id, desde, hasta, estado, motivo, registrado_por, origen)
+                    VALUES (@linea_id, @hasta, @t_hasta, @t_estado, ISNULL(@t_motivo, N'Continuacion del periodo partido'), @actor_id, @origen);
+            END
+            IF @hasta IS NOT NULL
+                UPDATE dbo.CalendarioLineas SET desde = @hasta
+                WHERE linea_id = @linea_id AND desde >= @desde AND desde < @hasta AND hasta > @hasta;
+        END
 
         INSERT INTO dbo.CalendarioLineas (linea_id, desde, hasta, estado, motivo, registrado_por, origen)
         VALUES (@linea_id, @desde, @hasta, @estado, @motivo, @actor_id, @origen);

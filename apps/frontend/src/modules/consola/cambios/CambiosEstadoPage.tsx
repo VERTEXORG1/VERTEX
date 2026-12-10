@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fechaHoraColombia } from '../fechaColombia';
+import { formatearHora } from '../../../shared/hora/horaColombia';
 import { ColumnaMarco, FilaColumna, SIN_MARCO, TituloColumna } from '../MarcoL';
 import type { Marco } from '../MarcoL';
 import { DialogoClasificar } from './DialogoClasificar';
@@ -20,7 +21,7 @@ interface Props {
   onLogout?: () => void;
 }
 
-const horaLocal = (f: Date) => f.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+const horaLocal = (f: Date) => formatearHora(f);
 
 const TITULO: Record<Pestana, string> = { pendientes: 'Cambios de estado · Pendientes', historial: 'Cambios de estado · Historial', cortes: 'Cambios de estado · Cortes de energía' };
 

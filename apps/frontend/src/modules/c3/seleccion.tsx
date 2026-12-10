@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ClaveBanco } from '../../contracts/arbol';
+import type { Momento, PeriodoUtc } from '../../contracts/momento';
+import { useBackend } from '../dashboard/useBackend';
+import { fetchMomento } from './momento.service';
 
 /** Selección global del árbol: la leen todas las pestañas. Nada se guarda entre sesiones. */
 export interface Seleccion {
@@ -23,6 +26,11 @@ interface SeleccionCtx {
   elegirTramo: (numero: number | null) => void;
   alternarPlegado: () => void;
   limpiar: () => void;
+  /** Período global (UTC); null = «ahora». Lo fija la cabecera del Dashboard */
+  periodo: PeriodoUtc | null;
+  setPeriodo: (p: PeriodoUtc | null) => void;
+  /** GET /api/periodo/momento de la línea elegida en ese período (un solo pedido por cambio de línea o período); null: sin línea o sin respuesta */
+  momento: Momento | null;
 }
 
 const Ctx = createContext<SeleccionCtx | null>(null);
@@ -30,6 +38,11 @@ const Ctx = createContext<SeleccionCtx | null>(null);
 export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { children: ReactNode; inicial?: Seleccion }) {
   const [seleccion, setSeleccion] = useState<Seleccion>(inicial);
   const [plegada, setPlegada] = useState(false);
+  const [periodo, setPeriodoE] = useState<PeriodoUtc | null>(null);
+  const setPeriodo = useCallback((p: PeriodoUtc | null) => setPeriodoE((a) => (a?.desde === p?.desde && a?.hasta === p?.hasta ? a : p)), []);
+  const lineaMom = seleccion.linea;
+  const est = useBackend(lineaMom ? `mom|${lineaMom}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}` : null, (s) => fetchMomento(lineaMom!, periodo, s));
+  const momento = est.status === 'data' ? est.data : null;
 
   const irA = useCallback((d: { linea?: number | null; banco?: ClaveBanco | null }) => {
     setSeleccion({ linea: d.linea ?? null, banco: d.banco ?? null, cero: null, tramo: null });
@@ -56,8 +69,8 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { child
   }, []);
 
   const valor = useMemo(
-    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar }),
-    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar],
+    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar, periodo, setPeriodo, momento }),
+    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar, periodo, setPeriodo, momento],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

@@ -135,11 +135,32 @@ describe('Programa de producción', () => {
   it('el filtro de estado viaja a la API', async () => {
     simular();
     await montar();
-    fireEvent.click(screen.getByRole('button', { name: 'DETENIDO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'SUSPENDIDO' }));
     await waitFor(() => expect(llamadas.some((l) => l.url.searchParams.get('estado') === 'DETENIDO')).toBe(true));
-    expect(screen.getByRole('button', { name: 'DETENIDO' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('button', { name: 'SUSPENDIDO' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Todos los estados' }));
     await waitFor(() => expect(llamadas[llamadas.length - 1].url.searchParams.get('estado')).toBeNull());
+  });
+
+  it('el árbol ofrece los 6 estados, sin Detenido ni Terminado', async () => {
+    simular();
+    await montar();
+    for (const n of ['PROGRAMADO', 'EN PROCESO', 'SUSPENDIDO', 'EN TRANSICIÓN', 'CERRADO', 'CANCELADO']) expect(screen.getByRole('button', { name: n })).toBeTruthy();
+    expect(screen.queryByText(/detenido|terminado/i)).toBeNull();
+  });
+
+  it('un lote en transición muestra su insignia propia; el mes elegido viaja como mes', async () => {
+    simular((url) =>
+      url.pathname === '/api/produccion/lotes'
+        ? { lotes: [{ ...LOTE, condicion: 'EN_TRANSICION', estado_codigo: 'EN_TRANSICION', estado_mostrado: 'En transición' }], recuadros: RECUADROS }
+        : undefined,
+    );
+    await montar();
+    expect(document.querySelector('[class*="tEN_TRANSICION"]')?.textContent).toBe('EN TRANSICIÓN');
+    fireEvent.change(screen.getByLabelText('Mes que se ve'), { target: { value: '2026-08' } });
+    await waitFor(() => expect(llamadas.some((l) => l.url.pathname === '/api/produccion/lotes' && l.url.searchParams.get('mes') === '2026-08')).toBe(true));
+    fireEvent.click(screen.getByText('LT-00002').closest('tr')!);
+    await waitFor(() => expect(llamadas.some((l) => l.url.pathname === '/api/produccion/lotes/2' && l.url.searchParams.get('mes') === '2026-08')).toBe(true));
   });
 
   it('la columna: Pegar programa, Líneas y Estados como árbol que se pliega, y el filtro de línea viaja a la API', async () => {
@@ -217,7 +238,7 @@ describe('Programa de producción', () => {
       m2_segunda: 60,
       m2_rotura: 42,
     });
-    expect(await screen.findByText(/Lote suspendido \(DETENIDO\)/)).toBeTruthy();
+    expect(await screen.findByText(/Lote suspendido/)).toBeTruthy();
   });
 
   it('EN PROCESO: Cancelar lote envía CANCELAR con los m²', async () => {

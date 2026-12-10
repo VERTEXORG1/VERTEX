@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ValidationStatus } from '../../contracts/dashboard';
+import { OFFSET_COLOMBIA_MS, formatearDiaMes, formatearHora, horaDelDiaColombia } from '../../shared/hora/horaColombia';
 import { BotonReintentar } from './BotonReintentar';
 import styles from './dashboard.module.css';
 
@@ -114,15 +115,8 @@ function format(value: number, decimals: number) {
   });
 }
 
-const dos = (n: number) => String(n).padStart(2, '0');
-const diaMes = (t: number) => {
-  const d = new Date(t);
-  return `${dos(d.getUTCDate())}/${dos(d.getUTCMonth() + 1)}`;
-};
-const horaMin = (t: number) => {
-  const d = new Date(t);
-  return `${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
-};
+const diaMes = formatearDiaMes;
+const horaMin = formatearHora;
 
 /** Drawn value of a point: the interval maximum */
 const valor = (p: TrendSeriesPoint) => p.max ?? p.value;
@@ -150,7 +144,7 @@ function tooltip(p: TrendSeriesPoint, puntoMs: number, unidad: string) {
   const u = unidad ? ` ${unidad}` : '';
   const inicio = p.t - puntoMs / 2;
   return [
-    `${diaMes(inicio)} ${horaMin(inicio)} UTC`,
+    `${diaMes(inicio)} ${horaMin(inicio)}`,
     p.max === undefined ? `${format(p.value, 2)}${u}` : `máx. ${format(p.max, 2)}${u}`,
     p.max === undefined ? null : `promedio ${format(p.value, 2)}${u}`,
     p.marcas ? `${p.marcas} marca${p.marcas === 1 ? '' : 's'} de evento` : null,
@@ -240,14 +234,14 @@ function serieResumen(points: TrendSeriesPoint[], puntoMs: number, maxPuntos: nu
   const total = points.reduce((s, p) => s + peso(p), 0) || 1;
   const serie: PuntoResumen[] = [];
   const posiciones: number[] = [];
-  // Days on the axis: position where each UTC day starts running
+  // Days on the axis: position where each Colombia day starts running
   const dias: { pos: number; t: number }[] = [];
   let acumulado = 0;
   let diaAnterior = -1;
   let grupoAnterior = -1;
   for (const p of points) {
     const inicio = p.t - puntoMs / 2;
-    const dia = Math.floor(inicio / DAY);
+    const dia = Math.floor((inicio - OFFSET_COLOMBIA_MS) / DAY);
     if (dia !== diaAnterior) dias.push({ pos: acumulado / total, t: inicio });
     diaAnterior = dia;
     const pos = (acumulado + peso(p) / 2) / total;
@@ -578,7 +572,7 @@ export function TrendChart({
       ...resumen.dias.map((dd) => ({ x: xPos(dd.pos), texto: diaMes(dd.t), ancho: 5 * CHAR_W })),
       ...(pocosDias
         ? resumen.serie
-            .filter((s) => new Date(s.p.t - puntoMs / 2).getUTCHours() % 3 === 0)
+            .filter((s) => horaDelDiaColombia(s.p.t - puntoMs / 2) % 3 === 0)
             .map((s) => ({ x: xPos(s.pos), texto: horaMin(s.p.t - puntoMs / 2), ancho: 5 * CHAR_W }))
         : []),
     ].filter((e) => e.x >= e.ancho / 2 && e.x <= w - e.ancho / 2);
@@ -669,9 +663,9 @@ export function TrendChart({
         }),
     );
 
-    // Day ticks (00:00 UTC), no labels: the dates go with the marks
+    // Day ticks (00:00 Colombia), no labels: the dates go with the marks
     const dias: number[] = [];
-    for (let t = Math.ceil(g0 / DAY) * DAY; t <= g0 + n * puntoMs; t += DAY) dias.push(t);
+    for (let t = Math.ceil((g0 - OFFSET_COLOMBIA_MS) / DAY) * DAY + OFFSET_COLOMBIA_MS; t <= g0 + n * puntoMs; t += DAY) dias.push(t);
 
     detalleFondo = (
       <>

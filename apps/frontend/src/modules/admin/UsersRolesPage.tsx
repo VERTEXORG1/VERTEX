@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import emblema from '../../assets/vertex-emblema.jpg';
 import { leerSesion } from '../auth/auth.service';
+import { formatearFechaHora } from '../../shared/hora/horaColombia';
 import { ReauthModal } from '../auth/ReauthModal';
 import authStyles from '../auth/auth.module.css';
 import { LogoutIcon } from '../dashboard/LogoutIcon';
@@ -27,12 +28,10 @@ interface Temporal {
 const USERNAME = /^[a-z0-9._-]{3,50}$/;
 const FORM_VACIO: NuevoUsuario = { username: '', nombre: '', email: '', rol: 'CONSULTA' };
 
-/** dd/mm/aaaa hh:mm UTC, as the rest of the dashboard */
+/** dd/mm/aaaa hh:mm en hora de Colombia */
 function fechaUtc(iso: string | null): string {
   if (!iso) return 'Nunca';
-  const d = new Date(iso);
-  const dos = (n: number) => String(n).padStart(2, '0');
-  return `${dos(d.getUTCDate())}/${dos(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())} UTC`;
+  return formatearFechaHora(iso);
 }
 
 function Estado({ u }: { u: UsuarioListado }) {

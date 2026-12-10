@@ -157,11 +157,15 @@
   background: #22504a;
   color: #9ff0e3;
 }
-.tDETENIDO {
+.tSUSPENDIDO {
   background: #5a3f12;
   color: #ffd48a;
 }
-.tTERMINADO {
+.tEN_TRANSICION {
+  background: #1f3d63;
+  color: #a9cdf5;
+}
+.tCERRADO {
   background: #25402f;
   color: #a5e8c0;
 }
@@ -653,11 +657,15 @@
   background: #d4efeb;
   color: #0b5e56;
 }
-.prod[data-tema='claro'] .tDETENIDO {
+.prod[data-tema='claro'] .tSUSPENDIDO {
   background: #fbecc8;
   color: #7a5200;
 }
-.prod[data-tema='claro'] .tTERMINADO {
+.prod[data-tema='claro'] .tEN_TRANSICION {
+  background: #d9e8fa;
+  color: #1a4a86;
+}
+.prod[data-tema='claro'] .tCERRADO {
   background: #d7efe0;
   color: #155f39;
 }

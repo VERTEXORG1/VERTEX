@@ -17,6 +17,8 @@ GO
 -- Reglas: solo lotes del programa; solo PROGRAMADO, EN_PROCESO o DETENIDO y sin cierre (50409); un lote EN_PROCESO no
 -- cambia de linea (50409); fin > inicio (50400). Fija SESSION_CONTEXT 'vx_programa_modificar' = 1 solo durante la
 -- edicion (la unica puerta que deja pasar TR_ProdLotes_plan_inmutable) y lo apaga siempre, con o sin error.
+-- Un lote PROGRAMADO puede cambiar de mes (aplazarlo, desmontarlo y retomarlo dias despues): conserva su programa y su codigo; si tenia
+-- fechas vigentes (inicio_vigente / fin_vigente) se limpian y queda constancia en ProduccionLoteFechas.
 -- Recalcula duracion_estimada_h y fin_tentativo (fn_vx_produccion_duracion_h) y m2_total del programa.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Una fila de historial por lote cambiado (y una del programa si
 -- cambian sus variables). Audita PROD_PROGRAMA_MODIFICAR.
@@ -167,6 +169,20 @@ BEGIN
             FROM #c c JOIN dbo.ProduccionLotes l ON l.lote_id = c.lote_id WHERE c.n = @n;
             IF @fi <= @ini
                 THROW 50400, N'El fin debe ser despues del inicio.', 1;
+
+            -- [09/12/2026] Un lote PROGRAMADO que se reprograma (cancelar, suspender, aplazar, desmontar y retomar dias despues, tambien
+            -- de un mes a otro) pierde sus fechas vigentes viejas (cierres encadenados que lo movieron): rige el plan nuevo. Queda en la
+            -- bitacora inmutable de fechas (origen PERSONA, con el instante y el motivo del cambio). EN_PROCESO y DETENIDO no se tocan.
+            IF @estado_lote = 'PROGRAMADO' AND EXISTS (SELECT 1 FROM dbo.ProduccionLotes WHERE lote_id = @lote_id AND (inicio_vigente IS NOT NULL OR fin_vigente IS NOT NULL))
+            BEGIN
+                INSERT INTO dbo.ProduccionLoteFechas (lote_id, campo, antes, despues, origen, cambiado_por, motivo, cambiado_en)
+                SELECT l.lote_id, 'INICIO_VIGENTE', l.inicio_vigente, NULL, 'PERSONA', @actor_id, LEFT(@motivo, 300), @ahora
+                FROM dbo.ProduccionLotes l WHERE l.lote_id = @lote_id AND l.inicio_vigente IS NOT NULL;
+                INSERT INTO dbo.ProduccionLoteFechas (lote_id, campo, antes, despues, origen, cambiado_por, motivo, cambiado_en)
+                SELECT l.lote_id, 'FIN_VIGENTE', l.fin_vigente, NULL, 'PERSONA', @actor_id, LEFT(@motivo, 300), @ahora
+                FROM dbo.ProduccionLotes l WHERE l.lote_id = @lote_id AND l.fin_vigente IS NOT NULL;
+                UPDATE dbo.ProduccionLotes SET inicio_vigente = NULL, fin_vigente = NULL WHERE lote_id = @lote_id;
+            END
 
             UPDATE l
             SET producto_id = ISNULL(@producto_id, l.producto_id),

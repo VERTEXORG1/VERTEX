@@ -3,6 +3,7 @@ import { authenticate } from '../../shared/middleware/authenticate';
 import { authorize } from '../../shared/middleware/authorize';
 import { reauthenticate } from '../../shared/middleware/reauthenticate';
 import * as c from './produccion.controller';
+import { getC3, getC3Lote } from './c3.controller';
 
 export const produccionRouter = Router();
 
@@ -15,6 +16,9 @@ export const ROLES_PRODUCCION = ['ADMINISTRADOR', 'DIRECTOR_PRODUCCION'] as cons
 const produccion = [authenticate, authorize(...ROLES_PRODUCCION)];
 const admin = [authenticate, authorize('ADMINISTRADOR')];
 
+// Solo lectura del C3, para cualquier usuario autenticado (igual que mantenimiento)
+produccionRouter.get('/c3', authenticate, getC3);
+produccionRouter.get('/c3/lote/:loteId', authenticate, getC3Lote);
 produccionRouter.get('/lotes', ...produccion, c.getLotes);
 produccionRouter.get('/lotes/:id', ...produccion, c.getLote);
 produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma);

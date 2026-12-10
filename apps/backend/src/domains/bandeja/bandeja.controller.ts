@@ -1,0 +1,20 @@
+import type { Request, Response } from 'express';
+import { responderError } from '../identity/responder';
+import * as svc from './bandeja.service';
+
+export async function getBandeja(req: Request, res: Response) {
+  try {
+    const { linea, desde, hasta } = req.query;
+    res.json(await svc.leerBandeja({ linea, desde, hasta }));
+  } catch (err) {
+    responderError(res, err, 'bandeja');
+  }
+}
+
+export async function getSerie(req: Request, res: Response) {
+  try {
+    res.json(await svc.leerSerie(String(req.params.id ?? '')));
+  } catch (err) {
+    responderError(res, err, 'serie del caso');
+  }
+}

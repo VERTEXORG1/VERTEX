@@ -105,6 +105,19 @@ export function validarConfig(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** ?mes=AAAA-MM opcional: undefined = no vino (mes actual); null = inválido (ya respondió 400) */
+function mesDe(req: Request, res: Response): string | null | undefined {
+  const m = req.query.mes;
+  if (m === undefined || m === '') return undefined;
+  if (typeof m !== 'string' || !MES.test(m)) {
+    rechazar(res, 'El mes debe tener el formato AAAA-MM.');
+    return null;
+  }
+  return m;
+}
+
 // ---------- Rutas ----------
 
 export async function getLotes(req: Request, res: Response) {
@@ -116,8 +129,10 @@ export async function getLotes(req: Request, res: Response) {
     const linea = l == null ? null : /^[1-6]$/.test(l) ? Number(l) : NaN;
     if (Number.isNaN(linea)) return rechazar(res, 'La línea debe ser de 1 a 6.');
     if (e && !svc.ESTADOS.includes(e as svc.Estado)) return rechazar(res, 'El estado no es válido.');
+    const mes = mesDe(req, res);
+    if (mes === null) return;
     await svc.confirmarHorasSinFallar();
-    res.json(await svc.listar(linea, e as svc.Estado | null));
+    res.json(await svc.listar(linea, e as svc.Estado | null, mes ?? null));
   } catch (err) {
     responder(res, err, 'lotes de producción');
   }
@@ -127,8 +142,10 @@ export async function getLote(req: Request, res: Response) {
   try {
     const id = idDe(req);
     if (id == null) return rechazar(res, 'El lote no es válido.');
+    const mes = mesDe(req, res);
+    if (mes === null) return;
     await svc.confirmarHorasSinFallar();
-    res.json(await svc.detalle(id));
+    res.json(await svc.detalle(id, mes ?? null));
   } catch (err) {
     responder(res, err, 'detalle del lote');
   }

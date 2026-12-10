@@ -30,6 +30,11 @@ GO
 --   3) la fila del lote en vw_EnergiaProductoLinea (producto, formato, linea, mes) cuando ya hay cierre.
 --   4) [solo con @fin_real anterior a @instante] lo leido desde @fin_real hasta ahora en la linea (desde, hasta, kwh, horas_marcha,
 --   ceros, ventanas): pasa al lote siguiente (el tramo de B ya lo cuenta porque nace en @fin_real).
+-- [V034, dec. 113-114] Total del lote = suma de sus meses del corte (ProduccionLoteMes): antes de cerrar rehace el corte de cada mes que toco
+--   el lote (sp_vx_produccion_corte_mes; los meses ARCHIVADOS ya quedaron sellados y no se tocan). kwh_ceros del cierre = suma de los kWh
+--   de sus meses (si no hay corte, la suma de los tramos como antes). El resultado 1 agrega, al final: m2_corte_total (m2 censados por el
+--   contador a la entrada del horno = suma de los meses), m2_clasificado (primera + segunda + tercera digitadas) y rotura_cruda_m2 =
+--   m2_corte_total - m2_clasificado (dec. 114). El resultado 3 trae una fila por cada mes del corte (mes real, no el del programa).
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_cerrar
@@ -111,7 +116,8 @@ BEGIN
         -- Sello: el mismo procedimiento que sella los tramos de siempre
         DECLARE @sello TABLE (confirmadas INT, sellados INT, ocupado BIT);
         INSERT INTO @sello EXEC dbo.sp_vx_produccion_horas_confirmar @instante = @ahora;
-        IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE tramo_id = @tramo_id AND sellado_en IS NOT NULL)
+        -- [V036] MODO_DEMO_SIN_SELLO = 1 (mientras se mina): el tramo no se sella y no se exige el sello
+        IF dbo.fn_vx_modo_demo() = 0 AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE tramo_id = @tramo_id AND sellado_en IS NOT NULL)
             THROW 50409, N'No se pudo sellar el tramo (la confirmacion de horas esta ocupada): intenta de nuevo en un momento.', 1;
 
         UPDATE dbo.ProduccionLotes
@@ -128,7 +134,7 @@ BEGIN
 
     IF @estado <> 'TERMINADO'
         THROW 50409, N'Solo se cierra un lote TERMINADO.', 1;
-    IF EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE lote_id = @lote_id AND sellado_en IS NULL)
+    IF dbo.fn_vx_modo_demo() = 0 AND EXISTS (SELECT 1 FROM dbo.ProduccionTramos WHERE lote_id = @lote_id AND sellado_en IS NULL)
         THROW 50409, N'El lote tiene tramos sin sellar: confirma las horas antes de cerrarlo.', 1;
 
     DECLARE @prev TINYINT = (SELECT MAX(version) FROM dbo.ProduccionLoteCierre WITH (UPDLOCK, HOLDLOCK) WHERE lote_id = @lote_id);
@@ -147,12 +153,25 @@ BEGIN
     SET @m2_digitado_rotura  = ISNULL(@m2_digitado_rotura, ISNULL(@dr, 0));
     SET @m2_digitado_tercera = ISNULL(@m2_digitado_tercera, @dt);
 
+    -- [V034] Corte de cada mes que toco el lote (mes de corte: 05:00 UTC del dia 1 a 05:00 UTC del dia 1 siguiente)
+    DECLARE @m_ini DATE, @m_fin DATE;
+    SELECT @m_ini = MIN(DATEFROMPARTS(YEAR(DATEADD(HOUR, -5, t.inicio_real)), MONTH(DATEADD(HOUR, -5, t.inicio_real)), 1)),
+           @m_fin = MAX(DATEFROMPARTS(YEAR(DATEADD(HOUR, -5, COALESCE(t.fin_real, @ahora))), MONTH(DATEADD(HOUR, -5, COALESCE(t.fin_real, @ahora))), 1))
+    FROM dbo.ProduccionTramos t WHERE t.lote_id = @lote_id AND t.inicio_real IS NOT NULL;
+    WHILE @m_ini IS NOT NULL AND @m_ini <= @m_fin
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM dbo.CompilacionesMensuales cm WHERE cm.mes = @m_ini AND cm.estado <> 'COMPILADO')
+            EXEC dbo.sp_vx_produccion_corte_mes @mes = @m_ini, @instante = @ahora, @devolver = 0;
+        SET @m_ini = DATEADD(MONTH, 1, @m_ini);
+    END;
+
     -- Energia y marcha de los CEROS en el lote
     DECLARE @kwh DECIMAL(12, 3), @horas DECIMAL(10, 2), @ceros SMALLINT;
     SELECT @kwh = SUM(t.kwh) FROM dbo.ProduccionTramos t WHERE t.lote_id = @lote_id;
+    SELECT @kwh = ISNULL(SUM(lm.kwh), @kwh) FROM dbo.ProduccionLoteMes lm WHERE lm.lote_id = @lote_id;   -- [V034] total = suma de sus meses
     SELECT @horas = CAST(SUM(CAST(c.seg_marcha AS BIGINT)) / 3600.0 AS DECIMAL(10, 2)),
            @ceros = COUNT(DISTINCT c.equipo_id)
-    FROM dbo.ProduccionTramos t JOIN dbo.ProduccionTramoCajas c ON c.tramo_id = t.tramo_id WHERE t.lote_id = @lote_id;
+    FROM dbo.ProduccionTramos t CROSS APPLY dbo.fn_vx_produccion_tramo_cajas(t.tramo_id) c WHERE t.lote_id = @lote_id;   -- [V036] foto sellada o calculo en vivo (modo demo sin sello)
 
     INSERT INTO dbo.ProduccionLoteCierre
         (lote_id, version, corrige_motivo, m2_censado_primera, m2_censado_segunda, m2_censado_tercera, m2_censado_rotura,
@@ -172,6 +191,7 @@ BEGIN
                                                 x.arranques, x.ventanas, CONVERT(VARCHAR(23), @ahora, 126)))
     FROM dbo.fn_vx_lote_equipo_mes(@lote_id, NULL, NULL, @ahora) x
     WHERE x.ventanas > 0
+      AND dbo.fn_vx_modo_demo() = 0      -- [V036] MODO_DEMO_SIN_SELLO = 1: no se sella lote x mes x equipo mientras se mina
       AND NOT EXISTS (SELECT 1 FROM dbo.CompilacionesMensuales cm WHERE cm.mes = x.mes AND cm.estado = 'ARCHIVADO')
       AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionLoteEquipo pe
                       WHERE pe.lote_id = @lote_id AND pe.mes = x.mes AND pe.equipo_id = x.equipo_id);
@@ -196,8 +216,13 @@ BEGIN
                 / NULLIF(c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0), 0) AS DECIMAL(9, 2)) AS diferencia_pct,
            c.kwh_ceros, c.horas_marcha_ceros, c.ceros_usados,
            CAST(c.kwh_ceros / NULLIF(c.m2_censado_primera + c.m2_censado_segunda + ISNULL(c.m2_censado_tercera, 0), 0) AS DECIMAL(12, 4)) AS kwh_por_m2,
-           c.cerrado_en
-    FROM dbo.ProduccionLoteCierre c WHERE c.lote_id = @lote_id AND c.version = @version;
+           c.cerrado_en,
+           mc.m2_corte_total,
+           CAST(c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0) AS DECIMAL(14, 2)) AS m2_clasificado,
+           CAST(mc.m2_corte_total - (c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0)) AS DECIMAL(14, 2)) AS rotura_cruda_m2
+    FROM dbo.ProduccionLoteCierre c
+    OUTER APPLY (SELECT CAST(SUM(lm.m2) AS DECIMAL(14, 2)) AS m2_corte_total FROM dbo.ProduccionLoteMes lm WHERE lm.lote_id = c.lote_id) mc
+    WHERE c.lote_id = @lote_id AND c.version = @version;
 
     SELECT t.tramo_id, t.numero, t.kwh, t.horas FROM dbo.ProduccionTramos t WHERE t.lote_id = @lote_id ORDER BY t.numero;
 
@@ -205,8 +230,8 @@ BEGIN
     FROM dbo.ProduccionLotes l
     JOIN dbo.vw_EnergiaProductoLinea e ON e.producto_id = l.producto_id AND e.formato_id = l.formato_id AND e.linea_id = l.linea_id
     WHERE l.lote_id = @lote_id
-      AND e.mes = COALESCE((SELECT pm.mes FROM dbo.ProgramasMensuales pm WHERE pm.programa_id = l.programa_id),
-                           DATEFROMPARTS(YEAR(l.inicio_prog), MONTH(l.inicio_prog), 1));
+      AND e.mes IN (SELECT lm.mes FROM dbo.ProduccionLoteMes lm WHERE lm.lote_id = l.lote_id);   -- [V034] meses reales del corte
+
 
     -- [S3] Lo leido desde la hora real de fin hasta ahora (pasa al lote siguiente de la linea)
     IF @fin_real IS NOT NULL AND @fin_real < @ahora

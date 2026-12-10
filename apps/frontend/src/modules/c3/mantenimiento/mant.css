@@ -1,0 +1,266 @@
+/* Bandeja C3 (copia acotada de equipos.css + reglas propias de «03 · Bandeja» del boceto, líneas 486–526); todo bajo .vxMant; @keyframes con prefijo vxm- */
+.vxMant *{box-sizing:border-box}
+.vxMant svg text{font-family:var(--f)}
+.vxMant .mono{font-family:var(--m)}
+.vxMant .plDrawer{position:absolute;top:0;right:0;bottom:30px;width:360px;background:var(--pan);border-left:1px solid var(--ln2);
+  transform:translateX(100%);transition:transform .22s ease;overflow:auto;z-index:2;box-shadow:-12px 0 30px rgba(0,0,0,.35)}
+.vxMant.conFicha .plDrawer{transform:none}
+.vxMant .fh{padding:14px 16px 10px;border-bottom:1px solid var(--ln);position:sticky;top:0;background:var(--pan);z-index:1}
+.vxMant .fh small{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
+.vxMant .fh h2{margin:2px 0 0;font-size:20px;font-family:var(--m);letter-spacing:.02em}
+.vxMant .fx{position:absolute;right:10px;top:10px;background:none;border:1px solid var(--ln2);border-radius:3px;cursor:pointer;color:var(--mute);width:26px;height:26px}
+.vxMant .fb{padding:12px 16px}
+.vxMant .fb p{margin:0 0 8px;color:var(--mute);font-size:12px}
+.vxMant .kv{display:grid;grid-template-columns:118px 1fr;gap:5px 10px;font-size:12px;margin:0}
+.vxMant .kv dt{color:var(--mute)}
+.vxMant .kv dd{margin:0;font-family:var(--m);font-size:11.5px}
+.vxMant .chips{display:flex;flex-wrap:wrap;gap:4px}
+.vxMant .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ln2);border-radius:2px;padding:1px 6px;font:10.5px var(--m);color:var(--mute)}
+.vxMant .chip.ok{color:var(--ok);border-color:rgba(95,226,154,.45)}
+.vxMant .chip.w{color:var(--warn);border-color:rgba(246,184,60,.5)}
+.vxMant .chip.e{color:var(--err);border-color:rgba(255,84,104,.5)}
+.vxMant .chip.c{color:var(--dat);border-color:rgba(43,224,240,.45)}
+.vxMant .chip.v{color:var(--net);border-color:rgba(169,139,255,.5)}
+.vxMant .chip.o{color:var(--off)}
+.vxMant .live{color:var(--dat)}
+.vxMant .btn{background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;cursor:pointer;font-size:12px;white-space:nowrap}
+.vxMant .btn:hover{border-color:var(--dat)}
+.vxMant .btn.pri{background:rgba(43,224,240,.12);border-color:var(--dat);color:var(--dat)}
+.vxMant .btn.dan{border-color:rgba(255,84,104,.6);color:var(--err)}
+.vxMant .btn[disabled]{opacity:.4;cursor:not-allowed}
+.vxMant .btn.on{border-color:var(--dat);color:var(--dat)}
+.vxMant .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vxMant .sheet{width:100%;height:auto;display:block}
+.vxMant .lhead{display:flex;align-items:baseline;gap:12px;margin:14px 0 2px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.vxMant .lhead b{font-size:22px;color:var(--ink);font-family:var(--m);letter-spacing:.04em}
+.vxMant .lhead .hoja{margin-left:auto;font:10px var(--m);letter-spacing:.15em}
+.vxMant .cinta{fill:#0E1A1F;stroke:var(--ln2)}
+.vxMant .cinta.off{fill:#0C1215}
+.vxMant .tile{fill:none;stroke:#7E8E86;stroke-width:1.2}
+.vxMant .tile.g{fill:rgba(43,224,240,.22);stroke:var(--dat)}
+.vxMant .tile.p{fill:rgba(201,214,208,.12);stroke:#9AA89F}
+.vxMant .cj{cursor:pointer}
+.vxMant .cj .cjbox{transition:stroke .15s}
+.vxMant .cj:hover .cjbox,
+.vxMant .cj:focus .cjbox{stroke:var(--dat);filter:drop-shadow(0 0 4px rgba(43,224,240,.5))}
+.vxMant .cj:focus{outline:none}
+.vxMant .lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
+.vxMant .lblm{font:9.5px var(--m);fill:var(--mute)}
+.vxMant .tm{cursor:pointer}
+.vxMant .tmv{transform-box:fill-box;transform-origin:center;pointer-events:none}
+.vxMant .tm:hover .tmv{animation:vxm-tmPop .9s cubic-bezier(.3,1.4,.5,1) forwards}
+.vxMant .tm:hover .sweep{animation:vxm-tmRecoge .9s ease-in-out}
+.vxMant .tm:hover text{fill:#2BE0F0}
+@keyframes vxm-tmRecoge{40%{stroke-dasharray:0 999}}
+@keyframes vxm-tmPop{40%{transform:scale(.85) rotate(-25deg)}75%{transform:scale(1.18)}100%{transform:scale(1.08)}}
+.vxMant .tm:hover .tb{stroke:var(--dat)}
+.vxMant .libre{fill:none;stroke:#2B3D44;stroke-dasharray:4 4}
+.vxMant .wire{stroke:#2F4952;stroke-width:1.6;fill:none}
+.vxMant .pulse{stroke:var(--pow);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:4 12;animation:vxm-dash 1.1s linear infinite;filter:drop-shadow(0 0 3px var(--pow))}
+.vxMant .powl{stroke:var(--pow);stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:4 11;animation:vxm-dash2 .7s linear infinite;filter:drop-shadow(0 0 2px var(--pow))}
+.vxMant .netl{stroke:var(--net);stroke-width:2;fill:none;stroke-dasharray:2 6;animation:vxm-dash2 1.4s linear infinite}
+@keyframes vxm-dash{to{stroke-dashoffset:-32}}
+@keyframes vxm-dash2{to{stroke-dashoffset:-15}}
+.vxMant .belt{animation:vxm-belt 2.6s linear infinite}
+@keyframes vxm-belt{to{transform:translateX(44px)}}
+.vxMant .rot{animation:vxm-spin 1s linear infinite;transform-box:fill-box;transform-origin:center}
+.vxMant .rot.lento{animation-duration:3.2s}
+@keyframes vxm-spin{to{transform:rotate(360deg)}}
+.vxMant .blink{animation:vxm-blink 1.1s steps(2,start) infinite}
+.vxMant .cj.parpa .cjbox,
+.vxMant .cj.marca .cjbox{stroke:#2BE0F0;stroke-width:3.4}
+.vxMant .tm.parpa .tb,
+.vxMant .tm.marca .tb{stroke:#2BE0F0;stroke-width:3}
+.vxMant .cj.parpa .cjbox,
+.vxMant .tm.parpa .tb{animation:vxm-parpaSel 1s step-end 3}
+/* 3 titileos (apagado/encendido) de 1 s = 3 s; después queda marcada fija */
+@keyframes vxm-parpaSel{50%{stroke-opacity:.08}}
+@keyframes vxm-blink{to{visibility:hidden}}
+.vxMant .wifi{animation:vxm-wifi 2s ease-out infinite;transform-box:fill-box;transform-origin:left bottom}
+@keyframes vxm-wifi{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+@keyframes vxm-halo{50%{opacity:.25}}
+.vxMant .sweep{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)}
+.vxMant .esc .t{text-anchor:middle;pointer-events:none}
+.vxMant .esc .pz{cursor:pointer;transition:opacity .25s}
+.vxMant .esc .pz:hover{filter:url(#glowHl)}
+.vxMant .esc .pz.sel{filter:url(#glowSel)}
+.vxMant .esc.guia .pz{opacity:.2}
+.vxMant .esc.guia .pz.foco{opacity:1;filter:url(#glowSel)}
+.vxMant .cero-o[data-est=warn] .shell{stroke:#fbbf24;stroke-width:3}
+.vxMant .cero-o[data-est=stop] .shell{stroke:#ef4444;stroke-width:3}
+.vxMant .cero-o[data-est=off] .shell{stroke:#5b6b70;stroke-width:2}
+.vxMant .esc .falla{filter:url(#glowErr);animation:vxm-fallap 1s steps(2,start) infinite}
+@keyframes vxm-fallap{50%{opacity:.45}}
+.vxMant .esc .avisa{filter:url(#glowSel)}
+@keyframes vxm-blew{0%{opacity:0}15%{opacity:.8}100%{opacity:0}}
+.vxMant .wfa path{animation:vxm-blew 1.8s ease-out infinite;opacity:0}
+.vxMant .wfa path:nth-child(2){animation-delay:.6s}
+.vxMant .wfa path:nth-child(3){animation-delay:1.2s}
+.vxMant .esc .rot-g{animation:vxm-spin 1.1s linear infinite;transform-box:fill-box;transform-origin:center}
+.vxMant .esc .rotulos{display:none}
+.vxMant .esc.lab .rotulos{display:block}
+.vxMant .rl{stroke:#8aa0b5;stroke-width:1.2;fill:none}
+.vxMant .rt{fill:#cfe2f3;font-size:16px}
+.vxMant .sec{margin:18px 0 6px;font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.vxMant .sec::after{content:"";flex:1;height:1px;background:var(--ln)}
+.vxMant .mes + .sec.secpl{margin-top:-2px}
+.vxMant .marco{border:1px solid var(--ln2);background:rgba(13,22,26,.72);border-radius:3px;position:relative;min-width:0}
+.vxMant .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxMant .strip{display:flex;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:rgba(13,22,26,.72)}
+.vxMant .strip>div{flex:1;padding:8px 12px;border-right:1px solid var(--ln);min-width:0}
+.vxMant .strip>div:last-child{border-right:0}
+.vxMant .strip small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxMant .strip b{font:600 18px var(--m)}
+.vxMant .strip i{font-style:normal;color:var(--mute);font-size:11px;margin-left:3px}
+.vxMant .cap{display:flex;align-items:center;gap:12px;border:1px solid var(--qry);background:rgba(246,184,60,.07);border-radius:3px;padding:8px 12px;margin-top:8px}
+.vxMant .cap p{margin:0;flex:1}
+.vxMant .cap b{color:var(--qry);font-family:var(--m)}
+.vxMant .lista{border:1px solid var(--ln2);border-radius:3px;background:rgba(13,22,26,.72)}
+.vxMant .tabla{width:100%;border-collapse:collapse;font-size:12px}
+.vxMant .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
+.vxMant .tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px}
+.vxMant .tabla td.f{font-family:var(--f)}
+.vxMant .tabla td.r,
+.vxMant .tabla th.r{text-align:right}
+.vxMant .tabla tr.ck{cursor:pointer}
+.vxMant .tabla tr.ck:hover td{background:var(--pan2)}
+.vxMant .tabla .inp{width:100%}
+.vxMant .tlin th,
+.vxMant .tlin td{white-space:nowrap;padding:4px 8px}
+@keyframes vxm-chispa{0%,100%{opacity:1}45%{opacity:.55}50%{opacity:1}55%{opacity:.6}}
+@keyframes vxm-giro{to{transform:rotate(360deg)}}
+@keyframes vxm-titila{50%{opacity:.25}}
+@keyframes vxm-onda{0%,100%{opacity:.25}40%{opacity:1}}
+.vxMant{--pow:#FF8A4C;--net:#A98BFF;--ok:#5FE29A;--warn:#F6B83C;--err:#FF5468;--off:#5B6B70;--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  position:relative;padding:14px 18px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
+.vxMant .plHd{display:flex;align-items:baseline;gap:14px;margin:0 0 6px;flex-wrap:wrap}
+.vxMant .plHd h2{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em}
+.vxMant .ruta{color:var(--mute);font-size:12px}
+.vxMant .ruta a{color:var(--dat,#2BE0F0);cursor:pointer}
+.vxMant .ruta a:hover{text-decoration:underline}
+.vxMant .plDrawer{position:fixed;top:0;right:0;bottom:0;width:360px;z-index:40}
+.vxMant .plDrawer .fh{position:relative}
+.vxMant .ed{border-bottom:1px dashed var(--ln2);color:var(--mute)}
+.vxMant .es{display:flex;gap:8px;margin-bottom:10px;font-size:11px;color:var(--mute)}
+.vxMant .es>div{flex:1;border:1px solid var(--ln2);border-radius:3px;padding:6px 8px}
+.vxMant .es b{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--dat,#2BE0F0)}
+.vxMant .plToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--pan2,#16242A);border:1px solid var(--dat,#2BE0F0);border-radius:4px;padding:8px 14px;font-size:12px;z-index:50}
+.vxMant .plVista{min-width:0}
+.vxMant svg.sheet text{font-family:var(--f)}
+@media (prefers-reduced-motion:reduce){.vxMant *,.vxMant *::before,.vxMant *::after{animation:none!important;transition:none!important}}
+
+/* ---- Equipos: reglas propias del bloque «02 · EQUIPOS» del boceto C3 ---- */
+.vxMant{--hon:var(--qry,#F6B83C);--honT:#1b1200;--bg2:var(--pan2,#16242A);--dim:#5B737E}
+.vxMant .plHd{align-items:center}
+.vxMant .pl{position:relative;border:1px solid var(--ln2);background:rgba(15,26,32,.78);border-radius:3px;padding:10px 12px;min-width:0}
+.vxMant .pl::before,.vxMant .pl::after{content:"";position:absolute;width:10px;height:10px;border-color:var(--dat,#2BE0F0);border-style:solid;opacity:.7;pointer-events:none}
+.vxMant .pl::before{left:-1px;top:-1px;border-width:2px 0 0 2px}.vxMant .pl::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+.vxMant .plt{font:600 10.5px var(--m);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.vxMant .plt span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vxMant .plt span:first-child{flex:none;max-width:100%}
+.vxMant .plt span:last-child{color:var(--dim);font-weight:400;letter-spacing:.06em;text-align:right}
+.vxMant .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.vxMant .tt{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin:14px 0 6px}
+.vxMant .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
+.vxMant code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap}
+.vxMant .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:10px;margin:10px 0;min-width:0}
+.vxMant .plano .plano{margin:8px 0}
+.vxMant .pk{font:11.5px var(--m);margin:0;padding:0;list-style:none}
+.vxMant .pk li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--ln)}
+.vxMant .pk li .v{color:var(--dat,#2BE0F0)}
+.vxMant .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vxMant .mini>div{border:1px solid var(--ln);border-radius:3px;padding:6px 8px;background:rgba(10,16,19,.5);min-width:0}
+.vxMant .mini b{display:block;font-size:10px;letter-spacing:.08em;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxMant .mini small{display:block;color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxMant .hilo{display:flex;align-items:center;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;margin:0 0 12px;min-width:0;flex:1}
+.vxMant .hilo span{padding:4px 12px;border:1px solid var(--ln2);border-radius:20px;font-size:12px;color:var(--mute);background:var(--bg2);animation:var(--kf) var(--T) linear infinite;animation-delay:var(--d);flex:none}
+.vxMant .hilo i{width:22px;height:1px;background:var(--ln2);position:relative;flex:none}
+.vxMant .hilo i::after{content:"";position:absolute;right:-1px;top:-3px;border:3.5px solid transparent;border-left:5px solid var(--ln2)}
+.vxMant .hilo.ajusta{margin:0}.vxMant .hilo.ajusta span{flex:1 1 auto;text-align:center;padding:4px 6px;overflow:hidden;text-overflow:ellipsis}.vxMant .hilo.ajusta i{width:auto;flex:0 1 14px;min-width:6px}
+@keyframes vxm-hglow6{0%,16.67%{color:var(--honT);background:var(--hon);border-color:var(--hon);box-shadow:0 0 0 3px rgba(246,184,60,.18)}18.17%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}
+.vxMant .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:none}
+.vxMant .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vxMant .subc:hover{color:var(--ink,#DCE6E2)}
+.vxMant .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+.vxMant .tnw td,.vxMant .tnw th{white-space:nowrap}
+.vxMant .eqgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch;margin-bottom:12px}
+.vxMant .eqder{display:flex;flex-direction:column;min-width:0}
+.vxMant .eqizq{display:flex;flex-direction:column;min-width:0}.vxMant .eqizq>.marco{flex:1}
+.vxMant #eqcard .eqsen{flex:1;margin-top:12px;display:flex;flex-direction:column}
+.vxMant .eqgrid.fit .eqizq,.vxMant .eqgrid.fit .eqder{min-height:0}.vxMant .eqgrid.fit .eqizq>.marco{min-height:0;overflow:hidden}
+.vxMant .eqgrid.fit #eqcard{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;font-size:11.5px}
+.vxMant .eqgrid.fit #eqcard .tabla th,.vxMant .eqgrid.fit #eqcard .tabla td{padding:3px 6px}
+.vxMant .eqgrid.fit #eqcard .plano{margin-top:6px}
+.vxMant .eqgrid.fit #eqcard>.pl{margin:0;box-sizing:border-box}
+.vxMant .eqclic{position:absolute;right:12px;top:100px;max-width:180px;color:#fff;font-size:10.5px;line-height:1.35;background:rgba(10,16,19,.82);padding:3px 9px;border-radius:3px;pointer-events:none;text-shadow:0 1px 2px #000}
+.vxMant .eqsen .mini{flex:1;grid-auto-rows:1fr}.vxMant .eqsen .mini>div{display:flex;flex-direction:column;min-height:0}
+.vxMant .eqdona{display:flex;flex-direction:column;align-items:center}.vxMant .eqdona .plt{align-self:stretch}
+.vxMant .eqley{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--mute);margin-top:6px}
+.vxMant .eqley i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.vxMant .eqvacio{padding:48px;text-align:center}
+.vxMant .plHd h2{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em;flex:none}
+@keyframes vxm-hglow5{0%,20%{color:var(--honT);background:var(--hon);border-color:var(--hon);box-shadow:0 0 0 3px rgba(246,184,60,.18)}21.8%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}
+.vxMant .hilo span.fijo{color:#1b1200;background:var(--qry,#F6B83C);border-color:var(--qry,#F6B83C);animation:none;font-weight:600}
+.vxMant .seg{display:flex;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;flex-wrap:wrap;width:max-content;max-width:100%}
+.vxMant .seg button{background:none;border:0;border-right:1px solid var(--ln2);padding:5px 12px;cursor:pointer;color:var(--mute);font-size:12px}
+.vxMant .seg button:last-child{border-right:0}
+.vxMant .seg button.on{background:var(--pan2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--dat)}
+.vxMant .tt{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin:14px 0 6px}
+.vxMant .li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:9px 10px;border-bottom:1px solid var(--ln);cursor:pointer;align-items:start}
+.vxMant .li:hover{background:var(--pan2)}.vxMant .li.on{background:var(--pan2);box-shadow:inset 3px 0 0 var(--qry)}
+.vxMant .li b{font-weight:600}.vxMant .li small{color:var(--mute);display:block}
+.vxMant .li .t{font:10.5px var(--m);color:var(--mute);white-space:nowrap}
+.vxMant .frm{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:12.5px}
+.vxMant .frm label{color:var(--mute)}
+.vxMant .inp{background:var(--bg2);border:1px solid var(--ln2);border-radius:3px;padding:5px 7px;font-size:12px;min-width:0;color:var(--ink,#DCE6E2)}
+.vxMant .inp[readonly],.vxMant .inp:disabled{opacity:.7}
+.vxMant .cfgc{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}.vxMant .cfgc .inp{flex:1 1 140px}
+.vxMant .cfgc code,.vxMant code.col{font:10px var(--m);color:var(--mute)}
+.vxMant .halo{animation:vxm-halo 1.6s ease-in-out infinite}
+@keyframes vxm-halo{0%,100%{opacity:1}50%{opacity:.35}}
+.vxMant .bjgrid{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,2fr);gap:14px;align-items:stretch}
+.vxMant .lwrap{position:relative;min-height:300px}
+.vxMant .lwrap>.lista{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin}
+.vxMant .caso{border:1px solid var(--ln2);background:rgba(13,22,26,.78);border-radius:3px;padding:12px 14px;min-width:0}
+.vxMant .caso .cab{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.vxMant .caso .cab b{font-size:14px;letter-spacing:.18em;text-transform:uppercase}
+.vxMant .caso .cab span{margin-left:auto;font:12px var(--m);color:var(--mute)}
+.vxMant .casog{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.vxMant .casod{display:flex;flex-direction:column;min-width:0}
+.vxMant .casod .tt{margin-top:auto;padding-top:6px}
+.vxMant .cad1.cmp{margin-top:6px}.cad1.cmp .es1{padding:4px 7px}.cad1.cmp .es1 small{font-size:8.5px;letter-spacing:.08em}.cad1.cmp .es1 div{font-size:11px}.cad1.cmp i{width:10px}
+.vxMant .sec.cmp{margin:10px 0 0}
+.vxMant .selc{position:relative;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--dat);border-radius:4px;padding:2px 4px 2px 8px;background:rgba(43,224,240,.08);animation:vxm-selcLuz 2s ease-in-out infinite;cursor:pointer}
+.vxMant .selc .mano{font-size:15px;animation:vxm-selcMano 1.2s ease-in-out infinite;display:inline-block}
+.vxMant .selc select{border:none;background:transparent;color:var(--dat);font-size:12.5px;padding:4px;cursor:pointer;max-width:230px}
+.vxMant .selc select option{background:var(--pan);color:var(--ink)}
+.vxMant .selc.elegida{animation:none;border-color:var(--qry);background:rgba(246,184,60,.06)}.selc.elegida select{color:var(--qry)}.selc.elegida .mano{animation:none}
+@keyframes vxm-selcLuz{0%,100%{box-shadow:0 0 0 0 rgba(43,224,240,0)}50%{box-shadow:0 0 10px 2px rgba(43,224,240,.45)}}
+@keyframes vxm-selcMano{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.vxMant.quieto .selc,body.quieto .selc .mano{animation:none}
+.vxMant .aviso1{margin:10px 0 0;font-size:12px;color:var(--mute);border-top:1px dashed var(--ln);padding-top:8px;text-align:center}
+.vxMant .ref{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.vxMant .ref div{border:1px dashed var(--ln2);border-radius:4px;padding:6px 10px;font-size:12px;color:var(--mute)}
+.vxMant .ref div.si{border:1px solid var(--qry);color:var(--qry);background:rgba(246,184,60,.06)}
+.vxMant .acciones{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--ln)}
+.vxMant code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap}
+.vxMant .acciones .btn{padding:5px 8px;font-size:11px}
+.vxMant .acciones .selc select{max-width:150px}
+.vxMant .acciones label{font-size:11px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.vxMant .cad1{display:flex;align-items:stretch;flex-wrap:nowrap;margin-top:14px;width:100%;min-width:0}
+.vxMant .cad1 .es1{flex:1 1 0;min-width:0;border:1px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);position:relative}
+.vxMant .cad1 .es1 small{display:block;font-size:9px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxMant .cad1 .es1 div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.vxMant .cad1 .es1.causa{border-color:var(--qry)} .cad1 .es1.causa div{color:var(--qry)}
+.vxMant .cad1 i{flex:none;width:16px;align-self:center;height:2px;background:var(--qry)}
+.vxMant .cad1 .es1.cal{flex:1.7 1 0}
+
+/* ---- «04 · Mantenimiento» del boceto C3: reglas propias (boceto líneas 394, 515–518) ---- */
+.vxMant .mes{display:block;background:rgba(169,139,255,.12);border:1px solid var(--net);color:var(--ink,#DCE6E2);padding:6px 12px;border-radius:3px;margin-bottom:10px;font-size:12px}
+.vxMant .kpiM{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.vxMant .kpiM .k{border:1px solid var(--ln);border-radius:4px;padding:8px 10px}
+.vxMant .kpiM .k small{display:block;color:var(--mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.vxMant .kpiM .k b{font:700 20px var(--m)}
+.vxMant .eslabon{border:1px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);font-size:11.5px;position:relative}
+.vxMant .eslabon small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
+.vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}
+@media (max-width:1440px){.vxMant .grid2{gap:10px}}

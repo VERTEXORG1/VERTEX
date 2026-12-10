@@ -1,0 +1,222 @@
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const repo = vi.hoisted(() => ({
+  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(),
+  leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerCerosLotes: vi.fn(), leerTramosLote: vi.fn(), leerCerosPeriodo: vi.fn(),
+  leerDiasPiezas: vi.fn(), leerDiasKwh: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
+}));
+vi.mock('../c3.repository', () => repo);
+
+import { createApp } from '../../../app';
+import { cerosDe, estadoDominante, leerDetalleLoteC3, leerProduccionC3, recortarCalendario, resolverPeriodo } from '../c3.service';
+
+const D = (s: string) => new Date(s);
+const AHORA = D('2026-07-15T12:00:00Z');
+const DESDE = '2026-07-01T05:00:00Z';
+const HASTA = '2026-08-01T05:00:00Z';
+const lote = (extra: object = {}) => ({
+  lote_id: 158, codigo: 'L2-2607-01', linea: 2, producto: 'Itria gris', formato: '60×60', estado: 'TERMINADO',
+  inicio_prog: D('2026-07-01T19:00:00Z'), fin_prog: D('2026-07-21T13:02:00Z'), inicio_real: D('2026-07-01T19:05:00Z'), fin_real: D('2026-07-21T13:00:00Z'),
+  m2_programados: 180000, fin_tentativo: D('2026-07-21T13:02:00Z'), m2_stock: 9000, umbral_pct: 10, m2_esperados: 198000, duracion_estimada_h: 474.04,
+  tramo_abierto_id: null, ...extra,
+});
+const mes = { lote_id: 158, mes: D('2026-07-01T00:00:00Z'), m2: 180000, kwh: 2435.803 };
+const cierre = {
+  lote_id: 158, version: 1, corrige_motivo: null,
+  m2_censado_primera: 162000, m2_censado_segunda: 16200, m2_censado_tercera: null, m2_censado_rotura: 1800,
+  m2_digitado_primera: 162000, m2_digitado_segunda: null, m2_digitado_tercera: null, m2_digitado_rotura: 1800,
+  kwh_ceros: 2435.803, cerrado_en: D('2026-07-21T14:00:00Z'),
+};
+const cal = (linea: number, estado: string, desde = '2026-07-01T05:00:00Z', hasta: string | null = null) =>
+  ({ linea, desde: D(desde), hasta: hasta ? D(hasta) : null, estado, motivo: null });
+
+beforeEach(() => {
+  Object.values(repo).forEach((m) => m.mockReset());
+  repo.leerLotes.mockResolvedValue([lote()]);
+  repo.leerLotesPrograma.mockResolvedValue([lote()]);
+  repo.leerLoteMes.mockResolvedValue([mes]);
+  repo.leerCierres.mockResolvedValue([cierre]);
+  repo.leerTramosM2.mockResolvedValue([]);
+  repo.leerCalendario.mockResolvedValue([cal(1, 'APAGADA_PROGRAMA'), cal(2, 'ACTIVA'), cal(4, 'APAGADA_PROGRAMA')]);
+  repo.leerPiezas.mockResolvedValue([{ linea: 2, piezas: 1000, lecturas_con_piezas: 100 }]);
+  repo.leerPrograma.mockResolvedValue({
+    programa_id: 25, mes: D('2026-07-01T00:00:00Z'), estado: 'CONFIRMADO', confirmado_en: D('2026-06-26T17:00:00Z'),
+    fecha_lanzamiento: D('2026-06-26T00:00:00Z'), turnos_dia: 3, horas_turno: 8, rendimiento_pct: 85, m2_total: 180000,
+  });
+  repo.mesCerrado.mockResolvedValue(false);
+  repo.leerInicioUltimoLote.mockResolvedValue(null);
+  repo.leerCerosLotes.mockResolvedValue([
+    { lote_id: 158, cero: 'CERO-033', kwh: 395.369, seg_marcha: 7200 }, { lote_id: 158, cero: 'CERO-010', kwh: 442.591, seg_marcha: 3600 },
+    { lote_id: 158, cero: 'CERO-099', kwh: null, seg_marcha: null },
+  ]);
+  repo.leerLote.mockResolvedValue(lote());
+  repo.leerTramosLote.mockResolvedValue([{ numero: 1, formato: '60×60', inicio_real: D('2026-07-01T19:05:00Z'), fin_real: null }]);
+  repo.leerCerosPeriodo.mockResolvedValue([
+    { cero: 'CERO-A', caja: 'L2-C01', energia_wh: 1000, seg_marcha: 7200, arranques: 2 }, { cero: 'CERO-B', caja: null, energia_wh: 5000, seg_marcha: null, arranques: null },
+  ]);
+  repo.leerDiasPiezas.mockResolvedValue([{ dia: '2026-07-01', piezas: 100, lecturas_con_piezas: 10, m2: 36 }, { dia: '2026-07-03', piezas: 50, lecturas_con_piezas: 0, m2: 18 }]);
+  repo.leerDiasKwh.mockResolvedValue([{ dia: '2026-07-01', energia_wh: 2000 }, { dia: '2026-07-02', energia_wh: 500 }]);
+});
+
+describe('validación del período', () => {
+  it('sin período = mes en curso de Colombia', () => {
+    expect(resolverPeriodo({}, AHORA)).toEqual({ desde: D(DESDE), hasta: D(HASTA) });
+    // 1 de julio 02:00 UTC todavía es 30 de junio en Colombia
+    expect(resolverPeriodo({}, D('2026-07-01T02:00:00Z')).desde).toEqual(D('2026-06-01T05:00:00Z'));
+  });
+  it.each([
+    [{ desde: 'x', hasta: HASTA }, /ISO/],
+    [{ desde: DESDE }, /juntos/],
+    [{ desde: HASTA, hasta: DESDE }, /posterior/],
+    [{ desde: '2026-05-01T00:00:00Z', hasta: '2026-08-01T00:00:00Z' }, /62/],
+    [{ desde: '2026-02-31T00:00:00Z', hasta: HASTA }, /válida/],
+  ])('400 con mensaje en español %#', async (e, msg) => {
+    await expect(leerProduccionC3(e, AHORA)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(msg) });
+  });
+});
+
+describe('cálculos', () => {
+  it('fila L2 de julio: m2 del cierre, kwh, kwh/m2, ppm y avance', async () => {
+    const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(r.meses).toEqual(['2026-07']);
+    const l2 = r.flujo.filas[1];
+    expect(l2).toMatchObject({ linea: 2, activa: true, estadoCalendario: 'ACTIVA', formato: '60×60', m2: [162000, 16200, null, 1800], m2Total: 180000, kwh: 2435.803, ppm: 2 });
+    expect(l2.kwhPorM2).toBeCloseTo(2435.803 / 180000, 8);
+    expect(l2.lote).toMatchObject({ loteId: 158, avancePct: 100, producto: 'Itria gris' });
+    expect(r.flujo.filas).toHaveLength(6);
+    expect(r.flujo.filas[0]).toMatchObject({ estadoCalendario: 'APAGADA_PROGRAMA', activa: false, lote: null, m2: null, m2Total: null, kwh: null, kwhPorM2: null, ppm: null });
+    expect(r.flujo.filas[2]).toMatchObject({ estadoCalendario: 'ACTIVA', lote: null });
+    expect(r.flujo.m2Total).toBe(180000);
+    expect(r.flujo.kwhPorM2Prom).toBeCloseTo(2435.803 / 180000, 8);
+    expect(r.flujo.mesCerrado).toBe(false);
+    expect(r.modificaciones).toEqual([]);
+  });
+
+  it('sin cierre: tramos; sin tramos: m2 de LoteMes; avance acotado; programados 0 -> null', async () => {
+    repo.leerCierres.mockResolvedValue([]);
+    repo.leerTramosM2.mockResolvedValue([{ lote_id: 158, primera: 100, segunda: 50, tercera: null, rotura: null }]);
+    let l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2.m2).toEqual([100, 50, null, null]);
+    expect(l2.m2Total).toBe(150);
+    repo.leerTramosM2.mockResolvedValue([]);
+    l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2.m2).toEqual([180000, null, null, null]);
+    repo.leerLotes.mockResolvedValue([lote({ m2_programados: 0 })]);
+    l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2.lote?.avancePct).toBeNull();
+    repo.leerLoteMes.mockResolvedValue([]);
+    l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2).toMatchObject({ m2: [null, null, null, null], m2Total: null, kwh: null, kwhPorM2: null });
+  });
+
+  it('kwhPorM2 null si m2Total = 0; ppm null sin lecturas', async () => {
+    repo.leerLoteMes.mockResolvedValue([{ ...mes, m2: 0 }]);
+    repo.leerCierres.mockResolvedValue([]);
+    repo.leerPiezas.mockResolvedValue([]);
+    const l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2).toMatchObject({ m2Total: 0, kwhPorM2: null, ppm: null });
+  });
+
+  it('mes cerrado solo si todos los meses del período lo están; período de dos meses', async () => {
+    repo.mesCerrado.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const r = await leerProduccionC3({ desde: '2026-07-10T00:00:00Z', hasta: '2026-08-10T00:00:00Z' }, AHORA);
+    expect(r.meses).toEqual(['2026-07', '2026-08']);
+    expect(r.flujo.mesCerrado).toBe(false);
+  });
+
+  it('lote de «Lotes y cierre» y programa', async () => {
+    const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(r.lotes[0]).toMatchObject({ loteId: 158, linea: 2, m2Censados: 180000, m2Digitados: 163800, censado: [162000, 16200, null, 1800], version: 1, kwhCeros: 2435.803 });
+    expect(r.programa).toMatchObject({ programaId: 25, mes: '2026-07', fechaLanzamiento: '2026-06-26', turnosDia: 3 });
+    expect(r.programa?.filas[0]).toMatchObject({ loteId: 158, m2Meta: 180000, ppm: null });
+    repo.leerPrograma.mockResolvedValue(null);
+    expect((await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).programa).toBeNull();
+  });
+});
+
+describe('calendario', () => {
+  const desde = D(DESDE);
+  const hasta = D(HASTA);
+  it('estado dominante por tiempo cubierto; sin filas = ACTIVA', () => {
+    const filas = [cal(3, 'PARO_PROGRAMADO', '2026-07-01T05:00:00Z', '2026-07-10T05:00:00Z'), cal(3, 'ACTIVA', '2026-07-10T05:00:00Z')];
+    expect(estadoDominante(filas, 3, desde, hasta)).toBe('ACTIVA');
+    expect(estadoDominante([cal(3, 'PARO_PROGRAMADO', '2026-07-01T05:00:00Z', '2026-07-20T05:00:00Z'), cal(3, 'ACTIVA', '2026-07-20T05:00:00Z')], 3, desde, hasta)).toBe('PARO_PROGRAMADO');
+    expect(estadoDominante([], 5, desde, hasta)).toBe('ACTIVA');
+  });
+  it('recorta al mes de hasta; hasta NULL = fin del mes; diasMes', async () => {
+    const t = recortarCalendario([cal(1, 'APAGADA_PROGRAMA', '2026-06-15T05:00:00Z', null), cal(2, 'ACTIVA', '2026-07-05T05:00:00Z', '2026-09-01T05:00:00Z')], desde, hasta);
+    expect(t[0]).toMatchObject({ linea: 1, desde: D(DESDE).toISOString(), hasta: D(HASTA).toISOString() });
+    expect(t[1]).toMatchObject({ linea: 2, desde: '2026-07-05T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z' });
+    const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(r.calendario).toMatchObject({ mes: '2026-07', diasMes: 31 });
+    expect(r.calendario.tramos).toHaveLength(3);
+  });
+});
+
+describe('GET /api/produccion/c3', () => {
+  const app = createApp();
+  const token = (rol: string[]) =>
+    `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+  it('sin sesión 401; con cualquier rol autenticado 200; período inválido 400', async () => {
+    expect((await request(app).get('/api/produccion/c3')).status).toBe(401);
+    const ok = await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA }).set('Authorization', token(['OPERADOR']));
+    expect(ok.status).toBe(200);
+    expect(ok.body.flujo.filas).toHaveLength(6);
+    const mal = await request(app).get('/api/produccion/c3').query({ desde: HASTA, hasta: DESDE }).set('Authorization', token(['OPERADOR']));
+    expect(mal.status).toBe(400);
+    expect(mal.body.error).toMatch(/posterior/);
+  });
+});
+
+describe('período por defecto y ceros', () => {
+  it('sin período: mes del último lote; sin lotes, el mes en curso', async () => {
+    expect(resolverPeriodo({}, D('2026-12-10T12:00:00Z'), D('2026-07-01T19:05:00Z'))).toEqual({ desde: D(DESDE), hasta: D(HASTA) });
+    repo.leerInicioUltimoLote.mockResolvedValue(D('2026-07-21T00:00:00Z'));
+    expect((await leerProduccionC3({}, D('2026-12-10T12:00:00Z'))).meses).toEqual(['2026-07']);
+    repo.leerInicioUltimoLote.mockResolvedValue(null);
+    expect((await leerProduccionC3({}, D('2026-12-10T12:00:00Z'))).meses).toEqual(['2026-12']);
+  });
+  it('ceros del lote por kWh desc, horas = seg/3600', async () => {
+    expect(cerosDe(await repo.leerCerosLotes(), 158)).toEqual([
+      { cero: 'CERO-010', kwh: 442.591, horas: 1 }, { cero: 'CERO-033', kwh: 395.369, horas: 2 }, { cero: 'CERO-099', kwh: null, horas: null },
+    ]);
+    const l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2.lote?.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033', 'CERO-099']);
+  });
+});
+
+describe('detalle de lote', () => {
+  it('tramos, ceros, días (kWh = Wh/1000, ppm)', async () => {
+    const d = await leerDetalleLoteC3('158', { desde: DESDE, hasta: HASTA }, AHORA);
+    expect(d.lote).toMatchObject({ loteId: 158, linea: 2, inicio: '2026-07-01T19:05:00.000Z', m2Programados: 180000, avancePct: 100 });
+    expect(d.tramos).toEqual([{ numero: 1, formato: '60×60', inicio: '2026-07-01T19:05:00.000Z', fin: null }]);
+    expect(d.ceros[0]).toEqual({ cero: 'CERO-B', caja: null, kwh: 5, horas: null, arranques: null });
+    expect(d.ceros[1]).toEqual({ cero: 'CERO-A', caja: 'L2-C01', kwh: 1, horas: 2, arranques: 2 });
+    expect(d.dias).toEqual([
+      { dia: '2026-07-01', piezas: 100, m2: 36, kwh: 2, ppm: 2 },
+      { dia: '2026-07-02', piezas: null, m2: null, kwh: 0.5, ppm: null },
+      { dia: '2026-07-03', piezas: 50, m2: 18, kwh: null, ppm: null },
+    ]);
+    // ventana = período ∩ lote
+    expect(repo.leerDiasPiezas).toHaveBeenCalledWith(158, 2, D('2026-07-01T19:05:00Z'), D('2026-07-21T13:00:00Z'));
+  });
+  it('404 sin lote; 400 con id o período inválido; lote fuera del período sin días', async () => {
+    repo.leerLote.mockResolvedValue(null);
+    await expect(leerDetalleLoteC3('9', { desde: DESDE, hasta: HASTA }, AHORA)).rejects.toMatchObject({ status: 404 });
+    await expect(leerDetalleLoteC3('abc', {}, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerDetalleLoteC3('158', { desde: HASTA, hasta: DESDE }, AHORA)).rejects.toMatchObject({ status: 400 });
+    repo.leerLote.mockResolvedValue(lote());
+    const d = await leerDetalleLoteC3('158', { desde: '2026-09-01T05:00:00Z', hasta: '2026-10-01T05:00:00Z' }, AHORA);
+    expect(d.dias).toEqual([]);
+    expect(repo.leerDiasPiezas).not.toHaveBeenCalled();
+  });
+  it('HTTP: 200 y 404', async () => {
+    const app = createApp();
+    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['OPERADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+    expect((await request(app).get('/api/produccion/c3/lote/158').query({ desde: DESDE, hasta: HASTA }).set('Authorization', tk)).status).toBe(200);
+    repo.leerLote.mockResolvedValue(null);
+    expect((await request(app).get('/api/produccion/c3/lote/158').set('Authorization', tk)).status).toBe(404);
+  });
+});

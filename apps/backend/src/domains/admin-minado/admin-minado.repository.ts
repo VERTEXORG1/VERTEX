@@ -103,7 +103,9 @@ export function listarErrores(mes: string, codigo: string | null, estado: string
       .input('codigo', sql.VarChar(40), codigo)
       .input('estado', sql.VarChar(10), estado).query(`
       SELECT e.ErrorId, e.FilaId, e.Codigo, f.Tabla, f.Clave, f.FechaDato, e.Detalle, k.Descripcion, k.Explicacion,
-             k.AccionSugerida, e.Estado, e.Creado, e.Usuario, e.Accion, e.ValorAnterior, e.ValorNuevo
+             k.AccionSugerida, e.Estado, e.Creado, e.Usuario, e.Accion, e.ValorAnterior, e.ValorNuevo,
+             CASE f.Tabla WHEN N'ProduccionLotes' THEN TRY_CONVERT(INT, f.Clave)
+                          WHEN N'ProduccionTramos' THEN (SELECT t.lote_id FROM dbo.ProduccionTramos t WHERE t.tramo_id = TRY_CONVERT(INT, f.Clave)) END AS LoteId
       FROM dbo.MinadoError e
       JOIN dbo.MinadoChequeo k ON k.Codigo = e.Codigo
       JOIN dbo.MinadoFila f ON f.FilaId = e.FilaId
@@ -127,6 +129,7 @@ export function listarErrores(mes: string, codigo: string | null, estado: string
       accion: x.Accion ?? null,
       valorAnterior: x.ValorAnterior ?? null,
       valorNuevo: x.ValorNuevo ?? null,
+      loteId: x.LoteId == null ? null : Number(x.LoteId),
     }));
   });
 }

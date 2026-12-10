@@ -55,15 +55,18 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
   );
 }
 
-const colPunto = (c: CeroArbol) => (/MARCHA|OPERA/i.test(c.estado ?? '') ? '#5FE29A' : /FALLA|ERROR|SIN_SE|ADVERT/i.test(c.estado ?? '') ? '#FF5468' : '#7D8F91');
+const colPunto = (c: CeroArbol, activo: boolean | null) => activo === true ? '#5FE29A' : /FALLA|ERROR|SIN_SE|ADVERT/i.test(c.estado ?? '') ? '#FF5468' : '#7D8F91';
 const numCero = (codigo: string) => codigo.replace(/^CERO-/i, '');
 const ORDEN_ARRIBA = [1, 2, 6];
 const ORDEN_ABAJO = [3, 4, 5];
 
 /** Ubicación de equipos: plano con cada CERO en su caja, banco o «Disponibles» */
 export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cero: string | null; r: ResumenRespuesta | null }) {
-  const { elegirCero } = useSeleccion();
+  const { elegirCero, seleccion, momento } = useSeleccion();
   const u = r?.ubicacion;
+  // Punto verde: CERO activo en el período (solo se conoce para la línea elegida); sin dato del período, nunca verde
+  const activoMap = new Map(momento && seleccion.linea ? momento.ceros.map((m) => [m.codigo, m.activoEnPeriodo]) : []);
+  const activoDe = (c: CeroArbol, ubic: { linea?: number | null }): boolean | null => (ubic.linea && ubic.linea === seleccion.linea && momento ? activoMap.get(c.codigo) === true : null);
   const W = 1000, X0 = 74, RH = 36;
 
   type Ubic = { linea?: number | null; banco?: ArbolData['fuera'][number]['clave'] | null };
@@ -71,10 +74,10 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
   const punto = (c: CeroArbol, cx: number, cy: number, ubic: Ubic, r = 7, fs = 12.5) => {
     const on = c.codigo === cero;
     return (
-      <g key={c.codigo} data-cero={c.codigo} className={`${styles.dbmp} ${on ? styles.on : ''}`} onClick={() => elegirCero(c.codigo, ubic)}>
+      <g key={c.codigo} data-cero={c.codigo} data-activo={activoDe(c, ubic) ?? undefined} className={`${styles.dbmp} ${on ? styles.on : ''}`} onClick={() => elegirCero(c.codigo, ubic)}>
         <title>{`${c.codigo} · ${c.caja_codigo ?? 'sin caja'} · ${c.estado ?? '—'}`}</title>
         {on && <circle cx={cx} cy={cy} r={r + 6.5} className={styles.dbmsel} />}
-        <circle cx={cx} cy={cy} r={on ? r + 1.5 : r} fill={colPunto(c)} />
+        <circle cx={cx} cy={cy} r={on ? r + 1.5 : r} fill={colPunto(c, activoDe(c, ubic))} />
         <text x={cx + r + 5} y={cy + 4.5 * (fs / 12.5)} className={styles.dbmn} style={fs === 12.5 ? undefined : { fontSize: on ? fs + 1.5 : fs }}>{numCero(c.codigo)}</text>
       </g>
     );
