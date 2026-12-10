@@ -1,0 +1,41 @@
+/* Red y nodos C3: reglas del boceto (boceto_C3_aprobado.html: .netl .blink .zona .hb .lbl .lblm .tm .ck .strip .marco .sec .lista .tabla .plano .plt); todo bajo .vxRed; @keyframes con prefijo red- */
+.vxRed{--net:#A98BFF;--ok:#5FE29A;--warn:#F6B83C;--err:#FF5468;--dim:#5B737E;--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace}
+.vxRed *{box-sizing:border-box}
+.vxRed svg text{font-family:var(--f)}
+.vxRed svg.sheet{display:block;width:100%;height:auto}
+.vxRed .lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
+.vxRed .lblm{font:9.5px var(--m);fill:var(--mute)}
+.vxRed .netl{stroke:var(--net);stroke-width:2;fill:none;stroke-dasharray:2 6;animation:red-dash2 1.4s linear infinite}
+@keyframes red-dash2{to{stroke-dashoffset:-15}}
+.vxRed .blink{animation:red-blink 1.1s steps(2,start) infinite}
+@keyframes red-blink{to{visibility:hidden}}
+.vxRed .hb{fill:#0F1C22;stroke:#3E5B66;stroke-width:1.5}
+.vxRed .zona{fill:none;stroke:#3E5B66;stroke-dasharray:8 5}
+.vxRed .tm{cursor:pointer}
+.vxRed .tm:hover text{fill:#2BE0F0}
+.vxRed .sec{margin:18px 0 6px;font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.vxRed .sec::after{content:"";flex:1;height:1px;background:var(--ln)}
+.vxRed .marco{border:1px solid var(--ln2);background:rgba(13,22,26,.72);border-radius:3px;position:relative;min-width:0}
+.vxRed .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxRed .strip{display:flex;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:rgba(13,22,26,.72)}
+.vxRed .strip>div{flex:1;padding:8px 12px;border-right:1px solid var(--ln);min-width:0}
+.vxRed .strip>div:last-child{border-right:0}
+.vxRed .strip small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vxRed .strip b{font:600 18px var(--m)}
+.vxRed .strip i{font-style:normal;color:var(--mute);font-size:11px;margin-left:3px}
+.vxRed .lista{border:1px solid var(--ln2);border-radius:3px;background:rgba(13,22,26,.72)}
+.vxRed .tabla{width:100%;border-collapse:collapse;font-size:12px}
+.vxRed .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
+.vxRed .tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px}
+.vxRed .tabla td.f{font-family:var(--f)}
+.vxRed .tabla td.r,
+.vxRed .tabla th.r{text-align:right}
+.vxRed .tabla tr.ck{cursor:pointer}
+.vxRed .tabla tr.ck:hover td{background:var(--pan2)}
+.vxRed .tabla tr.sel td{background:rgba(43,224,240,.1)}
+.vxRed .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:22px 10px 10px;margin:10px 0;min-width:0}
+.vxRed .plano::before{content:"BORRADOR · por pulir";position:absolute;top:4px;left:8px;font:10px var(--m);letter-spacing:.08em;color:#E6A23C;pointer-events:none;z-index:3;white-space:nowrap}
+.vxRed .plt{font:600 10.5px var(--m);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.vxRed .plt span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vxRed .plt span:first-child{flex:none;max-width:100%}
+.vxRed .plt span:last-child{color:var(--dim);font-weight:400;letter-spacing:.06em;text-align:right}
+.vxRed .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}

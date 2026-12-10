@@ -12,6 +12,7 @@ import { bandejaRouter } from './domains/bandeja/bandeja.routes';
 import { periodoRouter } from './domains/periodo/periodo.routes';
 import { mantenimientoRouter } from './domains/mantenimiento/mantenimiento.routes';
 import { energiaRouter } from './domains/energia/energia.routes';
+import { redRouter } from './domains/red/red.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
@@ -57,6 +58,7 @@ export function createApp() {
   app.use('/api/bandeja', bandejaRouter);
   app.use('/api/mantenimiento', mantenimientoRouter);
   app.use('/api/energia', energiaRouter);
+  app.use('/api/red', redRouter);
   app.use('/api/series', seriesRouter);
   app.use('/api/dashboard', dashboardRouter);
 

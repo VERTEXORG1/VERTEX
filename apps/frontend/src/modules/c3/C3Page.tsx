@@ -16,6 +16,7 @@ import { DashboardC3 } from './DashboardC3';
 import { BandejaC3 } from './BandejaC3';
 import { MantenimientoC3 } from './MantenimientoC3';
 import { EnergiaC3 } from './EnergiaC3';
+import { RedC3 } from './RedC3';
 import { EquiposC3 } from './EquiposC3';
 import { PlantaC3 } from './PlantaC3';
 import { ProduccionC3 } from './ProduccionC3';
@@ -184,6 +185,8 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
     contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} />;
   } else if (pestana === 'energia') {
     contenido = <EnergiaC3 />;
+  } else if (pestana === 'red') {
+    contenido = <RedC3 />;
   } else if (pestana === 'mant') {
     contenido = <MantenimientoC3 onIrPestana={setPestana} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
