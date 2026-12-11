@@ -42,12 +42,12 @@ export const TAB_SEC: SectorDef[] = [
   [
     "pro", "Producción",
     [
-      ["ProduccionProductos","Productos (datos técnicos NULL)","VAE",0],
-      ["ProduccionFormatos","Formatos y área por pieza","VAE",0],
+      ["ProduccionProductos","Productos (sin SP de guardado)","V",0],
+      ["ProduccionFormatos","Formatos y área por pieza (sin SP de guardado)","V",0],
       ["CapacidadLineaFormato","Piezas/min por línea y formato","H",0],
-      ["ProgramasMensuales","Programa del mes (confirmado: solo con reautenticación)","VA",1],
-      ["ProduccionLotes","Lotes (sin cierre)","VAE",1],
-      ["ProduccionLoteCierre","Cierre del lote por versiones","H",1],
+      ["ProgramasMensuales","Programa del mes (se maneja en la pestaña Producción)","V",1],
+      ["ProduccionLotes","Lotes (se manejan en la pestaña Producción)","V",1],
+      ["ProduccionLoteCierre","Cierre del lote (se maneja en la pestaña Producción)","V",1],
       ["CalendarioLineas","Líneas activas / apagadas por periodo","H",0],
     ],
   ],

@@ -122,6 +122,7 @@ type Opc = { valor: string; etiqueta: string };
 const SQL_OPCIONES: Record<string, string> = {
   plantas: `SELECT CAST(planta_id AS VARCHAR(36)) AS valor, nombre AS etiqueta FROM dbo.Plantas ORDER BY planta_num`,
   lineas: `SELECT CAST(linea_id AS VARCHAR(36)) AS valor, 'L' + CAST(numero AS VARCHAR(10)) AS etiqueta FROM dbo.Lineas ORDER BY numero`,
+  lineas_activas: `SELECT CAST(linea_id AS VARCHAR(36)) AS valor, codigo AS etiqueta FROM dbo.Lineas WHERE activo = 1 ORDER BY numero`,
   areas: `SELECT CAST(area_id AS VARCHAR(36)) AS valor, nombre AS etiqueta FROM dbo.Areas ORDER BY nombre`,
   medidores: `SELECT CAST(medidor_id AS VARCHAR(12)) AS valor, codigo AS etiqueta FROM dbo.MedidoresEnergia WHERE activo = 1 ORDER BY codigo`,
   productos: `SELECT CAST(producto_id AS VARCHAR(12)) AS valor, nombre AS etiqueta FROM dbo.ProduccionProductos ORDER BY nombre`,

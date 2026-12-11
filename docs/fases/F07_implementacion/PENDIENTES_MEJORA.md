@@ -24,3 +24,5 @@ al terminar el avance se toman uno por uno.
 | 17 | 11/12 | Tablas › PlanesMantenimiento | «vigente_hasta» aparece en Agregar aunque el POST lo descarta: ocultarlo en la fila nueva (frontend). | Revisión 2c-6 |
 | 18 | 11/12 | Tablas › editar con un rol sin permiso | La pantalla deja intentar el guardado (p. ej. Sondas › alias con director.produccion1: 7 DENEGADO en Auditoria). Mostrar Agregar/Editar solo a ADMINISTRADOR. | Revisión pruebas 11/12 |
 | 19 | 11/12 | Tablas › Usuarios | No hay SP para editar un usuario (nombre, correo, rol, activo): queda en solo lectura en Tablas; el alta sigue en Administración › Usuarios. Crear `sp_vx_usuario_guardar` (agente 09, «sí» aparte) y darle editor. | Revisión 2c-7 |
+| 20 | 11/12 | Tablas › ProduccionProductos y ProduccionFormatos | No hay SP para guardarlos: quedan en solo lectura (un formato nace al guardar una capacidad o al pegar el programa). Crear `sp_vx_producto_guardar` y `sp_vx_formato_guardar` (agente 09, «sí» aparte). | Revisión 2c-8 |
+| 21 | 11/12 | `sp_vx_capacidad_linea_formato_guardar` | Sin @motivo: se audita sin motivo (`sinMotivo`). Añadir @motivo (agente 09) como la mejora 16. | Revisión 2c-8 |

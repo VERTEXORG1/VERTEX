@@ -216,6 +216,20 @@ export interface NuevaVigencia {
  *     (POST /api/identity/usuarios, Administración › Usuarios); no hay SP para editar nombre, correo, rol ni activo (mejora 19).
  *     El formulario de Usuarios responde 404 como IntervencionesMantenimiento.
  *   Permisos sigue en V (los permisos por pestaña se editan en Administración › Roles, sp_vx_permisos_pestana_guardar).
+ *
+ * 2c-8 = sector Producción (11/12/2026). Dos tablas con editor (H); las demás en solo lectura (V) en Tablas:
+ *   ProduccionProductos, ProduccionFormatos: no hay SP de guardado (mejora 20; un formato nuevo nace al guardar una capacidad).
+ *   ProgramasMensuales, ProduccionLotes, ProduccionLoteCierre: se cargan y mueven en la pestaña Producción (Pegar programa,
+ *     acciones del lote y cierre), que pide reautenticación y nota; no se duplican aquí. Su /formulario responde 404.
+ *   CapacidadLineaFormato (H) sp_vx_capacidad_linea_formato_guardar (@actor_id, @linea_id, @piezas_min, @formato_id, @formato,
+ *     @vigente_desde, @ip_origen; SIN @motivo → `sinMotivo`): linea_id (líneas activas, valor GUID, etiqueta código), formato_id
+ *     (ProduccionFormatos, etiqueta codigo «60×60»), piezas_min (> 0, decimal), vigente_desde (fecha; vacío = hoy UTC). Cierra la
+ *     vigente del mismo par; misma cifra = sin cambio; vigencia ≤ la vigente → 409 del SP. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION.
+ *   CalendarioLineas (H) sp_vx_calendario_lineas_guardar (@actor_id, @linea_id, @desde, @hasta, @estado, @motivo, @origen,
+ *     @ip_origen): linea_id (líneas activas), desde (fecha, obligatoria), hasta (fecha; vacío = sin fin), estado ACTIVA|
+ *     APAGADA_PROGRAMA|PARO_PROGRAMADO. Las fechas son días de Colombia: el backend las manda como 'AAAA-MM-DDT05:00:00' UTC
+ *     (como el minado: 2026-07-01 05:00). hasta excluido. @motivo = el motivo del formulario; @origen = 'MANUAL'.
+ *     Solape → 409 del SP (parte el vigente o recorta cerrados; nunca borra).
  */
 
 export type TipoCampo = 'texto' | 'numero' | 'fecha' | 'lista' | 'booleano';

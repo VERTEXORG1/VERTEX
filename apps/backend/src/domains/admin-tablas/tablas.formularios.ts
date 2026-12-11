@@ -25,6 +25,8 @@ export interface CampoDef extends CampoFormulario {
   soloAlAgregar?: boolean;
   /** 2c-6: el campo solo viaja al editar (PUT); en el POST se ignora */
   soloAlEditar?: boolean;
+  /** 2c-8: fecha 'AAAA-MM-DD' = día de Colombia; se manda como datetime2 'AAAA-MM-DDT05:00:00' UTC (sql 'datetime2') */
+  fechaColombia?: boolean;
 }
 
 export interface FormularioDef {
@@ -48,6 +50,8 @@ export interface FormularioDef {
   sinMotivo?: boolean;
   /** 2c-6: el POST añade @planta_codigo = la única planta activa (si hay linea_codigo y no hay una sola, 400) */
   plantaUnica?: boolean;
+  /** 2c-8: parámetros fijos que el POST añade siempre (p. ej. @origen = 'MANUAL'); no son campos del formulario */
+  fijos?: Parametro[];
 }
 
 const LISTA_FIJA = (valores: string[]) => valores.map((v) => ({ valor: v, etiqueta: v }));
@@ -530,6 +534,24 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       lista('linea_codigo', 'Línea', false, 'varchar:30', 'lineas_cod', { ayuda: 'vacío = sin línea' }),
     ],
   },
+  CapacidadLineaFormato: {
+    tabla: 'CapacidadLineaFormato', edicion: 'H', sp: 'dbo.sp_vx_capacidad_linea_formato_guardar', sinMotivo: true,
+    campos: [
+      lista('linea_id', 'Línea', true, 'guid', 'lineas_activas'),
+      lista('formato_id', 'Formato', true, 'int', 'formatos'),
+      { ...num('piezas_min', 'Piezas por minuto', true, 7, 2, 'mayor que 0'), min: 0 },
+      fecha('vigente_desde', 'Vigente desde', false, 'vacío = hoy'),
+    ],
+  },
+  CalendarioLineas: {
+    tabla: 'CalendarioLineas', edicion: 'H', sp: 'dbo.sp_vx_calendario_lineas_guardar', fijos: [['origen', sql.VarChar(10), 'MANUAL']],
+    campos: [
+      lista('linea_id', 'Línea', true, 'guid', 'lineas_activas'),
+      { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: true, sql: 'datetime2', fechaColombia: true },
+      { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha', obligatorio: false, sql: 'datetime2', fechaColombia: true, ayuda: 'vacío = sin fin; excluido' },
+      { nombre: 'estado', etiqueta: 'Estado', tipo: 'lista', obligatorio: true, sql: 'varchar:16', opciones: LISTA_FIJA(['ACTIVA', 'APAGADA_PROGRAMA', 'PARO_PROGRAMADO']) },
+    ],
+  },
   Personal: {
     tabla: 'Personal', edicion: 'VAE', sp: 'dbo.sp_vx_personal_guardar', idParam: 'personal_id', porFila: true, sinMotivo: true,
     campos: [
@@ -627,6 +649,7 @@ function tipoSql(spec: string): sql.ISqlType {
     case 'guid': return sql.UniqueIdentifier();
     case 'bit': return sql.Bit();
     case 'date': return sql.Date();
+    case 'datetime2': return sql.DateTime2(0);
     case 'varchar': return sql.VarChar(Number(a));
     case 'nvarchar': return sql.NVarChar(Number(a));
     default: return sql.Decimal(Number(a), Number(b));
@@ -658,6 +681,7 @@ function convertir(c: CampoDef, v: unknown): unknown {
   if (c.tipo === 'numero') {
     const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.trim().replace(',', '.')) : Number.NaN;
     if (!Number.isFinite(n)) throw malo('debe ser un número.');
+    if (c.min !== undefined && n <= c.min) throw malo(`debe ser mayor que ${c.min}.`);
     if (Math.abs(n) >= 10 ** (Number(a) - Number(b))) throw malo('el número es demasiado grande.');
     return n;
   }
@@ -665,7 +689,7 @@ function convertir(c: CampoDef, v: unknown): unknown {
     const s = typeof v === 'string' ? v.trim() : '';
     const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
     if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw malo("debe ser una fecha 'AAAA-MM-DD'.");
-    return d;
+    return c.fechaColombia ? new Date(`${s}T05:00:00Z`) : d;
   }
   const s = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '';
   if (!s) throw malo('valor no válido.');

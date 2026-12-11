@@ -803,13 +803,26 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   Eléctrico, Mecánico, Usuarios, Producción (orden en la sección 2c-1). Commit de 2c solo con «aprobado».
 - Archivos a leer: esta sección, «Administración tanda 2c-2 · Planta» y «Administración tanda 2c-1 · Energía».
 
-## Siguiente conversación (11/12/2026, 9.ª) · Administración: Producción
-- **Antes (usuario, sesión `admin` en :5173):** Tablas › Roles › Agregar un rol de prueba y Editar su descripción (con motivo);
-  Opus revisa fila y Auditoria. Intentar apagar ADMINISTRADOR debe dar el 400 del SP.
-- **Commit pendiente («aprobado»):** arreglo de UmbralesInversor (`spSegun`) y 2c-7. Sin push.
-- **Tarea:** sector Producción de Tablas, mismo patrón (firmas en `database/procedures/` → bloque del contrato → agente 08 Sonnet →
-  Opus: tsc, vitest, GET contra :3000).
-- Archivos a leer: esta sección y «Administración tanda 2c-7 · Usuarios y roles».
+## Administración tanda 2c-8 · Producción (11/12/2026, «sí» y «aprobado»; commit)
+- **Con editor (H):** CapacidadLineaFormato (`sp_vx_capacidad_linea_formato_guardar`, `sinMotivo` → mejora 21; línea, formato,
+  piezas_min > 0, vigente_desde vacío = hoy) y CalendarioLineas (`sp_vx_calendario_lineas_guardar`; línea, desde, hasta vacío =
+  sin fin, estado; fechas = día de Colombia → `T05:00:00Z`; @origen 'MANUAL' fijo; con motivo).
+- **Solo lectura (V):** ProduccionProductos y ProduccionFormatos (sin SP → mejora 20); ProgramasMensuales, ProduccionLotes y
+  ProduccionLoteCierre (se manejan en la pestaña Producción con reautenticación).
+- **Ganchos nuevos (agente 08):** `fechaColombia` por campo (sql datetime2), `fijos` por formulario, `min` exclusivo en decimales;
+  lista `lineas_activas` (GUID, código). Contrato: bloque «2c-8» de `contracts/tablas.ts`.
+- **Pruebas (Opus):** tsc 0; vitest 354/354; contra :3000 Capacidad y Calendario → 200 (líneas L1–L6, formatos 30×60/45×45/60×60);
+  las 5 V → 404.
+- **Pruebas del usuario con `admin` (11/12, revisadas por Opus):** Capacidad L1 · 60×60 12 → 60 piezas/min desde 2026-12-10
+  (cap 21 cerrada al 09/12, cap 34 vigente; PROD_CAPACIDAD_GUARDAR EXITO, sin motivo: mejora 21). Calendario L1 PARO_PROGRAMADO
+  10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
+  antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
+
+## Siguiente conversación (11/12/2026, 9.ª) · Administración: prueba de 2c-8 y siguiente paso
+- **Commit hecho (11/12, «aprobado», `20d267c`):** arreglo de UmbralesInversor y 2c-7 (probados por el usuario). Sin push.
+- **Hecho 11/12:** pruebas de 2c-8 conformes y commit («aprobado»). Sin push.
+- Con 2c-8 terminan los sectores de Tablas. Siguiente: decidir con el usuario (mejoras 16–21 con agente 09 o volver a Fase 3).
+- Archivos a leer: esta sección y «Administración tanda 2c-8 · Producción».
 
 ## Administración tanda 2c-7 · Usuarios y roles (11/12/2026, «sí»; sin commit)
 - **Roles** con editor VAE (`sp_vx_rol_guardar`, :id = rol_id GUID, clave codigo, con @motivo): codigo, nombre, descripcion, activo.

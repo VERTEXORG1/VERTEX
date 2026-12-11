@@ -82,6 +82,7 @@ describe('GET /api/admin/tablas', () => {
     expect(con).toEqual([...['Areas', 'AsignacionNodoCaja', 'CajasInversores', 'CatalogosValores', 'CostosUnitarios', 'LecturasMedidorEnergia', 'Lineas', 'Lugares', 'MedidoresEnergia', 'Nodos', 'ParametrosHistorial', 'PerfilesEquipo', 'Plantas', 'PreciosProducto', 'PreciosRepuesto', 'PuntosAcceso', 'TarifasEnergia', 'TiposEquipo', 'TramosLinea', 'UbicacionesActivo',
       'AsignacionSondaCero', 'CodigosFallaInversor', 'EquipoMotorHistorial', 'FuncionesMotor', 'Inversores', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'Sondas', 'TomaInversorHistorial', 'UmbralesInversor',
       'AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente',
+      'CalendarioLineas', 'CapacidadLineaFormato',
       'Roles'].sort()].sort());
   });
 });
@@ -990,5 +991,79 @@ describe('tanda 2c-6: editor Mecánico', () => {
     const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
     expect(todas.find((x: { tabla: string }) => x.tabla === 'Usuarios')).toMatchObject({ conEditor: false, edicion: 'V' });
     expect(todas.find((x: { tabla: string }) => x.tabla === 'Roles')).toMatchObject({ conEditor: true, edicion: 'VAE' });
+  });
+});
+
+describe('tanda 2c-8: editor Producción', () => {
+  const tx = () => {
+    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
+    abrirTransaccion.mockResolvedValue(t);
+    return t;
+  };
+  const motivo = 'Cambio acordado con planta';
+  type P = [string, unknown, unknown][];
+  const params = (t: ReturnType<typeof tx>) => t.ejecutar.mock.calls[0][1] as P;
+  const par = (t: ReturnType<typeof tx>, n: string) => params(t).find((x) => x[0] === n)?.[2];
+  const tiene = (t: ReturnType<typeof tx>, n: string) => params(t).some((x) => x[0] === n);
+  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
+  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+
+  it('formularios de CapacidadLineaFormato y CalendarioLineas: campos y edición H', async () => {
+    leerOpciones.mockResolvedValue([{ valor: g, etiqueta: 'L1' }]);
+    const c = await request(app).get('/api/admin/tablas/CapacidadLineaFormato/formulario').set(admin);
+    expect(c.status).toBe(200);
+    expect(c.body.edicion).toBe('H');
+    expect(c.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['linea_id', 'formato_id', 'piezas_min', 'vigente_desde']);
+    expect(c.body.campos[0].opciones).toEqual([{ valor: g, etiqueta: 'L1' }]);
+    expect(leerOpciones).toHaveBeenCalledWith('lineas_activas');
+    expect(leerOpciones).toHaveBeenCalledWith('formatos');
+    const k = await request(app).get('/api/admin/tablas/CalendarioLineas/formulario').set(admin);
+    expect(k.body.edicion).toBe('H');
+    expect(k.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['linea_id', 'desde', 'hasta', 'estado', ]);
+    expect(k.body.campos.find((x: { nombre: string }) => x.nombre === 'estado').opciones.map((o: { valor: string }) => o.valor)).toEqual(['ACTIVA', 'APAGADA_PROGRAMA', 'PARO_PROGRAMADO']);
+  });
+
+  it('POST CapacidadLineaFormato: SP sin @motivo ni @formato; piezas_min > 0', async () => {
+    const t = tx();
+    expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: '12,5', vigente_desde: '' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_capacidad_linea_formato_guardar');
+    expect(par(t, 'linea_id')).toBe(g);
+    expect(par(t, 'formato_id')).toBe(4);
+    expect(par(t, 'piezas_min')).toBe(12.5);
+    expect(par(t, 'vigente_desde')).toBeNull();
+    expect(tiene(t, 'motivo')).toBe(false);
+    expect(tiene(t, 'formato')).toBe(false);
+    tx();
+    expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: 0 })).status).toBe(400);
+    expect((await post('CapacidadLineaFormato', { linea_id: g, piezas_min: 5 })).status).toBe(400);
+  });
+
+  it('POST CalendarioLineas: fechas de Colombia a T05:00:00 UTC, hasta vacío = null, origen MANUAL, con motivo', async () => {
+    const t = tx();
+    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', hasta: '', estado: 'PARO_PROGRAMADO' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_calendario_lineas_guardar');
+    expect((par(t, 'desde') as Date).toISOString()).toBe('2026-07-01T05:00:00.000Z');
+    expect(par(t, 'hasta')).toBeNull();
+    expect(par(t, 'origen')).toBe('MANUAL');
+    expect(par(t, 'motivo')).toBe(motivo);
+    expect(par(t, 'estado')).toBe('PARO_PROGRAMADO');
+    const t2 = tx();
+    await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', hasta: '2026-07-03', estado: 'ACTIVA' });
+    expect((par(t2, 'hasta') as Date).toISOString()).toBe('2026-07-03T05:00:00.000Z');
+    tx();
+    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', estado: 'OTRA' })).status).toBe(400);
+    expect((await post('CalendarioLineas', { linea_id: g, estado: 'ACTIVA' })).status).toBe(400);
+    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-02-30', estado: 'ACTIVA' })).status).toBe(400);
+  });
+
+  it('ProduccionProductos, Formatos, Programas, Lotes y Cierre: solo lectura, formulario 404 y sin editor en el catálogo', async () => {
+    const solo = ['ProduccionProductos', 'ProduccionFormatos', 'ProgramasMensuales', 'ProduccionLotes', 'ProduccionLoteCierre'];
+    const r = await request(app).get('/api/admin/tablas').set(admin);
+    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
+    for (const n of solo) {
+      expect(todas.find((x: { tabla: string }) => x.tabla === n), n).toMatchObject({ conEditor: false, edicion: 'V' });
+      expect((await request(app).get(`/api/admin/tablas/${n}/formulario`).set(admin)).status, n).toBe(404);
+    }
+    for (const n of ['CapacidadLineaFormato', 'CalendarioLineas']) expect(todas.find((x: { tabla: string }) => x.tabla === n), n).toMatchObject({ conEditor: true, edicion: 'H' });
   });
 });

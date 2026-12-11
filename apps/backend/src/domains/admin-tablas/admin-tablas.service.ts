@@ -233,7 +233,7 @@ export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unk
     for (let i = 0; i < lotes.length; i++) {
       try {
         const sel = def.spSegun ? def.spSegun(lotes[i]) : { sp: def.sp, params: lotes[i] };
-        await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...sel.params]);
+        await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...sel.params, ...(def.fijos ?? [])]);
       } catch (e) {
         throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
       }
