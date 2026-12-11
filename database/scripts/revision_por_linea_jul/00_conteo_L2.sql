@@ -1,0 +1,13 @@
+-- 00_conteo_L2.sql: SOLO LECTURA. Firma del lote A de L2 (todo lo anterior o igual al 21/07 13:00 UTC) para comprobar que esta revision no lo cambio. Se corre con ETIQ=antes y ETIQ=despues y se comparan.
+SET NOCOUNT ON;
+IF DB_NAME() <> 'VERTEX_PRUEBA' THROW 50000, N'Solo VERTEX_PRUEBA.', 1;
+DECLARE @t0 DATETIME2(0) = '2026-07-01T05:00:00', @a1 DATETIME2(0) = '2026-07-21T13:00:00', @l2 UNIQUEIDENTIFIER = (SELECT linea_id FROM dbo.Lineas WHERE numero = 2);
+SELECT '# L2 loteA $(ETIQ) lecturas=' + CAST(COUNT(*) AS VARCHAR(12)) + ' wh=' + CAST(SUM(CAST(li.energia_wh AS BIGINT)) AS VARCHAR(20)) + ' seg=' + CAST(SUM(CAST(li.seg_marcha AS BIGINT)) AS VARCHAR(20))
+     + ' arr=' + CAST(SUM(CAST(li.arranques AS BIGINT)) AS VARCHAR(20)) + ' corr=' + CAST(SUM(CAST(ISNULL(li.corr_prom_ca, 0) AS BIGINT)) AS VARCHAR(20))
+FROM dbo.LecturasInversor5min li JOIN dbo.Tomas tm ON tm.toma_num = li.toma_num JOIN dbo.CajasInversores c ON c.caja_id = tm.caja_id WHERE c.linea = 2 AND li.instante > @t0 AND li.instante <= @a1;
+SELECT '# L2 loteA $(ETIQ) nodo=' + CAST((SELECT COUNT(*) FROM dbo.LecturasNodo5min n WHERE n.instante > @t0 AND n.instante <= @a1 AND n.nodo_num IN (SELECT nd.nodo_num FROM dbo.Nodos nd JOIN dbo.AsignacionNodoCaja a ON a.nodo_id = nd.nodo_id AND a.hasta IS NULL JOIN dbo.CajasInversores c ON c.caja_id = a.caja_id WHERE c.linea = 2)) AS VARCHAR(12))
+     + ' eventos=' + CAST((SELECT COUNT(*) FROM dbo.EventosInversor e JOIN dbo.Tomas tm ON tm.toma_num = e.toma_num JOIN dbo.CajasInversores c ON c.caja_id = tm.caja_id WHERE c.linea = 2 AND e.instante > @t0 AND e.instante <= @a1) AS VARCHAR(12))
+     + ' sesiones_antes_A1=' + CAST((SELECT COUNT(*) FROM dbo.SesionesMarcha s JOIN dbo.Tomas tm ON tm.toma_num = s.toma_num JOIN dbo.CajasInversores c ON c.caja_id = tm.caja_id WHERE c.linea = 2 AND s.inicio >= @t0 AND s.inicio < @a1) AS VARCHAR(12))
+     + ' paros_antes_A1=' + CAST((SELECT COUNT(*) FROM dbo.Paros p WHERE p.inicio >= @t0 AND p.inicio < @a1 AND (p.linea_id = @l2 OR p.toma_id IN (SELECT tm.toma_id FROM dbo.Tomas tm JOIN dbo.CajasInversores c ON c.caja_id = tm.caja_id WHERE c.linea = 2))) AS VARCHAR(12))
+     + ' piezas=' + CAST((SELECT COUNT(*) FROM dbo.Mediciones m JOIN dbo.Variables v ON v.variable_id = m.variable_id AND v.codigo = 'PIEZAS' JOIN dbo.Equipos e ON e.equipo_id = m.equipo_id WHERE e.codigo IN ('CERO-060', 'CERO-010', 'CERO-053', 'CERO-033', 'CERO-056') AND m.event_time > @t0 AND m.event_time <= @a1) AS VARCHAR(12))
+     + ' loteA=' + ISNULL((SELECT TOP (1) l.estado + ' ' + ISNULL(CONVERT(VARCHAR(19), l.fin_real, 120), '-') FROM dbo.ProduccionLotes l WHERE l.linea = 2 AND l.inicio_prog < @a1 ORDER BY l.inicio_prog), 'NO EXISTE');

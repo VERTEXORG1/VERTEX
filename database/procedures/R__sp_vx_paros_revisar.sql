@@ -37,6 +37,8 @@ GO
 -- Audita PARO_REVISAR (AUTOMATICO) si hizo algo. Devuelve: 1) paros_nuevos, paros_cerrados, paros_interrupcion,
 --   advertencias_nuevas, refuerzos_actualizados, marcas_revisar, ocupado; 2) los paros nuevos de esta corrida.
 -- [S2] Los umbrales viven en fn_vx_parametro / fn_vx_umbral; nada de «1..6» ni minutos fijos.
+-- [11/12/2026] Modo demo (dbo.fn_vx_modo_demo() = 1): cada linea se evalua solo hasta su corte de linea (dbo.fn_vx_corte_lineas): lo posterior no genera alarmas. Modo 0: sin cambios.
+--   Paso 2: el «hasta» de cada sesion es el corte de su linea (un paro no se abre ni se mide mas alla de la ultima lectura minada de la linea).
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_paros_revisar
@@ -93,6 +95,9 @@ BEGIN
         DECLARE @a_corr SMALLINT = (SELECT valor_id FROM dbo.CatalogosValores WHERE catalogo = 'ADVERTENCIA' AND codigo = 'SOBRECORRIENTE');
 
         BEGIN TRANSACTION;
+        -- Corte por linea (modo demo = 1; modo 0: '9999-12-31' = sin recorte)
+        CREATE TABLE #corte (linea_id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, corte DATETIME2(0) NOT NULL);
+        INSERT INTO #corte (linea_id, corte) SELECT linea_id, corte FROM dbo.fn_vx_corte_lineas();
 
         -- ---------- 1) cerrar paros abiertos de equipo ----------
         UPDATE p
@@ -110,25 +115,27 @@ BEGIN
             caja_id UNIQUEIDENTIFIER, linea_id UNIQUEIDENTIFIER, planta_id UNIQUEIDENTIFIER,
             ini DATETIME2(0), nxt DATETIME2(0), fin_motivo VARCHAR(12), rol_cero VARCHAR(9),
             conectado BIT, linea_activa BIT, apagada BIT, interr_id BIGINT, interr_clase VARCHAR(14), interv_id UNIQUEIDENTIFIER,
-            reemplazo BIT, sobrecarga BIT, causa_id SMALLINT NULL, puntaje TINYINT NULL
+            reemplazo BIT, sobrecarga BIT, causa_id SMALLINT NULL, puntaje TINYINT NULL, hl DATETIME2(0) NULL
         );
-        INSERT INTO #s (sesion_id, equipo_id, equipo_num, toma_num, toma_id, caja_id, linea_id, planta_id, ini, nxt, fin_motivo, rol_cero)
+        INSERT INTO #s (sesion_id, equipo_id, equipo_num, toma_num, toma_id, caja_id, linea_id, planta_id, ini, nxt, fin_motivo, rol_cero, hl)
         SELECT s.sesion_id, eq.equipo_id, s.equipo_num, s.toma_num, tm.toma_id, cj.caja_id, ISNULL(cj.linea_id, eq.linea_id), eq.planta_id,
-               CAST(s.fin AS DATETIME2(0)), CAST(n.sig AS DATETIME2(0)), s.fin_motivo, s.rol_cero
+               CAST(s.fin AS DATETIME2(0)), CAST(n.sig AS DATETIME2(0)), s.fin_motivo, s.rol_cero, h.hl
         FROM dbo.SesionesMarcha s
         JOIN dbo.Equipos eq ON eq.equipo_num = s.equipo_num
         LEFT JOIN dbo.Tomas tm ON tm.toma_num = s.toma_num
         LEFT JOIN dbo.CajasInversores cj ON cj.caja_id = tm.caja_id
+        OUTER APPLY (SELECT TOP (1) k.corte FROM #corte k WHERE k.linea_id = ISNULL(cj.linea_id, eq.linea_id)) kc
+        CROSS APPLY (SELECT CASE WHEN kc.corte < @hasta THEN kc.corte ELSE @hasta END AS hl) h
         CROSS APPLY (SELECT MIN(s2.inicio) AS sig FROM dbo.SesionesMarcha s2
                      WHERE s2.equipo_num = s.equipo_num AND s2.inicio > s.fin AND s2.estado IN ('ASIGNADA', 'ASOCIADA_A_MANO')) n
-        WHERE s.estado IN ('ASIGNADA', 'ASOCIADA_A_MANO') AND s.fin IS NOT NULL AND s.fin >= @desde AND s.fin < @hasta
-          AND DATEDIFF(MINUTE, s.fin, ISNULL(n.sig, @hasta)) >= @min_paro
-          AND (n.sig IS NULL OR n.sig <= @hasta)
+        WHERE s.estado IN ('ASIGNADA', 'ASOCIADA_A_MANO') AND s.fin IS NOT NULL AND s.fin >= @desde AND s.fin < h.hl
+          AND DATEDIFF(MINUTE, s.fin, ISNULL(n.sig, h.hl)) >= @min_paro
+          AND (n.sig IS NULL OR n.sig <= h.hl)
           AND NOT EXISTS (SELECT 1 FROM dbo.Paros p WHERE p.sesion_id = s.sesion_id);
 
         UPDATE x
         SET conectado = CASE WHEN EXISTS (SELECT 1 FROM dbo.LecturasInversor5min li
-                                          WHERE li.equipo_num = x.equipo_num AND li.instante >= x.ini AND li.instante < ISNULL(x.nxt, @hasta)) THEN 1 ELSE 0 END,
+                                          WHERE li.equipo_num = x.equipo_num AND li.instante >= x.ini AND li.instante < ISNULL(x.nxt, x.hl)) THEN 1 ELSE 0 END,
             apagada = CASE WHEN EXISTS (SELECT 1 FROM dbo.CalendarioLineas c WHERE c.linea_id = x.linea_id AND c.estado = 'APAGADA_PROGRAMA'
                                         AND c.desde <= x.ini AND (c.hasta IS NULL OR c.hasta > x.ini)) THEN 1 ELSE 0 END,
             linea_activa = CASE WHEN EXISTS (SELECT 1 FROM dbo.CalendarioLineas c WHERE c.linea_id = x.linea_id AND c.estado IN ('APAGADA_PROGRAMA', 'PARO_PROGRAMADO')
@@ -144,7 +151,7 @@ BEGIN
         SET interr_id = i.interrupcion_id, interr_clase = i.clase
         FROM #s x
         CROSS APPLY (SELECT TOP (1) it.interrupcion_id, it.clase FROM dbo.InterrupcionesEnergiaRed it
-                     WHERE it.inicio <= ISNULL(x.nxt, @hasta) AND ISNULL(it.fin, @tope) >= x.ini
+                     WHERE it.inicio <= ISNULL(x.nxt, x.hl) AND ISNULL(it.fin, @tope) >= x.ini
                        AND ((it.alcance = 'PLANTA' AND it.planta_id = x.planta_id) OR (it.alcance = 'LINEA' AND it.linea_id = x.linea_id)
                             OR (it.alcance = 'CAJA' AND it.caja_id = x.caja_id))
                      ORDER BY CASE WHEN it.clase LIKE 'ENERGIA%' THEN 0 ELSE 1 END, it.inicio) i;
@@ -153,7 +160,7 @@ BEGIN
         FROM #s x
         CROSS APPLY (SELECT TOP (1) m.intervencion_id FROM dbo.IntervencionesMantenimiento m
                      WHERE m.equipo_id = x.equipo_id AND m.clase = 'PREVENTIVO' AND m.estado <> 'ANULADA'
-                       AND ISNULL(m.retirado_en, m.fecha_inicio) <= ISNULL(x.nxt, @hasta) AND ISNULL(m.fecha_fin, @tope) >= x.ini
+                       AND ISNULL(m.retirado_en, m.fecha_inicio) <= ISNULL(x.nxt, x.hl) AND ISNULL(m.fecha_fin, @tope) >= x.ini
                      ORDER BY m.fecha_inicio) im;
 
         UPDATE #s

@@ -818,7 +818,25 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
-## Siguiente conversación (11/12/2026, 17.ª) · corregir los errores abiertos de julio y seguir con el lote B de L2
+## Siguiente conversación (11/12/2026, 18.ª) · commit de la revisión por línea y meses siguientes
+- **Hecho en la 17.ª (11/12):** commit `2c8333d` (minado L3/L5/L6, `@agregar`, barra superior). Julio queda con UN lote por línea
+  (L2 Itria gris 01/07→21/07 180.000 m² · L3 Cervino blanco →16/07 127.500 · L5 Solera →27/07 221.000 · L6 Crosella plata →18/07 127.500; L1/L4 apagadas).
+  **El «lote B de L2» del plan viejo (10/12) quedó DESCARTADO por el usuario**; su guion se borró. No retomar planes viejos sin preguntar.
+- **Decisión del usuario · minado «por tramos, como un muro»:** cada línea se evalúa sola y solo hasta su último dato minado; con modo demo = 1 lo no
+  minado no da alarmas. Los 4 lotes de julio son plantilla para los meses siguientes (se habla al cerrar L2 de julio). Minar una línea a la vez.
+  Cambios de formato: sin producción de 07–08 h a 14 h Colombia (verificar al minarlos).
+- **Revisión por línea (corrida con «sí», RESULTADO OK):** `database/scripts/revision_por_linea_jul/` (`corre.sh cuenta|completa`, `prueba_modo0.sh`,
+  `aplicar_procedimientos.sh aplicar|revertir` con `previo/`). Nuevo `R__fn_vx_corte_lineas` (corte = última lectura de la línea; modo 0 → 9999-12-31,
+  sin recorte); tocados `sp_vx_interrupciones_revisar`, `sp_vx_paros_revisar`, `sp_vx_cambios_estado_detectar`, `sp_vx_minado_revisar`.
+  Prueba con modo 0 y ROLLBACK: resultados idénticos a los de antes (en operación real se capturan los cortes de energía igual que antes).
+  Limpieza (excepción a «sin parches» aprobada): borrados el corte de planta falso 61, el paro 1439, 93 paros falsos y 36 SIN_DATOS; 1440 → causa 4.
+  Errores abiertos de julio: 0 (5 cerrados antes a mano: paros 044/015/026 con fin = retiro; correctivas 039/069 aceptadas). Lote A de L2 intacto (conteo igual).
+- **Bandeja (con «sí»):** los 22 avisos SIN_DATOS PENDIENTE (de la corrida anterior, 21/07 13:00) clasificados con `sp_vx_cambio_estado_clasificar`:
+  20 de L1/L4 → APAGADO (causa 9) y CERO-015 / CERO-044 → MANTENIMIENTO (causa 3). Pendientes SIN_DATOS: 0.
+- **Siguiente:** «aprobado» → commit de la revisión por línea; luego hablar de los meses siguientes (plantilla de 4 lotes), una línea a la vez.
+- **Archivos a leer:** esta sección y `revision_por_linea_jul/README.md`.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 17.ª) · corregir los errores abiertos de julio y seguir con el lote B de L2
 - **Hecho en la 16.ª (11/12, sin commit):** julio de L3, L5 y L6 minado en `VERTEX_PRUEBA` con el ciclo 09 → Opus → corrida → verificador 13.
   El usuario delegó en Opus las decisiones del minado. Decisiones tomadas en su nombre:
   - Precios por m² estimados (1.ª / 2.ª): Cervino blanco y Solera 30×60 48.000 / 45.600; Crosella plata 90×45 52.000 / 49.400 COP.

@@ -25,6 +25,8 @@ GO
 -- Parametros de salida: @planta_nuevas = cortes de planta (ENERGIA_PLANTA) nuevos; @silencioso = 1 no devuelve el resumen.
 -- Devuelve: interrupciones_nuevas, interrupciones_cerradas, planta_nuevas, bajones_nuevos.
 -- Re-ejecutable. Requiere V020, V022.
+-- [11/12/2026] Modo demo (dbo.fn_vx_modo_demo() = 1): cada linea se evalua solo hasta su corte de linea (dbo.fn_vx_corte_lineas): lo posterior no genera alarmas. Modo 0: sin cambios.
+--   Hueco abierto de un nodo: se mide hasta el corte de su linea; nodos activos de una caida de planta: solo los de lineas cuyo corte no ha pasado.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_interrupciones_revisar
@@ -65,6 +67,9 @@ BEGIN
 
     DECLARE @pct_total DECIMAL(9, 2) = ISNULL(TRY_CAST(dbo.fn_vx_parametro('SENAL_TOTAL_PCT', 'GLOBAL', NULL, @hasta) AS DECIMAL(9, 2)), 90);
     DECLARE @planta_def UNIQUEIDENTIFIER = (SELECT TOP (1) planta_id FROM dbo.Plantas ORDER BY creado_en, codigo);
+    -- Corte por linea (modo demo = 1; con modo 0 todos '9999-12-31' = sin recorte)
+    CREATE TABLE #corte (linea_id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, corte DATETIME2(0) NOT NULL);
+    INSERT INTO #corte (linea_id, corte) SELECT linea_id, corte FROM dbo.fn_vx_corte_lineas();
 
     -- ---------- Ventanas de nodo del rango, con la anterior ----------
     CREATE TABLE #nw (nodo_num SMALLINT NOT NULL, instante DATETIME2(0) NOT NULL, recibido DATETIME2(0) NOT NULL, causa_reinicio TINYINT NULL,
@@ -74,6 +79,16 @@ BEGIN
     FROM dbo.LecturasNodo5min
     WHERE instante >= DATEADD(DAY, -1, @ini) AND instante <= @hasta;
     DELETE FROM #nw WHERE instante < @ini AND 1 = 1 AND prev_i IS NULL AND 0 = 1;  -- (se conserva el dia previo para la ventana anterior)
+    -- Corte de cada nodo = el de la linea de su caja vigente (sin caja: sin recorte)
+    CREATE TABLE #nc (nodo_num SMALLINT NOT NULL PRIMARY KEY, corte DATETIME2(0) NOT NULL);
+    INSERT INTO #nc (nodo_num, corte)
+    SELECT w.nodo_num, ISNULL(MAX(k.corte), '9999-12-31')
+    FROM (SELECT DISTINCT nodo_num FROM #nw) w
+    LEFT JOIN dbo.Nodos nd ON nd.nodo_num = w.nodo_num
+    LEFT JOIN dbo.AsignacionNodoCaja a ON a.nodo_id = nd.nodo_id AND a.hasta IS NULL
+    LEFT JOIN dbo.CajasInversores cj ON cj.caja_id = a.caja_id
+    LEFT JOIN #corte k ON k.linea_id = cj.linea_id
+    GROUP BY w.nodo_num;
 
     -- ---------- Huecos y lecturas recuperadas ----------
     CREATE TABLE #h (id INT IDENTITY(1, 1) PRIMARY KEY, tipo CHAR(4) COLLATE DATABASE_DEFAULT NOT NULL, nodo_num SMALLINT NOT NULL, inicio DATETIME2(0) NOT NULL,
@@ -90,7 +105,8 @@ BEGIN
     INSERT INTO #h (tipo, nodo_num, inicio, fin, causa_reinicio)
     SELECT 'GAP ', u.nodo_num, u.instante, NULL, NULL
     FROM (SELECT nodo_num, MAX(instante) AS instante FROM #nw GROUP BY nodo_num) u
-    WHERE DATEDIFF(MINUTE, u.instante, @hasta) >
+    JOIN #nc nc ON nc.nodo_num = u.nodo_num
+    WHERE DATEDIFF(MINUTE, u.instante, CASE WHEN nc.corte < @hasta THEN nc.corte ELSE @hasta END) >
           ISNULL(TRY_CAST(dbo.fn_vx_parametro('SENAL_HUECO_INTERVALOS', 'GLOBAL', NULL, u.instante) AS INT), 2)
           * ISNULL(TRY_CAST(dbo.fn_vx_parametro('INTERVALO_ENVIO_MIN', 'NODO', CAST(u.nodo_num AS VARCHAR(40)), u.instante) AS INT),
                    ISNULL(TRY_CAST(dbo.fn_vx_parametro('INTERVALO_REGISTRO_MIN', 'GLOBAL', NULL, u.instante) AS INT), 5));
@@ -120,7 +136,7 @@ BEGIN
     SELECT id, tipo, SUM(nueva) OVER (PARTITION BY tipo ORDER BY inicio, id ROWS UNBOUNDED PRECEDING) FROM b;
 
     CREATE TABLE #pl (tipo CHAR(4) COLLATE DATABASE_DEFAULT NOT NULL, isla INT NOT NULL, inicio DATETIME2(0) NOT NULL, fin DATETIME2(0) NULL, nodos INT NOT NULL,
-                      recuperadas INT NOT NULL, causa_reinicio TINYINT NULL, planta_id UNIQUEIDENTIFIER NOT NULL, PRIMARY KEY (tipo, isla));
+                      recuperadas INT NOT NULL, causa_reinicio TINYINT NULL, planta_id UNIQUEIDENTIFIER NOT NULL, activos INT NULL, PRIMARY KEY (tipo, isla));
     INSERT INTO #pl (tipo, isla, inicio, fin, nodos, recuperadas, causa_reinicio, planta_id)
     SELECT i.tipo, i.isla, MIN(h.inicio), CASE WHEN COUNT(h.fin) = COUNT(*) THEN MAX(h.fin) END, COUNT(DISTINCT h.nodo_num), SUM(h.recuperadas),
            MIN(h.causa_reinicio), ISNULL(MIN(pl.planta_id), @planta_def)
@@ -132,8 +148,10 @@ BEGIN
                  JOIN dbo.CajasInversores c ON c.caja_id = a.caja_id
                  JOIN dbo.Lineas l ON l.linea_id = c.linea_id
                  WHERE n.nodo_num = h.nodo_num) pl
-    GROUP BY i.tipo, i.isla
-    HAVING @activos >= 2 AND COUNT(DISTINCT h.nodo_num) * 100.0 / @activos >= @pct_total;
+    GROUP BY i.tipo, i.isla;
+    -- Nodos activos de cada isla: solo los de lineas cuyo corte no ha pasado (con modo 0 son todos: igual que antes)
+    UPDATE p SET activos = (SELECT COUNT(DISTINCT w.nodo_num) FROM #nw w JOIN #nc c ON c.nodo_num = w.nodo_num WHERE c.corte >= p.inicio) FROM #pl p;
+    DELETE FROM #pl WHERE NOT (activos >= 2 AND nodos * 100.0 / NULLIF(activos, 0) >= @pct_total);
     UPDATE h SET en_planta = 1 FROM #h h JOIN #isla i ON i.id = h.id JOIN #pl p ON p.tipo = i.tipo AND p.isla = i.isla;
 
     -- ---------- Escritura: planta ----------

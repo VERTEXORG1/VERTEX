@@ -41,6 +41,8 @@ GO
 CREATE OR ALTER PROCEDURE dbo.sp_vx_cambios_estado_detectar
     @completo BIT = 0,
     @hasta DATETIME2(3) = NULL
+-- [11/12/2026] Modo demo (dbo.fn_vx_modo_demo() = 1): cada linea se evalua solo hasta su corte de linea (dbo.fn_vx_corte_lineas): lo posterior no genera alarmas. Modo 0: sin cambios.
+--   El «ahora» de cada CERO (y su umbral de silencio) se recorta al corte de la linea de su ultima toma.
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -89,7 +91,7 @@ BEGIN
     -- 1) Senales de cada CERO por SONDA [V039]: la toma es donde se leyo su ULTIMA lectura (LecturasInversor5min.equipo_num); el listado
     --    TomaInversorHistorial no decide. Entra todo CERO activo con alguna senal (lectura de la tabla ancha o medicion del piloto).
     CREATE TABLE #v (equipo_id UNIQUEIDENTIFIER PRIMARY KEY, toma_id UNIQUEIDENTIFIER NULL, desde DATETIME2(3), toma_num SMALLINT NULL, ult_lect DATETIME2(3) NULL,
-                     ult_inv DATETIME2(3) NULL, ult_sonda DATETIME2(3) NULL);
+                     ult_inv DATETIME2(3) NULL, ult_sonda DATETIME2(3) NULL, ahora_l DATETIME2(3) NULL, limite_l DATETIME2(3) NULL);
     INSERT INTO #v (equipo_id, toma_id, desde, toma_num, ult_lect, ult_inv, ult_sonda)
     SELECT h.equipo_id, h.toma_id, h.desde, h.toma_num, h.ult_lect,
            (SELECT MAX(x.t) FROM (
@@ -121,32 +123,40 @@ BEGIN
     JOIN dbo.Equipos q ON q.equipo_id = h.equipo_id
     WHERE h.toma_num IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.Mediciones m2 WHERE m2.equipo_id = h.equipo_id);
 
+    -- Corte por linea: el «ahora» de cada CERO no pasa del corte de la linea de su ultima toma (modo 0: igual a @ahora)
+    UPDATE #v SET ahora_l = @ahora;
+    IF dbo.fn_vx_modo_demo() = 1
+        UPDATE v SET ahora_l = CASE WHEN k.corte < @ahora THEN k.corte ELSE @ahora END
+        FROM #v v JOIN dbo.Tomas tm ON tm.toma_num = v.toma_num JOIN dbo.CajasInversores cj ON cj.caja_id = tm.caja_id
+        JOIN dbo.fn_vx_corte_lineas() k ON k.linea_id = cj.linea_id;
+    UPDATE #v SET limite_l = DATEADD(MINUTE, -@clave, ahora_l);
+
     DECLARE @nuevos INT = 0, @cerrados INT = 0, @reemplazos INT = 0, @cortes INT = 0;
 
     -- 2) Cierres: el CERO volvio a enviar
-    UPDATE c SET estado = 'CERRADO', cerrado_por = 'SISTEMA', cerrado_en = @ahora
+    UPDATE c SET estado = 'CERRADO', cerrado_por = 'SISTEMA', cerrado_en = v.ahora_l
     FROM dbo.CambiosEstado c
     JOIN #v v ON v.equipo_id = c.equipo_id
     WHERE c.estado <> 'CERRADO'
-      AND ((c.tipo = 'SIN_DATOS' AND (v.ult_inv >= @limite OR v.ult_sonda >= @limite))
-        OR (c.tipo = 'SONDA' AND v.ult_sonda >= @limite));
+      AND ((c.tipo = 'SIN_DATOS' AND (v.ult_inv >= v.limite_l OR v.ult_sonda >= v.limite_l))
+        OR (c.tipo = 'SONDA' AND v.ult_sonda >= v.limite_l));
     SET @cerrados += @@ROWCOUNT;
 
     -- 3) Avisos nuevos (uno abierto por CERO y tipo). No se avisa de un CERO recien asignado sin lecturas.
     INSERT INTO dbo.CambiosEstado (equipo_id, toma_id, tipo, detectado_en, ultima_lectura, prioridad, estado, detalle)
-    SELECT v.equipo_id, v.toma_id, x.tipo, @ahora, x.ultima, 'ALTA', 'PENDIENTE', x.detalle
+    SELECT v.equipo_id, v.toma_id, x.tipo, v.ahora_l, x.ultima, 'ALTA', 'PENDIENTE', x.detalle
     FROM #v v
     CROSS APPLY (
         SELECT 'SIN_DATOS' AS tipo,
                CASE WHEN v.ult_inv IS NULL OR v.ult_sonda > v.ult_inv THEN v.ult_sonda ELSE v.ult_inv END AS ultima,
                N'Dejo de enviar sin reemplazo: no llegan ni el inversor ni la sonda.' AS detalle
-        WHERE ISNULL(v.ult_inv, '19000101') < @limite AND ISNULL(v.ult_sonda, '19000101') < @limite
+        WHERE ISNULL(v.ult_inv, '19000101') < v.limite_l AND ISNULL(v.ult_sonda, '19000101') < v.limite_l
         UNION ALL
         SELECT 'SONDA', v.ult_sonda,
                N'Llega el inversor pero no la temperatura: sonda sin conectar o danada.'
-        WHERE v.ult_inv >= @limite AND ISNULL(v.ult_sonda, '19000101') < @limite
+        WHERE v.ult_inv >= v.limite_l AND ISNULL(v.ult_sonda, '19000101') < v.limite_l
     ) x
-    WHERE NOT (v.ult_inv IS NULL AND v.ult_sonda IS NULL AND v.desde >= @limite)   -- recien asignado, aun sin lecturas
+    WHERE NOT (v.ult_inv IS NULL AND v.ult_sonda IS NULL AND v.desde >= v.limite_l)   -- recien asignado, aun sin lecturas
       AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado c WHERE c.equipo_id = v.equipo_id AND c.tipo = x.tipo AND c.estado <> 'CERRADO')
       -- [V042] No se avisa de un CERO ya REEMPLAZADO que no volvio a leerse despues (el paso 4 cerro sus avisos como RETIRADO; sin esto
       --        la siguiente corrida le crearia un SIN_DATOS que nadie cierra). Si vuelve a leerse despues del reemplazo, es un CERO normal.

@@ -12,6 +12,8 @@ GO
 -- Las filas CANCELADA y ELIMINADA no se revisan. Re-ejecutable.
 -- Los chequeos salen de los verificadores verificar_S3_bloque1b..5 y verificar_S3_agosto, convertidos de conteo a nivel de fila.
 -- Horas en UTC. Devuelve (si @Silencioso = 0) un resumen por codigo.
+-- [11/12/2026] Modo demo (dbo.fn_vx_modo_demo() = 1): cada linea se evalua solo hasta su corte de linea (dbo.fn_vx_corte_lineas): lo posterior no genera alarmas. Modo 0: sin cambios.
+--   Una interrupcion (o un paro sin toma ni equipo) ABIERTA cuya linea (o toda la planta) aun no llega al fin del mes no es error: INTERRUPCION_FIN_INVALIDO, INTERRUPCION_SIN_RESOLVER y PARO_SIN_FIN la omiten.
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_minado_revisar
     @Mes        CHAR(7),
@@ -28,6 +30,10 @@ BEGIN
     DECLARE @fin DATETIME2(3) = DATEADD(HOUR, 5, CAST(DATEADD(MONTH, 1, @d) AS DATETIME2(3)));
     DECLARE @ahora DATETIME2(3) = SYSUTCDATETIME();
     DECLARE @maxd DATETIME2(3) = '9999-12-31';
+    -- Corte por linea (modo demo = 1; modo 0: '9999-12-31' y nada se omite). @corte_max = corte de la linea mas avanzada (para lo de alcance planta)
+    CREATE TABLE #corte (linea_id UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, corte DATETIME2(0) NOT NULL);
+    INSERT INTO #corte (linea_id, corte) SELECT linea_id, corte FROM dbo.fn_vx_corte_lineas();
+    DECLARE @corte_max DATETIME2(0) = ISNULL((SELECT MAX(corte) FROM #corte), '0001-01-01');
 
     -- Filas a revisar: las del mes aun vivas
     CREATE TABLE #f (FilaId BIGINT NOT NULL PRIMARY KEY, Tabla SYSNAME COLLATE DATABASE_DEFAULT NOT NULL, Clave NVARCHAR(100) COLLATE DATABASE_DEFAULT NOT NULL, FechaDato DATETIME2(3) NULL);
@@ -176,6 +182,7 @@ BEGIN
           -- [09/12/2026] Es normal que siga abierto si el equipo/toma no volvio a marchar en el mes (sigue parado): solo es error si
           -- hay una sesion de marcha posterior al inicio del paro dentro del mes. Un paro sin toma ni equipo (linea, caja) conserva la regla anterior.
           AND (p.toma_id IS NULL AND p.equipo_id IS NULL
+               AND NOT (dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.linea_id = p.linea_id), @corte_max) < @fin)
                OR EXISTS (SELECT 1 FROM dbo.SesionesMarcha s
                           WHERE s.estado <> 'DESCARTADA' AND s.inicio > p.inicio AND s.inicio < @fin
                             AND ((tm.toma_num IS NOT NULL AND s.toma_num = tm.toma_num) OR (eq.equipo_num IS NOT NULL AND s.equipo_num = eq.equipo_num))));
@@ -232,7 +239,8 @@ BEGIN
                LEFT(CONCAT(N'Interrupción ', i.interrupcion_id, N' (', i.clase, N'): inicio ', CONVERT(VARCHAR(19), i.inicio, 120), N' UTC, fin ',
                            ISNULL(CONVERT(VARCHAR(19), i.fin, 120), N'vacío'), N'.'), 400)
         FROM #f f JOIN dbo.InterrupcionesEnergiaRed i ON f.Tabla = N'InterrupcionesEnergiaRed' AND f.Clave = CONVERT(NVARCHAR(100), i.interrupcion_id)
-        WHERE i.fin IS NULL OR i.fin < i.inicio;
+        WHERE i.fin < i.inicio
+           OR (i.fin IS NULL AND NOT (dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.linea_id = i.linea_id), @corte_max) < @fin));
         INSERT #ok VALUES ('INTERRUPCION_FIN_INVALIDO');
     END TRY
     BEGIN CATCH
@@ -245,7 +253,8 @@ BEGIN
                LEFT(CONCAT(N'Interrupción ', i.interrupcion_id, N' (', i.clase, N', ', CONVERT(VARCHAR(19), i.inicio, 120), N' UTC) sin resolver; causa ',
                            ISNULL(i.causa, N'vacía'), N'.'), 400)
         FROM #f f JOIN dbo.InterrupcionesEnergiaRed i ON f.Tabla = N'InterrupcionesEnergiaRed' AND f.Clave = CONVERT(NVARCHAR(100), i.interrupcion_id)
-        WHERE i.clase <> 'RED_LOCAL' AND i.resuelto_en IS NULL;
+        WHERE i.clase <> 'RED_LOCAL' AND i.resuelto_en IS NULL
+          AND NOT (i.fin IS NULL AND dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.linea_id = i.linea_id), @corte_max) < @fin);
         INSERT #ok VALUES ('INTERRUPCION_SIN_RESOLVER');
     END TRY
     BEGIN CATCH
