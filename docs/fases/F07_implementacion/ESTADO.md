@@ -845,7 +845,10 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
     sin lecturas aún). Guion `scripts/49_corregir_horas_equipo_doble_motor.sql` APLICADO: `fn_vx_energia_linea` agrupa por (equipo, instante),
     kWh = SUM, seg_marcha = MAX → CERO-053 473,9 h y 665,7 kWh; los demás iguales. Reversa `49_revertir_…` (= versión previa, comprobado).
     `R__fn_vx_energia_linea.sql` actualizado. **Paso 2 HECHO («sí»):** `sp_vx_produccion_corte_mes '2026-07-01'` (205: 3.410.922 → 1.705.788 s; lote 158 horas_marcha_ceros
-    2842,67 → 2369,02). **Por verificar:** `fn_vx_produccion_tramo_ceros` toma una toma por CERO (¿pierde kWh del 2.º motor?).
+    2842,67 → 2369,02). **Guion 50 APLICADO («sí»):** `fn_vx_produccion_tramo_ceros` no perdía kWh pero duplicaba seg_marcha y tomaba A·h solo del motor 1;
+    ahora agrupa por (equipo, caja, instante): kWh y A·h = SUMA de motores (decisión del usuario), seg_marcha = MAX (CERO-053 1.398 A·h, 473,8 h);
+    `R__fn_vx_produccion_tramo_ceros.sql` actualizado. **Guion 51 APLICADO («sí»):** cierre del lote 158 v2 (corrección con `sp_vx_produccion_lote_cerrar`,
+    mismos m² y actor de la v1): horas_marcha_ceros 2842,67 → 2369,02; kWh y m² iguales. Versiones inmutables: v1 intacta, v2 vigente.
   - **Ojo (resuelto en horas, arriba):** el doble inversor de CERO-053 también infla Energía (`flujo.ceros`: 947 h, 665 kWh): revisar con el 09 junto con Mantenimiento.
 - **Sigue:** el usuario revisa en :5173 → «aprobado» → commit (frontend c3, backend bandeja/mantenimiento/energía, procedimiento nuevo de la 13.ª).
   Pendientes aparte: dos inversores de CERO-053 (09); rutas de Red (diagnóstico del nodo, informe TI); Planta abrir caja por código; nombre de Bandeja.

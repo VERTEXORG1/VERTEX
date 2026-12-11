@@ -39,16 +39,13 @@ WITH t AS (
     JOIN dbo.ProduccionLotes l ON l.lote_id = tr.lote_id
     WHERE tr.tramo_id = @tramo_id AND tr.inicio_real IS NOT NULL
 ),
--- Estancias de cada CERO en una caja de la linea, recortadas al tramo
--- [S3] Un CERO doble ocupa dos tomas de la caja: la energia se lee por toma y la corriente y las piezas (que son del
--- equipo) solo en la primera toma (rep = 1), para no contarlas dos veces.
+-- Estancias de cada CERO en una caja de la linea, recortadas al tramo (por equipo x toma)
 e0 AS (
-    SELECT x.historial_id, x.equipo_id, x.equipo_num, x.cero_codigo, x.toma_num, x.toma_numero, x.caja_id, x.caja_codigo, x.posicion, x.es_sensor_piezas,
+    SELECT x.equipo_id, x.equipo_num, x.cero_codigo, x.toma_num, x.caja_id, x.caja_codigo, x.posicion, x.es_sensor_piezas,
            MIN(x.t_ini) OVER (PARTITION BY x.equipo_id, x.caja_id) AS e_ini,
            MAX(x.t_fin) OVER (PARTITION BY x.equipo_id, x.caja_id) AS e_fin
     FROM (
-        SELECT DENSE_RANK() OVER (ORDER BY eq.equipo_id, tm.toma_num) AS historial_id,   -- clave de la estancia (equipo x toma); ya no hay historial
-               eq.equipo_id, eq.equipo_num, eq.codigo AS cero_codigo, tm.toma_num, tm.numero AS toma_numero,
+        SELECT eq.equipo_id, eq.equipo_num, eq.codigo AS cero_codigo, tm.toma_num,
                c.caja_id, c.codigo AS caja_codigo, c.posicion, c.es_sensor_piezas,
                CAST(MIN(li.instante) AS DATETIME2(3)) AS t_ini,
                CASE WHEN DATEADD(MINUTE, 5, MAX(li.instante)) > t.fin THEN t.fin ELSE CAST(DATEADD(MINUTE, 5, MAX(li.instante)) AS DATETIME2(3)) END AS t_fin
@@ -59,24 +56,39 @@ e0 AS (
                                           AND li.instante >= t.ini AND li.instante < t.fin
         JOIN dbo.Equipos eq                ON eq.equipo_num = li.equipo_num
         JOIN dbo.TiposEquipo te            ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
-        GROUP BY eq.equipo_id, eq.equipo_num, eq.codigo, tm.toma_num, tm.numero, c.caja_id, c.codigo, c.posicion, c.es_sensor_piezas, t.fin
+        GROUP BY eq.equipo_id, eq.equipo_num, eq.codigo, tm.toma_num, c.caja_id, c.codigo, c.posicion, c.es_sensor_piezas, t.fin
     ) x
 ),
-e AS (
-    SELECT e0.*, ROW_NUMBER() OVER (PARTITION BY e0.equipo_id, e0.caja_id ORDER BY e0.toma_numero) AS rep
+-- Una fila por CERO y caja (un CERO doble ocupa dos tomas)
+ec AS (
+    SELECT equipo_id, equipo_num, cero_codigo, caja_id, caja_codigo, posicion, MIN(e_ini) AS e_ini, MAX(e_fin) AS e_fin
     FROM e0
+    GROUP BY equipo_id, equipo_num, cero_codigo, caja_id, caja_codigo, posicion
 ),
-cor AS (   -- [V037] horas y A·h desde la tabla ancha, una sola toma por CERO y caja (rep = 1: un CERO doble no se cuenta dos veces)
-    SELECT e.historial_id,
-           SUM(CAST(li.seg_marcha AS BIGINT)) / 3600.0                                        AS horas,
-           SUM(CAST(ISNULL(li.corr_prom_ca, 0) AS BIGINT) * li.seg_marcha) / 100.0 / 3600.0  AS ah
-    FROM e
-    JOIN dbo.LecturasInversor5min li ON li.equipo_num = e.equipo_num AND li.toma_num = e.toma_num
-                                    AND li.instante >= e.e_ini AND li.instante < e.e_fin
-    WHERE e.rep = 1
-    GROUP BY e.historial_id
+-- [50] Un CERO doble motor da DOS lecturas por ventana (una por toma/inversor): primero se agrupa por (equipo, caja, instante):
+-- kWh y A·h = SUMA de motores; seg_marcha = MAX (el equipo esta en marcha cuando lo esta algun motor); arranques = SUMA.
+q AS (
+    SELECT e0.equipo_id, e0.caja_id, li.instante,
+           SUM(CAST(li.energia_wh AS BIGINT))                                       AS wh,
+           MAX(CAST(li.seg_marcha AS BIGINT))                                       AS seg,
+           SUM(CAST(ISNULL(li.corr_prom_ca, 0) AS BIGINT) * li.seg_marcha)          AS amp_seg,
+           SUM(CAST(li.arranques AS INT))                                           AS arr
+    FROM e0
+    JOIN dbo.LecturasInversor5min li ON li.equipo_num = e0.equipo_num AND li.toma_num = e0.toma_num
+                                    AND li.instante >= e0.e_ini AND li.instante < e0.e_fin
+    GROUP BY e0.equipo_id, e0.caja_id, li.instante
 ),
--- [V037] Piezas y obstruido del NODO de la caja con sensor de la linea, en la ventana del tramo (no dependen de los CEROS)
+w AS (
+    SELECT q.equipo_id, q.caja_id,
+           SUM(q.wh) / 1000.0                AS kwh,
+           SUM(q.seg)                        AS seg_marcha,
+           SUM(q.seg) / 3600.0               AS horas,
+           SUM(q.amp_seg) / 100.0 / 3600.0   AS ah,
+           SUM(q.arr)                        AS arranques
+    FROM q
+    GROUP BY q.equipo_id, q.caja_id
+),
+-- Piezas y obstruido del NODO de la caja con sensor de la linea, en la ventana del tramo (no dependen de los CEROS)
 nodo AS (
     SELECT c.caja_id, c.codigo AS caja_codigo, c.posicion,
            CAST(SUM(CAST(pn.piezas AS BIGINT)) AS DECIMAL(14, 2))      AS piezas,
@@ -86,39 +98,26 @@ nodo AS (
     JOIN dbo.LecturasPiezasNodo pn  ON pn.caja_id = c.caja_id AND pn.instante > t.ini AND pn.instante <= t.fin
     GROUP BY c.caja_id, c.codigo, c.posicion
 ),
--- [S2] energia y marcha desde la tabla ancha de 5 minutos
-w AS (
-    SELECT e.historial_id,
-           SUM(CAST(li.energia_wh AS BIGINT)) / 1000.0 AS kwh,
-           SUM(CAST(li.seg_marcha AS BIGINT))          AS seg_marcha,
-           SUM(CAST(li.arranques AS INT))              AS arranques
-    FROM e
-    JOIN dbo.LecturasInversor5min li ON li.equipo_num = e.equipo_num AND li.toma_num = e.toma_num
-                                    AND li.instante >= e.e_ini AND li.instante < e.e_fin
-    GROUP BY e.historial_id
-),
 rol AS (
-    SELECT e.historial_id,
+    SELECT ec.equipo_id, ec.caja_id,
            (SELECT TOP (1) s.rol_cero FROM dbo.SesionesMarcha s
-            WHERE s.equipo_num = e.equipo_num AND s.inicio < e.e_fin AND (s.fin IS NULL OR s.fin >= e.e_ini)
+            WHERE s.equipo_num = ec.equipo_num AND s.inicio < ec.e_fin AND (s.fin IS NULL OR s.fin >= ec.e_ini)
             ORDER BY s.inicio DESC) AS rol_cero
-    FROM e
+    FROM ec
 )
-SELECT e.caja_id, e.caja_codigo, e.posicion, e.equipo_id, e.cero_codigo,
+SELECT ec.caja_id, ec.caja_codigo, ec.posicion, ec.equipo_id, ec.cero_codigo,
        CAST(NULL AS DECIMAL(14, 2))                          AS piezas,
        CAST(NULL AS DECIMAL(18, 2))                          AS obs_suma_ms,
-       CAST(ISNULL(SUM(cor.horas), 0) AS DECIMAL(12, 4))     AS horas,
-       CAST(ISNULL(SUM(cor.ah), 0) AS DECIMAL(14, 4))        AS ah,
-       CAST(SUM(w.kwh) AS DECIMAL(12, 3))                    AS kwh,
-       CAST(SUM(w.seg_marcha) AS INT)                        AS seg_marcha,
-       CAST(SUM(w.arranques) AS SMALLINT)                    AS arranques,
-       CAST(MAX(rol.rol_cero) AS VARCHAR(9))                 AS rol_cero
-FROM e
-LEFT JOIN cor ON cor.historial_id = e.historial_id
-LEFT JOIN w   ON w.historial_id   = e.historial_id
-LEFT JOIN rol ON rol.historial_id = e.historial_id
-WHERE e.e_fin > e.e_ini
-GROUP BY e.caja_id, e.caja_codigo, e.posicion, e.equipo_id, e.cero_codigo
+       CAST(ISNULL(w.horas, 0) AS DECIMAL(12, 4))            AS horas,
+       CAST(ISNULL(w.ah, 0) AS DECIMAL(14, 4))               AS ah,
+       CAST(w.kwh AS DECIMAL(12, 3))                         AS kwh,
+       CAST(w.seg_marcha AS INT)                             AS seg_marcha,
+       CAST(w.arranques AS SMALLINT)                         AS arranques,
+       CAST(rol.rol_cero AS VARCHAR(9))                      AS rol_cero
+FROM ec
+LEFT JOIN w   ON w.equipo_id   = ec.equipo_id AND w.caja_id   = ec.caja_id
+LEFT JOIN rol ON rol.equipo_id = ec.equipo_id AND rol.caja_id = ec.caja_id
+WHERE ec.e_fin > ec.e_ini
 UNION ALL
 SELECT n.caja_id, n.caja_codigo, n.posicion, CAST(NULL AS UNIQUEIDENTIFIER), CAST(NULL AS VARCHAR(30)),
        n.piezas, n.obs_suma_ms, CAST(0 AS DECIMAL(12, 4)), CAST(0 AS DECIMAL(14, 4)),
