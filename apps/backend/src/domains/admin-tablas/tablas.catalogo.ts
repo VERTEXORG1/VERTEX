@@ -87,7 +87,7 @@ export const TAB_SEC: SectorDef[] = [
   [
     "usr", "Usuarios y roles",
     [
-      ["Usuarios","Usuarios de la consola","VAE",0],
+      ["Usuarios","Usuarios de la consola (alta en Administración › Usuarios)","V",0],
       ["Roles","7 roles","VAE",0],
       ["Permisos","Permisos (VER_COSTOS…)","V",0],
     ],

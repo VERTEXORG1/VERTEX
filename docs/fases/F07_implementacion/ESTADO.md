@@ -803,7 +803,27 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   Eléctrico, Mecánico, Usuarios, Producción (orden en la sección 2c-1). Commit de 2c solo con «aprobado».
 - Archivos a leer: esta sección, «Administración tanda 2c-2 · Planta» y «Administración tanda 2c-1 · Energía».
 
-## Siguiente conversación (11/12/2026, 8.ª) · Administración tanda 2c-7: Usuarios
+## Siguiente conversación (11/12/2026, 9.ª) · Administración: Producción
+- **Antes (usuario, sesión `admin` en :5173):** Tablas › Roles › Agregar un rol de prueba y Editar su descripción (con motivo);
+  Opus revisa fila y Auditoria. Intentar apagar ADMINISTRADOR debe dar el 400 del SP.
+- **Commit pendiente («aprobado»):** arreglo de UmbralesInversor (`spSegun`) y 2c-7. Sin push.
+- **Tarea:** sector Producción de Tablas, mismo patrón (firmas en `database/procedures/` → bloque del contrato → agente 08 Sonnet →
+  Opus: tsc, vitest, GET contra :3000).
+- Archivos a leer: esta sección y «Administración tanda 2c-7 · Usuarios y roles».
+
+## Administración tanda 2c-7 · Usuarios y roles (11/12/2026, «sí»; sin commit)
+- **Roles** con editor VAE (`sp_vx_rol_guardar`, :id = rol_id GUID, clave codigo, con @motivo): codigo, nombre, descripcion, activo.
+- **Usuarios → solo lectura (V):** el alta exige reautenticación y muestra la clave temporal una vez (Administración › Usuarios);
+  no hay SP para editar usuario → mejora 19. Permisos sigue V (se edita en Administración › Roles).
+- Contrato: bloque «2c-7» de `contracts/tablas.ts`. Agente 08: `admin-tablas/{tablas.formularios,admin-tablas.service,
+  admin-tablas.repository,tablas.catalogo}.ts` y `tests/admin-tablas.spec.ts` (+37 líneas).
+- **Pruebas (Opus):** tsc 0; vitest 350/350 (23 archivos); contra :3000 Roles → 200 VAE con 4 campos, Usuarios y Permisos → 404;
+  catálogo: Usuarios V sin editor (11 filas), Roles VAE con editor (12 filas: la descripción «7 roles» del catálogo quedó vieja).
+- **Pruebas del usuario con `admin` (11/12, revisadas por Opus):** alta TECNICO_OPERATIVO_PASTA (EXITO, motivo); editar
+  DIRECTOR_PRODUCCION › descripción ida y vuelta (2 × EXITO con valor_anterior/valor_nuevo; quedó como estaba); apagar
+  ADMINISTRADOR rechazado por el SP (sigue activo, sin fila en Auditoria: el 400 va antes de auditar). 2c-7 conforme.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 8.ª) · Administración tanda 2c-7: Usuarios
 - **Antes (usuario, sesión `admin` — no `director.produccion1` — en :5173):** repetir las 3 pruebas de 2c-5 (GA500-L1C01T1 con
   «Por confirmar» → modelo_inversor_id 2; Sondas › alias; UmbralesInversor › Agregar vigencia) y probar guardar en 2c-6 (p. ej.
   CausasParo › Editar nombre, Balizas › pila_pct, PlanesMantenimiento › cada_dias). Opus revisa filas y Auditoria.

@@ -278,13 +278,14 @@ const SQL_FILAS_EDITABLES: Record<string, string> = {
   CausasParo: `SELECT c.causa_id AS id, c.codigo, c.nombre, c.grupo, c.planificado, c.es_falla, c.firma, c.activo FROM dbo.CausasParo c`,
   Balizas: `SELECT b.baliza_id AS id, RTRIM(b.mac) AS mac, b.modelo, b.pila_tipo, CONVERT(VARCHAR(10), b.pila_instalada_en, 23) AS pila_instalada_en,
     b.estado, b.pila_pct, b.es_referencia, CAST(b.lugar_id AS VARCHAR(12)) AS lugar_id FROM dbo.Balizas b`,
+  Roles: `SELECT CAST(r.rol_id AS VARCHAR(36)) AS id, r.codigo, r.nombre, r.descripcion, r.activo FROM dbo.Roles r`,
 };
 
 /** Orden de las filas editables cuando no basta el id (CatalogosValores puede pasar de 500 filas) */
 const ORDEN_FILAS_EDITABLES: Record<string, string> = {
   CatalogosValores: 'x.catalogo, x.orden, x.id',
   Motores: 'x.codigo', Inversores: 'x.serie', Sondas: 'x.rom',
-  Equipos: 'x.codigo', PlanesMantenimiento: 'x.id DESC', Balizas: 'x.mac',
+  Equipos: 'x.codigo', PlanesMantenimiento: 'x.id DESC', Balizas: 'x.mac', Roles: 'x.codigo',
 };
 
 /** Filas editables (≤ 500) de una tabla 2c-2, o solo la de `id`; [] si la tabla no tiene consulta */

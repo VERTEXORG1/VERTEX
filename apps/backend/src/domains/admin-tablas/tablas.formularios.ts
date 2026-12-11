@@ -595,6 +595,16 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       lista('lugar_id', 'Lugar', false, 'int', 'lugares_id'),
     ],
   },
+  // ───── Tanda 2c-7 (Usuarios y roles): Roles por código (sin @rol_id); el PUT toma el código de la fila (porFila) ─────
+  Roles: {
+    tabla: 'Roles', edicion: 'VAE', sp: 'dbo.sp_vx_rol_guardar', porFila: true,
+    campos: [
+      txt('codigo', 'Código', true, 'varchar:50', { clave: true, ayuda: '3–50: A–Z, 0–9 y _' }),
+      txt('nombre', 'Nombre', false, 'nvarchar:100', { ayuda: 'obligatorio al crear' }),
+      txt('descripcion', 'Descripción', false, 'nvarchar:500'),
+      bool('activo', 'Activo'),
+    ],
+  },
   AsignacionBalizaEquipo: {
     tabla: 'AsignacionBalizaEquipo', edicion: 'H', sp: 'dbo.sp_vx_baliza_asignar',
     campos: [

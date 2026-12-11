@@ -9,7 +9,7 @@ import * as repo from './admin-tablas.repository';
 export const LIMITE_DEFECTO = 200;
 export const LIMITE_MAXIMO = 500;
 const SENSIBLE = /hash|password|contrasena|token|secret|salt/i;
-const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos']);
+const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos', 'Roles']);
 const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'ParametrosHistorial']);
 const TABLAS_PERMITIDAS = new Set(TAB_SEC.flatMap((s) => s[2].map((t) => t[0])));
 

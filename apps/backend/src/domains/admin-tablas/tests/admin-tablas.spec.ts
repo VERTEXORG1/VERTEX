@@ -81,7 +81,8 @@ describe('GET /api/admin/tablas', () => {
     const con = tablas.filter((t: { conEditor: boolean }) => t.conEditor).map((t: { tabla: string }) => t.tabla).sort();
     expect(con).toEqual([...['Areas', 'AsignacionNodoCaja', 'CajasInversores', 'CatalogosValores', 'CostosUnitarios', 'LecturasMedidorEnergia', 'Lineas', 'Lugares', 'MedidoresEnergia', 'Nodos', 'ParametrosHistorial', 'PerfilesEquipo', 'Plantas', 'PreciosProducto', 'PreciosRepuesto', 'PuntosAcceso', 'TarifasEnergia', 'TiposEquipo', 'TramosLinea', 'UbicacionesActivo',
       'AsignacionSondaCero', 'CodigosFallaInversor', 'EquipoMotorHistorial', 'FuncionesMotor', 'Inversores', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'Sondas', 'TomaInversorHistorial', 'UmbralesInversor',
-      'AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente'].sort()].sort());
+      'AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente',
+      'Roles'].sort()].sort());
   });
 });
 
@@ -186,7 +187,7 @@ describe('tanda 2c-1: editor de Energía', () => {
   });
 
   it('formulario: 404 si la tabla no tiene editor; trae campos, opciones, filas editables y precios', async () => {
-    expect((await request(app).get('/api/admin/tablas/Roles/formulario').set(admin)).status).toBe(404);
+    expect((await request(app).get('/api/admin/tablas/Permisos/formulario').set(admin)).status).toBe(404);
     expect((await request(app).get('/api/admin/tablas/NoExiste/formulario').set(admin)).status).toBe(404);
     const m = await request(app).get('/api/admin/tablas/MedidoresEnergia/formulario').set(admin);
     expect(m.status).toBe(200);
@@ -267,7 +268,7 @@ describe('tanda 2c-1: editor de Energía', () => {
     const t = tx();
     const h = await request(app).put('/api/admin/tablas/TarifasEnergia/filas/1').set(admin).send({ valores: {}, motivo });
     expect(h.status).toBe(405);
-    expect((await request(app).put('/api/admin/tablas/Roles/filas/1').set(admin).send({ valores: {}, motivo })).status).toBe(404);
+    expect((await request(app).put('/api/admin/tablas/Permisos/filas/1').set(admin).send({ valores: {}, motivo })).status).toBe(404);
     expect((await request(app).put('/api/admin/tablas/MedidoresEnergia/filas/abc').set(admin).send({ valores: { codigo: 'M1', alcance: 'PLANTA' }, motivo })).status).toBe(400);
     expect(t.ejecutar).not.toHaveBeenCalled();
     const ok = await request(app).put('/api/admin/tablas/MedidoresEnergia/filas/7').set(admin).send({ valores: { codigo: 'M1', alcance: 'PLANTA', activo: false }, motivo });
@@ -959,5 +960,35 @@ describe('tanda 2c-6: editor Mecánico', () => {
     expect(par(t2, 'equipo_codigo')).toBe('');
     expect(par(t2, 'confirmar_reemplazo')).toBe(false);
     expect(par(t2, 'motivo')).toBe(motivo);
+  });
+
+  it('2c-7 Roles: formulario VAE con filas (id GUID); POST y PUT con @actor_id y @motivo, PUT manda el @codigo de la fila; Usuarios sin editor (404)', async () => {
+    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'ANALISTA', nombre: 'Analista', descripcion: null, activo: true }]);
+    const f = await request(app).get('/api/admin/tablas/Roles/formulario').set(admin);
+    expect(f.status).toBe(200);
+    expect(f.body.edicion).toBe('VAE');
+    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['codigo', 'nombre', 'descripcion', 'activo']);
+    expect(f.body.campos[0]).toMatchObject({ clave: true, obligatorio: true });
+    expect(f.body.filasEditables[0]).toMatchObject({ id: g, valores: { codigo: 'ANALISTA', nombre: 'Analista', activo: true } });
+    const t = tx();
+    expect((await post('Roles', { codigo: 'NUEVO_ROL', nombre: 'Nuevo', descripcion: 'd' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_rol_guardar');
+    expect(par(t, 'codigo')).toBe('NUEVO_ROL');
+    expect(par(t, 'motivo')).toBe(motivo);
+    expect(tiene(t, 'actor_id')).toBe(true);
+    expect(tiene(t, 'rol_id')).toBe(false);
+    const t2 = tx();
+    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'ANALISTA' }]);
+    expect((await put('Roles', g, { codigo: 'HACK', nombre: 'Otro', activo: false })).status).toBe(200);
+    expect(par(t2, 'codigo')).toBe('ANALISTA');
+    expect(par(t2, 'activo')).toBe(false);
+    expect(par(t2, 'motivo')).toBe(motivo);
+    expect(tiene(t2, 'rol_id')).toBe(false);
+    expect((await put('Roles', '7', { nombre: 'X' })).status).toBe(400);
+    expect((await request(app).get('/api/admin/tablas/Usuarios/formulario').set(admin)).status).toBe(404);
+    const r = await request(app).get('/api/admin/tablas').set(admin);
+    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
+    expect(todas.find((x: { tabla: string }) => x.tabla === 'Usuarios')).toMatchObject({ conEditor: false, edicion: 'V' });
+    expect(todas.find((x: { tabla: string }) => x.tabla === 'Roles')).toMatchObject({ conEditor: true, edicion: 'VAE' });
   });
 });

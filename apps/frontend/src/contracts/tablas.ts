@@ -207,6 +207,15 @@ export interface NuevaVigencia {
  *     pila_pct (0–100), es_referencia, lugar_id (lugares activos). ultima_lectura_en no se edita (la informa la baliza).
  *   AsignacionBalizaEquipo (H) sp_vx_baliza_asignar: mac (balizas ACTIVA sin es_referencia), equipo_codigo (CEROS activos; vacío =
  *     retirar), confirmar_reemplazo (sí/no; 409 REEMPLAZO_REQUIERE_CONFIRMACION hasta marcarlo).
+ *
+ * 2c-7 = sector Usuarios y roles (11/12/2026). Solo Roles tiene editor.
+ *   Roles (VAE, :id = rol_id GUID, clave codigo) sp_vx_rol_guardar (@actor_id, @codigo, @nombre, @descripcion, @activo, @motivo,
+ *     @ip_origen): codigo (clave; 3–50 A–Z, 0–9, _; el SP valida), nombre (obligatorio al crear), descripcion, activo
+ *     (ADMINISTRADOR no se apaga: 400 del SP). NULL al editar = sin cambio. Con @motivo (sin `sinMotivo`).
+ *   Usuarios → solo lectura (V) en Tablas: el alta pide reautenticación y muestra la clave temporal una vez
+ *     (POST /api/identity/usuarios, Administración › Usuarios); no hay SP para editar nombre, correo, rol ni activo (mejora 19).
+ *     El formulario de Usuarios responde 404 como IntervencionesMantenimiento.
+ *   Permisos sigue en V (los permisos por pestaña se editan en Administración › Roles, sp_vx_permisos_pestana_guardar).
  */
 
 export type TipoCampo = 'texto' | 'numero' | 'fecha' | 'lista' | 'booleano';
