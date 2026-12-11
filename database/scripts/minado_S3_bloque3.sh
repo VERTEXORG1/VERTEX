@@ -486,7 +486,7 @@ EXEC dbo.sp_vx_punto_acceso_guardar @actor_id = @a, @nombre = 'AP-2', @planta_co
 DECLARE @mid SMALLINT = (SELECT modelo_inversor_id FROM dbo.ModelosInversor WHERE marca = N'Yaskawa' AND modelo = N'GA500');
 IF @mid IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.UmbralesInversor u JOIN dbo.Variables v ON v.variable_id = u.variable_id WHERE v.codigo = 'SOBRECARGA_TERMICA' AND u.ambito = 'MODELO' AND u.modelo_inversor_id = @mid)
     EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'MODELO', @variable_codigo = 'SOBRECARGA_TERMICA', @modelo_inversor_id = @mid, @umbral_max = 100, @habilitado = 1,
-         @motivo = N'Minado S3 bloque 3: umbral de sobrecarga termica 100 % (disparo oL1, GA500)', @usuario_id = @a, @vigente_desde = '2026-01-01';
+         @motivo = N'Minado S3 bloque 3: umbral de sobrecarga termica 100 % (disparo oL1, GA500)', @actor_id = @a, @vigente_desde = '2026-01-01';
 DECLARE @nco INT = (SELECT COUNT(*) FROM dbo.CodigosFallaInversor WHERE valor_registro IS NOT NULL);
 PRINT 'catalogo: ' + CAST(@nco AS VARCHAR(5)) + ' codigos con valor_registro';
 SQL

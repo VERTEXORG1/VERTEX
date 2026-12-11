@@ -803,6 +803,75 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   Eléctrico, Mecánico, Usuarios, Producción (orden en la sección 2c-1). Commit de 2c solo con «aprobado».
 - Archivos a leer: esta sección, «Administración tanda 2c-2 · Planta» y «Administración tanda 2c-1 · Energía».
 
+## Siguiente conversación (11/12/2026, 8.ª) · Administración tanda 2c-7: Usuarios
+- **Antes (usuario, sesión `admin` — no `director.produccion1` — en :5173):** repetir las 3 pruebas de 2c-5 (GA500-L1C01T1 con
+  «Por confirmar» → modelo_inversor_id 2; Sondas › alias; UmbralesInversor › Agregar vigencia) y probar guardar en 2c-6 (p. ej.
+  CausasParo › Editar nombre, Balizas › pila_pct, PlanesMantenimiento › cada_dias). Opus revisa filas y Auditoria.
+- **Commit hecho (11/12, «aprobado»):** 2c-5 + V045 + SP corregidos y 2c-6. Sin push.
+- **Pruebas del usuario con `admin` (11/12, revisadas por Opus):** solo se guardó CausasParo › STANDBY_PRODUCCION (grupo
+  PRODUCCION → CALIDAD; Auditoria con antes/después, EXITO). GA500-L1C01T1 sigue 'Por confirmar'/id 1; Sondas › alias y
+  UmbralesInversor sin registro: siguen pendientes de probar.
+- **Tarea:** tanda 2c-7 Usuarios, mismo patrón (Opus lee firmas en `database/procedures/` y fija el bloque del contrato → agente 08
+  Sonnet → Opus: tsc, vitest, GET contra :3000). Luego Producción. Pendientes de mejora nuevos: 16–18.
+- Archivos a leer: esta sección y «Administración tanda 2c-6 · Mecánico».
+
+## Administración tanda 2c-6 · Mecánico (11/12/2026, «sí»; sin commit)
+- **11 tablas con editor** (contrato: bloque «2c-6» de `contracts/tablas.ts`): Equipos, TiposComponente, Componentes, Personal,
+  Repuestos, PlanesMantenimiento, CausasParo, Balizas (VAE); EquipoComponenteHistorial (`sp_vx_componente_guardar`),
+  EquipoRolHistorial (`sp_vx_equipo_rol_cambiar`), AsignacionBalizaEquipo (`sp_vx_baliza_asignar`) (H, hora = ahora UTC).
+  IntervencionesMantenimiento en solo lectura (V): las órdenes se manejan en la pestaña Mantenimiento.
+- **Ganchos nuevos (agente 08):** `sinMotivo` (vuelve; Personal, Repuestos, PlanesMantenimiento, CausasParo: sus SP no tienen
+  @motivo → mejora 16), `soloAlAgregar`/`soloAlEditar` por campo (Equipos: rol y principal solo al agregar; Planes: PUT solo
+  cada_dias/cada_horas/vigente_hasta; POST exige un solo dueño), `plantaUnica` (EquipoRolHistorial añade la planta de la línea).
+  Archivos: `apps/backend/src/domains/admin-tablas/{tablas.formularios,admin-tablas.service,admin-tablas.repository,
+  tablas.catalogo}.ts`, `tests/admin-tablas.spec.ts`.
+- **Pruebas (Opus):** tsc 0; vitest 348/348; contra :3000 los 11 formularios responden (Equipos 190 filas, Balizas 71,
+  CausasParo 20, Repuestos 19, Componentes 12, Personal 3, Planes 2) e Intervenciones → 404. Guardar: pendiente de la prueba del
+  usuario con `admin`.
+- **Revisión de las pruebas del usuario (11/12):** GA500-L1C01T1 sigue 'Por confirmar'/id 1 (no se volvió a guardar); 7 intentos
+  de SONDA_EDITAR DENEGADO con `director.produccion1` (correcto: solo administrador; mejora 18); UmbralesInversor sin registro.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 7.ª) · Administración tanda 2c-6: Mecánico
+- **Antes (usuario, sesión `admin` en :5173):** volver a guardar Inversores › GA500-L1C01T1 con modelo «Por confirmar» (debe quedar
+  modelo_inversor_id 2); probar Sondas › Editar alias y UmbralesInversor › Agregar vigencia. Opus revisa fila y Auditoria.
+- **Commit pendiente («aprobado»):** 2c-5 Eléctrico, V045, SP corregidos (inversor_registrar, sonda_registrar, sonda_editar,
+  umbral_inversor_guardar), guiones de minado con @actor_id, pruebas sp_2c5 y backend admin-tablas (339/339).
+- **Tarea:** tanda 2c-6 Mecánico (12 tablas: Equipos, TiposComponente, Componentes, EquipoComponenteHistorial, EquipoRolHistorial,
+  IntervencionesMantenimiento, Personal, Repuestos, PlanesMantenimiento, CausasParo, Balizas, AsignacionBalizaEquipo), mismo patrón:
+  Opus lee firmas en `database/procedures/` (equipo_guardar, tipo_componente_guardar, componente_guardar, equipo_rol_cambiar, …; las que
+  no existan → sin editor y a PENDIENTES_MEJORA) y fija el bloque «2c-6» de `contracts/tablas.ts` → agente 08 Sonnet → Opus: tsc,
+  vitest, GET de formularios contra :3000 con `~/.vertex/pruebas/token.txt`. Luego Usuarios y Producción.
+- Archivos a leer: esta sección y «V045 y correcciones de SP tras 2c-5», «Administración tanda 2c-5 · Eléctrico».
+
+## V045 y correcciones de SP tras 2c-5 (11/12/2026, «sí» del usuario; aplicada en VERTEX_PRUEBA, sin commit)
+- **Bug del usuario:** Inversores › Editar modelo «Por confirmar» decía guardado pero volvía a GA500: `sp_vx_inversor_registrar` al
+  editar cambiaba el texto `modelo` y no `modelo_inversor_id`. Corregido (agente 09): al editar resuelve el id por nombre (+marca);
+  texto = `ModelosInversor.modelo`. GA500-L1C01T1 quedó incoherente ('Por confirmar', id 1): **el usuario lo vuelve a guardar**.
+- **Pendientes 12–15 resueltos:** `sp_vx_sonda_registrar` con @motivo (opcional, al final); nuevo `sp_vx_sonda_editar` (alias) y
+  V045 (acción SONDA_EDITAR, área PLA); `sp_vx_umbral_inversor_guardar` con @actor_id (llamadas de minado/pruebas en database/
+  actualizadas); listas de variables «codigo · nombre». Backend (08): sin `actorParam` ni `sinMotivo`; Sondas › Editar alias →
+  sonda_editar, «Dar de baja» → sonda_baja. Backend tsc 0 y 339/339.
+- **Aplicación:** `scripts/45_aplicar_V045.sh` (copias previas en %TEMP%/vx_s45). Pruebas `tests/sp_2c5_correcciones_pruebas.sql`:
+  18 casos, 0 fallos (Opus las corrió; el guion se rehízo porque las filas de #t se perdían con el ROLLBACK de cada bloque).
+- **Hallazgo (previo, no introducido):** `sp_vx_umbral_inversor_guardar` líneas 95–96 usan el centinela -9E15 en ISNULL sobre
+  DECIMAL(18,6) → error 8115 (desbordamiento) al guardar sobre un umbral vigente con algún valor NULL. **Corregido por Opus con «sí»**
+  (comparación con IS NULL explícita) y aplicado en VERTEX_PRUEBA: guardar sobre SOBRECARGA_TERMICA de GA500 (min/paro/hist NULL)
+  ya no falla (probado en transacción con ROLLBACK); pruebas sp_2c5 18/0.
+
+## Administración tanda 2c-5 · Eléctrico (11/12/2026, pedido del usuario; sin commit)
+- **11 tablas con editor:** Motores (placa; sin montaje), FuncionesMotor, ModelosInversor, CodigosFallaInversor, Inversores
+  (`sp_vx_inversor_registrar` registra o edita por serie) y Sondas (VAE); MapaRegistrosInversor, UmbralesInversor, TomaInversorHistorial,
+  AsignacionSondaCero (equipo vacío → `sp_vx_sonda_desasignar`) y EquipoMotorHistorial (`sp_vx_motor_guardar` con codigo + equipo;
+  vacío = retirar) (H). Contrato: bloque «2c-5».
+- **Casos especiales:** lista «modelo de inversor» = 'marca|modelo' partido en el backend; UmbralesInversor manda el actor en
+  @usuario_id (`actorParam`); Sondas: Agregar = `sp_vx_sonda_registrar` sin motivo (`sinMotivo`), Editar = solo «Dar de baja»
+  (`sp_vx_sonda_baja`; otro cambio → 400, no hay SP para el alias). Ganchos nuevos: marcaModelo, nuloDesliga, actorParam, sinMotivo,
+  spEditarSegun; tinyint/smallint con min/max. ID GUID: Motores, Inversores, Sondas.
+- **Pruebas (Opus):** backend tsc 0 y 339/339; contra :3000 los 11 formularios responden (Motores 218 filas, Inversores 240,
+  Sondas 218, CodigosFalla 10, ModelosInversor 2, FuncionesMotor 3; 41 variables, 60 cajas, 70 CEROS). Guardar: pendiente de la
+  prueba del usuario con su sesión `admin`.
+- **Siguiente:** Mecánico → Usuarios → Producción. Commit de 2c-5 con «aprobado».
+
 ## Administración tanda 2c-4 · Parámetros y catálogos (11/12/2026, pedido del usuario; commit)
 - **3 tablas con editor** (VAE, porFila): CatalogosValores (`sp_vx_catalogo_valor_guardar`, clave catalogo + codigo, :id valor_id),
   TiposEquipo (`sp_vx_tipo_equipo_guardar`, clave codigo, :id GUID; por defecto es_movil sí y usa_roles no = DEFAULT de V018) y
@@ -812,7 +881,7 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
 - **Pruebas (Opus):** backend tsc 0 y 326/326; contra :3000: CatalogosValores 44 filas, TiposEquipo 2, PerfilesEquipo 3 (CERO_SIMPLE
   con BOMBA), Variables → 404. Guardar: pendiente de la prueba del usuario con su sesión `admin`.
 - AP-1 devuelto a MECANICO por el usuario (11/12 00:49 UTC, Auditoria EXITO).
-- **Siguiente:** tanda Eléctrico (11 tablas; confirmar si `sp_vx_inversor_registrar` edita) → Mecánico → Usuarios → Producción.
+- TiposEquipo probado por el usuario (MOTOR_TRAMO_CORREA, 11/12 01:44 UTC, EXITO).
 
 ## Administración tanda 2c-3 · Red y nodos (10/12/2026, «sí»; sin commit)
 - **3 tablas con editor:** Nodos (VAE, `sp_vx_nodo_registrar_editar`, :id = nodo_id GUID, clave mac; lugar vacío en Editar → -1 =

@@ -15,3 +15,11 @@ al terminar el avance se toman uno por uno.
 | 8 | 10/12 | Tablas › listas de tramo | El valor es solo el código («T01», repetido en las 6 líneas); se distingue por la etiqueta «L1 · T01». Son 120 opciones: filtrar por la línea elegida. | Revisión 2c-2 |
 | 9 | 10/12 | Tablas › UbicacionesActivo | «desde» llega como medianoche UTC, no como día de Colombia (UTC−5). | Revisión 2c-2 |
 | 10 | 10/12 | Tablas › Tomas | Sin editor: no hay SP por toma (tramo o activa de una toma). Necesita `sp_vx_toma_guardar` (agente 09). | Revisión 2c-2 |
+| 11 | 11/12 | Tablas › lista de sectores | 60 tablas en 8 sectores: difícil de navegar. Añadir un filtro (cuadro de búsqueda por nombre o descripción de la tabla, que abra los sectores con coincidencias). | Pedido del usuario 11/12 |
+| 12 | 11/12 | (HECHO 11/12, V045) `sp_vx_sonda_registrar` | No recibe @motivo: el alta de una sonda se audita sin motivo. Añadir @motivo (agente 09, «sí» aparte). | Revisión 2c-5 |
+| 13 | 11/12 | (HECHO 11/12, V045) Tablas › Sondas | No hay SP para editar el alias de una sonda (solo registrar y dar de baja). Crear `sp_vx_sonda_guardar` o ampliar el registro (agente 09). | Revisión 2c-5 |
+| 14 | 11/12 | (HECHO 11/12, V045) `sp_vx_umbral_inversor_guardar` | Recibe el actor en @usuario_id y no en @actor_id como los demás SP de edición. Unificar el nombre (agente 09) y quitar `actorParam` del backend. | Revisión 2c-5 |
+| 15 | 11/12 | (HECHO 11/12, V045) Tablas › listas de variables | Muestran solo el código: revisar si Variables tiene un nombre legible para la etiqueta. | Revisión 2c-5 |
+| 16 | 11/12 | SP sin @motivo: personal_guardar, repuesto_guardar, plan_mantenimiento_guardar, causa_paro_guardar | Se auditan sin motivo (el backend lo pide y no viaja, `sinMotivo`). Añadir @motivo (agente 09, «sí» aparte) y quitar `sinMotivo`. | Revisión 2c-6 |
+| 17 | 11/12 | Tablas › PlanesMantenimiento | «vigente_hasta» aparece en Agregar aunque el POST lo descarta: ocultarlo en la fila nueva (frontend). | Revisión 2c-6 |
+| 18 | 11/12 | Tablas › editar con un rol sin permiso | La pantalla deja intentar el guardado (p. ej. Sondas › alias con director.produccion1: 7 DENEGADO en Auditoria). Mostrar Agregar/Editar solo a ADMINISTRADOR. | Revisión pruebas 11/12 |

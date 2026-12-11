@@ -140,7 +140,38 @@ const SQL_OPCIONES: Record<string, string> = {
     WHERE d.tipo = 'NODO' AND ((d.activo = 1 AND NOT EXISTS (SELECT 1 FROM dbo.Nodos n WHERE n.dispositivo_id = d.dispositivo_id))
       OR EXISTS (SELECT 1 FROM dbo.Nodos n2 WHERE n2.dispositivo_id = d.dispositivo_id)) ORDER BY d.codigo`,
   tipos_equipo: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.TiposEquipo ORDER BY codigo`,
+  // 2c-5 (Eléctrico)
+  modelos_inversor: `SELECT marca + N'|' + modelo AS valor, marca + N' ' + modelo AS etiqueta FROM dbo.ModelosInversor ORDER BY marca, modelo`,
+  modelos_inversor_nombre: `SELECT DISTINCT modelo AS valor, modelo AS etiqueta FROM dbo.ModelosInversor ORDER BY modelo`,
+  modelos_inversor_id: `SELECT CAST(modelo_inversor_id AS VARCHAR(12)) AS valor, marca + N' ' + modelo AS etiqueta FROM dbo.ModelosInversor ORDER BY marca, modelo`,
+  variables_cod: `SELECT codigo AS valor, codigo + ISNULL(N' · ' + nombre, N'') AS etiqueta FROM dbo.Variables ORDER BY codigo`,
+  inversores: `SELECT serie AS valor, serie AS etiqueta FROM dbo.Inversores ORDER BY serie`,
+  inversores_id: `SELECT CAST(inversor_id AS VARCHAR(36)) AS valor, serie AS etiqueta FROM dbo.Inversores ORDER BY serie`,
+  motores: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Motores ORDER BY codigo`,
+  equipos: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Equipos ORDER BY codigo`,
+  equipos_cero: `SELECT e.codigo AS valor, e.codigo + N' · ' + e.nombre AS etiqueta FROM dbo.Equipos e
+    JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num WHERE t.codigo = 'CERO' ORDER BY e.codigo`,
+  funciones_motor: `SELECT DISTINCT codigo AS valor, codigo AS etiqueta FROM dbo.FuncionesMotor ORDER BY codigo`,
+  funciones_motor_activas: `SELECT DISTINCT codigo AS valor, codigo AS etiqueta FROM dbo.FuncionesMotor WHERE activo = 1 ORDER BY codigo`,
+  sondas_activas: `SELECT rom AS valor, rom + ISNULL(N' · ' + alias, N'') AS etiqueta FROM dbo.Sondas WHERE estado <> 'baja' ORDER BY rom`,
   repuestos: `SELECT CAST(repuesto_id AS VARCHAR(12)) AS valor, codigo + N' — ' + nombre AS etiqueta FROM dbo.Repuestos ORDER BY codigo`,
+  // 2c-6 (Mecánico)
+  perfiles_tipo: `SELECT p.codigo AS valor, t.codigo + N' · ' + p.codigo AS etiqueta FROM dbo.PerfilesEquipo p
+    JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = p.tipo_equipo_num WHERE p.activo = 1 ORDER BY t.codigo, p.codigo`,
+  perfiles_id: `SELECT CAST(p.perfil_id AS VARCHAR(36)) AS valor, t.codigo + N' · ' + p.codigo AS etiqueta FROM dbo.PerfilesEquipo p
+    JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = p.tipo_equipo_num WHERE p.activo = 1 ORDER BY t.codigo, p.codigo`,
+  tipos_equipo_num: `SELECT CAST(tipo_equipo_num AS VARCHAR(12)) AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.TiposEquipo ORDER BY codigo`,
+  tipos_componente: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.TiposComponente ORDER BY codigo`,
+  componentes_activos: `SELECT CAST(c.componente_id AS VARCHAR(12)) AS valor, t.codigo + N' · ' + ISNULL(c.serie, N'sin serie') AS etiqueta
+    FROM dbo.Componentes c JOIN dbo.TiposComponente t ON t.tipo_componente_id = c.tipo_componente_id WHERE c.estado = 'ACTIVO' ORDER BY t.codigo, c.serie`,
+  equipos_guid: `SELECT CAST(equipo_id AS VARCHAR(36)) AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Equipos WHERE activo = 1 ORDER BY codigo`,
+  equipos_roles: `SELECT e.codigo AS valor, e.codigo + N' · ' + e.nombre AS etiqueta FROM dbo.Equipos e
+    JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num WHERE t.usa_roles = 1 AND e.activo = 1 ORDER BY e.codigo`,
+  usuarios_activos: `SELECT CAST(usuario_id AS VARCHAR(36)) AS valor, username AS etiqueta FROM dbo.Usuarios WHERE activo = 1 ORDER BY username`,
+  balizas_asignables: `SELECT RTRIM(mac) AS valor, RTRIM(mac) + ISNULL(N' · ' + modelo, N'') AS etiqueta FROM dbo.Balizas
+    WHERE estado = 'ACTIVA' AND es_referencia = 0 ORDER BY mac`,
+  ceros_activos: `SELECT e.codigo AS valor, e.codigo + N' · ' + e.nombre AS etiqueta FROM dbo.Equipos e
+    JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num WHERE t.codigo = 'CERO' AND e.activo = 1 ORDER BY e.codigo`,
 };
 
 /** Opciones de una lista: fuente fija ('plantas', 'lineas'…) o catálogo activo ('cat:NOMBRE') */
@@ -198,16 +229,63 @@ const SQL_FILAS_EDITABLES: Record<string, string> = {
   CatalogosValores: `SELECT c.valor_id AS id, c.catalogo, c.codigo, c.nombre, c.orden, c.activo FROM dbo.CatalogosValores c`,
   TiposEquipo: `SELECT CAST(t.tipo_equipo_id AS VARCHAR(36)) AS id, t.codigo, t.nombre, t.descripcion, t.es_movil, t.usa_roles, t.prefijo_codigo, t.activo
     FROM dbo.TiposEquipo t`,
+  // 2c-5 (Eléctrico)
+  Motores: `SELECT CAST(m.motor_id AS VARCHAR(36)) AS id, m.codigo, m.nombre, f.codigo AS funcion_codigo, t.codigo AS tipo_equipo_codigo, m.marca, m.modelo,
+    m.fabricante, m.potencia_kw, m.rpm_nominal, m.tiene_reductor, m.corriente_nominal_a, m.voltaje_nominal_v, m.frecuencia_nominal_hz, m.polos,
+    m.factor_potencia, m.eficiencia_pct, m.factor_servicio, m.placa_verificada, m.conexion, m.corriente_nominal_alt_a, m.voltaje_trabajo_v,
+    m.clase_eficiencia, m.montaje, m.ip AS grado_ip, m.clase_aislamiento, m.servicio, m.rodamiento_de, m.rodamiento_nde, m.peso_kg, m.fabricado, m.activo
+    FROM dbo.Motores m LEFT JOIN dbo.FuncionesMotor f ON f.funcion_motor_id = m.funcion_motor_id
+    LEFT JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = f.tipo_equipo_id`,
+  FuncionesMotor: `SELECT f.funcion_motor_id AS id, t.codigo AS tipo_equipo_codigo, f.codigo, f.nombre, f.activo
+    FROM dbo.FuncionesMotor f JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = f.tipo_equipo_id`,
+  ModelosInversor: `SELECT mi.modelo_inversor_id AS id, mi.marca, mi.modelo, mi.protocolo, mi.funciones_modbus, mi.baudios, mi.paridad, mi.notas, mi.activo
+    FROM dbo.ModelosInversor mi`,
+  CodigosFallaInversor: `SELECT c.codigo_falla_id AS id, mi.marca + N'|' + mi.modelo AS modelo_inversor, c.sigla, c.descripcion, c.grupo, c.es_alarma, c.valor_registro
+    FROM dbo.CodigosFallaInversor c JOIN dbo.ModelosInversor mi ON mi.modelo_inversor_id = c.modelo_inversor_id`,
+  Inversores: `SELECT CAST(i.inversor_id AS VARCHAR(36)) AS id, i.serie, mi.modelo, mi.marca, i.corriente_nominal_ca, i.corriente_motor_programada_ca,
+    i.direccion_modbus, i.potencia_kw, i.firmware, m.codigo AS motor_codigo
+    FROM dbo.Inversores i JOIN dbo.ModelosInversor mi ON mi.modelo_inversor_id = i.modelo_inversor_id
+    LEFT JOIN dbo.Motores m ON m.motor_id = i.motor_id`,
+  Sondas: `SELECT CAST(s.sonda_id AS VARCHAR(36)) AS id, s.rom, s.alias FROM dbo.Sondas s`,
   PerfilesEquipo: `SELECT CAST(p.perfil_id AS VARCHAR(36)) AS id, p.codigo, t.codigo AS tipo_equipo_codigo, p.nombre, p.descripcion,
     p.motores_esperados, p.sondas_esperadas, p.tomas_esperadas,
     (SELECT STRING_AGG(f.codigo, ',') WITHIN GROUP (ORDER BY f.codigo)
        FROM dbo.PerfilesEquipoFuncion pf JOIN dbo.FuncionesMotor f ON f.funcion_motor_id = pf.funcion_motor_id
        WHERE pf.perfil_id = p.perfil_id) AS funciones, p.activo
     FROM dbo.PerfilesEquipo p JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = p.tipo_equipo_num`,
+  // 2c-6 (Mecánico)
+  Equipos: `SELECT CAST(e.equipo_id AS VARCHAR(36)) AS id, e.codigo, t.codigo AS tipo_equipo_codigo, e.nombre, pe.codigo AS perfil_codigo,
+    p.codigo AS planta_codigo, a.codigo AS area_codigo, l.codigo AS linea_codigo, tr.codigo AS tramo_codigo, e.descripcion, e.num_serie,
+    e.fabricante, e.modelo, e.[año_fabricacion] AS anio_fabricacion, e.tiene_postdata, e.activo
+    FROM dbo.Equipos e JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num
+    LEFT JOIN dbo.PerfilesEquipo pe ON pe.perfil_id = e.perfil_id LEFT JOIN dbo.Plantas p ON p.planta_id = e.planta_id
+    LEFT JOIN dbo.Areas a ON a.area_id = e.area_id LEFT JOIN dbo.Lineas l ON l.linea_id = e.linea_id
+    LEFT JOIN dbo.TramosLinea tr ON tr.tramo_id = e.tramo_id`,
+  TiposComponente: `SELECT x.tipo_componente_id AS id, x.codigo, x.nombre, x.es_serializado, t.codigo AS tipo_equipo_codigo, pe.codigo AS perfil_codigo
+    FROM dbo.TiposComponente x LEFT JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = x.tipo_equipo_id
+    LEFT JOIN dbo.PerfilesEquipo pe ON pe.perfil_id = x.perfil_id`,
+  Componentes: `SELECT c.componente_id AS id, t.codigo AS tipo_componente_codigo, c.serie, c.descripcion, c.estado
+    FROM dbo.Componentes c JOIN dbo.TiposComponente t ON t.tipo_componente_id = c.tipo_componente_id`,
+  Personal: `SELECT p.personal_id AS id, p.codigo, r.codigo AS rol, es.codigo AS especialidad, CAST(p.usuario_id AS VARCHAR(36)) AS usuario_id, p.activo
+    FROM dbo.Personal p LEFT JOIN dbo.CatalogosValores r ON r.valor_id = p.rol_valor_id
+    LEFT JOIN dbo.CatalogosValores es ON es.valor_id = p.especialidad_valor_id`,
+  Repuestos: `SELECT r.repuesto_id AS id, r.codigo, r.nombre, tc.codigo AS tipo_componente, r.unidad, CAST(r.tipo_equipo_id AS VARCHAR(12)) AS tipo_equipo_id,
+    CAST(r.perfil_id AS VARCHAR(36)) AS perfil_id, r.codigo_sap, r.activo
+    FROM dbo.Repuestos r LEFT JOIN dbo.TiposComponente tc ON tc.tipo_componente_id = r.tipo_componente_id`,
+  PlanesMantenimiento: `SELECT x.plan_id AS id, CAST(x.perfil_id AS VARCHAR(36)) AS perfil_id, CAST(x.equipo_id AS VARCHAR(36)) AS equipo_id, x.base,
+    x.cada_dias, x.cada_horas, CONVERT(VARCHAR(10), x.vigente_desde, 23) AS vigente_desde, CONVERT(VARCHAR(10), x.vigente_hasta, 23) AS vigente_hasta
+    FROM dbo.PlanesMantenimiento x`,
+  CausasParo: `SELECT c.causa_id AS id, c.codigo, c.nombre, c.grupo, c.planificado, c.es_falla, c.firma, c.activo FROM dbo.CausasParo c`,
+  Balizas: `SELECT b.baliza_id AS id, RTRIM(b.mac) AS mac, b.modelo, b.pila_tipo, CONVERT(VARCHAR(10), b.pila_instalada_en, 23) AS pila_instalada_en,
+    b.estado, b.pila_pct, b.es_referencia, CAST(b.lugar_id AS VARCHAR(12)) AS lugar_id FROM dbo.Balizas b`,
 };
 
 /** Orden de las filas editables cuando no basta el id (CatalogosValores puede pasar de 500 filas) */
-const ORDEN_FILAS_EDITABLES: Record<string, string> = { CatalogosValores: 'x.catalogo, x.orden, x.id' };
+const ORDEN_FILAS_EDITABLES: Record<string, string> = {
+  CatalogosValores: 'x.catalogo, x.orden, x.id',
+  Motores: 'x.codigo', Inversores: 'x.serie', Sondas: 'x.rom',
+  Equipos: 'x.codigo', PlanesMantenimiento: 'x.id DESC', Balizas: 'x.mac',
+};
 
 /** Filas editables (≤ 500) de una tabla 2c-2, o solo la de `id`; [] si la tabla no tiene consulta */
 export async function leerFilasEditables(tabla: string, id?: number | string): Promise<Fila[]> {

@@ -307,12 +307,12 @@ BEGIN TRY
     DECLARE @varid UNIQUEIDENTIFIER = (SELECT variable_id FROM dbo.Variables WHERE codigo = 'CORRIENTE_MOTOR');
     DECLARE @inv UNIQUEIDENTIFIER = (SELECT inversor_id FROM dbo.Inversores WHERE serie = 'TB-INV-1');
     DECLARE @mod SMALLINT = (SELECT modelo_inversor_id FROM dbo.Inversores WHERE serie = 'TB-INV-1');
-    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'MODELO', @variable_codigo = 'CORRIENTE_MOTOR', @modelo_inversor_id = @mod, @umbral_min = 0, @umbral_max = 3, @motivo = N'base', @usuario_id = @admin, @vigente_desde = '2026-07-01';
-    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'INVERSOR', @variable_codigo = 'CORRIENTE_MOTOR', @inversor_id = @inv, @umbral_min = 0, @umbral_max = 5, @motivo = N'mas holgado', @usuario_id = @admin, @vigente_desde = '2026-11-15';
+    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'MODELO', @variable_codigo = 'CORRIENTE_MOTOR', @modelo_inversor_id = @mod, @umbral_min = 0, @umbral_max = 3, @motivo = N'base', @actor_id = @admin, @vigente_desde = '2026-07-01';
+    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'INVERSOR', @variable_codigo = 'CORRIENTE_MOTOR', @inversor_id = @inv, @umbral_min = 0, @umbral_max = 5, @motivo = N'mas holgado', @actor_id = @admin, @vigente_desde = '2026-11-15';
     DECLARE @antes DECIMAL(18, 6) = (SELECT umbral_max FROM dbo.fn_vx_umbral(@inv, @varid, '2026-11-10'));
     DECLARE @despues DECIMAL(18, 6) = (SELECT umbral_max FROM dbo.fn_vx_umbral(@inv, @varid, '2026-11-20'));
     INSERT INTO @dd SELECT N'5.6 umbral por modelo y luego por inversor: cambia en el instante de la vigencia', CASE WHEN @antes = 3 AND @despues = 5 THEN 1 ELSE 0 END, CONCAT(@antes, '/', @despues);
-    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'INVERSOR', @variable_codigo = 'CORRIENTE_MOTOR', @inversor_id = @inv, @umbral_min = 0, @umbral_max = 6, @motivo = N'otro', @usuario_id = @admin, @vigente_desde = '2026-12-01';
+    EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'INVERSOR', @variable_codigo = 'CORRIENTE_MOTOR', @inversor_id = @inv, @umbral_min = 0, @umbral_max = 6, @motivo = N'otro', @actor_id = @admin, @vigente_desde = '2026-12-01';
     INSERT INTO @dd SELECT N'5.7 el umbral anterior queda cerrado (historial, una sola vigente)', CASE WHEN (SELECT COUNT(*) FROM dbo.UmbralesInversor WHERE inversor_id = @inv AND variable_id = @varid AND vigente_hasta IS NULL) = 1
         AND (SELECT COUNT(*) FROM dbo.UmbralesInversor WHERE inversor_id = @inv AND variable_id = @varid) = 2 THEN 1 ELSE 0 END, NULL;
     DECLARE @op TABLE (opcion VARCHAR(1), desde DATETIME2(3));

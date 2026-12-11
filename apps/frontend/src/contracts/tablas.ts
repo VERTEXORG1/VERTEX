@@ -147,6 +147,66 @@ export interface NuevaVigencia {
  *   PerfilesEquipo (:id = perfil_id GUID) sp_vx_perfil_equipo_guardar: codigo (clave), tipo_equipo_codigo (clave: no cambia
  *     después de crearse), nombre, descripcion, motores_esperados, sondas_esperadas, tomas_esperadas, funciones (texto: códigos
  *     de FuncionesMotor separados por coma; si se envía REEMPLAZA las del perfil), activo.
+ *
+ * 2c-5 = sector Eléctrico (11/12/2026). Las 11 tablas con editor. «modelo de inversor» en listas = valor 'marca|modelo' (el backend
+ *   lo parte en @marca y @modelo). Vacío en una lista de H con «retirar» = cierra la vigencia sin abrir otra.
+ *   Motores (VAE, clave codigo) sp_vx_motor_guardar: datos de placa (nombre, funcion_codigo, tipo_equipo_codigo, marca, modelo,
+ *     fabricante, potencia_kw, rpm_nominal, tiene_reductor, corriente_nominal_a, voltaje_nominal_v, frecuencia_nominal_hz, polos,
+ *     factor_potencia, eficiencia_pct, factor_servicio, placa_verificada, conexion Y|D|D_Y, corriente_nominal_alt_a,
+ *     voltaje_trabajo_v, clase_eficiencia, montaje, grado_ip, clase_aislamiento, servicio, rodamiento_de, rodamiento_nde, peso_kg,
+ *     fabricado, activo). Sin montaje (va en EquipoMotorHistorial) ni regimen_alterno_json.
+ *   FuncionesMotor (VAE, clave tipo_equipo_codigo + codigo) sp_vx_funcion_motor_guardar: nombre, activo.
+ *   ModelosInversor (VAE, clave marca + modelo) sp_vx_modelo_inversor_guardar: protocolo MODBUS_RTU|MODBUS_TCP|OTRO,
+ *     funciones_modbus, baudios, paridad N|E|O, notas, activo.
+ *   MapaRegistrosInversor (H) sp_vx_mapa_registros_guardar: modelo, variable_codigo, registro, registro_alto,
+ *     tipo_dato UINT16|INT16|UINT32|BITS, escala, columna_lectura, confirmado (cierra la fila vigente del modelo × variable).
+ *   CodigosFallaInversor (VAE, clave modelo + sigla) sp_vx_codigo_falla_guardar: descripcion, grupo (SOBRECORRIENTE|TENSION|
+ *     TERMICA|SOBRECARGA|COMUNICACION|OTRA), es_alarma, valor_registro.
+ *   Inversores (VAE, clave serie) sp_vx_inversor_registrar (registra o edita): marca, modelo (nombre del modelo), corriente_nominal_ca,
+ *     corriente_motor_programada_ca, direccion_modbus 1–247, potencia_kw, firmware, motor_codigo (motor de tramo; vacío = desligar).
+ *   [11/12, V045] sp_vx_umbral_inversor_guardar recibe @actor_id como los demás; sp_vx_sonda_registrar recibe @motivo;
+ *   Sondas › Editar: alias → sp_vx_sonda_editar, «Dar de baja» → sp_vx_sonda_baja. Listas de variables: «codigo · nombre».
+ *   UmbralesInversor (H) sp_vx_umbral_inversor_guardar: ambito MODELO|INVERSOR, variable_codigo,
+ *     modelo_inversor_id o inversor_id según el ámbito, umbral_min, umbral_max, habilitado, umbral_paro, histeresis.
+ *   Sondas (VAE, :id = sonda_id, clave rom) Agregar = sp_vx_sonda_registrar (rom 16 hex, alias; ese SP no recibe motivo: el motivo
+ *     se pide igual y no viaja); Editar = solo «Dar de baja» → sp_vx_sonda_baja (la fila nunca se borra).
+ *   TomaInversorHistorial (H) sp_vx_inversor_asignar_toma: serie, caja_codigo, toma_numero, cero_codigo (vacío = toma sin CERO),
+ *     motor_codigo, numero_en_caja, confirmar_traslado.
+ *   AsignacionSondaCero (H): rom, equipo_codigo, funcion_codigo, confirmar_traslado. Equipo indicado → sp_vx_sonda_asignar;
+ *     vacío → sp_vx_sonda_desasignar.
+ *   EquipoMotorHistorial (H) sp_vx_motor_guardar solo con codigo (motor) y equipo_codigo (vacío = retirar el motor de su equipo).
+ *
+ * 2c-6 = sector Mecánico (11/12/2026). 11 tablas con editor; IntervencionesMantenimiento queda en solo lectura (V): las órdenes
+ *   nacen y se cierran en la pestaña Mantenimiento (sp_vx_registrar_intervencion / sp_vx_intervencion_cerrar, con autorización,
+ *   personal y repuestos), no desde Tablas. Hora de las H = ahora UTC (no se pide «desde»). NULL al editar = sin cambio.
+ *   SP SIN @motivo (Personal, Repuestos, PlanesMantenimiento, CausasParo): el motivo se pide igual y no viaja (`sinMotivo`).
+ *   Equipos (VAE, :id = equipo_id GUID, clave codigo) sp_vx_equipo_guardar: codigo (clave; vacío al agregar = el SP lo genera con
+ *     el prefijo del tipo), tipo_equipo_codigo (clave: no cambia), nombre, perfil_codigo (perfiles activos «tipo · perfil»; vacío al
+ *     agregar = el del SP), planta_codigo, area_codigo, linea_codigo (solo móviles), tramo_codigo (fijos: obligatorio al crear),
+ *     descripcion, num_serie, fabricante, modelo, anio_fabricacion (1950–2100), tiene_postdata, activo; rol (PRINCIPAL|AUXILIAR|
+ *     RESERVA) y principal_codigo solo al agregar (en Editar no viajan: el rol se cambia en EquipoRolHistorial).
+ *   TiposComponente (VAE, :id = tipo_componente_id, clave codigo) sp_vx_tipo_componente_guardar: nombre, es_serializado,
+ *     tipo_equipo_codigo, perfil_codigo (vacío = aplica a todos → el backend manda '').
+ *   Componentes (VAE, :id = componente_id → @componente_id en PUT, clave tipo_componente_codigo + serie) sp_vx_componente_guardar:
+ *     descripcion, estado ACTIVO|BAJA (BAJA la retira de su equipo). La instalación no se toca aquí.
+ *   EquipoComponenteHistorial (H) sp_vx_componente_guardar: componente_id (lista «tipo · serie» de piezas ACTIVO), equipo_codigo
+ *     (vacío = retirar la pieza → ''). Instala desde ahora y cierra la instalación vigente de la pieza.
+ *   EquipoRolHistorial (H) sp_vx_equipo_rol_cambiar: equipo_codigo (equipos activos de tipos con usa_roles), rol PRINCIPAL|AUXILIAR|
+ *     RESERVA, principal_codigo (solo AUXILIAR), linea_codigo (vacío = sin línea; la planta la pone el backend).
+ *   Personal (VAE, :id = personal_id, clave codigo TEC-nn) sp_vx_personal_guardar: rol (catálogo ROL_PERSONAL, obligatorio al crear),
+ *     especialidad (ESPECIALIDAD), usuario_id (usuarios activos, username), activo. Sin datos personales.
+ *   Repuestos (VAE, :id = repuesto_id, clave codigo) sp_vx_repuesto_guardar: nombre, tipo_componente (código), unidad (texto: UND,
+ *     M, KG…), tipo_equipo_id (lista de TiposEquipo con valor = tipo_equipo_num), perfil_id (perfiles activos), codigo_sap, activo.
+ *     El precio va en PreciosRepuesto (2c-1).
+ *   PlanesMantenimiento (VAE, :id = plan_id) sp_vx_plan_mantenimiento_guardar. Agregar: perfil_id o equipo_id (exactamente uno;
+ *     400 si no), base CALENDARIO|HORAS, cada_dias (CALENDARIO) o cada_horas (HORAS), vigente_desde (vacío = hoy); cierra el
+ *     plan vigente del mismo dueño y base. Editar (@plan_id): solo cada_dias, cada_horas y vigente_hasta (los demás son clave).
+ *   CausasParo (VAE, :id = causa_id, clave codigo) sp_vx_causa_paro_guardar: nombre, grupo (PRODUCCION|CALIDAD|MANTENIMIENTO|FALLA|
+ *     OPERACION|ENERGIA|PROGRAMA|PENDIENTE), planificado, es_falla, firma, activo (SIN_CLASIFICAR no se apaga: 409 del SP).
+ *   Balizas (VAE, :id = baliza_id, clave mac) sp_vx_baliza_guardar: modelo, pila_tipo, pila_instalada_en (fecha), estado ACTIVA|BAJA,
+ *     pila_pct (0–100), es_referencia, lugar_id (lugares activos). ultima_lectura_en no se edita (la informa la baliza).
+ *   AsignacionBalizaEquipo (H) sp_vx_baliza_asignar: mac (balizas ACTIVA sin es_referencia), equipo_codigo (CEROS activos; vacío =
+ *     retirar), confirmar_reemplazo (sí/no; 409 REEMPLAZO_REQUIERE_CONFIRMACION hasta marcarlo).
  */
 
 export type TipoCampo = 'texto' | 'numero' | 'fecha' | 'lista' | 'booleano';

@@ -9,9 +9,16 @@ import * as repo from './admin-tablas.repository';
 export const LIMITE_DEFECTO = 200;
 export const LIMITE_MAXIMO = 500;
 const SENSIBLE = /hash|password|contrasena|token|secret|salt/i;
-const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo']);
+const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos']);
 const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'ParametrosHistorial']);
 const TABLAS_PERMITIDAS = new Set(TAB_SEC.flatMap((s) => s[2].map((t) => t[0])));
+
+/** Parámetros de cabecera de toda escritura: actor, ip y motivo */
+function cabecera(def: FormularioDef, usuarioId: string, ip: string | null, motivo: string): Parametro[] {
+  const [actor, ipP] = escritura(usuarioId, ip);
+  const base: Parametro[] = [['actor_id', actor[1], actor[2]], ipP];
+  return def.sinMotivo ? base : [...base, [def.motivoParam ?? 'motivo', sql.NVarChar(300), motivo]];
+}
 
 const contar = (v: unknown): number | null => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
@@ -207,9 +214,16 @@ export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unk
   if (!Array.isArray(c.filas) || c.filas.length === 0) throw new ReglaError(400, 'Indica al menos una fila.');
   if (c.filas.length > 200) throw new ReglaError(400, 'Demasiadas filas (máximo 200).');
   const motivo = validarMotivo(c.motivo);
+  const planta = def.plantaUnica ? await repo.leerOpciones('plantas_cod_activas') : [];
   const lotes = c.filas.map((f, i) => {
     try {
-      return validarFilaTabla(def, f);
+      const p = validarFilaTabla(def, f, 'agregar');
+      if (def.plantaUnica) {
+        const linea = p.find((x) => x[0] === 'linea_codigo')?.[2];
+        if (linea != null && planta.length !== 1) throw new ReglaError(400, 'Hay más de una planta activa: no se puede asignar la línea.');
+        if (linea != null) p.push(['planta_codigo', sql.VarChar(20), planta[0].valor]);
+      }
+      return p;
     } catch (e) {
       throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
     }
@@ -219,7 +233,7 @@ export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unk
     for (let i = 0; i < lotes.length; i++) {
       try {
         const sel = def.spSegun ? def.spSegun(lotes[i]) : { sp: def.sp, params: lotes[i] };
-        await tx.ejecutar(sel.sp, [...escritura(usuarioId, ip), [def.motivoParam ?? 'motivo', sql.NVarChar(300), motivo], ...sel.params]);
+        await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...sel.params]);
       } catch (e) {
         throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
       }
@@ -253,10 +267,11 @@ export async function editarFila(usuarioId: string, tabla: string, idCrudo: unkn
     valores = resto;
     if (def.plantaDeFila && fila.planta_codigo != null) extra = [['planta_codigo', sql.VarChar(20), String(fila.planta_codigo)]];
   }
-  const params = validarFilaTabla(def, valores);
+  const validados = validarFilaTabla(def, valores, 'editar');
+  const sel = def.spEditarSegun ? def.spEditarSegun(validados) : { sp: def.sp, params: validados };
   const tx = await repo.abrirTransaccion();
   try {
-    await tx.ejecutar(def.sp, [...escritura(usuarioId, ip), ['motivo', sql.NVarChar(300), motivo], ...(def.idParam ? ([[def.idParam, sql.Int, id]] as Parametro[]) : []), ...extra, ...params]);
+    await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...(def.idParam ? ([[def.idParam, sql.Int, id]] as Parametro[]) : []), ...extra, ...sel.params]);
     await tx.commit();
   } catch (e) {
     await tx.rollback();

@@ -14,10 +14,12 @@ GO
 --   Audita UMBRAL_INVERSOR_GUARDAR.
 -- Devuelve: umbral_id, ambito, modelo_inversor_id, inversor_num, variable_codigo, umbral_min, umbral_max, habilitado,
 --           umbral_paro, histeresis, vigente_desde, cambio (0/1).
+-- [2c-5] el parametro del actor se llama @actor_id (antes @usuario_id) y va primero, como en los demas procedimientos de edicion.
 -- Re-ejecutable. Requiere V019.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_umbral_inversor_guardar
+    @actor_id           UNIQUEIDENTIFIER,
     @ambito             VARCHAR(8),
     @variable_codigo    VARCHAR(50),
     @modelo_inversor_id SMALLINT         = NULL,
@@ -29,7 +31,6 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_umbral_inversor_guardar
     @umbral_paro        DECIMAL(18, 6)   = NULL,
     @histeresis         DECIMAL(18, 6)   = NULL,
     @motivo             NVARCHAR(300),
-    @usuario_id         UNIQUEIDENTIFIER,
     @vigente_desde      DATETIME2(3)     = NULL,
     @ip_origen          VARCHAR(45)      = NULL
 AS
@@ -42,7 +43,7 @@ BEGIN
 
     DECLARE @username NVARCHAR(50), @contexto VARCHAR(20);
     DECLARE @id_texto NVARCHAR(100) = CONCAT(@ambito, N'|', ISNULL(CAST(@modelo_inversor_id AS NVARCHAR(10)), ISNULL(CAST(@inversor_num AS NVARCHAR(10)), N'')), N'|', @variable_codigo);
-    EXEC dbo.sp_vx_actor_admin_verificar @usuario_id, 'UMBRAL_INVERSOR_GUARDAR', 'UmbralesInversor', @id_texto, @ip_origen,
+    EXEC dbo.sp_vx_actor_admin_verificar @actor_id, 'UMBRAL_INVERSOR_GUARDAR', 'UmbralesInversor', @id_texto, @ip_origen,
                                          @username OUTPUT, @contexto OUTPUT;
 
     IF @ambito NOT IN ('MODELO', 'INVERSOR')
@@ -91,8 +92,11 @@ BEGIN
       AND variable_id = @variable_id AND vigente_hasta IS NULL;
 
     IF @u IS NOT NULL AND @a_hab = @habilitado
-       AND ISNULL(@a_min, -9E15) = ISNULL(@umbral_min, -9E15) AND ISNULL(@a_max, -9E15) = ISNULL(@umbral_max, -9E15)
-       AND ISNULL(@a_paro, -9E15) = ISNULL(@umbral_paro, -9E15) AND ISNULL(@a_hist, -9E15) = ISNULL(@histeresis, -9E15)
+       -- [11/12] comparacion con NULL explicita: el centinela -9E15 no cabia en DECIMAL(18,6) (error 8115)
+       AND (@a_min = @umbral_min OR (@a_min IS NULL AND @umbral_min IS NULL))
+       AND (@a_max = @umbral_max OR (@a_max IS NULL AND @umbral_max IS NULL))
+       AND (@a_paro = @umbral_paro OR (@a_paro IS NULL AND @umbral_paro IS NULL))
+       AND (@a_hist = @histeresis OR (@a_hist IS NULL AND @histeresis IS NULL))
     BEGIN
         COMMIT TRANSACTION;
         SELECT @u AS umbral_id, @ambito AS ambito, @modelo_inversor_id AS modelo_inversor_id, @inversor_num AS inversor_num,
@@ -110,7 +114,7 @@ BEGIN
     INSERT INTO dbo.UmbralesInversor (ambito, modelo_inversor_id, inversor_id, variable_id, umbral_min, umbral_max, habilitado,
                                       umbral_paro, histeresis, vigente_desde, cambiado_por, motivo)
     VALUES (@ambito, @modelo_inversor_id, @inversor_id, @variable_id, @umbral_min, @umbral_max, @habilitado,
-            @umbral_paro, @histeresis, @vigente_desde, @usuario_id, @motivo);
+            @umbral_paro, @histeresis, @vigente_desde, @actor_id, @motivo);
     SET @nuevo = SCOPE_IDENTITY();
 
     DECLARE @a NVARCHAR(MAX) = (SELECT @a_min AS umbral_min, @a_max AS umbral_max, @a_hab AS habilitado, @a_paro AS umbral_paro,
@@ -119,7 +123,7 @@ BEGIN
     DECLARE @d NVARCHAR(MAX) = (SELECT @umbral_min AS umbral_min, @umbral_max AS umbral_max, @habilitado AS habilitado,
                                        @umbral_paro AS umbral_paro, @histeresis AS histeresis, @vigente_desde AS vigente_desde
                                 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
-    EXEC dbo.sp_vx_planta_auditar @usuario_id, @username, @contexto, 'UMBRAL_INVERSOR_GUARDAR', 'UmbralesInversor', @id_texto,
+    EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'UMBRAL_INVERSOR_GUARDAR', 'UmbralesInversor', @id_texto,
                                   @a, @d, @motivo, @ip_origen;
 
     COMMIT TRANSACTION;

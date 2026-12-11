@@ -33,7 +33,7 @@ DECLARE @mid SMALLINT = (SELECT modelo_inversor_id FROM dbo.ModelosInversor WHER
 IF @mid IS NULL THROW 50404, N'Falta el modelo GA500.', 1;
 IF NOT EXISTS (SELECT 1 FROM dbo.UmbralesInversor u JOIN dbo.Variables v ON v.variable_id = u.variable_id WHERE v.codigo = 'CORRIENTE_MOTOR' AND u.ambito = 'MODELO' AND u.modelo_inversor_id = @mid AND u.vigente_hasta IS NULL)
     EXEC dbo.sp_vx_umbral_inversor_guardar @ambito = 'MODELO', @variable_codigo = 'CORRIENTE_MOTOR', @modelo_inversor_id = @mid, @umbral_max = 2.4, @habilitado = 1,
-         @motivo = N'Minado L2 jul-ago: umbral de corriente del motor 2,4 A para avisar SOBRECORRIENTE', @usuario_id = @adm, @vigente_desde = '2026-01-01';
+         @motivo = N'Minado L2 jul-ago: umbral de corriente del motor 2,4 A para avisar SOBRECORRIENTE', @actor_id = @adm, @vigente_desde = '2026-01-01';
 -- Programas (julio: A y B; agosto: C). Productos y formatos nuevos los crea el procedimiento de carga.
 DECLARE @filas NVARCHAR(MAX), @ms DATETIME2(0), @me DATETIME2(0), @mes DATE, @lanz DATE, @insp DATETIME2(0), @i INT = 0;
 WHILE @i < 2

@@ -30,7 +30,7 @@ export const TAB_SEC: SectorDef[] = [
       ["Componentes","Piezas serializadas","VAE",1],
       ["EquipoComponenteHistorial","Qué pieza tuvo cada equipo","H",1],
       ["EquipoRolHistorial","Principal / auxiliar / reserva","H",0],
-      ["IntervencionesMantenimiento","Órdenes (cerrada = solo ver)","VAE",1],
+      ["IntervencionesMantenimiento","Órdenes (cerrada = solo ver)","V",1],
       ["Personal","Técnicos por código","VAE",1],
       ["Repuestos","Catálogo de repuestos","VAE",0],
       ["PlanesMantenimiento","SAP 90 d / 2.160 h","H",0],
