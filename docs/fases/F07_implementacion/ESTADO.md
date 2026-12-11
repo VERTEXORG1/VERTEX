@@ -841,7 +841,12 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   - **Grosor por equipos marcados (decisión del usuario):** peso CERO 1, tramo/otro 1/3 sobre el peso de las líneas con CEROS (`wd = 3,1 + 0,072·pc`;
     L2 todo 10,3 / solo CEROS 6,2 / un CERO 3,7, pedido del usuario); opacidad 0,4–1 según kWh marcado; líneas sin CEROS sin cable activo ni correa; kWh y % mostrados
     siguen siendo reales. vitest c3 149/149.
-  - **Ojo:** el doble inversor de CERO-053 también infla Energía (`flujo.ceros`: 947 h, 665 kWh): revisar con el 09 junto con Mantenimiento.
+  - **Doble motor (09 + Opus, «sí»; sin commit):** CERO-053 = 2 motores, 2 sondas, inversores 171/172 en L2-C04 (dato correcto; 28 CEROS dobles
+    sin lecturas aún). Guion `scripts/49_corregir_horas_equipo_doble_motor.sql` APLICADO: `fn_vx_energia_linea` agrupa por (equipo, instante),
+    kWh = SUM, seg_marcha = MAX → CERO-053 473,9 h y 665,7 kWh; los demás iguales. Reversa `49_revertir_…` (= versión previa, comprobado).
+    `R__fn_vx_energia_linea.sql` actualizado. **Paso 2 HECHO («sí»):** `sp_vx_produccion_corte_mes '2026-07-01'` (205: 3.410.922 → 1.705.788 s; lote 158 horas_marcha_ceros
+    2842,67 → 2369,02). **Por verificar:** `fn_vx_produccion_tramo_ceros` toma una toma por CERO (¿pierde kWh del 2.º motor?).
+  - **Ojo (resuelto en horas, arriba):** el doble inversor de CERO-053 también infla Energía (`flujo.ceros`: 947 h, 665 kWh): revisar con el 09 junto con Mantenimiento.
 - **Sigue:** el usuario revisa en :5173 → «aprobado» → commit (frontend c3, backend bandeja/mantenimiento/energía, procedimiento nuevo de la 13.ª).
   Pendientes aparte: dos inversores de CERO-053 (09); rutas de Red (diagnóstico del nodo, informe TI); Planta abrir caja por código; nombre de Bandeja.
 
