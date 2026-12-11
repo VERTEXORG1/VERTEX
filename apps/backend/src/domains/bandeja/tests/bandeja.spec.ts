@@ -123,15 +123,18 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
 
   it('sin periodo = últimos 15 min; la línea llega al repositorio como número', async () => {
     await leerBandeja({ linea: '2' }, AHORA);
-    expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-12-10T14:45:00Z'), AHORA, 2);
+    expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-12-10T14:45:00Z'), AHORA, 2, null);
+    await leerBandeja({ cero: 'cero-013' }, AHORA);
+    expect(repo.listarCasos).toHaveBeenLastCalledWith(D('2026-12-10T14:45:00Z'), AHORA, null, 'cero-013');
+    await expect(leerBandeja({ cero: "x'; DROP" }, AHORA)).rejects.toMatchObject({ status: 400 });
     await leerBandeja({ linea: 'L3', desde: '2026-07-01', hasta: '2026-08-01T00:00:00Z' }, AHORA);
-    expect(repo.listarCasos).toHaveBeenLastCalledWith(D('2026-07-01T00:00:00Z'), D('2026-08-01T00:00:00Z'), 3);
+    expect(repo.listarCasos).toHaveBeenLastCalledWith(D('2026-07-01T00:00:00Z'), D('2026-08-01T00:00:00Z'), 3, null);
   });
 
   it('sin línea no filtra; los casos salen del más reciente al más antiguo', async () => {
     repo.listarCasos.mockResolvedValue([fila({ clave: 'a', instante: D('2026-07-01T00:00:00Z') }), fila({ clave: 'b', instante: D('2026-07-05T00:00:00Z') })]);
     const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-07-10' }, AHORA);
-    expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-07-01T00:00:00Z'), D('2026-07-10T00:00:00Z'), null);
+    expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-07-01T00:00:00Z'), D('2026-07-10T00:00:00Z'), null, null);
     expect(r.casos.map((c) => c.id)).toEqual(['CE:b', 'CE:a']);
   });
 

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ArbolData } from '../../../contracts/arbol';
 import type { CasoBandeja, RespuestaBandeja, SerieCaso } from '../../../contracts/bandeja';
 import { BandejaVista } from '../BandejaC3';
+import { FranjaProvider, RanuraFranja } from '../franja';
 import { etiquetaCorta, etiquetaHora } from './datosBandeja';
 
 afterEach(cleanup);
@@ -41,7 +42,7 @@ const SERIE: SerieCaso = {
   puntos: [{ t: '2026-07-10T15:00:00Z', v: 0 }, { t: '2026-07-10T15:01:00Z', v: 6.6 }, { t: '2026-07-10T15:02:00Z', v: 5.1 }], marca: { t: '2026-07-10T15:01:00Z', texto: '6,6 A' },
 };
 const montar = (datos: RespuestaBandeja | null, extra: Partial<React.ComponentProps<typeof BandejaVista>> = {}) =>
-  render(<BandejaVista arbol={ARBOL} equipos={eqs} datos={datos} {...extra} />);
+  render(<FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={eqs} datos={datos} {...extra} /></FranjaProvider>);
 
 describe('Bandeja (reproducción del boceto con datos reales)', () => {
   it('lista los pendientes con su ícono y color por tipo; el historial va aparte', () => {
@@ -66,8 +67,7 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(container.querySelectorAll('.li')).toHaveLength(2);
     fireEvent.click(screen.getByText('Temperatura alta en CERO-015'));
     expect(container.querySelector('.caso .cab b')?.textContent).toBe('Temperatura alta');
-    expect(container.textContent).toContain('temperatura sube 3 ventanas seguidas');
-    expect(container.textContent).toContain('Refuerzos cumplidos: 2 de 3');
+    expect(container.textContent).not.toContain('Refuerzos cumplidos');
   });
   it('filtra por la línea elegida', () => {
     const { container } = montar(DATOS, { linea: 5 });
@@ -79,7 +79,7 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(container.querySelector('.casod svg.sheet')).toBeTruthy();
     expect(container.querySelector('.casod')?.textContent).toContain('CORRIENTE AL ARRANCAR');
     expect(container.querySelector('.casod')?.textContent).toContain('umbral 1,6 × típica');
-    rerender(<BandejaVista arbol={ARBOL} equipos={eqs} datos={DATOS} serie={{ ...SERIE, puntos: [] }} />);
+    rerender(<FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={eqs} datos={DATOS} serie={{ ...SERIE, puntos: [] }} /></FranjaProvider>);
     expect(container.querySelector('.casod svg.sheet')).toBeNull();
     expect(screen.getByText('Sin lecturas para este caso')).toBeTruthy();
   });
@@ -89,8 +89,22 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(t).toContain('sin equipo asignado');
     expect(t).toContain('sin lote');
     expect(container.querySelector('#cadCausa')?.textContent).toBe('—');
-    expect(container.querySelector('.cad1 .cal div')?.textContent).toBe('—');
+    expect(container.querySelector('.cad1 .cal div')?.textContent).toBe('sin paro → 0 m² · $ 0');
     expect(container.querySelector('[data-caja]')?.textContent).toBe('Ver caja →');
+  });
+  it('franja: pasos y subpestañas arriba; filtro por CERO con contadores solo de lo visible y texto vacío', () => {
+    montar(DATOS);
+    expect(screen.getByTestId('franja-ranura').textContent).toContain('Lectura cada segundo');
+    cleanup();
+    const { container } = montar(DATOS, { cero: 'CERO-015' });
+    expect(container.querySelectorAll('.li')).toHaveLength(3);
+    expect(container.querySelector('.lcol .seg')).toBeTruthy();
+    expect(container.textContent).toContain('Paros · 1');
+    cleanup();
+    const v = montar(DATOS, { cero: 'CERO-099' });
+    expect(v.container.querySelectorAll('.li')).toHaveLength(0);
+    expect(v.container.textContent).toContain('Sin eventos hasta el momento');
+    expect(v.container.querySelector('.seg')).toBeTruthy();
   });
   it('cambio de frecuencia: motivo, origen y caudal reales; «— no adquirido» si es null', () => {
     const { container } = montar(DATOS);

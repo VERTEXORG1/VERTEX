@@ -37,5 +37,6 @@ export async function fetchEnergia(periodo: PeriodoUtc | null, lote: number | nu
     precios: { tarifas: b.precios?.tarifas ?? [], productos: b.precios?.productos ?? [] },
     oportunidad: b.oportunidad ?? [],
     informe: b.informe ?? [],
+    equipos: b.equipos ?? [],
   };
 }

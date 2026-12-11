@@ -27,11 +27,11 @@ export function cintaSVG(x0: number, x1: number, y: number, h: number, activa: b
   return s;
 }
 
-export interface SelFlujo { linea: number | null; cero: string | null; loteId: number | null; momentoActiva: boolean }
+export interface SelFlujo { linea: number | null; cero: string | null; loteId: number | null; momentoActiva: boolean; rh?: number }
 
 export function flujoHtml(R: RespuestaProduccionC3, S: SelFlujo = { linea: null, cero: null, loteId: null, momentoActiva: false }): string {
-  const W = 1200, RH = 98.5, F = R.flujo, filas = seisFilas(R), mx = maxM2(filas), prom = F.kwhPorM2Prom, res = lineaResaltada(R, S.linea, S.cero);
-  let s = `<svg class="prd-sheet" viewBox="0 0 ${W} ${6 * RH + 60}" role="img" aria-label="Flujo de producción">`;
+  const W = 1200, RH = S.rh ?? 98.5, F = R.flujo, filas = seisFilas(R), mx = maxM2(filas), prom = F.kwhPorM2Prom, res = lineaResaltada(R, S.linea, S.cero);
+  let s = `<svg class="prd-sheet" data-fit="prod" data-w="${W}" viewBox="0 0 ${W} ${6 * RH + 60}" role="img" aria-label="Flujo de producción">`;
   [[10, 'LÍNEA'], [90, 'CINTA (PIEZAS / MIN)'], [388, 'LOTE EN CURSO'], [684, 'M² POR CALIDAD'], [950, 'KWH DE CEROS'], [1090, 'KWH / M²']].forEach(([x, t]) => { s += `<text x="${x}" y="20" class="prd-lbl" style="font-size:12px">${t}</text>`; });
   filas.forEach((L, i) => {
     const y = 40 + i * RH, cy = y + 32, a = L.activa, col = a ? LCOLV[L.linea] : '#3D4E54';
@@ -71,7 +71,7 @@ export function flujoHtml(R: RespuestaProduccionC3, S: SelFlujo = { linea: null,
     s += `<text x="1090" y="${cy + 3}" font-family="Consolas,monospace" font-size="22" font-weight="700" fill="${c2}">${fx(k, 3)}</text><rect x="1090" y="${cy + 12}" width="100" height="6" fill="#1F3038"/><rect x="1090" y="${cy + 12}" width="${wbar}" height="6" fill="${c2}"/><path d="M${1090 + 50} ${cy + 8}V${cy + 22}" stroke="#DCE6E2"/></g>`;
   });
   s += `<text x="1195" text-anchor="end" y="${6 * RH + 52}" font-size="12" fill="#86999A">raya = promedio planta ${fx(prom, 3)}</text></svg>`;
-  return `${F.mesCerrado ? '<div class="prd-mes">Mes cerrado: m² y kWh salen de ProduccionLoteCierre y ResumenMensualLinea.</div>' : ''}<div class="prd-strip"><div><small>m² del mes (líneas activas)</small><b>${fx(F.m2Total)}</b></div><div><small>kWh de CEROS</small><b>${fx(F.kwhTotal)}</b></div><div><small>kWh de CEROS por m²</small><b>${fx(prom, 3)}</b></div></div><div class="prd-marco" style="padding:8px;margin-top:12px"><span class="prd-mt">Flujo · línea → lote → m² → kWh</span>${s}</div>`;
+  return `${F.mesCerrado ? '<div class="prd-mes">Mes cerrado: m² y kWh salen de ProduccionLoteCierre y ResumenMensualLinea.</div>' : ''}<div class="prd-marco" style="padding:8px"><span class="prd-mt">Flujo · línea → lote → m² → kWh</span>${s}</div>`;
 }
 
 export function calendarioSvg(R: RespuestaProduccionC3, ahora = Date.now()): string {

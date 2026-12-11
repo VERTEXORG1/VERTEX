@@ -83,6 +83,13 @@ export function grupoDe(u: FilaUbicacion | undefined): { grupo: GrupoMapa; linea
   return { grupo: 'DISP', linea: null };
 }
 
+/** Corte efectivo = min(hasta, ultima llegada de la planta en el mes + 1 ms, porque el SQL usa «< corte»). Sin lecturas: hasta. */
+export function corteEfectivo(hasta: Date, ultima: Date | null): Date {
+  if (!ultima) return hasta;
+  const t = ultima.getTime() + 1;
+  return t < hasta.getTime() ? new Date(t) : hasta;
+}
+
 /** Un CERO al corte. cicloInicio: ultimo preventivo que reinicia; si no, max(inicio del plan, primera lectura). */
 export function calcularCero(f: FilaCiclo, u: FilaUbicacion | undefined, corte: Date): CicloCero {
   const cicloInicio = f.prev_ultimo ?? (f.primera && f.plan_desde ? (f.primera > f.plan_desde ? f.primera : f.plan_desde) : f.primera ?? f.plan_desde);
@@ -90,6 +97,7 @@ export function calcularCero(f: FilaCiclo, u: FilaUbicacion | undefined, corte: 
   const cadaHoras = num(f.plan_cada_horas) ?? (cadaDias !== null ? cadaDias * 24 : null);
   const horasCiclo = cicloInicio ? redondear((num(f.seg_ciclo) ?? 0) / 3600, 1) : null;
   const ritmoHorasDia = (num(f.n_7d) ?? 0) > 0 ? redondear((num(f.seg_7d) ?? 0) / 3600 / 7, 2) : null;
+  const horasCalendario = cicloInicio ? redondear(Math.max(0, corte.getTime() - cicloInicio.getTime()) / 3_600_000, 1) : null;
   const diasCiclo = cicloInicio ? Math.max(0, Math.floor((corte.getTime() - cicloInicio.getTime()) / DIA_MS)) : null;
   const sap = cicloInicio && cadaDias !== null ? new Date(cicloInicio.getTime() + cadaDias * DIA_MS) : null;
   let fechaHoras: Date | null = null;
@@ -113,6 +121,7 @@ export function calcularCero(f: FilaCiclo, u: FilaUbicacion | undefined, corte: 
     cicloRomano: romano(1 + (num(f.n_reinicios) ?? 0)),
     cicloInicio: iso(cicloInicio),
     diasCiclo,
+    horasCalendario,
     cadaDias,
     horasCiclo,
     cadaHoras,
@@ -157,9 +166,11 @@ export function armarOrden(o: FilaOrden): OrdenMant {
 export async function leerMantenimiento(entrada: EntradaMantenimiento, ahora: Date = new Date()): Promise<RespuestaMantenimiento> {
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
   const m = mesDelCorte(hasta);
+  const ultima = await repo.leerUltimaLlegada(m.desde, hasta < m.hasta ? hasta : m.hasta);
+  const corte = corteEfectivo(hasta, ultima);
   const [ciclos, ubic, cerrado, ordenes, repuestos, personal] = await Promise.all([
-    repo.leerCiclos(hasta),
-    repo.leerUbicaciones(hasta),
+    repo.leerCiclos(corte),
+    repo.leerUbicaciones(corte),
     repo.mesCerrado(`${m.mes}-01`),
     repo.leerOrdenes(desde, hasta),
     repo.leerRepuestos(m.desde, m.hasta),
@@ -167,9 +178,9 @@ export async function leerMantenimiento(entrada: EntradaMantenimiento, ahora: Da
   ]);
   const porNum = new Map(ubic.map((u) => [Number(u.equipo_num), u]));
   return {
-    corte: hasta.toISOString(),
+    corte: corte.toISOString(),
     mesCerrado: cerrado,
-    ceros: ciclos.map((f) => calcularCero(f, porNum.get(Number(f.equipo_num)), hasta)),
+    ceros: ciclos.map((f) => calcularCero(f, porNum.get(Number(f.equipo_num)), corte)),
     ordenes: ordenes.map(armarOrden),
     repuestos: repuestos.map((r) => {
       const hayInterv = (num(r.intervenciones_mes) ?? 0) > 0;
@@ -240,12 +251,18 @@ export async function leerKpi(entrada: { mes?: unknown }): Promise<RespuestaKpi>
       mttr.filter((x) => lineaDe(x.equipo_num) === l).map((x) => Number(x.horas)), pv.length ? pv.map(aTiempo) : null));
   }
 
-  const porCero = [...horas].sort((a, b) => Number(b.seg) - Number(a.seg)).slice(0, 12).map((h) => {
-    const n = Number(h.equipo_num);
-    const pv = prevValidos.filter((p) => p.equipo_num !== null && Number(p.equipo_num) === n);
-    return filaKpi(h.codigo, Number(h.seg) / 3600,
-      fallas.filter((f) => f.equipo_num !== null && Number(f.equipo_num) === n).reduce((a, f) => a + Number(f.fallas), 0),
-      mttr.filter((x) => x.equipo_num !== null && Number(x.equipo_num) === n).map((x) => Number(x.horas)), pv.length ? pv.map(aTiempo) : null);
-  });
+  // Todos los CEROS (ubicaciones) mas los que solo aparezcan en las horas; sin horas en el mes = 0 h (con datos del mes) o null (mes sin datos).
+  const segPorNum = new Map(horas.map((h) => [Number(h.equipo_num), Number(h.seg)]));
+  const ceros = new Map<number, string>(ubic.map((u) => [Number(u.equipo_num), u.codigo]));
+  for (const h of horas) if (!ceros.has(Number(h.equipo_num))) ceros.set(Number(h.equipo_num), h.codigo);
+  const porCero = [...ceros]
+    .map(([n, codigo]) => ({ n, codigo, seg: segPorNum.get(n) ?? 0 }))
+    .sort((a, b) => b.seg - a.seg || a.codigo.localeCompare(b.codigo))
+    .map(({ n, codigo, seg }) => {
+      const pv = prevValidos.filter((p) => p.equipo_num !== null && Number(p.equipo_num) === n);
+      return filaKpi(codigo, horas.length ? seg / 3600 : null,
+        fallas.filter((f) => f.equipo_num !== null && Number(f.equipo_num) === n).reduce((a, f) => a + Number(f.fallas), 0),
+        mttr.filter((x) => x.equipo_num !== null && Number(x.equipo_num) === n).map((x) => Number(x.horas)), pv.length ? pv.map(aTiempo) : null);
+    });
   return { mes: m.mes, planta, porLinea, porCero };
 }

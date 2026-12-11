@@ -27,6 +27,7 @@ export class ErrorBandeja extends Error {
 
 export interface EntradaBandeja {
   linea?: unknown;
+  cero?: unknown;
   desde?: unknown;
   hasta?: unknown;
 }
@@ -56,6 +57,12 @@ function lineaDe(valor: unknown): number | null {
   const m = typeof valor === 'string' ? /^L?(\d{1,2})$/i.exec(valor.trim()) : null;
   if (!m || Number(m[1]) < 1) throw new ErrorBandeja(400, 'Línea no válida (?linea=<número>).');
   return Number(m[1]);
+}
+
+function ceroDe(valor: unknown): string | null {
+  if (valor === undefined || valor === '') return null;
+  if (typeof valor !== 'string' || !/^[A-Z0-9-]{1,20}$/i.test(valor.trim())) throw new ErrorBandeja(400, 'CERO no válido (?cero=CERO-013).');
+  return valor.trim();
 }
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -195,8 +202,9 @@ export function calcularPareto(filas: FilaCaso[], causas: CausaParo[], desde: Da
 
 export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Date()): Promise<RespuestaBandeja> {
   const linea = lineaDe(entrada.linea);
+  const cero = ceroDe(entrada.cero);
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
-  const [filas, causasDb] = await Promise.all([repo.listarCasos(desde, hasta, linea), repo.listarCausas()]);
+  const [filas, causasDb] = await Promise.all([repo.listarCasos(desde, hasta, linea, cero), repo.listarCausas()]);
   const causas: CausaParo[] = causasDb.map((c) => ({ id: c.causa_id, codigo: c.codigo, nombre: c.nombre }));
   const casos = filas.map(armarCaso).sort((a, b) => (a.instante < b.instante ? 1 : a.instante > b.instante ? -1 : a.id.localeCompare(b.id)));
   return {

@@ -6,7 +6,7 @@ import { useRefresco } from '../dashboard/useRefresco';
 import { DashDona } from './DashDona';
 import { DashResumen, DashUbicacion } from './DashResumen';
 import { DashTendencia } from './DashTendencia';
-import { fetchResumen, fetchSeries, horaColombia, sumarDias } from './dash.service';
+import { diaColombia, fetchResumen, fetchSeries, horaColombia, sumarDias } from './dash.service';
 import { DIAS_DETALLE } from './DashTendencia';
 import type { DashEstado } from './dashEstado';
 import { useSeleccion } from './seleccion';
@@ -35,6 +35,9 @@ export function DashboardC3({ d, arbol }: { d: DashEstado; arbol: ArbolData | nu
   useEffect(() => { setCiclo(null); }, [cero, setCiclo]);
 
   const r = resumen.status === 'data' ? resumen.data : null;
+  const { setPrimerDia } = d;
+  const primer = r?.primer_dato ? diaColombia(r.primer_dato) : null;
+  useEffect(() => { setPrimerDia(cero ? primer : null); }, [cero, primer, setPrimerDia]);
   // Batería para el anillo de la barra: null del backend = «no aplica»; sin CERO o sin respuesta = «pendiente»
   const { setBateria } = d;
   const bat = r?.info.bateria;
@@ -52,7 +55,7 @@ export function DashboardC3({ d, arbol }: { d: DashEstado; arbol: ArbolData | nu
           <DashResumen cero={cero} r={r} d={d} />
         </div>
         <div className={styles.dbcol}>
-          <DashTendencia cero={cero} estado={series} d={d} rango={ventana} />
+          <DashTendencia cero={cero} estado={series} d={d} rango={ventana} bloques={r?.bloques ?? []} />
           <DashUbicacion arbol={arbol} cero={cero} r={r} />
         </div>
       </div>

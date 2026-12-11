@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { NodoRed, RespuestaRedC3 } from '../../../contracts/red';
 import { RedC3, RedVista } from '../RedC3';
+import { FranjaProvider, RanuraFranja } from '../franja';
+import { ArbolC3 } from '../ArbolC3';
 import { SeleccionProvider } from '../seleccion';
+import { nodosAtencion } from './datosRed';
 
 vi.mock('./red.service', () => ({ fetchRed: vi.fn() }));
 import { fetchRed } from './red.service';
@@ -27,7 +30,8 @@ const BASE: RespuestaRedC3 = {
   interrupciones: [],
   dias7: ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
 };
-const vista = (o: Partial<React.ComponentProps<typeof RedVista>> = {}, d: RespuestaRedC3 = BASE) => render(<RedVista datos={d} {...o} />);
+const conFranja = (el: React.ReactNode) => <FranjaProvider><RanuraFranja />{el}</FranjaProvider>;
+const vista = (o: Partial<React.ComponentProps<typeof RedVista>> = {}, d: RespuestaRedC3 = BASE) => render(conFranja(<RedVista datos={d} {...o} />));
 
 describe('Red y nodos (boceto con datos reales)', () => {
   it('nodos ok/débil/sin con sus colores, textos y barra «en memoria»; paquetes solo en los que hay señal', () => {
@@ -44,8 +48,17 @@ describe('Red y nodos (boceto con datos reales)', () => {
     expect(t.querySelectorAll('animateMotion')).toHaveLength(4 + 3);
     expect(t.textContent).toContain('AP-1 · banco <1>');
     expect(t.querySelector('b')).toBeNull();
-    expect(container.querySelector('.strip')!.textContent).toContain('97,5 %');
-    expect(container.querySelector('.strip')!.textContent).toContain('−67');
+    expect(container.querySelector('.strip')).toBeNull();
+  });
+
+  it('las 5 cajas van en la franja, en su orden, con «—» si falta el dato', () => {
+    const { container, rerender } = vista();
+    const c = container.querySelector('.rdCajas')!;
+    expect(Array.from(c.querySelectorAll('small')).map((x) => x.textContent)).toEqual(['Nodos', 'Con señal', 'Señal débil (< −75 dBm)', 'Ventanas recibidas hoy', 'Meta de señal']);
+    expect(Array.from(c.querySelectorAll('b')).map((x) => x.textContent)).toEqual(['4', '2', '1', '97,5 %', '−67']);
+    expect(container.querySelector('.vxRed .rdCajas')).toBeNull();
+    rerender(conFranja(<RedVista datos={{ ...BASE, resumen: { ...BASE.resumen, ventanasHoyPct: null } }} />));
+    expect(container.querySelectorAll('.rdCajas b')[3].textContent).toBe('—');
   });
 
   it('tabla RSSI ordenada por promedio ascendente con «Repotenciar»; sin dato → «—»', () => {
@@ -60,8 +73,13 @@ describe('Red y nodos (boceto con datos reales)', () => {
   it('sin interrupciones → texto; con interrupciones → barras en el eje de 7 días', () => {
     const { container, rerender } = vista();
     expect(container.textContent).toContain('Sin interrupciones registradas en los últimos 7 días');
+    const vacio = container.querySelector('svg[aria-label="Interrupciones de 7 días"]')!;
+    expect(vacio.querySelectorAll('rect')).toHaveLength(0);
+    expect(vacio.textContent).toContain('28/11');
+    expect(vacio.textContent).toContain('CORTE DE ENERGÍA');
+    expect(vacio.textContent).toContain('BAJÓN DE TENSIÓN');
     const d = { ...BASE, interrupciones: [{ clase: 'CORTE_ENERGIA', inicio: '2026-12-01T10:00:00Z', fin: null, duracionMin: 30, linea: null, nodosAfectados: 4 }] };
-    rerender(<RedVista datos={d} />);
+    rerender(conFranja(<RedVista datos={d} />));
     const s = container.querySelector('svg[aria-label="Interrupciones de 7 días"]')!;
     expect(s.querySelectorAll('rect')).toHaveLength(1);
     expect(s.textContent).toContain('01/12');
@@ -72,7 +90,7 @@ describe('Red y nodos (boceto con datos reales)', () => {
     const { container, rerender } = vista();
     expect(container.querySelector('svg[aria-label="Receptor de banco"]')!.textContent).toContain('Sin receptores de banco en la base');
     expect(container.querySelector('svg[aria-label="Receptor de banco"] circle')).toBeNull();
-    rerender(<RedVista datos={{ ...BASE, receptores: [{ nodo: 'ND-RXB1', lugar: 'BANCO 1', balizaReferencia: null }] }} />);
+    rerender(conFranja(<RedVista datos={{ ...BASE, receptores: [{ nodo: 'ND-RXB1', lugar: 'BANCO 1', balizaReferencia: null }] }} />));
     const t = container.querySelector('svg[aria-label="Receptor de banco"]')!.textContent!;
     expect(t).toContain('ND-RXB1');
     expect(t).toContain('referencia —');
@@ -94,8 +112,43 @@ describe('Red y nodos (boceto con datos reales)', () => {
     fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
     expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('2');
     expect(r.container.textContent).toContain('resaltado: ND-2');
+    expect(r.container.querySelector('.rdFranja')!.textContent).toContain('resaltado: ND-2');
+    // otro clic en el mismo nodo no lo quita
+    fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
+    expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('2');
     fireEvent.click(r.container.querySelector('tbody tr[data-red="1"]')!);
     expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('1');
+    fireEvent.click(r.container.querySelector('.rdQuitar')!);
+    expect(r.container.querySelector('rect[data-foco]')).toBeNull();
+    expect(r.container.querySelector('.rdRes')).toBeNull();
+  });
+
+  it('ficha del nodo al clic en el nodo: datos de la base y «—» donde el contrato no trae; botones pendientes deshabilitados', () => {
+    const r = vista();
+    expect(r.container.querySelector('.rdDrawer')).toBeNull();
+    fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
+    const f = r.container.querySelector('.rdDrawer')!;
+    expect(f.textContent).toContain('Ficha · nodo ESP32');
+    expect(f.textContent).toContain('ND-2');
+    expect(f.textContent).toContain('-80 dBm');
+    expect(f.textContent).toContain('L1-C02');
+    const dd = (t: string) => Array.from(f.querySelectorAll('dt')).find((x) => x.textContent === t)!.nextElementSibling!.textContent;
+    expect(dd('Firmware')).toBe('—');
+    expect(dd('Errores Modbus')).toBe('—');
+    expect(dd('Reinicios')).toBe('0 · último: —');
+    expect((f.querySelector('button.btn') as HTMLButtonElement).disabled).toBe(true);
+    expect(Array.from(f.querySelectorAll('button.btn')).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    // una fila de la tabla resalta pero no abre la ficha: la cierra (clic fuera)
+    fireEvent.click(r.container.querySelector('tbody tr[data-red="1"]')!);
+    expect(r.container.querySelector('.rdDrawer')).toBeNull();
+    fireEvent.click(r.container.querySelector('g.tm[data-red="1"]')!);
+    fireEvent.click(r.container.querySelector('.rdDrawer .fx')!);
+    expect(r.container.querySelector('.rdDrawer')).toBeNull();
+  });
+
+  it('atención: sin señal, débil o con 4+ reinicios; el resto no', () => {
+    const ns = [...BASE.nodos, nodo(5, 2, 1, { reinicios: 4 }), nodo(6, 2, 2, { reinicios: 3 })];
+    expect(nodosAtencion(ns).map((x) => [x.nodo.nodoNum, x.motivo])).toEqual([[2, 'debil'], [3, 'sin'], [5, 'reinicios']]);
   });
 
   it('escapa textos de la base', () => {
@@ -112,5 +165,24 @@ describe('RedC3 (con servicio simulado)', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Servidor VERTEX'));
     expect(vi.mocked(fetchRed)).toHaveBeenCalled();
     expect(document.body.textContent).toContain('ND-3');
+  });
+});
+
+describe('Panel «Atención» del árbol con la pestaña Red', () => {
+  it('lista los nodos que piden atención; el clic los resalta en Red; sin la pestaña Red no aparece', async () => {
+    vi.mocked(fetchRed).mockResolvedValue(BASE);
+    const arbol = { actualizado: '2026-12-04T15:00:00Z', lineas: [], fuera: [] };
+    const sinRed = render(<SeleccionProvider><ArbolC3 arbol={arbol} /></SeleccionProvider>);
+    expect(sinRed.queryByTestId('atencion-red')).toBeNull();
+    cleanup();
+    const { container, findByTestId } = render(<SeleccionProvider><ArbolC3 arbol={arbol} /><RedC3 /></SeleccionProvider>);
+    const p = await findByTestId('atencion-red');
+    await waitFor(() => expect(p.textContent).toContain('Sin señal · ND-3'));
+    expect(p.textContent).toContain('Señal débil · ND-2');
+    expect(p.textContent).toContain('-80 dBm');
+    expect(p.textContent).not.toContain('ND-1');
+    expect((p.querySelector('button[disabled]') as HTMLButtonElement).title).toBe('Pendiente: sin ruta en el backend');
+    fireEvent.click(p.querySelector('[data-atencion="3"]')!);
+    expect(container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('3');
   });
 });

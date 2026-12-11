@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { RespuestaBandeja, SerieCaso } from '../../contracts/bandeja';
 import { DEMO_MODE } from '../../shared/api';
@@ -11,7 +11,8 @@ import type { LineaPlanta } from '../consola/planta.types';
 import { puedeVerConsola } from '../consola/puedeVerConsola';
 import { construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { crearBandeja } from './bandeja/bandejaSvg';
+import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
+import { EnFranja } from './franja';
 import { filtrarCasos } from './bandeja/datosBandeja';
 import { fetchBandeja, fetchSerieCaso } from './bandeja/bandeja.service';
 import { useSeleccion } from './seleccion';
@@ -25,6 +26,8 @@ interface Props {
   equipos?: EquipoArbol[] | null;
   /** Línea elegida en el árbol (filtra la lista) */
   linea?: number | null;
+  /** CERO elegido en el árbol: solo sus casos (null: todos) */
+  cero?: string | null;
   /** GET /api/bandeja; null mientras carga o si falló */
   datos: RespuestaBandeja | null;
   cargando?: boolean;
@@ -37,13 +40,13 @@ interface Props {
 }
 
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [] };
-const CLAVES = '[data-toast],[data-band],[data-bjsub],[data-bjf],[data-eq],[data-caja]';
+const CLAVES = '[data-toast],[data-band],[data-bjf],[data-eq],[data-caja]';
 
 /**
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, datos, cargando = false, serie = null, onCaso, onIr }: Props) {
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr }: Props) {
   const [sub, setSub] = useState('rev');
   const [bfil, setBfil] = useState<string | null>(null);
   const [band, setBand] = useState<string | null>(null);
@@ -54,13 +57,60 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const ahora = useMemo(() => Date.now(), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const D = useMemo(() => construirDatos(arbol, planta, equipos, null), [arbol, planta, equipos]);
   const R = datos ?? VACIA;
-  const items = filtrarCasos(R.casos, { sub, bfil, linea });
+  const items = filtrarCasos(R.casos, { sub, bfil, linea, cero });
   const efectivo = sub === 'pareto' ? null : (items.find((c) => c.id === band) ?? items[0])?.id ?? null;
   useEffect(() => { onCaso?.(efectivo); }, [efectivo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Al cambiar de CERO el filtro de tipo vuelve a «Todos los tipos»
+  useEffect(() => { setBfil(null); }, [cero]);
+  const mes = useMemo(() => {
+    const ms = R.periodo.desde ? new Date(R.periodo.desde).getTime() : ahora;
+    return new Date(Number.isFinite(ms) ? ms : ahora).toLocaleDateString('es-CO', { month: 'long', timeZone: 'America/Bogota' });
+  }, [R.periodo.desde, ahora]);
   const html = useMemo(() => {
-    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, band: efectivo, causaSel, frecMot, serie, ahora });
+    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, band: efectivo, causaSel, frecMot, serie, ahora, mes });
     return B.vistaBandeja();
-  }, [D, R, cargando, datos, sub, bfil, linea, efectivo, causaSel, frecMot, serie, ahora]);
+  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes]);
+
+  // Port de ajustarBandeja del boceto: columnas .casog al ancho W que evita el desborde vertical; gráfica del alto del marco
+  const itemEf = items.find((c) => c.id === efectivo) ?? null;
+  const ajustar = useCallback(() => {
+    const raizEl = raiz.current;
+    const cg = raizEl?.querySelector('.casog') as HTMLElement | null;
+    const e = cg?.querySelector('svg.esc') as SVGSVGElement | null;
+    const mk = e?.closest('.marco') as HTMLElement | null;
+    const cd = cg?.querySelector('.casod') as HTMLElement | null;
+    if (!raizEl || !cg || !e || !mk || !cd || !itemEf || !cg.clientWidth) return;
+    let v: HTMLElement | null = raizEl.parentElement;
+    while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
+    if (!v) return;
+    const orig = cd.innerHTML;
+    cd.innerHTML = '';
+    const vb = e.viewBox?.baseVal;
+    if (!vb || !vb.height) { cd.innerHTML = orig; return; }
+    const asp = vb.width / vb.height, total = cg.clientWidth - 14, minG = Math.max(300, total * 0.42);
+    e.style.maxHeight = 'none';
+    let W = Math.max(260, total - minG);
+    cg.style.gridTemplateColumns = `${W}px minmax(0,1fr)`;
+    for (let i = 0; i < 8; i++) {
+      const sobra = v.scrollHeight - v.clientHeight;
+      if (sobra <= 0) break;
+      W = Math.max(260, W - sobra * asp - 2);
+      cg.style.gridTemplateColumns = `${W}px minmax(0,1fr)`;
+    }
+    const w = cd.getBoundingClientRect().width, h = Math.floor(mk.getBoundingClientRect().height - 4);
+    const g = serie === 'cargando' ? '' : grafCaso(itemEf, serie && typeof serie === 'object' ? serie : null, Math.max(240, Math.round((520 * h) / Math.max(1, w))));
+    if (!g) { cd.innerHTML = orig; return; }
+    cd.innerHTML = g;
+    const gr = cd.querySelector('svg');
+    if (gr) { gr.style.height = `${h}px`; gr.style.width = '100%'; }
+  }, [itemEf, serie]);
+  useLayoutEffect(() => { ajustar(); }, [ajustar, html]);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const alRedim = () => { clearTimeout(t); t = setTimeout(ajustar, 150); };
+    window.addEventListener('resize', alRedim);
+    return () => { clearTimeout(t); window.removeEventListener('resize', alRedim); };
+  }, [ajustar]);
 
   const mostrarAviso = useCallback((t: string) => {
     setAviso(t);
@@ -72,7 +122,6 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     if (!g) return;
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
-    if (d.bjsub) return setSub(d.bjsub);
     if (d.bjf != null) return setBfil((a) => (d.bjf === '' || a === d.bjf ? null : d.bjf!));
     if (d.band) return setBand(d.band);
     if (d.eq) {
@@ -106,6 +155,16 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
 
   return (
     <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} role="presentation">
+      <EnFranja>
+        <div className="bjFranja">
+          <span className="bjTexto">Lectura cada segundo · regla con umbral · advertencia posible · una persona revisa</span>
+          <div className="subs">
+            {SUBS_BJ.map(([k, n]) => (
+              <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+            ))}
+          </div>
+        </div>
+      </EnFranja>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       {aviso && <div className="plToast" role="status">{aviso}</div>}
@@ -116,10 +175,11 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
 export function BandejaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestana?: (p: Destino) => void }) {
   const admin = puedeVerConsola() || DEMO_MODE;
   const { seleccion, periodo, elegirCero, irA } = useSeleccion();
+  const cero = seleccion.cero;
   const planta = useBackend(admin ? 'planta-c3' : null, () => leerPlanta());
   const eq = useBackend('equipos-c3', (s) => fetchEquipos(s));
   const lin = seleccion.linea;
-  const ban = useBackend(`bandeja|${lin ?? ''}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchBandeja(lin, periodo, s));
+  const ban = useBackend(`bandeja|${lin ?? ''}|${cero ?? ''}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchBandeja(lin, periodo, s, cero));
   const [caso, setCaso] = useState<string | null>(null);
   const ser = useBackend(caso ? `serie|${caso}` : null, (s) => fetchSerieCaso(caso!, s));
   const serie = !caso ? null : ser.status === 'data' ? ser.data : ser.status === 'error' ? 'error' : 'cargando';
@@ -135,6 +195,7 @@ export function BandejaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestan
         planta={planta.status === 'data' ? planta.data : null}
         equipos={eq.status === 'data' ? eq.data : null}
         linea={lin}
+        cero={cero}
         datos={ban.status === 'data' ? ban.data : null}
         cargando={ban.status === 'loading' || ban.status === 'idle'}
         serie={serie}

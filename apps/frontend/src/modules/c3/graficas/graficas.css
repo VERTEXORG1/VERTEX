@@ -1,5 +1,5 @@
 /* Gráficas C3: reglas del boceto (boceto_C3_aprobado.html 689–745 + base compartida .seg .tgl .inp .btn .chip .pl .plt .th .lista .tabla .nota .plano); todo bajo .vxGraf */
-.vxGraf{--net:#A98BFF;--ok:#5FE29A;--warn:#F6B83C;--err:#FF5468;--off:#90A4AE;--dim:#5B737E;--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;min-width:0}
+.vxGraf{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;min-width:0}
 .vxGraf *{box-sizing:border-box}
 .vxGraf .th{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;padding:8px 14px 3px;font-weight:600;display:flex;justify-content:space-between}
 .vxGraf .tgl{background:none;border:1px solid var(--ln2);border-radius:3px;padding:3px 7px;font-size:11px;cursor:pointer;color:var(--mute)}
@@ -33,7 +33,7 @@
 .vxGraf .tabla td.r,.vxGraf .tabla th.r{text-align:right}
 .vxGraf .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
 .vxGraf .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:22px 10px 10px;margin:10px 0;min-width:0}
-.vxGraf .plano::before{content:"BORRADOR · por pulir";position:absolute;top:4px;left:8px;font:10px var(--m);letter-spacing:.08em;color:#E6A23C;pointer-events:none;z-index:3;white-space:nowrap}
+.vxGraf .plano::before{content:"BORRADOR · por pulir";position:absolute;top:4px;left:8px;font:10px var(--m);letter-spacing:.08em;color:var(--warn);pointer-events:none;z-index:3;white-space:nowrap}
 .vxGraf .plano[data-pend]:hover::before{content:"BORRADOR · por pulir · " attr(data-pend);white-space:normal;max-width:min(560px,calc(100% - 16px));background:var(--pan);border:1px solid #E6A23C;border-radius:4px;padding:3px 6px;top:2px;left:6px}
 .vxGraf .gx{display:flex;flex-direction:column;gap:10px;min-width:0}
 .vxGraf .gbar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;overflow:hidden}

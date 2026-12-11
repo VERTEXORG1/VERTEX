@@ -6,7 +6,7 @@
  */
 import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
 import { formatearDiaMes, formatearFechaHora } from '../../../shared/hora/horaColombia';
-import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, duracionMin, filasPorCero, frac, rangoHoras, ultimaOrden } from './datosMant';
+import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, duracionMin, filasPorCero, frac, ultimaOrden } from './datosMant';
 
 export const SUBS_MANT: [string, string][] = [['ciclo', 'Ciclo: SAP y horas'], ['ordenes', 'Órdenes'], ['rep', 'Repuestos']];
 
@@ -40,23 +40,33 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
   const porCero = new Map<string, CicloCero>();
   R.ceros.forEach((c) => porCero.set(c.cero, c));
   const c = E.sel ? porCero.get(E.sel) ?? null : null;
+  /** Horas de calendario SAP al corte: las exactas del contrato o, si no vienen, días del ciclo × 24 */
+  const hCal = (k: CicloCero): number | null => {
+    const h = (k as CicloCero & { horasCalendario?: number | null }).horasCalendario;
+    return h ?? (k.diasCiclo == null ? null : k.diasCiclo * 24);
+  };
+  const fCal = (k: CicloCero): number | null => { const h = hCal(k); return h == null || !k.cadaDias ? null : h / (k.cadaDias * 24); };
+  const alCorte = (() => { const s = formatearFechaHora(R.corte); return s === '—' ? '' : ` · al ${s.slice(0, 5)} ${s.slice(11)}`; })();
+
+  const grupos = GRUPOS.map((g) => [g, R.ceros.filter((x) => x.grupo === g).slice(0, MAX_POR_GRUPO), COLOR_GRUPO[g]] as const);
+  const dibujados = grupos.reduce((a, g) => a + g[1].length, 0);
+  const sinDibujar = R.ceros.length - dibujados;
 
   function mapa(): string {
-    const grupos = GRUPOS.map((g) => [g, R.ceros.filter((x) => x.grupo === g).slice(0, MAX_POR_GRUPO), COLOR_GRUPO[g]] as const);
     let m = `<svg class="sheet" viewBox="0 0 640 ${grupos.length * 50 + 10}" role="img" aria-label="Mapa de desgaste">`;
     grupos.forEach(([n, cs, col], gi) => {
       const y = 30 + gi * 50;
       m += `<text x="4" y="${y + 5}" font-family="Consolas,monospace" font-weight="700" font-size="13" fill="${col}">${n}</text>`;
       cs.forEach((x, j) => {
-        const cx = 66 + j * 57, fd = frac(x.diasCiclo, x.cadaDias), fhh = frac(x.horasCiclo, x.cadaHoras), sel = x.cero === E.sel;
-        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/><g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${pad(x.equipoNum)}</text>${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)} · SAP ${x.diasCiclo == null ? '—' : fx(x.diasCiclo * 24)} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales</title></g>`;
+        const cx = 66 + j * 57, fd = fCal(x), fhh = frac(x.horasCiclo, x.cadaHoras), sel = x.cero === E.sel;
+        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/><g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${pad(x.equipoNum)}</text>${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)} · SAP ${fx(hCal(x))} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales</title></g>`;
       });
     });
     return m + '</svg>';
   }
 
   function reloj(k: CicloCero): string {
-    const fH = frac(k.horasCiclo, k.cadaHoras), fD = frac(k.diasCiclo, k.cadaDias);
+    const fH = frac(k.horasCiclo, k.cadaHoras), fD = fCal(k);
     let r = `<svg class="sheet" viewBox="0 0 440 330" role="img" aria-label="Ciclo de ${esc(k.cero)}">`;
     r += anillo(160, 160, 128, 18, fD, colSap(fD)) + anillo(160, 160, 100, 12, fH, colCiclo(fH));
     for (let i = 0; i < 60; i++) {
@@ -68,7 +78,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       r += `<path d="M160 160L${(160 + 118 * Math.cos(an)).toFixed(1)} ${(160 + 118 * Math.sin(an)).toFixed(1)}" stroke="#DCE6E2" stroke-width="2"/>`;
     }
     r += `<circle cx="160" cy="160" r="5" fill="#DCE6E2"/>`;
-    r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">${k.diasCiclo == null ? '—' : fx(k.diasCiclo * 24) + ' h'}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${k.cadaDias == null ? '—' : fx(k.cadaDias * 24) + ' h'} · CALENDARIO SAP</text>
+    r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">${hCal(k) == null ? '—' : fx(hCal(k)) + ' h'}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${k.cadaDias == null ? '—' : fx(k.cadaDias * 24) + ' h'} · CALENDARIO SAP</text>
     <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="${colCiclo(fH)}">${k.horasCiclo == null ? '—' : fx(k.horasCiclo)} / ${k.cadaHoras == null ? '—' : fx(k.cadaHoras)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>`;
     r += `<g font-size="11"><rect x="300" y="40" width="10" height="10" fill="#F6B83C"/><text x="314" y="49" fill="#DCE6E2">Horas calendario SAP</text><rect x="300" y="62" width="10" height="10" fill="#5FE29A"/><text x="314" y="71" fill="#DCE6E2">Horas reales VERTEX</text><text x="300" y="90" fill="#86999A" font-size="10">Rojo: tiempo cumplido</text></g></svg>`;
     return r;
@@ -117,7 +127,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     }
     const estMes = E.mesCorte < 0 ? '—' : E.kmes === E.mesCorte && !R.mesCerrado ? 'Mes en curso' : E.kmes <= E.mesCorte ? 'mes cerrado' : '—';
     return `<section class="plano" data-pend="elegir el rango (mes, trimestre, ciclo); tendencia por mes; filtrar por tipo de falla"><div class="sec">Fiabilidad del mantenimiento · MTBF · MTTR · preventivo a tiempo</div>
-    <div class="row" style="margin:6px 0">${MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}" style="padding:4px 9px;font-size:11px">${m}</button>`).join('')}<span style="color:var(--mute);font-size:11px;margin-left:8px">${estMes}</span></div>
+    <div class="row" style="margin:6px 0">${MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}"${E.mesCorte >= 0 && i > E.mesCorte ? ' disabled' : ''} style="padding:4px 9px;font-size:11px">${m}</button>`).join('')}<span style="color:var(--mute);font-size:11px;margin-left:8px">${estMes}</span></div>
     <div class="kpiM"><div class="k"><small>MTBF planta</small><b>${tot ? fm(tot.mtbf, 'h') : '—'}</b></div><div class="k"><small>MTTR planta</small><b>${tot ? fm(tot.mttr, 'h') : '—'}</b></div><div class="k"><small>Preventivo a tiempo</small><b style="${colCump(tot?.preventivoATiempo ?? null)}">${tot?.preventivoATiempo == null ? '—' : fx(tot.preventivoATiempo) + ' %'}</b></div></div>
     <div class="grid2"><div class="lista" style="padding:4px 8px"><table class="tabla">${cab('Por línea')}<tbody>${lin}</tbody></table></div>
     <div class="lista" style="padding:4px 8px"><table class="tabla">${cab('Por CERO')}<tbody>${cer}</tbody></table><small style="color:var(--mute)">Elegido en el mapa de desgaste + los 4 de menor MTBF.</small></div></div>
@@ -134,7 +144,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     cols.forEach(([n, col]) => {
       h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}</div>`;
       R.ordenes.filter((o) => o.columna === n).slice(0, 200).forEach((o) => {
-        h += `<div class="eslabon" style="margin:8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.id)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
+        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.id)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
       });
       h += '</div>';
     });
@@ -150,23 +160,33 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     return `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Código</th><th>Repuesto</th><th>Tipo de componente</th><th class="r">Usados (mes)</th><th class="r">Veces sin existencia</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
 
-  function vistaMant(): string {
-    const subs = `<div class="subs" style="margin:0 0 8px;justify-content:flex-end">${SUBS_MANT.map(([k, n]) => `<button type="button" class="subc ${E.sub === k ? 'on' : ''}" data-msub="${k}">${n}</button>`).join('')}</div>`;
-    if (E.sub === 'ordenes') return subs + ordenesMant();
-    if (E.sub === 'rep') return subs + repuestosMant();
-    if (!c) return subs + `<p class="nota">${E.cargando ? 'Cargando…' : '—'}</p>` + mantKpi();
-    const rg = rangoHoras(R.ceros);
-    const posibles = c.cadaDias == null ? '—' : fx(c.cadaDias * 24);
-    const antes = c.fechaSap && c.fechaHoras ? (Date.parse(c.fechaSap) <= Date.parse(c.fechaHoras) ? 'SAP' : 'Horas') : '—';
-    let h = subs;
-    if (R.mesCerrado) h += `<div class="mes">Mes cerrado: las horas salen de ResumenMensualEquipo (seg_marcha del mes).</div>`;
-    h += `<div class="strip"><div><small>SAP · preventivo por calendario</small><b>${posibles} h</b><i>calendario (${c.cadaDias ?? '—'} d × 24 h)</i></div><div><small>VERTEX · horas reales en esos ${c.cadaDias ?? '—'} días</small><b>${rg ? `≈ ${fx(rg[0])}–${fx(rg[1])} h` : '—'}</b><i>de marcha, de ${posibles} h posibles</i></div><div><small>Qué llega primero</small><b style="color:#F6B83C">${antes}</b><i>${antes === 'SAP' ? 'antes de gastar las horas reales' : antes === 'Horas' ? 'antes de que SAP pida el preventivo' : '—'}</i></div></div>`;
-    h += `<div class="grid2" style="margin-top:16px"><div class="marco" style="padding:12px 10px 4px"><span class="mt">Mapa de desgaste · ${R.ceros.length} CEROS · aro exterior horas calendario SAP · aro interior horas reales VERTEX</span>${mapa()}</div>
-    <div class="marco" style="padding:12px"><span class="mt">${esc(c.cero)} · calendario SAP contra horas reales</span>${reloj(c)}
-    ${capsula(c)}
-    <div class="row" style="margin-top:10px"><button class="btn pri" data-toast="Aviso: la creación de la orden preventiva (IntervencionesMantenimiento) aún no está disponible">Programar orden SAP</button><button class="btn" data-eq="${esc(c.cero)}">Ver equipo →</button></div></div></div>`;
-    return h + hitos() + mantKpi();
+  /** Las tres cajas informativas de la franja (título, valor, pie, color del valor) */
+  function cajasFranja(): { t: string; b: string; i: string; color?: string }[] {
+    const posibles = c?.cadaDias == null ? '—' : fx(c.cadaDias * 24);
+    const antes = c?.fechaSap && c?.fechaHoras ? (Date.parse(c.fechaSap) <= Date.parse(c.fechaHoras) ? 'SAP' : 'Horas') : '—';
+    return [
+      { t: `SAP · horas calendario al corte${alCorte}`, b: c && hCal(c) != null ? `${fx(hCal(c))} h` : '—', i: `de ${posibles} h (${c?.cadaDias ?? '—'} d × 24 h)` },
+      { t: `VERTEX · horas reales al corte${alCorte}`, b: c?.horasCiclo == null ? '—' : `${fx(c.horasCiclo)} h`, i: `de marcha, de ${fx(c?.cadaHoras)} h del plan` },
+      { t: 'Lo que llegue primero', b: antes, i: antes === 'SAP' ? 'antes de gastar las horas reales' : antes === 'Horas' ? 'antes de que SAP pida el preventivo' : '—', color: '#F6B83C' },
+    ];
   }
 
-  return { vistaMant };
+  function vistaMant(): string {
+    if (E.sub === 'ordenes') return ordenesMant();
+    if (E.sub === 'rep') return repuestosMant();
+    const titMapa = `Mapa de desgaste · ${dibujados} CEROS${sinDibujar > 0 ? ` (${sinDibujar} sin dibujar)` : ''} · aro exterior horas calendario SAP · aro interior horas reales VERTEX${alCorte}`;
+    const eligeUno = `<p class="nota">Elige un CERO en el árbol o en el mapa</p>`;
+    let h = '';
+    if (R.mesCerrado) h += `<div class="mes on">Mes cerrado: las horas salen de ResumenMensualEquipo (seg_marcha del mes).</div>`;
+    const der = c
+      ? `<span class="mt">${esc(c.cero)} · calendario SAP contra horas reales</span>${reloj(c)}
+    ${capsula(c)}
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-toast="Aviso: la creación de la orden preventiva (IntervencionesMantenimiento) aún no está disponible">Programar orden SAP</button><button class="btn" data-eq="${esc(c.cero)}">Ver equipo →</button></div>`
+      : `<span class="mt">Calendario SAP contra horas reales</span>${E.cargando ? '<p class="nota">Cargando…</p>' : eligeUno}`;
+    h += `<div class="grid2"><div class="marco" style="padding:12px 10px 4px"><span class="mt">${titMapa}</span>${mapa()}</div>
+    <div class="marco" style="padding:12px">${der}</div></div>`;
+    return h + (c ? hitos() : `<section class="plano">${eligeUno}</section>`) + mantKpi();
+  }
+
+  return { vistaMant, cajasFranja };
 }

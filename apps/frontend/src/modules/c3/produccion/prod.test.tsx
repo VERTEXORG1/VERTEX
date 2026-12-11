@@ -8,7 +8,8 @@ vi.mock('../../consola/produccion/produccion.service', () => ({
 }));
 import { accionLote, validarPrograma } from '../../consola/produccion/produccion.service';
 import { fetchLoteC3 } from './prod.service';
-import { ProduccionVista } from '../ProduccionC3';
+import { ProduccionVista as Vista } from '../ProduccionC3';
+import { FranjaProvider, RanuraFranja } from '../franja';
 import { calendarioSvg } from './prodSvg';
 import { hoyEnMes, maxM2 } from './datosProd';
 
@@ -36,6 +37,8 @@ const DATOS: RespuestaProduccionC3 = {
   ],
   programa: null, modificaciones: [],
 };
+type PV = Parameters<typeof Vista>[0];
+const ProduccionVista = (p: PV) => <FranjaProvider><RanuraFranja /><Vista {...p} /></FranjaProvider>;
 const sub = (n: string) => fireEvent.click(screen.getByRole('button', { name: n }));
 
 describe('Producción (boceto con datos reales)', () => {
@@ -58,7 +61,7 @@ describe('Producción (boceto con datos reales)', () => {
     const d = { ...DATOS, flujo: { ...DATOS.flujo, m2Total: null, kwhTotal: null, kwhPorM2Prom: null, mesCerrado: false, filas: [fila(2, { activa: true, estadoCalendario: 'ACTIVA', lote: { loteId: 1, codigo: 'A', producto: 'P', formato: 'F', estado: 'X', avancePct: null, ceros: [] } })] } };
     const { container } = render(<ProduccionVista datos={d} />);
     expect(container.querySelector('.prd-mes')).toBeNull();
-    expect(container.querySelector('.prd-strip')!.textContent).toContain('—');
+    expect(screen.getByTestId('franja-ranura').textContent).toContain('—');
     expect(container.querySelector('svg')!.nextElementSibling).toBeDefined();
   });
   it('maxM2 y hoyEnMes', () => {
@@ -106,6 +109,7 @@ describe('Producción (boceto con datos reales)', () => {
     const { rerender } = render(<ProduccionVista datos={DATOS} />);
     sub('Programa del mes');
     expect(screen.getByText('Sin programa para el mes')).toBeTruthy();
+    expect(screen.getByTestId('franja-ranura').textContent).toContain('Modificaciones');
     rerender(<ProduccionVista datos={{ ...DATOS, programa: { programaId: 1, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
       filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: null, umbralPct: null, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] } }} />);
     expect(screen.getByText('Sin modificaciones registradas.')).toBeTruthy();

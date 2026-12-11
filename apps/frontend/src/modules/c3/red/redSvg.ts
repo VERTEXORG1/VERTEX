@@ -27,6 +27,20 @@ export function paquete(path: string, dur: number, beg: number, color = '#A98BFF
   return `<circle r="${r}" fill="${color}" opacity="0"><animateMotion dur="${dur}s" begin="${beg}s" repeatCount="indefinite" path="${path}"/><animate attributeName="opacity" dur="${dur}s" begin="${beg}s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;.08;.9;1"/></circle>`;
 }
 
+export interface CajaRed { t: string; b: string; i: string; color?: string }
+/** Las 5 cajas de la franja (boceto, vistaRed): Nodos · Con señal · Señal débil · Ventanas hoy · Meta de señal; lo que falta, «—» */
+export function cajasRed(R: RespuestaRedC3): CajaRed[] {
+  const r = R.resumen;
+  const conSenal = r.conSenal != null && r.debiles != null ? r.conSenal - r.debiles : null;
+  return [
+    { t: 'Nodos', b: fx(r.nodos), i: '' },
+    { t: 'Con señal', b: fx(conSenal), i: '', color: 'var(--ok)' },
+    { t: 'Señal débil (< −75 dBm)', b: fx(r.debiles), i: '', color: 'var(--warn)' },
+    { t: 'Ventanas recibidas hoy', b: r.ventanasHoyPct == null ? '—' : `${fx(r.ventanasHoyPct, 1)} %`, i: '' },
+    { t: 'Meta de señal', b: String(RSSI_META).replace('-', '−'), i: 'dBm' },
+  ];
+}
+
 export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
   const colorNodo = (k: NodoRed): string => (k.estado === 'sin' ? '#FF5468' : k.estado === 'debil' ? '#F6B83C' : '#5FE29A');
 
@@ -70,7 +84,8 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
       const an = `${ap.nombre}${ap.lado ? ' · ' + ap.lado : ''}`;
       const pa = `M${ax} ${ay - 20}C${ax} 80 ${srv[0]} 110 ${srv[0]} ${srv[1] + 24}`;
       s += `<path d="${pa}" class="netl"/>` + paquete(pa, 2.2, beg) + paquete(pa, 2.2, beg + 1.1);
-      s += `<rect x="${ax - 90}" y="${ay - 20}" width="180" height="40" class="hb"/><text x="${ax}" y="${ay + 5}" text-anchor="middle" font-size="12" fill="#A98BFF">${esc(an)}</text>`;
+      const aw = Math.max(180, Math.ceil(an.length * 7.4) + 24);
+      s += `<g><title>${esc(an)}</title><rect x="${ax - aw / 2}" y="${ay - 20}" width="${aw}" height="40" class="hb"/><text x="${ax}" y="${ay + 5}" text-anchor="middle" font-size="12" fill="#A98BFF">${esc(an)}</text></g>`;
       lineas.forEach((ln, li) => {
         const y = 240 + li * 92;
         const op = E.linea != null && E.linea !== ln ? '0.3' : '1';
@@ -99,13 +114,14 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
   function interrupciones(): string {
     const W2 = 1500, x0 = 140, dd = (W2 - x0 - 20) / 7;
     const rows = R.interrupciones.slice(0, MAX_INTERRUP);
-    if (!rows.length) return '<p class="nota" style="padding:8px 12px">Sin interrupciones registradas en los últimos 7 días</p>';
     const dias = R.dias7.slice(0, 7);
     const ini0 = dias.length ? Date.parse(`${dias[0]}T05:00:00Z`) : NaN;
     let t = `<svg class="sheet" viewBox="0 0 ${W2} 140" role="img" aria-label="Interrupciones de 7 días">`;
-    dias.forEach((d, i) => {
-      t += `<text x="${x0 + i * dd + 4}" y="14" class="lblm">${esc(d.slice(8, 10))}/${esc(d.slice(5, 7))}</text><path d="M${x0 + i * dd} 20V130" stroke="#1F3038"/>`;
-    });
+    // Eje de 7 días y las 3 filas siempre; sin eventos solo faltan los rectángulos
+    for (let i = 0; i < 7; i++) {
+      const d = dias[i];
+      t += `${d ? `<text x="${x0 + i * dd + 4}" y="14" class="lblm">${esc(d.slice(8, 10))}/${esc(d.slice(5, 7))}</text>` : ''}<path d="M${x0 + i * dd} 20V130" stroke="#1F3038"/>`;
+    }
     const clases: [string, string, string][] = [['CORTE DE ENERGÍA', '#FF8A4C', 'CORTE_ENERGIA'], ['FALTA DE RED', '#A98BFF', 'FALTA_RED'], ['BAJÓN DE TENSIÓN', '#F6B83C', 'BAJON_TENSION']];
     clases.forEach(([nom, c, clave], i) => {
       const y = 34 + i * 34;
@@ -118,7 +134,8 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
         t += `<rect x="${(x0 + ac * dd).toFixed(1)}" y="${y}" width="${Math.max(4, w * dd).toFixed(1)}" height="16" fill="${c}"><title>${esc(r.inicio)} · ${r.duracionMin == null ? '—' : fx(r.duracionMin) + ' min'}${r.linea != null ? ' · L' + r.linea : ''}</title></rect>`;
       });
     });
-    return t + '</svg>';
+    t += '</svg>';
+    return rows.length ? t : `${t}<p class="nota" style="padding:0 12px 8px">Sin interrupciones registradas en los últimos 7 días</p>`;
   }
 
   function tabla(): string {
@@ -133,12 +150,9 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
   }
 
   function vista(): string {
-    const r = R.resumen;
     const selN = E.sel != null ? R.nodos.find((k) => k.nodoNum === E.sel)?.nombre : null;
     const carga = E.cargando ? '<p class="nota">Cargando…</p>' : '';
-    const conSenal = r.conSenal != null && r.debiles != null ? r.conSenal - r.debiles : null;
-    return `${carga}<div class="strip"><div><small>Nodos</small><b>${fx(r.nodos)}</b></div><div><small>Con señal</small><b style="color:var(--ok)">${fx(conSenal)}</b></div><div><small>Señal débil (&lt; −75 dBm)</small><b style="color:var(--warn)">${fx(r.debiles)}</b></div><div><small>Ventanas recibidas hoy</small><b>${r.ventanasHoyPct == null ? '—' : fx(r.ventanasHoyPct, 1) + ' %'}</b></div><div><small>Meta de señal</small><b>${String(RSSI_META).replace("-", "−")}</b><i>dBm</i></div></div>
-    <div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Topología · nodo → punto de acceso → servidor${selN ? ' · resaltado: ' + esc(selN) : ''}</span>${topologia()}</div>${receptorPlano()}
+    return `${carga}<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Topología · nodo → punto de acceso → servidor${selN ? ' · resaltado: ' + esc(selN) : ''}</span>${topologia()}</div>${receptorPlano()}
     <div class="sec">Interrupciones · últimos 7 días (energía separada de red)</div><div class="marco" style="padding:8px">${interrupciones()}</div>
     <div class="sec">RSSI por nodo · tabla para medir dónde repotenciar (ResumenMensualNodo.rssi_prom · rssi_min · ventanas &lt; −75 dBm)</div>
     <div class="lista" style="padding:4px 8px;max-height:340px;overflow:auto">${tabla()}</div>`;

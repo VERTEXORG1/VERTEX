@@ -23,6 +23,8 @@ export interface CicloCero {
   cicloInicio: string | null;
   /** Calendario SAP: días transcurridos del ciclo al corte y días del plan (cada_dias) */
   diasCiclo: number | null;
+  /** Horas exactas (1 decimal) entre cicloInicio y el corte efectivo */
+  horasCalendario: number | null;
   cadaDias: number | null;
   /** Horas reales de marcha en el ciclo hasta el corte (LecturasInversor5min.seg_marcha / 3600, por sonda) */
   horasCiclo: number | null;

@@ -1,3 +1,4 @@
+import { useCierraAfuera } from './useCierraAfuera';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { Momento } from '../../contracts/momento';
@@ -14,6 +15,7 @@ import { DEFS_PLANTA, crearPlanta } from './planta/plantaSvg';
 import type { EstadoPlanta } from './planta/plantaSvg';
 import { fetchMomentos } from './momento.service';
 import { useSeleccion } from './seleccion';
+import { EnFranja } from './franja';
 import './planta/planta.css';
 import styles from './pestanas.module.css';
 
@@ -77,6 +79,7 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
   const P = useMemo(() => crearPlanta(datos, estadoRef.current), [datos]);
   const html = P.encabezado() + `<div class="plVista">${P.vistaPlanta()}</div>`;
   const fichaHtml = P.fichaHtml();
+  const infoFranja = P.infoFranja();
 
   // Escenas animadas del dibujo oficial: se montan cuando cambia el dibujo; un solo bucle de animación
   useEffect(() => {
@@ -101,15 +104,21 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
     setTimeout(() => setAviso(null), 2800);
   }, []);
 
+  // Ficha lateral: clic en cualquier parte fuera de ella y de su disparador (data-pz / data-ficha) o Esc la cierra (B:3284)
+  useCierraAfuera(!!ficha, () => setFicha(null), '.plDrawer,[data-ficha],[data-pz]');
+
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const t = ev.target as HTMLElement;
+    if (t.closest('[data-nada]')) return; // toma sin CERO: el clic no lleva a ningún lado
     const g = t.closest(CLAVES) as HTMLElement | null;
-    if (ficha && !t.closest('.plDrawer,[data-ficha],[data-pz]')) setFicha(null);
     if (!g) return;
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
     if (d.cerrar) return setFicha(null);
-    if (d.pz != null) return setFicha('pz:' + d.pz + ':' + (d.c || ''));
+    if (d.pz != null) {
+      const clave = 'pz:' + d.pz + ':' + (d.c || '');
+      return setFicha((f) => (f === clave ? null : clave));
+    }
     if (d.ficha) return setFicha((f) => (f === d.ficha ? null : d.ficha!));
     if (d.tab) return onIrPestana?.(d.tab as 'bandeja');
     if (d.eq) {
@@ -119,6 +128,8 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
     }
     if (d.guia != null) return setGuia(d.guia === 'fin' ? -1 : Number(d.guia));
     if (d.caja) {
+      const cj = datos.CAJA[d.caja];
+      if (!cj || !cj.tomas.some((t) => t.cero && datos.CEROS[t.cero])) return;
       setCaja(d.caja);
       setGuia(-1);
       return setFicha(null);
@@ -146,6 +157,11 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
 
   return (
     <div ref={raiz} className={'vxPlanta' + (fichaHtml ? ' conFicha' : '')} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclear} role="presentation">
+      {infoFranja && (
+        <EnFranja>
+          <span className="plFranja" dangerouslySetInnerHTML={{ __html: infoFranja }} />
+        </EnFranja>
+      )}
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
       <aside className="plDrawer" aria-label="Ficha" dangerouslySetInnerHTML={{ __html: fichaHtml }} />

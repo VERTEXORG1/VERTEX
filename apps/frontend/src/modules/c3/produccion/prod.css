@@ -1,11 +1,7 @@
 /* Producción C3 (boceto C3 líneas 1710–1859): todas las clases con prefijo prd-; @keyframes prd-* */
 .prd-raiz *{box-sizing:border-box}
-.prd-raiz{position:relative;min-width:0}
+.prd-raiz{position:relative;min-width:0;padding:14px 20px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2);overflow-x:hidden}
 .prd-raiz svg text{font-family:var(--f)}
-.prd-subs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;justify-content:flex-end}
-.prd-subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer}
-.prd-subc:hover{color:var(--ink)}
-.prd-subc.prd-on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
 .prd-sheet{width:100%;height:auto;display:block}
 .prd-lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
 .prd-lblm{font:9.5px var(--m);fill:var(--mute)}
@@ -54,7 +50,12 @@
 .prd-nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
 .prd-cod{font:9.5px var(--m);color:var(--mute);opacity:.8;margin-left:6px}
 .prd-plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:22px 10px 10px;margin:10px 0;min-width:0}
+.prd-plano::before{content:"BORRADOR · por pulir";position:absolute;top:4px;left:8px;font:10px var(--m);letter-spacing:.08em;color:#E6A23C;pointer-events:none;z-index:3;white-space:nowrap}
+.prd-plano[data-pend]:hover::before{content:"BORRADOR · por pulir · " attr(data-pend);white-space:normal;max-width:min(560px,calc(100% - 16px));background:var(--pan);border:1px solid #E6A23C;border-radius:4px;padding:3px 6px;top:2px;left:6px}
+.prd-plano .prd-plano{margin:8px 0}
 .prd-plt{font:600 10.5px var(--m);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.prd-plt span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prd-plt span:first-child{flex:none;max-width:100%}
+.prd-plt span:last-child{color:var(--dim);font-weight:400;letter-spacing:.06em;text-align:right}
 .prd-frm3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px;font-size:12px;align-items:end}
 .prd-frm3 label{display:flex;flex-direction:column;gap:3px;color:var(--mute)}
 .prd-frm3 .prd-inp{width:100%}
@@ -65,3 +66,32 @@
 .prd-cerobtn.prd-sel td{box-shadow:inset 0 0 0 1px #2BE0F0}
 .prd-cerobtn.prd-sel td:first-child{box-shadow:inset 2px 0 0 #2BE0F0,inset 0 0 0 1px #2BE0F0}
 .prd-cerobtn:hover td{background:var(--pan2)}
+.c3claro .prd-raiz .prd-mes{background:#efe9ff;color:#0d2b38}
+.c3claro .prd-raiz .prd-plano::before{color:#A86400}
+.c3claro .prd-raiz .prd-plano[data-pend]:hover::before{border-color:#E68A00}
+@media (prefers-reduced-motion:reduce){.prd-raiz *,.prd-raiz *::before,.prd-raiz *::after{animation:none!important;transition:none!important}}
+
+/* ---- Franja fija (portal fuera de .prd-raiz; boceto 172-193): cajas angostas a la izquierda y subpestañas como .seg ---- */
+.prdFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f);margin-top:-12px}
+.prdFranja *{box-sizing:border-box}
+.prdCajas{display:flex;flex:none;align-self:center;border:1px solid #24363E;border-radius:8px;background:rgba(43,224,240,.04);overflow:hidden}
+.prdCajas>div{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:6px 14px;min-height:54px;min-width:92px;border-left:1px solid #24363E;min-width:92px;white-space:nowrap}
+.prdCajas>div:first-child{border-left:0}
+.prdCajas>div:not(:first-child){align-items:center;text-align:center}
+.prdCajas small{display:block;font-size:9.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prdCajas b{display:block;font:600 21px/1.1 var(--m);white-space:nowrap}
+.prdCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;line-height:1.1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prdCajas .prd-btn{font:12px var(--f);color:var(--dat)}
+.prdSeg{display:flex;flex:none;margin-left:auto;border:1px solid var(--ln2);border-radius:3px;overflow:hidden}
+.prdSeg button{flex:none;width:clamp(108px,8.5vw,150px);padding:10px 6px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;border-right:1px solid var(--ln2);cursor:pointer;color:var(--mute)}
+.prdSeg button:last-child{border-right:0}
+.prdSeg button:hover{color:var(--ink,#DCE6E2)}
+.prdSeg button.on{background:var(--pan2);color:var(--ink,#DCE6E2);box-shadow:inset 0 -2px 0 var(--dat)}
+@media (max-width:1600px){.prdSeg button{padding:9px 3px;font-size:11.5px;width:clamp(108px,8.1vw,150px)}.prdCajas>div{padding:4px 8px}}
+.c3claro .prdCajas{background:#fff;border-color:#d3dde6}
+.c3claro .prdCajas>div{border-left-color:#d3dde6}
+.c3claro .prdCajas small,.c3claro .prdCajas i{color:#4a5b69}
+.c3claro .prdCajas b{color:#0d2b38}
+.c3claro .prdSeg button.on{background:#D6E4F0;color:#1F3864}
+.c3claro .prdSeg button{color:#3d4f5c}

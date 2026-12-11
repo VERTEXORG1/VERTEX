@@ -6,18 +6,12 @@
  * El dibujo de la caja/CERO (escena) es el de Planta (plantaSvg.ts). Código portado casi literal, sin tipos a propósito.
  */
 import { crearPlanta } from '../planta/plantaSvg';
-import { REFUERZOS, TIPOS, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
+import { TIPOS, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
 
 export const SUBS_BJ = [['rev', 'Pendientes'], ['hist', 'Historial'], ['pareto', 'Pareto']];
-const PASOS = ['Lectura cada segundo', 'Regla con umbral', 'Advertencia «posible»', 'Una persona revisa', 'Causa anotada'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fx = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
-
-function hilo(pasos, fijo) {
-  const HOLD = 5, n = pasos.length, T = n * HOLD, k = 'vxb-hglow' + n;
-  return `<div class="hilo" aria-label="Recorrido">${pasos.map((h, i) => `${i ? '<i></i>' : ''}<span class="${i === fijo ? 'fijo' : ''}" style="--T:${T}s;--d:${i * HOLD}s;--kf:${k}" title="${h}">${h}</span>`).join('')}</div>`;
-}
 
 const paso = (rango) => { const raw = rango / 4 || 1, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
 
@@ -78,18 +72,17 @@ function sospPlano(causa) {
   return `<section class="plano" id="sospABC" data-pend="se cierra al confirmar si el problema siguió en la línea" style="${/Sospecha de defecto/.test(causa || '') ? '' : 'display:none'}"><div class="plt"><span>Desenlace de la sospecha de defecto</span><span>Paros.desenlace_defecto</span></div><div class="row">${[['A', 'desapareció · con anomalía en el CERO'], ['B', 'desapareció · sin anomalía'], ['C', 'siguió · no era el CERO']].map(([k, n]) => `<label class="nota" style="margin:0"><input type="radio" name="desABC" value="${k}" ${k === 'A' ? 'checked' : ''}> <b>${k}</b> ${n}</label>`).join('')}</div></section>`;
 }
 
-export function paretoBandeja(pareto) {
+export function paretoBandeja(pareto, mes = '') {
   const d = (pareto || []).map((x) => [x.causa, x.minutos]);
-  const cab = hilo(PASOS, 4);
-  if (!d.length) return cab + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin paros minados en el período</div>`;
+  if (!d.length) return `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin paros minados en el período</div>`;
   const mx = Math.max(...d.map((x) => x[1]), 1), tot = d.reduce((a, x) => a + x[1], 0) || 1; let acc = 0;
-  let s = `<div class="marco" style="padding:14px"><span class="mt">Pareto de causas · minutos de paro del período</span><svg class="sheet" viewBox="0 0 1200 ${d.length * 44 + 30}" role="img" aria-label="Pareto">`;
+  let s = `<div class="marco" style="padding:14px"><span class="mt">Pareto de causas · minutos de paro de ${esc(mes || 'el período')}</span><svg class="sheet" viewBox="0 0 1200 ${d.length * 44 + 30}" role="img" aria-label="Pareto">`;
   d.forEach(([n, m], i) => {
     acc += m; const y = 14 + i * 44, w = m / mx * 700;
     s += `<text x="0" y="${y + 20}" font-size="12.5" fill="#DCE6E2">${esc(n)}</text><rect x="260" y="${y + 6}" width="${w}" height="20" fill="${i < 3 ? 'rgba(246,184,60,.35)' : 'rgba(134,153,154,.25)'}" stroke="${i < 3 ? '#F6B83C' : '#506468'}"/>
       <text x="${266 + w}" y="${y + 21}" font-family="Consolas,monospace" font-size="11.5" fill="#DCE6E2">${fx(m)} min</text><text x="1190" y="${y + 21}" text-anchor="end" font-family="Consolas,monospace" font-size="11.5" fill="#86999A">${fx(acc / tot * 100)} % acumulado</text>`;
   });
-  return cab + s + '</svg></div>';
+  return s + '</svg></div>';
 }
 
 /**
@@ -99,15 +92,22 @@ export function paretoBandeja(pareto) {
 export function crearBandeja(D, R, E) {
   const P = crearPlanta(D, { caja: null, linea: null, fuera: null, guia: -1, ficha: null, sel: { cero: null }, flash: false });
   const { escena } = P;
-  const subs = `<div class="subs" style="margin:0 0 8px;justify-content:flex-end">${SUBS_BJ.map(([k, n]) => `<button type="button" class="subc ${E.sub === k ? 'on' : ''}" data-bjsub="${k}">${n}</button>`).join('')}</div>`;
+  /* Panel derecho con un CERO elegido y sin casos: el dibujo del CERO normal (sin alarma) con la leyenda arriba */
+  function vacioCero() {
+    const c = E.cero ? D.CEROS[E.cero] : null;
+    let esc0 = '';
+    if (c) { try { esc0 = escena({ cj: null, c, maxh: 'calc(100vh - 250px)' }); } catch { esc0 = ''; } }
+    return `<div class="caso"><div class="cab"><b>Sin eventos hasta el momento</b><span>${esc(E.cero)}</span></div>${esc0 ? `<div class="marco" style="padding:4px">${esc0}</div>` : `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin eventos hasta el momento · ${esc(E.cero)}</div>`}</div>`;
+  }
   function vistaBandeja() {
-    if (E.sub === 'pareto') return subs + paretoBandeja(R.pareto);
+    if (E.sub === 'pareto') return paretoBandeja(R.pareto, E.mes);
     const items = filtrarCasos(R.casos, E);
-    const cnt = (g) => R.casos.filter((c) => (E.sub === 'hist') === !!c.resuelto && (!E.linea || c.linea === E.linea) && c.grupo === g).length;
-    const filtros = `<div class="seg" style="margin:0 0 8px"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos los tipos</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cnt('adv')}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cnt('paro')}</button></div>`;
-    let h = hilo(PASOS, 3) + subs + filtros;
+    const cnt = (g) => R.casos.filter((c) => (E.sub === 'hist') === !!c.resuelto && (!E.linea || c.linea === E.linea) && (!E.cero || c.cero === E.cero) && c.grupo === g).length;
+    const filtros = `<div class="seg"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos los tipos</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cnt('adv')}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cnt('paro')}</button></div>`;
+    let h = '';
     if (R.cargando) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Cargando…</div>`;
-    if (!items.length) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Nada ${E.sub === 'hist' ? 'resuelto todavía en este filtro' : 'pendiente en este filtro'}.</div>`;
+    if (!items.length && E.cero) return h + `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist"><div class="nota" style="padding:20px;text-align:center">Sin eventos hasta el momento</div></div></div></div>${vacioCero()}</div>`;
+    if (!items.length) return h + filtros + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Nada ${E.sub === 'hist' ? 'resuelto todavía en este filtro' : 'pendiente en este filtro'}.</div>`;
     const it = items.find((b) => b.id === E.band) || items[0];
     const [ico, col] = TIPOS[it.tipo] || ['▲', '#F6B83C'];
     const c = it.cero ? D.CEROS[it.cero] : null;
@@ -115,9 +115,9 @@ export function crearBandeja(D, R, E) {
     const elegidaId = E.causaSel[it.id] ?? it.causaId ?? null;
     const elegida = elegidaId != null;
     const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
-    h += `<div class="bjgrid"><div class="lwrap"><div class="lista" id="blist">`;
+    h += `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist">`;
     items.forEach((b) => { const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C']; h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(b.titulo)}</b><small>${esc(b.detalle)}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`; });
-    h += `</div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(it.cabecera)}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
+    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(it.cabecera)}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
     let esc1 = '';
     const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
     if (cj || (c && !huerf)) { try { esc1 = escena({ cj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
@@ -127,12 +127,10 @@ export function crearBandeja(D, R, E) {
       graf = grafCaso(it, E.serie && typeof E.serie === 'object' ? E.serie : null);
       if (!graf) graf = '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">Sin lecturas para este caso</div>';
     }
-    const ref = REFUERZOS[it.grafica];
-    const refH = ref ? `<div class="ref">${ref.map((x) => `<div>${esc(x)}</div>`).join('')}<div class="si">Refuerzos cumplidos: ${it.refuerzos == null ? '—' : fx(it.refuerzos)} de ${ref.length}</div></div>` : '';
-    h += `<div class="casog"><div class="marco" style="padding:4px">${esc1 || '<div class="nota" style="padding:20px">Sin dibujo para este caso</div>'}</div><div class="casod">${graf}${refH}</div></div>`;
-    /* de la señal al costo: m² reales del contrato; el precio y el total quedan «—» (VER_COSTOS aún no existe en este frontend) */
+    h += `<div class="casog"><div class="marco" style="padding:4px">${esc1}</div><div class="casod">${graf}</div></div>`;
+    /* de la señal al costo: m² reales del contrato; el precio y el total quedan «—» (el permiso de costos aún no existe en este frontend) */
     const min = it.minutosParo, m2 = it.costo?.m2Perdidos;
-    const calc = m2 == null ? '—' : `${fx(m2)} m² × precio 🔒 = $ —`;
+    const calc = !min ? 'sin paro → 0 m² · $ 0' : `${fx(m2)} m² × precio 🔒 (VER_COSTOS) = $ —`;
     h += `<div class="sec cmp">De la señal al costo: qué afecta esta alerta</div><div class="cad1 cmp">
     <div class="es1"><small>${it.grupo === 'paro' ? 'Paro' : 'Señal'}</small><div>${min ? `«Paró ${fx(min)} min»` : `«${esc(it.cabecera)}» · sin paro aún`}</div></div><i></i>
     <div class="es1 causa"><small>Causa ${elegida ? 'elegida' : 'sugerida'}</small><div id="cadCausa">${esc(causa)}</div></div><i></i>

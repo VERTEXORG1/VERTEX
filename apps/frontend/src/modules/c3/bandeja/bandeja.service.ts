@@ -18,10 +18,11 @@ async function pedir<T>(url: string, generico: string, signal?: AbortSignal): Pr
   return body;
 }
 
-/** GET /api/bandeja?linea&desde&hasta; sin período, sin desde/hasta (últimos 15 min) */
-export async function fetchBandeja(linea: number | null, periodo: PeriodoUtc | null, signal?: AbortSignal): Promise<RespuestaBandeja> {
+/** GET /api/bandeja?linea&cero&desde&hasta; sin período, sin desde/hasta (últimos 15 min) */
+export async function fetchBandeja(linea: number | null, periodo: PeriodoUtc | null, signal?: AbortSignal, cero?: string | null): Promise<RespuestaBandeja> {
   const q = new URLSearchParams();
   if (linea) q.set('linea', String(linea));
+  if (cero) q.set('cero', cero); // el backend hoy lo ignora; la vista filtra también en cliente
   if (periodo) {
     q.set('desde', periodo.desde);
     q.set('hasta', periodo.hasta);

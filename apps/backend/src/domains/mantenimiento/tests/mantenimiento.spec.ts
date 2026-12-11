@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const repo = vi.hoisted(() => ({
   leerCiclos: vi.fn(), leerUbicaciones: vi.fn(), mesCerrado: vi.fn(), leerOrdenes: vi.fn(), leerRepuestos: vi.fn(),
   leerPersonal: vi.fn(), leerHorasMes: vi.fn(), leerFallasMes: vi.fn(), leerMttrMes: vi.fn(), leerPreventivosMes: vi.fn(),
-  leerToleranciaDias: vi.fn(),
+  leerToleranciaDias: vi.fn(), leerUltimaLlegada: vi.fn(),
 }));
 vi.mock('../mantenimiento.repository', () => repo);
 
-import { calcularCero, columnaOrden, leerKpi, leerMantenimiento, mesDelCorte, romano } from '../mantenimiento.service';
+import { calcularCero, corteEfectivo, columnaOrden, leerKpi, leerMantenimiento, mesDelCorte, romano } from '../mantenimiento.service';
 
 const D = (s: string) => new Date(s);
 const CORTE = D('2026-08-01T05:00:00Z');
@@ -16,10 +16,11 @@ const ciclo = (extra: object = {}) => ({
   plan_cada_dias: 90, plan_cada_horas: null, plan_desde: D('2026-07-01T00:00:00Z'),
   seg_ciclo: 360 * 3600, seg_7d: 70 * 3600, n_7d: 2016, ...extra,
 });
-const ubic = { equipo_num: 153, lugar_nombre: 'Línea 2', lugar_linea: 2, conn_linea_codigo: 'L2', caja_codigo: 'L2-C03', rol: 'BOMBA' };
+const ubic = { equipo_num: 153, codigo: 'CERO-001', lugar_nombre: 'Línea 2', lugar_linea: 2, conn_linea_codigo: 'L2', caja_codigo: 'L2-C03', rol: 'BOMBA' };
 
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
+  repo.leerUltimaLlegada.mockResolvedValue(null);
   repo.leerCiclos.mockResolvedValue([]);
   repo.leerUbicaciones.mockResolvedValue([]);
   repo.mesCerrado.mockResolvedValue(false);
@@ -84,6 +85,41 @@ describe('columnas de ordenes', () => {
   });
 });
 
+describe('corte efectivo y horasCalendario', () => {
+  it('corteEfectivo: min(hasta, ultima llegada + 1 ms); sin lecturas o ultima posterior -> hasta', () => {
+    expect(corteEfectivo(CORTE, D('2026-07-21T18:00:00Z')).toISOString()).toBe('2026-07-21T18:00:00.001Z');
+    expect(corteEfectivo(CORTE, null)).toBe(CORTE);
+    expect(corteEfectivo(CORTE, D('2026-08-01T05:00:00Z'))).toBe(CORTE);
+  });
+
+  it('horasCalendario: horas exactas (1 decimal) entre cicloInicio y el corte; null sin ciclo', () => {
+    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-01T00:00:00Z') }), ubic, D('2026-07-21T18:00:00Z'));
+    expect(c.horasCalendario).toBe(498);
+    expect(c.diasCiclo).toBe(20);
+    expect(calcularCero(ciclo({ prev_ultimo: D('2026-07-01T00:00:00Z') }), ubic, D('2026-07-01T00:20:00Z')).horasCalendario).toBe(0.3);
+    expect(calcularCero(ciclo({ primera: null, plan_desde: null }), ubic, CORTE).horasCalendario).toBeNull();
+  });
+
+  it('leerMantenimiento usa el corte efectivo en SQL, en el calculo y en la respuesta', async () => {
+    repo.leerUltimaLlegada.mockResolvedValue(D('2026-07-21T18:00:00Z'));
+    repo.leerCiclos.mockResolvedValue([ciclo({ prev_ultimo: D('2026-07-01T00:00:00Z') })]);
+    repo.leerUbicaciones.mockResolvedValue([ubic]);
+    const r = await leerMantenimiento({ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' });
+    expect(repo.leerUltimaLlegada).toHaveBeenCalledWith(D('2026-07-01T05:00:00Z'), D('2026-08-01T05:00:00Z'));
+    expect(repo.leerCiclos).toHaveBeenCalledWith(D('2026-07-21T18:00:00.001Z'));
+    expect(r.corte).toBe('2026-07-21T18:00:00.001Z');
+    expect(r.ceros[0]).toMatchObject({ diasCiclo: 20, horasCalendario: 498 });
+  });
+});
+
+describe('SQL: un CERO cuenta una vez por instante (dos inversores)', () => {
+  it('SQL_CICLOS y SQL_HORAS_MES agrupan por instante con MAX(seg_marcha)', async () => {
+    const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../mantenimiento.repository.ts', import.meta.url), 'utf8'));
+    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, DATEADD\(MINUTE, MIN\(l\.atraso_min\), l\.instante\)[\s\S]*?GROUP BY l\.instante/);
+    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM dbo\.LecturasInversor5min[\s\S]*?GROUP BY e\.equipo_num, e\.codigo, l\.instante/);
+  });
+});
+
 describe('leerMantenimiento', () => {
   it('arma la respuesta; repuestos null sin intervenciones del mes y 0 con ellas', async () => {
     repo.leerCiclos.mockResolvedValue([ciclo()]);
@@ -118,7 +154,7 @@ describe('leerMantenimiento', () => {
 describe('leerKpi', () => {
   it('0 fallas -> mtbf null; mttr y preventivo null sin datos; top por CERO', async () => {
     repo.leerHorasMes.mockResolvedValue([{ equipo_num: 153, codigo: 'CERO-001', seg: 100 * 3600 }, { equipo_num: 154, codigo: 'CERO-002', seg: 50 * 3600 }]);
-    repo.leerUbicaciones.mockResolvedValue([ubic, { ...ubic, equipo_num: 154, lugar_linea: 3 }]);
+    repo.leerUbicaciones.mockResolvedValue([ubic, { ...ubic, equipo_num: 154, codigo: 'CERO-002', lugar_linea: 3 }]);
     const r = await leerKpi({ mes: '2026-07' });
     expect(r.mes).toBe('2026-07');
     expect(r.planta).toMatchObject({ horasMarcha: 150, fallas: 0, mtbf: null, mttr: null, preventivoATiempo: null });
@@ -141,6 +177,20 @@ describe('leerKpi', () => {
     ]);
     const r = await leerKpi({ mes: '2026-07' });
     expect(r.planta).toMatchObject({ fallas: 4, mtbf: 25, mttr: 3, preventivoATiempo: 50 });
+  });
+
+  it('porCero incluye TODOS los CEROS (mas de 12) y los sin horas salen con 0 h', async () => {
+    const todos = Array.from({ length: 15 }, (_, i) => ({ ...ubic, equipo_num: 200 + i, codigo: `CERO-${String(i + 1).padStart(3, '0')}` }));
+    repo.leerUbicaciones.mockResolvedValue(todos);
+    // solo los 13 primeros tienen horas; CERO-015 (el de menos) y CERO-014 no
+    repo.leerHorasMes.mockResolvedValue(todos.slice(0, 13).map((u, i) => ({ equipo_num: u.equipo_num, codigo: u.codigo, seg: (100 - i) * 3600 })));
+    repo.leerFallasMes.mockResolvedValue([{ equipo_num: 213, fallas: 1 }]);
+    const r = await leerKpi({ mes: '2026-07' });
+    expect(r.porCero).toHaveLength(15);
+    expect(r.porCero.map((f) => f.etiqueta)).toContain('CERO-013');
+    expect(r.porCero[12]).toMatchObject({ etiqueta: 'CERO-013', horasMarcha: 88 });
+    expect(r.porCero[14]).toMatchObject({ etiqueta: 'CERO-015', horasMarcha: 0, fallas: 0, mtbf: null });
+    expect(r.porCero.find((f) => f.etiqueta === 'CERO-015')).toBeDefined();
   });
 
   it('400 con mes invalido', async () => {

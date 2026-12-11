@@ -12,6 +12,8 @@
 .fila { cursor: pointer; }
 .fila:hover { background: var(--pan2); }
 .sel { background: #123039; box-shadow: inset 2px 0 0 var(--dat); }
+:global(.c3claro) .sel { background: var(--pan2); }
+:global(.c3claro) .barra input { color-scheme: light; }
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 6px 0; }
 .cifra { border: 1px solid var(--ln); border-radius: 6px; padding: 6px 10px; }
 .cifra b { display: block; font: 600 15px var(--m); color: var(--ink); }

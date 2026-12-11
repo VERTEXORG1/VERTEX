@@ -131,20 +131,40 @@
 @keyframes vxp-giro{to{transform:rotate(360deg)}}
 @keyframes vxp-titila{50%{opacity:.25}}
 @keyframes vxp-onda{0%,100%{opacity:.25}40%{opacity:1}}
-.vxPlanta{--pow:#FF8A4C;--net:#A98BFF;--ok:#5FE29A;--warn:#F6B83C;--err:#FF5468;--off:#5B6B70;--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+.vxPlanta{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
   position:relative;padding:14px 18px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
 .vxPlanta .plHd{display:flex;align-items:baseline;gap:14px;margin:0 0 6px;flex-wrap:wrap}
 .vxPlanta .plHd h1{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em}
 .vxPlanta .ruta{color:var(--mute);font-size:12px}
 .vxPlanta .ruta a{color:var(--dat,#2BE0F0);cursor:pointer}
 .vxPlanta .ruta a:hover{text-decoration:underline}
-.vxPlanta .plDrawer{position:fixed;top:0;right:0;bottom:0;width:360px;z-index:40}
 .vxPlanta .plDrawer .fh{position:relative}
-.vxPlanta .ed{border-bottom:1px dashed var(--ln2);color:var(--mute)}
-.vxPlanta .es{display:flex;gap:8px;margin-bottom:10px;font-size:11px;color:var(--mute)}
-.vxPlanta .es>div{flex:1;border:1px solid var(--ln2);border-radius:3px;padding:6px 8px}
-.vxPlanta .es b{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--dat,#2BE0F0)}
-.vxPlanta .plToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--pan2,#16242A);border:1px solid var(--dat,#2BE0F0);border-radius:4px;padding:8px 14px;font-size:12px;z-index:50}
+.vxPlanta .ed{color:#fcd34d;border-bottom:1px dashed #7a5a07;cursor:text;outline:none;padding:0 2px}
+.vxPlanta .ed:focus{background:#2a2410}
+.vxPlanta .es{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.vxPlanta .es div{border:1px solid var(--ln2);border-radius:3px;padding:8px;font-size:11.5px;color:var(--mute)}
+.vxPlanta .es b{display:block;font-size:9.5px;letter-spacing:.18em;margin-bottom:4px}
+.vxPlanta .es .in b{color:var(--pow)}
+.vxPlanta .es .out b{color:var(--dat)}
+.vxPlanta .plToast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--qry);color:var(--ink);padding:8px 14px;border-radius:3px;font-size:12px;pointer-events:none;z-index:9;max-width:80vw}
+.vxPlanta .cj.sinCero{cursor:default}
+.vxPlanta .cj.sinCero:hover .cjbox{stroke:#2c4a60;filter:none}
+.vxPlanta .cj.sinCero:hover .cjbox[stroke="#FF5468"]{stroke:#FF5468}
+.vxPlanta .plin{display:flex;flex-direction:column;height:calc(100vh - 230px);min-height:360px}
+.vxPlanta .plin>*{flex:none}
+.vxPlanta .plin>.lista{flex:1 1 auto;min-height:60px;overflow:auto;scrollbar-width:thin}
+.vxPlanta .plin>.lista thead th{position:sticky;top:0;background:var(--pan);z-index:1}
 .vxPlanta .plVista{min-width:0}
 .vxPlanta svg.sheet text{font-family:var(--f)}
 @media (prefers-reduced-motion:reduce){.vxPlanta *,.vxPlanta *::before,.vxPlanta *::after{animation:none!important;transition:none!important}}
+
+/* toma sin CERO: sin cursor de mano ni resalte de la caja al pasar por encima */
+.vxPlanta .tmLibre{cursor:default}
+.vxPlanta .cj:has(.tmLibre:hover) .cjbox{stroke:#2c4a60;filter:none}
+.vxPlanta .cj:has(.tmLibre:hover) .cjbox[stroke="#FF5468"]{stroke:#FF5468}
+/* información de la línea en la franja común (fuera de .vxPlanta) */
+.plFranja{display:flex;align-items:baseline;gap:14px;min-width:0;white-space:nowrap}
+.plFranja>b{font-size:20px;font-family:var(--m);letter-spacing:.02em}
+.plFranja>span{color:var(--mute);font-size:12px}
+.plFranja .mono{font-family:var(--m)}
+.plFranja .live{color:var(--dat)}

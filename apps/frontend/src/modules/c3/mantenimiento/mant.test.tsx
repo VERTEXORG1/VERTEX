@@ -2,13 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CicloCero, RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
 import { MantenimientoVista } from '../MantenimientoC3';
+import { FranjaProvider, RanuraFranja } from '../franja';
 import { ceroPorDefecto, duracionMin, rangoHoras } from './datosMant';
 
 afterEach(cleanup);
 
+const conFranja = (ui: React.ReactElement) => <FranjaProvider><RanuraFranja />{ui}</FranjaProvider>;
+
 const cc = (cero: string, num: number, grupo: CicloCero['grupo'], o: Partial<CicloCero> = {}): CicloCero => ({
   cero, equipoNum: num, grupo, linea: /^L(\d)$/.test(grupo) ? Number(grupo[1]) : null, caja: null, rol: null, cicloNumero: 2, cicloRomano: 'II', cicloInicio: '2026-07-01T05:00:00Z',
-  diasCiclo: 30, cadaDias: 90, horasCiclo: 300, cadaHoras: 2160, ritmoHorasDia: 10, fechaSap: '2026-09-29T05:00:00Z', fechaHoras: '2026-12-05T05:00:00Z', horasAlSap: 900, ...o,
+  diasCiclo: 30, horasCalendario: null, cadaDias: 90, horasCiclo: 300, cadaHoras: 2160, ritmoHorasDia: 10, fechaSap: '2026-09-29T05:00:00Z', fechaHoras: '2026-12-05T05:00:00Z', horasAlSap: 900, ...o,
 });
 const DATOS: RespuestaMantenimiento = {
   corte: '2026-07-31T15:00:00Z', mesCerrado: true,
@@ -26,12 +29,15 @@ const fila = (etiqueta: string, mtbf: number | null) => ({ etiqueta, horasMarcha
 const KPI: RespuestaKpi = { mes: '2026-07', planta: fila('Planta', 50), porLinea: [fila('Línea 1', 40)], porCero: [fila('CERO-002', 30), fila('CERO-001', null), fila('CERO-021', 10)] };
 
 describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
-  it('dibuja el mapa con todos los grupos y elige por defecto el CERO de mayor diasCiclo con línea', () => {
+  it('dibuja el mapa con todos los grupos; sin CERO elegido no escoge ninguno y pide elegir', () => {
     const { container } = render(<MantenimientoVista datos={DATOS} />);
     const txt = container.querySelector('svg[aria-label="Mapa de desgaste"]')!.textContent!;
     ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'B1', 'B2', 'DISP'].forEach((g) => expect(txt).toContain(g));
     expect(container.querySelectorAll('[data-mant]')).toHaveLength(5);
-    expect(container.querySelectorAll('.marco > .mt')[1]?.textContent).toContain('CERO-002');
+    expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).toContain('5 CEROS');
+    expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).not.toContain('sin dibujar');
+    expect(container.textContent).toContain('Elige un CERO en el árbol o en el mapa');
+    expect(container.querySelector('svg[aria-label^="Ciclo de"]')).toBeNull();
     expect(container.querySelector('.mes')?.textContent).toContain('Mes cerrado');
     fireEvent.click(container.querySelector('[data-mant="CERO-001"]')!);
     expect(container.querySelectorAll('.marco > .mt')[1]?.textContent).toContain('CERO-001');
@@ -48,6 +54,30 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     expect(cap).toContain('10,0 h/día');
     expect(cap).toContain('05/12');
     expect(cap).toContain('el calendario llega antes que el desgaste');
+  });
+
+  it('título del mapa: cuenta los dibujados y avisa los recortados (más de 24 por grupo)', () => {
+    const muchos = Array.from({ length: 26 }, (_, i) => cc(`CERO-${100 + i}`, 100 + i, 'L3'));
+    const { container } = render(<MantenimientoVista datos={{ ...DATOS, ceros: [...DATOS.ceros, ...muchos] }} />);
+    expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).toContain('29 CEROS (2 sin dibujar)');
+  });
+
+  it('franja: tres cajas con las horas del CERO elegido y subpestañas con su propio clic; sin CERO, «—»', () => {
+    const { container, rerender } = render(conFranja(<MantenimientoVista datos={DATOS} />));
+    const franja = container.querySelector('.mtFranja')!;
+    expect(franja.querySelectorAll('.mtCajas > div')).toHaveLength(3);
+    expect(franja.querySelectorAll('.mtCajas b')[1].textContent).toBe('—');
+    rerender(conFranja(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />));
+    expect(container.querySelectorAll('.mtCajas b')[1].textContent).toBe('700 h');
+    const cajas = container.querySelectorAll('.mtCajas > div');
+    expect(cajas[0].textContent).toContain('SAP · horas calendario al corte · al 31/07 10:00');
+    expect(cajas[0].textContent).toContain('1.440 h');
+    expect(cajas[0].textContent).toContain('de 2.160 h (90 d × 24 h)');
+    expect(cajas[1].textContent).toContain('VERTEX · horas reales al corte');
+    expect(cajas[1].textContent).toContain('de marcha, de 2.160 h del plan');
+    expect(container.querySelector('.vxMant .strip')).toBeNull();
+    fireEvent.click(screen.getByText('Órdenes'));
+    expect(container.textContent).toContain('41902 · CORRECTIVO');
   });
 
   it('sin mes cerrado no muestra la franja «Mes cerrado»; nulos salen como «—»', () => {
@@ -71,18 +101,18 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
   });
 
   it('órdenes: cuatro columnas con sus tarjetas; vacía → aviso', () => {
-    const { container, rerender } = render(<MantenimientoVista datos={DATOS} />);
+    const { container, rerender } = render(conFranja(<MantenimientoVista datos={DATOS} />));
     fireEvent.click(screen.getByText('Órdenes'));
     expect(container.querySelectorAll('.sec')).toHaveLength(4);
     expect(container.textContent).toContain('41902 · CORRECTIVO');
     expect(container.textContent).toContain('O2 · PREVENTIVO');
     expect(container.textContent).not.toContain('Sin órdenes de mantenimiento minadas');
-    rerender(<MantenimientoVista datos={{ ...DATOS, ordenes: [] }} />);
+    rerender(conFranja(<MantenimientoVista datos={{ ...DATOS, ordenes: [] }} />));
     expect(container.textContent).toContain('Sin órdenes de mantenimiento minadas');
   });
 
   it('repuestos: tabla con nulos como «—»', () => {
-    const { container } = render(<MantenimientoVista datos={DATOS} />);
+    const { container } = render(conFranja(<MantenimientoVista datos={DATOS} />));
     fireEvent.click(screen.getByText('Repuestos'));
     const celdas = Array.from(container.querySelectorAll('tbody tr td')).map((t) => t.textContent);
     expect(celdas).toEqual(['SM-01', 'Sello mecánico', '—', '4', '—']);
@@ -90,8 +120,9 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
 
   it('fiabilidad: pide el mes del corte, cambia de mes y muestra las tablas con «—» donde falta', () => {
     const onMes = vi.fn();
-    const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onMes={onMes} />);
-    expect(onMes).toHaveBeenLastCalledWith('2026-07');
+    const dic = { ...DATOS, corte: '2026-12-10T15:00:00Z', mesCerrado: false };
+    const { container } = render(<MantenimientoVista datos={dic} ceroGlobal="CERO-002" kpi={KPI} onMes={onMes} />);
+    expect(onMes).toHaveBeenLastCalledWith('2026-12');
     const [, porCero] = Array.from(container.querySelectorAll('.plano:last-of-type .tabla'));
     expect(porCero.textContent).toContain('CERO-002 (elegido)');
     expect(porCero.textContent).toContain('CERO-021');
@@ -101,8 +132,17 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     expect(container.textContent).toContain('Cómo se calcula');
   });
 
+  it('meses posteriores al corte deshabilitados y sin consulta', () => {
+    const onMes = vi.fn();
+    render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onMes={onMes} />);
+    expect((screen.getByText('Ago') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('Jul') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByText('Ago'));
+    expect(onMes).toHaveBeenLastCalledWith('2026-07');
+  });
+
   it('«Programar orden SAP» solo avisa', () => {
-    render(<MantenimientoVista datos={DATOS} />);
+    render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />);
     fireEvent.click(screen.getByText('Programar orden SAP'));
     expect(screen.getByRole('status').textContent).toContain('Aviso');
   });
@@ -115,7 +155,8 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
   });
 
   it('ayudas de datos', () => {
-    expect(ceroPorDefecto(DATOS.ceros, null)).toBe('CERO-002');
+    expect(ceroPorDefecto(DATOS.ceros, null)).toBeNull();
+    expect(ceroPorDefecto(DATOS.ceros, 'CERO-999')).toBeNull();
     expect(ceroPorDefecto(DATOS.ceros, 'CERO-050')).toBe('CERO-050');
     expect(rangoHoras(DATOS.ceros)).toEqual([300, 700]);
     expect(rangoHoras([])).toBeNull();

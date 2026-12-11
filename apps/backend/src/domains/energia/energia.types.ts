@@ -10,6 +10,17 @@ export interface EnergiaCero {
   enMarcha: boolean;
 }
 
+/** Equipo del selector de la pantalla (CEROS, motores de tramo de correa y otros). Aditivo y opcional. */
+export interface EquipoEnergia {
+  tipo: 'CERO' | 'TRAMO' | 'OTRO';
+  codigo: string;
+  nombre: string;
+  /** CERO: línea donde estuvo conectado en el período (null si sin toma); TRAMO/OTRO: línea de su ubicación (null si no tiene) */
+  linea: number | null;
+  /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea); null si no hay corriente minada */
+  kwh: number | null;
+}
+
 export interface EnergiaLinea {
   linea: number;
   kwh: number | null; // Σ kwh de sus CEROS; null si ninguno tiene dato
@@ -98,4 +109,6 @@ export interface RespuestaEnergiaC3 {
   precios: { tarifas: Tarifa[]; productos: PrecioProducto[] }; // productos [] (PreciosProducto vacía hoy)
   oportunidad: FilaOportunidad[]; // siempre 1–6; vw_CostoOportunidad vacía → campos null
   informe: FilaInforme[]; // siempre 1–6
+  /** Selector de equipos por tipo: todos los equipos activos (CERO, TRAMO, OTRO), kWh del período o null sin corriente minada */
+  equipos?: EquipoEnergia[];
 }

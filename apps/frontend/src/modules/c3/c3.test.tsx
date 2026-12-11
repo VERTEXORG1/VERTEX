@@ -107,7 +107,14 @@ describe('árbol y selección de C3', () => {
     fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-021' } });
     fireEvent.click(screen.getByText('Banco 1'));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.mouseDown(screen.getByTestId('emergente-velo'));
+    fireEvent.click(screen.getByTestId('emergente-velo'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // también con la X y con un clic en cualquier otra parte
+    fireEvent.click(screen.getByText('Banco 1'));
+    fireEvent.click(screen.getByLabelText('Cerrar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('Banco 1'));
+    fireEvent.click(document.body);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -141,16 +148,17 @@ describe('árbol: CEROS activos en el período', () => {
     ],
     cajas: [],
   };
-  it('lista todos los CEROS de la línea, pero solo los activos en el período se pueden elegir; pide el momento una sola vez', async () => {
+  it('lista todos los CEROS de la línea (los inactivos en el período se rotulan, no se bloquean); pide el momento una sola vez', async () => {
     const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => momento }) as Response);
     vi.stubGlobal('fetch', f);
     montar();
     fireEvent.click(screen.getByText('Línea 1'));
-    await waitFor(() => expect((within(screen.getByLabelText('CERO')).getByText('CERO-012 · inactivo') as HTMLOptionElement).disabled).toBe(true));
+    await waitFor(() => expect(within(screen.getByLabelText('CERO')).getByText('CERO-012 · inactivo')).toBeTruthy());
     const op = (t: string) => within(screen.getByLabelText('CERO')).getByText(t) as HTMLOptionElement;
     expect(op('CERO-011').disabled).toBe(false);
-    // CERO-013 no vino en el momento: visible pero no seleccionable
-    expect(op('CERO-013 · inactivo').disabled).toBe(true);
+    // CERO-013 no vino en el momento: se rotula «inactivo» pero se puede elegir (los CEROS nunca se deshabilitan, B:3530)
+    expect(op('CERO-013 · inactivo').disabled).toBe(false);
+    expect(op('CERO-012 · inactivo').disabled).toBe(false);
     expect(within(screen.getByLabelText('CERO')).getAllByRole('option')).toHaveLength(4);
     const urls = f.mock.calls.map((c) => String((c as unknown[])[0]));
     expect(urls.filter((u) => u.includes('/api/periodo/momento'))).toHaveLength(1);
@@ -170,15 +178,15 @@ describe('C3Page: teclado y carga', () => {
     render(<C3Page onLogout={() => {}} />);
     expect((await screen.findAllByText('Línea 2')).length).toBeGreaterThan(0);
     // Entrada en Planta
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Planta');
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Planta');
     fireEvent.keyDown(window, { key: '3' });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Equipos');
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
     fireEvent.click(screen.getByText('Línea 1'));
     fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
     // Con el foco en un campo se ignoran las teclas
     fireEvent.keyDown(screen.getByLabelText('CERO'), { key: '1' });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Equipos');
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     expect(screen.getByTestId('pestana-contenido').textContent).toContain('CERO-011');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.getAllByText('Elige un CERO en el árbol.').length).toBeGreaterThan(0);

@@ -22,9 +22,9 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
     const desde = dias === null ? (r?.primer_dato ? diaColombia(r.primer_dato) : d.desde) : sumarDias(d.hasta, -(dias - 1));
     d.setRango(desde, d.hasta);
   };
-  const on = (dias: number | null) => dias !== null && d.desde === sumarDias(d.hasta, -(dias - 1));
+  const on = (dias: number | null) => (dias === null ? !!r?.primer_dato && d.desde === diaColombia(r.primer_dato) : d.desde === sumarDias(d.hasta, -(dias - 1)));
   return (
-    <div className={`${styles.pl} ${styles.dbcard} ${styles.dbres}`}>
+    <div className={`${styles.pl} ${styles.dbcard}`}>
       <div className={styles.dbresh}><span className={styles.dbtit}>Resumen del período ({total})</span></div>
       <div className={styles.dbseg4}>
         {([[7, '7 días'], [15, '15 días'], [30, '30 días'], [null, 'Todo']] as [number | null, string][]).map(([k, n]) => (
@@ -37,9 +37,9 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
             <table className={styles.tabla}>
               <thead><tr><th className={styles.r}>#</th><th>Inicio</th><th>Fin</th><th className={styles.r}>Duración</th><th>Estado</th></tr></thead>
               <tbody>
-                {filas.map((x) => (
+                {filas.map((x, i) => (
                   <tr key={x.n}>
-                    <td className={`${styles.r} ${styles.dim}`}>{x.n}</td>
+                    <td className={`${styles.r} ${styles.dim}`}>{i + 1}</td>
                     <td>{celda(x.inicio)}</td>
                     <td>{celda(x.fin)}</td>
                     <td className={styles.r}>{fx(x.minutos / 60, 1)} h</td>
@@ -49,7 +49,6 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
               </tbody>
             </table>
           ) : r ? <p className={styles.nota}>Sin estados en el período.</p> : null}
-        {filas.length > 0 && total > filas.length && <p className={styles.nota}>Se muestran {filas.length} de {total} bloques.</p>}
       </div>
     </div>
   );
@@ -133,14 +132,14 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
   const extra = arbol ? arbol.lineas.map((l) => l.numero).filter((n) => ![...ORDEN_ARRIBA, ...ORDEN_ABAJO].includes(n)) : [];
   const ubicTxt = !u ? '' : u.caja_codigo ? `${cero} en ${u.caja_codigo}${u.linea ? ` · Línea ${u.linea}` : ''}` : `${cero} en ${u.lugar_nombre ?? '—'}`;
   return (
-    <div className={`${styles.pl} ${styles.dbcard} ${styles.dbubi}`}>
+    <div className={`${styles.pl} ${styles.dbcard}`}>
       <div className={styles.dbh}>
         <b><span className={styles.dbtit}>Ubicación de equipos</span>{ubicTxt && <small> · {ubicTxt}</small>}</b>
         {!cero && <span className={styles.dbhint}>Elige un CERO en el árbol o en el plano</span>}
       </div>
       <div className={styles.dbmap}>
         <svg viewBox={`0 0 ${W} 350`} className={styles.dbmapa} role="img" aria-label="Ubicación de los CEROS en la planta">
-          <defs><pattern id="dbhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v6" stroke="#2a3f48" strokeWidth="2" /></pattern></defs>
+          <defs><pattern id="dbhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v6" stroke="#3A4A50" strokeWidth="2" /></pattern></defs>
           <text x="6" y="12" className={styles.dbmt2}>LADO DEL BANCO 1</text>
           {ORDEN_ARRIBA.map((n, i) => fila(n, 18 + i * 42))}
           <path d={`M4 157H${W - 4}`} className={styles.dbmpa} />

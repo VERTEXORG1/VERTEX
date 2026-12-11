@@ -818,7 +818,99 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
-## Fase 3 · pestaña Gráficas (11/12/2026, «sí» al plan y a la corrida; sin commit)
+## Siguiente conversación (11/12/2026, 15.ª) · usuario revisa Producción, Energía y costos, Red y nodos y Mantenimiento → «aprobado» → commit
+- **Hecho en la 14.ª (11/12, «sí» del usuario; sin commit). Ciclo: 2 evaluadores Sonnet por pestaña → corrector 07 (08 en backend) → Opus
+  verificó en :5173 claro y oscuro (contraste por JS; el falso positivo de `.prdCajas` era el fondo rgba .04). tsc -b 0, vitest c3 144/144; backend
+  energía+mantenimiento+red 38/38+ (mant 16/16).**
+  - **Mantenimiento · Fiabilidad (08):** `porCero` evalúa todos los CEROS (sin `slice(0,12)`); sin horas en el mes = 0 h.
+  - **Mantenimiento · ciclo (08):** corte efectivo = mín(fin de mes, última llegada de la planta en el mes) (`corteEfectivo`, `SQL_ULTIMA_LLEGADA`);
+    julio → 21/07 13:00 UTC. Horas por CERO = MAX(seg_marcha) por instante (CERO-053 tenía 2 inversores, 171 y 172: 948 h → 474 h; en
+    SQL_CICLOS y SQL_HORAS_MES). Campo nuevo `horasCalendario`. **Pendiente para el 09:** por qué CERO-053 tiene dos inversores atribuidos.
+  - **Mantenimiento · franja (07):** «SAP · horas calendario al corte · al dd/mm hh:mm» (474 h de 2.160) y «VERTEX · horas reales al corte» (474 h).
+  - **Mapa de desgaste:** se deja así (decisión del usuario): los CEROS sin ubicación caen en Disponibles hasta que se programen las líneas.
+  - **Producción (07):** cajas angostas por subpestaña + `.prdSeg` (5 botones) en la franja; Calendario/Pegar programa solo botones; Flujo sin scroll
+    (`ajustarRH` con ResizeObserver); plano «Variables que alimentan el programa» y Piezas/min «—». `claro.css` conserva reglas muertas `.prd-subc`.
+  - **Energía (08+07):** contrato `equipos?` (70 CERO, 120 TRAMO = MOTOR_TRAMO_CORREA, kWh null sin corriente; `fn_vx_energia_linea`); franja con
+    cajas y 4 subpestañas (nombres del boceto); menú «Agregar equipos ▾» dentro del marco (desmarcar recalcula total, % y cable). Tramos aún sin dibujar.
+  - **Red (07):** 5 cajas y «resaltado: ND-x · quitar» en la franja; ficha lateral del nodo (firmware, Modbus, paquetes, diagnóstico «—»);
+    panel «Atención» en el árbol (`seleccion.tsx`: redSel/redNodos); «Informe para TI», «Programar nodo» y «Ver la caja» deshabilitados.
+  - **Correcciones del usuario (07 + Opus):** cable de energía sobre el total con todos los equipos (`wd = 2 + pc/6`, opacidad 0,35–1; 1 CERO = 5,2 px,
+    todos = 18,7 px); correa de tramos (20 por línea) bajo los ventiladores; `energia.service.ts` no copiaba `equipos` (arreglado por Opus);
+    `.vxEne`/`.vxRed` con padding 14/20/24 (no tocan el árbol); recuadro del AP se ensancha. **Base (con «sí»):** `CatalogosValores` LADO_PLANTA →
+    «Lado banco 1» (MECANICO) y «Lado banco 2» (OPUESTO). vitest c3 146/146.
+  - **Grosor por equipos marcados (decisión del usuario):** peso CERO 1, tramo/otro 1/3 sobre el peso de las líneas con CEROS (`wd = 3,1 + 0,072·pc`;
+    L2 todo 10,3 / solo CEROS 6,2 / un CERO 3,7, pedido del usuario); opacidad 0,4–1 según kWh marcado; líneas sin CEROS sin cable activo ni correa; kWh y % mostrados
+    siguen siendo reales. vitest c3 149/149.
+  - **Ojo:** el doble inversor de CERO-053 también infla Energía (`flujo.ceros`: 947 h, 665 kWh): revisar con el 09 junto con Mantenimiento.
+- **Sigue:** el usuario revisa en :5173 → «aprobado» → commit (frontend c3, backend bandeja/mantenimiento/energía, procedimiento nuevo de la 13.ª).
+  Pendientes aparte: dos inversores de CERO-053 (09); rutas de Red (diagnóstico del nodo, informe TI); Planta abrir caja por código; nombre de Bandeja.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 14.ª) · seguir el repaso: Producción → Energía y costos → Red y nodos
+- **Hecho en la 13.ª (11/12, «sí» del usuario; sin commit):**
+  - **Franja común** (`c3/franja.tsx`: `FranjaProvider`, `RanuraFranja`, `<EnFranja>` por portal): sin título «Pestaña · Línea · CERO» salvo
+    Dashboard/Administración/Gráficas; cada pestaña sube su información y botones a la franja `.hd`; «Actualizado» = marca de agua arriba a la
+    derecha (`.actualizado` 9px, claro `#3d4f5c`). OJO: lo que va por portal queda fuera de la clase de la vista (CSS propio y onClick propio).
+  - **Árbol:** la fila CERO/Tramo bajo el cursor se resalta y la línea pierde el resalte (`.gfila`, `:has`); clic afuera pliega (`plegar()`).
+  - **Planta:** toma sin CERO no navega (`.tmLibre[data-nada]`); cabecera de la línea en la franja. **Equipos:** CERO, hilo y subpestañas en la franja.
+  - **Bandeja:** franja con «Lectura cada segundo · …» y Pendientes/Historial/Pareto; filtros de tipo al ancho de la lista; filtro por CERO
+    (cliente + `?cero=` en backend); sin casos → «Sin eventos hasta el momento» con el dibujo del CERO; encargo de 9 puntos hecho.
+    Lentitud resuelta: `dbo.fn_vx_conexion_en_equipo(@instante, @equipo_id)` aplicada en VERTEX_PRUEBA (comparada con la original: 10 instantes,
+    0 diferencias) y `bandeja.repository.ts#conexion()` la usa con respaldo a la original (94/94 y 36/36 filas idénticas; 17 s → 0,5 s).
+  - **Mantenimiento:** 3 cajas (al ancho del mapa) + Ciclo/Órdenes/Repuestos en la franja; sin CERO no elige uno solo; horas del CERO elegido;
+    meses futuros deshabilitados; `.mes` oculto; conector `.eslabon`; `mant.css` reescrito sin CSS muerto. Verificado en :5173.
+  - Lección: si Vite sirve un CSS vacío tras una edición rota, `touch` al archivo; validar CSS con postcss/lightningcss antes de entregar.
+- **Pendiente para el usuario:** (1) Mantenimiento › Fiabilidad: el backend devuelve solo los 12 CEROS con más horas (`mantenimiento.service.ts:243`);
+  si el elegido no está, su fila sale «—» → ¿agente 08 lo corrige (incluir siempre el elegido y evaluar todos)? (2) Mapa de desgaste: «34 CEROS
+  (36 sin dibujar)»: solo dibuja L2 y Disponibles (revisar por qué L1, L3–L6 y bancos salen vacíos). (3) Nombre nuevo de Bandeja (lo define el usuario).
+- **Sigue:** Producción (3 cajas angostas a la izquierda + Flujo / Calendario y lotes / Cierre / Pegar programa / Programa del mes a la franja) →
+  Energía y costos (3 cajas + Flujo de energía / Medidores / Precio / Costos a la franja; obs. 8: selector de equipos dentro de la pantalla) →
+  Red y nodos (cajas informativas a la franja). Ciclo: 2 evaluadores Sonnet → corrector 07 (validar CSS) → Opus verifica en :5173 (claro y oscuro).
+  Luego «aprobado» del usuario → commit (frontend, backend bandeja, procedimiento nuevo).
+- Servidores: `vx-backend`, `vx-frontend`, `boceto-c3` en `.claude/launch.json` (boceto en `06_PROYECTO/BOCETO_C3/`).
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 13.ª) · seguir el repaso: Bandeja → Red y nodos
+- **Hecho de noche (11/12, autónomo con permiso único del usuario; sin commit):** 2 evaluadores Sonnet por bloque + corrector 07; Opus
+  verificó en :5173 (claro y oscuro, contraste medido por JS, `tsc -b` 0; correctores: vitest c3 135/135, dash 240/240).
+  - **Común:** árbol: CEROS inactivos elegibles (sin `disabled`), tramo deshabilitado solo si no existe, `.tr.on` gana al hover.
+    Emergentes: hook `c3/useCierraAfuera.ts` (clic afuera en captura + Esc), X en `Emergente.tsx`, ficha de Planta cierra con clic
+    en cualquier parte y `data-pz` alterna. Tema: fuera las variables oscuras fijas de los CSS de pestañas; `--paper/--net/--yel/--hon`
+    en `.root`; nuevo `c3/claro.css` (overrides B:79-101). Opus arregló una llave sin cerrar en `energia.css` (rompía Energía).
+  - **Dashboard:** sin «h en marcha»; fechas de ciclo con un ciclo elegido y mantenimiento real; clic en segmento elige ciclo;
+    `dUnaLinea`; esquinas `.pl`; cabecera con min/max y «Rango con datos»; tendencia GA500, episodios, Detalle con bandas de bloques;
+    sin «Detalle:», sin umbrales, sin «Se muestran N de M»; clase `undefined` quitada.
+  - **Planta:** caja/fila sin CERO no navega (`.cj.sinCero`); `.plin`, `.es/.ed` literales; drawer absoluto; sin «PZAS».
+  - **Equipos:** Componentes, Motores, Toma y pieza SIN scroll (medido: solo Resumen desplaza); `ajustarEqHd` portado; columna Rol.
+- **Para el usuario:** (1) la «fecha bajo Período» del Dashboard no aparece en el código ni en pantalla: señalarla con captura;
+  (2) Bandeja: ¿subpestañas y filtro de tipo a la cabecera/árbol como el boceto, o se quedan en la vista?
+- **Sigue:** Bandeja (encargo y causa de la lentitud —N+1 de `fn_vx_conexion_en`, 1,6 s por caso— en `REPASO_ENCARGOS.md`; la función nueva necesita «sí») → Mantenimiento → Producción →
+  Energía y costos (obs. 8) → Red y nodos. Mismo ciclo. Luego «aprobado» del usuario → commit.
+
+## (Hecha en parte 11/12) Siguiente conversación (11/12/2026, 12.ª) · Fase 3: repaso de pestañas contra el boceto
+- **Hecho:** Gráficas con commit `a7ea5e0` (7 commits locales sin push). Plan de este repaso aprobado («sí» del usuario, 11/12).
+- **Regla del usuario:** la **barra de arriba NO se toca** (quedó como debe). Todo lo demás, idéntico al boceto
+  (`BOCETO_C3/boceto_C3_aprobado.html` + `LEEME.md` con el mapa de líneas): letra, contenedores, scroll, modo oscuro, textos.
+  Nombres de variables/procedimientos del boceto se cambian por los reales (base/backend).
+- **Ciclo por pestaña:** 2 evaluadores Sonnet en solo lectura (boceto vs código y pantalla; lista de diferencias cada uno) →
+  1 corrector Sonnet (07; 08 si toca backend) → Opus verifica con capturas del boceto (:5191, `boceto-c3`) y de la app (:5173),
+  claro y oscuro, y revisa que el código se copió íntegro. Cambios de procedimientos: ciclo del marco con «sí».
+- **Orden:** común (árbol, emergentes, modo oscuro) → Dashboard → Planta → Equipos → Bandeja → Mantenimiento → Producción →
+  Energía y costos → Red y nodos. Costo ~250 k por pestaña (~2,3 M); con el límite semanal > 80 % pedir permiso.
+- **Observaciones del usuario (no se pueden olvidar):**
+  1. Común · árbol: con Línea 2 elegida no se puede pasar a un CERO o a un tramo (se queda la línea); la fila debe activarse con el cursor (hover).
+  2. Común · emergentes: se cierran con clic en cualquier parte o en el mismo sitio (hoy no).
+  3. Común · modo oscuro: textos de las pestañas ilegibles.
+  4. Dashboard: quitar la fecha añadida bajo «Período»; quitar «473,7 h en marcha» bajo «Estado: Encendido» de la dona (el
+     boceto no la lleva). Fechas de inicio/fin de ciclo en la dona solo con mantenimientos (hoy no hay: correcto que no salgan).
+  5. Planta: clic en una toma/caja sin CERO lleva a una imagen tipo Equipos y deja activa Planta → no debe llevar a ningún lado.
+  6. Equipos: tamaños de contenedores; Componentes, Motores, Tomas y Roles SIN scroll (solo Resumen lo tiene).
+  7. Bandeja: tarda ~15 s en cargar → agente 08 mide qué consulta/SP lo causa y propone arreglo.
+  8. Energía y costos: muy distinta al boceto; dentro de la pantalla va el selector de equipos (CEROS, tramos y otros equipos,
+     estos últimos se permiten aunque no tengan corriente minada).
+- Pendientes aparte: guion 48 (copia previa pierde la 1.ª línea); CERO con mantenimiento fuera del rango leído no sale en la dona;
+  `PENDIENTES_MEJORA.md` con cambios sin commit de una sesión anterior.
+- Archivos a leer: esta sección, `BOCETO_C3/LEEME.md` y, por pestaña, su rango del boceto y su carpeta `apps/frontend/src/modules/c3/`.
+
+## Fase 3 · pestaña Gráficas (11/12/2026, «sí» al plan y a la corrida; commit `a7ea5e0`)
 - Contrato `contracts/graficas.ts` (Opus): 37 variables del GV con fuente/escala, ámbitos C/K/L/P/T, agr 5/h/d, solo ADMINISTRADOR,
   período = mes Colombia de la última LI5 (julio).
 - **Base (09, revisión Opus PARSEONLY OK; aplicado con `scripts/48_aplicar_graficas.sh`, reversa `48_revertir_graficas.sql`):**

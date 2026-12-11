@@ -132,6 +132,9 @@
 /* piezas genéricas del boceto que usa el Dashboard */
 .pagina { height: 100%; padding: 12px 16px; position: relative; overflow: hidden; }
 .pl { position: relative; border: 1px solid var(--ln2); background: rgba(15, 26, 32, 0.78); border-radius: 3px; padding: 10px 12px; min-width: 0; }
+.pl::before, .pl::after { content: ""; position: absolute; width: 10px; height: 10px; border-color: var(--dat); border-style: solid; opacity: 0.7; pointer-events: none; }
+.pl::before { left: -1px; top: -1px; border-width: 2px 0 0 2px; }
+.pl::after { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
 .seg { display: flex; margin-left: auto; border: 1px solid var(--ln2); border-radius: 3px; overflow: hidden; flex-wrap: wrap; }
 .seg button { background: none; border: 0; border-right: 1px solid var(--ln2); padding: 5px 12px; cursor: pointer; color: var(--mute); font-size: 12px; }
 .seg button:last-child { border-right: 0; }
@@ -140,18 +143,16 @@
 .tabla th { font-size: 9.5px; letter-spacing: 0.15em; color: var(--mute); text-transform: uppercase; text-align: left; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--ln2); }
 .tabla td { padding: 4px 8px; line-height: 14px; border-bottom: 1px solid var(--ln); font-family: var(--m); font-size: 10.5px; }
 .tabla td.r, .tabla th.r { text-align: right; }
-.nota { color: var(--mute); font-size: 12px; margin: 6px 0; }
+.nota { color: var(--mute); font-size: 11.5px; margin: 8px 0 0; }
 .err { color: var(--err); font-size: 12px; padding: 8px 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dbact { z-index: 2; }
 
 /* modo claro (boceto C3): tarjetas blancas con sombra azul; el resto lo hacen las variables de la raíz */
+:global(.c3claro) .pl::before, :global(.c3claro) .pl::after { display: none; }
 :global(.c3claro) .pl { background: #fff; border-color: transparent; border-radius: 8px; box-shadow: 0 2px 12px rgba(46, 117, 182, 0.35); }
 :global(.c3claro) .dbb.on, :global(.c3claro) .dbseg4 button.on { background: #d6e4f0; }
 :global(.c3claro) .seg button.on { background: #d6e4f0; color: #1f3864; }
 :global(.c3claro) .dbper input { color-scheme: light; }
 :global(.c3claro) .dbst { color: color-mix(in srgb, var(--c) 60%, #000); }
 :global(.c3claro) .dbinfo dd[style] { filter: brightness(0.7); }
-:global(.c3claro) .dbmapa .dbml { fill: rgba(28, 112, 136, 0.05); }
-:global(.c3claro) .dbmapa .dbml.fuera { fill: rgba(107, 79, 216, 0.06); }
-:global(.c3claro) .dbmapa .dbmn { fill: var(--mute); }
-:global(.c3claro) .dbmapa .dbmc { fill: #f5f9fc; }
+

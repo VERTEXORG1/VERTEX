@@ -28,6 +28,7 @@ export interface FilaCiclo {
 }
 export interface FilaUbicacion {
   equipo_num: number;
+  codigo: string;
   lugar_nombre: string | null;
   lugar_linea: number | null;
   conn_linea_codigo: string | null;
@@ -125,17 +126,19 @@ OUTER APPLY (
          SUM(CASE WHEN q.llegada > DATEADD(DAY, -7, q.ult) AND q.llegada <= q.ult THEN q.seg END) AS seg_7d,
          SUM(CASE WHEN q.llegada > DATEADD(DAY, -7, q.ult) AND q.llegada <= q.ult THEN 1 ELSE 0 END) AS n_7d
   FROM (
-    SELECT CAST(l.seg_marcha AS BIGINT) AS seg, DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada, i.ciclo_inicio AS ci, i.ultima AS ult
+    -- Un CERO cuenta una vez por instante: si dos inversores lo reportan a la vez, se toma el MAX de seg_marcha.
+    SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, DATEADD(MINUTE, MIN(l.atraso_min), l.instante) AS llegada, i.ciclo_inicio AS ci, i.ultima AS ult
     FROM dbo.LecturasInversor5min l
     WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte
       AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN},
           CASE WHEN i.ciclo_inicio IS NOT NULL AND i.ciclo_inicio < DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) THEN i.ciclo_inicio ELSE DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) END)
+    GROUP BY l.instante
   ) q
 ) h
 ORDER BY i.codigo`;
 
 const SQL_UBICACIONES = `
-SELECT e.equipo_num, lg.nombre AS lugar_nombre, ln.numero AS lugar_linea, c.linea_codigo AS conn_linea_codigo,
+SELECT e.equipo_num, e.codigo, lg.nombre AS lugar_nombre, ln.numero AS lugar_linea, c.linea_codigo AS conn_linea_codigo,
        c.caja_codigo, rl.rol
 FROM dbo.Equipos e
 OUTER APPLY (SELECT TOP 1 u.lugar_id FROM dbo.UbicacionesActivo u
@@ -190,13 +193,26 @@ WHERE p.activo = 1
 ORDER BY p.codigo`;
 
 const SQL_HORAS_MES = `
-SELECT e.equipo_num, e.codigo, SUM(CAST(l.seg_marcha AS BIGINT)) AS seg
+SELECT t.equipo_num, t.codigo, SUM(t.seg) AS seg
+FROM (
+  -- Una vez por instante: si dos inversores reportan el mismo CERO a la vez, MAX(seg_marcha).
+  SELECT e.equipo_num, e.codigo, l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
+  FROM dbo.LecturasInversor5min l
+  JOIN dbo.Equipos e ON e.equipo_num = l.equipo_num AND e.codigo LIKE 'CERO-%'
+  CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
+  WHERE l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
+    AND x.llegada >= @mes_desde AND x.llegada < @mes_hasta
+  GROUP BY e.equipo_num, e.codigo, l.instante
+) t
+GROUP BY t.equipo_num, t.codigo`;
+
+/** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
+const SQL_ULTIMA_LLEGADA = `
+SELECT MAX(x.llegada) AS ultima
 FROM dbo.LecturasInversor5min l
-JOIN dbo.Equipos e ON e.equipo_num = l.equipo_num AND e.codigo LIKE 'CERO-%'
 CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
 WHERE l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
-  AND x.llegada >= @mes_desde AND x.llegada < @mes_hasta
-GROUP BY e.equipo_num, e.codigo`;
+  AND x.llegada >= @mes_desde AND x.llegada < @mes_hasta`;
 
 const SQL_HORAS_RESUMEN = `
 SELECT e.equipo_num, e.codigo, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
@@ -254,6 +270,10 @@ async function consulta<T>(texto: string, entradas: Record<string, Date | string
   }
 }
 
+export async function leerUltimaLlegada(mesDesde: Date, mesHasta: Date): Promise<Date | null> {
+  const f = await consulta<{ ultima: Date | null }>(SQL_ULTIMA_LLEGADA, { mes_desde: mesDesde, mes_hasta: mesHasta });
+  return f[0]?.ultima ?? null;
+}
 export const leerCiclos = (corte: Date) => consulta<FilaCiclo>(SQL_CICLOS, { corte });
 export const leerUbicaciones = (corte: Date) => consulta<FilaUbicacion>(SQL_UBICACIONES, { corte });
 /** mes = 'AAAA-MM-01' */

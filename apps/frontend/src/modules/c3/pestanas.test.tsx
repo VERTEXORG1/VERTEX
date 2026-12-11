@@ -5,6 +5,7 @@ import type { LineaPlanta } from '../consola/planta.types';
 import { EquiposVista } from './EquiposC3';
 import type { FichaEquipo } from '../../contracts/fichaEquipo';
 import { PlantaVista } from './PlantaC3';
+import { FranjaProvider, RanuraFranja } from './franja';
 import { SIN_SELECCION, SeleccionProvider } from './seleccion';
 import type { Momento } from '../../contracts/momento';
 
@@ -29,11 +30,11 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
     cajas: [],
   };
   it('sin CERO elegido muestra el aviso del boceto', () => {
-    render(<EquiposVista arbol={ARBOL} cero={null} equipos={eqs} />);
+    render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero={null} equipos={eqs} /></FranjaProvider>);
     expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
   });
   it('dibuja el CERO elegido, cambia de subpestaña y abre la ficha de una pieza; lo que falta es «—»', () => {
-    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} momento={mom} />);
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} momento={mom} /></FranjaProvider>);
     expect(container.querySelector('svg.esc')).toBeTruthy();
     expect(screen.getByText('Resumen')).toBeTruthy();
     expect(screen.getByText('Motores y sondas')).toBeTruthy();
@@ -61,7 +62,7 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
     serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: comps,
   });
   it('muestra modelo, sonda y placa reales; chip verificada solo si es true; sin texto fijo CEMER', () => {
-    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(true)} />);
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(true)} /></FranjaProvider>);
     fireEvent.click(screen.getByText('Motores y sondas'));
     const t = container.textContent || '';
     expect(t).toContain('MARCAX ZX-90');
@@ -71,14 +72,14 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
     expect(t).not.toMatch(/CEMER|TECHTOP/i);
   });
   it('sin verificar no hay chip y los componentes vacíos dejan la tabla en «—»', () => {
-    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null)} />);
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null)} /></FranjaProvider>);
     fireEvent.click(screen.getByText('Motores y sondas'));
     expect(container.querySelector('.chip.ok')).toBeNull();
     fireEvent.click(screen.getByText('Componentes'));
     expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
   });
   it('sin ficha todo es «—» y la pieza del motor no muestra marca fija', () => {
-    const { container } = render(<EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} />);
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} /></FranjaProvider>);
     fireEvent.click(container.querySelector('svg.esc [data-pz="motorImp"]') as Element);
     expect(container.textContent).not.toMatch(/CEMER|TECHTOP/i);
   });
@@ -113,7 +114,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
   });
   const MOMS = { 2: mom(2, true, ['CERO-015'], ['L2-C01'], { codigo: 'L2-2607-01', producto: 'Porcelanato' }) };
   const ver = (sel = SIN_SELECCION, p: LineaPlanta[] | null = planta, momentos: Record<number, Momento> | null = MOMS) =>
-    render(<SeleccionProvider inicial={sel}><PlantaVista arbol={arbol} planta={p} momentos={momentos} /></SeleccionProvider>);
+    render(<SeleccionProvider inicial={sel}><FranjaProvider><RanuraFranja /><PlantaVista arbol={arbol} planta={p} momentos={momentos} /></FranjaProvider></SeleccionProvider>);
 
   it('vista general: strip, lado del banco 1, pasillo con bancos, lado del banco 2 y las 6 líneas', () => {
     const { container } = ver();
@@ -183,7 +184,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     const { container } = ver();
     fireEvent.click(container.querySelector('[data-caja="L2-C01"]')!);
     expect(container.querySelector('svg[aria-label="Dibujo oficial: caja y CERO"]')).toBeTruthy();
-    expect(container.textContent).toContain('Caja L2-C01 · lugar Cúcuta / Líneas / Línea 2 · dibujo oficial · sensor de piezas');
+    expect(container.textContent).toContain('Caja L2-C01 · lugar Cúcuta / Líneas / Línea 2 · dibujo oficial');
     fireEvent.click(screen.getByText('▶ Recorrido guiado: cómo funciona'));
     expect(screen.getByText('1/8')).toBeTruthy();
     fireEvent.click(screen.getByText('Siguiente →'));

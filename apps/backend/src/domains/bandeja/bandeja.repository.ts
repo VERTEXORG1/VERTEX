@@ -93,6 +93,22 @@ OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM dbo.PreciosProducto pr
                AND pr.desde <= CAST(${x} AS DATE) AND (pr.hasta IS NULL OR pr.hasta >= CAST(${x} AS DATE))
              ORDER BY pr.desde DESC) pc`;
 
+/**
+ * Conexion vigente en el instante X para el alias `f`. Con equipo (eq.equipo_id no nulo) usa fn_vx_conexion_en_equipo
+ * (una sola fila, ~1 ms); solo sin equipo, o si esa no devuelve fila con la condicion, cae a fn_vx_conexion_en (foto de todos los equipos, ~1,6 s).
+ * `cond` = filtro propio de cada fuente sobre c; `orden` = ORDER BY opcional del TOP 1; `soloSinEquipo` = condicion extra
+ * para que la ruta del equipo solo aplique cuando devuelve lo mismo que la original (se evalua sobre la fila base).
+ */
+function conexion(x: string, cond: string, orden = '', aplicaEquipo = 'eq.equipo_id IS NOT NULL'): string {
+  const enEquipo = `dbo.fn_vx_conexion_en_equipo(${x}, eq.equipo_id)`;
+  return `OUTER APPLY (SELECT TOP 1 u.* FROM (
+               SELECT c.* FROM ${enEquipo} c WHERE (${aplicaEquipo}) AND (${cond})
+               UNION ALL
+               SELECT c.* FROM dbo.fn_vx_conexion_en(${x}) c
+               WHERE (NOT (${aplicaEquipo}) OR NOT EXISTS (SELECT 1 FROM ${enEquipo} c WHERE ${cond})) AND (${cond})
+             ) u${orden ? ' ORDER BY ' + orden : ''}) f`;
+}
+
 /** Columnas comunes que salen del apply y de eq / f / ln (cada fuente completa las suyas). */
 const COMUNES = `
        eq.codigo AS cero, f.caja_id AS caja_id, f.caja_codigo AS caja, ln.numero AS linea, f.toma_numero AS toma,
@@ -112,7 +128,7 @@ SELECT 'CAMBIO_ESTADO' AS origen, CONVERT(VARCHAR(36), ce.cambio_id) AS clave, c
        eq.equipo_num, CAST(NULL AS SMALLINT) AS toma_num, CAST(NULL AS SMALLINT) AS inversor_num, ${COMUNES}
 FROM dbo.CambiosEstado ce
 LEFT JOIN dbo.Equipos eq ON eq.equipo_id = ce.equipo_id
-OUTER APPLY (SELECT TOP 1 c.* FROM dbo.fn_vx_conexion_en(ce.detectado_en) c WHERE c.toma_id = ce.toma_id) f
+${conexion('ce.detectado_en', 'c.toma_id = ce.toma_id')}
 LEFT JOIN dbo.Lineas ln ON ln.linea_id = f.linea_id
 ${apply('ce.detectado_en')}
 WHERE ${donde}`,
@@ -129,9 +145,7 @@ FROM dbo.EventosInversor e
 LEFT JOIN dbo.Equipos eq ON eq.equipo_num = e.equipo_num
 LEFT JOIN dbo.CodigosFallaInversor cf ON cf.codigo_falla_id = e.codigo_falla_id
 LEFT JOIN dbo.CatalogosValores mv ON mv.valor_id = e.motivo_valor_id
-OUTER APPLY (SELECT TOP 1 c.* FROM dbo.fn_vx_conexion_en(e.instante) c
-             WHERE c.equipo_num = e.equipo_num OR (e.equipo_num IS NULL AND c.inversor_num = e.inversor_num)
-             ORDER BY CASE WHEN c.toma_num = e.toma_num THEN 0 ELSE 1 END) f
+${conexion('e.instante', 'c.equipo_num = e.equipo_num OR (e.equipo_num IS NULL AND c.inversor_num = e.inversor_num)', 'CASE WHEN u.toma_num = e.toma_num THEN 0 ELSE 1 END')}
 LEFT JOIN dbo.Lineas ln ON ln.linea_id = f.linea_id
 ${apply('e.instante')}
 WHERE ${donde}`,
@@ -173,8 +187,7 @@ SELECT 'PARO' AS origen, CONVERT(VARCHAR(36), p.paro_id) AS clave, p.inicio AS i
 FROM dbo.Paros p
 LEFT JOIN dbo.Equipos eq ON eq.equipo_id = p.equipo_id
 LEFT JOIN dbo.CausasParo cz ON cz.causa_id = COALESCE(p.causa_id, p.causa_sugerida_id)
-OUTER APPLY (SELECT TOP 1 c.* FROM dbo.fn_vx_conexion_en(p.inicio) c
-             WHERE c.toma_id = p.toma_id OR (p.toma_id IS NULL AND c.equipo_id = p.equipo_id)) f
+${conexion('p.inicio', 'c.toma_id = p.toma_id OR (p.toma_id IS NULL AND c.equipo_id = p.equipo_id)', '', 'eq.equipo_id IS NOT NULL AND p.toma_id IS NULL')}
 LEFT JOIN dbo.CajasInversores cj ON cj.caja_id = p.caja_id
 LEFT JOIN dbo.Lineas ln ON ln.linea_id = COALESCE(f.linea_id, p.linea_id, cj.linea_id)
 ${apply('p.inicio')}
@@ -209,7 +222,7 @@ function filtroLinea(texto: string, conLinea: boolean) {
   return conLinea ? `SELECT * FROM (${texto}) q WHERE q.linea = @linea` : texto;
 }
 
-export async function listarCasos(desde: Date, hasta: Date, linea: number | null): Promise<FilaCaso[]> {
+export async function listarCasos(desde: Date, hasta: Date, linea: number | null, cero: string | null = null): Promise<FilaCaso[]> {
   try {
     const resultados = await Promise.all(
       ORIGENES.map(async (o) => {
@@ -217,7 +230,9 @@ export async function listarCasos(desde: Date, hasta: Date, linea: number | null
         rq.input('desde', sql.DateTime2(3), desde);
         rq.input('hasta', sql.DateTime2(3), hasta);
         if (linea !== null) rq.input('linea', sql.Int, linea);
-        return (await rq.query(filtroLinea(FUENTES[o](PERIODO[o]), linea !== null))).recordset as unknown as FilaCaso[];
+        if (cero !== null) rq.input('cero', sql.VarChar(20), cero);
+        const donde = cero !== null ? `(${PERIODO[o]}) AND eq.codigo = @cero` : PERIODO[o];
+        return (await rq.query(filtroLinea(FUENTES[o](donde), linea !== null))).recordset as unknown as FilaCaso[];
       }),
     );
     return resultados.flat();

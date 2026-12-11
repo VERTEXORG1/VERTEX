@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import type { ReactNode } from 'react';
 import type { ClaveBanco } from '../../contracts/arbol';
 import type { Momento, PeriodoUtc } from '../../contracts/momento';
+import type { NodoRed } from '../../contracts/red';
 import { useBackend } from '../dashboard/useBackend';
 import { fetchMomento } from './momento.service';
 
@@ -25,12 +26,18 @@ interface SeleccionCtx {
   elegirCero: (codigo: string | null, ubicacion?: { linea?: number | null; banco?: ClaveBanco | null }) => void;
   elegirTramo: (numero: number | null) => void;
   alternarPlegado: () => void;
+  plegar: () => void;
   limpiar: () => void;
   /** Período global (UTC); null = «ahora». Lo fija la cabecera del Dashboard */
   periodo: PeriodoUtc | null;
   setPeriodo: (p: PeriodoUtc | null) => void;
   /** GET /api/periodo/momento de la línea elegida en ese período (un solo pedido por cambio de línea o período); null: sin línea o sin respuesta */
   momento: Momento | null;
+  /** Pestaña Red: nodo resaltado (nodoNum) y nodos que ella publica (null = la pestaña Red no está abierta); los lee el panel «Atención» del árbol */
+  redSel: number | null;
+  setRedSel: (n: number | null) => void;
+  redNodos: NodoRed[] | null;
+  setRedNodos: (n: NodoRed[] | null) => void;
 }
 
 const Ctx = createContext<SeleccionCtx | null>(null);
@@ -40,6 +47,8 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { child
   const [plegada, setPlegada] = useState(false);
   const [periodo, setPeriodoE] = useState<PeriodoUtc | null>(null);
   const setPeriodo = useCallback((p: PeriodoUtc | null) => setPeriodoE((a) => (a?.desde === p?.desde && a?.hasta === p?.hasta ? a : p)), []);
+  const [redSel, setRedSel] = useState<number | null>(null);
+  const [redNodos, setRedNodos] = useState<NodoRed[] | null>(null);
   const lineaMom = seleccion.linea;
   const est = useBackend(lineaMom ? `mom|${lineaMom}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}` : null, (s) => fetchMomento(lineaMom!, periodo, s));
   const momento = est.status === 'data' ? est.data : null;
@@ -63,14 +72,15 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { child
     setPlegada(false);
   }, []);
   const alternarPlegado = useCallback(() => setPlegada((p) => !p), []);
+  const plegar = useCallback(() => setPlegada(true), []);
   const limpiar = useCallback(() => {
     setSeleccion(SIN_SELECCION);
     setPlegada(false);
   }, []);
 
   const valor = useMemo(
-    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar, periodo, setPeriodo, momento }),
-    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, limpiar, periodo, setPeriodo, momento],
+    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos }),
+    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, redNodos],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

@@ -19,6 +19,7 @@ import { EnergiaC3 } from './EnergiaC3';
 import { RedC3 } from './RedC3';
 import { GraficasC3, GraficasCol, GraficasProvider } from './GraficasC3';
 import { EquiposC3 } from './EquiposC3';
+import { FranjaProvider, RanuraFranja } from './franja';
 import { PlantaC3 } from './PlantaC3';
 import { ProduccionC3 } from './ProduccionC3';
 import { useDashEstado } from './dashEstado';
@@ -26,6 +27,7 @@ import { fetchArbol } from './arbol.service';
 import { finExclusivoUtc, inicioDiaUtc } from './dash.service';
 import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
+import './claro.css';
 
 export type ClavePestana = 'planta' | 'dash' | 'equipos' | 'graf' | 'bandeja' | 'mant' | 'prod' | 'energia' | 'red' | 'admin';
 
@@ -67,7 +69,9 @@ interface C3Props {
 export function C3Page(props: C3Props) {
   return (
     <SeleccionProvider>
-      <C3Admin {...props} />
+      <FranjaProvider>
+        <C3Admin {...props} />
+      </FranjaProvider>
     </SeleccionProvider>
   );
 }
@@ -249,15 +253,18 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
           />
         </div>
       </header>
-      <div className={styles.hd}>
+      <div className={`${styles.hd} ${pestana === 'dash' ? '' : styles.hdPestana}`}>
         {pestana === 'dash' ? (
           <DashCabecera d={dash} necesitaCero={!seleccion.cero} />
         ) : (
-          <>
-            <h1>{actual.texto}</h1>
-            <span className={styles.ruta}>{enAdmin ? tituloSub(subAdmin) : texto || 'Todas las líneas'}</span>
-          </>
+          (enAdmin || enGraf) && (
+            <>
+              <h1>{actual.texto}</h1>
+              <span className={styles.ruta}>{enAdmin ? tituloSub(subAdmin) : texto || 'Todas las líneas'}</span>
+            </>
+          )
         )}
+        <RanuraFranja />
         {pestana !== 'dash' && arbol.status === 'data' && arbol.data.actualizado && (
           <span className={styles.actualizado}>Actualizado {fechaHoraColombia(arbol.data.actualizado)}</span>
         )}

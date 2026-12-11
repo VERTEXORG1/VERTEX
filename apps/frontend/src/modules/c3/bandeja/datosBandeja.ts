@@ -32,20 +32,15 @@ export function etiquetaCorta(iso: string | null | undefined, ahora = Date.now()
   return formatearDiaMes(iso);
 }
 
-export const REFUERZOS: Record<string, string[]> = {
-  arranque: ['desconexión o sonda retirada tras el pico', 'apagado a los 30–40 min', 'acostado (necesita baliza)'],
-  temp: ['temperatura sube 3 ventanas seguidas', 'corriente sobre la típica', 'aspas a menos de 46 rpm'],
-  corriente: ['pico al arrancar ≥ 1,6 ×', 'temperatura en aumento', 'apagado a los 30–40 min'],
-};
+export interface FiltroBandeja { sub: string; bfil: string | null; linea: number | null; cero?: string | null }
 
-export interface FiltroBandeja { sub: string; bfil: string | null; linea: number | null }
-
-/** Pendientes / Historial por `resuelto`, filtro de tipo (adv|paro) y de línea */
+/** Pendientes / Historial por `resuelto`, filtro de tipo (adv|paro), de línea y de CERO */
 export function filtrarCasos(casos: CasoBandeja[], f: FiltroBandeja): CasoBandeja[] {
   return casos
     .filter((c) => (f.sub === 'hist') === !!c.resuelto)
     .filter((c) => !f.bfil || c.grupo === f.bfil)
-    .filter((c) => !f.linea || c.linea === f.linea);
+    .filter((c) => !f.linea || c.linea === f.linea)
+    .filter((c) => !f.cero || c.cero === f.cero);
 }
 
 export const nombreCausa = (causas: CausaParo[], id: number | null | undefined): string | null => (id == null ? null : causas.find((c) => c.id === id)?.nombre ?? null);

@@ -9,6 +9,8 @@ import { errorDeBase } from '../equipos/equipos.service';
  */
 
 export interface FilaEnergiaCero { linea: number; equipo_num: number; codigo: string; kwh: number | null; seg_marcha: number | null; ventanas: number | null }
+export interface FilaEnergiaOtro { equipo_num: number; kwh: number | null }
+export interface FilaEquipoActivo { equipo_num: number; codigo: string; nombre: string; tipo: string; linea: number | null }
 export interface FilaCajaCero { linea: number; caja: string; equipo_num: number; ventanas: number }
 export interface FilaUltimaLectura { equipo_num: number; seg_marcha: number | null }
 export interface FilaConectado { equipo_num: number; codigo: string; linea: number; caja: string | null }
@@ -37,6 +39,20 @@ FROM dbo.Lineas ln
 CROSS APPLY dbo.fn_vx_energia_linea(ln.linea_id, @desde, @hasta) e
 WHERE e.es_cero = 1 AND (@linea IS NULL OR ln.numero = @linea)
 ORDER BY ln.numero, e.equipo_codigo`;
+
+const SQL_ENERGIA_OTROS = `
+SELECT e.equipo_num, e.kwh
+FROM dbo.Lineas ln
+CROSS APPLY dbo.fn_vx_energia_linea(ln.linea_id, @desde, @hasta) e
+WHERE e.es_cero = 0 AND (@linea IS NULL OR ln.numero = @linea)`;
+
+const SQL_EQUIPOS = `
+SELECT eq.equipo_num, eq.codigo, eq.nombre, te.codigo AS tipo, ln.numero AS linea
+FROM dbo.Equipos eq
+JOIN dbo.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
+LEFT JOIN dbo.Lineas ln ON ln.linea_id = eq.linea_id
+WHERE eq.activo = 1
+ORDER BY eq.codigo`;
 
 const SQL_CAJAS = `
 SELECT ln.numero AS linea, cj.codigo AS caja, li.equipo_num, COUNT(*) AS ventanas
@@ -157,6 +173,8 @@ async function consulta<T>(texto: string, entradas: Entradas = {}): Promise<T[]>
 }
 
 export const leerEnergia = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaEnergiaCero>(SQL_ENERGIA, { desde, hasta, linea });
+export const leerEnergiaOtros = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaEnergiaOtro>(SQL_ENERGIA_OTROS, { desde, hasta, linea });
+export const leerEquipos = () => consulta<FilaEquipoActivo>(SQL_EQUIPOS);
 export const leerCajas = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaCajaCero>(SQL_CAJAS, { desde, hasta, linea });
 export const leerUltimasLecturas = (desde: Date, hasta: Date) => consulta<FilaUltimaLectura>(SQL_ULTIMA, { desde, hasta });
 export const leerConectados = (hasta: Date, linea: number | null) => consulta<FilaConectado>(SQL_CONECTADOS, { hasta, linea });

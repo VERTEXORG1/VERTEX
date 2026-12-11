@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RespuestaKpi, RespuestaMantenimiento } from '../../contracts/mantenimiento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, claveMes } from './mantenimiento/datosMant';
-import { crearMant } from './mantenimiento/mantSvg';
+import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
+import { EnFranja } from './franja';
 import { fetchKpi, fetchMantenimiento } from './mantenimiento/mant.service';
 import { useSeleccion } from './seleccion';
 import './mantenimiento/mant.css';
 
 const VACIA: RespuestaMantenimiento = { corte: '', mesCerrado: false, ceros: [], ordenes: [], repuestos: [], personal: [] };
-const CLAVES = '[data-toast],[data-msub],[data-mant],[data-kmes],[data-eq]';
+const CLAVES = '[data-toast],[data-mant],[data-kmes],[data-eq]';
 
 /** Índice 0–5 (Jul…Dic) del mes del corte en Colombia; -1 fuera de rango */
 function mesDelCorte(corte: string): number {
@@ -17,6 +18,12 @@ function mesDelCorte(corte: string): number {
   if (Number.isNaN(d)) return -1;
   const m = new Date(d - 5 * 3600_000).getUTCMonth() + 1;
   return m >= 7 && m <= 12 ? m - 7 : -1;
+}
+
+/** Año (hora de Colombia) del corte; 2026 si no hay corte válido */
+function anioDelCorte(corte: string): number {
+  const d = Date.parse(corte);
+  return Number.isNaN(d) ? 2026 : new Date(d - 5 * 3600_000).getUTCFullYear();
 }
 
 interface Props {
@@ -42,24 +49,24 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const [aviso, setAviso] = useState<string | null>(null);
   const mesCorte = useMemo(() => mesDelCorte(R.corte), [R.corte]);
   const [kmesSel, setKmesSel] = useState<number | null>(null);
+  const anio = useMemo(() => anioDelCorte(R.corte), [R.corte]);
   const kmes = kmesSel ?? (mesCorte >= 0 ? mesCorte : 5);
   useEffect(() => { setManual(null); }, [ceroGlobal]);
-  useEffect(() => { if (datos) onMes?.(claveMes(kmes)); }, [kmes, !!datos]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (datos) onMes?.(claveMes(kmes, anio)); }, [kmes, anio, !!datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = useMemo(() => (manual && R.ceros.some((c) => c.cero === manual) ? manual : ceroPorDefecto(R.ceros, ceroGlobal)), [manual, R.ceros, ceroGlobal]);
-  const html = useMemo(
-    () => crearMant(R, { sub, sel, kmes, mesCorte, kpi, cargando: cargando && !datos }).vistaMant(),
-    [R, sub, sel, kmes, mesCorte, kpi, cargando, datos],
-  );
+  const { html, cajas } = useMemo(() => {
+    const M = crearMant(R, { sub, sel, kmes, mesCorte, kpi, cargando: cargando && !datos });
+    return { html: M.vistaMant(), cajas: M.cajasFranja() };
+  }, [R, sub, sel, kmes, mesCorte, kpi, cargando, datos]);
   const mostrarAviso = useCallback((t: string) => {
     setAviso(t);
     setTimeout(() => setAviso(null), 2800);
   }, []);
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const g = (ev.target as HTMLElement).closest(CLAVES) as HTMLElement | null;
-    if (!g) return;
+    if (!g || (g as HTMLButtonElement).disabled) return;
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
-    if (d.msub) return setSub(d.msub);
     if (d.mant) return setManual(d.mant);
     if (d.kmes != null) return setKmesSel(Number(d.kmes));
     if (d.eq) {
@@ -68,8 +75,48 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     }
   };
   const raiz = useRef<HTMLDivElement>(null);
+  // Ancho de las 3 cajas de la franja = ancho de la primera columna del cuerpo (mapa de CEROS); sin ella, 1,45/2,45 del ancho útil menos el espacio entre columnas
+  const [anchoCajas, setAnchoCajas] = useState<number | null>(null);
+  const medir = useCallback(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const col = el.querySelector('.grid2 > :first-child') as HTMLElement | null;
+    let w = col?.getBoundingClientRect().width ?? 0;
+    if (!w) {
+      const cs = getComputedStyle(el);
+      const util = el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
+      w = util > 0 ? ((util - 16) * 1.45) / 2.45 : 0;
+    }
+    setAnchoCajas(w > 0 ? Math.round(w) : null);
+  }, []);
+  useLayoutEffect(() => { medir(); }, [medir, html]);
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => medir());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [medir]);
   return (
     <div ref={raiz} className="vxMant" data-testid="pestana-contenido" onClick={alClic} role="presentation">
+      <EnFranja>
+        <div className="mtFranja">
+          <div className="mtCajas" style={anchoCajas ? { width: anchoCajas } : undefined}>
+            {cajas.map((x) => (
+              <div key={x.t} title={`${x.t}: ${x.b} · ${x.i}`}>
+                <small>{x.t}</small>
+                <b style={x.color ? { color: x.color } : undefined}>{x.b}</b>
+                <i>{x.i}</i>
+              </div>
+            ))}
+          </div>
+          <div className="mtSubs">
+            {SUBS_MANT.map(([k, n]) => (
+              <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+            ))}
+          </div>
+        </div>
+      </EnFranja>
       <div dangerouslySetInnerHTML={{ __html: html }} />
       {aviso && <div className="plToast" role="status">{aviso}</div>}
     </div>

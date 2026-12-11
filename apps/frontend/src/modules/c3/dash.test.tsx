@@ -121,7 +121,9 @@ describe('pestaña Dashboard', () => {
     render(<Montaje inicial="CERO-011" linea={1} />);
     await waitFor(() => expect(screen.getByText('Barniz mate')).toBeTruthy());
     expect(screen.queryByText('Esmalte blanco')).toBeNull();
-    expect(screen.getAllByText('Estado')[0].parentElement?.textContent).toContain('Encendido · 12,5 h en marcha');
+    const estado = screen.getAllByText('Estado')[0].parentElement?.textContent ?? '';
+    expect(estado).toContain('Encendido');
+    expect(estado).not.toContain('h en marcha');
   });
 
   it('la tabla muestra la hora de Colombia (UTC−5)', async () => {
@@ -159,9 +161,21 @@ describe('pestaña Dashboard', () => {
   });
 
   it('«Hasta» anterior a «Desde» muestra el mensaje y no consulta', async () => {
-    render(<Montaje inicial={null} />);
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-06-01' } });
-    expect(screen.getByRole('alert').textContent).toContain('igual o posterior');
+    expect(screen.getByText(/igual o posterior/)).toBeTruthy();
+  });
+
+  it('sin CERO las fechas están deshabilitadas; con CERO el rango con datos va del primer dato a hoy y avisa si se sale', async () => {
+    const { unmount } = render(<Montaje inicial={null} />);
+    expect((screen.getByLabelText('Desde') as HTMLInputElement).disabled).toBe(true);
+    unmount();
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
+    await waitFor(() => expect((screen.getByLabelText('Desde') as HTMLInputElement).min).toBe('2026-07-02'));
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-06-01' } });
+    expect(screen.getByText(/Fuera del rango con datos \(02\/07\/2026 – /)).toBeTruthy();
   });
 
   it('el plano pinta todos los CEROS de cada caja, los sin caja de la línea y los 10 de Disponibles', async () => {
@@ -176,13 +190,28 @@ describe('pestaña Dashboard', () => {
     expect(screen.getByText('s/c')).toBeTruthy();
   });
 
-  it('la dona no escribe las fechas del corte como texto; van en el globo', async () => {
+  it('la dona con un solo ciclo no escribe fechas de corte y el globo de Sonda sigue', async () => {
     render(<Montaje inicial="CERO-011" />);
     await screen.findByText('Esmalte blanco');
     const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
     expect(dona.querySelector('text')?.textContent ?? '').not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
-    expect(dona.querySelector('line title')?.textContent).toMatch(/Mantenimiento: \d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}/);
+    expect(dona.querySelector('line title')).toBeNull();
     expect(screen.getByText('Sonda').getAttribute('title')).toContain('Sonda S1 · MOTOR · OK');
+  });
+
+  it('con dos ciclos: clic en un segmento elige el ciclo y se escriben las fechas del corte', async () => {
+    const dos: ResumenRespuesta = { ...RESUMEN, ciclos: [
+      { numero: 1, romano: 'I', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-15T05:00:00Z', completo: true, horas: H },
+      { numero: 2, romano: 'II', inicio: '2026-07-16T05:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H },
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/series') ? SERIE : dos) }) as Response));
+    render(<Montaje inicial="CERO-011" />);
+    await screen.findByText('Esmalte blanco');
+    const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
+    expect(dona.querySelectorAll('text[class*="dbdf"]')).toHaveLength(0);
+    fireEvent.click(dona.querySelector('g[data-ciclo="1"]')!);
+    await waitFor(() => expect(dona.querySelectorAll('text[class*="dbdf"]')).toHaveLength(2));
+    expect(Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map((t) => t.textContent)).toEqual(['15/07/2026', '16/07/2026']);
   });
 
   it('modo Detalle: pide solo los últimos 14 días del período y dibuja con desplazamiento', async () => {

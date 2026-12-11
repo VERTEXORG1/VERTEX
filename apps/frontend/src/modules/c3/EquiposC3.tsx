@@ -17,6 +17,7 @@ import { fetchFicha } from './equipos/ficha.service';
 import { crearEquipos } from './equipos/equiposSvg';
 import type { EstadoEq } from './equipos/equiposSvg';
 import { useSeleccion } from './seleccion';
+import { EnFranja } from './franja';
 import './equipos/equipos.css';
 
 interface Props {
@@ -43,6 +44,12 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
   const [sub, setSub] = useState('resumen');
   const [pieza, setPieza] = useState<string | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
+  const franja = useRef<HTMLDivElement | null>(null);
+  const [franjaLista, setFranjaLista] = useState<HTMLDivElement | null>(null);
+  const refFranja = (el: HTMLDivElement | null) => {
+    franja.current = el;
+    setFranjaLista((a) => (a === el ? a : el));
+  };
 
   useEffect(() => {
     setSub('resumen');
@@ -52,7 +59,9 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
   const datos = useMemo(() => construirDatos(arbol, planta, equipos, momento ? { [momento.linea.codigo ? Number(momento.linea.codigo.replace(/\D/g, '')) : 0]: momento } : null), [arbol, planta, equipos, momento]);
   const estado: EstadoEq = { eq: cero && datos.CEROS[cero] ? cero : null, sub, pieza };
   const E = useMemo(() => crearEquipos(datos, estado, extraEquipo(estado.eq, momento, ficha)), [datos, cero, sub, pieza, momento, ficha]); // eslint-disable-line react-hooks/exhaustive-deps
-  const html = E.encabezado() + E.vistaEquipos();
+  const fit = !!estado.eq && (!!pieza || sub !== 'resumen');
+  const encabezado = E.encabezado();
+  const html = E.vistaEquipos();
 
   useEffect(() => {
     E.iniciarAnim();
@@ -67,6 +76,35 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
     }
     raiz.current.querySelectorAll('.esc .pz').forEach((p) => p.classList.toggle('sel', !!pieza && (p as HTMLElement).dataset.pz === pieza));
   }, [E, html, pieza]);
+
+  /* ajustarEqHd del boceto (B:3232-3245): franja de piezas hasta el borde del dibujo, subpestañas sobre la columna derecha,
+     letra de la tarjeta (zoom 1 → 0,62) hasta que quepa sin desplazamiento y letrero «Clic en una pieza» a la altura del motor */
+  useEffect(() => {
+    const ajustar = () => {
+      const r = raiz.current;
+      if (!r) return;
+      const q = (sel: string) => r.querySelector(sel) as HTMLElement | null;
+      const f = franja.current;
+      const hl = f && (f.querySelector('.hilo') as HTMLElement | null), sb = f && (f.querySelector('.subs') as HTMLElement | null), iz = q('.eqizq'), de = q('.eqder');
+      if (!hl || !sb || !iz || !de) return;
+      hl.style.flex = 'none';
+      sb.style.marginLeft = '0';
+      hl.style.width = Math.max(120, iz.getBoundingClientRect().right - hl.getBoundingClientRect().left) + 'px';
+      const rd = de.getBoundingClientRect();
+      sb.style.marginLeft = Math.max(0, rd.left - sb.getBoundingClientRect().left) + 'px';
+      sb.style.width = rd.width + 'px';
+      const cd = q('.eqgrid.fit #eqcard');
+      if (cd) {
+        cd.style.setProperty('zoom', '1');
+        for (let z = 1; z > 0.62 && cd.scrollHeight > cd.clientHeight + 1; z -= 0.03) cd.style.setProperty('zoom', z.toFixed(2));
+      }
+      const lt = q('.eqclic'), mo = q('.eqizq [data-pz=motorImp]'), mk = lt && lt.parentElement;
+      if (lt && mo && mk) lt.style.top = Math.max(26, mo.getBoundingClientRect().top - mk.getBoundingClientRect().top) + 'px';
+    };
+    ajustar();
+    window.addEventListener('resize', ajustar);
+    return () => window.removeEventListener('resize', ajustar);
+  }, [E, html, pieza, franjaLista]);
 
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const g = (ev.target as HTMLElement).closest(CLAVES) as HTMLElement | null;
@@ -89,7 +127,10 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
   };
 
   return (
-    <div ref={raiz} className="vxEquipos" data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclear} role="presentation">
+    <div ref={raiz} className={'vxEquipos' + (fit ? ' fit' : '')} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclear} role="presentation">
+      <EnFranja>
+        <div ref={refFranja} className="vxEquipos eqFranja" dangerouslySetInnerHTML={{ __html: encabezado }} />
+      </EnFranja>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
       <div dangerouslySetInnerHTML={{ __html: html }} />
     </div>

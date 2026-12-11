@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { FilaLote, RespuestaProduccionC3 } from '../../contracts/produccion';
 import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../shared/hora/horaColombia';
@@ -7,6 +7,7 @@ import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
 import { accionLote, cargarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
 import type { Carga } from '../consola/produccion/produccion.service';
+import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
@@ -79,15 +80,10 @@ function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
   const [digs, setDigs] = useState<Record<number, string[]>>({});
   const [dialogo, setDialogo] = useState<FilaLote | null>(null);
-  const P = R.programa, F = R.flujo, lotes = R.lotes.slice(0, MAX_FILAS);
+  const lotes = R.lotes.slice(0, MAX_FILAS);
   const digDe = (l: FilaLote) => digs[l.loteId] ?? ['0', '0', '0'];
   return (
     <>
-      <div className="prd-strip" style={{ marginBottom: 14 }}>
-        <div><small>{P ? mesNombre(P.mes) : 'Programa'}</small><b style={{ color: 'var(--ok)' }}>{P ? P.estado : '—'}</b><i>{P?.confirmadoEn ? `programa 🔒 desde ${formatearDiaMes(P.confirmadoEn)}` : 'sin programa'}</i></div>
-        <div><small>{R.meses.map(mesNombre).join(' · ') || 'Período'}</small><b>{F.mesCerrado ? 'Cerrado' : 'Abierto'}</b><i>{F.mesCerrado ? 'archivo del mes' : 'mes en curso'}</i></div>
-        <div><small>Nuevo</small><b><button type="button" className="prd-btn prd-pri" {...dis}>+ Abrir lote</button></b></div>
-      </div>
       <div className="prd-lista">
         <table className="prd-tabla">
           <thead><tr><th>Lote</th><th>Línea</th><th>Producto</th><th>Estado</th><th className="prd-r">m² censados</th><th className="prd-r">m² digitados</th><th>Versión del cierre</th><th>Código · tentativa</th><th /></tr></thead>
@@ -164,11 +160,20 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
                 <label key={n} className="prd-nota" style={{ margin: 0 }}>{n} <input className="prd-inp" aria-label={n} {...dis} /></label>
               ))}
             </div>
+            <section className="prd-plano" data-pend="enlazar estos valores a los de arriba (hoy son los mismos campos)">
+              <div className="prd-plt"><span>Variables que alimentan el programa</span><span>ProgramasMensuales</span></div>
+              <div className="prd-frm3" style={{ gridTemplateColumns: 'repeat(5,minmax(0,1fr))' }}>
+                {[['Mes del programa', 'mes'], ['Fecha de lanzamiento', 'fecha_lanzamiento'], ['Turnos por día', 'turnos_dia'], ['Horas por turno', 'horas_turno'], ['Rendimiento esperado (%)', 'rendimiento_pct']].map(([n, c]) => (
+                  <label key={c}>{n}<input className="prd-inp" value="—" readOnly aria-label={`${n} (programa)`} /><code className="prd-cod">ProgramasMensuales.{c}</code></label>
+                ))}
+              </div>
+              <p className="prd-nota" style={{ margin: '6px 0 0' }}>Horas efectivas del mes = turnos × horas × días × rendimiento; sirve para validar las m² meta antes de lanzar.</p>
+            </section>
             <table className="prd-tabla" aria-label="Filas leídas">
-              <thead><tr><th>Fila</th><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th>Estado</th><th>Mensaje</th></tr></thead>
+              <thead><tr><th>Fila</th><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th><th>Estado</th><th>Mensaje</th></tr></thead>
               <tbody>
                 {filas.map((f) => (
-                  <tr key={f.fila}><td>{f.fila}</td><td>{f.linea_txt ?? '—'}</td><td className="prd-f">{f.producto ?? '—'}</td><td>{f.formato ?? '—'}</td><td>{f.inicio ? formatearFecha(f.inicio) : f.inicio_txt ?? '—'}</td><td>{f.fin ? formatearFecha(f.fin) : f.fin_txt ?? '—'}</td><td className="prd-r">{fx(f.m2)}</td><td>{f.estado}</td><td className="prd-f">{f.mensaje ?? ''}</td></tr>
+                  <tr key={f.fila}><td>{f.fila}</td><td>{f.linea_txt ?? '—'}</td><td className="prd-f">{f.producto ?? '—'}</td><td>{f.formato ?? '—'}</td><td>{f.inicio ? formatearFecha(f.inicio) : f.inicio_txt ?? '—'}</td><td>{f.fin ? formatearFecha(f.fin) : f.fin_txt ?? '—'}</td><td className="prd-r">{fx(f.m2)}</td><td className="prd-r">—</td><td>{f.estado}</td><td className="prd-f">{f.mensaje ?? ''}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -194,9 +199,6 @@ function ProgramaMes({ R }: { R: RespuestaProduccionC3 }) {
   const filas = P.filas.slice(0, MAX_FILAS);
   return (
     <>
-      <div className="prd-strip" style={{ marginBottom: 14 }}>
-        <div><small>Programa</small><b>{mesNombre(P.mes)}</b></div><div><small>Filas</small><b>{filas.length}</b></div><div><small>Modificaciones</small><b>{mods.length}</b></div>
-      </div>
       <div className="prd-marco" style={{ padding: 12 }}>
         <span className="prd-mt">Ver / editar programa del mes</span>
         <table className="prd-tabla" aria-label="Programa del mes">
@@ -299,29 +301,76 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('flujo');
   const [clic, setClic] = useState<number | null>(null);
+  const [rh, setRh] = useState(98.5);
+  const raiz = useRef<HTMLDivElement>(null);
   const res = lineaResaltada(R, linea, cero);
   const loteDeRes = res ? R.flujo.filas.find((f) => f.linea === res)?.lote?.loteId ?? null : null;
   const loteId = clic ?? loteDeRes;
-  const flujo = useMemo(() => flujoHtml(R, { linea, cero, loteId, momentoActiva }), [R, linea, cero, loteId, momentoActiva]);
+  const flujo = useMemo(() => flujoHtml(R, { linea, cero, loteId, momentoActiva, rh }), [R, linea, cero, loteId, momentoActiva, rh]);
   const hecho = onHecho ?? (() => undefined);
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const g = (ev.target as Element).closest?.('[data-lote]') as HTMLElement | null;
     if (g?.dataset.lote) setClic(Number(g.dataset.lote));
   };
-  return (
-    <div className="prd-raiz" data-testid="pestana-contenido">
-      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
-      <div className="prd-subs">
-        {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={`prd-subc ${sub === k ? 'prd-on' : ''}`} onClick={() => setSub(k)}>{n}</button>)}
-      </div>
-      {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
-      {sub === 'flujo' && <div onClick={alClic} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
-      {sub === 'flujo' && loteId != null && <Proceso id={loteId} periodo={periodo} cero={cero} onCero={onCero} />}
-      {sub === 'cal' && <Calendario R={R} />}
-      {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
-      {sub === 'pegar' && <Pegar onHecho={hecho} />}
-      {sub === 'editar' && <ProgramaMes R={R} />}
+  /* ajustarRH del boceto: el alto de cada fila del Flujo llena el espacio libre (sin scroll), 72–150, holgura 25 px */
+  const ajustar = useCallback(() => {
+    const el = raiz.current;
+    const sv = el?.querySelector<SVGSVGElement>('svg[data-fit="prod"]');
+    if (!el || !sv) return;
+    let v: HTMLElement | null = el.parentElement;
+    while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
+    const sc = sv.getBoundingClientRect().width / 1200;
+    if (!v || !sc) return;
+    const libre = v.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom || '0') - 25 - sv.getBoundingClientRect().top;
+    const nuevoRh = Math.max(72, Math.min(150, (libre / sc - 60) / 6));
+    setRh((a) => (Math.abs(a - nuevoRh) >= 0.5 ? nuevoRh : a));
+  }, []);
+  useLayoutEffect(() => { if (sub === 'flujo') ajustar(); }, [sub, flujo, ajustar]);
+  useLayoutEffect(() => {
+    const el = raiz.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let v: HTMLElement | null = el.parentElement;
+    while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
+    const ro = new ResizeObserver(() => { if (sub === 'flujo') ajustar(); });
+    ro.observe(v ?? el);
+    return () => ro.disconnect();
+  }, [sub, ajustar]);
+  const F = R.flujo, P = R.programa;
+  const caja = (t: string, b: React.ReactNode, i?: string, color?: string) => (
+    <div key={t} title={`${t}: ${typeof b === 'string' || typeof b === 'number' ? b : ''}${i ? ` · ${i}` : ''}`}>
+      <small>{t}</small><b style={color ? { color } : undefined}>{b}</b>{i != null && <i>{i}</i>}
     </div>
+  );
+  const cajas: React.ReactNode[] =
+    sub === 'flujo' ? [caja('m² del mes (líneas activas)', fx(F.m2Total)), caja('kWh de CEROS', fx(F.kwhTotal)), caja('kWh de CEROS por m²', fx(F.kwhPorM2Prom, 3))]
+      : sub === 'lotes' ? [
+        caja(P ? mesNombre(P.mes) : 'Programa', P ? P.estado : '—', P?.confirmadoEn ? `programa 🔒 desde ${formatearDiaMes(P.confirmadoEn)}` : 'sin programa', 'var(--ok)'),
+        caja(R.meses.map(mesNombre).join(' · ') || 'Período', F.mesCerrado ? 'Cerrado' : 'Abierto', F.mesCerrado ? 'archivo del mes' : 'mes en curso'),
+        <div key="Nuevo"><small>Nuevo</small><b><button type="button" className="prd-btn prd-pri" {...dis}>+ Abrir lote</button></b></div>,
+      ]
+        : sub === 'editar' ? [caja('Programa', P ? mesNombre(P.mes) : '—'), caja('Filas', P ? Math.min(P.filas.length, MAX_FILAS) : 0), caja('Modificaciones', Math.min(R.modificaciones.length, MAX_FILAS))]
+          : [];
+  return (
+    <>
+      <EnFranja>
+        <div className="prdFranja">
+          {cajas.length > 0 && <div className="prdCajas">{cajas}</div>}
+          <div className="prdSeg">
+            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}
+          </div>
+        </div>
+      </EnFranja>
+      <div ref={raiz} className="prd-raiz" data-testid="pestana-contenido">
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
+        {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
+        {sub === 'flujo' && <div onClick={alClic} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
+        {sub === 'flujo' && loteId != null && <Proceso id={loteId} periodo={periodo} cero={cero} onCero={onCero} />}
+        {sub === 'cal' && <Calendario R={R} />}
+        {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
+        {sub === 'pegar' && <Pegar onHecho={hecho} />}
+        {sub === 'editar' && <ProgramaMes R={R} />}
+      </div>
+    </>
   );
 }
 

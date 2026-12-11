@@ -4,8 +4,8 @@ import * as svc from './bandeja.service';
 
 export async function getBandeja(req: Request, res: Response) {
   try {
-    const { linea, desde, hasta } = req.query;
-    res.json(await svc.leerBandeja({ linea, desde, hasta }));
+    const { linea, cero, desde, hasta } = req.query;
+    res.json(await svc.leerBandeja({ linea, cero, desde, hasta }));
   } catch (err) {
     responderError(res, err, 'bandeja');
   }

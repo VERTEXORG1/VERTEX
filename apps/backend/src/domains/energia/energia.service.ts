@@ -1,7 +1,7 @@
 import * as repo from './energia.repository';
 import type { FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
 import type {
-  EnergiaCero, EnergiaLinea, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergiaC3, Tarifa,
+  EnergiaCero, EnergiaLinea, EquipoEnergia, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergiaC3, Tarifa,
 } from './energia.types';
 
 export const MAX_DIAS = 62;
@@ -128,9 +128,11 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   const mesHasta = inicioMes(new Date(hasta.getTime() - 1));
   const fechaMes = (i: Date) => new Date(`${claveMes(i)}-01T00:00:00Z`);
 
-  const [energiaSegs, cajas, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
+  const [energiaSegs, otrosSegs, equiposRaw, cajas, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
     await Promise.all([
       Promise.all(segs.map((s) => repo.leerEnergia(s.ini, s.fin, soloLinea))),
+      Promise.all(segs.map((s) => repo.leerEnergiaOtros(s.ini, s.fin, soloLinea))),
+      repo.leerEquipos(),
       repo.leerCajas(desde, hasta, soloLinea),
       repo.leerUltimasLecturas(desde, hasta),
       repo.leerConectados(hasta, soloLinea),
@@ -176,6 +178,21 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     });
   }
   ceros.sort((a, b) => a.linea - b.linea || (a.caja ?? '').localeCompare(b.caja ?? '') || a.cero.localeCompare(b.cero));
+
+  // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (fn_vx_energia_linea es_cero = 0)
+  const kwhOtros = new Map<number, number>();
+  for (const f of otrosSegs.flat()) kwhOtros.set(f.equipo_num, (kwhOtros.get(f.equipo_num) ?? 0) + Number(f.kwh ?? 0));
+  const lineaCero = new Map(ceros.map((c) => [c.cero, c.linea || null]));
+  const equiposOut: EquipoEnergia[] = [];
+  for (const q of equiposRaw) {
+    const tipo = q.tipo === 'CERO' ? 'CERO' : q.tipo === 'MOTOR_TRAMO_CORREA' ? 'TRAMO' : 'OTRO';
+    const linea = tipo === 'CERO' ? (lineaCero.get(q.codigo) ?? null) : q.linea;
+    if (soloLinea !== null && linea !== soloLinea) continue;
+    const k = tipo === 'CERO' ? porCero.get(q.equipo_num)?.kwh : kwhOtros.get(q.equipo_num);
+    equiposOut.push({ tipo, codigo: q.codigo, nombre: q.nombre ?? q.codigo, linea, kwh: k === undefined ? null : redondeo(k) });
+  }
+  const ordenTipo = { CERO: 0, TRAMO: 1, OTRO: 2 };
+  equiposOut.sort((a, b) => ordenTipo[a.tipo] - ordenTipo[b.tipo] || a.codigo.localeCompare(b.codigo));
 
   // --- Líneas: Σ kWh de sus CEROS (por segmento de mes, para tarifar mes a mes)
   const kwhLineaSeg = (linea: number) => energiaSegs.map((filas) => {
@@ -278,6 +295,6 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     desde: desde.toISOString(), hasta: hasta.toISOString(), modo, loteId, soloLinea, verCostos,
     tarifaVigente: verCostos && tarifaFin ? num(tarifaFin.cop_kwh) : null,
     flujo: { totalKwh: totalKwh === null ? null : redondeo(totalKwh), lineas, ceros },
-    lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe,
+    lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe, equipos: equiposOut,
   };
 }

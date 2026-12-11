@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 
 const repo = vi.hoisted(() => ({
-  leerEnergia: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
+  leerEnergia: vi.fn(), leerEnergiaOtros: vi.fn(), leerEquipos: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
   leerLotes: vi.fn(), leerLote: vi.fn(), leerUltimoLote: vi.fn(), leerTarifas: vi.fn(), leerPrecios: vi.fn(), leerMedidores: vi.fn(),
   leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(),
 }));
@@ -21,6 +21,15 @@ const lote = { lote_id: 158, codigo: 'L2-2607-01', linea: 2, producto: 'Gris', f
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
   repo.leerEnergia.mockResolvedValue([e(1, 11, 'CERO-011', 100, 3600 * 10), e(2, 10, 'CERO-010', 300, 3600 * 20)]);
+  repo.leerEnergiaOtros.mockResolvedValue([{ equipo_num: 200, kwh: 12.5 }]);
+  repo.leerEquipos.mockResolvedValue([
+    { equipo_num: 10, codigo: 'CERO-010', nombre: 'CERO 10', tipo: 'CERO', linea: null },
+    { equipo_num: 11, codigo: 'CERO-011', nombre: 'CERO 11', tipo: 'CERO', linea: null },
+    { equipo_num: 99, codigo: 'CERO-099', nombre: 'CERO 99', tipo: 'CERO', linea: null },
+    { equipo_num: 200, codigo: 'MT-001', nombre: 'Motor tramo 1', tipo: 'MOTOR_TRAMO_CORREA', linea: 1 },
+    { equipo_num: 201, codigo: 'MT-002', nombre: 'Motor tramo 2', tipo: 'MOTOR_TRAMO_CORREA', linea: 1 },
+    { equipo_num: 300, codigo: 'BOMBA-1', nombre: 'Bomba', tipo: 'BOMBA', linea: null },
+  ]);
   repo.leerCajas.mockResolvedValue([{ linea: 2, caja: 'L2-C02', equipo_num: 10, ventanas: 10 }, { linea: 1, caja: 'L1-C01', equipo_num: 11, ventanas: 10 }]);
   repo.leerUltimasLecturas.mockResolvedValue([{ equipo_num: 10, seg_marcha: 300 }, { equipo_num: 11, seg_marcha: 0 }]);
   repo.leerConectados.mockResolvedValue([{ equipo_num: 12, codigo: 'CERO-012', linea: 3, caja: 'L3-C01' }]);
@@ -59,6 +68,18 @@ describe('leerEnergiaC3 (mes)', () => {
     expect(r.oportunidad[1].lote).toBe('L2-2607-01 · Gris');
     expect(r.oportunidad[1].cop).toBeNull();
     expect(r.lotes[0]).toMatchObject({ loteId: 158, hasta: '2026-07-21T13:00:00.000Z' });
+  });
+
+  it('equipos: todos los activos por tipo; sin corriente minada kwh null y no se excluye', async () => {
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    expect(r.equipos).toEqual([
+      { tipo: 'CERO', codigo: 'CERO-010', nombre: 'CERO 10', linea: 2, kwh: 300 },
+      { tipo: 'CERO', codigo: 'CERO-011', nombre: 'CERO 11', linea: 1, kwh: 100 },
+      { tipo: 'CERO', codigo: 'CERO-099', nombre: 'CERO 99', linea: null, kwh: null },
+      { tipo: 'TRAMO', codigo: 'MT-001', nombre: 'Motor tramo 1', linea: 1, kwh: 12.5 },
+      { tipo: 'TRAMO', codigo: 'MT-002', nombre: 'Motor tramo 2', linea: 1, kwh: null },
+      { tipo: 'OTRO', codigo: 'BOMBA-1', nombre: 'Bomba', linea: null, kwh: null },
+    ]);
   });
 
   it('sin VER_COSTOS todo COP va en null', async () => {

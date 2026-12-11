@@ -12,6 +12,7 @@ import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, modeloMotor, motorDe, num } from './datosEquipos';
 
 export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['motores', 'Motores y sondas'], ['toma', 'Toma, rol y lugar']];
+const NOM_COMP = { MOTOR_BOMBA: 'Motor de la bomba', REDUCTOR_2K: 'Reductor 2K', CUERPO_BOMBA: 'Cuerpo de bomba', MOTOR_AGITADOR: 'Motor del agitador (aspas)' };
 const HILO_EQ = ['Toma 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
 
 export interface EstadoEq {
@@ -89,14 +90,14 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       <div>${cp ? `<dl class="kv"><dt>Serie</dt><dd>${cp[2]}</dd><dt>Montada en</dt><dd>${c.code}</dd><dt>Desde</dt><dd>${cp[3]}</dd><dt>Horas con este equipo</dt><dd>${fx(cp[4]?.horas)}</dd><dt>Última orden</dt><dd>—</dd></dl><div class="tt">Dónde estuvo esta pieza</div><ul class="pk"><li><span>${c.code}</span><span class="v">desde ${cp[3]}</span></li></ul>` : '<p class="nota">Pieza no serializada: se cuenta como repuesto (cantidades, sin precios aquí).</p>'}</div></div>
       <div class="row" style="margin-top:10px"><button class="btn" data-pzcerrar="1">← Volver a la subpestaña</button></div>`;
     }
-    if (sub === 'componentes') return `<div class="plt"><span>Componentes serializados</span><span>EquipoComponenteHistorial</span></div><table class="tabla"><thead><tr><th>Tipo</th><th>Serie</th><th>Desde</th><th class="r">Horas</th></tr></thead><tbody>${(F?.componentes?.length ? F.componentes.map((x) => `<tr><td class="f"><b>${esc(x.tipo)}</b></td><td>${esc(x.serie || '—')}</td><td>${fechaCorta(x.desde)}</td><td class="r">${fx(x.horas, 0)}</td></tr>`) : ['<tr><td class="f">—</td><td>—</td><td>—</td><td class="r">—</td></tr>']).join('')}</tbody></table>
+    if (sub === 'componentes') return `<div class="plt"><span>Componentes serializados</span><span>EquipoComponenteHistorial</span></div><table class="tabla"><thead><tr><th>Tipo</th><th>Serie</th><th>Desde</th><th class="r">Horas</th></tr></thead><tbody>${(F?.componentes?.length ? F.componentes.map((x) => `<tr><td class="f"><b>${esc(NOM_COMP[x.tipo] || x.tipo)}</b><br><small style="color:var(--mute);font-family:var(--m)">${esc(x.tipo)}</small></td><td>${esc(x.serie || '—')}</td><td>${fechaCorta(x.desde)}</td><td class="r">${fx(x.horas, 0)}</td></tr>`) : ['<tr><td class="f">—</td><td>—</td><td>—</td><td class="r">—</td></tr>']).join('')}</tbody></table>
     <div class="tt">No serializados (repuestos)</div><div style="color:var(--mute);font-size:12px">Impeller · rodamientos · sellos · eje · campana · pin elástico · araña · válvulas Sauder · manguera · codos de retorno</div>
     <section class="plano"><div class="plt"><span>Postdata · filtro + sensor de volumen</span><span>Equipos.tiene_postdata · Componentes (POSTDATA)</span></div><div class="row"><span class="chip">postdata: ${F?.cero.tienePostdata == null ? '—' : F.cero.tienePostdata ? 'sí' : 'no'}</span><span class="nota" style="margin:0">Su PLC puede cambiar la frecuencia (origen PLC_POSTDATA).</span><button class="btn" data-pz="postdata">Ver pieza «Postdata»</button></div></section>`;
     if (sub === 'motores') {
       const tm = (t) => (c.caja && CAJA[c.caja] ? CAJA[c.caja].tomas[t - 1] : null);
       const ms = F?.motores || [];
-      const col = ms.length ? ms.map((m) => ({ fn: m.funcion, toma: m.toma ? m.toma.cajaCodigo + ' · T' + m.toma.toma : 'sin toma', inv: m.toma?.inversor ? [m.toma.inversor.modelo, m.toma.inversor.serie].filter(Boolean).join(' · ') || '—' : '—', son: m.sonda?.codigo || '—', mod: modeloMotor(m), placa: m.placa || '—', ver: m.placaVerificada === true, red: '—' }))
-        : (c.doble ? [['IMPELLER', 1], ['ASPAS', 2]] : [['BOMBA', c.tomas[0] || 1]]).map(([fn, t]) => { const x = tm(t); return { fn, toma: c.caja ? c.caja + ' · T' + t : 'sin toma', inv: x ? x.inv.serie : '—', son: '—', mod: '—', placa: '—', ver: false, red: '—' }; });
+      const col = ms.length ? ms.map((m, i) => ({ fn: m.funcion, toma: m.toma ? m.toma.cajaCodigo + ' · T' + m.toma.toma : 'sin toma', inv: m.toma?.inversor ? [m.toma.inversor.modelo, m.toma.inversor.serie].filter(Boolean).join(' · ') || '—' : '—', son: m.sonda?.codigo || (i ? '— (una sonda por CERO)' : '—'), mod: modeloMotor(m), placa: m.placa || '—', ver: m.placaVerificada === true, red: '—' }))
+        : (c.doble ? [['IMPELLER', 1], ['ASPAS', 2]] : [['BOMBA', c.tomas[0] || 1]]).map(([fn, t]) => { const x = tm(t); return { fn, toma: c.caja ? c.caja + ' · T' + t : 'sin toma', inv: x ? x.inv.serie : '—', son: c.doble && fn === 'ASPAS' ? '— (una sonda por CERO)' : '—', mod: '—', placa: '—', ver: false, red: '—' }; });
       col.forEach((m, i) => { m.red = c.doble ? (i ? 'caja del aspa' : 'no') : (/ASPA|AGITA/i.test(m.fn) ? '—' : 'sí · 2K'); if (!ms.length) m.red = '—'; });
       const fila = (n, k) => `<tr><td class="f" style="color:var(--mute)">${n}</td>${col.map((m) => `<td>${esc(m[k])}</td>`).join('')}</tr>`;
       const filaRed = col.some((m) => m.red !== '—') ? fila('Reductor', 'red') : '';
@@ -109,14 +110,14 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       const tm0 = F?.motores.find((m) => m.toma)?.toma;
       const tomaTxt = tm0 ? tm0.cajaCodigo + ' · T' + tm0.toma : (c.caja ? c.caja + ' · T' + (c.tomas.length ? c.tomas.join(' + T') : '—') : 'sin toma');
       const rol = (F?.cero.rol || c.rol || '—').toUpperCase();
-      const fila = (a, b, d, h, v) => `<tr><td>${esc(a)}${v ? ' <span class="chip ok">vigente</span>' : ''}</td><td>${d}</td><td>${h}</td></tr>`;
-      const hl = (F?.lugar.historial || []).map((x) => fila(x.lugar || '—', '', fechaCorta(x.desde), x.hasta ? fechaCorta(x.hasta) : 'hoy', !x.hasta));
-      const ht = (F?.tomaHistorial || []).map((x) => fila(x.cajaCodigo + ' · T' + x.toma, '', fechaCorta(x.desde), x.hasta ? fechaCorta(x.hasta) : 'hoy', !x.hasta));
-      const filas = [...hl, ...ht].join('') || '<tr><td>—</td><td>—</td><td>—</td></tr>';
+      const fila = (a, r, d, h, v) => `<tr><td>${esc(a)}${v ? ' <span class="chip ok">vigente</span>' : ''}</td><td>${esc(r)}</td><td>${d}</td><td>${h}</td></tr>`;
+      const hl = (F?.lugar.historial || []).map((x) => fila(x.lugar || '—', !x.hasta ? rol : '—', fechaCorta(x.desde), x.hasta ? fechaCorta(x.hasta) : 'hoy', !x.hasta));
+      const ht = (F?.tomaHistorial || []).map((x) => fila(x.cajaCodigo + ' · T' + x.toma, !x.hasta ? rol : '—', fechaCorta(x.desde), x.hasta ? fechaCorta(x.hasta) : 'hoy', !x.hasta));
+      const filas = [...hl, ...ht].join('') || '<tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>';
       const B = F?.baliza;
       return `<div class="plt"><span>Toma, rol y lugar</span><span>TomaInversorHistorial · EquipoRolHistorial · UbicacionesActivo</span></div>
-      <dl class="kv" style="margin-bottom:12px"><dt>Lugar vigente</dt><dd>${esc(lugar)}</dd><dt>Toma</dt><dd>${esc(tomaTxt)}</dd><dt>Rol</dt><dd>${esc(rol)}</dd><dt>Fuente del dato</dt><dd><span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd></dl>
-      <div class="tt">Historial</div><table class="tabla tnw"><thead><tr><th>Lugar / toma</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>${filas}</tbody></table>
+      <dl class="kv" style="margin-bottom:12px"><dt>Lugar vigente</dt><dd>Cúcuta · ${esc(lugar)}</dd><dt>Toma</dt><dd>${esc(tomaTxt)}</dd><dt>Rol</dt><dd>${esc(rol)}</dd><dt>Fuente del dato</dt><dd><span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd></dl>
+      <div class="tt">Historial</div><table class="tabla tnw"><thead><tr><th>Lugar / toma</th><th>Rol</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>${filas}</tbody></table>
       <section class="plano"><div class="plt"><span>Baliza y postura</span><span>Balizas · AsignacionBalizaEquipo · EventosPostura</span></div><dl class="kv"><dt>Baliza (MAC)</dt><dd>${esc(B?.mac || '—')}</dd><dt>Pila</dt><dd>${B && B.pila != null ? fx(B.pila, 0) + ' %' : '—'} <code class="col">Balizas.pila_pct</code></dd><dt>Última vez vista</dt><dd>${B?.ultimaVez ? fechaCorta(B.ultimaVez) : '—'} <code class="col">ultima_lectura_en</code></dd><dt>Postura</dt><dd>— <code class="col">EventosPostura</code></dd><dt>Regla</dt><dd>acostado + sin conexión ≥ 30 min (POSTURA_MANT_MIN) = mantenimiento</dd></dl></section>`;
     }
     return panelResumen(c);
@@ -124,16 +125,17 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
   function panelResumen(c) {
     /* señales del período de la ficha; la mini-serie sale de serie[]; Bus DC e índice de anomalía solo el valor (o «—») */
     const ult = (k) => { const v = SG?.[k]; return typeof v === 'number' ? v : NaN; };
-    const sp = [['Frecuencia de salida', 'Hz', 'frecuenciaHz', ult('frecuenciaHz'), 1], ['Corriente', 'A', 'corrienteA', ult('corrienteA'), 1], ['Temperatura del motor (sonda)', '°C', 'temperaturaC', ult('temperaturaC'), 1], ['Bus DC', 'V', null, ult('busDcV'), 0], ['Potencia', 'kW', 'potenciaKw', ult('potenciaKw'), 2], ['Energía', 'kWh', null, ult('energiaKwh'), 1]];
-    const lin = (k) => {
+    const sp = [['Frecuencia de salida', 'Hz', 'frecuenciaHz', ult('frecuenciaHz'), 1, '#2BE0F0', null, ''], ['Corriente', 'A', 'corrienteA', ult('corrienteA'), 1, '#FF8A4C', null, ''], ['Temperatura del motor (sonda)', '°C', 'temperaturaC', ult('temperaturaC'), 1, '#F6B83C', 70, 'umbral 70 °C'], ['Bus DC', 'V', null, ult('busDcV'), 0, '#A98BFF', null, ''], ['Potencia', 'kW', 'potenciaKw', ult('potenciaKw'), 2, '#5FE29A', null, Number.isFinite(ult('energiaKwh')) ? 'energía ' + fx(ult('energiaKwh'), 1) + ' kWh' : ''], ['Índice de anomalía (estimado)', '×1000', null, NaN, 0, '#86999A', 400, '']];
+    const lin = (k, col, um) => {
       const pts = (F?.serie || []).map((p) => [new Date(p.t).getTime(), Number(p[k])]).filter(([t, v]) => Number.isFinite(t) && p_ok(v));
       if (!k || pts.length < 2) return '<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1"><line x1="0" x2="200" y1="22" y2="22" stroke="#2B4A59" stroke-dasharray="3 4"/></svg>';
-      const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1, vs = pts.map((q) => q[1]), mn = Math.min(...vs), mx = Math.max(...vs), r = mx - mn || 1;
-      return `<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1"><polyline fill="none" stroke="#5BC8E8" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts.map(([t, v]) => ((t - t0) / ((t1 - t0) || 1) * 200).toFixed(1) + ',' + (40 - (v - mn) / r * 36).toFixed(1)).join(' ')}"/></svg>`;
+      const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1, vs = pts.map((q) => q[1]), mn = Math.min(...vs, um ?? Infinity), mx = Math.max(...vs, um ?? -Infinity), r = mx - mn || 1;
+      const yy = (v) => (40 - (v - mn) / r * 36).toFixed(1);
+      return `<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1">${um != null ? `<line x1="0" x2="200" y1="${yy(um)}" y2="${yy(um)}" stroke="#F6B83C" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" opacity=".7"/>` : ''}<polyline fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts.map(([t, v]) => ((t - t0) / ((t1 - t0) || 1) * 200).toFixed(1) + ',' + yy(v)).join(' ')}"/></svg>`;
     };
     function p_ok(v) { return Number.isFinite(v); }
     return `<div class="g2"><div class="pl eqdona"><div class="plt"><span>Horas en marcha · período</span><span>Momento · horasEnMarcha</span></div>${donaEq(c)}<div class="eqley"><span><i style="background:#5BE37D"></i>VERTEX ${fx(donaEq.h, 1)} h</span></div></div>${cicloCard(c)}</div>
-      <div class="pl eqsen"><div class="plt"><span>Temperatura del motor (°C) · período</span><span>con sus señales vecinas</span></div><div class="mini">${sp.map((v) => `<div><b>${v[0]} · ${v[1]}</b>${lin(v[2])}<small>${fx(v[3], v[4])}</small></div>`).join('')}</div></div>`;
+      <div class="pl eqsen"><div class="plt"><span>Temperatura del motor (°C) · período</span><span>con sus señales vecinas</span></div><div class="mini">${sp.map((v) => `<div><b>${v[0]} · ${v[1]}</b>${lin(v[2], v[5], v[6])}<small>${fx(v[3], v[4])}${v[7] ? ' · ' + v[7] : ''}</small></div>`).join('')}</div></div>`;
   }
   function datosEq(c) {
     return [['Frecuencia', `${fx(SG?.frecuenciaHz, 1)} Hz · ${fx(SG?.corrienteA, 1)} A`], ['Potencia', `${fx(SG?.potenciaKw, 2)} kW`], ['Temperatura', `${fx(SG?.temperaturaC, 1)} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasDesde(MT?.ultimaOrden?.fecha))} / ${fx(MT?.plan?.diasPlan)} d`]];
@@ -150,9 +152,10 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     const c = CEROS[S.eq];
     if (!c) return '<div class="marco eqvacio"><p class="nota" style="margin:0">Elige un CERO en el árbol.</p></div>';
     let h = '';
+    if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" disabled title="Pendiente: sin ruta en el backend">Confirmar revisión</button></div>`;
     const fit = S.pieza || S.sub !== 'resumen';   /* fuera de Resumen la pantalla no se desplaza */
     h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
-      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), maxh: fit ? 'calc(100vh - 178px)' : '' })}
+      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), maxh: '' })}
       <div class="eqclic">Clic en una pieza para ver su serie y su historia.</div></div></div>
     <div class="eqder">
       <div id="eqcard">${tarjetaEqCaja(c)}</div>

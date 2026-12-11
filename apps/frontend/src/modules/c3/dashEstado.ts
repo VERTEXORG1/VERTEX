@@ -21,6 +21,9 @@ export interface DashEstado {
   /** Modo de la tendencia: Resumen (todo el período en el ancho) o Detalle (escala fija, con desplazamiento) */
   modo: 'resumen' | 'detalle';
   bateria: BateriaVista;
+  /** Primer día con datos del CERO elegido (AAAA-MM-DD, Colombia); null mientras no se conoce */
+  primerDia: string | null;
+  setPrimerDia: (d: string | null) => void;
   setModo: (m: DashEstado['modo']) => void;
   setBateria: (b: BateriaVista) => void;
   setRango: (desde: string, hasta: string) => void;
@@ -38,6 +41,7 @@ export function useDashEstado(): DashEstado {
   const [unidad, setUnidad] = useState<DashEstado['unidad']>('h');
   const [modo, setModo] = useState<DashEstado['modo']>('resumen');
   const [bateria, setBateriaE] = useState<BateriaVista>({ tipo: 'pendiente' });
+  const [primerDia, setPrimerDia] = useState<string | null>(null);
   const setBateria = useCallback((b: BateriaVista) => setBateriaE((a) => (JSON.stringify(a) === JSON.stringify(b) ? a : b)), []);
   const setRango = useCallback((desde: string, hasta: string) => {
     setR({ desde, hasta });
@@ -48,5 +52,5 @@ export function useDashEstado(): DashEstado {
     setV(v);
     setToma(null);
   }, []);
-  return { ...rango, variable, toma, ciclo, unidad, modo, bateria, setModo, setBateria, setRango, setVariable, setToma, setCiclo, setUnidad };
+  return { ...rango, variable, toma, ciclo, unidad, modo, bateria, primerDia, setPrimerDia, setModo, setBateria, setRango, setVariable, setToma, setCiclo, setUnidad };
 }

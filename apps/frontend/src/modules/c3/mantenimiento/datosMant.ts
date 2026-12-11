@@ -6,19 +6,17 @@ export const GRUPOS: GrupoMapa[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'B1', 'B
 export const COLOR_GRUPO: Record<GrupoMapa, string> = {
   L1: '#2BE0F0', L2: '#5FE29A', L3: '#B28CFF', L4: '#F6B83C', L5: '#FF6FA8', L6: '#FF8A4C', B1: '#A98BFF', B2: '#A98BFF', DISP: '#5FE29A',
 };
-/** Botones de mes del boceto (Jul…Dic de 2026) */
+/** Botones de mes del boceto (Jul…Dic del año del corte) */
 export const MESES = ['Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-export const claveMes = (i: number): string => `2026-${String(i + 7).padStart(2, '0')}`;
+export const claveMes = (i: number, anio = 2026): string => `${anio}-${String(i + 7).padStart(2, '0')}`;
 export const BANCO_DE_GRUPO: Partial<Record<GrupoMapa, ClaveBanco>> = { B1: 'BANCO_1', B2: 'BANCO_2', DISP: 'DISPONIBLES' };
 export const MAX_POR_GRUPO = 24;
 
 export const frac = (a: number | null, b: number | null): number | null => (a == null || b == null || !(b > 0) ? null : a / b);
 
-/** CERO por defecto: el de la selección global si existe; si no, el de mayor diasCiclo con línea */
+/** CERO de la vista: solo el de la selección global si existe en los datos; sin elección no se escoge ninguno */
 export function ceroPorDefecto(ceros: CicloCero[], global: string | null): string | null {
-  if (global && ceros.some((c) => c.cero === global)) return global;
-  const conLinea = ceros.filter((c) => c.linea != null).sort((a, b) => (b.diasCiclo ?? -1) - (a.diasCiclo ?? -1));
-  return (conLinea[0] ?? ceros[0])?.cero ?? null;
+  return global && ceros.some((c) => c.cero === global) ? global : null;
 }
 
 /** Rango real de horasCiclo de los CEROS con línea; null si no hay ninguno con dato */

@@ -1,4 +1,5 @@
 import type { NodoRed, PuntoAcceso, RespuestaRedC3 } from '../../../contracts/red';
+import { RSSI_DEBIL } from '../../../contracts/red';
 export { LCOLV } from '../energia/datosEnergia';
 
 /** Topes de dibujo: líneas, nodos por línea (caben con el ancho ampliado), receptores, interrupciones y puntos de acceso */
@@ -39,3 +40,17 @@ export function lineasPorAp(R: RespuestaRedC3): { ap: PuntoAcceso; lineas: numbe
 /** Tabla RSSI: por rssiProm ascendente (sin dato al final) */
 export const ordenRssi = (ns: NodoRed[]): NodoRed[] =>
   ns.slice().sort((a, b) => (a.rssiProm ?? Infinity) - (b.rssiProm ?? Infinity) || a.nodoNum - b.nodoNum);
+
+/** Reinicios (del período) desde los que un nodo pide atención */
+export const REINICIOS_ATENCION = 4;
+
+export type MotivoAtencion = 'sin' | 'debil' | 'reinicios';
+/** Motivo por el que un nodo requiere atención (estado ≠ ok, RSSI < −75 o reinicios ≥ 4); null si no */
+export function motivoAtencion(k: NodoRed): MotivoAtencion | null {
+  if (k.estado === 'sin') return 'sin';
+  if (k.estado === 'debil' || (k.rssiAhora != null && k.rssiAhora < RSSI_DEBIL)) return 'debil';
+  if ((k.reinicios ?? 0) >= REINICIOS_ATENCION) return 'reinicios';
+  return null;
+}
+export const nodosAtencion = (ns: NodoRed[]): { nodo: NodoRed; motivo: MotivoAtencion }[] =>
+  ns.flatMap((nodo) => { const motivo = motivoAtencion(nodo); return motivo ? [{ nodo, motivo }] : []; });

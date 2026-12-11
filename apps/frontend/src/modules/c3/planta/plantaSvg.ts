@@ -313,10 +313,11 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   function cajaLineaSVG(cj, x, act, i) {
     /* caja en el estilo oficial de la consola (ref. caja_oficial_consola.png) */
     const nd = cj.nodo, sin = nd.estado === 'sin';
-    let s = `<g class="cj${marcaSel(cj.code)}" data-caja="${cj.code}" tabindex="0" role="button" aria-label="Caja ${cj.code}">
+    const conCero = cj.tomas.some((t) => t.cero && CEROS[t.cero]);
+    let s = `<g class="cj${conCero ? '' : ' sinCero'}${marcaSel(cj.code)}"${conCero ? ` data-caja="${cj.code}" tabindex="0" role="button"` : ''} aria-label="Caja ${cj.code}">
       <rect class="cjbox" x="${x}" y="8" width="136" height="108" rx="7" fill="#0e1b27" stroke="${sin ? '#FF5468' : '#2c4a60'}" stroke-width="1.6"/>
       <text x="${x + 8}" y="25" font-size="13" font-weight="700" fill="#e8f0f6">${cj.code}</text>
-      <rect x="${x + 88}" y="13" width="40" height="15" rx="4" fill="#06222b" stroke="${sin ? '#FF5468' : '#22d3ee'}" class="${sin ? 'blink' : ''}"/><text x="${x + 108}" y="24" text-anchor="middle" font-size="8.5" fill="${sin ? '#FF5468' : '#67e8f9'}" font-family="Consolas,monospace">ESP32</text>${cj.sensor ? `<text x="${x + 66}" y="24" font-size="8.5" fill="#F6B83C" font-family="Consolas,monospace">PZAS</text>` : ''}`;
+      <rect x="${x + 88}" y="13" width="40" height="15" rx="4" fill="#06222b" stroke="${sin ? '#FF5468' : '#22d3ee'}" class="${sin ? 'blink' : ''}"/><text x="${x + 108}" y="24" text-anchor="middle" font-size="8.5" fill="${sin ? '#FF5468' : '#67e8f9'}" font-family="Consolas,monospace">ESP32</text>`;
     if (!sin && cj.enviando) s += `<path d="M${x + 124} 12a6 6 0 0 1 6 -6M${x + 122} 9a11 11 0 0 1 11 -6" stroke="#A98BFF" stroke-width="1.3" fill="none" class="wifi" style="animation-delay:${(i * .37).toFixed(2)}s"/>`;
     cj.tomas.forEach((tm, j) => {
       const tx = x + 6 + j * 64, c = CEROS[tm.cero], cx = tx + 30;
@@ -330,7 +331,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
           <title>${c.code} · ${txtEstado(st)} · ${tm.funcion.toLowerCase()}</title></g>`;
       } else if (tm.huerf) {
         s += `<g class="tm" data-ficha="huerf:${cj.code}"><rect class="tb" x="${tx}" y="34" width="60" height="76" rx="4" fill="#1d1608" stroke="#F6B83C" stroke-dasharray="5 3"/><text x="${cx}" y="45" text-anchor="middle" font-size="7.5" fill="#F6B83C">T${tm.t}·GA500</text><text x="${cx}" y="76" text-anchor="middle" font-size="18" font-weight="700" fill="#F6B83C">¿?</text><text x="${cx}" y="98" text-anchor="middle" font-size="8.5" fill="#F6B83C">HUÉRFANA</text><title>Inversor en marcha sin equipo asignado</title></g>`;
-      } else s += `<rect x="${tx}" y="34" width="60" height="76" rx="4" class="libre"/><text x="${cx}" y="76" text-anchor="middle" class="lbl">Disponible</text>`;
+      } else s += `<g class="tmLibre" data-nada="1"><rect x="${tx}" y="34" width="60" height="76" rx="4" class="libre"/><text x="${cx}" y="76" text-anchor="middle" class="lbl">Disponible</text></g>`;
     });
     return s + '</g>';
   }
@@ -361,7 +362,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const cs = ALLC.filter(c => c.linea === L.n);
     const rr = cs.filter(run).length;
     return `<div class="lhead">
-      ${L.activa && L.lote ? `<span>Lote <b class="mono" style="font-size:12px">${L.lote}</b> · ${L.prod || '—'} · ${fx(L.ppm)} piezas/min</span>` : '<span>Sin lote en curso</span>'}
+      ${L.activa && L.lote ? `<span>Lote <b class="mono" style="font-size:12px">${L.lote}</b> · ${L.prod || '—'}${L.fmt ? ' ' + L.fmt : ''} · ${fx(L.ppm)} piezas/min</span>` : '<span>Sin lote en curso</span>'}
       <span>${cs.length} CEROS · <span class="live">${rr} en marcha</span></span>
       ${k ? `<span class="hoja">HOJA ${k}/6 · LADO BANCO ${L.lado}</span>` : ''}</div>`;
   }
@@ -390,7 +391,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const apagLista = apag.length > 1 ? apag.slice(0, -1).join(', ') + ' y ' + apag[apag.length - 1] : apag.join('');
     const apagTxt = apag.length ? ` · ${apagLista} ${apag.length > 1 ? 'apagadas' : 'apagada'}` : '';
     return `<div class="strip"><div><small>Líneas activas</small><b>${LINEAS.filter((l) => l.activa).length}</b><i>de ${LINEAS.length}${apagTxt}</i></div>
-    <div><small>Cajas con nodo</small><b>${NODOS.filter((k) => k.nodo && k.nodo.estado !== 'sin').length}</b><i>de ${LINEAS.length * 10} posiciones</i></div>
+    <div><small>Cajas con nodo</small><b>${NODOS.length}</b><i>de ${LINEAS.length * 10} posiciones</i></div>
     <div><small>CEROS en toma</small><b>${enToma}</b><i>+ ${fuera} fuera de línea</i></div>
     <div><small>En marcha ahora</small><b class="live">${ALLC.filter(run).length}</b></div>
     <div><small>Paquetes recibidos hoy</small><b class="live">—</b></div></div>`;
@@ -411,7 +412,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const filas = L.cajasArr.filter((k) => k.activa).flatMap((cj) => cj.tomas.map((tm) => ({ cj, tm, c: CEROS[tm.cero] })));
     let h = `<div class="plin"><div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
     h += `<div class="sec">Desglose de la línea ${L.n} · toma, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Toma</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
-      filas.map(({ cj, tm, c }) => `<tr class="ck" ${c ? `data-ficha="cero:${c.code}"` : `data-caja="${cj.code}"`}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
+      filas.map(({ cj, tm, c }) => `<tr ${c ? `class="ck" data-ficha="cero:${c.code}"` : ''}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
     return h;
   }
   function vistaFuera(b) {
@@ -434,7 +435,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     let h = `<div class="row" style="margin-bottom:8px"><button class="btn" data-linea="${L.n}">← Línea ${L.n}</button>
       <button class="btn ${S.guia >= 0 ? 'pri' : ''}" data-guia="${S.guia >= 0 ? 'fin' : '0'}">${S.guia >= 0 ? 'Terminar recorrido' : '▶ Recorrido guiado: cómo funciona'}</button>
       <span style="flex:1"></span><button class="btn" data-toast="Boceto: Cambiar nodo registra AsignacionNodoCaja">Cambiar nodo</button><button class="btn" data-toast="Boceto: + Toma crea una fila en Tomas">+ Toma</button><button class="btn" data-toast="Boceto: Trasladar sonda cierra y abre AsignacionSondaCero">Trasladar sonda</button></div>`;
-    h += `<div class="marco" style="padding:6px"><span class="mt">Caja ${cj.code} · lugar Cúcuta / Líneas / Línea ${L.n} · dibujo oficial${cj.sensor ? ' · sensor de piezas' : ''}</span>${escena({ cj: cj.code, guia: S.guia >= 0, huerf: true, maxh: 'calc(100vh - 290px)' })}</div>`;
+    h += `<div class="marco" style="padding:6px"><span class="mt">Caja ${cj.code} · lugar Cúcuta / Líneas / Línea ${L.n} · dibujo oficial</span>${escena({ cj: cj.code, guia: S.guia >= 0, huerf: true, maxh: 'calc(100vh - 290px)' })}</div>`;
     if (S.guia >= 0) h += `<div class="cap"><b>${S.guia + 1}/${GUIA.length}</b><p>${GUIA[S.guia][1]}</p><button class="btn" data-guia="${Math.max(0, S.guia - 1)}">←</button><button class="btn pri" data-guia="${S.guia + 1 < GUIA.length ? S.guia + 1 : 'fin'}">${S.guia + 1 < GUIA.length ? 'Siguiente →' : 'Terminar'}</button></div>`;
     else h += `<div class="row" style="margin-top:8px;color:var(--mute);font-size:11.5px;gap:18px">${leyendaItems()}<span>· clic en cualquier pieza: su ficha técnica</span></div>`;
     return h;
@@ -449,10 +450,16 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
 
   /* ---------- cabecera (boceto: renderHd) ---------- */
   function encabezado() {
-    if (S.caja) { const cj = CAJA[S.caja]; return `<div class="plHd"><h1>${S.caja}</h1><span class="ruta"><a data-go="planta">Distribución</a> › <a data-linea="${cj.linea}">Línea ${cj.linea}</a> › ${S.caja}</span></div>`; }
-    if (S.linea) { const l = LIN(+S.linea), cs = ALLC.filter((c) => c.linea === l.n); return `<div class="plHd"><h1>Línea ${S.linea}</h1><span class="ruta">${l.activa && l.lote ? `Lote <b class="mono">${l.lote}</b> › ${l.prod || '—'} › ${fx(l.ppm)} piezas/min › ` : 'Sin lote en curso › '}${cs.length} CEROS · <span class="live">${cs.filter(run).length} en marcha</span></span></div>`; }
-    if (S.fuera) return `<div class="plHd"><h1>${FUERA_NOM[S.fuera]}</h1><span class="ruta"><a data-go="planta">Distribución</a> › Fuera de línea</span></div>`;
+    // Con caja, línea o banco a la vista el título ya no se pinta aquí: la información sube a la franja (infoFranja)
+    if (S.caja || S.linea || S.fuera) return '';
     return stripPlanta();
+  }
+  /** Información general de la vista para la franja común (HTML); vacío en la vista de todas las líneas */
+  function infoFranja() {
+    if (S.caja) { const cj = CAJA[S.caja]; return `<b>Caja ${S.caja}</b><span>Línea ${cj.linea}</span>`; }
+    if (S.linea) { const l = LIN(+S.linea), cs = ALLC.filter((c) => c.linea === l.n); return `<b>Línea ${S.linea}</b><span>${l.activa && l.lote ? `Lote <b class="mono">${l.lote}</b> · ${l.prod || '—'}${l.fmt ? ' ' + l.fmt : ''} · ${fx(l.ppm)} piezas/min · ` : 'Sin lote en curso · '}${cs.length} CEROS · <span class="live">${cs.filter(run).length} en marcha</span></span>`; }
+    if (S.fuera) return `<b>${FUERA_NOM[S.fuera]}</b><span>Fuera de línea</span>`;
+    return '';
   }
 
   /* ---------- fichas (cajón lateral) ---------- */
@@ -490,5 +497,5 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     return '';
   }
 
-  return { vistaPlanta, encabezado, fichaHtml, montarEscenas, iniciarAnim, detenerAnim, GUIA, ESC, lsGet, escena, PZ, anillo, arco };
+  return { vistaPlanta, encabezado, infoFranja, fichaHtml, montarEscenas, iniciarAnim, detenerAnim, GUIA, ESC, lsGet, escena, PZ, anillo, arco };
 }
