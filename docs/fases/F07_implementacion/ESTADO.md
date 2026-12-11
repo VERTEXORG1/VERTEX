@@ -818,7 +818,64 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
-## Siguiente conversación (11/12/2026, 15.ª) · usuario revisa Producción, Energía y costos, Red y nodos y Mantenimiento → «aprobado» → commit
+## Siguiente conversación (11/12/2026, 17.ª) · corregir los errores abiertos de julio y seguir con el lote B de L2
+- **Hecho en la 16.ª (11/12, sin commit):** julio de L3, L5 y L6 minado en `VERTEX_PRUEBA` con el ciclo 09 → Opus → corrida → verificador 13.
+  El usuario delegó en Opus las decisiones del minado. Decisiones tomadas en su nombre:
+  - Precios por m² estimados (1.ª / 2.ª): Cervino blanco y Solera 30×60 48.000 / 45.600; Crosella plata 90×45 52.000 / 49.400 COP.
+  - `sp_vx_programa_modificar` ampliado con `@agregar` para sumar lotes a un programa CONFIRMADO, sin tocar los existentes.
+    Aplicado con `database/scripts/52_aplicar_programa_modificar.sh`; reversa en `52_revertir_programa_modificar.sql`.
+  - Capacidad de L5 30×60 conservada en 20 pz/min (ver mejora 27).
+  - Inicio real a las 13:05 aceptado como convención, igual que en L2.
+- **Guiones:** `database/scripts/minado_L3L5L6_jul/` (`corre_jul.sh cuenta | completa`, `plan.inc.sql`, README). La corrida completa duró unas 2 h.
+  Resultado: 3 lotes TERMINADO (L3 16/07, L6 18/07, L5 27/07 a las 13:00 UTC), 551.490 lecturas y 1.847 eventos.
+  Relevos: L5 015→001 y 026→006, L6 044→034. Los que fallan cruzan el 30 % (37 / 33,9 / 39,2 %); los 6 leves quedan en 3,6–11,8 %.
+- **Verificador 13:** `database/scripts/verificar_L3L5L6_jul.sql` (solo lectura) dio OK 43 / FALLO 1 / AVISO 11. El fallo es el inicio a las 13:05 (convención aceptada).
+  - L2 conserva lecturas, eventos, sesiones y lote. La revisión de julio completo le añadió 7 paros y 10 cambios de estado:
+    5 advertencias legítimas y los paros y SIN_DATOS desde el 21/07 porque L2 calla tras el lote A.
+    Rehacer o cerrar esos paros y SIN_DATOS al minar el lote B de L2.
+  - 79 errores ABIERTOS en julio, todos de esta corrida:
+    - Interrupciones al apagarse las cajas tras cada lote: 37 FIN_INVALIDO y 36 SIN_RESOLVER (L3/L5/L6 10 cada uno, L2 6, planta 1).
+    - 2 correctivas sin causa (039 y 069, siembra de L2).
+    - 4 PARO_SIN_FIN: los paros de falla de 044, 015 y 026 más 1 de planta del 16/07.
+  - El texto «correctivas 053 y 010» de la etapa 50 era erróneo: las correctivas de julio son 044, 015 y 026.
+  - `99_verificar_integridad_variables` da REVISAR solo por el catálogo (FRECUENCIA_RED / FRECUENCIA_SALIDA), sin relación con el minado.
+- **Mejoras anotadas:** 24–27 en `PENDIENTES_MEJORA.md`.
+- **Frontend (mismo día, visto conforme por el usuario, sin commit):** `apps/frontend/src/modules/c3/c3.module.css`.
+  Barra superior despegada del árbol (márgenes de 20 px como la cabecera), letra de pestañas medio punto menor y sin la línea inferior de la cabecera.
+- **Tareas siguientes:**
+  1. Corregir los 79 errores desde la consola del administrador.
+  2. Decidir el lote B de L2 y el resto de julio.
+  3. «aprobado» → commit de lo de hoy.
+- **Archivos a leer:** esta sección, `minado_L3L5L6_jul/README.md` y `verificar_L3L5L6_jul.sql`.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 16.ª) · minado de julio en L3, L5 y L6 (datos del usuario, 11/12)
+- **Estado al cerrar la 15.ª:** repaso C3 y doble motor con commits locales `8c232c3`, `0a797e4`, `b7e35a4` (10 commits sin push). L2 de julio
+  ACEPTADA: no se vuelve a minar. Lecturas de cada lote solo hasta su fin (como L2 hasta el 21/07 13:00 UTC); lo posterior se mina cuando julio quede saneado.
+- **Reglas comunes:** todos los lotes arrancan el **01/07 08:00 Colombia (13:00 UTC)**, 24/7 sin paradas (solo paradas programadas en cambios de formato,
+  ninguno en julio). L1 y L4 apagadas todo julio. Las líneas siguen activas tras el lote (otro lote vendrá después). Código de lote `Ln-2607-01`.
+  Las cifras del usuario son estimadas: el 09 calcula las exactas (m² = m²/día × días; piezas = m² / área de pieza + pérdidas) y las coteja.
+  | Línea | Producto | Formato | Días (fin) | m²/día | m² estimados | Piezas (usuario) | 1.ª / 2.ª / rotura | CEROS (doble motor) | Cambios |
+  |---|---|---|---|---|---|---|---|---|---|
+  | L3 | Cervino blanco | 30×60 (0,18 m²) | 15 (16/07 08:00) | 8.500 | 127.500 (708.333 pzas) | ~712.000 | 92 / 6 / 2 % | 4 (≥2 dobles) | — |
+  | L5 | Solera | 30×60 | 26 (27/07 08:00) | 8.500 | 221.000 (1.227.778 pzas) | ~1.300.000 | 89 / 9 / 2 % | 6 (≥1 doble) | 2 CEROS |
+  | L6 | Crosella plata | 90×45 (0,405 m²) | 17 (18/07 08:00) | 7.500 | 127.500 (314.815 pzas; usuario dijo 130.000) | ~325.000 | 93 / 5 / 2 % | 7 (≥3 dobles) | 1 CERO |
+- **CEROS:** los elige el 09 (los actuales están en sus líneas solo por listado, no son exclusivos). Cajas C01–C10 a elección.
+- **Cambio de CERO por falla (L5 ×2, L6 ×1):** secuencia lógica de falla en el CERO que sale: primero desajuste/vibración, luego sube consumo (W/kWh),
+  luego temperatura alta y picos de corriente. Cuando los eventos llegan a **≥ 30 % del tiempo en marcha** del CERO (p. ej. 3,4 h de 10 h), todo su
+  tiempo pasa a evento y debe saltar la **alerta de prioridad** que ya usa el programa (verificar la regla del 30 % en la base/backend). Entonces se
+  cambia: el que sale va a Banco 1 o 2 (mantenimiento), el que entra viene de Disponibles. Sembrar orden **CORRECTIVA** solo si las tablas actuales lo
+  permiten (sin tablas nuevas).
+- **Fallas para meses futuros:** en cada línea (L3, L5, L6) otros **2 CEROS** en marcha con anomalías leves y recurrentes que no lleguen al cambio, para
+  que en septiembre–octubre el Dashboard y la Bandeja los muestren como CEROS a revisar.
+- **Antes de minar:** revisar si existen los productos Cervino blanco, Solera, Crosella plata y el formato 90×45; si no, crearlos (Administración › Tablas
+  o procedimientos normales). **Preguntar al usuario el precio por m² de 1.ª y 2.ª** de cada producto (Itria gris usó 48.000 / 45.600 estimados).
+- **Ciclo (reglas del marco):** 09 escribe guion con el generador único y los procedimientos normales (sin parches; leer «Siguiente conversación
+  (10/12/2026)» y el guion de L2 como base) → Opus revisa (horas NULL, fechas dentro del mes, guarda, PARSEONLY) → «sí» → corrida → verificador 13 aparte
+  (separación minero/verificador) → errores por fila a la pestaña del administrador. Cada recreación o re-minado pide «sí» nuevo.
+- Archivos a leer: esta sección, «Siguiente conversación (10/12/2026)» de este ESTADO, `DECISIONES_CERRADAS.md` (solo lo de minado/eventos/30 %) y el guion
+  que minó L2 (buscar «minado L2 lote A» en `database/scripts`).
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 15.ª) · usuario revisa Producción, Energía y costos, Red y nodos y Mantenimiento → «aprobado» → commit
 - **Hecho en la 14.ª (11/12, «sí» del usuario; sin commit). Ciclo: 2 evaluadores Sonnet por pestaña → corrector 07 (08 en backend) → Opus
   verificó en :5173 claro y oscuro (contraste por JS; el falso positivo de `.prdCajas` era el fondo rgba .04). tsc -b 0, vitest c3 144/144; backend
   energía+mantenimiento+red 38/38+ (mant 16/16).**

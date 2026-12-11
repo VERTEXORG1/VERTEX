@@ -20,6 +20,13 @@ GO
 -- Un lote PROGRAMADO puede cambiar de mes (aplazarlo, desmontarlo y retomarlo dias despues): conserva su programa y su codigo; si tenia
 -- fechas vigentes (inicio_vigente / fin_vigente) se limpian y queda constancia en ProduccionLoteFechas.
 -- Recalcula duracion_estimada_h y fin_tentativo (fn_vx_produccion_duracion_h) y m2_total del programa.
+-- [11/12/2026] @agregar (JSON, opcional): AGREGA lotes nuevos al programa CONFIRMADO (mes no archivado), sin tocar los existentes. Un objeto por lote:
+--                 [{"producto":"Solera","formato":"30x60","linea":"5","inicio":"2026-07-01T13:00:00","fin":"2026-07-27T13:00:00",
+--                   "m2_programados":221000,"m2_necesidad":221000,"m2_stock":0,"umbral_pct":10}]   (inicio/fin UTC ISO; los 3 ultimos opcionales)
+--               Mismas reglas que la carga: producto/formato nuevos se crean (producto desactivado = 50409), linea de la planta (50404), m2 > 0, fin > inicio,
+--               necesidad por defecto = m2, stock 0, umbral = default de la columna, numero del consecutivo, codigo L{linea}-{aamm}-{nn}, estado PROGRAMADO,
+--               duracion y fin tentativo. Ademas (mas estricto que la carga): el inicio debe caer en el mes del programa (el fin puede ser posterior) y el lote
+--               no puede solaparse con otro lote vivo de la misma linea ni con otro agregado (50409). No crea precios. Una fila de historial por lote agregado.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Una fila de historial por lote cambiado (y una del programa si
 -- cambian sus variables). Audita PROD_PROGRAMA_MODIFICAR.
 -- Devuelve: lote_id, codigo, cambiados (los campos), hist_id.
@@ -35,7 +42,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_programa_modificar
     @turnos_dia        TINYINT = NULL,
     @horas_turno       TINYINT = NULL,
     @rendimiento_pct   DECIMAL(5, 2) = NULL,
-    @instante          DATETIME2(3) = NULL
+    @instante          DATETIME2(3) = NULL,
+    @agregar           NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -50,11 +58,13 @@ BEGIN
         THROW 50400, N'El motivo es obligatorio (minimo 10 caracteres).', 1;
     IF @cambios IS NOT NULL AND ISJSON(@cambios) = 0
         THROW 50400, N'Los cambios no tienen el formato esperado.', 1;
+    IF @agregar IS NOT NULL AND ISJSON(@agregar) = 0
+        THROW 50400, N'Los lotes a agregar no tienen el formato esperado.', 1;
     IF @rendimiento_pct IS NOT NULL AND (@rendimiento_pct <= 0 OR @rendimiento_pct > 100)
         THROW 50400, N'El rendimiento esperado debe estar entre 0 y 100 %.', 1;
     DECLARE @hay_prog BIT = CASE WHEN @fecha_lanzamiento IS NOT NULL OR @turnos_dia IS NOT NULL OR @horas_turno IS NOT NULL
                                       OR @rendimiento_pct IS NOT NULL THEN 1 ELSE 0 END;
-    IF (@cambios IS NULL OR NOT EXISTS (SELECT 1 FROM OPENJSON(@cambios))) AND @hay_prog = 0
+    IF (@cambios IS NULL OR NOT EXISTS (SELECT 1 FROM OPENJSON(@cambios))) AND (@agregar IS NULL OR NOT EXISTS (SELECT 1 FROM OPENJSON(@agregar))) AND @hay_prog = 0
         THROW 50400, N'No llego ningun cambio.', 1;
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
@@ -235,6 +245,101 @@ BEGIN
         THROW;
     END CATCH
 
+    -- [11/12/2026] Lotes nuevos en el programa confirmado (ver @agregar en la cabecera)
+    CREATE TABLE #nv (n INT IDENTITY(1, 1) PRIMARY KEY, producto NVARCHAR(100) COLLATE DATABASE_DEFAULT NULL, formato NVARCHAR(30) COLLATE DATABASE_DEFAULT NULL, linea NVARCHAR(30) COLLATE DATABASE_DEFAULT NULL,
+                      inicio DATETIME2(0) NULL, fin DATETIME2(0) NULL, m2 DECIMAL(12, 2) NULL, nec DECIMAL(12, 2) NULL, stock DECIMAL(12, 2) NULL, umbral DECIMAL(5, 2) NULL,
+                      producto_id INT NULL, formato_id INT NULL, linea_id UNIQUEIDENTIFIER NULL, linea_num TINYINT NULL, numero INT NULL, codigo VARCHAR(20) COLLATE DATABASE_DEFAULT NULL, lote_id INT NULL, hist_id BIGINT NULL);
+    IF @agregar IS NOT NULL AND EXISTS (SELECT 1 FROM OPENJSON(@agregar))
+    BEGIN
+        INSERT INTO #nv (producto, formato, linea, inicio, fin, m2, nec, stock, umbral)
+        SELECT NULLIF(LTRIM(RTRIM(j.producto)), N''), NULLIF(LTRIM(RTRIM(j.formato)), N''), NULLIF(LTRIM(RTRIM(j.linea)), N''), TRY_CAST(j.inicio AS DATETIME2(0)), TRY_CAST(j.fin AS DATETIME2(0)),
+               TRY_CAST(j.m2_programados AS DECIMAL(12, 2)), TRY_CAST(j.m2_necesidad AS DECIMAL(12, 2)), TRY_CAST(j.m2_stock AS DECIMAL(12, 2)), TRY_CAST(j.umbral_pct AS DECIMAL(5, 2))
+        FROM OPENJSON(@agregar) WITH (producto NVARCHAR(100) '$.producto', formato NVARCHAR(30) '$.formato', linea NVARCHAR(30) '$.linea', inicio NVARCHAR(40) '$.inicio', fin NVARCHAR(40) '$.fin',
+                                      m2_programados NVARCHAR(30) '$.m2_programados', m2_necesidad NVARCHAR(30) '$.m2_necesidad', m2_stock NVARCHAR(30) '$.m2_stock', umbral_pct NVARCHAR(30) '$.umbral_pct') j;
+        DECLARE @mes_prog DATE = (SELECT mes FROM dbo.ProgramasMensuales WHERE programa_id = @programa_id);
+        DECLARE @mes_ini DATETIME2(0) = DATEADD(HOUR, 5, CAST(@mes_prog AS DATETIME2(0)));
+        IF EXISTS (SELECT 1 FROM dbo.ArchivosMensuales WHERE planta_id = @planta_id AND mes = @mes_prog)
+            THROW 50409, N'El mes del programa ya esta archivado: no admite lotes nuevos.', 1;
+        IF EXISTS (SELECT 1 FROM #nv WHERE producto IS NULL OR formato IS NULL OR linea IS NULL OR inicio IS NULL OR fin IS NULL OR m2 IS NULL)
+            THROW 50400, N'Cada lote nuevo necesita producto, formato, linea, inicio, fin y m2.', 1;
+        IF EXISTS (SELECT 1 FROM #nv WHERE m2 <= 0 OR nec < 0 OR stock < 0 OR umbral < 0 OR umbral > 100)
+            THROW 50400, N'Hay m2 o umbrales no validos en los lotes nuevos.', 1;
+        IF EXISTS (SELECT 1 FROM #nv WHERE fin <= inicio)
+            THROW 50400, N'El fin debe ser despues del inicio.', 1;
+        IF EXISTS (SELECT 1 FROM #nv WHERE inicio < @mes_ini OR inicio >= DATEADD(MONTH, 1, @mes_ini))
+            THROW 50400, N'El inicio de un lote nuevo debe caer dentro del mes del programa.', 1;
+        DECLARE @umbral_def DECIMAL(5, 2);
+        SELECT @umbral_def = TRY_CAST(REPLACE(REPLACE(dc.definition, N'(', N''), N')', N'') AS DECIMAL(5, 2)) FROM sys.default_constraints dc WHERE dc.name = 'DF_ProdLotes_umbral';
+        UPDATE #nv SET nec = ISNULL(nec, m2), stock = ISNULL(stock, 0), umbral = ISNULL(umbral, @umbral_def);
+        DECLARE @k INT = 1, @kmax INT = (SELECT MAX(n) FROM #nv), @np NVARCHAR(100), @nf NVARCHAR(30), @nl NVARCHAR(30), @nfmt NVARCHAR(30), @npos INT, @nanc SMALLINT, @nlar SMALLINT, @npid INT, @nfid INT;
+        WHILE @k <= @kmax
+        BEGIN
+            SELECT @np = producto, @nf = formato, @nl = linea FROM #nv WHERE n = @k;
+            SET @npid = (SELECT producto_id FROM dbo.ProduccionProductos WHERE nombre = @np);
+            IF @npid IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @npid AND activo = 0)
+                THROW 50409, N'Producto desactivado: activalo en Tablas.', 1;
+            IF @npid IS NULL
+            BEGIN
+                INSERT INTO dbo.ProduccionProductos (nombre) VALUES (@np);
+                SET @npid = SCOPE_IDENTITY();
+            END
+            SET @nfmt = REPLACE(REPLACE(REPLACE(REPLACE(UPPER(@nf), N' ', N''), NCHAR(215), N'X'), N'*', N'X'), N'CM', N'');
+            SET @npos = CHARINDEX(N'X', @nfmt);
+            SELECT @nanc = CASE WHEN @npos > 1 THEN TRY_CAST(LEFT(@nfmt, @npos - 1) AS SMALLINT) END, @nlar = CASE WHEN @npos > 1 THEN TRY_CAST(SUBSTRING(@nfmt, @npos + 1, 20) AS SMALLINT) END;
+            IF @nanc IS NULL OR @nlar IS NULL OR @nanc NOT BETWEEN 1 AND 999 OR @nlar NOT BETWEEN 1 AND 999
+                THROW 50400, N'Formato no valido (use p. ej. 60x60).', 1;
+            SET @nfid = (SELECT formato_id FROM dbo.ProduccionFormatos WHERE ancho_cm = @nanc AND largo_cm = @nlar);
+            IF @nfid IS NULL
+            BEGIN
+                INSERT INTO dbo.ProduccionFormatos (ancho_cm, largo_cm) VALUES (@nanc, @nlar);
+                SET @nfid = SCOPE_IDENTITY();
+            END
+            UPDATE #nv SET producto_id = @npid, formato_id = @nfid,
+                   linea_id = (SELECT l.linea_id FROM dbo.Lineas l WHERE l.planta_id = @planta_id AND (UPPER(l.codigo) = UPPER(@nl) OR CAST(l.numero AS NVARCHAR(10)) = @nl)),
+                   linea_num = (SELECT l.numero FROM dbo.Lineas l WHERE l.planta_id = @planta_id AND (UPPER(l.codigo) = UPPER(@nl) OR CAST(l.numero AS NVARCHAR(10)) = @nl))
+            WHERE n = @k;
+            SET @k += 1;
+        END
+        IF EXISTS (SELECT 1 FROM #nv WHERE linea_id IS NULL)
+            THROW 50404, N'La linea de un lote nuevo no existe en la planta.', 1;
+        IF EXISTS (SELECT 1 FROM #nv a JOIN #nv b ON b.n > a.n AND b.linea_id = a.linea_id AND b.inicio < a.fin AND a.inicio < b.fin)
+            THROW 50409, N'Dos lotes nuevos se solapan en la misma linea.', 1;
+        IF EXISTS (SELECT 1 FROM #nv a JOIN dbo.ProduccionLotes l ON l.linea_id = a.linea_id AND l.estado IN ('PROGRAMADO', 'EN_PROCESO', 'DETENIDO')
+                   AND ISNULL(l.fin_vigente, l.fin_prog) > a.inicio AND ISNULL(l.inicio_vigente, l.inicio_prog) < a.fin)
+            THROW 50409, N'Un lote nuevo se solapa con otro lote vivo de la misma linea.', 1;
+        -- Numero (consecutivo global, serializado) y codigo L{linea}-{aamm}-{nn} (consecutivo por linea y mes, a continuacion de los existentes)
+        DECLARE @base INT;
+        SELECT @base = ultimo FROM dbo.ProduccionLoteConsecutivo WITH (UPDLOCK, HOLDLOCK) WHERE id = 1;
+        UPDATE v SET numero = @base + r.rn
+        FROM #nv v JOIN (SELECT n, ROW_NUMBER() OVER (ORDER BY n) AS rn FROM #nv) r ON r.n = v.n;
+        UPDATE dbo.ProduccionLoteConsecutivo SET ultimo = @base + (SELECT COUNT(*) FROM #nv) WHERE id = 1;
+        UPDATE v SET codigo = pf.prefijo + CASE WHEN r.rn + ISNULL(b.ult, 0) < 10 THEN '0' ELSE '' END + CAST(r.rn + ISNULL(b.ult, 0) AS VARCHAR(6))
+        FROM #nv v
+        CROSS APPLY (SELECT 'L' + CAST(v.linea_num AS VARCHAR(3)) + '-' + RIGHT(CAST(YEAR(@mes_prog) AS VARCHAR(4)), 2) + RIGHT('0' + CAST(MONTH(@mes_prog) AS VARCHAR(2)), 2) + '-' AS prefijo) pf
+        JOIN (SELECT n, ROW_NUMBER() OVER (PARTITION BY linea_id ORDER BY inicio, n) AS rn FROM #nv) r ON r.n = v.n
+        OUTER APPLY (SELECT MAX(z.n) AS ult FROM (SELECT TRY_CAST(SUBSTRING(l.codigo, LEN(pf.prefijo) + 1, 10) AS INT) AS n FROM dbo.ProduccionLotes l
+                                                   WHERE l.linea_id = v.linea_id AND l.codigo LIKE pf.prefijo + '%') z) b;
+        IF EXISTS (SELECT 1 FROM #nv v JOIN dbo.ProduccionLotes l ON l.codigo = v.codigo)
+            THROW 50409, N'El codigo de un lote nuevo ya existe.', 1;
+        DECLARE @carga UNIQUEIDENTIFIER = NEWID();
+        INSERT INTO dbo.ProduccionLotes (numero, codigo, producto_id, formato_id, linea, linea_id, inicio_prog, fin_prog, m2_programados, estado, carga_id, creado_por, creado_en,
+                                         programa_id, m2_necesidad, m2_stock, umbral_pct, duracion_estimada_h, fin_tentativo)
+        SELECT v.numero, v.codigo, v.producto_id, v.formato_id, v.linea_num, v.linea_id, v.inicio, v.fin, v.m2, 'PROGRAMADO', @carga, @actor_id, @ahora, @programa_id, v.nec, v.stock, v.umbral,
+               d.dur, DATEADD(MINUTE, CAST(ROUND(d.dur * 60, 0) AS INT), v.inicio)
+        FROM #nv v CROSS APPLY (SELECT dbo.fn_vx_produccion_duracion_h(v.linea_id, v.formato_id, CAST((v.nec + v.stock) * (1 + v.umbral / 100.0) AS DECIMAL(14, 2)), v.inicio, v.fin,
+                                                                       ISNULL(@rendimiento_pct, @rend_actual)) AS dur) d;
+        UPDATE v SET lote_id = l.lote_id FROM #nv v JOIN dbo.ProduccionLotes l ON l.numero = v.numero AND l.codigo = v.codigo;
+        INSERT INTO dbo.ProgramaMensualHistorial (programa_id, lote_id, cambiado_en, cambiado_por, motivo, antes_json, despues_json, hash_sha256)
+        SELECT @programa_id, v.lote_id, @ahora, @actor_id, @motivo, N'{}', dj.j,
+               LOWER(CONVERT(CHAR(64), HASHBYTES('SHA2_256', CONCAT(@programa_id, N'|', v.lote_id, N'|', @actor_id, N'|', CONVERT(NVARCHAR(30), @ahora, 126), N'|', @motivo, N'|', N'{}', N'|', dj.j)), 2))
+        FROM #nv v CROSS APPLY (SELECT (SELECT l.codigo, p.nombre AS producto, f.codigo AS formato, ln.codigo AS linea, l.inicio_prog, l.fin_prog, l.m2_programados, l.m2_necesidad, l.m2_stock,
+                                               l.umbral_pct, l.duracion_estimada_h, l.fin_tentativo
+                                        FROM dbo.ProduccionLotes l JOIN dbo.ProduccionProductos p ON p.producto_id = l.producto_id JOIN dbo.ProduccionFormatos f ON f.formato_id = l.formato_id
+                                        LEFT JOIN dbo.Lineas ln ON ln.linea_id = l.linea_id WHERE l.lote_id = v.lote_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES) AS j) dj;
+        UPDATE v SET hist_id = (SELECT MAX(h.hist_id) FROM dbo.ProgramaMensualHistorial h WHERE h.lote_id = v.lote_id AND h.programa_id = @programa_id) FROM #nv v;
+        SET @cuenta += (SELECT COUNT(*) FROM #nv);
+    END
+
     -- Variables del programa y total de m2
     DECLARE @antes_p NVARCHAR(MAX) = (SELECT fecha_lanzamiento, turnos_dia, horas_turno, rendimiento_pct, m2_total
                                       FROM dbo.ProgramasMensuales WHERE programa_id = @programa_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
@@ -257,8 +362,9 @@ BEGIN
 
     COMMIT TRANSACTION;
 
-    SELECT c.lote_id, l.codigo, c.campos AS cambiados, c.hist_id
-    FROM #c c JOIN dbo.ProduccionLotes l ON l.lote_id = c.lote_id
-    ORDER BY c.n;
+    SELECT q.lote_id, q.codigo, q.cambiados, q.hist_id
+    FROM (SELECT 0 AS k, c.n AS o, c.lote_id, l.codigo, c.campos AS cambiados, c.hist_id FROM #c c JOIN dbo.ProduccionLotes l ON l.lote_id = c.lote_id
+          UNION ALL SELECT 1, v.n, v.lote_id, v.codigo, N'(lote agregado)', v.hist_id FROM #nv v) q
+    ORDER BY q.k, q.o;
 END
 GO

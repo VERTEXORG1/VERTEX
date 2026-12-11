@@ -38,19 +38,19 @@
 @media (max-width: 1440px) { .nom b { letter-spacing: 0.05em; } .logo { gap: 10px; padding: 0 10px; } }
 
 /* barra superior */
-.top { grid-column: 2; grid-row: 1; min-width: 0; display: flex; align-items: stretch; background: var(--pan); border-bottom: 1px solid var(--ln); position: relative; z-index: 3; }
-.tabs { display: grid; grid-auto-flow: column; align-items: stretch; gap: 4px; padding: 6px; flex: 1; min-width: 0; overflow: hidden; }
-.tabs .tab { position: relative; min-width: 0; justify-content: center; display: flex; align-items: center; gap: 5px; padding: 0 4px; border: 1px solid var(--ln2); border-radius: 6px; background: none; cursor: pointer; color: var(--mute); font-size: 13px; line-height: 1.1; letter-spacing: 0.01em; text-align: center; white-space: normal; }
+.top { grid-column: 2; grid-row: 1; min-width: 0; display: flex; align-items: stretch; gap: 6px; padding: 0 20px; background: none; position: relative; z-index: 3; } /* 11/12: barra despegada del árbol, mismos márgenes que la cabecera (.hd) */
+.tabs { display: grid; grid-auto-flow: column; align-items: stretch; gap: 4px; padding: 6px 0; flex: 1; min-width: 0; overflow: hidden; }
+.tabs .tab { position: relative; min-width: 0; justify-content: center; display: flex; align-items: center; gap: 5px; padding: 0 4px; border: 1px solid var(--ln2); border-radius: 6px; background: var(--pan); cursor: pointer; color: var(--mute); font-size: 13px; line-height: 1.1; letter-spacing: 0.01em; text-align: center; white-space: normal; }
 .tab i { font-style: normal; font-family: var(--m); font-size: 9.5px; color: var(--dim); }
 .tab:hover { color: var(--ink); background: var(--pan2); }
 .tabs .tabOn, .tabs .tabOn:hover { color: var(--ink); background: var(--bg2); border-color: var(--dat); box-shadow: 0 0 8px rgba(53, 224, 210, 0.35); }
 .tabOn i { color: var(--dat); }
-@media (max-width: 2100px) { .tabs .tab { font-size: 12.5px; } }
-@media (max-width: 1700px) { .tabs .tab { font-size: 12px; } }
-@media (max-width: 1440px) { .tabs .tab { font-size: 11.5px; gap: 3px; } .tab i { font-size: 9px; } }
-.dere { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-left: 1px solid var(--ln); }
+@media (max-width: 2100px) { .tabs .tab { font-size: 12px; } }
+@media (max-width: 1700px) { .tabs .tab { font-size: 11.5px; } }
+@media (max-width: 1440px) { .tabs .tab { font-size: 11px; gap: 3px; } .tab i { font-size: 9px; } }
+.dere { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 0 6px; }
 .usr { font-size: 12px; color: var(--ink); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tgl { background: none; border: 1px solid var(--ln2); border-radius: 3px; padding: 3px 7px; font-size: 11px; cursor: pointer; color: var(--mute); }
+.tgl { background: var(--pan); border: 1px solid var(--ln2); border-radius: 3px; padding: 3px 7px; font-size: 11px; cursor: pointer; color: var(--mute); }
 .tgl:hover { color: var(--dat); border-color: var(--dat); }
 .menuU { position: relative; }
 .menuBtn { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 9px 0 6px; border: 1px solid var(--ln2); border-radius: 18px; background: var(--pan2); color: var(--ink); cursor: pointer; }
@@ -63,7 +63,7 @@
 .menuIt:hover, .menuIt:focus-visible { background: var(--pan2); color: var(--dat); }
 
 /* cabecera de la pestaña (59 px) */
-.hd { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; border-bottom: 1px solid var(--ln); background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
+.hd { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
 .hdPestana { padding-top: 12px; }
 .hd h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
 .ruta { color: var(--mute); font-size: 12px; }
