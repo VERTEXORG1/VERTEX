@@ -1,5 +1,14 @@
 import type { CampoFormulario, FilaEditable, PrecioCelda, ValoresFila } from '../../../contracts/tablas';
+import { leerSesion } from '../../auth/auth.service';
 import a from './admin.module.css';
+
+/** Mejora 18: solo el ADMINISTRADOR ve Agregar/Editar/Guardar en Tablas (el backend también lo exige) */
+export const esAdministrador = (): boolean => !!leerSesion()?.rol.includes('ADMINISTRADOR');
+
+/** Mejora 17: campos que no aparecen en la fila nueva (solo en Editar) */
+const SOLO_EDICION: Record<string, string[]> = { PlanesMantenimiento: ['vigente_hasta'] };
+export const camposAlta = (tabla: string, campos: CampoFormulario[]): CampoFormulario[] =>
+  campos.filter((c) => !SOLO_EDICION[tabla]?.includes(c.nombre));
 
 /** Valores en pantalla: todo texto salvo el checkbox */
 export type Borrador = Record<string, string | boolean>;

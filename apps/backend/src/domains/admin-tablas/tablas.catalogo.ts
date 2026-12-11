@@ -42,8 +42,8 @@ export const TAB_SEC: SectorDef[] = [
   [
     "pro", "Producción",
     [
-      ["ProduccionProductos","Productos (sin SP de guardado)","V",0],
-      ["ProduccionFormatos","Formatos y área por pieza (sin SP de guardado)","V",0],
+      ["ProduccionProductos","Productos","VAE",0],
+      ["ProduccionFormatos","Formatos y área por pieza","VAE",0],
       ["CapacidadLineaFormato","Piezas/min por línea y formato","H",0],
       ["ProgramasMensuales","Programa del mes (se maneja en la pestaña Producción)","V",1],
       ["ProduccionLotes","Lotes (se manejan en la pestaña Producción)","V",1],
@@ -87,7 +87,7 @@ export const TAB_SEC: SectorDef[] = [
   [
     "usr", "Usuarios y roles",
     [
-      ["Usuarios","Usuarios de la consola (alta en Administración › Usuarios)","V",0],
+      ["Usuarios","Usuarios de la consola (solo editar; alta en Administración › Usuarios)","VAE",0],
       ["Roles","7 roles","VAE",0],
       ["Permisos","Permisos (VER_COSTOS…)","V",0],
     ],

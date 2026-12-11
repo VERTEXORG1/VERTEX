@@ -13,6 +13,7 @@ GO
 -- si el valor es el mismo no hace nada (devuelve la vigente). Una vigencia anterior o igual a la ya vigente da 50409.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Audita PROD_CAPACIDAD_GUARDAR.
 -- Devuelve: cap_id, linea_id, linea_codigo, formato_id, formato, piezas_min, vigente_desde, vigente_hasta, cambio.
+-- @motivo (opcional, ultimo parametro; mejoras 16/21): lo que escribio la persona viaja a Auditoria.motivo; sin el, el texto automatico de siempre.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_capacidad_linea_formato_guardar
@@ -23,12 +24,14 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_capacidad_linea_formato_guardar
     @formato        NVARCHAR(30) = NULL,
     @vigente_desde  DATE = NULL,
     @ip_origen      VARCHAR(45) = NULL,
-    @instante       DATETIME2(3) = NULL
+    @instante       DATETIME2(3) = NULL,
+    @motivo         NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     DECLARE @username NVARCHAR(50), @contexto VARCHAR(20), @id_texto NVARCHAR(100) = CAST(@linea_id AS NVARCHAR(100));
     EXEC dbo.sp_vx_actor_produccion_verificar @actor_id, 'PROD_CAPACIDAD_GUARDAR', 'CapacidadLineaFormato', @id_texto, @ip_origen,
                                               @username OUTPUT, @contexto OUTPUT;
@@ -86,7 +89,7 @@ BEGIN
         DECLARE @antes NVARCHAR(MAX) = (SELECT @actual AS piezas_min, @actual_desde AS vigente_desde FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
         DECLARE @despues NVARCHAR(MAX) = (SELECT @piezas_min AS piezas_min, @vigente_desde AS vigente_desde FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
         DECLARE @fmt_cod NVARCHAR(12) = (SELECT codigo FROM dbo.ProduccionFormatos WHERE formato_id = @formato_id);
-        DECLARE @motivo NVARCHAR(300) = CONCAT(@linea_cod, N' ', @fmt_cod, N': ', ISNULL(CAST(@actual AS NVARCHAR(20)), N'sin capacidad'), N' -> ', @piezas_min, N' piezas/min');
+        SET @motivo = ISNULL(@motivo, CONCAT(@linea_cod, N' ', @fmt_cod, N': ', ISNULL(CAST(@actual AS NVARCHAR(20)), N'sin capacidad'), N' -> ', @piezas_min, N' piezas/min'));
         EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'PROD_CAPACIDAD_GUARDAR', 'CapacidadLineaFormato', @id_texto,
                                       @antes, @despues, @motivo, @ip_origen;
     END

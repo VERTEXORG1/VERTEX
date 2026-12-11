@@ -83,7 +83,7 @@ describe('GET /api/admin/tablas', () => {
       'AsignacionSondaCero', 'CodigosFallaInversor', 'EquipoMotorHistorial', 'FuncionesMotor', 'Inversores', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'Sondas', 'TomaInversorHistorial', 'UmbralesInversor',
       'AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente',
       'CalendarioLineas', 'CapacidadLineaFormato',
-      'Roles'].sort()].sort());
+      'Roles', 'Usuarios', 'ProduccionProductos', 'ProduccionFormatos'].sort()].sort());
   });
 });
 
@@ -895,12 +895,12 @@ describe('tanda 2c-6: editor Mecánico', () => {
     expect((await post('EquipoRolHistorial', { equipo_codigo: 'CERO-001', rol: 'DUEÑO' })).status).toBe(400);
   });
 
-  it('sinMotivo: Personal, Repuestos y CausasParo validan el motivo pero no lo pasan al SP; el id va como parámetro propio', async () => {
+  it('F07: Personal, Repuestos y CausasParo pasan @motivo al SP; el id va como parámetro propio', async () => {
     const t = tx();
     leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'TEC-03' }]);
     expect((await put('Personal', 3, { codigo: 'X', rol: 'MECANICO', usuario_id: g, activo: true })).status).toBe(200);
     expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_personal_guardar');
-    expect(tiene(t, 'motivo')).toBe(false);
+    expect(par(t, 'motivo')).toBe(motivo);
     expect(par(t, 'personal_id')).toBe(3);
     expect(par(t, 'codigo')).toBe('TEC-03');
     expect(par(t, 'usuario_id')).toBe(g);
@@ -908,7 +908,7 @@ describe('tanda 2c-6: editor Mecánico', () => {
     const t2 = tx();
     leerFilasEditables.mockResolvedValue([{ id: 5, codigo: 'REP-1' }]);
     expect((await put('Repuestos', 5, { codigo: 'X', nombre: 'Sello', tipo_equipo_id: '2', perfil_id: g, unidad: 'UND' })).status).toBe(200);
-    expect(tiene(t2, 'motivo')).toBe(false);
+    expect(par(t2, 'motivo')).toBe(motivo);
     expect(par(t2, 'repuesto_id')).toBe(5);
     expect(par(t2, 'tipo_equipo_id')).toBe(2);
     expect(par(t2, 'codigo')).toBe('REP-1');
@@ -916,7 +916,7 @@ describe('tanda 2c-6: editor Mecánico', () => {
     leerFilasEditables.mockResolvedValue([{ id: 8, codigo: 'SIN_CLASIFICAR' }]);
     expect((await put('CausasParo', 8, { codigo: 'X', nombre: 'Sin clasificar', grupo: 'PENDIENTE', planificado: false, es_falla: false, activo: true })).status).toBe(200);
     expect(par(t3, 'causa_id')).toBe(8);
-    expect(tiene(t3, 'motivo')).toBe(false);
+    expect(par(t3, 'motivo')).toBe(motivo);
     expect((await put('CausasParo', 8, { codigo: 'X', nombre: 'n', grupo: 'OTRO' })).status).toBe(400);
   });
 
@@ -931,7 +931,7 @@ describe('tanda 2c-6: editor Mecánico', () => {
     expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_plan_mantenimiento_guardar');
     expect(par(t2, 'cada_horas')).toBe(2160);
     expect(par(t2, 'equipo_id')).toBeNull();
-    expect(tiene(t2, 'motivo')).toBe(false);
+    expect(par(t2, 'motivo')).toBe(motivo);
     expect(tiene(t2, 'plan_id')).toBe(false);
     const t3 = tx();
     leerFilasEditables.mockResolvedValue([{ id: 2 }]);
@@ -963,7 +963,7 @@ describe('tanda 2c-6: editor Mecánico', () => {
     expect(par(t2, 'motivo')).toBe(motivo);
   });
 
-  it('2c-7 Roles: formulario VAE con filas (id GUID); POST y PUT con @actor_id y @motivo, PUT manda el @codigo de la fila; Usuarios sin editor (404)', async () => {
+  it('2c-7 Roles: formulario VAE con filas (id GUID); POST y PUT con @actor_id y @motivo, PUT manda el @codigo de la fila', async () => {
     leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'ANALISTA', nombre: 'Analista', descripcion: null, activo: true }]);
     const f = await request(app).get('/api/admin/tablas/Roles/formulario').set(admin);
     expect(f.status).toBe(200);
@@ -986,11 +986,9 @@ describe('tanda 2c-6: editor Mecánico', () => {
     expect(par(t2, 'motivo')).toBe(motivo);
     expect(tiene(t2, 'rol_id')).toBe(false);
     expect((await put('Roles', '7', { nombre: 'X' })).status).toBe(400);
-    expect((await request(app).get('/api/admin/tablas/Usuarios/formulario').set(admin)).status).toBe(404);
     const r = await request(app).get('/api/admin/tablas').set(admin);
     const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
-    expect(todas.find((x: { tabla: string }) => x.tabla === 'Usuarios')).toMatchObject({ conEditor: false, edicion: 'V' });
-    expect(todas.find((x: { tabla: string }) => x.tabla === 'Roles')).toMatchObject({ conEditor: true, edicion: 'VAE' });
+        expect(todas.find((x: { tabla: string }) => x.tabla === 'Roles')).toMatchObject({ conEditor: true, edicion: 'VAE' });
   });
 });
 
@@ -1023,7 +1021,7 @@ describe('tanda 2c-8: editor Producción', () => {
     expect(k.body.campos.find((x: { nombre: string }) => x.nombre === 'estado').opciones.map((o: { valor: string }) => o.valor)).toEqual(['ACTIVA', 'APAGADA_PROGRAMA', 'PARO_PROGRAMADO']);
   });
 
-  it('POST CapacidadLineaFormato: SP sin @motivo ni @formato; piezas_min > 0', async () => {
+  it('POST CapacidadLineaFormato: SP con @motivo y sin @formato; piezas_min > 0', async () => {
     const t = tx();
     expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: '12,5', vigente_desde: '' })).status).toBe(200);
     expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_capacidad_linea_formato_guardar');
@@ -1031,7 +1029,7 @@ describe('tanda 2c-8: editor Producción', () => {
     expect(par(t, 'formato_id')).toBe(4);
     expect(par(t, 'piezas_min')).toBe(12.5);
     expect(par(t, 'vigente_desde')).toBeNull();
-    expect(tiene(t, 'motivo')).toBe(false);
+    expect(par(t, 'motivo')).toBe(motivo);
     expect(tiene(t, 'formato')).toBe(false);
     tx();
     expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: 0 })).status).toBe(400);
@@ -1056,8 +1054,8 @@ describe('tanda 2c-8: editor Producción', () => {
     expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-02-30', estado: 'ACTIVA' })).status).toBe(400);
   });
 
-  it('ProduccionProductos, Formatos, Programas, Lotes y Cierre: solo lectura, formulario 404 y sin editor en el catálogo', async () => {
-    const solo = ['ProduccionProductos', 'ProduccionFormatos', 'ProgramasMensuales', 'ProduccionLotes', 'ProduccionLoteCierre'];
+  it('Programas, Lotes y Cierre: solo lectura, formulario 404 y sin editor en el catálogo', async () => {
+    const solo = ['ProgramasMensuales', 'ProduccionLotes', 'ProduccionLoteCierre'];
     const r = await request(app).get('/api/admin/tablas').set(admin);
     const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
     for (const n of solo) {
@@ -1065,5 +1063,103 @@ describe('tanda 2c-8: editor Producción', () => {
       expect((await request(app).get(`/api/admin/tablas/${n}/formulario`).set(admin)).status, n).toBe(404);
     }
     for (const n of ['CapacidadLineaFormato', 'CalendarioLineas']) expect(todas.find((x: { tabla: string }) => x.tabla === n), n).toMatchObject({ conEditor: true, edicion: 'H' });
+  });
+});
+
+describe('F07: Usuarios, Productos y Formatos con editor', () => {
+  const tx = () => {
+    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
+    abrirTransaccion.mockResolvedValue(t);
+    return t;
+  };
+  const motivo = 'Cambio acordado con planta';
+  type P = [string, unknown, unknown][];
+  const par = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as P).find((x) => x[0] === n)?.[2];
+  const tiene = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as P).some((x) => x[0] === n);
+  const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
+  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
+  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+
+  it('Usuarios: formulario VAE sinAlta con rol de roles activos; POST = 405', async () => {
+    leerFilasEditables.mockResolvedValueOnce([{ id: g, username: 'ana', nombre: 'Ana', email: null, rol_codigo: 'ANALISTA', activo: true }]);
+    const f = await request(app).get('/api/admin/tablas/Usuarios/formulario').set(admin);
+    expect(f.status).toBe(200);
+    expect(f.body).toMatchObject({ edicion: 'VAE', sinAlta: true });
+    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['username', 'nombre', 'email', 'rol_codigo', 'activo']);
+    expect(f.body.campos[0]).toMatchObject({ clave: true });
+    expect(f.body.campos[3].opciones).toEqual([{ valor: '1', etiqueta: 'Uno' }]);
+    expect(leerOpciones).toHaveBeenCalledWith('roles_activos');
+    expect(f.body.filasEditables[0]).toMatchObject({ id: g, valores: { username: 'ana', rol_codigo: 'ANALISTA', email: null } });
+    tx();
+    expect((await post('Usuarios', { username: 'nuevo' })).status).toBe(405);
+  });
+
+  it('Usuarios PUT: @username de la fila, @rol_codigo, email vacío = \'\', activo sin valor = NULL, con @motivo', async () => {
+    const t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: g, username: 'ana' }]);
+    expect((await put('Usuarios', g, { username: 'otro', nombre: 'Ana P', email: '', rol_codigo: 'ANALISTA' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_usuario_guardar');
+    expect(par(t, 'username')).toBe('ana');
+    expect(par(t, 'email')).toBe('');
+    expect(par(t, 'rol_codigo')).toBe('ANALISTA');
+    expect(par(t, 'activo')).toBeNull();
+    expect(par(t, 'motivo')).toBe(motivo);
+    expect(tiene(t, 'actor_id')).toBe(true);
+    expect(tiene(t, 'usuario_id')).toBe(false);
+    expect((await put('Usuarios', '7', { nombre: 'X' })).status).toBe(400);
+  });
+
+  it('Usuarios: errores 50400/50403/50404/50409 del SP salen como 400/403/404/409', async () => {
+    for (const [num, http] of [[50400, 400], [50403, 403], [50404, 404], [50409, 409]] as const) {
+      const t = tx();
+      t.ejecutar.mockRejectedValue(new ReglaError(http, 'x'));
+      leerFilasEditables.mockResolvedValue([{ id: g, username: 'ana' }]);
+      expect((await put('Usuarios', g, { nombre: 'Ana' })).status, String(num)).toBe(http);
+    }
+  });
+
+  it('Productos: alta y edición con decimales (4,1 y 6,1), @producto_id solo al editar', async () => {
+    const f = await request(app).get('/api/admin/tablas/ProduccionProductos/formulario').set(admin);
+    expect(f.body.edicion).toBe('VAE');
+    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['nombre', 'espesor_mm', 'esmalte_g_m2', 'absorcion']);
+    const t = tx();
+    expect((await post('ProduccionProductos', { nombre: 'Kalahari', espesor_mm: '8,5', esmalte_g_m2: 120.5, absorcion: 'BIII' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_producto_guardar');
+    expect(par(t, 'espesor_mm')).toBe(8.5);
+    expect(par(t, 'esmalte_g_m2')).toBe(120.5);
+    expect(par(t, 'motivo')).toBe(motivo);
+    expect(tiene(t, 'producto_id')).toBe(false);
+    tx();
+    expect((await post('ProduccionProductos', { nombre: 'X', espesor_mm: 0 })).status).toBe(400);
+    expect((await post('ProduccionProductos', { nombre: 'X', espesor_mm: 1000 })).status).toBe(400);
+    expect((await post('ProduccionProductos', { nombre: 'X', absorcion: 'A'.repeat(21) })).status).toBe(400);
+    const t2 = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 4 }]);
+    expect((await put('ProduccionProductos', 4, { espesor_mm: '9' })).status).toBe(200);
+    expect(par(t2, 'producto_id')).toBe(4);
+    expect(par(t2, 'nombre')).toBeNull();
+    expect(par(t2, 'espesor_mm')).toBe(9);
+  });
+
+  it('Formatos: ancho y largo 1–999; @formato_id solo al editar; duplicado 409', async () => {
+    const f = await request(app).get('/api/admin/tablas/ProduccionFormatos/formulario').set(admin);
+    expect(f.body.edicion).toBe('VAE');
+    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['ancho_cm', 'largo_cm']);
+    const t = tx();
+    expect((await post('ProduccionFormatos', { ancho_cm: 60, largo_cm: '120' })).status).toBe(200);
+    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_formato_guardar');
+    expect(par(t, 'ancho_cm')).toBe(60);
+    expect(par(t, 'largo_cm')).toBe(120);
+    expect(tiene(t, 'formato_id')).toBe(false);
+    tx();
+    expect((await post('ProduccionFormatos', { ancho_cm: 0, largo_cm: 60 })).status).toBe(400);
+    expect((await post('ProduccionFormatos', { ancho_cm: 60, largo_cm: 1000 })).status).toBe(400);
+    const t2 = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 2 }]);
+    expect((await put('ProduccionFormatos', 2, { ancho_cm: 30, largo_cm: 60 })).status).toBe(200);
+    expect(par(t2, 'formato_id')).toBe(2);
+    const t3 = tx();
+    t3.ejecutar.mockRejectedValue(new ReglaError(409, 'Ya existe'));
+    expect((await put('ProduccionFormatos', 2, { ancho_cm: 30, largo_cm: 60 })).status).toBe(409);
   });
 });

@@ -818,11 +818,38 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
-## Siguiente conversación (11/12/2026, 9.ª) · Administración: prueba de 2c-8 y siguiente paso
-- **Commit hecho (11/12, «aprobado», `20d267c`):** arreglo de UmbralesInversor y 2c-7 (probados por el usuario). Sin push.
-- **Hecho 11/12:** pruebas de 2c-8 conformes y commit («aprobado»). Sin push.
-- Con 2c-8 terminan los sectores de Tablas. Siguiente: decidir con el usuario (mejoras 16–21 con agente 09 o volver a Fase 3).
-- Archivos a leer: esta sección y «Administración tanda 2c-8 · Producción».
+## Mejoras 16–21 de Tablas (11/12/2026, «sí» y «aprobado»; commit)
+- **Prueba del usuario (revisada por Opus en Auditoria):** restablecer clave y login de director.produccion1; USUARIO_EDITAR,
+  PROD_PRODUCTO_GUARDAR (54), PROD_FORMATO_GUARDAR (59, 90×120), PERSONAL, REPUESTO, PLAN (5) y CAUSA_PARO con motivo. Conforme.
+  Capacidad con motivo solo probada por SQL. Datos de prueba quedan en VERTEX_PRUEBA. Mejoras 22 y 23 anotadas.
+- **Base (agente 09, revisión Opus PARSEONLY OK):** `@motivo` opcional en personal/repuesto/plan_mantenimiento/causa_paro/
+  capacidad_linea_formato_guardar; nuevos `sp_vx_usuario_guardar`, `sp_vx_producto_guardar`, `sp_vx_formato_guardar`; V046
+  (acciones USUARIO_EDITAR, PROD_PRODUCTO_GUARDAR, PROD_FORMATO_GUARDAR; reversa `scripts/46_revertir_V046.sql`). Formato en uso
+  (lotes o capacidades) no cambia medidas (409).
+- **Verificador aparte:** `tests/F07_mejoras_16_21_pruebas.sql` 35/0, base sin cambios.
+- **Backend (08):** sin `sinMotivo`; Usuarios (VAE + `sinAlta`), ProduccionProductos y ProduccionFormatos (VAE). tsc 0, vitest 359/359.
+- **Frontend (07):** 17 `vigente_hasta` oculto en Agregar (mapa `SOLO_EDICION`); 18 Agregar/Editar/Guardar solo ADMINISTRADOR
+  (`leerSesion().rol`); Agregar oculto con `sinAlta`. tsc 0, vitest 224/224.
+- **Opus contra :3000:** formularios y tablas de las 8 → 200 (Usuarios 11 filas, `sinAlta`; Productos 7; Formatos 3).
+- **Corrección tras la prueba del usuario (Opus):** el PUT de Usuarios daba 500 porque el campo se llamaba `rol` y el SP espera
+  `@rol_codigo`; campo y consulta renombrados a `rol_codigo` (formularios, repository, spec). vitest 359/359.
+- **Falta:** prueba del usuario con `admin` y con un rol no administrador → «aprobado» → commit. Mejora 22 (baja de productos) anotada.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 10.ª) · Mejoras 16–21 de Tablas
+- **Hecho:** los 8 sectores de Tablas con commit (2c-7 `20d267c`, 2c-8 `404490c`); 4 commits locales sin push.
+- **Decisión del usuario (11/12):** hacer las mejoras 16–21 de `PENDIENTES_MEJORA.md`. Plan presentado; **falta su «sí» al plan**
+  (mostrarlo en 4 líneas y esperar):
+  1. Agente 09 Sonnet (escribe, no corre): @motivo en `sp_vx_personal_guardar`, `sp_vx_repuesto_guardar`,
+     `sp_vx_plan_mantenimiento_guardar`, `sp_vx_causa_paro_guardar` (16) y `sp_vx_capacidad_linea_formato_guardar` (21);
+     nuevos `sp_vx_usuario_guardar` (19: nombre, email, rol, activo; reglas de `sp_vx_usuario_crear`: solo ADMINISTRADOR toca
+     a otro ADMINISTRADOR, no apagarse a sí mismo), `sp_vx_producto_guardar` y `sp_vx_formato_guardar` (20). V046 solo si
+     Auditoria tiene CHECK de acciones (ver V045). Ojo: algunos .sql están en UTF-16 (`usuario_crear`); leer con iconv.
+  2. Opus revisa (`SET PARSEONLY`, transacción, guardas) → «sí» del usuario → aplicar en VERTEX_PRUEBA.
+  3. Verificador Sonnet aparte escribe y corre las pruebas SQL (separación minero/verificador).
+  4. Agente 08: quitar `sinMotivo` en las 5, editores de Usuarios (hoy V), ProduccionProductos y ProduccionFormatos (hoy V);
+     agente 07: mejora 17 (ocultar vigente_hasta en Agregar de PlanesMantenimiento) y 18 (Agregar/Editar solo ADMINISTRADOR).
+  5. Opus: tsc, vitest, GET contra :3000; prueba del usuario con `admin`; «aprobado» → commit.
+- Archivos a leer: esta sección, `PENDIENTES_MEJORA.md` (filas 16–21) y «Administración tanda 2c-8 · Producción».
 
 ## Administración tanda 2c-7 · Usuarios y roles (11/12/2026, «sí»; sin commit)
 - **Roles** con editor VAE (`sp_vx_rol_guardar`, :id = rol_id GUID, clave codigo, con @motivo): codigo, nombre, descripcion, activo.

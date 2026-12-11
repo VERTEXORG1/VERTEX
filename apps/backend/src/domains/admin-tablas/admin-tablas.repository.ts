@@ -168,6 +168,7 @@ const SQL_OPCIONES: Record<string, string> = {
   equipos_guid: `SELECT CAST(equipo_id AS VARCHAR(36)) AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Equipos WHERE activo = 1 ORDER BY codigo`,
   equipos_roles: `SELECT e.codigo AS valor, e.codigo + N' · ' + e.nombre AS etiqueta FROM dbo.Equipos e
     JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num WHERE t.usa_roles = 1 AND e.activo = 1 ORDER BY e.codigo`,
+  roles_activos: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Roles WHERE activo = 1 ORDER BY codigo`,
   usuarios_activos: `SELECT CAST(usuario_id AS VARCHAR(36)) AS valor, username AS etiqueta FROM dbo.Usuarios WHERE activo = 1 ORDER BY username`,
   balizas_asignables: `SELECT RTRIM(mac) AS valor, RTRIM(mac) + ISNULL(N' · ' + modelo, N'') AS etiqueta FROM dbo.Balizas
     WHERE estado = 'ACTIVA' AND es_referencia = 0 ORDER BY mac`,
@@ -279,6 +280,11 @@ const SQL_FILAS_EDITABLES: Record<string, string> = {
   CausasParo: `SELECT c.causa_id AS id, c.codigo, c.nombre, c.grupo, c.planificado, c.es_falla, c.firma, c.activo FROM dbo.CausasParo c`,
   Balizas: `SELECT b.baliza_id AS id, RTRIM(b.mac) AS mac, b.modelo, b.pila_tipo, CONVERT(VARCHAR(10), b.pila_instalada_en, 23) AS pila_instalada_en,
     b.estado, b.pila_pct, b.es_referencia, CAST(b.lugar_id AS VARCHAR(12)) AS lugar_id FROM dbo.Balizas b`,
+  Usuarios: `SELECT CAST(u.usuario_id AS VARCHAR(36)) AS id, u.username, u.nombre, u.email,
+    (SELECT TOP (1) r.codigo FROM dbo.UsuarioRoles ur JOIN dbo.Roles r ON r.rol_id = ur.rol_id WHERE ur.usuario_id = u.usuario_id ORDER BY r.codigo) AS rol_codigo,
+    u.activo FROM dbo.Usuarios u`,
+  ProduccionProductos: `SELECT p.producto_id AS id, p.nombre, p.espesor_mm, p.esmalte_g_m2, p.absorcion FROM dbo.ProduccionProductos p`,
+  ProduccionFormatos: `SELECT f.formato_id AS id, f.ancho_cm, f.largo_cm FROM dbo.ProduccionFormatos f`,
   Roles: `SELECT CAST(r.rol_id AS VARCHAR(36)) AS id, r.codigo, r.nombre, r.descripcion, r.activo FROM dbo.Roles r`,
 };
 
@@ -286,7 +292,7 @@ const SQL_FILAS_EDITABLES: Record<string, string> = {
 const ORDEN_FILAS_EDITABLES: Record<string, string> = {
   CatalogosValores: 'x.catalogo, x.orden, x.id',
   Motores: 'x.codigo', Inversores: 'x.serie', Sondas: 'x.rom',
-  Equipos: 'x.codigo', PlanesMantenimiento: 'x.id DESC', Balizas: 'x.mac', Roles: 'x.codigo',
+  Equipos: 'x.codigo', PlanesMantenimiento: 'x.id DESC', Balizas: 'x.mac', Roles: 'x.codigo', Usuarios: 'x.username', ProduccionProductos: 'x.nombre', ProduccionFormatos: 'x.ancho_cm, x.largo_cm',
 };
 
 /** Filas editables (≤ 500) de una tabla 2c-2, o solo la de `id`; [] si la tabla no tiene consulta */

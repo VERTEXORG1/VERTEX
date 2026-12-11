@@ -179,7 +179,8 @@ export interface NuevaVigencia {
  * 2c-6 = sector Mecánico (11/12/2026). 11 tablas con editor; IntervencionesMantenimiento queda en solo lectura (V): las órdenes
  *   nacen y se cierran en la pestaña Mantenimiento (sp_vx_registrar_intervencion / sp_vx_intervencion_cerrar, con autorización,
  *   personal y repuestos), no desde Tablas. Hora de las H = ahora UTC (no se pide «desde»). NULL al editar = sin cambio.
- *   SP SIN @motivo (Personal, Repuestos, PlanesMantenimiento, CausasParo): el motivo se pide igual y no viaja (`sinMotivo`).
+ *   F07 (11/12/2026): Personal, Repuestos, PlanesMantenimiento, CausasParo y CapacidadLineaFormato ya reciben @motivo (último
+ *   parámetro): el motivo del formulario viaja al SP; la marca `sinMotivo` quedó sin uso.
  *   Equipos (VAE, :id = equipo_id GUID, clave codigo) sp_vx_equipo_guardar: codigo (clave; vacío al agregar = el SP lo genera con
  *     el prefijo del tipo), tipo_equipo_codigo (clave: no cambia), nombre, perfil_codigo (perfiles activos «tipo · perfil»; vacío al
  *     agregar = el del SP), planta_codigo, area_codigo, linea_codigo (solo móviles), tramo_codigo (fijos: obligatorio al crear),
@@ -212,17 +213,22 @@ export interface NuevaVigencia {
  *   Roles (VAE, :id = rol_id GUID, clave codigo) sp_vx_rol_guardar (@actor_id, @codigo, @nombre, @descripcion, @activo, @motivo,
  *     @ip_origen): codigo (clave; 3–50 A–Z, 0–9, _; el SP valida), nombre (obligatorio al crear), descripcion, activo
  *     (ADMINISTRADOR no se apaga: 400 del SP). NULL al editar = sin cambio. Con @motivo (sin `sinMotivo`).
- *   Usuarios → solo lectura (V) en Tablas: el alta pide reautenticación y muestra la clave temporal una vez
- *     (POST /api/identity/usuarios, Administración › Usuarios); no hay SP para editar nombre, correo, rol ni activo (mejora 19).
- *     El formulario de Usuarios responde 404 como IntervencionesMantenimiento.
+ *   Usuarios (F07: VAE, solo editar; `sinAlta: true` → sin botón Agregar, el POST responde 405; el alta sigue en Administración ›
+ *     Usuarios porque pide reautenticación y muestra la clave temporal una vez) sp_vx_usuario_guardar (@actor_id, @username,
+ *     @nombre, @email, @rol_codigo, @activo, @motivo, @ip_origen). :id = usuario_id GUID; clave username (no cambia). Campos:
+ *     username (clave), nombre, email (opcional; vacío = quitar → ''), rol (lista de roles activos, valor = código; el usuario
+ *     queda con ESE único rol), activo (sí/no; sin valor = sin cambio). NULL = sin cambio. Errores del SP: 400/403/404/409.
  *   Permisos sigue en V (los permisos por pestaña se editan en Administración › Roles, sp_vx_permisos_pestana_guardar).
  *
  * 2c-8 = sector Producción (11/12/2026). Dos tablas con editor (H); las demás en solo lectura (V) en Tablas:
- *   ProduccionProductos, ProduccionFormatos: no hay SP de guardado (mejora 20; un formato nuevo nace al guardar una capacidad).
+ *   ProduccionProductos y ProduccionFormatos (F07: VAE, alta y edición, :id = producto_id / formato_id INT, con @motivo):
+ *     Productos sp_vx_producto_guardar: nombre (único; obligatorio al crear), espesor_mm (> 0, 4,1), esmalte_g_m2 (> 0, 6,1),
+ *     absorcion (texto ≤ 20). Formatos sp_vx_formato_guardar: ancho_cm y largo_cm (1–999, obligatorios al crear; el código
+ *     «60×60» y el área los calcula la base). NULL al editar = sin cambio. Duplicado → 409 del SP.
  *   ProgramasMensuales, ProduccionLotes, ProduccionLoteCierre: se cargan y mueven en la pestaña Producción (Pegar programa,
  *     acciones del lote y cierre), que pide reautenticación y nota; no se duplican aquí. Su /formulario responde 404.
  *   CapacidadLineaFormato (H) sp_vx_capacidad_linea_formato_guardar (@actor_id, @linea_id, @piezas_min, @formato_id, @formato,
- *     @vigente_desde, @ip_origen; SIN @motivo → `sinMotivo`): linea_id (líneas activas, valor GUID, etiqueta código), formato_id
+ *     @vigente_desde, @ip_origen, @motivo): linea_id (líneas activas, valor GUID, etiqueta código), formato_id
  *     (ProduccionFormatos, etiqueta codigo «60×60»), piezas_min (> 0, decimal), vigente_desde (fecha; vacío = hoy UTC). Cierra la
  *     vigente del mismo par; misma cifra = sin cambio; vigencia ≤ la vigente → 409 del SP. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION.
  *   CalendarioLineas (H) sp_vx_calendario_lineas_guardar (@actor_id, @linea_id, @desde, @hasta, @estado, @motivo, @origen,
@@ -272,6 +278,7 @@ export interface FormularioTabla {
   filasEditables?: FilaEditable[]; // solo VAE
   precios?: PrecioCelda[];         // solo PreciosProducto: combinaciones de ProgramasMensuales ∪ PreciosProducto vigentes
   ivaPct?: number | null;          // solo PreciosProducto
+  sinAlta?: boolean;               // F07 Usuarios: VAE solo para editar (sin botón Agregar; el POST responde 405)
 }
 
 export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }

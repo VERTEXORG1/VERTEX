@@ -13,6 +13,7 @@ GO
 -- La causa SIN_CLASIFICAR no se apaga (50409): es la de por defecto. Una causa nunca se borra.
 -- Solo ADMINISTRADOR (50403). Audita CAUSA_PARO_GUARDAR con antes/despues.
 -- Devuelve la fila de CausasParo guardada y `creada` (1 si se creo).
+-- @motivo (opcional, ultimo parametro; mejoras 16/21): lo que escribio la persona viaja a Auditoria.motivo; sin el, el texto automatico de siempre.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_causa_paro_guardar
@@ -25,12 +26,14 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_causa_paro_guardar
     @es_falla    BIT = NULL,
     @firma       NVARCHAR(300) = NULL,
     @activo      BIT = NULL,
-    @ip_origen   VARCHAR(45) = NULL
+    @ip_origen   VARCHAR(45) = NULL,
+    @motivo      NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     SET @codigo = UPPER(NULLIF(LTRIM(RTRIM(@codigo)), ''));
     SET @nombre = NULLIF(LTRIM(RTRIM(@nombre)), N'');
     SET @grupo = UPPER(NULLIF(LTRIM(RTRIM(@grupo)), ''));
@@ -79,7 +82,7 @@ BEGIN
     DECLARE @despues NVARCHAR(MAX) = (SELECT c.codigo, c.nombre, c.grupo, c.planificado, c.es_falla, c.firma, c.activo FROM dbo.CausasParo c
                                       WHERE c.causa_id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @cod VARCHAR(30) = (SELECT codigo FROM dbo.CausasParo WHERE causa_id = @id);
-    DECLARE @motivo NVARCHAR(300) = CASE WHEN @creada = 1 THEN CONCAT(N'Causa creada: ', @cod) ELSE CONCAT(N'Causa editada: ', @cod) END;
+    SET @motivo = ISNULL(@motivo, CASE WHEN @creada = 1 THEN CONCAT(N'Causa creada: ', @cod) ELSE CONCAT(N'Causa editada: ', @cod) END);
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'CAUSA_PARO_GUARDAR', 'CausasParo', @cod,
                                   @antes, @despues, @motivo, @ip_origen;
 

@@ -9,7 +9,7 @@ import * as repo from './admin-tablas.repository';
 export const LIMITE_DEFECTO = 200;
 export const LIMITE_MAXIMO = 500;
 const SENSIBLE = /hash|password|contrasena|token|secret|salt/i;
-const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos', 'Roles']);
+const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos', 'Roles', 'Usuarios']);
 const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'ParametrosHistorial']);
 const TABLAS_PERMITIDAS = new Set(TAB_SEC.flatMap((s) => s[2].map((t) => t[0])));
 
@@ -184,7 +184,7 @@ export async function formulario(tabla: string): Promise<FormularioTabla> {
     const activas = await repo.leerOpciones('plantas_cod_activas');
     if (activas.length === 1) for (const c of campos) if (c.nombre === 'planta_codigo') c.porDefecto = activas[0].valor;
   }
-  const r: FormularioTabla = { tabla, edicion: def.edicion, campos };
+  const r: FormularioTabla = { tabla, edicion: def.edicion, campos, ...(def.sinAlta ? { sinAlta: true } : {}) };
   if (def.porFila) {
     const nombres = def.campos.map((c) => c.nombre);
     r.filasEditables = (await repo.leerFilasEditables(tabla)).map((f) => ({
@@ -210,6 +210,7 @@ export async function formulario(tabla: string): Promise<FormularioTabla> {
 /** POST /api/admin/tablas/:tabla/filas: todas las filas en una transacción; si una falla, ninguna se guarda */
 export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unknown, ip: string | null): Promise<RespuestaGuardado> {
   const def = definicion(tabla);
+  if (def.sinAlta) throw new ReglaError(405, 'Esta tabla no permite altas desde Tablas.');
   const c = (cuerpo ?? {}) as { filas?: unknown; motivo?: unknown };
   if (!Array.isArray(c.filas) || c.filas.length === 0) throw new ReglaError(400, 'Indica al menos una fila.');
   if (c.filas.length > 200) throw new ReglaError(400, 'Demasiadas filas (máximo 200).');

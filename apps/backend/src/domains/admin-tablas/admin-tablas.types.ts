@@ -121,6 +121,7 @@ export interface FormularioTabla {
   filasEditables?: FilaEditable[]; // solo VAE
   precios?: PrecioCelda[];         // solo PreciosProducto: combinaciones de ProgramasMensuales ∪ PreciosProducto vigentes
   ivaPct?: number | null;          // solo PreciosProducto
+  sinAlta?: boolean;               // F07 Usuarios: VAE solo para editar (sin botón Agregar; el POST responde 405)
 }
 
 export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }

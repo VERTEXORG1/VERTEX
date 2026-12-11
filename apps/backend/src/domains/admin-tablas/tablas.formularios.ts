@@ -46,8 +46,10 @@ export interface FormularioDef {
   spSegun?: (params: Parametro[]) => { sp: string; params: Parametro[] };
   /** 2c-5: igual que spSegun pero para el PUT (editar); si falta, el PUT usa `sp` */
   spEditarSegun?: (params: Parametro[]) => { sp: string; params: Parametro[] };
-  /** 2c-6: el SP no recibe @motivo: el motivo se pide y se valida igual, pero no viaja */
+  /** 2c-6: el SP no recibe @motivo: el motivo se pide y se valida igual, pero no viaja (hoy ninguna tabla lo usa) */
   sinMotivo?: boolean;
+  /** F07: tabla VAE sin alta desde Tablas (Usuarios): el POST responde 405 */
+  sinAlta?: boolean;
   /** 2c-6: el POST añade @planta_codigo = la única planta activa (si hay linea_codigo y no hay una sola, 400) */
   plantaUnica?: boolean;
   /** 2c-8: parámetros fijos que el POST añade siempre (p. ej. @origen = 'MANUAL'); no son campos del formulario */
@@ -535,7 +537,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   CapacidadLineaFormato: {
-    tabla: 'CapacidadLineaFormato', edicion: 'H', sp: 'dbo.sp_vx_capacidad_linea_formato_guardar', sinMotivo: true,
+    tabla: 'CapacidadLineaFormato', edicion: 'H', sp: 'dbo.sp_vx_capacidad_linea_formato_guardar',
     campos: [
       lista('linea_id', 'Línea', true, 'guid', 'lineas_activas'),
       lista('formato_id', 'Formato', true, 'int', 'formatos'),
@@ -553,7 +555,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   Personal: {
-    tabla: 'Personal', edicion: 'VAE', sp: 'dbo.sp_vx_personal_guardar', idParam: 'personal_id', porFila: true, sinMotivo: true,
+    tabla: 'Personal', edicion: 'VAE', sp: 'dbo.sp_vx_personal_guardar', idParam: 'personal_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:20', { clave: true, ayuda: 'TEC-nn' }),
       lista('rol', 'Rol', false, 'varchar:30', 'cat:ROL_PERSONAL', { ayuda: 'obligatorio al crear' }),
@@ -563,7 +565,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   Repuestos: {
-    tabla: 'Repuestos', edicion: 'VAE', sp: 'dbo.sp_vx_repuesto_guardar', idParam: 'repuesto_id', porFila: true, sinMotivo: true,
+    tabla: 'Repuestos', edicion: 'VAE', sp: 'dbo.sp_vx_repuesto_guardar', idParam: 'repuesto_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:150'),
@@ -576,7 +578,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   PlanesMantenimiento: {
-    tabla: 'PlanesMantenimiento', edicion: 'VAE', sp: 'dbo.sp_vx_plan_mantenimiento_guardar', idParam: 'plan_id', porFila: true, sinMotivo: true,
+    tabla: 'PlanesMantenimiento', edicion: 'VAE', sp: 'dbo.sp_vx_plan_mantenimiento_guardar', idParam: 'plan_id', porFila: true,
     campos: [
       lista('perfil_id', 'Perfil', false, 'guid', 'perfiles_id', { soloAlAgregar: true, ayuda: 'exactamente uno: perfil o equipo' }),
       lista('equipo_id', 'Equipo', false, 'guid', 'equipos_guid', { soloAlAgregar: true, ayuda: 'exactamente uno: perfil o equipo' }),
@@ -593,7 +595,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     },
   },
   CausasParo: {
-    tabla: 'CausasParo', edicion: 'VAE', sp: 'dbo.sp_vx_causa_paro_guardar', idParam: 'causa_id', porFila: true, sinMotivo: true,
+    tabla: 'CausasParo', edicion: 'VAE', sp: 'dbo.sp_vx_causa_paro_guardar', idParam: 'causa_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
@@ -625,6 +627,33 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       txt('nombre', 'Nombre', false, 'nvarchar:100', { ayuda: 'obligatorio al crear' }),
       txt('descripcion', 'Descripción', false, 'nvarchar:500'),
       bool('activo', 'Activo'),
+    ],
+  },
+  // ───── F07: Usuarios (solo editar; el alta sigue en Administración › Usuarios), Productos y Formatos de producción ─────
+  Usuarios: {
+    tabla: 'Usuarios', edicion: 'VAE', sp: 'dbo.sp_vx_usuario_guardar', porFila: true, sinAlta: true,
+    campos: [
+      txt('username', 'Usuario', true, 'varchar:50', { clave: true, ayuda: 'no se cambia' }),
+      txt('nombre', 'Nombre', false, 'nvarchar:100'),
+      txt('email', 'Correo', false, 'nvarchar:150', { vacioDesliga: true, ayuda: 'vacío = quitar el correo' }),
+      lista('rol_codigo', 'Rol', false, 'varchar:50', 'roles_activos', { ayuda: 'el usuario queda con este único rol' }),
+      { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, sql: 'bit' },
+    ],
+  },
+  ProduccionProductos: {
+    tabla: 'ProduccionProductos', edicion: 'VAE', sp: 'dbo.sp_vx_producto_guardar', idParam: 'producto_id', porFila: true,
+    campos: [
+      txt('nombre', 'Nombre', false, 'nvarchar:100', { ayuda: 'obligatorio al crear; único' }),
+      { ...num('espesor_mm', 'Espesor (mm)', false, 4, 1, 'mayor que 0'), min: 0 },
+      { ...num('esmalte_g_m2', 'Esmalte (g/m²)', false, 6, 1, 'mayor que 0'), min: 0 },
+      txt('absorcion', 'Absorción', false, 'varchar:20'),
+    ],
+  },
+  ProduccionFormatos: {
+    tabla: 'ProduccionFormatos', edicion: 'VAE', sp: 'dbo.sp_vx_formato_guardar', idParam: 'formato_id', porFila: true,
+    campos: [
+      ent('ancho_cm', 'Ancho (cm)', false, 'smallint', { min: 1, max: 999, ayuda: '1–999; obligatorio al crear' }),
+      ent('largo_cm', 'Largo (cm)', false, 'smallint', { min: 1, max: 999, ayuda: '1–999; obligatorio al crear' }),
     ],
   },
   AsignacionBalizaEquipo: {

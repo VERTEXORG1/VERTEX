@@ -6,7 +6,7 @@ import type { BackendState } from '../../dashboard/useBackend';
 import { fechaHoraColombia } from '../../consola/fechaColombia';
 import type { Edicion, PrecioCelda, RespuestaTabla, SectorTablas, TablaCatalogo, ValoresFila } from '../../../contracts/tablas';
 import { editarFila, fetchCatalogoTablas, fetchFormulario, fetchTabla, guardarFilas } from './adminC3.service';
-import { FilaNueva, GrillaEditable, PlanoPrecios, aValores, borradorDe, borradorVacio, claveCelda } from './EditorTabla';
+import { FilaNueva, GrillaEditable, camposAlta, esAdministrador, PlanoPrecios, aValores, borradorDe, borradorVacio, claveCelda } from './EditorTabla';
 import type { Borrador, CeldaEdit } from './EditorTabla';
 import { useAdmin } from './adminContext';
 import { Parametros } from './Parametros';
@@ -107,7 +107,8 @@ const errTxt = (e: unknown, def: string) => (e instanceof Error ? e.message : de
 /** Cabecera de la tabla (botones del boceto) + cuerpo: grilla, fila nueva, edición o plano de precios */
 function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector: string; onGuardado: () => void }) {
   const esParam = info.tabla === 'ParametrosHistorial';
-  const editor = info.conEditor && !esParam && info.edicion !== 'V';
+  const admin = esAdministrador();
+  const editor = info.conEditor && !esParam && info.edicion !== 'V' && admin;
   const esPrecios = editor && info.tabla === 'PreciosProducto';
   const [modo, setModo] = useState<'agregar' | 'editar' | null>(null);
   const [versionGrilla, setVersionGrilla] = useState(0);
@@ -120,7 +121,7 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const form = useBackend(editor && (modo !== null || esPrecios) ? `adm|form|${info.tabla}` : null, () => fetchFormulario(info.tabla), versionForm);
+  const form = useBackend(editor ? `adm|form|${info.tabla}` : null, () => fetchFormulario(info.tabla), versionForm);
   const datosForm = form.status === 'data' ? form.data : null;
 
   function activar(m: 'agregar' | 'editar') {
@@ -131,7 +132,7 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
   const [listoPara, setListoPara] = useState<string | null>(null);
   if (datosForm && modo && listoPara !== `${modo}|${versionForm}`) {
     setListoPara(`${modo}|${versionForm}`);
-    if (modo === 'agregar') setNueva(borradorVacio(datosForm.campos));
+    if (modo === 'agregar') setNueva(borradorVacio(camposAlta(info.tabla, datosForm.campos)));
     else setEdits(Object.fromEntries((datosForm.filasEditables ?? []).map((f) => [f.id, borradorDe(datosForm.campos, f.valores)])));
   }
 
@@ -151,7 +152,7 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
     if (motivo.trim().length < 10) { setError(MOTIVO_CORTO); return; }
     const m = motivo.trim();
     if (modo === 'agregar') {
-      const r = aValores(datosForm.campos, nueva);
+      const r = aValores(camposAlta(info.tabla, datosForm.campos), nueva);
       if ('error' in r) { setError(r.error); return; }
       void ejecutar(async () => (await guardarFilas(info.tabla, [r.valores], m)).guardadas);
       return;
@@ -204,9 +205,11 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
         <span className={a.tbot}>
           {info.edicion === 'V' ? (
             <span className={a.chip}>solo ver · la llena el sistema o se crea en su pestaña</span>
+          ) : !admin ? (
+            esParam ? null : <span className={a.chip}>solo lectura · edita el ADMINISTRADOR</span>
           ) : esParam ? null : editor ? (
             <>
-              <button type="button" className={`${a.btn} ${modo === 'agregar' ? a.pri : ''}`} onClick={() => activar('agregar')}>{`+ Agregar${h ? ' vigencia' : ''}`}</button>
+              {datosForm && !datosForm.sinAlta && <button type="button" className={`${a.btn} ${modo === 'agregar' ? a.pri : ''}`} onClick={() => activar('agregar')}>{`+ Agregar${h ? ' vigencia' : ''}`}</button>}
               {h ? (
                 <button type="button" className={a.btn} disabled title="Historial inmutable: solo se agrega; la fila nueva cierra la vigente">Editar</button>
               ) : (
@@ -231,10 +234,10 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
         <div className={a.err} role="alert"><span>{form.message}</span>{form.reintentar && <BotonReintentar onClick={form.reintentar} />}</div>
       )}
       {editor && modo === 'agregar' && datosForm && (
-        <FilaNueva campos={datosForm.campos} valores={nueva} onChange={(n, x) => setNueva((b) => ({ ...b, [n]: x }))} />
+        <FilaNueva campos={camposAlta(info.tabla, datosForm.campos)} valores={nueva} onChange={(n, x) => setNueva((b) => ({ ...b, [n]: x }))} />
       )}
       {esParam ? (
-        <Parametros />
+        <Parametros soloLectura={!admin} />
       ) : esPrecios ? (
         <>
           <div className={a.pl}>
@@ -245,11 +248,11 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
             {datosForm?.precios ? (
               <>
                 <PlanoPrecios precios={datosForm.precios} ivaPct={datosForm.ivaPct ?? null} edits={celdas} onChange={(k, c) => setCeldas((x) => ({ ...x, [k]: { ...x[k], ...c } }))} />
-                <div className={a.row} style={{ marginTop: 8 }}>
+                {admin && <div className={a.row} style={{ marginTop: 8 }}>
                   <input className={a.inp} style={{ width: 220 }} placeholder="Fuente del precio" aria-label="Fuente" value={fuente} onChange={(e) => setFuente(e.target.value)} />
                   <input className={a.inp} style={{ width: 220 }} placeholder="Motivo del cambio" aria-label="Motivo de las vigencias" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                   <button type="button" className={`${a.btn} ${a.pri}`} disabled={guardando} onClick={guardarVigencias}>Guardar vigencias</button>
-                </div>
+                </div>}
                 <p className={a.nota}>Cada cambio abre una vigencia nueva; nunca se borra la anterior. El IVA es un parámetro, no un precio.</p>
               </>
             ) : form.status !== 'error' && <p className={a.nota}>Cargando…</p>}

@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 const llamar = vi.hoisted(() => vi.fn());
 vi.mock('../../consola/adminApi', async (orig) => ({ ...(await orig<object>()), llamarAdmin: llamar }));
 
+const sesion = vi.hoisted(() => ({ rol: ['ADMINISTRADOR'] as string[] }));
+vi.mock('../../auth/auth.service', async (orig) => ({ ...(await orig<object>()), leerSesion: () => ({ userId: 'u', username: 'x', email: null, rol: sesion.rol, debeCambiar: false }) }));
+
 import { AdminC3 } from './AdminC3';
 import { ArbolAdmin } from './ArbolAdmin';
 import { AdminProvider, useAdmin } from './adminContext';
@@ -33,6 +36,7 @@ function montar(t = 'Inversores') {
 }
 
 beforeEach(() => {
+  sesion.rol = ['ADMINISTRADOR'];
   llamar.mockImplementation(async (path: string, init?: { method?: string }) => {
     if (path === '/api/admin/tablas') return CATALOGO;
     if (path === '/api/admin/tablas/Inversores') return GRILLA;
@@ -155,7 +159,7 @@ describe('Administración › Tablas · edición 2c-1', () => {
     const ed = await screen.findByRole('button', { name: 'Editar' });
     expect((ed as HTMLButtonElement).disabled).toBe(true);
     expect(ed.getAttribute('title')).toBe('Historial inmutable: solo se agrega; la fila nueva cierra la vigente');
-    expect(screen.getByRole('button', { name: '+ Agregar vigencia' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '+ Agregar vigencia' })).toBeTruthy();
     cleanup();
     montar('MedidoresEnergia');
     expect((await screen.findByRole('button', { name: 'Editar' }) as HTMLButtonElement).disabled).toBe(false);
@@ -268,5 +272,46 @@ describe('Administración › Tablas · edición 2c-1', () => {
       method: 'POST',
       body: { filas: [{ producto_id: 1, formato_id: 2, calidad: 'SEGUNDA', cop_m2: 38000, desde: null, hasta: null, fuente: 'lista Corona', es_estimado: true }], motivo: 'precio de diciembre' },
     }));
+  });
+});
+
+describe('Administración › Tablas · rol, sinAlta y campos solo de edición (F07)', () => {
+  const cat = (tabla: string) => ({ sectores: [{ codigo: 'x', nombre: 'X', tablas: [{ tabla, queGuarda: 'q', edicion: 'VAE', vaciaPermitida: false, filas: 1, conEditor: true }] }] });
+  const campos = [
+    { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true, clave: true },
+    { nombre: 'vigente_hasta', etiqueta: 'Vigente hasta', tipo: 'fecha', obligatorio: false },
+  ];
+  function simular(tabla: string, extra: object = {}) {
+    llamar.mockImplementation(async (path: string) => {
+      if (path === '/api/admin/tablas') return cat(tabla);
+      if (path.endsWith('/formulario')) return { tabla, edicion: 'VAE', campos, filasEditables: [{ id: 1, valores: { codigo: 'P-1', vigente_hasta: null } }], ...extra };
+      if (path.startsWith('/api/admin/tablas/')) return { ...GRILLA, tabla };
+      throw new Error('ruta sin simular ' + path);
+    });
+  }
+
+  it('PlanesMantenimiento: vigente_hasta no sale en Agregar, sí en Editar', async () => {
+    simular('PlanesMantenimiento');
+    montar('PlanesMantenimiento');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Agregar' }));
+    expect(await screen.findByLabelText('Código')).toBeTruthy();
+    expect(screen.queryByLabelText('Vigente hasta')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    expect(await screen.findByLabelText('Vigente hasta · 1')).toBeTruthy();
+  });
+
+  it('sinAlta oculta Agregar y deja Editar', async () => {
+    simular('Usuarios', { sinAlta: true });
+    montar('Usuarios');
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '+ Agregar' })).toBeNull();
+  });
+
+  it('sin rol ADMINISTRADOR no hay Agregar, Editar ni Guardar', async () => {
+    sesion.rol = ['CONSULTA'];
+    simular('PlanesMantenimiento');
+    montar('PlanesMantenimiento');
+    await screen.findByText('solo lectura · edita el ADMINISTRADOR');
+    for (const n of ['+ Agregar', 'Editar', 'Guardar']) expect(screen.queryByRole('button', { name: n })).toBeNull();
   });
 });

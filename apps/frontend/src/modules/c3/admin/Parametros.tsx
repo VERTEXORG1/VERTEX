@@ -14,7 +14,7 @@ interface Borrador { clave: string; valor: string; ambito: Ambito; ambitoId: str
 const vacio = (): Borrador => ({ clave: '', valor: '', ambito: 'GLOBAL', ambitoId: '', desde: hoyColombia(), motivo: '' });
 
 /** ParametrosHistorial del boceto: «Ámbito» (filtro) y «Parámetros vigentes» con «+ Agregar vigencia» */
-export function Parametros() {
+export function Parametros({ soloLectura = false }: { soloLectura?: boolean } = {}) {
   const [ambito, setAmbito] = useState('');
   const [elemento, setElemento] = useState('');
   const [historial, setHistorial] = useState(false);
@@ -62,7 +62,7 @@ export function Parametros() {
             <input type="checkbox" checked={historial} onChange={(e) => setHistorial(e.target.checked)} /> ver historial
           </label>
           <span style={{ marginLeft: 'auto' }}>
-            <button type="button" className={a.btn} disabled={nueva !== null} onClick={() => { setAviso(null); setNueva(vacio()); }}>+ Agregar vigencia</button>
+            {!soloLectura && <button type="button" className={a.btn} disabled={nueva !== null} onClick={() => { setAviso(null); setNueva(vacio()); }}>+ Agregar vigencia</button>}
           </span>
         </div>
       </div>

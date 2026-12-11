@@ -11,6 +11,7 @@ GO
 --   Con @plan_id: edita cada_dias, cada_horas y vigente_hasta (NULL = sin cambio).
 --   Valores > 0 (50400). Solo ADMINISTRADOR o ING_MANTENIMIENTO (50403). Audita PLAN_MANTENIMIENTO_GUARDAR.
 -- Devuelve la fila del plan.
+-- @motivo (opcional, ultimo parametro; mejoras 16/21): lo que escribio la persona viaja a Auditoria.motivo; sin el, el texto automatico de siempre.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_plan_mantenimiento_guardar
@@ -24,12 +25,14 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_plan_mantenimiento_guardar
     @vigente_desde DATE = NULL,
     @vigente_hasta DATE = NULL,
     @ip_origen     VARCHAR(45) = NULL,
-    @instante      DATETIME2(3) = NULL
+    @instante      DATETIME2(3) = NULL,
+    @motivo        NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     SET @base = UPPER(NULLIF(LTRIM(RTRIM(@base)), ''));
     DECLARE @id_texto NVARCHAR(100) = CAST(@plan_id AS NVARCHAR(100)), @username NVARCHAR(50), @contexto VARCHAR(20);
     EXEC dbo.sp_vx_actor_mantenimiento_verificar @actor_id, 'PLAN_MANTENIMIENTO_GUARDAR', 'PlanesMantenimiento', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
@@ -80,8 +83,9 @@ BEGIN
     END
     DECLARE @despues NVARCHAR(MAX) = (SELECT base, cada_dias, cada_horas, vigente_desde, vigente_hasta FROM dbo.PlanesMantenimiento WHERE plan_id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @pid NVARCHAR(100) = CAST(@id AS NVARCHAR(100));
+    SET @motivo = ISNULL(@motivo, N'Plan de mantenimiento guardado');
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'PLAN_MANTENIMIENTO_GUARDAR', 'PlanesMantenimiento', @pid, @antes, @despues,
-                                  N'Plan de mantenimiento guardado', @ip_origen;
+                                  @motivo, @ip_origen;
     COMMIT TRANSACTION;
 
     SELECT * FROM dbo.PlanesMantenimiento WHERE plan_id = @id;

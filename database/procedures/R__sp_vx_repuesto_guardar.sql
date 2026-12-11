@@ -8,6 +8,7 @@ GO
 --   @repuesto_id (edita) o @codigo (busca; si no existe, crea con @nombre obligatorio). @tipo_componente = codigo de
 --   TiposComponente; @unidad (UND, M, KG...); @tipo_equipo_id (numero de TiposEquipo); @perfil_id; @codigo_sap; @activo 1/0.
 --   NULL = sin cambio al editar. Solo ADMINISTRADOR (50403). Audita REPUESTO_GUARDAR. Devuelve la fila y `creado`.
+-- @motivo (opcional, ultimo parametro; mejoras 16/21): lo que escribio la persona viaja a Auditoria.motivo; sin el, el texto automatico de siempre.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_repuesto_guardar
@@ -21,12 +22,14 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_repuesto_guardar
     @perfil_id       UNIQUEIDENTIFIER = NULL,
     @codigo_sap      VARCHAR(20) = NULL,
     @activo          BIT = NULL,
-    @ip_origen       VARCHAR(45) = NULL
+    @ip_origen       VARCHAR(45) = NULL,
+    @motivo          NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     SET @codigo = UPPER(NULLIF(LTRIM(RTRIM(@codigo)), ''));
     SET @nombre = NULLIF(LTRIM(RTRIM(@nombre)), N'');
     DECLARE @id_texto NVARCHAR(100) = ISNULL(@codigo, CAST(@repuesto_id AS NVARCHAR(100))), @username NVARCHAR(50), @contexto VARCHAR(20);
@@ -68,7 +71,8 @@ BEGIN
     END
     DECLARE @despues NVARCHAR(MAX) = (SELECT codigo, nombre, tipo_componente_id, unidad, tipo_equipo_id, perfil_id, codigo_sap, activo FROM dbo.Repuestos WHERE repuesto_id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @cod VARCHAR(30) = (SELECT codigo FROM dbo.Repuestos WHERE repuesto_id = @id);
-    EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'REPUESTO_GUARDAR', 'Repuestos', @cod, @antes, @despues, @cod, @ip_origen;
+    SET @motivo = ISNULL(@motivo, @cod);
+    EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'REPUESTO_GUARDAR', 'Repuestos', @cod, @antes, @despues, @motivo, @ip_origen;
     COMMIT TRANSACTION;
 
     SELECT r.*, @creado AS creado FROM dbo.Repuestos r WHERE r.repuesto_id = @id;

@@ -9,6 +9,7 @@ GO
 --   ROL_PERSONAL y ESPECIALIDAD de CatalogosValores (obligatorio el rol al crear). @usuario_id enlaza un usuario.
 --   @activo 1/0 (no se borra). NULL = sin cambio al editar. Solo ADMINISTRADOR (50403). Audita PERSONAL_GUARDAR.
 -- Devuelve la fila de Personal con rol y especialidad, y `creado`.
+-- @motivo (opcional, ultimo parametro; mejoras 16/21): lo que escribio la persona viaja a Auditoria.motivo; sin el, el texto automatico de siempre.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_personal_guardar
@@ -19,12 +20,14 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_personal_guardar
     @especialidad VARCHAR(30) = NULL,
     @usuario_id   UNIQUEIDENTIFIER = NULL,
     @activo       BIT = NULL,
-    @ip_origen    VARCHAR(45) = NULL
+    @ip_origen    VARCHAR(45) = NULL,
+    @motivo       NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     SET @codigo = UPPER(NULLIF(LTRIM(RTRIM(@codigo)), ''));
     DECLARE @id_texto NVARCHAR(100) = ISNULL(@codigo, CAST(@personal_id AS NVARCHAR(100))), @username NVARCHAR(50), @contexto VARCHAR(20);
     EXEC dbo.sp_vx_actor_admin_verificar @actor_id, 'PERSONAL_GUARDAR', 'Personal', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
@@ -67,8 +70,9 @@ BEGIN
     END
     DECLARE @despues NVARCHAR(MAX) = (SELECT codigo, rol_valor_id, especialidad_valor_id, usuario_id, activo FROM dbo.Personal WHERE personal_id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @cod VARCHAR(20) = (SELECT codigo FROM dbo.Personal WHERE personal_id = @id);
+    SET @motivo = ISNULL(@motivo, @cod);
     EXEC dbo.sp_vx_planta_auditar @actor_id, @username, @contexto, 'PERSONAL_GUARDAR', 'Personal', @cod, @antes, @despues,
-                                  @cod, @ip_origen;
+                                  @motivo, @ip_origen;
     COMMIT TRANSACTION;
 
     SELECT p.personal_id, p.codigo, r.codigo AS rol, e.codigo AS especialidad, p.usuario_id, p.activo, @creado AS creado
