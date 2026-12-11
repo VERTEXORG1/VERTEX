@@ -12,7 +12,7 @@ GO
 --   - @fuente: MANUAL (defecto; confianza 100 si no se indica), BALIZA o SONDA (la confianza_pct es obligatoria, 0-100).
 --   - @nota: texto libre de la ubicacion. @desde NULL = ahora (UTC); debe ser posterior al inicio de la ubicacion vigente (50400).
 --   - Si el destino es una caja (Lugares.caja_id) y el activo es un CERO, delega en sp_vx_inversor_asignar_toma: exige
---     @inversor_serie y @toma_numero (50400) y la ubicacion pasa a ser la toma (la vista vw_EquipoLugarVigente la prefiere).
+--     @inversor_serie y @toma_numero (50400) y la toma se registra como siembra y [V039] el movimiento tambien queda como senal de ubicacion (UbicacionesActivo, fuente indicada).
 --   - Si el activo ya esta vigente en ese lugar con la misma fuente: cambio = 0 y no escribe.
 -- Audita EQUIPO_MOVER. Devuelve: tipo_activo, activo_id, lugar_id, lugar, fuente, desde, cambio (0/1).
 -- ============================================================
@@ -82,8 +82,12 @@ BEGIN
         DECLARE @caja_cod VARCHAR(8) = (SELECT codigo FROM dbo.CajasInversores WHERE caja_id = @lugar_caja);
         DECLARE @mot NVARCHAR(300) = ISNULL(@nota, N'Mover equipo');
         EXEC dbo.sp_vx_inversor_asignar_toma @actor_id, @inversor_serie, @caja_cod, @toma_numero, @etiqueta, @mot, 1, @ip_origen, NULL, 1;
-        -- una ubicacion manual vigente deja de valer: la toma manda
+        -- [V039] el movimiento queda como SENAL de ubicacion (fn_vx_ubicacion_cero_en: la mas reciente entre lectura de la sonda, baliza y manual):
+        -- se cierra la ubicacion vigente y se abre la del lugar-caja indicado (el CERO figura ahi hasta que otra senal sea mas reciente)
         UPDATE dbo.UbicacionesActivo SET hasta = @ahora WHERE tipo_activo = @tipo_activo AND activo_id = @clave AND hasta IS NULL AND desde < @ahora;
+        IF NOT EXISTS (SELECT 1 FROM dbo.UbicacionesActivo WHERE tipo_activo = @tipo_activo AND activo_id = @clave AND hasta IS NULL)
+            INSERT INTO dbo.UbicacionesActivo (tipo_activo, activo_id, lugar_id, nota, desde, confianza_pct, fuente, registrado_por)
+            VALUES (@tipo_activo, @clave, @lugar_id, @nota, @ahora, @confianza_pct, @fuente, @actor_id);
         COMMIT TRANSACTION;
         SELECT @tipo_activo AS tipo_activo, @clave AS activo_id, @lugar_id AS lugar_id, @lugar_codigo AS lugar, CAST('TOMA' AS VARCHAR(7)) AS fuente,
                @ahora AS desde, CAST(1 AS BIT) AS cambio;

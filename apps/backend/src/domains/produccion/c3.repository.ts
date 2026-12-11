@@ -27,12 +27,12 @@ export interface FilaCierre {
   lote_id: number;
   version: number;
   corrige_motivo: string | null;
-  m2_censado_primera: number | null; m2_censado_segunda: number | null; m2_censado_tercera: number | null; m2_censado_rotura: number | null;
-  m2_digitado_primera: number | null; m2_digitado_segunda: number | null; m2_digitado_tercera: number | null; m2_digitado_rotura: number | null;
+  m2_censado_primera: number | null; m2_censado_segunda: number | null; m2_censado_rotura: number | null;
+  m2_digitado_primera: number | null; m2_digitado_segunda: number | null; m2_digitado_rotura: number | null;
   kwh_ceros: number | null;
   cerrado_en: Date | null;
 }
-export interface FilaTramoM2 { lote_id: number; primera: number | null; segunda: number | null; tercera: number | null; rotura: number | null }
+export interface FilaTramoM2 { lote_id: number; primera: number | null; segunda: number | null; rotura: number | null }
 export interface FilaCalendario { linea: number; desde: Date; hasta: Date | null; estado: string; motivo: string | null }
 export interface FilaPiezas { linea: number; piezas: number | null; lecturas_con_piezas: number }
 export interface FilaCeroLote { lote_id: number; cero: string; kwh: number | null; seg_marcha: number | null }
@@ -69,15 +69,15 @@ SELECT lote_id, mes, m2, kwh FROM dbo.ProduccionLoteMes WHERE mes >= @mes_desde 
 
 const SQL_CIERRES = `
 SELECT lote_id, version, corrige_motivo,
-       m2_censado_primera, m2_censado_segunda, m2_censado_tercera, m2_censado_rotura,
-       m2_digitado_primera, m2_digitado_segunda, m2_digitado_tercera, m2_digitado_rotura,
+       m2_censado_primera, m2_censado_segunda, m2_censado_rotura,
+       m2_digitado_primera, m2_digitado_segunda, m2_digitado_rotura,
        kwh_ceros, cerrado_en
 FROM (SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.lote_id ORDER BY c.version DESC) AS rn FROM dbo.ProduccionLoteCierre c) x
 WHERE rn = 1`;
 
 // Tramos del lote que tocan la ventana de meses (SUM de NULL = NULL: no se inventa el dato)
 const SQL_TRAMOS_M2 = `
-SELECT t.lote_id, SUM(m.m2_primera) AS primera, SUM(m.m2_segunda) AS segunda, SUM(m.m2_tercera) AS tercera, SUM(m.m2_rotura) AS rotura
+SELECT t.lote_id, SUM(m.m2_primera) AS primera, SUM(m.m2_segunda) AS segunda, SUM(m.m2_rotura) AS rotura
 FROM dbo.ProduccionTramos t
 JOIN dbo.ProduccionTramoM2 m ON m.tramo_id = t.tramo_id
 WHERE t.inicio_real < @fin AND (t.fin_real IS NULL OR t.fin_real > @ini)

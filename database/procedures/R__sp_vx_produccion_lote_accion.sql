@@ -60,6 +60,8 @@ BEGIN
     DECLARE @con_m2 BIT = CASE WHEN @m2_primera IS NULL AND @m2_segunda IS NULL AND @m2_rotura IS NULL AND @m2_tercera IS NULL THEN 0 ELSE 1 END;
     IF @con_m2 = 1 AND @accion NOT IN ('DETENER', 'FINALIZAR', 'CANCELAR')
         THROW 50400, N'Los m2 solo se graban al pausar (detener), cerrar (finalizar) o cancelar el lote.', 1;
+    IF @m2_tercera > 0
+        THROW 50400, N'La calidad tercera no existe: solo primera, segunda y rotura.', 1;   -- [V044]
     IF @con_m2 = 1 AND (@m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
                         OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0 OR @m2_tercera < 0)
         THROW 50400, N'Digita los tres valores de m2 (cero o mas).', 1;

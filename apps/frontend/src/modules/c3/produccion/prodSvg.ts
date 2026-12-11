@@ -54,12 +54,12 @@ export function flujoHtml(R: RespuestaProduccionC3, S: SelFlujo = { linea: null,
     s += `<rect x="388" y="${y + 4}" width="272" height="58" class="prd-hb"/>${anillo(418, cy + 1, 19, 6, av == null ? null : av / 100, col)}<text x="418" y="${cy + 5.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#DCE6E2">${av == null ? '—' : av + '%'}</text>
       <text x="448" y="${cy - 3}" font-family="Consolas,monospace" font-size="16" fill="#DCE6E2">${esc(lo.codigo)}</text><text x="448" y="${cy + 16}" font-size="13.5" fill="#9FB3B4">${esc(lo.producto)} ${esc(lo.formato)}</text>`;
     s += `<path d="M660 ${cy}H682" stroke="${col}" stroke-width="2" ${anima ? 'class="prd-netl"' : ''}/>`;
-    const tm2 = L.m2Total, cc = ['#5FE29A', '#F6B83C', '#FF8A4C', '#FF5468'];
+    const tm2 = L.m2Total, cc = ['#5FE29A', '#F6B83C', '#FF5468'];
     let x = 684;
-    (L.m2 ?? []).slice(0, 4).forEach((v, k) => {
+    (L.m2 ?? []).slice(0, 3).forEach((v, k) => {
       if (v == null) return;
       const w = v / mx * 250;
-      s += `<rect x="${x}" y="${y + 12}" width="${Math.max(2, w)}" height="32" fill="${cc[k]}" opacity="${k ? .85 : .55}"><title>${['Primera', 'Segunda', 'Tercera', 'Rotura'][k]} · ${fx(v)} m²</title></rect>`;
+      s += `<rect x="${x}" y="${y + 12}" width="${Math.max(2, w)}" height="32" fill="${cc[k]}" opacity="${k ? .85 : .55}"><title>${['Primera', 'Segunda', 'Rotura'][k]} · ${fx(v)} m²</title></rect>`;
       x += w;
     });
     const prim = L.m2?.[0];

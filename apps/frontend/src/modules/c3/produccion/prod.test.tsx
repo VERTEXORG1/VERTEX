@@ -21,7 +21,7 @@ const DATOS: RespuestaProduccionC3 = {
   desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T04:59:59Z', meses: ['2026-07'],
   flujo: {
     filas: [
-      fila(1), fila(2, { estadoCalendario: 'ACTIVA', activa: true, ppm: 42, formato: '60×60', lote: { loteId: 7, codigo: 'L2-2607-01', producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', avancePct: 64, ceros: [{ cero: 'CERO-021', kwh: 1200, horas: 300 }] }, m2: [162000, 16200, null, 1800], m2Total: 180000, kwh: 2435.803, kwhPorM2: 0.0135 }),
+      fila(1), fila(2, { estadoCalendario: 'ACTIVA', activa: true, ppm: 42, formato: '60×60', lote: { loteId: 7, codigo: 'L2-2607-01', producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', avancePct: 64, ceros: [{ cero: 'CERO-021', kwh: 1200, horas: 300 }] }, m2: [162000, 16200, 1800], m2Total: 180000, kwh: 2435.803, kwhPorM2: 0.0135 }),
       fila(3, { estadoCalendario: 'ACTIVA', activa: true }), fila(4), fila(5), fila(6),
     ],
     m2Total: 180000, kwhTotal: 2435.803, kwhPorM2Prom: 0.0135, mesCerrado: true,
@@ -32,7 +32,7 @@ const DATOS: RespuestaProduccionC3 = {
   ] },
   lotes: [
     { loteId: 7, codigo: 'L2-2607-01', linea: 2, producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', m2Censados: 180000, m2Digitados: null, censado: null, digitado: null, kwhCeros: null, version: null, corrigeMotivo: null, cerradoEn: null, finTentativo: null, tramoAbiertoId: 3 },
-    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: [1, 2, 3, 4], digitado: [1, 2, 3, 4], kwhCeros: 9840, version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
+    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: [1, 2, 3], digitado: [1, 2, 3], kwhCeros: 9840, version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
   ],
   programa: null, modificaciones: [],
 };
@@ -118,7 +118,9 @@ describe('Producción (boceto con datos reales)', () => {
     const { container } = render(<ProduccionVista datos={d} />);
     const svg = container.querySelector('svg[aria-label="Flujo de producción"]')!;
     ['prd-belt', 'prd-drop', 'prd-netl', 'prd-powl'].forEach((c) => expect(svg.querySelector(`.${c}`)).not.toBeNull());
-    const css = (await import('node:fs')).readFileSync('src/modules/c3/produccion/prod.css', 'utf8');
+    const modFs = 'node:fs'; // especificador no literal: tsc no exige @types/node
+    const fs = (await import(/* @vite-ignore */ modFs)) as { readFileSync: (p: string, e: string) => string };
+    const css = fs.readFileSync('src/modules/c3/produccion/prod.css', 'utf8');
     ['prd-belt', 'prd-drop', 'prd-netl', 'prd-powl'].forEach((c) => expect(css).toContain(`.${c}{`));
     expect(css).toContain('@keyframes prd-belt');
   });

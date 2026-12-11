@@ -25,6 +25,7 @@ GO
 --     registro hasta el fin del ciclo): EVENTO.
 --   - Si no: corriente > 0 -> ENCENDIDO; corriente 0 con alguna marca desde el inicio del ciclo -> EVENTO; si no -> APAGADO.
 --
+-- [V044] Equipo sin ninguna lectura con periodo dado: se delega en sp_vx_resumen_estados_sin_lecturas (apagado + mantenimiento registrado).
 -- Parametros: @equipo_codigo y el periodo con @desde/@hasta, o con @dias (hasta = ultimo registro del equipo, desde = hasta -
 -- @dias). El periodo se recorta siempre al rango con datos. @detalle = 1 agrega los bloques del periodo. @ciclos = 1 agrega
 -- los ciclos completos que toca el periodo.
@@ -110,12 +111,13 @@ BEGIN
     CREATE TABLE #ub (caja_id UNIQUEIDENTIFIER NULL, linea_id UNIQUEIDENTIFIER NULL, nodo_num SMALLINT NULL);
     INSERT INTO #ub (caja_id, linea_id, nodo_num)
     SELECT DISTINCT c.caja_id, c.linea_id, n.nodo_num
-    FROM dbo.TomaInversorHistorial h
-    JOIN dbo.Tomas t ON t.toma_id = h.toma_id
+    FROM (SELECT DISTINCT li.toma_num                      -- [V038] por SONDA: tomas donde el equipo dio lecturas atribuidas
+          FROM dbo.Equipos q JOIN dbo.LecturasInversor5min li ON li.equipo_num = q.equipo_num
+          WHERE q.equipo_id = @equipo_id AND (@desde IS NULL OR li.instante >= @desde) AND (@hasta IS NULL OR li.instante < @hasta)) h
+    JOIN dbo.Tomas t ON t.toma_num = h.toma_num
     JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
     LEFT JOIN dbo.AsignacionNodoCaja a ON a.caja_id = c.caja_id
-    LEFT JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id
-    WHERE h.equipo_id = @equipo_id;
+    LEFT JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id;
 
     -- ---------------- Periodo ----------------
     -- Tiempos de registro de CORRIENTE_MOTOR y ESTADO_MOTOR (las variables que deciden el estado)
@@ -130,6 +132,13 @@ BEGIN
 
     IF @primero IS NULL
     BEGIN
+        -- [V044] Sin lecturas pero con periodo: apagado todo el periodo, salvo el mantenimiento registrado (sp_vx_resumen_estados_sin_lecturas)
+        IF @desde IS NULL AND @dias IS NOT NULL AND @hasta IS NOT NULL SET @desde = DATEADD(DAY, -@dias, @hasta);
+        IF @desde IS NOT NULL AND @hasta IS NOT NULL AND @hasta > @desde
+        BEGIN
+            EXEC dbo.sp_vx_resumen_estados_sin_lecturas @equipo_id, @equipo_codigo, @desde, @hasta, @detalle, @ciclos;
+            RETURN;
+        END
         -- Sin registros: periodo vacio, minutos en cero
         SELECT @equipo_codigo AS equipo_codigo, CAST(NULL AS DATETIME2(3)) AS desde, CAST(NULL AS DATETIME2(3)) AS hasta,
                CAST(NULL AS DATETIME2(3)) AS historia_desde,
@@ -192,6 +201,14 @@ BEGIN
                  WHERE uv.variable_id = l.variable_id) u
     GROUP BY l.event_time
     OPTION (MAXDOP 1);
+    -- [V039] POSTURA de la baliza como fuente de EVENTO: el registro que cae dentro de un ACOSTADO del equipo lleva marca (lo da el evento, sin tiempos fijos).
+    -- La TEMPERATURA de la sonda ya marca por la via de los umbrales (TEMPERATURA_MOT, umbral UMBRAL_MAX parametrizado) y las variables del inversor tambien.
+    UPDATE r SET marca = 1
+    FROM #r r
+    WHERE r.marca = 0
+      AND EXISTS (SELECT 1 FROM dbo.EventosPostura p
+                  WHERE p.equipo_id = @equipo_id AND p.postura = 'ACOSTADO'
+                    AND p.inicio <= r.event_time AND (p.fin IS NULL OR p.fin > r.event_time));
     UPDATE r SET tol_seg = p.tol_seg, cz = p.cz, pe = p.pe
     FROM #r r
     CROSS APPLY (SELECT TOP (1) b.tol_seg, b.cz, b.pe FROM #pb b WHERE b.desde <= r.event_time ORDER BY b.desde DESC) p;
@@ -246,7 +263,7 @@ BEGIN
     ), e AS (
         SELECT *,
                -- sticky: once over the percentage, the rest of the cycle is in event state
-               MAX(CASE WHEN reg_enc > 0 AND reg_enc_marca * 100.0 / reg_enc > pe THEN 1 ELSE 0 END)
+               MAX(CASE WHEN reg_enc > 0 AND reg_enc_marca * 100.0 / reg_enc >= pe THEN 1 ELSE 0 END)
                    OVER (PARTITION BY ciclo ORDER BY event_time ROWS UNBOUNDED PRECEDING) AS en_evento
         FROM n
     )

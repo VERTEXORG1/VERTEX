@@ -23,7 +23,7 @@ CREATE OR ALTER FUNCTION dbo.fn_vx_estados_parametros()
 RETURNS VARBINARY(32)
 AS
 BEGIN
-    DECLARE @VERSION_ALGORITMO VARCHAR(10) = 'v2';
+    DECLARE @VERSION_ALGORITMO VARCHAR(10) = 'v3';   -- [V039] v3: la postura ACOSTADO tambien marca evento
 
     DECLARE @calculo NVARCHAR(4000) = CONCAT(
         N'PE=', dbo.fn_vx_parametro('PORCENTAJE_EVENTO', 'GLOBAL', NULL, NULL),
@@ -43,6 +43,8 @@ BEGIN
         SELECT CONCAT(COUNT(*), N'/', ISNULL(CONVERT(VARCHAR(30), MAX(creado_en), 126), N''))
         FROM dbo.IntervencionesMantenimiento WHERE reinicia_ciclo = 1);
 
-    RETURN HASHBYTES('SHA2_256', CONCAT(@VERSION_ALGORITMO, N'|', @calculo, N'|', @umbrales, N'|', @por_inversor, N'|', @intervenciones));
+    DECLARE @posturas NVARCHAR(200) = (SELECT CONCAT(COUNT(*), N'/', ISNULL(MAX(postura_id), 0), N'/', ISNULL(CONVERT(VARCHAR(30), MAX(fin), 126), N'')) FROM dbo.EventosPostura WHERE postura = 'ACOSTADO');
+
+    RETURN HASHBYTES('SHA2_256', CONCAT(@VERSION_ALGORITMO, N'|', @calculo, N'|', @umbrales, N'|', @por_inversor, N'|', @intervenciones, N'|', @posturas));
 END
 GO

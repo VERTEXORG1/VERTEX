@@ -14,8 +14,8 @@
 
 export type EstadoCalendario = 'ACTIVA' | 'PARO_PROGRAMADO' | 'APAGADA_PROGRAMA';
 
-/** m² por calidad: [primera, segunda, tercera, rotura]; cada uno null si no hay dato */
-export type M2Calidades = [number | null, number | null, number | null, number | null];
+/** m² por calidad: [primera, segunda, rotura] (rotura = pérdida); cada uno null si no hay dato */
+export type M2Calidades = [number | null, number | null, number | null];
 
 export interface LoteFlujo {
   loteId: number;
@@ -61,7 +61,7 @@ export interface FilaFlujo {
    *  null si ninguno */
   lote: LoteFlujo | null;
   /** m² por calidad del lote en los meses del período: cierre censado (última versión) si está cerrado;
-   *  si no, ProduccionTramoM2 sumado; si ninguno, [m2 de ProduccionLoteMes, null, null, null]; null sin lote */
+   *  si no, ProduccionTramoM2 sumado; si ninguno, [m2 de ProduccionLoteMes, null, null]; null sin lote */
   m2: M2Calidades | null;
   /** m² totales (Σ m2 no nulos); null sin lote o si todos son null */
   m2Total: number | null;

@@ -783,8 +783,99 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   de ParametrosHistorial → PORCENTAJE_EVENTO editable).
 - Pruebas: backend tsc limpio y 301/301; frontend tsc -b 0 y 215/215; rutas nuevas 401 sin sesión. **Sin ver en :5173 por el
   usuario; PUT de Roles y POST de parámetros sin probar contra la base.**
-- **Siguiente:** 2c tope del «no asignado» del medidor de línea (parámetro nuevo = migración agente 09 + cálculo de Energía; «sí»
-  aparte) → edición de las demás tablas (tanda siguiente) → Gráficas → repaso del resto.
+- **Tope del «no asignado» QUITADO del plan (usuario, 10/12):** no está en el boceto (Energía › Medidores solo muestra «Cobertura» =
+  kWh CEROS ÷ kWh contador) ni tenía regla; con medidor y tramos supuestos sería un número inventado. Se retoma solo con lecturas reales.
+
+## Siguiente conversación (11/12/2026, 6.ª) · Administración tanda 2c-3: Red y nodos («sí» del usuario ya dado)
+- **Tarea:** editor de Administración › Tablas para el sector Red (4 tablas), mismo patrón que 2c-1 y 2c-2 (contrato
+  `contracts/tablas.ts` §«Tanda 2c»; backend `domains/admin-tablas/tablas.formularios.ts`; frontend genérico `c3/admin/EditorTabla.tsx`
+  ya sirve, solo se toca si una tabla pide algo especial).
+  - Nodos (VAE) y Dispositivos (VAE) → `sp_vx_nodo_registrar_editar` (leer firma: ¿un SP para las dos?; la clave del dispositivo
+    nunca se muestra ni se devuelve).
+  - AsignacionNodoCaja (H) → `sp_vx_nodo_asignar_caja` (agregar) y `sp_vx_nodo_retirar_caja` (¿cómo se expresa «retirar» en un
+    historial de solo agregar? decidirlo al leer los SP).
+  - PuntosAcceso (VAE) → `sp_vx_punto_acceso_guardar`.
+- **Pasos:** Opus lee las 3–4 firmas en `database/procedures/` y fija el bloque «2c-3» del contrato → agente 08 Sonnet (y 07 solo si
+  hace falta) → Opus: tsc, vitest, formularios en vivo contra :3000 con `~/.vertex/pruebas/token.txt` (solo GET; el token es de
+  admin.demo y los SP responden 403 al guardar) → el usuario prueba guardar con su sesión `admin` en :5173.
+- **Pendiente antes:** prueba de guardar de 2c-2 por el usuario (Lineas › Editar › descripción); luego revisar fila y Auditoria.
+- Mejoras que no bloquean → `PENDIENTES_MEJORA.md` (decisión del usuario: se atienden al final). Después de Red: Parámetros,
+  Eléctrico, Mecánico, Usuarios, Producción (orden en la sección 2c-1). Commit de 2c solo con «aprobado».
+- Archivos a leer: esta sección, «Administración tanda 2c-2 · Planta» y «Administración tanda 2c-1 · Energía».
+
+## Administración tanda 2c-4 · Parámetros y catálogos (11/12/2026, pedido del usuario; commit)
+- **3 tablas con editor** (VAE, porFila): CatalogosValores (`sp_vx_catalogo_valor_guardar`, clave catalogo + codigo, :id valor_id),
+  TiposEquipo (`sp_vx_tipo_equipo_guardar`, clave codigo, :id GUID; por defecto es_movil sí y usa_roles no = DEFAULT de V018) y
+  PerfilesEquipo (`sp_vx_perfil_equipo_guardar`, clave codigo + tipo; funciones = códigos separados por coma desde
+  `PerfilesEquipoFuncion`, si se envían reemplazan). Variables sin editor (falta SP: agente 09, «sí» aparte). Espejos y
+  GraficasGuardadas siguen en solo lectura.
+- **Pruebas (Opus):** backend tsc 0 y 326/326; contra :3000: CatalogosValores 44 filas, TiposEquipo 2, PerfilesEquipo 3 (CERO_SIMPLE
+  con BOMBA), Variables → 404. Guardar: pendiente de la prueba del usuario con su sesión `admin`.
+- AP-1 devuelto a MECANICO por el usuario (11/12 00:49 UTC, Auditoria EXITO).
+- **Siguiente:** tanda Eléctrico (11 tablas; confirmar si `sp_vx_inversor_registrar` edita) → Mecánico → Usuarios → Producción.
+
+## Administración tanda 2c-3 · Red y nodos (10/12/2026, «sí»; sin commit)
+- **3 tablas con editor:** Nodos (VAE, `sp_vx_nodo_registrar_editar`, :id = nodo_id GUID, clave mac; lugar vacío en Editar → -1 =
+  quitar; lista de dispositivos NODO sin nodo + los enlazados), AsignacionNodoCaja (H: fila nueva con caja → `sp_vx_nodo_asignar_caja`
+  con «Confirmar traslado»; sin caja → `sp_vx_nodo_retirar_caja`; así se expresa «retirar» sin borrar historial) y PuntosAcceso
+  (VAE, `sp_vx_punto_acceso_guardar`, clave planta + nombre).
+- **Dispositivos sin editor:** no hay SP que lo edite; el dispositivo NODO nace al registrar el nodo y la clave no se toca desde Tablas.
+  Ninguna consulta lee `clave_hash` (prueba que lo verifica).
+- **Contrato:** bloque «2c-3» en `contracts/tablas.ts`; `CampoFormulario.min/max` (opcionales). Backend: ganchos `vacioValor`,
+  `min/max` (enteros `int`) y `spSegun` (SP según la fila, dentro de la misma transacción); `ID_GUID` = {Areas, Nodos}; `CON_EDITOR`
+  sale de las claves de `FORMULARIOS`.
+- **Archivos:** backend `admin-tablas/{tablas.formularios, repository, service, tests/admin-tablas.spec}` (agente 08 Sonnet);
+  frontend solo el contrato (EditorTabla genérico sirvió sin cambios).
+- **Pruebas (Opus):** backend tsc 0 y 321/321; frontend tsc -b 0 y admin 24/24. Contra :3000 (GET, token admin.demo): Nodos 61 filas,
+  61 dispositivos, 12 lugares; AsignacionNodoCaja 60 nodos y 60 cajas activas; PuntosAcceso 2 filas (AP-1, AP-2); Dispositivos → 404
+  «La tabla no tiene editor»; `conEditor` correcto en las 4. **Guardar probado por el usuario (sesión `admin`, 11/12 00:45–00:46 UTC):**
+  PuntosAcceso AP-1 (cambió el lado MECANICO → OPUESTO) y Lineas L1 (descripción, prueba de 2c-2): filas guardadas y Auditoria EXITO.
+- **Siguiente:** tanda Parámetros (orden de la sección 2c-1). Commit de 2c solo con «aprobado».
+
+## Administración tanda 2c-1 · Energía (10/12/2026, «sí»; sin commit, sin probar contra la base)
+- **Cruce 60 tablas × SP:** todo cubierto salvo Variables, editar Usuarios, ProduccionProductos, ProduccionFormatos y ProduccionLotes
+  (necesitan SP nuevo, agente 09, «sí» aparte). Orden de tandas: 2c-1 Energía → Planta → Red → Parámetros → Eléctrico (confirmar si
+  `inversor_registrar` edita) → Mecánico → Usuarios → Producción.
+- **Contrato** `contracts/tablas.ts` §«Tanda 2c»: `conEditor` en el catálogo; GET `/api/admin/tablas/:tabla/formulario`, POST `…/filas`
+  (varias filas = una transacción, «Fila N: …»), PUT `…/filas/:id` (solo VAE). SP: medidor_guardar, medidor_lectura_registrar,
+  tarifa_energia_guardar, costo_unitario_guardar, precio_producto_guardar, precio_repuesto_guardar (verifican admin, motivo ≥ 10, auditan).
+- **Backend (08):** `domains/admin-tablas/{tablas.formularios.ts (nuevo), repository, service, controller, routes, types, tests}`. Matriz de
+  precios = combinaciones de ProduccionLotes con programa ∪ PreciosProducto vigentes ∪ «General» (ProgramasMensuales no tiene producto).
+- **Frontend (07):** `c3/admin/{EditorTabla.tsx (nuevo), Tablas.tsx, adminC3.service.ts, admin.module.css, tablas.test.tsx}`; plano de
+  PreciosProducto del boceto (TERCERA deshabilitada, IVA calculado, «Fuente» añadida porque el SP la exige).
+- **Desvíos del boceto:** Medidores sin Nombre/Multiplicador/Fuente (no existen en la tabla); fila nueva en tablita propia.
+- **Pruebas (Opus):** backend tsc 0 y 308/308; frontend tsc -b 0 y 220/220 (planta.test «Esc cierra…» falla solo con la suite
+  completa por tiempo; aislado 32/32).
+- **Pendiente de decidir:** no existe área «Tablas» en Registros (áreas SEG/PLA/AJU/PRO/MAN); las 6 acciones caen en AJU
+  (V028:348–353) y PARAMETRO_GUARDAR en PLA. Pendiente: ver en :5173 y probar POST/PUT contra VERTEX_PRUEBA (escribe datos: «sí» aparte).
+- **Prueba real (10/12, «sí»), parcial:** backend :3000 contra VERTEX_PRUEBA. OK: 401 sin sesión en las 3 rutas; los 6 formularios con
+  opciones de la base (7 medidores, 19 repuestos, 3 franjas, 2 conceptos); PreciosProducto 3 celdas (Itria gris 60×60; TERCERA
+  inactiva) e IVA 19; `conEditor` en las 7 tablas; motivo corto → 400; PUT en H → 405. **Guardar sin probar:** el token de
+  `~/.vertex/pruebas/token.js` es de `admin.demo` (E0E0…001), que no existe en VERTEX_PRUEBA → el SP responde 403 (correcto). El único
+  administrador de la base es `admin`. **Después (usuario, sesión `admin` en :5173):** POST PreciosRepuesto (precio_id 2, junio) y PUT de MED-L1 guardados y auditados (EXITO). Funciona, pero el usuario lo ve poco amigable → mejoras a `PENDIENTES_MEJORA.md` (se atienden al final).
+
+## Administración tanda 2c-2 · Planta (10/12/2026, «sí»; sin commit)
+- **7 tablas con editor:** Plantas, Areas, Lineas, TramosLinea, CajasInversores (fija también las tomas activas), Lugares (VAE) y
+  UbicacionesActivo (H, `sp_vx_equipo_mover`, motivo → @nota, con inversor_serie y toma_numero opcionales para mover a una caja).
+  Tomas sin editor (no hay SP por toma; se cuentan en la caja).
+- **Contrato:** `CampoFormulario.clave` (solo lectura en Editar; el PUT toma la clave de la fila por :id) y `FilaEditable.id: number |
+  string` (Areas usa su GUID; se descartó ROW_NUMBER porque podía editar otra fila).
+- **Archivos:** backend `admin-tablas/{tablas.formularios, repository, service, types, tests}`; frontend `c3/admin/{EditorTabla, Tablas,
+  adminC3.service, tablas.test}`.
+- **Pruebas (Opus):** backend tsc 0 y 315/315; frontend tsc -b 0 y 221/221; los 7 formularios responden contra VERTEX_PRUEBA (1 planta,
+  9 áreas, 6 líneas, 120 tramos, 60 cajas, 14 lugares). Guardar: pendiente de la prueba del usuario con su sesión `admin`.
+
+## Siguiente conversación (11/12/2026, 5.ª) · Administración tanda 2c: edición de las demás tablas
+- **Tarea:** habilitar Editar/Agregar en Administración › Tablas según la edición de cada tabla en el boceto (VAE editar y agregar;
+  VA solo agregar —ProgramasMensuales: «Editar…» pide reautenticación, `sp_vx_programa_modificar`—; H solo «+ Agregar vigencia», la
+  fila nueva cierra la vigente; V solo ver). Guardar = `sp_vx_*_guardar` existentes + auditoría área «Tablas»; motivo obligatorio.
+- **Primer paso (Opus, solo lectura):** cruzar las 60 tablas de `apps/backend/src/domains/admin-tablas/tablas.catalogo.ts` con los
+  `sp_vx_*_guardar` de `database/procedures/` → lista: tabla · SP que la guarda · tabla sin SP. Traer la lista al usuario y proponer
+  tandas por sector (una a la vez); las tablas sin SP necesitan procedimiento nuevo (agente 09) con «sí» aparte.
+- Patrón: contrato en `contracts/tablas.ts` (ampliar), agentes 08 (`domains/admin-tablas`) y 07 (`c3/admin/Tablas.tsx`) Sonnet en
+  paralelo, Opus revisa tsc/vitest/401; commit con «aprobado». Después: Gráficas → repaso del resto.
+- Pendiente de ver por el usuario en :5173: Roles y Tablas (commit `19fa7ee`); PUT de Roles y POST de parámetros sin probar contra la base.
+- Archivos a leer: esta sección y la de arriba («Fase 3 · `tsc -b` limpio y Administración tanda 2»).
 
 ## Siguiente conversación (11/12/2026, 4.ª) · Fase 3: boceto C3 vs pestañas
 - Hecho (sección de abajo «INFO de la Fase 2 cerrados y V044»). Sin commit.

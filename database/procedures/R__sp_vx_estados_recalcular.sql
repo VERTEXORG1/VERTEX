@@ -19,7 +19,9 @@ GO
 --     no reinicia el ciclo y, si cae dentro de una InterrupcionesEnergiaRed, la regla lo rotula con su clase.
 --   * MANTENIMIENTO solo donde una IntervencionesMantenimiento del equipo cubre el tramo; el ciclo se reinicia
 --     (registro siguiente) cuando una intervencion con reinicia_ciclo = 1 se cerro entre dos registros.
---     (Cuando exista la baliza, un EventosPostura ACOSTADO > POSTURA_MANT_MIN confirmado se sumara aqui: S10.)
+--   [V039] Fuentes de EVENTO por registro (marca): variables del inversor y TEMPERATURA de la sonda fuera de su umbral (fn_vx_umbral; TEMPERATURA_MOT
+--     UMBRAL_MAX, parametro) y POSTURA ACOSTADO de la baliza (EventosPostura). Con PORCENTAJE_EVENTO el ciclo queda en EVENTO como INDICADOR (el CERO sigue
+--     funcional, nada se bloquea). Mantenimiento automatico (desconectado + acostado + hacia el banco, POSTURA_MANT_MIN) es futuro: no se activa.
 --   * Los parametros (TOLERANCIA_HUECO_MIN, CORRIENTE_CERO_MAX, PORCENTAJE_EVENTO) y los umbrales se evaluan en el
 --     instante de cada registro con dbo.fn_vx_parametro (ambito EQUIPO > GLOBAL) y dbo.fn_vx_umbral
 --     (INVERSOR > MODELO > ConfiguracionVariables): un cambio de umbral a mitad de mes solo afecta lo posterior.
@@ -216,12 +218,13 @@ BEGIN
     CREATE TABLE #ub (caja_id UNIQUEIDENTIFIER NULL, linea_id UNIQUEIDENTIFIER NULL, nodo_num SMALLINT NULL);
     INSERT INTO #ub (caja_id, linea_id, nodo_num)
     SELECT DISTINCT c.caja_id, c.linea_id, n.nodo_num
-    FROM dbo.TomaInversorHistorial h
-    JOIN dbo.Tomas t ON t.toma_id = h.toma_id
+    FROM (SELECT DISTINCT li.toma_num                      -- [V038] por SONDA: tomas donde el equipo dio lecturas atribuidas
+          FROM dbo.Equipos q JOIN dbo.LecturasInversor5min li ON li.equipo_num = q.equipo_num
+          WHERE q.equipo_id = @equipo_id AND (@desde_cambio IS NULL OR li.instante >= @desde_cambio)) h
+    JOIN dbo.Tomas t ON t.toma_num = h.toma_num
     JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
     LEFT JOIN dbo.AsignacionNodoCaja a ON a.caja_id = c.caja_id
-    LEFT JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id
-    WHERE h.equipo_id = @equipo_id;
+    LEFT JOIN dbo.Nodos n ON n.nodo_id = a.nodo_id;
 
     -- ---------------- Registros (como sp_vx_resumen_estados) ----------------
     CREATE TABLE #r (
@@ -249,6 +252,14 @@ BEGIN
     WHERE (@var_bateria IS NULL OR l.variable_id <> @var_bateria)
     GROUP BY l.event_time
     OPTION (MAXDOP 1);
+    -- [V039] POSTURA de la baliza como fuente de EVENTO: el registro que cae dentro de un ACOSTADO del equipo lleva marca (lo da el evento, sin tiempos fijos).
+    -- La TEMPERATURA de la sonda ya marca por la via de los umbrales (TEMPERATURA_MOT, umbral UMBRAL_MAX parametrizado) y las variables del inversor tambien.
+    UPDATE r SET marca = 1
+    FROM #r r
+    WHERE r.marca = 0
+      AND EXISTS (SELECT 1 FROM dbo.EventosPostura p
+                  WHERE p.equipo_id = @equipo_id AND p.postura = 'ACOSTADO'
+                    AND p.inicio <= r.event_time AND (p.fin IS NULL OR p.fin > r.event_time));
     UPDATE r SET tol_seg = p.tol_seg, cz = p.cz, pe = p.pe
     FROM #r r
     CROSS APPLY (SELECT TOP (1) b.tol_seg, b.cz, b.pe FROM #pb b WHERE b.desde <= r.event_time ORDER BY b.desde DESC) p;
@@ -301,7 +312,7 @@ BEGIN
         FROM k
     ), e AS (
         SELECT *,
-               MAX(CASE WHEN reg_enc > 0 AND reg_enc_marca * 100.0 / reg_enc > pe THEN 1 ELSE 0 END)
+               MAX(CASE WHEN reg_enc > 0 AND reg_enc_marca * 100.0 / reg_enc >= pe THEN 1 ELSE 0 END)
                    OVER (PARTITION BY ciclo ORDER BY event_time ROWS UNBOUNDED PRECEDING) AS en_evento
         FROM n
     )

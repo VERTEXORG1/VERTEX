@@ -394,9 +394,9 @@ BEGIN
                   volt_sal_prom_dv = CASE WHEN seg_marcha > 0 THEN ROUND(4400.0 * frec_prom_chz / 6000.0, 0) ELSE 0 END,
                   bus_dc_min_v = bus_dc_prom_v - CASE WHEN seg_marcha > 0 THEN 6 ELSE 2 END, muestras = seg_marcha,
                   temp_motor_max_dc = temp_motor_prom_dc + dtmax;
-    -- bajones de tension a proposito: el minimo del bus DC cae al 72 % del promedio (el promedio baja 8 V)
+    -- bajones de tension a proposito: el minimo del bus DC cae al 72 % del promedio (el promedio baja 8 V) -- (solo en ventanas con seg_marcha > 0; pocos, deterministas: 3 de toma, 1 de caja, 1 de linea por mes)
     UPDATE v SET bus_dc_min_v = ROUND((v.bus_dc_prom_v - 8) * 0.72, 0), bus_dc_prom_v = v.bus_dc_prom_v - 8
-    FROM #b3_V v JOIN #b3_bj b ON b.t = v.t AND b.toma_num = v.toma_num;
+    FROM #b3_V v JOIN #b3_bj b ON b.t = v.t AND b.toma_num = v.toma_num AND v.seg_marcha > 0;  -- solo CEROS en marcha (el bajon no para ni arranca nada: solo baja el minimo del bus)
     UPDATE #b3_V SET pot_prom_w = ROUND(1.732 * (volt_sal_prom_dv / 10.0) * (corr_prom_ca / 100.0) * fp, 0);
     UPDATE #b3_V SET pot_max_w = ROUND(pot_prom_w * 1.08, 0), energia_wh = ROUND(pot_prom_w * seg_marcha / 3600.0, 0);
 

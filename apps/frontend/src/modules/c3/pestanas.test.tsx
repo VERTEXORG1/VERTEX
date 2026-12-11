@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { LineaPlanta } from '../consola/planta.types';
 import { EquiposVista } from './EquiposC3';

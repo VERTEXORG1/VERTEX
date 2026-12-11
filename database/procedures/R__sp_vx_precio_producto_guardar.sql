@@ -6,8 +6,8 @@ GO
 -- R__sp_vx_precio_producto_guardar.sql  (F07 / S2 etapa 3, V028)
 -- Guarda el precio de venta del m2 (sin IVA) por producto x formato x calidad con vigencia (Energia > Precios; el minado tambien
 -- siembra los precios por aqui o con sp_vx_precios_producto_sembrar). NULL en producto o formato = valor general.
---   @planta_id NULL = general; @producto_id, @formato_id (NULL o existentes, 50400); @calidad 'PRIMERA' | 'SEGUNDA' | 'TERCERA'
---   (catalogo CALIDAD_PRODUCTO); @cop_m2 >= 0; @desde, @hasta; @fuente; @es_estimado (1 = estimado, por defecto).
+--   @planta_id NULL = general; @producto_id, @formato_id (NULL o existentes, 50400); @calidad 'PRIMERA' | 'SEGUNDA'
+--   (catalogo CALIDAD_PRODUCTO; [V044] TERCERA esta desactivada: se rechaza con 50400); @cop_m2 >= 0; @desde, @hasta; @fuente; @es_estimado (1 = estimado, por defecto).
 -- Vigencias: la tabla NUNCA se borra ni se sobrescribe. Un valor nuevo con @desde posterior al vigente (hasta NULL) lo cierra el dia
 -- anterior (hasta = @desde - 1) y queda abierto; con @hasta se puede cargar un tramo ya cerrado (historia). Un tramo que se traslape
 -- con otro de la misma clave da 50409. El valor mas especifico (de la planta) gana al general (planta_id NULL) al consultarlo.
@@ -45,6 +45,8 @@ BEGIN
     IF @planta_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Plantas WHERE planta_id = @planta_id) THROW 50400, N'La planta no existe.', 1;
     IF @producto_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id) THROW 50400, N'El producto no existe.', 1;
     IF @formato_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionFormatos WHERE formato_id = @formato_id) THROW 50400, N'El formato no existe.', 1;
+    IF EXISTS (SELECT 1 FROM dbo.CatalogosValores WHERE catalogo = 'CALIDAD_PRODUCTO' AND codigo = @calidad AND activo = 0)
+        THROW 50400, N'La calidad esta desactivada: solo existen PRIMERA y SEGUNDA (la rotura no tiene precio).', 1;
     DECLARE @calidad_id SMALLINT = (SELECT valor_id FROM dbo.CatalogosValores WHERE catalogo = 'CALIDAD_PRODUCTO' AND codigo = @calidad AND activo = 1);
     IF @calidad_id IS NULL THROW 50400, N'La calidad no existe en el catalogo CALIDAD_PRODUCTO.', 1;
     SET @es_estimado = ISNULL(@es_estimado, 1);

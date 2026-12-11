@@ -21,7 +21,8 @@ GO
 --   de datos (solo calculado_en cuando @instante es NULL).
 -- @devolver = 1: devuelve una fila por lote del mes (0 cuando lo llama otro procedimiento).
 -- Re-ejecutable: borra y rehace las filas del mes. No lo llames sobre un mes ARCHIVADO/PURGADO (las lecturas ya no estan).
--- Requiere V034, V037, fn_vx_lote_equipo_mes y fn_vx_energia_linea.
+-- [V038] En el corte completo del mes (@instante NULL) tambien llena ProduccionLoteEquipo (lote x mes x equipo, origen CORTE_MES).
+-- Requiere V034, V037, V038, fn_vx_lote_equipo_mes y fn_vx_energia_linea.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_corte_mes
@@ -82,7 +83,7 @@ BEGIN
     GROUP BY s.tramo_id, s.area_m2, c.caja_id;
 
     -- kWh y marcha por equipo del lote en el mes (corte exacto a las 05:00 UTC)
-    SELECT d.lote_id, x.equipo_codigo, CAST(x.es_cero AS INT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas
+    SELECT d.lote_id, x.equipo_id, x.equipo_num, x.linea_id, x.equipo_codigo, CAST(x.es_cero AS INT) AS es_cero, x.kwh, x.seg_marcha, x.arranques, x.ventanas
     INTO #cm_eq
     FROM (SELECT DISTINCT lote_id FROM #cm_seg) d
     CROSS APPLY dbo.fn_vx_lote_equipo_mes(d.lote_id, @mes, @mes, @tope) x;
@@ -128,6 +129,21 @@ BEGIN
                  JOIN dbo.CatalogosValores cv ON cv.valor_id = te.franja_valor_id AND cv.catalogo = 'FRANJA_TARIFA' AND cv.codigo = 'UNICA'
                  WHERE te.planta_id = ln.planta_id AND te.desde < @mes_sig AND (te.hasta IS NULL OR te.hasta >= @mes)
                  ORDER BY te.desde DESC) tf;
+
+    -- [V038] Sello por equipo del mes (ProduccionLoteEquipo, origen CORTE_MES): solo en el corte COMPLETO del mes (@instante NULL), nunca de un tramo abierto
+    -- a medias. Modo demo: se rehacen las filas CORTE_MES del mes. Sin modo demo: no se tocan filas ya selladas (CIERRE_LOTE / CIERRE_MES / CORTE_MES).
+    IF @instante IS NULL
+    BEGIN
+        IF dbo.fn_vx_modo_demo() = 1
+            DELETE FROM dbo.ProduccionLoteEquipo WHERE mes = @mes AND origen = 'CORTE_MES';
+        INSERT INTO dbo.ProduccionLoteEquipo (lote_id, mes, equipo_id, equipo_num, linea_id, kwh, seg_marcha, arranques, ventanas, origen, sellado_en, hash)
+        SELECT e.lote_id, @mes, e.equipo_id, e.equipo_num, e.linea_id, e.kwh, e.seg_marcha, e.arranques, e.ventanas, 'CORTE_MES', @calc,
+               HASHBYTES('SHA2_256', CONCAT_WS('|', e.lote_id, CONVERT(CHAR(10), @mes, 23), e.equipo_num, e.kwh, e.seg_marcha,
+                                                    e.arranques, e.ventanas, CONVERT(VARCHAR(23), @calc, 126)))
+        FROM #cm_eq e
+        WHERE e.ventanas > 0
+          AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionLoteEquipo pe WHERE pe.lote_id = e.lote_id AND pe.mes = @mes AND pe.equipo_id = e.equipo_id);
+    END
 
     COMMIT TRANSACTION;
 

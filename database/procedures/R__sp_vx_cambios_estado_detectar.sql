@@ -4,7 +4,8 @@ GO
 
 -- ============================================================
 -- R__sp_vx_cambios_estado_detectar.sql
--- Revisa cada toma con CERO vigente (V013). Lo llama el backend cada 5 min
+-- [V039] Revisa cada CERO por su SONDA (ultima lectura atribuida: LecturasInversor5min.equipo_num); el listado TomaInversorHistorial ya no decide.
+-- (antes, V013: cada toma con CERO vigente) Lo llama el backend cada 5 min
 -- y al abrir la lista de la consola. Re-ejecutable: no duplica avisos.
 --
 -- "Ahora" = la lectura mas reciente de toda la planta (no el reloj).
@@ -26,10 +27,20 @@ GO
 --   cortes_nuevos = cortes de planta nuevos de esa revision.
 -- [S2] Las senales salen de las dos fuentes: dbo.Mediciones (piloto) y la tabla ancha dbo.LecturasInversor5min (por
 --   equipo_num; sonda = ventanas con temp_motor_prom_dc).
--- Devuelve: referencia, clave_min, nuevos, cerrados, reemplazos, cortes_nuevos.
+-- [V042] Paso 3: no crea avisos (SIN_DATOS ni SONDA) para un CERO cuyo REEMPLAZADO mas reciente tiene detectado_en >= su ultima lectura (ult_lect/ult_inv/ult_sonda).
+-- [V040] INCREMENTAL. Marca de agua en ConfiguracionSistema 'DETECTOR_RELEVOS_HASTA' (ISO 126, = "ahora" ya procesado) y margen
+--   'DETECTOR_RELEVOS_MARGEN_MIN' (60). Los pasos 1-3 (cierres y avisos) salen del ESTADO ACTUAL de cada CERO (ultima senal vs limite) y se
+--   buscan por indice: no dependen de la historia. El paso 4 (relevos) solo acepta la sonda B que aparece DESPUES de (marca - margen); lo anterior
+--   ya se proceso (y el NOT EXISTS por detectado_en evita duplicar). La marca avanza en la MISMA transaccion y nunca retrocede.
+--   Lecturas tardias: la tabla no tiene fecha de insercion; una lectura que llega con instante anterior a (marca - margen) NO se vuelve a mirar
+--   (riesgo documentado): recuperar con @completo = 1. Sin marca (primera vez) recorre todo.
+-- Parametros: @completo = 1 ignora la marca (recorrido total, como antes); @hasta limita el "ahora" (guiones de minado dia a dia).
+-- Devuelve: referencia, clave_min, nuevos, cerrados, reemplazos, cortes_nuevos, marca_previa, ventana_desde.
 -- ============================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_vx_cambios_estado_detectar
+    @completo BIT = 0,
+    @hasta DATETIME2(3) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -49,14 +60,23 @@ BEGIN
             CROSS APPLY (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = e.equipo_id ORDER BY m.event_time DESC) u
             UNION ALL
             SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l WHERE l.equipo_num IS NOT NULL) x);
+    IF @hasta IS NOT NULL AND @ahora IS NOT NULL AND @hasta < @ahora SET @ahora = @hasta;   -- [V040] tope del "ahora"
     IF @ahora IS NULL
     BEGIN
-        SELECT CAST(NULL AS DATETIME2(3)) AS referencia, @clave AS clave_min, 0 AS nuevos, 0 AS cerrados, 0 AS reemplazos, 0 AS cortes_nuevos;
+        SELECT CAST(NULL AS DATETIME2(3)) AS referencia, @clave AS clave_min, 0 AS nuevos, 0 AS cerrados, 0 AS reemplazos, 0 AS cortes_nuevos,
+               CAST(NULL AS DATETIME2(3)) AS marca_previa, CAST(NULL AS DATETIME2(3)) AS ventana_desde;
         RETURN;
     END
     DECLARE @limite DATETIME2(3) = DATEADD(MINUTE, -@clave, @ahora);
 
+    -- [V040] Ventana de relevos: (marca - margen) en adelante; NULL = sin limite (completo o primera vez)
+    DECLARE @margen INT = ISNULL((SELECT TRY_CAST(valor AS INT) FROM dbo.ConfiguracionSistema WHERE clave = 'DETECTOR_RELEVOS_MARGEN_MIN'), 60);
+    IF @margen IS NULL OR @margen < 0 SET @margen = 60;
+    DECLARE @marca DATETIME2(3) = (SELECT TRY_CONVERT(DATETIME2(3), valor, 126) FROM dbo.ConfiguracionSistema WHERE clave = 'DETECTOR_RELEVOS_HASTA');
+    DECLARE @ini DATETIME2(3) = CASE WHEN ISNULL(@completo, 0) = 1 OR @marca IS NULL THEN NULL ELSE DATEADD(MINUTE, -@margen, @marca) END;
+
     -- Un solo detector a la vez (temporizador y consola)
+    BEGIN TRY
     BEGIN TRANSACTION;
     DECLARE @lock INT;
     EXEC @lock = sp_getapplock @Resource = 'vx_cambios_estado', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 20000;
@@ -66,11 +86,12 @@ BEGIN
         THROW 50409, N'OCUPADO: otra revision de cambios de estado esta en curso.', 1;
     END
 
-    -- 1) Senales del CERO vigente de cada toma
-    CREATE TABLE #v (equipo_id UNIQUEIDENTIFIER PRIMARY KEY, toma_id UNIQUEIDENTIFIER, desde DATETIME2(3),
+    -- 1) Senales de cada CERO por SONDA [V039]: la toma es donde se leyo su ULTIMA lectura (LecturasInversor5min.equipo_num); el listado
+    --    TomaInversorHistorial no decide. Entra todo CERO activo con alguna senal (lectura de la tabla ancha o medicion del piloto).
+    CREATE TABLE #v (equipo_id UNIQUEIDENTIFIER PRIMARY KEY, toma_id UNIQUEIDENTIFIER NULL, desde DATETIME2(3), toma_num SMALLINT NULL, ult_lect DATETIME2(3) NULL,
                      ult_inv DATETIME2(3) NULL, ult_sonda DATETIME2(3) NULL);
-    INSERT INTO #v (equipo_id, toma_id, desde, ult_inv, ult_sonda)
-    SELECT h.equipo_id, h.toma_id, h.desde,
+    INSERT INTO #v (equipo_id, toma_id, desde, toma_num, ult_lect, ult_inv, ult_sonda)
+    SELECT h.equipo_id, h.toma_id, h.desde, h.toma_num, h.ult_lect,
            (SELECT MAX(x.t) FROM (
                 SELECT (SELECT TOP 1 m.event_time FROM dbo.Mediciones m
                          WHERE m.equipo_id = h.equipo_id AND m.event_time <= @ahora
@@ -87,15 +108,18 @@ BEGIN
                 SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
                          WHERE l.equipo_num = q.equipo_num AND l.equipo_num IS NOT NULL AND l.instante <= @ahora
                            AND l.temp_motor_prom_dc IS NOT NULL)) x)
-    -- Un CERO puede estar vigente en mas de una toma (dos inversores): una sola fila por CERO, la toma mas antigua
-    FROM (SELECT hh.equipo_id, hh.toma_id, hh.desde,
-                 ROW_NUMBER() OVER (PARTITION BY hh.equipo_id ORDER BY hh.desde, hh.toma_id) AS rn
-          FROM dbo.TomaInversorHistorial hh
-          JOIN dbo.Tomas tt ON tt.toma_id = hh.toma_id AND tt.activa = 1
-          WHERE hh.hasta IS NULL AND hh.equipo_id IS NOT NULL) h
-    JOIN dbo.EquiposCero e ON e.equipo_id = h.equipo_id AND e.activo = 1
+    FROM (SELECT e.equipo_id, lt.toma_id, ISNULL(lt.primera, @ahora) AS desde, lt.toma_num, lt.ult_lect
+          FROM dbo.EquiposCero e
+          OUTER APPLY (SELECT TOP (1) tm.toma_id, l.toma_num, CAST(l.instante AS DATETIME2(3)) AS ult_lect,
+                              (SELECT MIN(CAST(p.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min p WHERE p.equipo_num = l.equipo_num) AS primera
+                       FROM dbo.Equipos qq
+                       JOIN dbo.LecturasInversor5min l ON l.equipo_num = qq.equipo_num AND l.instante <= @ahora
+                       LEFT JOIN dbo.Tomas tm ON tm.toma_num = l.toma_num
+                       WHERE qq.equipo_id = e.equipo_id
+                       ORDER BY l.instante DESC) lt
+          WHERE e.activo = 1) h
     JOIN dbo.Equipos q ON q.equipo_id = h.equipo_id
-    WHERE h.rn = 1;
+    WHERE h.toma_num IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.Mediciones m2 WHERE m2.equipo_id = h.equipo_id);
 
     DECLARE @nuevos INT = 0, @cerrados INT = 0, @reemplazos INT = 0, @cortes INT = 0;
 
@@ -123,30 +147,35 @@ BEGIN
         WHERE v.ult_inv >= @limite AND ISNULL(v.ult_sonda, '19000101') < @limite
     ) x
     WHERE NOT (v.ult_inv IS NULL AND v.ult_sonda IS NULL AND v.desde >= @limite)   -- recien asignado, aun sin lecturas
-      AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado c WHERE c.equipo_id = v.equipo_id AND c.tipo = x.tipo AND c.estado <> 'CERRADO');
+      AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado c WHERE c.equipo_id = v.equipo_id AND c.tipo = x.tipo AND c.estado <> 'CERRADO')
+      -- [V042] No se avisa de un CERO ya REEMPLAZADO que no volvio a leerse despues (el paso 4 cerro sus avisos como RETIRADO; sin esto
+      --        la siguiente corrida le crearia un SIN_DATOS que nadie cierra). Si vuelve a leerse despues del reemplazo, es un CERO normal.
+      AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado rr
+                      WHERE rr.equipo_id = v.equipo_id AND rr.tipo = 'REEMPLAZADO'
+                        AND rr.detectado_en >= ISNULL(v.ult_lect,  '19000101')
+                        AND rr.detectado_en >= ISNULL(v.ult_inv,   '19000101')
+                        AND rr.detectado_en >= ISNULL(v.ult_sonda, '19000101'));
     SET @nuevos += @@ROWCOUNT;
 
-    -- 4) Reemplazos: la toma paso a otro CERO en el mismo instante y el anterior no siguio en otra toma
+    -- 4) Reemplazos por SONDA [V039]: la ultima lectura del CERO A fue en la toma T y despues otra sonda B (otro CERO) aparece leyendo en esa misma
+    --    toma T: A queda REEMPLAZADO / RETIRADO. Sin ventanas fijas: la senal es la propia lectura de B. Si A volviera a leerse, deja de ser el ultimo.
     INSERT INTO dbo.CambiosEstado (equipo_id, toma_id, tipo, detectado_en, ultima_lectura, prioridad, estado, motivo,
                                    detalle, clasificado_por, clasificado_en, cerrado_por, cerrado_en, historial_id)
-    SELECT a.equipo_id, a.toma_id, 'REEMPLAZADO', a.hasta,
-           (SELECT MAX(x.t) FROM (
-                SELECT (SELECT TOP 1 m.event_time FROM dbo.Mediciones m WHERE m.equipo_id = a.equipo_id AND m.event_time <= a.hasta ORDER BY m.event_time DESC) AS t
-                UNION ALL
-                SELECT (SELECT MAX(CAST(l.instante AS DATETIME2(3))) FROM dbo.LecturasInversor5min l
-                        JOIN dbo.Equipos q ON q.equipo_num = l.equipo_num
-                        WHERE q.equipo_id = a.equipo_id AND l.equipo_num IS NOT NULL AND l.instante <= a.hasta)) x),
+    SELECT a.equipo_id, a.toma_id, 'REEMPLAZADO', b.instante, a.ult_lect,
            'NORMAL', 'CERRADO', 'RETIRADO',
-           N'Reemplazado por ' + n.codigo + N' en la toma: queda apagado / retirado.',
-           'SISTEMA', a.hasta, 'SISTEMA', a.hasta, a.historial_id
-    FROM dbo.TomaInversorHistorial a
-    CROSS APPLY (SELECT TOP 1 e.codigo
-                 FROM dbo.TomaInversorHistorial b
-                 JOIN dbo.EquiposCero e ON e.equipo_id = b.equipo_id
-                 WHERE b.toma_id = a.toma_id AND b.desde = a.hasta AND b.equipo_id <> a.equipo_id) n
-    WHERE a.equipo_id IS NOT NULL AND a.hasta IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial o WHERE o.equipo_id = a.equipo_id AND o.desde = a.hasta)
-      AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado c WHERE c.historial_id = a.historial_id);
+           N'Reemplazado por ' + b.codigo + N' en la toma: queda apagado / retirado.',
+           'SISTEMA', b.instante, 'SISTEMA', b.instante, NULL
+    FROM #v a
+    CROSS APPLY (SELECT TOP 1 CAST(l.instante AS DATETIME2(3)) AS instante, qb.codigo
+                 FROM dbo.LecturasInversor5min l
+                 JOIN dbo.Equipos qb ON qb.equipo_num = l.equipo_num
+                 JOIN dbo.EquiposCero eb ON eb.equipo_id = qb.equipo_id
+                 WHERE l.toma_num = a.toma_num AND l.instante > a.ult_lect AND l.instante <= @ahora
+                   AND l.equipo_num IS NOT NULL AND qb.equipo_id <> a.equipo_id
+                 ORDER BY l.instante) b
+    WHERE a.toma_num IS NOT NULL AND a.ult_lect IS NOT NULL
+      AND (@ini IS NULL OR b.instante > @ini)   -- [V040] solo relevos que aparecen dentro de la ventana (los anteriores ya se procesaron)
+      AND NOT EXISTS (SELECT 1 FROM dbo.CambiosEstado c WHERE c.equipo_id = a.equipo_id AND c.tipo = 'REEMPLAZADO' AND c.detectado_en = b.instante);
     SET @reemplazos = @@ROWCOUNT;
 
     -- Sus avisos abiertos: retirado por SISTEMA (si no esta vigente en ninguna toma)
@@ -159,7 +188,8 @@ BEGIN
         CROSS APPLY (SELECT MAX(x.detectado_en) AS detectado_en FROM dbo.CambiosEstado x
                      WHERE x.equipo_id = c.equipo_id AND x.tipo = 'REEMPLAZADO') r
         WHERE c.estado <> 'CERRADO' AND c.tipo <> 'REEMPLAZADO' AND r.detectado_en >= c.detectado_en
-          AND NOT EXISTS (SELECT 1 FROM dbo.TomaInversorHistorial h WHERE h.equipo_id = c.equipo_id AND h.hasta IS NULL);
+          AND NOT EXISTS (SELECT 1 FROM dbo.LecturasInversor5min l JOIN dbo.Equipos q2 ON q2.equipo_num = l.equipo_num
+                          WHERE q2.equipo_id = c.equipo_id AND l.instante > r.detectado_en AND l.instante <= @ahora);   -- [V039] por sonda: sigue sin leerse
         SET @cerrados += @@ROWCOUNT;
     END
 
@@ -172,12 +202,29 @@ BEGIN
         VALUES ('CORTES_REVISADO_HASTA', CONVERT(NVARCHAR(30), @ahora, 126),
                 N'Referencia de la ultima revision de cambios de estado (lo escribe sp_vx_cambios_estado_detectar).', 1);
 
+    -- [V040] Marca de agua: misma transaccion que los avisos; solo avanza
+    IF @marca IS NULL OR @ahora > @marca
+    BEGIN
+        IF EXISTS (SELECT 1 FROM dbo.ConfiguracionSistema WHERE clave = 'DETECTOR_RELEVOS_HASTA')
+            UPDATE dbo.ConfiguracionSistema SET valor = CONVERT(NVARCHAR(30), @ahora, 126), actualizado_en = SYSUTCDATETIME()
+            WHERE clave = 'DETECTOR_RELEVOS_HASTA';
+        ELSE
+            INSERT INTO dbo.ConfiguracionSistema (clave, valor, descripcion, solo_lectura)
+            VALUES ('DETECTOR_RELEVOS_HASTA', CONVERT(NVARCHAR(30), @ahora, 126),
+                    N'Marca de agua del detector de relevos (V040): ultimo instante ya procesado. Lo escribe sp_vx_cambios_estado_detectar; @completo = 1 la ignora.', 1);
+    END
+
     COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 
     -- Interrupciones de energia y red y bajones (V022): fuera de la transaccion de los avisos
     EXEC dbo.sp_vx_interrupciones_revisar @planta_nuevas = @cortes OUTPUT, @silencioso = 1;
 
     SELECT @ahora AS referencia, @clave AS clave_min, @nuevos AS nuevos, @cerrados AS cerrados,
-           @reemplazos AS reemplazos, @cortes AS cortes_nuevos;
+           @reemplazos AS reemplazos, @cortes AS cortes_nuevos, @marca AS marca_previa, @ini AS ventana_desde;
 END
 GO

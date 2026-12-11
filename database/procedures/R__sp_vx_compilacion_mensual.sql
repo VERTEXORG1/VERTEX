@@ -56,7 +56,8 @@ BEGIN
 
     BEGIN TRY
         IF EXISTS (SELECT 1 FROM dbo.CompilacionesMensuales
-                   WHERE mes = @mes AND (estado IN ('ARCHIVADO', 'PURGADO') OR purga_iniciada_utc IS NOT NULL))
+                   WHERE mes = @mes AND (estado = 'PURGADO' OR purga_iniciada_utc IS NOT NULL
+                                         OR (estado = 'ARCHIVADO' AND dbo.fn_vx_modo_demo() = 0)))   -- [V039] modo demo (dec. 115): un mes ARCHIVADO se puede recompilar; uno PURGADO ya no tiene detalle
         BEGIN
             SET @res = 'OMITIDA';
             SET @msg = N'El mes ya se archivo o purgo: no se vuelve a compilar.';

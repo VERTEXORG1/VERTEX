@@ -91,7 +91,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
 
   /* Precio por producto × formato × calidad (preciosCalidadPlano) con los PreciosProducto reales */
   function preciosCalidadPlano(): string {
-    const orden: Record<string, number> = { PRIMERA: 0, SEGUNDA: 1, TERCERA: 2 };
+    const orden: Record<string, number> = { PRIMERA: 0, SEGUNDA: 1 };
     const grupos = new Map<string, PrecioProducto[]>();
     R.precios.productos.slice(0, 300).forEach((p) => {
       const k = `${p.producto}\u0000${p.formato}`;

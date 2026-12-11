@@ -11,6 +11,7 @@ GO
 -- pausar o cerrar el lote (sp_vx_produccion_lote_accion con m2). Valores >= 0; nota de 10 a 500 caracteres. La clave la pide el backend.
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Tramo inexistente: 50404.
 -- Audita PROD_M2_GUARDAR. Devuelve la fila guardada.
+-- [V044] La calidad TERCERA no existe: @m2_tercera > 0 se rechaza (50400); NULL o 0 se aceptan y la columna queda sin uso.
 -- [S2] (V026, C3-6) Parametro opcional @m2_tercera al final (calidad TERCERA, NULL = no se midio; >= 0 si llega);
 --      el resultado agrega m2_tercera al final.
 -- ============================================================
@@ -37,6 +38,8 @@ BEGIN
     IF @m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
        OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0 OR @m2_tercera < 0
         THROW 50400, N'Digita los tres valores (cero o mas).', 1;
+    IF @m2_tercera > 0
+        THROW 50400, N'La calidad tercera no existe: solo primera, segunda y rotura.', 1;   -- [V044] 0 o NULL se aceptan (columna sin uso)
     IF @nota IS NULL OR LEN(@nota) < 10
         THROW 50400, N'La nota es obligatoria (minimo 10 caracteres).', 1;
 

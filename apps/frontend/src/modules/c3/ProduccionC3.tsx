@@ -8,7 +8,7 @@ import { DialogoClave } from '../consola/produccion/DialogoClave';
 import { accionLote, cargarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
 import type { Carga } from '../consola/produccion/produccion.service';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, esc, fx, isoDia, mesNombre } from './produccion/datosProd';
+import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
 import { useSeleccion } from './seleccion';
@@ -44,14 +44,14 @@ function Calendario({ R }: { R: RespuestaProduccionC3 }) {
 
 function CierreLote({ l, dig, setDig, onCerrar }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void }) {
   const cerrado = l.version != null;
-  const cen = l.censado ?? [null, null, null, null], dg = l.digitado ?? [null, null, null, null];
+  const cen = l.censado ?? [null, null, null], dg = l.digitado ?? [null, null, null];
   const q = (n: string, c: string, v: string | number, extra: { readOnly?: boolean; onChange?: (s: string) => void; off?: boolean }) => (
     <label key={n}>{n}<span className="prd-row">
       <input className="prd-inp" type="number" style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={extra.readOnly ?? !extra.onChange} disabled={extra.off}
         title={extra.off ? PENDIENTE : undefined} onChange={(e) => extra.onChange?.(e.target.value)} /> m²
     </span><code className="prd-cod">{c}</code></label>
   );
-  const nom = ['primera', 'segunda', 'tercera', 'rotura'];
+  const nom = ['primera', 'segunda', 'rotura'];
   return (
     <section className="prd-plano">
       <div className="prd-plt"><span>Cierre del lote {l.codigo} · L{l.linea}</span><span>ProduccionLoteCierre</span></div>
@@ -59,7 +59,7 @@ function CierreLote({ l, dig, setDig, onCerrar }: { l: FilaLote; dig: string[]; 
         {nom.map((n, k) => q(`Censados · ${n}`, `ProduccionLoteCierre.m2_censado_${n}`, cen[k] ?? '', {}))}
         {nom.map((n, k) => cerrado
           ? q(`Digitados · ${n}`, `ProduccionLoteCierre.m2_digitado_${n}`, dg[k] ?? '', { off: true })
-          : q(`Digitados · ${n}`, `ProduccionLoteCierre.m2_digitado_${n}`, dig[k], k === 2 ? { off: true } : { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
+          : q(`Digitados · ${n}`, `ProduccionLoteCierre.m2_digitado_${n}`, dig[k], { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
         <label>kWh de CEROS (calculado)<span className="prd-row"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /> kWh</span><code className="prd-cod">ProduccionLoteCierre.kwh_ceros</code></label>
         <label>Fecha fin<input className="prd-inp" type="date" value={isoDia(l.cerradoEn)} readOnly {...dis} /><code className="prd-cod">ProduccionLoteCierre.fecha_fin</code></label>
         <label>Versión<input className="prd-inp" value={l.version == null ? 'v1' : `v${l.version}`} readOnly aria-label="Versión" /><code className="prd-cod">ProduccionLoteCierre.version</code></label>
@@ -80,7 +80,7 @@ function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }
   const [digs, setDigs] = useState<Record<number, string[]>>({});
   const [dialogo, setDialogo] = useState<FilaLote | null>(null);
   const P = R.programa, F = R.flujo, lotes = R.lotes.slice(0, MAX_FILAS);
-  const digDe = (l: FilaLote) => digs[l.loteId] ?? ['0', '0', '0', '0'];
+  const digDe = (l: FilaLote) => digs[l.loteId] ?? ['0', '0', '0'];
   return (
     <>
       <div className="prd-strip" style={{ marginBottom: 14 }}>
@@ -123,7 +123,7 @@ function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }
           onCerrar={() => setDialogo(null)}
           onConfirmar={async (clave, nota) => {
             const d = digDe(dialogo);
-            await accionLote(dialogo.loteId, 'FINALIZAR', nota, clave, { m2_primera: num(d[0]), m2_segunda: num(d[1]), m2_rotura: num(d[3]) });
+            await accionLote(dialogo.loteId, 'FINALIZAR', nota, clave, { m2_primera: num(d[0]), m2_segunda: num(d[1]), m2_rotura: num(d[2]) });
             setDialogo(null);
             onHecho();
           }} />

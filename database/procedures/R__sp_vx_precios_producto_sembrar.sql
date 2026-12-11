@@ -4,13 +4,13 @@ GO
 
 -- ============================================================
 -- R__sp_vx_precios_producto_sembrar.sql  (F07 / S2 etapa 3, V028)
--- Siembra los precios de PRIMERA, SEGUNDA y TERCERA por cada producto x formato que ya existe en ProduccionLotes y aun no tiene
+-- Siembra los precios de PRIMERA y SEGUNDA por cada producto x formato que ya existe en ProduccionLotes y aun no tiene
 -- precio vigente general (planta NULL). Es la semilla de V028 hecha procedimiento: V028 no inserta precios en una base vacia
 -- (no hay lotes) y no se vuelve a ejecutar; el minado y el programa mensual la llaman cuando aparecen productos o formatos nuevos.
 -- Solo ADMINISTRADOR (50403). @desde por defecto 2026-07-01; @motivo obligatorio (10 a 300).
 -- Reglas del papel (precio de lista de la tienda oficial, sin IVA, es_estimado = 1): PRIMERA por formato (30x60 46.500; 60x60 48.000;
--- 31x101 65.500; 58x118 70.900; 19 o 29 x118 78.700; otro formato = mediana 55.700), SEGUNDA = PRIMERA -5 %, TERCERA = 0 con fuente
--- 'PENDIENTE' (0 = sin precio: el usuario aun no dio la regla; vw_CostoOportunidad solo usa PRIMERA). Los precios se editan despues
+-- 31x101 65.500; 58x118 70.900; 19 o 29 x118 78.700; otro formato = mediana 55.700), SEGUNDA = PRIMERA -5 %.
+-- [V044] La calidad TERCERA no existe (decision 10/12/2026; desactivada en CatalogosValores): ya no se siembra. Los precios se editan despues
 -- con sp_vx_precio_producto_guardar (nunca se borran).
 -- Audita PRECIO_PRODUCTO_GUARDAR. Devuelve 1 fila: sembrados (filas nuevas).
 -- Re-ejecutable (idempotente). Requiere V028.
@@ -46,12 +46,11 @@ BEGIN
     )
     INSERT INTO dbo.PreciosProducto (planta_id, producto_id, formato_id, calidad_valor_id, desde, hasta, cop_m2, fuente, es_estimado)
     SELECT NULL, pr.producto_id, pr.formato_id, cv.valor_id, @desde, NULL,
-           CASE cv.codigo WHEN 'PRIMERA' THEN pr.primera WHEN 'SEGUNDA' THEN ROUND(pr.primera * 0.95, 0) ELSE 0 END,
-           CASE cv.codigo WHEN 'TERCERA' THEN N'PENDIENTE: la regla de tercera no esta dada; 0 = sin precio'
-                ELSE N'sintesis_energia_y_precio_m2 - tienda oficial, leido 03/12/2026 (sin IVA; precio de lista, no de fabrica)' END,
+           CASE cv.codigo WHEN 'PRIMERA' THEN pr.primera ELSE ROUND(pr.primera * 0.95, 0) END,
+           N'sintesis_energia_y_precio_m2 - tienda oficial, leido 03/12/2026 (sin IVA; precio de lista, no de fabrica)',
            1
     FROM precios pr
-    JOIN dbo.CatalogosValores cv ON cv.catalogo = 'CALIDAD_PRODUCTO' AND cv.codigo IN ('PRIMERA', 'SEGUNDA', 'TERCERA')
+    JOIN dbo.CatalogosValores cv ON cv.catalogo = 'CALIDAD_PRODUCTO' AND cv.codigo IN ('PRIMERA', 'SEGUNDA') AND cv.activo = 1
     WHERE NOT EXISTS (SELECT 1 FROM dbo.PreciosProducto x
                       WHERE x.planta_id IS NULL AND x.producto_id = pr.producto_id AND x.formato_id = pr.formato_id
                         AND x.calidad_valor_id = cv.valor_id AND x.hasta IS NULL);

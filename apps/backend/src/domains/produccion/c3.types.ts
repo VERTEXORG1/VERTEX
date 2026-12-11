@@ -1,8 +1,8 @@
 // Copia literal de apps/frontend/src/contracts/produccion.ts (contrato de la pestaña Producción del C3).
 export type EstadoCalendario = 'ACTIVA' | 'PARO_PROGRAMADO' | 'APAGADA_PROGRAMA';
 
-/** m² por calidad: [primera, segunda, tercera, rotura]; cada uno null si no hay dato */
-export type M2Calidades = [number | null, number | null, number | null, number | null];
+/** m² por calidad: [primera, segunda, rotura]; cada uno null si no hay dato */
+export type M2Calidades = [number | null, number | null, number | null];
 
 export interface LoteFlujo {
   loteId: number;

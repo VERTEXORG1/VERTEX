@@ -47,7 +47,7 @@ export interface Tarifa {
 export interface PrecioProducto {
   producto: string;
   formato: string;
-  calidad: string; // PRIMERA / SEGUNDA / TERCERA…
+  calidad: string; // PRIMERA / SEGUNDA / ROTURA
   desde: string;
   hasta: string | null;
   copM2: number | null;

@@ -67,7 +67,8 @@ BEGIN
 
     DECLARE @estado VARCHAR(10) = (SELECT estado FROM dbo.CompilacionesMensuales WHERE mes = @mes);
     IF @estado IS NULL THROW 50404, N'El mes no esta compilado.', 1;
-    IF @estado <> 'COMPILADO' THROW 50409, N'El mes ya esta archivado o purgado: sus archivos no se cambian.', 1;
+    IF @estado <> 'COMPILADO' AND (@estado = 'PURGADO' OR dbo.fn_vx_modo_demo() = 0) THROW 50409,   -- [V039] modo demo (dec. 115): un mes ARCHIVADO se puede volver a registrar; el PURGADO no
+         N'El mes ya esta archivado o purgado: sus archivos no se cambian.', 1;
 
     BEGIN TRANSACTION;
     DECLARE @archivo_id INT, @reemplazado BIT = 0, @antes NVARCHAR(MAX);

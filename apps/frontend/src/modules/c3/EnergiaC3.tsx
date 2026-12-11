@@ -41,7 +41,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, li
     if (d.cero) onCero?.(d.cero, d.linea ? Number(d.linea) : null);
   };
   const alCambio = (ev: ChangeEvent<HTMLDivElement>) => {
-    const t = ev.target as HTMLSelectElement;
+    const t = ev.target as unknown as HTMLSelectElement;
     if (t.dataset?.enlote) onLote?.(Number(t.value));
   };
   return (

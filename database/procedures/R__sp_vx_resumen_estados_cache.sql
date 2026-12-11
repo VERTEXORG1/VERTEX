@@ -74,6 +74,13 @@ BEGIN
 
     IF @primero IS NULL
     BEGIN
+        -- [V044] Sin lecturas pero con periodo: apagado todo el periodo, salvo el mantenimiento registrado (sp_vx_resumen_estados_sin_lecturas)
+        IF @desde IS NULL AND @dias IS NOT NULL AND @hasta IS NOT NULL SET @desde = DATEADD(DAY, -@dias, @hasta);
+        IF @desde IS NOT NULL AND @hasta IS NOT NULL AND @hasta > @desde
+        BEGIN
+            EXEC dbo.sp_vx_resumen_estados_sin_lecturas @equipo_id, @equipo_codigo, @desde, @hasta, @detalle, @ciclos;
+            RETURN;
+        END
         SELECT @equipo_codigo AS equipo_codigo, CAST(NULL AS DATETIME2(3)) AS desde, CAST(NULL AS DATETIME2(3)) AS hasta,
                CAST(NULL AS DATETIME2(3)) AS historia_desde,
                CAST(NULL AS DATETIME2(3)) AS primer_registro, CAST(NULL AS DATETIME2(3)) AS ultimo_registro,

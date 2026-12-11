@@ -73,7 +73,9 @@ BEGIN
     IF @m2_censado_primera IS NULL OR @m2_censado_segunda IS NULL OR @m2_censado_rotura IS NULL
        OR @m2_censado_primera < 0 OR @m2_censado_segunda < 0 OR @m2_censado_rotura < 0 OR @m2_censado_tercera < 0
        OR @m2_digitado_primera < 0 OR @m2_digitado_segunda < 0 OR @m2_digitado_rotura < 0 OR @m2_digitado_tercera < 0
-        THROW 50400, N'Digita los m2 censados de primera, segunda y rotura (cero o mas); la tercera es opcional.', 1;
+        THROW 50400, N'Digita los m2 censados de primera, segunda y rotura (cero o mas).', 1;
+    IF @m2_censado_tercera > 0 OR @m2_digitado_tercera > 0   -- [V044] la calidad tercera no existe
+        THROW 50400, N'La calidad tercera no existe: solo primera, segunda y rotura.', 1;
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
 
@@ -138,7 +140,7 @@ BEGIN
         THROW 50409, N'El lote tiene tramos sin sellar: confirma las horas antes de cerrarlo.', 1;
 
     DECLARE @prev TINYINT = (SELECT MAX(version) FROM dbo.ProduccionLoteCierre WITH (UPDLOCK, HOLDLOCK) WHERE lote_id = @lote_id);
-    IF @prev IS NOT NULL AND (@corrige_motivo IS NULL OR LEN(@corrige_motivo) < 10)
+    IF @prev IS NOT NULL AND dbo.fn_vx_modo_demo() = 0 AND (@corrige_motivo IS NULL OR LEN(@corrige_motivo) < 10)   -- [V039] modo demo (dec. 115): se re-cierra sin motivo
         THROW 50400, N'El lote ya esta cerrado: una correccion pide el motivo (minimo 10 caracteres).', 1;
     IF @prev = 255
         THROW 50409, N'El lote llego al maximo de versiones de cierre.', 1;

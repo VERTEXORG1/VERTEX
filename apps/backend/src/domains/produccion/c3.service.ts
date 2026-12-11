@@ -114,17 +114,17 @@ export function cerosDe(filas: FilaCeroLote[], loteId: number): { cero: string; 
     .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity));
 }
 
-const censado = (c: FilaCierre): M2Calidades => [num(c.m2_censado_primera), num(c.m2_censado_segunda), num(c.m2_censado_tercera), num(c.m2_censado_rotura)];
-const digitado = (c: FilaCierre): M2Calidades => [num(c.m2_digitado_primera), num(c.m2_digitado_segunda), num(c.m2_digitado_tercera), num(c.m2_digitado_rotura)];
+const censado = (c: FilaCierre): M2Calidades => [num(c.m2_censado_primera), num(c.m2_censado_segunda), num(c.m2_censado_rotura)];
+const digitado = (c: FilaCierre): M2Calidades => [num(c.m2_digitado_primera), num(c.m2_digitado_segunda), num(c.m2_digitado_rotura)];
 
-/** m² por calidad: cierre censado; si no, tramos; si no, [m2 de LoteMes, null, null, null]. */
+/** m² por calidad: cierre censado; si no, tramos; si no, [m2 de LoteMes, null, null]. */
 export function m2DelLote(cierre: FilaCierre | undefined, tramos: FilaTramoM2 | undefined, meses: FilaLoteMes[]): M2Calidades {
   if (cierre) return censado(cierre);
   if (tramos) {
-    const q: M2Calidades = [num(tramos.primera), num(tramos.segunda), num(tramos.tercera), num(tramos.rotura)];
+    const q: M2Calidades = [num(tramos.primera), num(tramos.segunda), num(tramos.rotura)];
     if (q.some((x) => x !== null)) return q;
   }
-  return [suma(meses.map((m) => num(m.m2))), null, null, null];
+  return [suma(meses.map((m) => num(m.m2))), null, null];
 }
 
 export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unknown }, ahora: Date = new Date()): Promise<RespuestaProduccionC3> {

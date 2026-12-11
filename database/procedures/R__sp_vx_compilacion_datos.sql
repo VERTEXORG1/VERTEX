@@ -6,7 +6,7 @@ GO
 -- R__sp_vx_compilacion_datos.sql
 -- Datos de una linea y un mes ya compilados, para la grafica y el CSV (V016).
 -- Lee ResumenMedicionHora; un CERO cuenta en la linea mientras estuvo en una toma de
--- una caja de esa linea (TomaInversorHistorial -> Tomas -> CajasInversores).
+-- una caja de esa linea, POR SONDA [V038]: LecturasInversor5min.equipo_num -> Tomas -> CajasInversores (no el listado TomaInversorHistorial).
 -- Conjuntos de resultados (siempre los tres, aunque esten vacios):
 --   1) por hora y variable de la linea: hora, variable, unidad, minimo (MIN de los minimos),
 --      promedio (AVG de los promedios de los CEROS), maximo (MAX de los maximos), ceros, muestras
@@ -55,13 +55,14 @@ BEGIN
     SELECT r.equipo_id, r.variable_id, r.hora, r.minimo, r.promedio, r.maximo, r.muestras
     FROM dbo.ResumenMedicionHora r
     WHERE r.hora >= @mes AND r.hora < @sig
+      -- [V038] por SONDA: el equipo cuenta en la linea si en esa hora tuvo lecturas atribuidas (equipo_num) en una toma de una caja de la linea
       AND EXISTS (SELECT 1
-                  FROM dbo.TomaInversorHistorial h
-                  JOIN dbo.Tomas tm            ON tm.toma_id = h.toma_id
+                  FROM dbo.Equipos q
+                  JOIN dbo.LecturasInversor5min li ON li.equipo_num = q.equipo_num
+                                                  AND li.instante > r.hora AND li.instante <= DATEADD(HOUR, 1, r.hora)
+                  JOIN dbo.Tomas tm            ON tm.toma_num = li.toma_num
                   JOIN dbo.CajasInversores c   ON c.caja_id = tm.caja_id AND c.linea_id = @linea_id
-                  WHERE h.equipo_id = r.equipo_id
-                    AND h.desde < DATEADD(HOUR, 1, r.hora)
-                    AND (h.hasta IS NULL OR h.hasta > r.hora));
+                  WHERE q.equipo_id = r.equipo_id);
 
     -- 1) por hora y variable
     SELECT r.hora, v.codigo AS variable, v.unidad,
