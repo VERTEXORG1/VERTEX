@@ -1805,3 +1805,19 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - Archivos: `DECISIONES_CERRADAS.md` (113–116), este ESTADO (sección «Rediseño…»), `database/procedures/R__sp_vx_cierre_mes_archivar.sql`,
   `R__sp_vx_produccion_lote_cerrar.sql`, `R__fn_vx_lote_equipo_mes.sql`, `R__sp_vx_compilacion_mensual.sql`, migraciones V030/V031/V026.
 
+## Siguiente conversación (11/12/2026, 20.ª) · paros abiertos de L3, guion de tramos, luego L5 y L6
+- **Hecho (sin commit):** `database/scripts/minado_L3_lote2/` (agente 09, revisado por Opus; etapa 35 nueva borra avisos falsos de otras líneas; etapa 45
+  borra y resiembra MED-L3 desde el 15/07) y verificador 13 `database/scripts/verificar_L3_lote2.sql` (39 ok / 2 fallos aceptados: motores giran en el
+  cambio de referencia / 4 avisos). Corrida completa: L3-2607-02 Solera 16/07 08:45→11/08 08:45 Col, 1.227.778 piezas exactas; jul 132.901 m² 2.215 kWh,
+  ago 88.099 m² 1.498 kWh; 0 SIN_DATOS de CEROS de L3; L2/L5/L6 iguales; 033/056 (L2) devueltos a PENDIENTE a mano (el detector los cerró).
+- **Norma nueva (usuario, 11/12):** todo es demo; un dato sembrado mal se corrige directo (borrar, mover, cambiar, sin historial ni dilema). Solo los
+  procedimientos no se tocan para acomodar el minado. Está en `06_PROYECTO/CLAUDE.md` y en la memoria.
+- **Abierto 1:** 23 paros EQUIPO SIN_SENAL_WIFI abiertos en L3 desde 16/07 13:00 UTC (MT-041..060, 070D ×2, 008, 065), enlazados a SesionesMarcha
+  del lote 1 (FK_SesMar_paro impide el DELETE). Ver por qué el cierre de sesiones al cambiar de lote los deja abiertos (¿procedimiento?) y corregir.
+- **Abierto 2:** un solo guion de motores de tramo para todas las líneas y meses (mismo perfil de consumo, siguiendo los lotes); luego recalcular los
+  medidores (MED-L3 baja de ~5.000 a ~1.300–2.000 kWh/semana sin tramos).
+- **Para L5 y L6:** guardar el estado de los CambiosEstado de las demás líneas antes y devolverlo al final (el detector con fecha atrás cierra avisos
+  verdaderos); borrar sus SIN_DATOS falsos (detectado 21/07, cerrado antes); nodos de todas las cajas enviando; apagados solo sonda.
+- **Abiertos de antes:** interrupciones 92/93 de L2 (4 errores) se cierran desde la consola. No abrir la Bandeja durante un minado.
+- **Siguiente:** «aprobado» → commit de lo de hoy; luego abierto 1 → abierto 2 → L5 (Crosella) y L6 (Itria) con el guion de L3.
+- **Archivos a leer:** esta sección, `database/scripts/minado_L3_lote2/README.md` y `SEGUIMIENTO_SIEMBRAS.md` (filas 29–34).

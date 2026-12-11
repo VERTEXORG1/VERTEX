@@ -74,3 +74,8 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 ## Reglas de trabajo
 - Respuesta, economía de tokens y cambio de conversación: `CLAUDE.md` global del usuario (se carga solo; no releer este archivo a mano).
 - Frontend: mostrar en `localhost:5173` antes de aprobar.
+
+## Minado demo: los errores se corrigen directo (usuario, 11/12/2026)
+- Todo en VERTEX_PRUEBA es sembrado. Un dato sembrado mal se corrige directo, sin historial ni consulta aparte: fecha mal → se corre; CERO mal →
+  se cambia; señal que falta → se siembra; aviso o lectura falsa → se borra. Se informa en una línea.
+- Lo único que no se toca para acomodar el minado son los procedimientos (sp_vx_*). Un defecto de procedimiento sí se plantea aparte.

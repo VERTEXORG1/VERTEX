@@ -55,6 +55,12 @@ Tipos: `ANOMALÍA` (primera marca que el sistema captura; se acumula hacia el 30
 | 26 | 03/08 09:00 | L2 · L2-2607-02 | 058D | 23/24 | ANOMALÍA | Sobrecorriente 15 min (3.ª de 3) | por verificar |
 | 27 | 21/07 08:00 | L2 · L2-2607-02 | (nodos 54 y 55) | L2-C06, L2-C07 | ERROR DE MINADO | Los nodos de las cajas C06 y C07 dejaron de enviar al terminar el lote A: 2 interrupciones SIN_DATOS abiertas (92 y 93). Deben seguir enviando: cajas conectadas | abierto |
 | 28 | 11/12 (corrección) | L2 · L2-2607-02 | 010, 053D, 058D, 060, 033, 056 | — | CORRECCIÓN | Borrados 6 avisos SIN_DATOS falsos/duplicados (quedan los PENDIENTE verdaderos de 033 y 056); sello de consumo por CERO del lote 2: jul 4 CEROS 1.181 kWh, ago 4 CEROS 523 kWh | por verificar |
+| 29 | 16/07 08:00–08:45 | L3 · L3-2607-02 | (línea) | — | CAMBIO DE REFERENCIA | Paro conectado Cervino blanco → Solera (30x60), sin producción; los 7 motores del lote giran (aceptado) | por verificar |
+| 30 | 16/07 08:05 | L3 · L3-2607-02 | 004, 023, 025 | C09, C06, C04 | ENTRADA EN MARCHA | Apagados en julio, arrancan con el lote 2 (con 059D, 008, 065: 6 puestos / 7 motores) | por verificar |
+| 31 | 16/07 – 11/08 | L3 · L3-2607-02 | 070D, 040, 046, 055 | C02, C07, C10, C08 | CONECTADO APAGADO | Solo la sonda informa al nodo qué CERO está en la toma (sin inversor); 0 SIN_DATOS | por verificar |
+| 32 | 16/07 – 11/08 | L3 · L3-2607-02 | 008, 065 | 42, 45 | ANOMALÍA | Leves con ritmo: 008 temperatura, 065 sobrecorriente; acumulado 3,45 % y 3,62 % (máx. ventana 8,8 % y 11,8 %), lejos del 30 % | por verificar |
+| 33 | 16/07 08:00 | L3 · L3-2607-02 | MT-041..060, 008, 065, 070D | — | ERROR DE MINADO | 23 paros EQUIPO SIN_SENAL_WIFI abiertos (fin vacío), enlazados a SesionesMarcha del lote 1; 008/065 no deberían tenerlo | abierto |
+| 34 | 11/12 (corrección) | L3 · L3-2607-02 | varios | — | CORRECCIÓN | Borrados 9 SIN_DATOS falsos de L3 y 3 duplicados de otras líneas (015, 033, 056); 033/056 verdaderos devueltos a PENDIENTE; MED-L3 semanas 15 y 22/07 resembradas + 29/07 y 05/08 (continuo 01/07–12/08) | por verificar |
 
 Notas de la base al 11/12: 069 es candidato a sobrecorriente en sep–oct (sin anomalía en julio). Solo el relevo de 026 tiene
 evento REEMPLAZADO en CambiosEstado; 015 y 044 lo tienen como SIN_DATOS → MANTENIMIENTO: revisar en el dashboard (filas 12–15).
