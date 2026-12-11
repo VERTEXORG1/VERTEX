@@ -631,6 +631,14 @@ describe('tanda 2c-5: editor Eléctrico', () => {
     expect((await request(app).put('/api/admin/tablas/CodigosFallaInversor/filas/4').set(admin).send({ valores: { grupo: 'NO_EXISTE' }, motivo })).status).toBe(400);
   });
 
+  it('UmbralesInversor: solo viaja el id del ámbito (INVERSOR descarta el modelo)', async () => {
+    const t = tx();
+    const r = await post('UmbralesInversor', { ambito: 'INVERSOR', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '1', inversor_id: '44444444-4444-4444-4444-444444444401', umbral_min: 4, umbral_max: 8 });
+    expect(r.status).toBe(200);
+    expect(par(t, 'modelo_inversor_id')).toBeNull();
+    expect(par(t, 'inversor_id')).toBe('44444444-4444-4444-4444-444444444401');
+  });
+
   it('UmbralesInversor manda @actor_id', async () => {
     const t = tx();
     const r = await post('UmbralesInversor', { ambito: 'MODELO', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '3', umbral_min: '1,5', umbral_max: 20, histeresis: '0.5' });

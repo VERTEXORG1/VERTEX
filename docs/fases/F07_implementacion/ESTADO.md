@@ -809,8 +809,10 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   CausasParo › Editar nombre, Balizas › pila_pct, PlanesMantenimiento › cada_dias). Opus revisa filas y Auditoria.
 - **Commit hecho (11/12, «aprobado»):** 2c-5 + V045 + SP corregidos y 2c-6. Sin push.
 - **Pruebas del usuario con `admin` (11/12, revisadas por Opus):** solo se guardó CausasParo › STANDBY_PRODUCCION (grupo
-  PRODUCCION → CALIDAD; Auditoria con antes/después, EXITO). GA500-L1C01T1 sigue 'Por confirmar'/id 1; Sondas › alias y
-  UmbralesInversor sin registro: siguen pendientes de probar.
+  PRODUCCION → CALIDAD; Auditoria con antes/después, EXITO). Segunda vuelta: GA500-L1C01T1 guardado coherente (GA500/id 1);
+  Sondas › alias 3 × EXITO (vuelto a «Sonda CERO-001 BOMBA»). UmbralesInversor fallaba («El ámbito INVERSOR lleva solo el
+  inversor»: la fila mandaba modelo e inversor) → Opus: `spSegun` en `tablas.formularios.ts` anula el id del otro ámbito + prueba
+  (admin-tablas 58/58, tsc 0; **sin commit**). Repetido: umbral_id 13 INVERSOR GA500-L1C01T2 ACTIVO_MS 4/8/paro 6, EXITO.
 - **Tarea:** tanda 2c-7 Usuarios, mismo patrón (Opus lee firmas en `database/procedures/` y fija el bloque del contrato → agente 08
   Sonnet → Opus: tsc, vitest, GET contra :3000). Luego Producción. Pendientes de mejora nuevos: 16–18.
 - Archivos a leer: esta sección y «Administración tanda 2c-6 · Mecánico».

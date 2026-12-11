@@ -403,6 +403,12 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
   },
   UmbralesInversor: {
     tabla: 'UmbralesInversor', edicion: 'H', sp: 'dbo.sp_vx_umbral_inversor_guardar',
+    // 11/12: la fila muestra modelo e inversor a la vez; el SP rechaza los dos juntos → solo viaja el del ámbito
+    spSegun: (p) => {
+      const ambito = p.find((x) => x[0] === 'ambito')?.[2];
+      const fuera = ambito === 'INVERSOR' ? 'modelo_inversor_id' : ambito === 'MODELO' ? 'inversor_id' : null;
+      return { sp: 'dbo.sp_vx_umbral_inversor_guardar', params: p.map((x) => (x[0] === fuera ? ([x[0], x[1], null] as typeof x) : x)) };
+    },
     campos: [
       { nombre: 'ambito', etiqueta: 'Ámbito', tipo: 'lista', obligatorio: true, sql: 'varchar:8', opciones: LISTA_FIJA(['MODELO', 'INVERSOR']) },
       lista('variable_codigo', 'Variable', true, 'varchar:50', 'variables_cod'),
