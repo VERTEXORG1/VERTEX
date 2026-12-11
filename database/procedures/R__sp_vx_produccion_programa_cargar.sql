@@ -174,7 +174,9 @@ BEGIN
     UPDATE #f
     SET rechazo = NULLIF(CONCAT_WS(N'; ',
             CASE WHEN producto IS NULL THEN N'falta el producto'
-                 WHEN LEN(producto) > 100 THEN N'producto de mas de 100 caracteres' END,
+                 WHEN LEN(producto) > 100 THEN N'producto de mas de 100 caracteres'
+                 WHEN EXISTS (SELECT 1 FROM dbo.ProduccionProductos pp WHERE pp.nombre = producto AND pp.activo = 0)
+                     THEN N'Producto desactivado: activalo en Tablas.' END,
             CASE WHEN formato_txt IS NULL THEN N'falta el formato'
                  WHEN ancho IS NULL OR largo IS NULL OR ancho NOT BETWEEN 1 AND 999 OR largo NOT BETWEEN 1 AND 999
                      THEN N'formato "' + formato_txt + N'" no valido (use p. ej. 60x60)' END,

@@ -130,6 +130,15 @@ describe('Administración del C3', () => {
     expect(abrir).toHaveBeenCalledTimes(1);
   });
 
+  it('Usuarios: «Gestionar usuarios» arriba de la lista abre la gestión', async () => {
+    const abrir = vi.fn();
+    montar(undefined, abrir);
+    fireEvent.click(screen.getByRole('tree').querySelectorAll('button')[3]);
+    await screen.findByText('admin.demo');
+    fireEvent.click(screen.getByRole('button', { name: 'Gestionar usuarios' }));
+    expect(abrir).toHaveBeenCalledTimes(1);
+  });
+
   it('Registros: el árbol muestra las áreas con su número', async () => {
     montar();
     fireEvent.click(screen.getByText('Registros'));

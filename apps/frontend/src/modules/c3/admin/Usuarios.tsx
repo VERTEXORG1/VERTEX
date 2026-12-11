@@ -15,6 +15,10 @@ export function Usuarios({ usuarios, onUsuarios }: { usuarios: UsuarioAdmin[]; o
     <div className={a.g2}>
       <div className={a.pl}>
         <div className={a.plt}><span>Usuarios</span><span>{usuarios.length}</span></div>
+        <div className={a.row} style={{ marginBottom: 10 }}>
+          <button type="button" className={`${a.btn} ${a.pri}`} disabled={!onUsuarios} onClick={onUsuarios}>Gestionar usuarios</button>
+          <span className={a.nota}>crear usuarios y restablecer contraseñas</span>
+        </div>
         <table className={a.tabla}>
           <thead><tr><th>Usuario</th><th>Nombre o área</th><th>Rol base</th><th>Estado</th><th>Último acceso</th></tr></thead>
           <tbody>

@@ -818,6 +818,16 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
+## Mejoras 22 y 23 (11/12/2026, «sí» y «aprobado»; commit)
+- **22 base (09):** V047 `ProduccionProductos.activo` DEFAULT 1 (reversa `scripts/47_revertir_V047.sql`, antes el SP anterior);
+  `@activo` en `sp_vx_producto_guardar`; producto inactivo rechazado en usos nuevos (decisión del usuario: rechazar la fila):
+  `lote_siguiente_elegir` 50404, `precio_producto_guardar` 50400, `produccion_programa_cargar` (rechaza solo esa fila),
+  `programa_modificar` 50409 (aborta el lote de cambios). Verificador aparte `tests/F07_mejora_22_pruebas.sql` 17/0/0;
+  `tests/F07_mejoras_16_21_pruebas.sql` ajustado a la salida nueva (columna activo) y corrido 35/0.
+- **22 backend (08):** campo `activo` en Productos; fuente `productos` (lista de PreciosProducto) con `activo = 1`. 359/359.
+- **23 frontend (07):** botón «Gestionar usuarios» arriba de la lista en `c3/admin/Usuarios.tsx`. 225/225.
+- **Prueba del usuario (Auditoria):** Cervino blanco (54) desactivado y reactivado 2 veces con motivo; no aparece en Precios mientras está inactivo. Conforme.
+
 ## Mejoras 16–21 de Tablas (11/12/2026, «sí» y «aprobado»; commit)
 - **Prueba del usuario (revisada por Opus en Auditoria):** restablecer clave y login de director.produccion1; USUARIO_EDITAR,
   PROD_PRODUCTO_GUARDAR (54), PROD_FORMATO_GUARDAR (59, 90×120), PERSONAL, REPUESTO, PLAN (5) y CAUSA_PARO con motivo. Conforme.

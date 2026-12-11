@@ -44,6 +44,7 @@ BEGIN
     IF @cop_m2 IS NULL OR @cop_m2 < 0 THROW 50400, N'El precio en COP/m2 debe ser 0 o mas.', 1;
     IF @planta_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.Plantas WHERE planta_id = @planta_id) THROW 50400, N'La planta no existe.', 1;
     IF @producto_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id) THROW 50400, N'El producto no existe.', 1;
+    IF @producto_id IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id AND activo = 0) THROW 50400, N'Producto desactivado: activalo en Tablas.', 1;
     IF @formato_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ProduccionFormatos WHERE formato_id = @formato_id) THROW 50400, N'El formato no existe.', 1;
     IF EXISTS (SELECT 1 FROM dbo.CatalogosValores WHERE catalogo = 'CALIDAD_PRODUCTO' AND codigo = @calidad AND activo = 0)
         THROW 50400, N'La calidad esta desactivada: solo existen PRIMERA y SEGUNDA (la rotura no tiene precio).', 1;

@@ -125,7 +125,7 @@ const SQL_OPCIONES: Record<string, string> = {
   lineas_activas: `SELECT CAST(linea_id AS VARCHAR(36)) AS valor, codigo AS etiqueta FROM dbo.Lineas WHERE activo = 1 ORDER BY numero`,
   areas: `SELECT CAST(area_id AS VARCHAR(36)) AS valor, nombre AS etiqueta FROM dbo.Areas ORDER BY nombre`,
   medidores: `SELECT CAST(medidor_id AS VARCHAR(12)) AS valor, codigo AS etiqueta FROM dbo.MedidoresEnergia WHERE activo = 1 ORDER BY codigo`,
-  productos: `SELECT CAST(producto_id AS VARCHAR(12)) AS valor, nombre AS etiqueta FROM dbo.ProduccionProductos ORDER BY nombre`,
+  productos: `SELECT CAST(producto_id AS VARCHAR(12)) AS valor, nombre AS etiqueta FROM dbo.ProduccionProductos WHERE activo = 1 ORDER BY nombre`,
   formatos: `SELECT CAST(formato_id AS VARCHAR(12)) AS valor, codigo AS etiqueta FROM dbo.ProduccionFormatos ORDER BY ancho_cm, largo_cm`,
   plantas_cod: `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.Plantas ORDER BY planta_num`,
   plantas_cod_activas: `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.Plantas WHERE activo = 1 ORDER BY planta_num`,
@@ -283,7 +283,7 @@ const SQL_FILAS_EDITABLES: Record<string, string> = {
   Usuarios: `SELECT CAST(u.usuario_id AS VARCHAR(36)) AS id, u.username, u.nombre, u.email,
     (SELECT TOP (1) r.codigo FROM dbo.UsuarioRoles ur JOIN dbo.Roles r ON r.rol_id = ur.rol_id WHERE ur.usuario_id = u.usuario_id ORDER BY r.codigo) AS rol_codigo,
     u.activo FROM dbo.Usuarios u`,
-  ProduccionProductos: `SELECT p.producto_id AS id, p.nombre, p.espesor_mm, p.esmalte_g_m2, p.absorcion FROM dbo.ProduccionProductos p`,
+  ProduccionProductos: `SELECT p.producto_id AS id, p.nombre, p.espesor_mm, p.esmalte_g_m2, p.absorcion, p.activo FROM dbo.ProduccionProductos p`,
   ProduccionFormatos: `SELECT f.formato_id AS id, f.ancho_cm, f.largo_cm FROM dbo.ProduccionFormatos f`,
   Roles: `SELECT CAST(r.rol_id AS VARCHAR(36)) AS id, r.codigo, r.nombre, r.descripcion, r.activo FROM dbo.Roles r`,
 };

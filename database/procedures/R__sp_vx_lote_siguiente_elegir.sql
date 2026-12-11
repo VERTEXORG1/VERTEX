@@ -110,6 +110,8 @@ BEGIN
     BEGIN
         IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id)
             THROW 50404, N'El producto no existe.', 1;
+        IF EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id AND activo = 0)
+            THROW 50404, N'Producto desactivado: activalo en Tablas.', 1;
         IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionFormatos WHERE formato_id = @formato_id)
             THROW 50404, N'El formato no existe.', 1;
 

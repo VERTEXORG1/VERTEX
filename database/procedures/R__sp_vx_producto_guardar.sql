@@ -3,15 +3,16 @@ SET ANSI_NULLS ON;
 GO
 
 -- ============================================================
--- R__sp_vx_producto_guardar.sql  (F07, mejora 20; requiere V046)
+-- R__sp_vx_producto_guardar.sql  (F07, mejoras 20 y 22; requiere V046 y V047)
 -- Alta o edicion de un producto (dbo.ProduccionProductos). @producto_id NULL = alta; con id = edicion.
 --   @nombre         obligatorio al crear; unico sin distinguir mayusculas (50409); hasta 100. Al editar NULL = sin cambio.
 --   @espesor_mm     > 0 (DECIMAL(4,1)); @esmalte_g_m2 > 0 (DECIMAL(6,1)); @absorcion hasta 20 caracteres.
 --                   NULL = sin cambio al editar (opcionales al crear).
+--   @activo         baja logica (V047): 1 activo, 0 inactivo. NULL = sin cambio al editar; al crear NULL = 1.
 --   @motivo         opcional: si no llega, texto automatico («Producto creado/editado: nombre»).
 -- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403, DENEGADO auditado). Producto inexistente: 50404. Valor invalido: 50400.
 -- Audita PROD_PRODUCTO_GUARDAR con antes/despues. Sin cambios reales al editar: cambio = 0 y no audita.
--- Devuelve: producto_id, nombre, espesor_mm, esmalte_g_m2, absorcion, creado (0/1), cambio (0/1).
+-- Devuelve: producto_id, nombre, espesor_mm, esmalte_g_m2, absorcion, activo, creado (0/1), cambio (0/1).
 -- Re-ejecutable (CREATE OR ALTER).
 -- ============================================================
 
@@ -22,6 +23,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_vx_producto_guardar
     @espesor_mm    DECIMAL(4, 1) = NULL,
     @esmalte_g_m2  DECIMAL(6, 1) = NULL,
     @absorcion     VARCHAR(20) = NULL,
+    @activo        BIT = NULL,
     @ip_origen     VARCHAR(45) = NULL,
     @motivo        NVARCHAR(300) = NULL
 AS
@@ -57,22 +59,23 @@ BEGIN
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @id)
                 THROW 50404, N'El producto no existe.', 1;
-            SET @antes = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion FROM dbo.ProduccionProductos WHERE producto_id = @id
+            SET @antes = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion, activo FROM dbo.ProduccionProductos WHERE producto_id = @id
                           FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
             UPDATE dbo.ProduccionProductos
             SET nombre = ISNULL(@nombre, nombre), espesor_mm = ISNULL(@espesor_mm, espesor_mm),
-                esmalte_g_m2 = ISNULL(@esmalte_g_m2, esmalte_g_m2), absorcion = ISNULL(@absorcion, absorcion)
+                esmalte_g_m2 = ISNULL(@esmalte_g_m2, esmalte_g_m2), absorcion = ISNULL(@absorcion, absorcion),
+                activo = ISNULL(@activo, activo)
             WHERE producto_id = @id;
-            SET @despues = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion FROM dbo.ProduccionProductos WHERE producto_id = @id
+            SET @despues = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion, activo FROM dbo.ProduccionProductos WHERE producto_id = @id
                             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
             IF @antes = @despues SET @cambio = 0;
         END
         ELSE
         BEGIN
-            INSERT INTO dbo.ProduccionProductos (nombre, espesor_mm, esmalte_g_m2, absorcion)
-            VALUES (@nombre, @espesor_mm, @esmalte_g_m2, @absorcion);
+            INSERT INTO dbo.ProduccionProductos (nombre, espesor_mm, esmalte_g_m2, absorcion, activo)
+            VALUES (@nombre, @espesor_mm, @esmalte_g_m2, @absorcion, ISNULL(@activo, 1));
             SET @id = SCOPE_IDENTITY(); SET @creado = 1;
-            SET @despues = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion FROM dbo.ProduccionProductos WHERE producto_id = @id
+            SET @despues = (SELECT nombre, espesor_mm, esmalte_g_m2, absorcion, activo FROM dbo.ProduccionProductos WHERE producto_id = @id
                             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
         END
 
@@ -92,7 +95,7 @@ BEGIN
         THROW;
     END CATCH
 
-    SELECT p.producto_id, p.nombre, p.espesor_mm, p.esmalte_g_m2, p.absorcion, @creado AS creado, @cambio AS cambio
+    SELECT p.producto_id, p.nombre, p.espesor_mm, p.esmalte_g_m2, p.absorcion, p.activo, @creado AS creado, @cambio AS cambio
     FROM dbo.ProduccionProductos p WHERE p.producto_id = @id;
 END
 GO

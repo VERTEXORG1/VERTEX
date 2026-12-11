@@ -1121,7 +1121,7 @@ describe('F07: Usuarios, Productos y Formatos con editor', () => {
   it('Productos: alta y edición con decimales (4,1 y 6,1), @producto_id solo al editar', async () => {
     const f = await request(app).get('/api/admin/tablas/ProduccionProductos/formulario').set(admin);
     expect(f.body.edicion).toBe('VAE');
-    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['nombre', 'espesor_mm', 'esmalte_g_m2', 'absorcion']);
+    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['nombre', 'espesor_mm', 'esmalte_g_m2', 'absorcion', 'activo']);
     const t = tx();
     expect((await post('ProduccionProductos', { nombre: 'Kalahari', espesor_mm: '8,5', esmalte_g_m2: 120.5, absorcion: 'BIII' })).status).toBe(200);
     expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_producto_guardar');
@@ -1139,6 +1139,10 @@ describe('F07: Usuarios, Productos y Formatos con editor', () => {
     expect(par(t2, 'producto_id')).toBe(4);
     expect(par(t2, 'nombre')).toBeNull();
     expect(par(t2, 'espesor_mm')).toBe(9);
+    const t3 = tx();
+    expect((await put('ProduccionProductos', 4, { activo: false })).status).toBe(200);
+    expect(par(t3, 'activo')).toBe(false);
+    expect(par(t3, 'nombre')).toBeNull();
   });
 
   it('Formatos: ancho y largo 1–999; @formato_id solo al editar; duplicado 409', async () => {

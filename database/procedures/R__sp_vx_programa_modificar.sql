@@ -133,6 +133,8 @@ BEGIN
             IF @producto IS NOT NULL
             BEGIN
                 SELECT @producto_id = producto_id FROM dbo.ProduccionProductos WHERE nombre = @producto;
+                IF @producto_id IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.ProduccionProductos WHERE producto_id = @producto_id AND activo = 0)
+                    THROW 50409, N'Producto desactivado: activalo en Tablas.', 1;
                 IF @producto_id IS NULL
                 BEGIN
                     INSERT INTO dbo.ProduccionProductos (nombre) VALUES (@producto);

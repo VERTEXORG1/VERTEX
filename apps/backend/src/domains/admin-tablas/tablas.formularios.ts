@@ -647,6 +647,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       { ...num('espesor_mm', 'Espesor (mm)', false, 4, 1, 'mayor que 0'), min: 0 },
       { ...num('esmalte_g_m2', 'Esmalte (g/m²)', false, 6, 1, 'mayor que 0'), min: 0 },
       txt('absorcion', 'Absorción', false, 'varchar:20'),
+      { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, sql: 'bit' },
     ],
   },
   ProduccionFormatos: {

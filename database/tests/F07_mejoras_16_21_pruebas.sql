@@ -27,7 +27,7 @@ DECLARE @A2  UNIQUEIDENTIFIER = (SELECT usuario_id FROM dbo.Usuarios WHERE usern
 DECLARE @pre NVARCHAR(MAX) = CONCAT(N'DECLARE @ADM UNIQUEIDENTIFIER=''', @ADM, N''',@ING UNIQUEIDENTIFIER=''', @ING, N''',@DIR UNIQUEIDENTIFIER=''', @DIR,
     N''',@TEC UNIQUEIDENTIFIER=''', @TEC, N''',@T2 UNIQUEIDENTIFIER=''', @T2, N''',@A2 UNIQUEIDENTIFIER=''', @A2, N'''; ');
 DECLARE @UT NVARCHAR(400) = N'DECLARE @t TABLE(usuario_id UNIQUEIDENTIFIER,username VARCHAR(50),nombre NVARCHAR(100),email NVARCHAR(150),rol VARCHAR(50),activo BIT,cambio BIT); ';
-DECLARE @PT NVARCHAR(400) = N'DECLARE @t TABLE(producto_id INT,nombre NVARCHAR(100),espesor_mm DECIMAL(4,1),esmalte_g_m2 DECIMAL(6,1),absorcion VARCHAR(20),creado BIT,cambio BIT); ';
+DECLARE @PT NVARCHAR(400) = N'DECLARE @t TABLE(producto_id INT,nombre NVARCHAR(100),espesor_mm DECIMAL(4,1),esmalte_g_m2 DECIMAL(6,1),absorcion VARCHAR(20),activo BIT,creado BIT,cambio BIT); ';
 DECLARE @FT NVARCHAR(400) = N'DECLARE @t TABLE(formato_id INT,formato NVARCHAR(12),ancho_cm SMALLINT,largo_cm SMALLINT,area_m2 DECIMAL(9,4),creado BIT,cambio BIT); ';
 DECLARE @sING NVARCHAR(400) = N'DELETE FROM dbo.UsuarioRoles WHERE usuario_id=@ING; INSERT dbo.UsuarioRoles(usuario_id,rol_id,asignado_por) SELECT @ING,rol_id,@ADM FROM dbo.Roles WHERE codigo=''ING_MANTENIMIENTO''; ';
 DECLARE @sA2 NVARCHAR(400) = N'INSERT dbo.UsuarioRoles(usuario_id,rol_id,asignado_por) SELECT @A2,rol_id,@ADM FROM dbo.Roles WHERE codigo=''ADMINISTRADOR''; ';
