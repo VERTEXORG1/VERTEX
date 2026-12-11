@@ -1,7 +1,7 @@
 import { llamarAdmin } from '../../consola/adminApi';
 import type { Espacio } from '../../consola/espacio/espacio.service';
 import type { GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
-import type { NuevaVigencia, RespuestaCatalogoTablas, RespuestaParametros, RespuestaTabla } from '../../../contracts/tablas';
+import type { FormularioTabla, NuevaVigencia, RespuestaCatalogoTablas, RespuestaGuardado, RespuestaParametros, RespuestaTabla, ValoresFila } from '../../../contracts/tablas';
 
 /** Servicios de la pestaña Administración del C3: solo ADMINISTRADOR; las fechas llegan en UTC */
 
@@ -129,3 +129,10 @@ export function fetchParametros(ambito: string, ambitoId: string, todos: boolean
   return llamarAdmin<RespuestaParametros>(`/api/admin/parametros?${q.toString()}`).then((r) => r.filas);
 }
 export const guardarVigencia = (cuerpo: NuevaVigencia) => llamarAdmin<RespuestaParametros>('/api/admin/parametros', { method: 'POST', body: cuerpo });
+
+/** Tablas del C3 (tanda 2c): formulario de edición, alta de filas y edición de una fila (solo VAE) */
+export const fetchFormulario = (tabla: string) => llamarAdmin<FormularioTabla>(`/api/admin/tablas/${encodeURIComponent(tabla)}/formulario`);
+export const guardarFilas = (tabla: string, filas: ValoresFila[], motivo: string) =>
+  llamarAdmin<RespuestaGuardado>(`/api/admin/tablas/${encodeURIComponent(tabla)}/filas`, { method: 'POST', body: { filas, motivo } });
+export const editarFila = (tabla: string, id: number | string, valores: ValoresFila, motivo: string) =>
+  llamarAdmin<RespuestaGuardado>(`/api/admin/tablas/${encodeURIComponent(tabla)}/filas/${id}`, { method: 'PUT', body: { valores, motivo } });

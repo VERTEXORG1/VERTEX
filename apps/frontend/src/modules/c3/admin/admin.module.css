@@ -94,3 +94,10 @@
   .cfgl { display: none; }
   .cfgsel { display: block; }
 }
+
+/* Tablas 2c: editor (boceto: tabT, preciosCalidadPlano) */
+.exito { border: 1px solid var(--ok); color: var(--ok); border-radius: 3px; padding: 7px 12px; font-size: 12px; }
+.rt { text-align: right; }
+.subt { font: 600 10.5px var(--m); letter-spacing: 0.16em; color: var(--mute); text-transform: uppercase; margin: 12px 0 6px; }
+.ro { color: var(--mute); }
+.chk { width: auto; }

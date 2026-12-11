@@ -1,11 +1,16 @@
 import { ReglaError } from '../identity/identity.repository';
-import { AMBITOS, type Ambito, type ColumnaTabla, type NuevaVigencia, type RespuestaCatalogoTablas, type RespuestaParametros, type RespuestaTabla } from './admin-tablas.types';
+import { AMBITOS, type Ambito, type CampoFormulario, type ColumnaTabla, type FormularioTabla, type NuevaVigencia, type PrecioCelda, type RespuestaCatalogoTablas, type RespuestaGuardado, type RespuestaParametros, type RespuestaTabla, type ValoresFila } from './admin-tablas.types';
+import { FORMULARIOS, validarFilaTabla, validarMotivo, type FormularioDef } from './tablas.formularios';
+import { escritura, type Parametro } from '../admin-planta/admin-planta.db';
+import sql from 'mssql';
 import { TAB_SEC } from './tablas.catalogo';
 import * as repo from './admin-tablas.repository';
 
 export const LIMITE_DEFECTO = 200;
 export const LIMITE_MAXIMO = 500;
 const SENSIBLE = /hash|password|contrasena|token|secret|salt/i;
+const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo']);
+const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'ParametrosHistorial']);
 const TABLAS_PERMITIDAS = new Set(TAB_SEC.flatMap((s) => s[2].map((t) => t[0])));
 
 const contar = (v: unknown): number | null => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
@@ -27,6 +32,7 @@ export async function listarCatalogo(): Promise<RespuestaCatalogoTablas> {
         queGuarda,
         edicion,
         vaciaPermitida: vacia !== 0,
+        conEditor: CON_EDITOR.has(tabla),
         filas: conteos.get(tabla) ?? null,
       })),
     })),
@@ -126,4 +132,135 @@ export async function guardarVigencia(usuarioId: string, cuerpo: unknown, ip: st
   const v = validarVigencia(cuerpo);
   await repo.guardarParametro(usuarioId, v, ip);
   return listarParametros(null, null, 0);
+}
+
+/* ───────────── Tanda 2c-1: formularios y guardado por tabla (Energía) ───────────── */
+
+function definicion(tabla: string): FormularioDef {
+  const def = Object.prototype.hasOwnProperty.call(FORMULARIOS, tabla) ? FORMULARIOS[tabla] : undefined;
+  if (!def) throw new ReglaError(404, 'La tabla no tiene editor.');
+  return def;
+}
+
+const filaValor = (v: unknown): string | number | boolean | null =>
+  v == null ? null : typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : String(v);
+
+const dia = (v: unknown): string | null => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? null : String(v).slice(0, 10));
+
+/** Matriz producto·formato × calidad; «General» si producto y formato son NULL */
+function celdas(filas: Record<string, unknown>[]): PrecioCelda[] {
+  return filas.map((f) => {
+    const productoId = f.producto_id == null ? null : Number(f.producto_id);
+    const formatoId = f.formato_id == null ? null : Number(f.formato_id);
+    const nombre = [f.producto == null ? null : String(f.producto), f.formato == null ? null : String(f.formato)].filter(Boolean).join(' ');
+    return {
+      productoId,
+      formatoId,
+      productoFormato: productoId == null && formatoId == null ? 'General' : nombre,
+      calidad: String(f.calidad),
+      calidadActiva: Boolean(f.calidad_activa),
+      copM2: f.cop_m2 == null ? null : Number(f.cop_m2),
+      desde: dia(f.desde),
+      hasta: dia(f.hasta),
+    };
+  });
+}
+
+/** GET /api/admin/tablas/:tabla/formulario */
+export async function formulario(tabla: string): Promise<FormularioTabla> {
+  const def = definicion(tabla);
+  const fuentes = [...new Set(def.campos.map((c) => c.fuente).filter((x): x is string => !!x))];
+  const lista = await Promise.all(fuentes.map((f) => repo.leerOpciones(f)));
+  const porFuente = new Map(fuentes.map((f, i) => [f, lista[i]]));
+  const campos: CampoFormulario[] = def.campos.map(({ sql: _s, fuente, ...c }) => (fuente ? { ...c, opciones: porFuente.get(fuente) ?? [] } : c));
+  if (def.campos.some((c) => c.fuente === 'plantas_cod')) {
+    const activas = await repo.leerOpciones('plantas_cod_activas');
+    if (activas.length === 1) for (const c of campos) if (c.nombre === 'planta_codigo') c.porDefecto = activas[0].valor;
+  }
+  const r: FormularioTabla = { tabla, edicion: def.edicion, campos };
+  if (def.porFila) {
+    const nombres = def.campos.map((c) => c.nombre);
+    r.filasEditables = (await repo.leerFilasEditables(tabla)).map((f) => ({
+      id: ID_GUID.has(tabla) ? String(f.id) : Number(f.id),
+      valores: Object.fromEntries(nombres.map((n) => [n, filaValor(f[n])])),
+    }));
+  }
+  if (tabla === 'MedidoresEnergia') {
+    r.filasEditables = (await repo.leerMedidores()).map((f) => ({
+      id: Number(f.medidor_id),
+      valores: { codigo: String(f.codigo), alcance: String(f.alcance), planta_id: f.planta_id == null ? null : String(f.planta_id), linea_id: f.linea_id == null ? null : String(f.linea_id), area_id: f.area_id == null ? null : String(f.area_id), activo: Boolean(f.activo) },
+    }));
+  }
+  if (tabla === 'PreciosProducto') {
+    const [precios, iva] = await Promise.all([repo.leerPreciosMatriz(), repo.leerIva()]);
+    r.precios = celdas(precios);
+    const n = iva == null ? Number.NaN : Number(iva.replace(',', '.'));
+    r.ivaPct = Number.isFinite(n) ? n : null;
+  }
+  return r;
+}
+
+/** POST /api/admin/tablas/:tabla/filas: todas las filas en una transacción; si una falla, ninguna se guarda */
+export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unknown, ip: string | null): Promise<RespuestaGuardado> {
+  const def = definicion(tabla);
+  const c = (cuerpo ?? {}) as { filas?: unknown; motivo?: unknown };
+  if (!Array.isArray(c.filas) || c.filas.length === 0) throw new ReglaError(400, 'Indica al menos una fila.');
+  if (c.filas.length > 200) throw new ReglaError(400, 'Demasiadas filas (máximo 200).');
+  const motivo = validarMotivo(c.motivo);
+  const lotes = c.filas.map((f, i) => {
+    try {
+      return validarFilaTabla(def, f);
+    } catch (e) {
+      throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
+    }
+  });
+  const tx = await repo.abrirTransaccion();
+  try {
+    for (let i = 0; i < lotes.length; i++) {
+      try {
+        const sel = def.spSegun ? def.spSegun(lotes[i]) : { sp: def.sp, params: lotes[i] };
+        await tx.ejecutar(sel.sp, [...escritura(usuarioId, ip), [def.motivoParam ?? 'motivo', sql.NVarChar(300), motivo], ...sel.params]);
+      } catch (e) {
+        throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
+      }
+    }
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+  return { guardadas: lotes.length };
+}
+
+/** PUT /api/admin/tablas/:tabla/filas/:id (solo VAE) */
+export async function editarFila(usuarioId: string, tabla: string, idCrudo: unknown, cuerpo: unknown, ip: string | null): Promise<RespuestaGuardado> {
+  const def = definicion(tabla);
+  if (def.edicion !== 'VAE' || (!def.idParam && !def.porFila)) throw new ReglaError(405, 'Esta tabla es un historial: solo se agregan vigencias nuevas.');
+  const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const id: number | string | null = ID_GUID.has(tabla) ? (GUID.test(String(idCrudo)) ? String(idCrudo) : null) : /^\d{1,9}$/.test(String(idCrudo)) ? Number(idCrudo) : null;
+  if (id == null) throw new ReglaError(400, 'El identificador de la fila no es válido.');
+  const c = (cuerpo ?? {}) as { valores?: unknown; motivo?: unknown };
+  const motivo = validarMotivo(c.motivo);
+  let valores = c.valores;
+  let extra: Parametro[] = [];
+  if (def.porFila) {
+    // 2c-2: las claves (códigos) salen de la fila guardada, no del cuerpo
+    const fila = (await repo.leerFilasEditables(tabla, id))[0];
+    if (!fila) throw new ReglaError(404, 'La fila no existe.');
+    if (valores === null || typeof valores !== 'object' || Array.isArray(valores)) throw new ReglaError(400, 'La fila no es válida.');
+    const resto: ValoresFila = { ...(valores as ValoresFila) };
+    for (const k of def.campos) if (k.clave) resto[k.nombre] = filaValor(fila[k.nombre]);
+    valores = resto;
+    if (def.plantaDeFila && fila.planta_codigo != null) extra = [['planta_codigo', sql.VarChar(20), String(fila.planta_codigo)]];
+  }
+  const params = validarFilaTabla(def, valores);
+  const tx = await repo.abrirTransaccion();
+  try {
+    await tx.ejecutar(def.sp, [...escritura(usuarioId, ip), ['motivo', sql.NVarChar(300), motivo], ...(def.idParam ? ([[def.idParam, sql.Int, id]] as Parametro[]) : []), ...extra, ...params]);
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+  return { guardadas: 1 };
 }

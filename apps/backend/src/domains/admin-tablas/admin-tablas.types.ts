@@ -35,6 +35,7 @@ export interface TablaCatalogo {
   edicion: Edicion;
   vaciaPermitida: boolean;
   filas: number | null;  // null si no se pudo contar
+  conEditor: boolean;    // tanda 2c: Agregar/Editar habilitados
 }
 
 export interface SectorTablas {
@@ -80,3 +81,48 @@ export interface NuevaVigencia {
   vigenteDesde: string | null; // ISO UTC; el formulario manda el día de Colombia a las 05:00Z
   motivo: string;
 }
+
+// ── Tanda 2c (contrato fijado por el orquestador, 11/12/2026; copiado tal cual del frontend) ──
+export type TipoCampo = 'texto' | 'numero' | 'fecha' | 'lista' | 'booleano';
+
+export interface OpcionCampo { valor: string; etiqueta: string; }
+
+export interface CampoFormulario {
+  nombre: string;          // = nombre del parámetro del SP sin «@» (codigo, alcance, linea_id, kwh, desde…)
+  etiqueta: string;        // texto en español para la cabecera
+  tipo: TipoCampo;
+  obligatorio: boolean;
+  opciones?: OpcionCampo[]; // solo tipo 'lista'
+  porDefecto?: string | null;
+  ayuda?: string;          // title del input (p. ej. «vacío = vigencia abierta»)
+  clave?: boolean;         // 2c-2: parte de la clave de la fila; en «Editar» va en solo lectura (el PUT la ignora)
+}
+
+export type ValorCampo = string | number | boolean | null;
+export type ValoresFila = Record<string, ValorCampo>; // clave = CampoFormulario.nombre
+
+export interface FilaEditable { id: number | string; valores: ValoresFila; } // string = PK GUID (Areas)
+
+export interface PrecioCelda {
+  productoId: number | null;   // null = precio general
+  formatoId: number | null;
+  productoFormato: string;     // «Kalahari Beige 60×60» o «General»
+  calidad: string;             // PRIMERA, SEGUNDA, TERCERA
+  calidadActiva: boolean;      // TERCERA = false (V044): fila visible, input deshabilitado «sin precio · desactivada»
+  copM2: number | null;        // vigente; null = sin precio
+  desde: string | null;        // 'AAAA-MM-DD'
+  hasta: string | null;
+}
+
+export interface FormularioTabla {
+  tabla: string;
+  edicion: Edicion;
+  campos: CampoFormulario[];
+  filasEditables?: FilaEditable[]; // solo VAE
+  precios?: PrecioCelda[];         // solo PreciosProducto: combinaciones de ProgramasMensuales ∪ PreciosProducto vigentes
+  ivaPct?: number | null;          // solo PreciosProducto
+}
+
+export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }
+export interface EditarFila { valores: ValoresFila; motivo: string; }
+export interface RespuestaGuardado { guardadas: number; }

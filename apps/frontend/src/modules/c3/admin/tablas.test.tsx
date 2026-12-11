@@ -104,3 +104,169 @@ describe('Administración › Tablas', () => {
     expect(screen.getByLabelText('Clave')).toBeTruthy();
   });
 });
+
+const CAT_ENE = {
+  sectores: [{
+    codigo: 'ene', nombre: 'Energía',
+    tablas: [
+      { tabla: 'MedidoresEnergia', queGuarda: 'medidores', edicion: 'VAE', vaciaPermitida: false, filas: 2, conEditor: true },
+      { tabla: 'TarifasEnergia', queGuarda: 'tarifas', edicion: 'H', vaciaPermitida: false, filas: 1, conEditor: true },
+      { tabla: 'PreciosProducto', queGuarda: 'precios', edicion: 'H', vaciaPermitida: true, filas: 0, conEditor: true },
+      { tabla: 'Lineas', queGuarda: 'líneas', edicion: 'VAE', vaciaPermitida: false, filas: 1, conEditor: true },
+    ],
+  }],
+};
+const FORM_MED = {
+  tabla: 'MedidoresEnergia', edicion: 'VAE',
+  campos: [
+    { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true },
+    { nombre: 'kw', etiqueta: 'Potencia kW', tipo: 'numero', obligatorio: false, ayuda: 'vacío = sin dato' },
+    { nombre: 'linea_id', etiqueta: 'Línea', tipo: 'lista', obligatorio: false, opciones: [{ valor: '1', etiqueta: 'L1' }] },
+    { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, porDefecto: 'true' },
+  ],
+  filasEditables: [
+    { id: 1, valores: { codigo: 'M-1', kw: 5, linea_id: '1', activo: true } },
+    { id: 2, valores: { codigo: 'M-2', kw: null, linea_id: null, activo: true } },
+  ],
+};
+const FORM_TAR = { tabla: 'TarifasEnergia', edicion: 'H', campos: [{ nombre: 'valor', etiqueta: 'Valor kWh', tipo: 'numero', obligatorio: true }, { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: false }] };
+const FORM_PRE = {
+  tabla: 'PreciosProducto', edicion: 'H', campos: [], ivaPct: 19,
+  precios: [
+    { productoId: 1, formatoId: 2, productoFormato: 'Kalahari 60×60', calidad: 'PRIMERA', calidadActiva: true, copM2: 40000, desde: '2026-12-01', hasta: null },
+    { productoId: 1, formatoId: 2, productoFormato: 'Kalahari 60×60', calidad: 'SEGUNDA', calidadActiva: true, copM2: null, desde: null, hasta: null },
+    { productoId: 1, formatoId: 2, productoFormato: 'Kalahari 60×60', calidad: 'TERCERA', calidadActiva: false, copM2: null, desde: null, hasta: null },
+  ],
+};
+
+describe('Administración › Tablas · edición 2c-1', () => {
+  beforeEach(() => {
+    llamar.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => {
+      if (path === '/api/admin/tablas') return CAT_ENE;
+      if (path.endsWith('/formulario')) return path.includes('Medidores') ? FORM_MED : path.includes('Tarifas') ? FORM_TAR : FORM_PRE;
+      if (init?.method) return { guardadas: 1 };
+      if (path.startsWith('/api/admin/tablas/')) return { ...GRILLA, tabla: 'X' };
+      throw new Error(`ruta sin simular ${path}`);
+    });
+  });
+
+  it('botones según edición: H con Editar deshabilitado y title, VAE activo', async () => {
+    montar('TarifasEnergia');
+    const ed = await screen.findByRole('button', { name: 'Editar' });
+    expect((ed as HTMLButtonElement).disabled).toBe(true);
+    expect(ed.getAttribute('title')).toBe('Historial inmutable: solo se agrega; la fila nueva cierra la vigente');
+    expect(screen.getByRole('button', { name: '+ Agregar vigencia' })).toBeTruthy();
+    cleanup();
+    montar('MedidoresEnergia');
+    expect((await screen.findByRole('button', { name: 'Editar' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('Agregar pinta los campos, motivo corto bloquea y el POST lleva los valores', async () => {
+    montar('MedidoresEnergia');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Agregar' }));
+    const cod = await screen.findByLabelText('Código');
+    expect(screen.getByLabelText('Potencia kW').getAttribute('title')).toBe('vacío = sin dato');
+    expect((screen.getByLabelText('Activo') as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(cod, { target: { value: 'M-9' } });
+    fireEvent.change(screen.getByLabelText('Potencia kW'), { target: { value: '7.5' } });
+    fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'corto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Escribe el motivo del cambio (al menos 10 caracteres).')).toBeTruthy();
+    expect(llamar.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+    fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'alta del medidor nuevo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/MedidoresEnergia/filas', {
+      method: 'POST',
+      body: { filas: [{ codigo: 'M-9', kw: 7.5, linea_id: null, activo: true }], motivo: 'alta del medidor nuevo' },
+    }));
+    expect(await screen.findByText('Guardado: 1 fila(s) en MedidoresEnergia. Queda en Registros › Tablas.')).toBeTruthy();
+    expect(screen.queryByLabelText('Código')).toBeNull();
+  });
+
+  it('campo obligatorio vacío y error del backend visibles', async () => {
+    montar('TarifasEnergia');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Agregar vigencia' }));
+    await screen.findByLabelText('Valor kWh');
+    fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'tarifa nueva de diciembre' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Falta el campo obligatorio «Valor kWh».')).toBeTruthy();
+    llamar.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === '/api/admin/tablas') return CAT_ENE;
+      if (path.endsWith('/formulario')) return FORM_TAR;
+      if (init?.method) throw new Error('Fila 1: valor fuera de rango');
+      if (path.startsWith('/api/admin/tablas/')) return GRILLA;
+      throw new Error(`ruta sin simular ${path}`);
+    });
+    fireEvent.change(screen.getByLabelText('Valor kWh'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Fila 1: valor fuera de rango')).toBeTruthy();
+  });
+
+  it('Editar de MedidoresEnergia manda PUT solo de la fila cambiada', async () => {
+    montar('MedidoresEnergia');
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    const kw = await screen.findByLabelText('Potencia kW · 2');
+    expect(screen.queryByLabelText('Código · 1')).toBeNull(); // 1.ª columna solo lectura
+    fireEvent.change(kw, { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'potencia de placa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/MedidoresEnergia/filas/2', {
+      method: 'PUT',
+      body: { valores: { codigo: 'M-2', kw: 12, linea_id: null, activo: true }, motivo: 'potencia de placa' },
+    }));
+    expect(llamar.mock.calls.filter((c) => c[1]?.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('campos clave: varios en solo lectura en Editar y el PUT solo sale si cambia un campo no clave', async () => {
+    const GUID = '3F2504E0-4F89-11D3-9A0C-0305E82C3301';
+    const FORM_K = {
+      tabla: 'Lineas', edicion: 'VAE',
+      campos: [
+        { nombre: 'planta', etiqueta: 'Planta', tipo: 'texto', obligatorio: true, clave: true },
+        { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true, clave: true },
+        { nombre: 'nombre', etiqueta: 'Nombre', tipo: 'texto', obligatorio: false },
+      ],
+      filasEditables: [{ id: GUID, valores: { planta: 'P1', codigo: 'L1', nombre: 'Línea 1' } }],
+    };
+    const base = llamar.getMockImplementation()!;
+    llamar.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => path.endsWith('/Lineas/formulario') ? FORM_K : base(path, init));
+    montar('Lineas');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Agregar' }));
+    expect(await screen.findByLabelText('Planta')).toBeTruthy(); // en Agregar son editables
+    expect(screen.getByLabelText('Código')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const nombre = await screen.findByLabelText(`Nombre · ${GUID}`);
+    expect(screen.queryByLabelText(`Planta · ${GUID}`)).toBeNull();
+    expect(screen.queryByLabelText(`Código · ${GUID}`)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'sin cambios reales' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('No hay filas cambiadas.')).toBeTruthy();
+    expect(llamar.mock.calls.some((c) => c[1]?.method === 'PUT')).toBe(false);
+    fireEvent.change(nombre, { target: { value: 'Línea uno' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith(`/api/admin/tablas/Lineas/filas/${GUID}`, {
+      method: 'PUT',
+      body: { valores: { planta: 'P1', codigo: 'L1', nombre: 'Línea uno' }, motivo: 'sin cambios reales' },
+    }));
+  });
+
+  it('PreciosProducto: plano con TERCERA deshabilitada, IVA calculado y POST solo de celdas cambiadas', async () => {
+    montar('PreciosProducto');
+    const p2 = await screen.findByLabelText('Precio sin IVA Kalahari 60×60 SEGUNDA');
+    expect((screen.getByLabelText('Precio sin IVA Kalahari 60×60 TERCERA') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByLabelText('Precio sin IVA Kalahari 60×60 TERCERA').getAttribute('placeholder')).toBe('sin precio · desactivada');
+    expect(screen.getByText('Con IVA 19 %')).toBeTruthy();
+    expect(screen.getByText((40000 * 1.19).toLocaleString('es-CO'))).toBeTruthy();
+    expect(screen.getByText('Historial')).toBeTruthy();
+    fireEvent.change(p2, { target: { value: '38000' } });
+    fireEvent.change(screen.getByLabelText('Motivo de las vigencias'), { target: { value: 'precio de diciembre' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar vigencias' }));
+    expect(await screen.findByText('Escribe la fuente del precio.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Fuente'), { target: { value: 'lista Corona' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar vigencias' }));
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/PreciosProducto/filas', {
+      method: 'POST',
+      body: { filas: [{ producto_id: 1, formato_id: 2, calidad: 'SEGUNDA', cop_m2: 38000, desde: null, hasta: null, fuente: 'lista Corona', es_estimado: true }], motivo: 'precio de diciembre' },
+    }));
+  });
+});

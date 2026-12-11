@@ -33,3 +33,27 @@ export async function postParametros(req: Request, res: Response) {
     responderError(res, err, 'guardar parámetro');
   }
 }
+
+export async function getFormulario(req: Request, res: Response) {
+  try {
+    res.json(await svc.formulario(String(req.params.tabla)));
+  } catch (err) {
+    responderError(res, err, 'formulario de tabla');
+  }
+}
+
+export async function postFilas(req: Request, res: Response) {
+  try {
+    res.json(await svc.guardarFilas(req.usuario!.userId, String(req.params.tabla), req.body, ipDe(req)));
+  } catch (err) {
+    responderError(res, err, 'guardar filas');
+  }
+}
+
+export async function putFila(req: Request, res: Response) {
+  try {
+    res.json(await svc.editarFila(req.usuario!.userId, String(req.params.tabla), req.params.id, req.body, ipDe(req)));
+  } catch (err) {
+    responderError(res, err, 'editar fila');
+  }
+}

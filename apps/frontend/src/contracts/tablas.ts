@@ -35,6 +35,7 @@ export interface TablaCatalogo {
   edicion: Edicion;
   vaciaPermitida: boolean;
   filas: number | null;  // null si no se pudo contar
+  conEditor: boolean;    // tanda 2c: Agregar/Editar habilitados
 }
 
 export interface SectorTablas {
@@ -80,3 +81,116 @@ export interface NuevaVigencia {
   vigenteDesde: string | null; // ISO UTC; el formulario manda el día de Colombia a las 05:00Z
   motivo: string;
 }
+
+/* ───────────────────────── Tanda 2c (11/12/2026): edición por tabla ─────────────────────────
+ * 2c-1 = sector Energía: MedidoresEnergia (VAE), LecturasMedidorEnergia, TarifasEnergia, CostosUnitarios,
+ * PreciosProducto, PreciosRepuesto (H). Las demás tablas siguen con Editar/Agregar deshabilitados «Tanda siguiente».
+ * Boceto: configAdmin (2245–2256) — botones «+ Agregar» («+ Agregar vigencia» en H) y «Editar» (deshabilitado en H con
+ * title «Historial inmutable: solo se agrega; la fila nueva cierra la vigente»), UN input «Motivo del cambio» y «Guardar»
+ * para toda la tabla; tabT (2143): Editar abre las celdas salvo la 1.ª columna (clave), Agregar pone una fila vacía arriba;
+ * PreciosProducto usa preciosCalidadPlano (1801–1807): producto·formato × calidad, $/m² sin IVA editable, «Con IVA» =
+ * precio × (1 + IVA_PCT/100) calculado, desde/hasta, «Guardar vigencias».
+ *
+ * Catálogo: TablaCatalogo gana `conEditor` (true solo en tablas con editor en esta tanda o anteriores: ParametrosHistorial
+ * y las 6 de Energía).
+ *
+ * GET /api/admin/tablas/:tabla/formulario → FormularioTabla (404 si la tabla no tiene editor)
+ *   Opciones de las listas leídas de la base: medidores activos, plantas, líneas (L<numero>), áreas, repuestos,
+ *   catálogos CONCEPTO_COSTO, FRANJA_TARIFA y CALIDAD_PRODUCTO (activos). `filasEditables` solo en VAE (≤ 500).
+ *   En PreciosProducto trae además `precios` (matriz) e `ivaPct` (parámetro IVA_PCT vigente, GLOBAL).
+ *
+ * POST /api/admin/tablas/:tabla/filas  { filas: ValoresFila[], motivo } → RespuestaGuardado
+ *   Agrega (VAE: alta; H: vigencia nueva, el SP cierra la vigente). Varias filas = una sola transacción: si una falla,
+ *   no se guarda ninguna y el error dice el número de fila (1..n).
+ * PUT  /api/admin/tablas/:tabla/filas/:id { valores: ValoresFila, motivo } → RespuestaGuardado (solo VAE)
+ *
+ * Guardar = el SP de la tabla con @actor_id = sesión y @ip_origen; el SP verifica ADMINISTRADOR, exige motivo ≥ 10
+ * caracteres y audita (sp_vx_planta_auditar). THROW 50400 → 400, 50403 → 403, 50404 → 404, 50409 → 409, { error } = mensaje
+ * del SP. Validación previa en el backend: tabla con editor, campos conocidos, obligatorios presentes, tipos.
+ *   MedidoresEnergia        sp_vx_medidor_guardar           (@medidor_id = :id en PUT)
+ *   LecturasMedidorEnergia  sp_vx_medidor_lectura_registrar
+ *   TarifasEnergia          sp_vx_tarifa_energia_guardar
+ *   CostosUnitarios         sp_vx_costo_unitario_guardar    (valor único o rango mín–máx)
+ *   PreciosProducto         sp_vx_precio_producto_guardar   (TERCERA desactivada por V044: el SP la rechaza)
+ *   PreciosRepuesto         sp_vx_precio_repuesto_guardar
+ * Fechas DATE como 'AAAA-MM-DD' (día de Colombia), sin hora.
+ *
+ * 2c-2 = sector Planta (Plantas, Areas, Lineas, TramosLinea, CajasInversores, Lugares: VAE; UbicacionesActivo: H).
+ *   Estos SP se identifican por códigos, no por id: en PUT el backend lee la fila por :id y toma de ella los campos `clave`
+ *   (los que vengan en el cuerpo se ignoran). En edición, NULL en un SP = «sin cambio».
+ *   Plantas sp_vx_planta_guardar · Areas sp_vx_area_guardar · Lineas sp_vx_linea_guardar · TramosLinea sp_vx_tramo_guardar ·
+ *   CajasInversores sp_vx_caja_guardar (también fija el número de tomas activas) · Lugares sp_vx_lugar_guardar (@lugar_id) ·
+ *   UbicacionesActivo sp_vx_equipo_mover (el motivo va en @nota). Tomas queda sin editor: no hay SP por toma (se cuentan en la caja).
+ *
+ * 2c-3 = sector Red (11/12/2026).
+ *   Nodos (VAE, :id = nodo_id GUID, clave mac) sp_vx_nodo_registrar_editar: mac (clave), nombre, tipo (CAJA|PILOTO|RECEPTOR_BANCO),
+ *     fecha_instalacion (vacío = hoy al registrar), intervalo_envio_min (1–1440; vacío = parámetro INTERVALO_REGISTRO_MIN),
+ *     dispositivo_codigo (lista: Dispositivos NODO activos sin nodo + el del propio nodo; vacío = 'NODO-<MAC>' al registrar,
+ *     al editar conserva), lugar_id (vacío en Editar = quitar el lugar → el backend manda -1). firmware_version no se edita
+ *     (la informa el ESP32). Ni la lista ni las filas leen Dispositivos.clave_hash.
+ *   Dispositivos: SIN editor. No hay SP que lo edite: el dispositivo NODO nace al registrar el nodo y la clave no se toca desde
+ *     Tablas (nunca se muestra ni se devuelve).
+ *   AsignacionNodoCaja (H): una fila nueva = asignar o retirar. Campos mac (nodos que no son RECEPTOR_BANCO), caja_codigo (cajas
+ *     activas; vacío = retirar el nodo de su caja) y confirmar_traslado (sí/no, por defecto no). Caja indicada →
+ *     sp_vx_nodo_asignar_caja (cierra la vigente del nodo y de la caja; 409 TRASLADO_/REEMPLAZO_REQUIERE_CONFIRMACION hasta marcar
+ *     confirmar_traslado); caja vacía → sp_vx_nodo_retirar_caja (cierra la vigente; historial intacto). Hora = ahora UTC.
+ *   PuntosAcceso (VAE, :id = ap_id, clave planta_codigo + nombre) sp_vx_punto_acceso_guardar: planta_codigo y nombre (clave), bssid
+ *     (12 hex, con o sin «:»/«-»), lado_codigo (LADO_PLANTA), referencia, activo. NULL = sin cambio (bssid y referencia no se vacían).
+ *
+ * 2c-4 = sector Parámetros y catálogos (11/12/2026). ParametrosHistorial ya tenía editor (tanda 2); los espejos (V) y
+ *   GraficasGuardadas siguen en solo lectura; Variables queda sin editor (no hay SP: SP nuevo, agente 09, «sí» aparte).
+ *   Los tres SP se identifican por código (porFila, NULL = sin cambio):
+ *   CatalogosValores (:id = valor_id) sp_vx_catalogo_valor_guardar: catalogo y codigo (clave; catalogo = lista de los existentes,
+ *     en Agregar se puede escribir uno nuevo: tipo texto), nombre (obligatorio), orden (vacío = el siguiente), activo.
+ *   TiposEquipo (:id = tipo_equipo_id GUID) sp_vx_tipo_equipo_guardar: codigo (clave), nombre, descripcion, es_movil, usa_roles,
+ *     prefijo_codigo, activo.
+ *   PerfilesEquipo (:id = perfil_id GUID) sp_vx_perfil_equipo_guardar: codigo (clave), tipo_equipo_codigo (clave: no cambia
+ *     después de crearse), nombre, descripcion, motores_esperados, sondas_esperadas, tomas_esperadas, funciones (texto: códigos
+ *     de FuncionesMotor separados por coma; si se envía REEMPLAZA las del perfil), activo.
+ */
+
+export type TipoCampo = 'texto' | 'numero' | 'fecha' | 'lista' | 'booleano';
+
+export interface OpcionCampo { valor: string; etiqueta: string; }
+
+export interface CampoFormulario {
+  nombre: string;          // = nombre del parámetro del SP sin «@» (codigo, alcance, linea_id, kwh, desde…)
+  etiqueta: string;        // texto en español para la cabecera
+  tipo: TipoCampo;
+  obligatorio: boolean;
+  opciones?: OpcionCampo[]; // solo tipo 'lista'
+  porDefecto?: string | null;
+  ayuda?: string;          // title del input (p. ej. «vacío = vigencia abierta»)
+  clave?: boolean;         // 2c-2: parte de la clave de la fila; en «Editar» va en solo lectura (el PUT la ignora)
+  min?: number;            // 2c-3: rango de un entero (intervalo_envio_min 1–1440); el backend lo valida
+  max?: number;
+}
+
+export type ValorCampo = string | number | boolean | null;
+export type ValoresFila = Record<string, ValorCampo>; // clave = CampoFormulario.nombre
+
+export interface FilaEditable { id: number | string; valores: ValoresFila; } // string = PK GUID (Areas)
+
+export interface PrecioCelda {
+  productoId: number | null;   // null = precio general
+  formatoId: number | null;
+  productoFormato: string;     // «Kalahari Beige 60×60» o «General»
+  calidad: string;             // PRIMERA, SEGUNDA, TERCERA
+  calidadActiva: boolean;      // TERCERA = false (V044): fila visible, input deshabilitado «sin precio · desactivada»
+  copM2: number | null;        // vigente; null = sin precio
+  desde: string | null;        // 'AAAA-MM-DD'
+  hasta: string | null;
+}
+
+export interface FormularioTabla {
+  tabla: string;
+  edicion: Edicion;
+  campos: CampoFormulario[];
+  filasEditables?: FilaEditable[]; // solo VAE
+  precios?: PrecioCelda[];         // solo PreciosProducto: combinaciones de ProgramasMensuales ∪ PreciosProducto vigentes
+  ivaPct?: number | null;          // solo PreciosProducto
+}
+
+export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }
+export interface EditarFila { valores: ValoresFila; motivo: string; }
+export interface RespuestaGuardado { guardadas: number; }

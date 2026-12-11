@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { ejecutarConsulta, ejecutarSp, traducir } from '../admin-planta/admin-planta.db';
+import { ejecutarConsulta, ejecutarSp, traducir, type Parametro } from '../admin-planta/admin-planta.db';
 
 /*
  * Lectura de tablas de la lista blanca. El nombre de tabla llega ya validado contra la lista blanca (servicio) y
@@ -114,3 +114,189 @@ export async function guardarParametro(
     ['sin_auditoria', sql.Bit, 0],
   ]);
 }
+
+/* ───────────── Tanda 2c-1: formularios de edición (Energía). SQL fijo; los valores van como parámetros ───────────── */
+
+type Opc = { valor: string; etiqueta: string };
+
+const SQL_OPCIONES: Record<string, string> = {
+  plantas: `SELECT CAST(planta_id AS VARCHAR(36)) AS valor, nombre AS etiqueta FROM dbo.Plantas ORDER BY planta_num`,
+  lineas: `SELECT CAST(linea_id AS VARCHAR(36)) AS valor, 'L' + CAST(numero AS VARCHAR(10)) AS etiqueta FROM dbo.Lineas ORDER BY numero`,
+  areas: `SELECT CAST(area_id AS VARCHAR(36)) AS valor, nombre AS etiqueta FROM dbo.Areas ORDER BY nombre`,
+  medidores: `SELECT CAST(medidor_id AS VARCHAR(12)) AS valor, codigo AS etiqueta FROM dbo.MedidoresEnergia WHERE activo = 1 ORDER BY codigo`,
+  productos: `SELECT CAST(producto_id AS VARCHAR(12)) AS valor, nombre AS etiqueta FROM dbo.ProduccionProductos ORDER BY nombre`,
+  formatos: `SELECT CAST(formato_id AS VARCHAR(12)) AS valor, codigo AS etiqueta FROM dbo.ProduccionFormatos ORDER BY ancho_cm, largo_cm`,
+  plantas_cod: `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.Plantas ORDER BY planta_num`,
+  plantas_cod_activas: `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.Plantas WHERE activo = 1 ORDER BY planta_num`,
+  areas_cod: `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.Areas ORDER BY nombre`,
+  lineas_cod: `SELECT codigo AS valor, 'L' + CAST(numero AS VARCHAR(10)) + N' · ' + nombre AS etiqueta FROM dbo.Lineas ORDER BY numero`,
+  tramos_cod: `SELECT t.codigo AS valor, 'L' + CAST(l.numero AS VARCHAR(10)) + N' · ' + t.codigo AS etiqueta
+    FROM dbo.TramosLinea t JOIN dbo.Lineas l ON l.linea_id = t.linea_id ORDER BY l.numero, t.orden`,
+  lugares_cod: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Lugares ORDER BY codigo`,
+  lugares_id: `SELECT CAST(lugar_id AS VARCHAR(12)) AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.Lugares WHERE activa = 1 ORDER BY codigo`,
+  nodos_caja: `SELECT mac AS valor, mac + N' · ' + nombre AS etiqueta FROM dbo.Nodos WHERE tipo <> 'RECEPTOR_BANCO' ORDER BY mac`,
+  cajas_activas: `SELECT codigo AS valor, codigo AS etiqueta FROM dbo.CajasInversores WHERE activa = 1 ORDER BY linea, posicion`,
+  dispositivos_nodo: `SELECT d.codigo AS valor, d.codigo + N' · ' + d.nombre AS etiqueta FROM dbo.Dispositivos d
+    WHERE d.tipo = 'NODO' AND ((d.activo = 1 AND NOT EXISTS (SELECT 1 FROM dbo.Nodos n WHERE n.dispositivo_id = d.dispositivo_id))
+      OR EXISTS (SELECT 1 FROM dbo.Nodos n2 WHERE n2.dispositivo_id = d.dispositivo_id)) ORDER BY d.codigo`,
+  tipos_equipo: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM dbo.TiposEquipo ORDER BY codigo`,
+  repuestos: `SELECT CAST(repuesto_id AS VARCHAR(12)) AS valor, codigo + N' — ' + nombre AS etiqueta FROM dbo.Repuestos ORDER BY codigo`,
+};
+
+/** Opciones de una lista: fuente fija ('plantas', 'lineas'…) o catálogo activo ('cat:NOMBRE') */
+export async function leerOpciones(fuente: string): Promise<Opc[]> {
+  try {
+    const req = new sql.Request();
+    let texto = SQL_OPCIONES[fuente];
+    if (fuente.startsWith('cat:')) {
+      req.input('catalogo', sql.VarChar(30), fuente.slice(4));
+      texto = `SELECT codigo AS valor, nombre AS etiqueta FROM dbo.CatalogosValores WHERE catalogo = @catalogo AND activo = 1 ORDER BY orden, codigo`;
+    }
+    if (!texto) return [];
+    const r = await req.query(texto);
+    return ((r.recordset ?? []) as Fila[]).map((f) => ({ valor: String(f.valor), etiqueta: String(f.etiqueta) }));
+  } catch (err) {
+    throw traducir(err);
+  }
+}
+
+/** Todas las filas de MedidoresEnergia (≤ 500) para el editor VAE */
+export async function leerMedidores(): Promise<Fila[]> {
+  return ejecutarConsulta(`SELECT TOP (500) medidor_id, CAST(planta_id AS VARCHAR(36)) AS planta_id, codigo, alcance,
+    CAST(linea_id AS VARCHAR(36)) AS linea_id, CAST(area_id AS VARCHAR(36)) AS area_id, activo
+    FROM dbo.MedidoresEnergia ORDER BY medidor_id`);
+}
+
+/** Tanda 2c-2: filas editables por tabla; cada consulta devuelve `id` + una columna por campo del formulario (en códigos) */
+const SQL_FILAS_EDITABLES: Record<string, string> = {
+  Plantas: `SELECT p.planta_num AS id, p.codigo, p.nombre, p.ciudad, p.descripcion, p.zona_horaria, p.moneda, p.opera_24_7, p.activo
+    FROM dbo.Plantas p`,
+  Areas: `SELECT CAST(a.area_id AS VARCHAR(36)) AS id, a.codigo, p.codigo AS planta_codigo, a.nombre, a.descripcion, a.activo, a.tiene_totalizador
+    FROM dbo.Areas a JOIN dbo.Plantas p ON p.planta_id = a.planta_id`,
+  Lineas: `SELECT l.linea_num AS id, l.codigo, p.codigo AS planta_codigo, l.numero, l.nombre, a.codigo AS area_codigo, v.codigo AS lado_codigo,
+    l.centro_costo, l.descripcion, l.activo
+    FROM dbo.Lineas l JOIN dbo.Plantas p ON p.planta_id = l.planta_id
+    LEFT JOIN dbo.Areas a ON a.area_id = l.area_id LEFT JOIN dbo.CatalogosValores v ON v.valor_id = l.lado_valor_id`,
+  TramosLinea: `SELECT t.tramo_id AS id, t.codigo, l.codigo AS linea_codigo, p.codigo AS planta_codigo, t.nombre, t.orden, t.proceso, t.longitud_m,
+    t.velocidad_nominal_m_min, t.m_min_por_hz, t.activo
+    FROM dbo.TramosLinea t JOIN dbo.Lineas l ON l.linea_id = t.linea_id JOIN dbo.Plantas p ON p.planta_id = l.planta_id`,
+  CajasInversores: `SELECT c.caja_num AS id, l.codigo AS linea_codigo, p.codigo AS planta_codigo, c.posicion,
+    (SELECT COUNT(*) FROM dbo.Tomas x WHERE x.caja_id = c.caja_id AND x.activa = 1) AS tomas, t.codigo AS tramo_codigo,
+    c.ubicacion, c.observaciones, c.guardamotor_riel, c.activa
+    FROM dbo.CajasInversores c JOIN dbo.Lineas l ON l.linea_id = c.linea_id JOIN dbo.Plantas p ON p.planta_id = l.planta_id
+    LEFT JOIN dbo.TramosLinea t ON t.tramo_id = c.tramo_id`,
+  Lugares: `SELECT g.lugar_id AS id, g.codigo, g.nombre, tv.codigo AS tipo_codigo, pd.codigo AS padre_codigo, l.codigo AS linea_codigo,
+    c.codigo AS caja_codigo, t.codigo AS tramo_codigo, g.referencia, g.x_m, g.y_m, g.ancho_m, g.alto_m, g.activa
+    FROM dbo.Lugares g JOIN dbo.CatalogosValores tv ON tv.valor_id = g.tipo_valor_id
+    LEFT JOIN dbo.Lugares pd ON pd.lugar_id = g.padre_lugar_id LEFT JOIN dbo.Lineas l ON l.linea_id = g.linea_id
+    LEFT JOIN dbo.CajasInversores c ON c.caja_id = g.caja_id LEFT JOIN dbo.TramosLinea t ON t.tramo_id = g.tramo_id`,
+  Nodos: `SELECT CAST(n.nodo_id AS VARCHAR(36)) AS id, n.mac, n.nombre, n.tipo, CONVERT(VARCHAR(10), n.fecha_instalacion, 23) AS fecha_instalacion,
+    n.intervalo_envio_min, d.codigo AS dispositivo_codigo, CAST(n.lugar_id AS VARCHAR(12)) AS lugar_id
+    FROM dbo.Nodos n LEFT JOIN dbo.Dispositivos d ON d.dispositivo_id = n.dispositivo_id`,
+  PuntosAcceso: `SELECT a.ap_id AS id, p.codigo AS planta_codigo, a.nombre, a.bssid, v.codigo AS lado_codigo, a.referencia, a.activo
+    FROM dbo.PuntosAcceso a JOIN dbo.Plantas p ON p.planta_id = a.planta_id LEFT JOIN dbo.CatalogosValores v ON v.valor_id = a.lado_valor_id`,
+  CatalogosValores: `SELECT c.valor_id AS id, c.catalogo, c.codigo, c.nombre, c.orden, c.activo FROM dbo.CatalogosValores c`,
+  TiposEquipo: `SELECT CAST(t.tipo_equipo_id AS VARCHAR(36)) AS id, t.codigo, t.nombre, t.descripcion, t.es_movil, t.usa_roles, t.prefijo_codigo, t.activo
+    FROM dbo.TiposEquipo t`,
+  PerfilesEquipo: `SELECT CAST(p.perfil_id AS VARCHAR(36)) AS id, p.codigo, t.codigo AS tipo_equipo_codigo, p.nombre, p.descripcion,
+    p.motores_esperados, p.sondas_esperadas, p.tomas_esperadas,
+    (SELECT STRING_AGG(f.codigo, ',') WITHIN GROUP (ORDER BY f.codigo)
+       FROM dbo.PerfilesEquipoFuncion pf JOIN dbo.FuncionesMotor f ON f.funcion_motor_id = pf.funcion_motor_id
+       WHERE pf.perfil_id = p.perfil_id) AS funciones, p.activo
+    FROM dbo.PerfilesEquipo p JOIN dbo.TiposEquipo t ON t.tipo_equipo_num = p.tipo_equipo_num`,
+};
+
+/** Orden de las filas editables cuando no basta el id (CatalogosValores puede pasar de 500 filas) */
+const ORDEN_FILAS_EDITABLES: Record<string, string> = { CatalogosValores: 'x.catalogo, x.orden, x.id' };
+
+/** Filas editables (≤ 500) de una tabla 2c-2, o solo la de `id`; [] si la tabla no tiene consulta */
+export async function leerFilasEditables(tabla: string, id?: number | string): Promise<Fila[]> {
+  const base = Object.prototype.hasOwnProperty.call(SQL_FILAS_EDITABLES, tabla) ? SQL_FILAS_EDITABLES[tabla] : undefined;
+  if (!base) return [];
+  try {
+    const req = new sql.Request();
+    let donde = '';
+    if (id !== undefined) {
+      if (typeof id === 'string') req.input('id', sql.VarChar(36), id);
+      else req.input('id', sql.BigInt, id);
+      donde = 'WHERE x.id = @id';
+    }
+    const r = await req.query(`SELECT TOP (500) x.* FROM (${base}) x ${donde} ORDER BY ${Object.prototype.hasOwnProperty.call(ORDEN_FILAS_EDITABLES, tabla) ? ORDEN_FILAS_EDITABLES[tabla] : 'x.id'}`);
+    return (r.recordset ?? []) as Fila[];
+  } catch (err) {
+    throw traducir(err);
+  }
+}
+
+/** Matriz de precios: (producto, formato) de lotes con programa ∪ precios vigentes, por cada calidad, con el precio vigente hoy (Colombia) */
+export const SQL_PRECIOS_MATRIZ = `
+DECLARE @hoy DATE = CAST(DATEADD(HOUR, -5, SYSUTCDATETIME()) AS DATE);
+WITH combos AS (
+  SELECT l.producto_id, l.formato_id FROM dbo.ProduccionLotes l WHERE l.programa_id IS NOT NULL AND l.producto_id IS NOT NULL
+  UNION
+  SELECT p.producto_id, p.formato_id FROM dbo.PreciosProducto p WHERE p.hasta IS NULL OR p.hasta >= @hoy)
+SELECT c.producto_id, c.formato_id, pr.nombre AS producto, f.codigo AS formato, cv.codigo AS calidad, cv.activo AS calidad_activa,
+       v.cop_m2, v.desde, v.hasta
+FROM combos c
+CROSS JOIN (SELECT valor_id, codigo, orden, activo FROM dbo.CatalogosValores WHERE catalogo = 'CALIDAD_PRODUCTO') cv
+LEFT JOIN dbo.ProduccionProductos pr ON pr.producto_id = c.producto_id
+LEFT JOIN dbo.ProduccionFormatos f ON f.formato_id = c.formato_id
+OUTER APPLY (SELECT TOP (1) x.cop_m2, x.desde, x.hasta FROM dbo.PreciosProducto x
+             WHERE x.calidad_valor_id = cv.valor_id AND ISNULL(x.producto_id, -1) = ISNULL(c.producto_id, -1)
+               AND ISNULL(x.formato_id, -1) = ISNULL(c.formato_id, -1) AND x.desde <= @hoy AND (x.hasta IS NULL OR x.hasta >= @hoy)
+             ORDER BY x.desde DESC, x.precio_id DESC) v
+ORDER BY CASE WHEN c.producto_id IS NULL AND c.formato_id IS NULL THEN 1 ELSE 0 END, pr.nombre, f.ancho_cm, f.largo_cm, cv.orden`;
+
+export const leerPreciosMatriz = (): Promise<Fila[]> => ejecutarConsulta(SQL_PRECIOS_MATRIZ);
+
+/** IVA_PCT vigente GLOBAL (texto) o null */
+export async function leerIva(): Promise<string | null> {
+  const f = await ejecutarConsulta(`SELECT TOP (1) valor FROM dbo.ParametrosHistorial
+    WHERE clave = 'IVA_PCT' AND ambito = 'GLOBAL' AND vigente_hasta IS NULL ORDER BY vigente_desde DESC`);
+  return f.length ? String(f[0].valor) : null;
+}
+
+/** Transacción de varias filas: ejecutar(sp, parámetros) · commit · rollback (tolera una transacción ya abortada por el SP) */
+export interface TransaccionSp {
+  ejecutar(sp: string, parametros: Parametro[]): Promise<void>;
+  commit(): Promise<void>;
+  rollback(): Promise<void>;
+}
+
+export async function abrirTransaccion(): Promise<TransaccionSp> {
+  const tx = new sql.Transaction();
+  try {
+    await tx.begin();
+  } catch (err) {
+    throw traducir(err);
+  }
+  let abierta = true;
+  return {
+    async ejecutar(sp, parametros) {
+      try {
+        const req = new sql.Request(tx);
+        for (const [n, t, v] of parametros) req.input(n, t, v);
+        await req.execute(sp);
+      } catch (err) {
+        throw traducir(err);
+      }
+    },
+    async commit() {
+      await tx.commit();
+      abierta = false;
+    },
+    async rollback() {
+      if (!abierta) return;
+      abierta = false;
+      try {
+        await tx.rollback(); // el SP (XACT_ABORT) pudo cerrarla ya: se ignora ese error
+      } catch {
+        /* transacción ya revertida */
+      }
+    },
+  };
+}
+
+/** Solo para pruebas: texto del SQL fijo de filas editables y de opciones */
+export const SQL_FILAS_EDITABLES_TEST = SQL_FILAS_EDITABLES;
+export const SQL_OPCIONES_TEST = SQL_OPCIONES;
