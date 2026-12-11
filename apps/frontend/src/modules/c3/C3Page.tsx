@@ -17,6 +17,7 @@ import { BandejaC3 } from './BandejaC3';
 import { MantenimientoC3 } from './MantenimientoC3';
 import { EnergiaC3 } from './EnergiaC3';
 import { RedC3 } from './RedC3';
+import { GraficasC3, GraficasCol, GraficasProvider } from './GraficasC3';
 import { EquiposC3 } from './EquiposC3';
 import { PlantaC3 } from './PlantaC3';
 import { ProduccionC3 } from './ProduccionC3';
@@ -163,6 +164,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   }, [limpiar, visibles]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
+  const enGraf = pestana === 'graf' && esAdmin;
   const { sub: subAdmin, abrir: abrirAdmin } = useAdmin();
   useEffect(() => {
     if (enAdmin) abrirAdmin();
@@ -187,6 +189,8 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
     contenido = <EnergiaC3 />;
   } else if (pestana === 'red') {
     contenido = <RedC3 />;
+  } else if (pestana === 'graf' && esAdmin) {
+    contenido = <GraficasC3 />;
   } else if (pestana === 'mant') {
     contenido = <MantenimientoC3 onIrPestana={setPestana} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
@@ -258,9 +262,14 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
           <span className={styles.actualizado}>Actualizado {fechaHoraColombia(arbol.data.actualizado)}</span>
         )}
       </div>
+      <GraficasProvider activo={enGraf}>
       {enAdmin ? (
         <aside className={styles.col} aria-label="Administración">
           <ArbolAdmin />
+        </aside>
+      ) : enGraf ? (
+        <aside className={styles.col} aria-label="Variables de las gráficas">
+          <div className={styles.colsc}><GraficasCol /></div>
         </aside>
       ) : (
         <aside className={styles.col} aria-label="Árbol de la planta">
@@ -277,6 +286,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
         </aside>
       )}
       <main className={styles.main}>{contenido}</main>
+      </GraficasProvider>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { periodoRouter } from './domains/periodo/periodo.routes';
 import { mantenimientoRouter } from './domains/mantenimiento/mantenimiento.routes';
 import { energiaRouter } from './domains/energia/energia.routes';
 import { redRouter } from './domains/red/red.routes';
+import { graficasRouter } from './domains/graficas/graficas.routes';
 import { capturaRouter } from './domains/captura/captura.routes';
 import { equiposRouter } from './domains/equipos/equipos.routes';
 import { identityRouter } from './domains/identity/identity.routes';
@@ -63,6 +64,7 @@ export function createApp() {
   app.use('/api/mantenimiento', mantenimientoRouter);
   app.use('/api/energia', energiaRouter);
   app.use('/api/red', redRouter);
+  app.use('/api/graficas', graficasRouter);
   app.use('/api/series', seriesRouter);
   app.use('/api/dashboard', dashboardRouter);
 

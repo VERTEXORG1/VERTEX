@@ -818,6 +818,29 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
+## Fase 3 · pestaña Gráficas (11/12/2026, «sí» al plan y a la corrida; sin commit)
+- Contrato `contracts/graficas.ts` (Opus): 37 variables del GV con fuente/escala, ámbitos C/K/L/P/T, agr 5/h/d, solo ADMINISTRADOR,
+  período = mes Colombia de la última LI5 (julio).
+- **Base (09, revisión Opus PARSEONLY OK; aplicado con `scripts/48_aplicar_graficas.sh`, reversa `48_revertir_graficas.sql`):**
+  `sp_vx_graficas_objetos/series/bandas/listar`, `sp_vx_grafica_vista_guardar`, `sp_vx_grafica_borrar`. **Incidente:** el nombre
+  inicial `sp_vx_grafica_guardar` pisó el SP del cierre mensual (SVG de GraficasMensuales); restaurado reaplicando
+  `R__sp_vx_compilaciones_listar.sql` (sin cambios en git) y renombrado. La copia previa del guion 48 pierde la 1.ª línea (`tail -n +3`): corregir.
+- **Verificador 13:** `tests/F07_graficas_pruebas.sql` 80 OK / 0 FALLO / 7 INFO; cuadre contra LI5 por hora y día; base igual.
+  INFO: nombre de vista > 100 se trunca en el SP (el backend ya valida 1–100).
+- **Backend (08):** `domains/graficas/`, `/api/graficas` (objetos, series, vistas GET/POST/DELETE). tsc 0, vitest 395/395.
+- **Frontend (07):** `c3/GraficasC3.tsx`, `c3/graficas/{datosGraficas,graficasSvg,graficas.service}.ts`, `graficas.css`, test; `C3Page.tsx`. tsc -b 0, vitest 238/238.
+- **Opus contra :3000 (token admin):** objetos 200 (C 70, K 60, L 6, T 106, P 1 «Cerámica Italia - Cúcuta»); series C/L/K 200 en
+  0,4–1 s; P 5 min recorta a 48 h con nota (0,5 s); sin token 401. Sin datos en julio: anom, hh, m2/kwh de tramos, paros (0), EVENTO (0).
+- **Falta:** el usuario la ve en :5173 → «aprobado» → commit local.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 11.ª) · Fase 3: pestaña Gráficas
+- **Hecho:** Administración completa (8 sectores de Tablas) y mejoras 12–23 de `PENDIENTES_MEJORA.md` (commits `96a345f`, `45880f7`);
+  6 commits locales sin push. Abiertas: mejoras 1–11 (se atienden al final, en lista).
+- **Tarea:** seguir la Fase 3 en el orden acordado (sección «Siguiente conversación (11/12/2026, 4.ª)»): Administración ✔ →
+  **Gráficas** → repaso del resto. Una pestaña a la vez, el boceto C3 manda. Primero mostrar el plan en 4 líneas y esperar «sí».
+- Pendiente aparte (encargo propio): CERO con lecturas y mantenimiento fuera del rango leído no sale en la dona.
+- Archivos a leer: esta sección, la del 11/12 4.ª y el boceto C3 de Gráficas (buscar su ruta en «Boceto C3 · árbol único», 443).
+
 ## Mejoras 22 y 23 (11/12/2026, «sí» y «aprobado»; commit)
 - **22 base (09):** V047 `ProduccionProductos.activo` DEFAULT 1 (reversa `scripts/47_revertir_V047.sql`, antes el SP anterior);
   `@activo` en `sp_vx_producto_guardar`; producto inactivo rechazado en usos nuevos (decisión del usuario: rechazar la fila):

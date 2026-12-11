@@ -14,6 +14,7 @@ export default defineConfig({
       'src/domains/mantenimiento/tests/**/*.spec.ts',
       'src/domains/energia/tests/**/*.spec.ts',
       'src/domains/red/tests/**/*.spec.ts',
+      'src/domains/graficas/tests/**/*.spec.ts',
       'src/domains/series/tests/**/*.spec.ts',
       'src/domains/cambios-estado/tests/**/*.spec.ts',
       'src/domains/auditoria/tests/**/*.spec.ts',
