@@ -1,0 +1,20 @@
+-- 30_derivados.sql (minado L2 lote 2): derivados normales de las lecturas, con @desde EXPLICITO = inicio del dia 21/07 de Colombia (05:00 UTC): interrupciones, cambios de estado y paros dia a dia hasta el fin de las lecturas.
+-- El paro de cambio de formato ya lo registro la etapa 15. La revision del corte por linea (muro) recorta cada linea a su ultima lectura: L2 avanza sola hasta el 05/08 19:00 UTC; las demas lineas no cambian (idempotente; 00_conteo lo comprueba).
+-- Avisos SIN_DATOS CERRADOS falsos de 010/033/053/056/060 (21/07 y 27/07): ver etapa 00 (BORRA_SD) y README.
+SET NOCOUNT ON; SET XACT_ABORT ON;
+IF DB_NAME() <> 'VERTEX_PRUEBA' THROW 50000, N'Solo VERTEX_PRUEBA.', 1;
+--#INCLUDE plan.inc.sql
+IF NOT EXISTS (SELECT 1 FROM dbo.LecturasInversor5min li JOIN dbo.Tomas tm ON tm.toma_num = li.toma_num JOIN dbo.CajasInversores cj ON cj.caja_id = tm.caja_id WHERE cj.linea = @lin AND li.instante > @l0)
+    THROW 50002, N'No hay lecturas nuevas de la linea: corre antes la etapa 20.', 1;
+DECLARE @pn INT, @d DATETIME2(0) = @rev_desde, @h DATETIME2(0), @np INT = 0;
+EXEC dbo.sp_vx_interrupciones_revisar @desde = @rev_desde, @hasta = @rev_hasta, @planta_nuevas = @pn OUTPUT, @silencioso = 1;
+-- (11/12, Opus) el detector va dentro del bucle diario con @hasta: revisar todo de una vez dejaba SIN_DATOS falsos con lecturas parciales
+PRINT '# 30 interrupciones y cambios de estado revisados desde ' + CONVERT(VARCHAR(19), @rev_desde, 120) + ' UTC';
+WHILE @d < @rev_hasta
+BEGIN
+    SET @h = DATEADD(DAY, 1, @d);
+    EXEC dbo.sp_vx_cambios_estado_detectar @hasta = @h;
+    EXEC dbo.sp_vx_paros_revisar @desde = @d, @hasta = @h, @instante = @h;
+    SET @d = @h; SET @np += 1;
+END
+PRINT '# 30 paros revisados dia a dia: ' + CAST(@np AS VARCHAR(4)) + ' dias';

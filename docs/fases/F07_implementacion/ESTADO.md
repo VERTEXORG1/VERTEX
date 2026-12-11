@@ -818,7 +818,27 @@ l.95–155 y 309–330. No leer el proyecto entero: no hace falta.
   10/12 05:00 → 11/12 05:00 UTC: el vigente APAGADA_PROGRAMA se partió y sigue desde el 11/12 (CALENDARIO_LINEA_GUARDAR EXITO,
   antes/después, origen MANUAL, motivo). Datos de prueba que quedan en VERTEX_PRUEBA (fuera de jul–ago). 2c-8 conforme.
 
-## Siguiente conversación (11/12/2026, 18.ª) · commit de la revisión por línea y meses siguientes
+## Siguiente conversación (11/12/2026, 19.ª) · lote 2 de L3 (Solera) con el guion de L2
+- **Decisiones del usuario (11/12):** los productos rotan entre líneas con un 2.º lote desde julio (cruza a agosto); cada producto usa siempre la misma cantidad y tipo
+  de CEROS (Itria 5 puestos/1 doble = 6 motores; Cervino 4/2 = 6; Solera 6/1 = 7; Crosella 7/4 = 11). Cada línea tiene 10 CEROS conectados (los no usados, apagados);
+  si faltan del tipo se traen del banco (disponibles primero, luego reparados), puede haber > 10. Relevos de cualquier origen. Julio queda como está.
+  Que los CEROS giren sin producción en un cambio de formato es aceptable. Errores de siembra se anotan y se siguen; solo se corrige si falla un procedimiento.
+  Plan del lote 2 (Colombia): L2 Cervino 21/07 14:00→05/08 14:00 127.500 m² (HECHO) · L3 Solera 16/07 08:45 (cambio de referencia 45 min)→11/08 08:45 221.000 m²
+  (6 puestos, 1 doble: L3 tiene 8 sencillos y 2 dobles, no se trae nada) · L5 Crosella 27/07 16:00→13/08 16:00 127.500 m² (7 puestos, 4 dobles: L5 tiene 1 doble,
+  se traen 017D, 032D, 045D) · L6 Itria 18/07 14:00→07/08 ~08:00 180.000 m² (5 puestos, 1 doble: L6 tiene 3 sencillos, se trae 024).
+- **Hecho hoy (sin commit):** `database/scripts/minado_L2_lote2/` (agente 09, revisado por Opus): limpieza de residuos del agosto viejo, CERO-021 a L2-C10 toma 1,
+  lote L2-2607-02 al programa de julio, capacidad L2 30x60 = 42,44 pz/min, paro de cambio de formato, lecturas, revisión y corte por mes. Corrida completa con «sí»:
+  708.333 piezas, jul 88.541 + ago 38.958 m². Verificador 13 `database/scripts/verificar_L2_lote2.sql` (50/5/7, se corre con -i). Corrección con «sí»
+  (`corre.sh correccion`, `01_limpieza2.sql`; etapa 30 con detector día a día; etapa 50 con corte completo que sella ProduccionLoteEquipo): sello jul 4 CEROS
+  1.181 kWh, ago 523 kWh; 0 SIN_DATOS falsos; L3/L5/L6 intactos.
+- **Abierto:** 4 errores de las interrupciones 92/93 (nodos de L2-C06/C07 sin datos desde 21/07): error de siembra, se cierra desde la consola. En el guion para
+  L3/L5/L6, los nodos de todas las cajas conectadas deben seguir enviando. 053 no da aviso nuevo porque tiene 2 ADVERTENCIA PENDIENTE de julio (diseño).
+  El backend (puerto 3000) apunta a VERTEX_PRUEBA y corre el detector al abrir la Bandeja: no abrir la app durante un minado.
+- **Tabla viva:** `docs/fases/F07_implementacion/SEGUIMIENTO_SIEMBRAS.md` (filas 1–28); se actualiza en cada minado.
+- **Siguiente:** «aprobado» → commit de lo de hoy; luego lote 2 de L3 reutilizando `minado_L2_lote2` (cambiar `plan.inc.sql`), ciclo 09 → Opus → cuenta → «sí» → completa → 13.
+- **Archivos a leer:** esta sección, `minado_L2_lote2/README.md` y `SEGUIMIENTO_SIEMBRAS.md`.
+
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 18.ª) · commit de la revisión por línea y meses siguientes
 - **Hecho en la 17.ª (11/12):** commit `2c8333d` (minado L3/L5/L6, `@agregar`, barra superior). Julio queda con UN lote por línea
   (L2 Itria gris 01/07→21/07 180.000 m² · L3 Cervino blanco →16/07 127.500 · L5 Solera →27/07 221.000 · L6 Crosella plata →18/07 127.500; L1/L4 apagadas).
   **El «lote B de L2» del plan viejo (10/12) quedó DESCARTADO por el usuario**; su guion se borró. No retomar planes viejos sin preguntar.
