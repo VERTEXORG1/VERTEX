@@ -1805,7 +1805,7 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - Archivos: `DECISIONES_CERRADAS.md` (113–116), este ESTADO (sección «Rediseño…»), `database/procedures/R__sp_vx_cierre_mes_archivar.sql`,
   `R__sp_vx_produccion_lote_cerrar.sql`, `R__fn_vx_lote_equipo_mes.sql`, `R__sp_vx_compilacion_mensual.sql`, migraciones V030/V031/V026.
 
-## Siguiente conversación (11/12/2026, 20.ª) · paros abiertos de L3, guion de tramos, luego L5 y L6
+## (Hecha 11/12) Siguiente conversación (11/12/2026, 20.ª) · paros abiertos de L3, guion de tramos, luego L5 y L6
 - **Hecho (sin commit):** `database/scripts/minado_L3_lote2/` (agente 09, revisado por Opus; etapa 35 nueva borra avisos falsos de otras líneas; etapa 45
   borra y resiembra MED-L3 desde el 15/07) y verificador 13 `database/scripts/verificar_L3_lote2.sql` (39 ok / 2 fallos aceptados: motores giran en el
   cambio de referencia / 4 avisos). Corrida completa: L3-2607-02 Solera 16/07 08:45→11/08 08:45 Col, 1.227.778 piezas exactas; jul 132.901 m² 2.215 kWh,
@@ -1814,6 +1814,29 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   procedimientos no se tocan para acomodar el minado. Está en `06_PROYECTO/CLAUDE.md` y en la memoria.
 - **Abierto 1:** 23 paros EQUIPO SIN_SENAL_WIFI abiertos en L3 desde 16/07 13:00 UTC (MT-041..060, 070D ×2, 008, 065), enlazados a SesionesMarcha
   del lote 1 (FK_SesMar_paro impide el DELETE). Ver por qué el cierre de sesiones al cambiar de lote los deja abiertos (¿procedimiento?) y corregir.
+- **Abierto 1 CERRADO (11/12, «sí», commit `717166f` previo; guion sin commit):** eran 24 paros, no 23. Causa: la corrida de julio cortó las
+  sesiones de L3 a las 16/07 13:00 con SIN_SENAL y el cierre automático exige una sesión que empiece *después* del paro (008/065 reanudan a las
+  13:00:00 exactas; 070 apagado; MT sin simular). `minado_L3_lote2/70_paros_abiertos.sql` (agente 09, revisado y simulado): 26 sesiones
+  SIN_SENAL→PARADA (incl. 3810/3822 de 059), 22 paros borrados (008, 065, MT-041..060), 1589/1590 (070) abiertos CONFIRMADO causa
+  STANDBY_PRODUCCION. L2/L5/L6 iguales. Para L5/L6: incluir esta etapa en su guion. Defecto posible del procedimiento (plantear aparte): un paro no cierra si la siguiente
+  sesión empieza en el mismo instante (`s.inicio > p.inicio`).
+- **Tramos (usuario, 11/12, «sí»):** los MT no paran nunca (ni cambio de referencia ni de formato; sin mantenimientos): su consumo en esos
+  cambios es la energía sin producción del lote. Línea apagada (hoy L1 y L5) = MT sin consumo; no tocar baliza/sonda de CEROS ya minadas.
+  Sembrar eventos leves repetidos (temperatura, potencia, corriente) que crezcan, por debajo del 30 % (tope = evento permanente). Cada tramo
+  independiente: guion por línea/MT/rango, sin totales guardados.
+- **Abierto 2 HECHO (11/12, «sí»; sin commit):** `database/scripts/minado_tramos/` (agente 09, revisado por Opus). MT de L2 (01/07–05/08) y L3
+  (16/07–11/08) minados: a 5 min hasta L2 14/07 05:00 y desde ahí a 20 min (usuario: acelerar; `@cad` en plan.inc; energía ×4 por envío; horas de
+  marcha de los MT a ¼ desde el corte, aceptado). L5/L6 ya llegaban al fin de datos; L1/L4 apagadas sin filas. 0 paros de MT; 1 sesión continua
+  por MT (etapa 25 nueva une las sesiones que la captura partía con SIN_SENAL en cortes de día); regla 30 % máx. 7,5 % (MT-022). MED-L2/MED-L3
+  recalculados (etapa 45, ahora dentro de `completa`). Lo fuera del alcance, igual antes/después. Falta: verificador independiente y `corte_mes`
+  jul/ago para que la energía de los MT entre a `ProduccionLoteMes`.
+- **Lentitud de la captura en L2 (informe `INFORME_LENTITUD_CAPTURA_L2.md`):** defecto de `sp_vx_huerfanas_reatribuir` (`INSERT #anc` recorre
+  `PK_LectInv5` hacia atrás desde el final de la tabla; no usa `IX_LectInv5_toma`): ~20 s por llamada en L2, ~4 s en L3, crece con los meses.
+  **Aplicado (11/12, «sí»; sin commit):** `WITH (INDEX (IX_LectInv5_toma))` en `p` y `x` de la rama con rango; aplicado en VERTEX_PRUEBA.
+  Prueba MT-022 un día: 1.522 ms → 19 ms, mismo resultado; `tests/S3_regla_sonda_pruebas.sql` 17 OK / 0 FALLO. Falta en VERTEX_DEMO (S11).
+- **Análisis de tablas (informe `ANALISIS_ESQUEMA_TABLAS.md`, agente Opus independiente):** 124 tablas; objetivo razonable ~61. Opción A
+  (limpieza a ~102, sin re-minar, ~30 sp) más adelante; opción B (consolidación a ~62) al crear la base real tras el sello de noviembre.
+  Sin decisión del usuario todavía.
 - **Abierto 2:** un solo guion de motores de tramo para todas las líneas y meses (mismo perfil de consumo, siguiendo los lotes); luego recalcular los
   medidores (MED-L3 baja de ~5.000 a ~1.300–2.000 kWh/semana sin tramos).
 - **Para L5 y L6:** guardar el estado de los CambiosEstado de las demás líneas antes y devolverlo al final (el detector con fecha atrás cierra avisos
@@ -1821,3 +1844,16 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - **Abiertos de antes:** interrupciones 92/93 de L2 (4 errores) se cierran desde la consola. No abrir la Bandeja durante un minado.
 - **Siguiente:** «aprobado» → commit de lo de hoy; luego abierto 1 → abierto 2 → L5 (Crosella) y L6 (Itria) con el guion de L3.
 - **Archivos a leer:** esta sección, `database/scripts/minado_L3_lote2/README.md` y `SEGUIMIENTO_SIEMBRAS.md` (filas 29–34).
+
+## Siguiente conversación (11/12/2026, 21.ª) · verificar tramos, corte de mes, luego L5 y L6
+- **Hecho en la 20.ª (commit de hoy):** abierto 1 (paros de L3, `minado_L3_lote2/70_paros_abiertos.sql`), abierto 2 (MT de L2 y L3,
+  `database/scripts/minado_tramos/`, cadencia 20 min desde L2 14/07), índice forzado en `sp_vx_huerfanas_reatribuir` (×80 más rápido) e
+  informes `INFORME_LENTITUD_CAPTURA_L2.md` y `ANALISIS_ESQUEMA_TABLAS.md`. Detalle en la sección de la 20.ª, arriba.
+- **Paso 1:** verificador independiente de los tramos (agente aparte; norma minero/verificador): 1 sesión continua por MT, 0 paros, hueco ≤ 20
+  min, regla 30 % < 30 %, energía ×4 en lo de 20 min, MED-L2/MED-L3 coherentes con las lecturas, nada fuera del alcance cambiado.
+- **Paso 2:** `corte_mes` jul y ago (con foto antes/después de las demás líneas) para que la energía de los MT entre a `ProduccionLoteMes`.
+- **Paso 3:** L5 (Crosella) y L6 (Itria) con el guion de L3: incluir la etapa 70 (paros abiertos), los tramos con `minado_tramos`
+  (`@cad` 20, sin paros, línea apagada sin consumo) y la etapa 25 (unir sesiones); guardar y devolver los CambiosEstado de las demás líneas.
+- **Pendientes de decisión del usuario:** opción A de limpieza de tablas (más adelante); defecto posible de `sp_vx_paros_revisar` (no cierra un
+  paro si la sesión siguiente empieza en el mismo instante). Interrupciones 92/93 de L2 se cierran desde la consola.
+- **Archivos a leer:** esta sección, `database/scripts/minado_tramos/README.md` y `database/scripts/minado_L3_lote2/README.md`.

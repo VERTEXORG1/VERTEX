@@ -14,6 +14,7 @@ Lote: **Solera 30x60** (producto 56, precios 48.000/45.600 ya existen), **L3-260
 | 40 / 45 | Inicio (13:45) y cierre (11/08 13:45) del lote; contador MED-L3: borra directo las lecturas con periodo_desde >= 15/07 y siembra 15/07, 22/07, 29/07, 05/08 |
 | 50 | `sp_vx_minado_indexar/revisar` jul y ago (bloque `L3_LOTE2`) + `corte_mes` jul y ago (el lote cruza de julio a agosto) |
 | 60 | Comprobacion (0 ABIERTOS, piezas exactas, regla 30 %, SIN_DATOS/SONDA nuevos = 0) y filas nuevas para la tabla de siembras. `corre.sh` compara L2 (incl. lote 2 y sello de agosto), L5 y L6 antes/despues (`CONTEO L256`) |
+| 70 | `70_paros_abiertos.sql` (aparte, `:setvar CONFIRMAR 0` simula / `-v CONFIRMAR=1` aplica): las 24 sesiones SIN_SENAL de las 13:00 pasan a PARADA; borra 22 paros EQUIPO abiertos de L3 (CERO-008, CERO-065, MT-041..060) y deja 1589/1590 (CERO-070) CONFIRMADO con STANDBY_PRODUCCION; comprueba 2 abiertos y L2/L5/L6 sin cambio |
 
 ## Decisiones / dudas para el revisor
 1. **CEROS apagados = solo sonda (decision del usuario).** 070D, 040, 046 y 055 mandan cada 5 min `sonda_rom` + `temp_motor_prom_dc/max` (~30 C), `seg_marcha=0`, `arranques/muestras/estado_bits=0` y TODAS las demas columnas del inversor en NULL (se anulan en la etapa 20; el procedimiento solo exige `seg_marcha` 0..300). El CERO queda identificado por la sonda (regla V032, `equipo_num`). 070D conserva sus dos tomas (43/44, dos sondas). En julio estos CEROS mandaban filas completas con ceros: ahora cambia el formato, a proposito.
@@ -26,3 +27,4 @@ Lote: **Solera 30x60** (producto 56, precios 48.000/45.600 ya existen), **L3-260
 8. **Continuidad:** semilla 20260701 (la de julio). 059/008/065 arrancan desde su estado de marcha de las 13:00 guardado (sin arranque falso); 004/023/025 (apagados en julio) tienen un arranque a las 13:05 (primer ARRANQUE de su historia) y sus contadores siguen los acumulados de julio.
 9. **Otros riesgos del cierre:** `resolver_mes` y `corte_mes` recorren todo el mes (todas las lineas); `corre.sh` compara L2/L5/L6 antes/despues y avisa si algo cambio (incluido el sello de agosto de L2 y los totales de `ProduccionLoteMes/Equipo`). El codigo de error `GUARDA_MINADO_L2` se conserva (existe en `MinadoChequeo`); el bloque de `minado_indexar` es `L3_LOTE2`. Las `MinadoFila` de L3 de agosto: ninguna existia, el indexado las crea.
 10. En `cuenta` (2 dias) no hay cierre completo del lote: piezas/horas del lote solo se ven completas en `completa`.
+

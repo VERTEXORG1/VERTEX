@@ -53,9 +53,9 @@ BEGIN
     INSERT INTO #anc (toma_num, instante, inversor_num, equipo_num, limite)
     SELECT a.toma_num, a.instante, a.inversor_num, a.equipo_num, ISNULL(b.instante, '0001-01-01')
     FROM dbo.LecturasInversor5min a
-    CROSS APPLY (SELECT TOP (1) p.instante, p.equipo_num, p.inversor_num FROM dbo.LecturasInversor5min p
+    CROSS APPLY (SELECT TOP (1) p.instante, p.equipo_num, p.inversor_num FROM dbo.LecturasInversor5min p WITH (INDEX (IX_LectInv5_toma))   -- seek por toma (sin la pista recorria PK_LectInv5 hacia atras desde el final de la tabla)
                  WHERE p.toma_num = a.toma_num AND p.instante < a.instante ORDER BY p.instante DESC) pv
-    OUTER APPLY (SELECT MAX(x.instante) AS instante FROM dbo.LecturasInversor5min x
+    OUTER APPLY (SELECT MAX(x.instante) AS instante FROM dbo.LecturasInversor5min x WITH (INDEX (IX_LectInv5_toma))
                  WHERE x.toma_num = a.toma_num AND x.instante < a.instante AND (x.equipo_num IS NOT NULL OR x.inversor_num <> a.inversor_num)) b
     WHERE a.equipo_num IS NOT NULL AND a.instante BETWEEN @ini AND @fin AND (@toma_num IS NULL OR a.toma_num = @toma_num)
       AND pv.equipo_num IS NULL AND pv.inversor_num = a.inversor_num;
