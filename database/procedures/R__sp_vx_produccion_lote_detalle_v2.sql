@@ -13,8 +13,8 @@ GO
 -- ESCRITA, SIN APLICAR. Detalle de un lote (lote inexistente: 50404). Mismos 6 resultados y orden: 1 cabecera, 2 tramos, 3 cajas, 4 movimientos sin cierre de tramo, 5 recuadros, 6 cierres.
 -- Parametros iguales (@lote_id, @mes). Solo lectura.
 -- CAMBIOS: ProduccionTramos + ProduccionTramoM2 -> v2.CorridasLote (m2_primera.., m2_nota, m2_guardado_* en la fila); Lineas -> v2.Sistemas; Usuarios/Auditoria -> v2.
---   Cabecera: linea = Sistemas.numero, linea_id -> sistema_id, linea_codigo = Sistemas.codigo. Resultado 3 (cajas): sale de dbo.fn_vx_corrida_cajas_v2 (granularidad diaria; sin tabla
---   ProduccionTramoCajas): caja_codigo = Cajas.codigo; cero_codigo, ah y rol_cero van NULL (la corrida ya no se desglosa por CERO). Requiere fn_vx_lote_condicion_v2,
+--   Cabecera: linea = Sistemas.numero, linea_id -> sistema_id, linea_codigo = Sistemas.codigo. Resultado 3 (cajas x CERO): cero_codigo, horas, ah, kwh, seg_marcha, arranques y rol_cero salen EXACTOS de dbo.fn_vx_corrida_ceros_v2;
+--   piezas, m2, perdida y obstruido_s por caja (diarios) de fn_vx_corrida_cajas_v2. Requiere fn_vx_corrida_ceros_v2, fn_vx_lote_condicion_v2,
 --   fn_vx_produccion_tramo_resumen_v2, fn_vx_corrida_cajas_v2. REVERSA: DROP PROCEDURE dbo.sp_vx_produccion_lote_detalle_v2;
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_produccion_lote_detalle_v2
@@ -72,14 +72,15 @@ BEGIN
     WHERE t.lote_id = @lote_id
     ORDER BY t.numero;
 
-    SELECT t.tramo_id, ca.codigo AS caja_codigo, c.posicion, CAST(NULL AS VARCHAR(30)) AS cero_codigo,
-           c.piezas, c.m2, c.perdida, c.obstruido_s, c.horas, CAST(NULL AS DECIMAL(14, 4)) AS ah,
-           c.kwh, c.seg_marcha, c.arranques, CAST(NULL AS VARCHAR(9)) AS rol_cero
+    -- cajas x CERO: horas, kWh, Ah, marcha, arranques y rol EXACTOS (dbo.fn_vx_corrida_ceros_v2); piezas, m2, perdida y obstruido_s por caja (diarios) de fn_vx_corrida_cajas_v2
+    SELECT t.tramo_id, c.caja_codigo, c.posicion, c.cero_codigo,
+           cc.piezas, cc.m2, cc.perdida, cc.obstruido_s, c.horas, c.ah,
+           c.kwh, c.seg_marcha, c.arranques, CAST(c.rol_cero AS VARCHAR(9)) AS rol_cero
     FROM v2.CorridasLote t
-    CROSS APPLY dbo.fn_vx_corrida_cajas_v2(t.tramo_id) c
-    JOIN v2.Cajas ca ON ca.caja_num = c.caja_num
+    CROSS APPLY dbo.fn_vx_corrida_ceros_v2(t.tramo_id) c
+    OUTER APPLY (SELECT x.piezas, x.m2, x.perdida, x.obstruido_s FROM dbo.fn_vx_corrida_cajas_v2(t.tramo_id) x WHERE x.caja_num = c.caja_num) cc
     WHERE t.lote_id = @lote_id
-    ORDER BY t.numero, c.posicion;
+    ORDER BY t.numero, c.posicion, c.cero_codigo;
 
     -- motivo = "LT-00001: nota" (sp_vx_produccion_lote_accion_v2)
     SELECT a.fecha, a.username, a.accion,

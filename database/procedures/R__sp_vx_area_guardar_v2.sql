@@ -12,7 +12,7 @@ GO
 -- R__sp_vx_area_guardar_v2.sql  (F07, esquema v2; version de R__sp_vx_area_guardar.sql)
 -- ESCRITA, SIN APLICAR. Alta o edicion de una SECCION (antes area: PASTA, ESMALTE, LINEAS, ...) de la planta. Solo ADMINISTRADOR (50403). Clave (@planta_codigo, @codigo); @planta_codigo NULL = la unica planta activa (50404).
 -- Al crear, @nombre obligatorio; NULL conserva el valor. @motivo obligatorio (50400). Sin cambios: cambio = 0 y no audita. Audita AREA_GUARDAR (entidad Secciones) en v2.Auditoria.
--- CAMBIOS DE FIRMA: v2.Secciones NO tiene descripcion ni tiene_totalizador -> se quitan @descripcion y @tiene_totalizador (y la columna tiene_totalizador de la salida). Nuevo @orden TINYINT (ultimo antes de @motivo no; es opcional,
+-- CAMBIOS DE FIRMA: v2.Secciones NO tiene descripcion ni tiene_totalizador -> se quitan @descripcion y @tiene_totalizador (y la columna tiene_totalizador de la salida). Nuevo @orden TINYINT (opcional;
 --   al crear = siguiente de la planta). Salida: planta_codigo, area_codigo, nombre, activo, orden, creado, cambio, seccion_id (tinyint, nuevo al final). Las llaves guid desaparecen (planta_num/seccion_id).
 -- Requiere R__fn_vx_planta_id_v2.sql y R__sp_vx_actor_auditar_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_area_guardar_v2;
 -- ============================================================

@@ -85,7 +85,7 @@ BEGIN
                     JOIN v2.LecturasInversor5min li    ON li.inversor_num = iv.inversor_num AND li.equipo_num IS NOT NULL
                                                       AND li.instante >= DATEADD(MINUTE, -5, @clic) AND li.instante <= DATEADD(MINUTE, 5, @clic)
                     JOIN v2.Equipos eq                 ON eq.equipo_num = li.equipo_num
-                    JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
+                    JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo LIKE 'CERO%'
                     WHERE c.sistema_id = @sistema_id;
 
                     -- primera lectura EN MARCHA de un CERO del sistema, llegada (instante + atraso_min) >= clic
@@ -97,7 +97,7 @@ BEGIN
                                                       AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @clic
                                                       AND (li.seg_marcha > 0 OR li.corr_prom_ca / 100.0 > @cero_max)
                     JOIN v2.Equipos eq                 ON eq.equipo_num = li.equipo_num
-                    JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
+                    JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo LIKE 'CERO%'
                     WHERE c.sistema_id = @sistema_id
                     ORDER BY DATEADD(MINUTE, li.atraso_min, li.instante), li.instante;
 

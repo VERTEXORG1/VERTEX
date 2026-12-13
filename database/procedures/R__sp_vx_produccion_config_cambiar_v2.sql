@@ -48,9 +48,10 @@ BEGIN
     IF @antes IS NULL
         THROW 50404, N'El ajuste no existe.', 1;
 
+    DECLARE @vtxt NVARCHAR(1000) = CAST(@v AS NVARCHAR(20));
     DECLARE @g TABLE (clave VARCHAR(80), ambito VARCHAR(16), ambito_id VARCHAR(40), valor NVARCHAR(1000), valor_anterior NVARCHAR(1000), vigente_desde DATETIME2(3), cambio BIT);
     INSERT INTO @g
-    EXEC dbo.sp_vx_parametro_guardar_v2 @clave = @clave, @ambito = 'GLOBAL', @ambito_id = NULL, @valor = CAST(@v AS NVARCHAR(20)),
+    EXEC dbo.sp_vx_parametro_guardar_v2 @clave = @clave, @ambito = 'GLOBAL', @ambito_id = NULL, @valor = @vtxt,
                                         @motivo = N'Cambio desde la consola (sp_vx_produccion_config_cambiar_v2)', @usuario_id = @actor_id,
                                         @ip_origen = @ip_origen, @sin_auditoria = 1;
     DECLARE @ahora DATETIME2(3) = ISNULL((SELECT TOP (1) vigente_desde FROM @g), SYSUTCDATETIME());

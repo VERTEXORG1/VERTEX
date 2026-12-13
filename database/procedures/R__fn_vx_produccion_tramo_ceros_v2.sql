@@ -48,7 +48,7 @@ e0 AS (
         JOIN v2.LecturasInversor5min li    ON li.inversor_num = iv.inversor_num AND li.equipo_num IS NOT NULL
                                           AND li.instante >= t.ini AND li.instante < t.fin
         JOIN v2.Equipos eq                 ON eq.equipo_num = li.equipo_num
-        JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo = 'CERO'
+        JOIN v2.TiposEquipo te             ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
         GROUP BY eq.equipo_num, eq.codigo, iv.inversor_num, c.caja_num, c.codigo, c.posicion, c.sensor_piezas, t.fin
     ) x
 ),

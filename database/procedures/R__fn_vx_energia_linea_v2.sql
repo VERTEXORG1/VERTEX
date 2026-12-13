@@ -20,12 +20,12 @@ RETURNS TABLE
 AS
 RETURN
 SELECT x.equipo_num, x.equipo_codigo, x.tipo_equipo,
-       CAST(CASE WHEN x.tipo_equipo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, @sistema_id AS sistema_id,
+       CAST(CASE WHEN x.tipo_grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, @sistema_id AS sistema_id,
        CAST(ISNULL(SUM(x.wh), 0) / 1000.0 AS DECIMAL(12, 3)) AS kwh,
        CAST(ISNULL(SUM(x.seg), 0) AS INT)                     AS seg_marcha,
        CAST(ISNULL(SUM(x.arr), 0) AS INT)                     AS arranques,
        COUNT(x.instante)                                      AS ventanas
-FROM (SELECT eq.equipo_num, eq.codigo AS equipo_codigo, te.codigo AS tipo_equipo, li.instante,
+FROM (SELECT eq.equipo_num, eq.codigo AS equipo_codigo, te.codigo AS tipo_equipo, te.grupo AS tipo_grupo, li.instante,
              SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh,
              MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg,
              SUM(CAST(ISNULL(li.arranques, 0) AS INT))     AS arr
@@ -35,6 +35,6 @@ FROM (SELECT eq.equipo_num, eq.codigo AS equipo_codigo, te.codigo AS tipo_equipo
       JOIN v2.Equipos eq ON eq.equipo_num = li.equipo_num
       JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
       WHERE cj.sistema_id = @sistema_id
-      GROUP BY eq.equipo_num, eq.codigo, te.codigo, li.instante) x
-GROUP BY x.equipo_num, x.equipo_codigo, x.tipo_equipo;
+      GROUP BY eq.equipo_num, eq.codigo, te.codigo, te.grupo, li.instante) x
+GROUP BY x.equipo_num, x.equipo_codigo, x.tipo_equipo, x.tipo_grupo;
 GO
