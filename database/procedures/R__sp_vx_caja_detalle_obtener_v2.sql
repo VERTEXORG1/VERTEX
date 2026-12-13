@@ -58,7 +58,7 @@ BEGIN
 
     -- 2) nodo vigente (el ESP32 de la caja)
     SELECT c.mac, CAST(NULL AS NVARCHAR(100)) AS nombre, c.instalada_en AS fecha_instalacion, c.intervalo_envio_min, c.firmware AS firmware_version,
-           CAST(CONCAT('NODO-', c.mac) AS VARCHAR(50)) AS dispositivo, c.instalada_en AS desde, CAST('NODO' AS VARCHAR(10)) AS tipo,
+           CAST(CONCAT('NODO-', c.mac) AS VARCHAR(50)) AS dispositivo, c.instalada_en AS desde, CAST('CAJA' AS VARCHAR(10)) AS tipo,
            (SELECT TOP (1) n.recibido_en FROM v2.LecturasNodo5min n WHERE n.caja_num = c.caja_num ORDER BY n.instante DESC) AS ultimo_contacto
     FROM v2.Cajas c
     WHERE c.caja_num = @caja_num;

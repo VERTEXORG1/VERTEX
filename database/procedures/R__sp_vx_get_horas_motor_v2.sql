@@ -89,7 +89,7 @@ BEGIN
             UNION ALL
             SELECT 'EQUIPO', r.equipo_num, 'HORAS_PERIODO', @period_start, @period_end, CAST(SUM(CAST(r.seg_marcha AS BIGINT)) / 3600.0 AS DECIMAL(18, 4)), 'h', 'RESUMEN_DIARIO'
             FROM v2.ResumenDiarioEquipo r
-            WHERE r.equipo_num = @equipo_num AND r.fecha >= CAST(@period_start AS DATE) AND r.fecha <= CAST(@period_end AS DATE)
+            WHERE r.equipo_num = @equipo_num AND r.fecha >= CAST(@period_start AS DATE) AND r.fecha < CAST(@period_end AS DATE)
             GROUP BY r.equipo_num
         ) x
         JOIN v2.Equipos e ON e.equipo_num = x.equipo_num
