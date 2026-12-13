@@ -1999,3 +1999,27 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   150–220 h de trabajo; meta 5 días con dos cuentas (7–8 si se agota la cuota). Esquema nuevo en base paralela
   `VERTEX_V2`; controles automáticos por dominio: equivalencia contra `VERTEX_PRUEBA` + reglas de lógica.
 - Pendiente: commit de lo acumulado en `main` (35 archivos) con «aprobado», para abrir el worktree de B.
+
+## Día 1 del paso a 66 tablas (12/12/2026, 25.ª) · hecho en `VERTEX_V2`
+- `VERTEX_V2` = copia de `VERTEX_PRUEBA` (datos idénticos). Tablas nuevas en el esquema SQL `v2`, junto a las viejas de `dbo`
+  (intactas hasta el día 5). Mapa de llaves `v2.MapaLlaves` con entidad en singular ('Equipo', 'Sistema', 'Toma'...).
+- Aplicadas: V049–V051 (núcleo: 21 tablas, 2.174 llaves; 76 tomas vacías excluidas) y V070–V079 (seguridad, parámetros,
+  permisos, auditoría, resumen diario y guardado configurable) + 11 procedimientos `_v2`. Total 32 tablas v2.
+- Reglas: base Latin1_General_CI_AS y tempdb Modern_Spanish_CI_AS → en procedimientos temporales usar solo variables.
+  Usuario sin área asignada no ve nada; ADMINISTRADOR ve todo. Minutos por estado del resumen suman 1.440 por día cerrado.
+- Controles: foto de equivalencia en `database/tests/equivalencia/foto` (8 indicadores, de `VERTEX_PRUEBA`); reglas de lógica
+  sobre `VERTEX_PRUEBA`: sin errores reales; ajustar 3 falsos positivos (CERO doble en R04a, mes abierto en R06a/b,
+  tolerancia de redondeo en R07a → en el diseño nuevo el último mes absorbe el residuo de m²).
+- Pendientes de lo hecho: aviso del control nocturno en la Bandeja v2 (día 2, Eventos); nodo receptor del banco (día 3);
+  apuntar `fn_vx_modo_demo`, `fn_vx_parametro`, `fn_vx_umbral` a v2 al cerrar; FK de `quien/alta_por` a `v2.Usuarios`.
+- Sin commit (pedir «aprobado»): V049–V051, V070–V079, procedimientos `_v2`, `database/tests/equivalencia/`, COORDINACION.md.
+
+## Siguiente conversación (26.ª) · día 2 del paso a 66 tablas
+- Leer: esta sección y la anterior, `COORDINACION.md` (decisiones, plan, turno), `ESQUEMA_67_TABLAS.md` (Eventos, Lecturas) y
+  de `INVENTARIO_DEPENDENCIAS.md` las secciones Lecturas, Eventos, Minado y A.3.
+- Primero: commit de lo del día 1 con «aprobado» del usuario.
+- Día 2 cuenta A: Lecturas (Paquetes, LecturasInversor5min/Nodo5min a llaves v2, LecturasMedidorEnergia), Eventos (Bandeja con
+  aviso CONTROL_RESUMEN y lecturas sin identificar), Minado (SQL dinámico a mano) y triggers; ajustar las 3 reglas falsas;
+  comparación por dominio contra la foto. Patrón: agente 09 Sonnet escribe → Opus ensaya en `VERTEX_V2` con transacción
+  deshecha → «sí» del usuario → aplicar.
+- Cuenta B (desde lun 14/12 03:00): procedimientos de Planta y Equipos (91 objetos) en su worktree `06_PROYECTO_B`.

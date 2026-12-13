@@ -19,10 +19,18 @@
 - **Usuarios y Roles conservan guid.**
 - **Mapa de llaves permanente** (`MapaLlaves`: entidad, guid viejo, número nuevo, nombre de tabla viejo): restaura archivos
   sellados sin romper su huella y lee `Auditoria.entidad` vieja, que no se renombra.
-- **Destino de las 10 tablas sin destino:** AvisosLecturasSinIdentificar → Bandeja; AutorizacionesOperacion y UsuarioAreas →
-  Permisos; EstadoTramos → CiclosMotor; ProduccionTramoCajas → CorridasLote; CompilacionesMensuales, GraficasMensuales y
-  ResumenMensualToma → ResumenMensual; ProduccionLoteConsecutivo sigue como SEQUENCE; AsignacionNodoCaja → historial
-  dentro de Cajas (no se pierde ESP32↔caja).
+- **Destino de las tablas sin destino (revisado con datos y usos, 12/12; sigue en 66, ninguna tabla nueva):**
+  - Cubiertas sin cambios: UsuarioAreas → Permisos.seccion (cada usuario ve solo su área; verificar el filtro en todas
+    las pestañas del backend); EstadoTramos → BloquesEstado; EstadoCiclos → CiclosMotor; ProduccionTramos → CorridasLote;
+    ProduccionLoteConsecutivo sigue como SEQUENCE.
+  - Cubiertas agregando campos: AvisosLecturasSinIdentificar → CambiosEstado/Bandeja (+ caja_num, inversor_num, ventanas,
+    resuelto_en); CompilacionesMensuales → ArchivosDetalle (+ estado de compilación y purga, parametros_hash);
+    GraficasMensuales → GraficasGuardadas (+ tipo, svg_comprimido); ResumenMensualToma → consulta sobre
+    ResumenDiarioEquipo (+ inversor_num, último contador, fallas, alarmas, bus_dc_min); ProduccionTramoCajas → consulta
+    sobre ResumenDiarioCaja (+ piezas, m2, perdida, obstruido_s); AsignacionNodoCaja → Cajas, historial de cambio de
+    ESP32 (mac, firmware, quién, cuándo) en Auditoria.
+  - **Se elimina AutorizacionesOperacion** (usuario: VERTEX mide, no autoriza ni frena operaciones); se quita su uso en
+    `sp_vx_registrar_intervencion` y `sp_vx_restablecer_demo`.
 - **Base paralela `VERTEX_V2`** (copia de `VERTEX_PRUEBA`); `VERTEX_PRUEBA` queda intacta como referencia y vuelta atrás.
 - **Dos controles automáticos por dominio** (el usuario solo recibe una línea por dominio):
   1. Equivalencia: resultados clave de julio–agosto (horas por estado, paros, kWh y costo por equipo y lote,
@@ -36,7 +44,7 @@
 | Día | Cuenta A | Cuenta B |
 |---|---|---|
 | 1 | Foto de equivalencia y reglas de lógica (agente verificador aparte); crear `VERTEX_V2`; migración del núcleo (Sistemas, Tramos, Cajas, Inversores, Equipos, Motores, Sondas, Variables, TiposEquipo) + `MapaLlaves` | Seguridad y Configuración (Parametros, Permisos, Usuarios con guid), resumen diario (equipo y caja, recálculo de 3 días, control nocturno → Bandeja) y guardado configurable (crudo N días, cortes del detalle, M meses) |
-| 2 | Procedimientos de Lecturas, Eventos y Minado (SQL dinámico a mano: `minado_accion`, `minado_revisar`, `fn_vx_minado_filas`, `restauracion_comparar`, `retencion_umbral_guardar`) y 39 triggers | Procedimientos de Planta y Equipos (91 objetos, 60 alto) |
+| 2 | Procedimientos de Lecturas, Eventos y Minado (SQL dinámico a mano: `minado_accion`, `minado_revisar`, `fn_vx_minado_filas`, `restauracion_comparar`; `retencion_umbral_guardar` lo hace B el día 1) y 39 triggers | Procedimientos de Planta y Equipos (91 objetos, 60 alto) |
 | 3 | Producción y Energía y Retención + controles del dominio | Mantenimiento e historiales (8 → 2) + controles del dominio |
 | 4 | Frontend: 8 pestañas y 13 pantallas del administrador | Backend: ~70 rutas, 38 `sql.UniqueIdentifier`, 9 regex uuid, `admin-tablas` |
 | 5 | Controles completos, conformidad, verificación aparte | Pruebas en pantalla, correcciones, documentación |
@@ -49,10 +57,11 @@ revisión, el plan pasa a 7–8 días.
 - **Numeración de migraciones:** A usa V049–V069; B usa V070–V089. Procedimientos: cada cuenta solo los de su dominio del día.
 - **Turno de base (equipo de 7,7 GB, un solo SQL Server con tope de 3 GB):** trabajo pesado (migraciones, reconstrucciones,
   recálculos, controles) solo la cuenta del turno. Mañana: A aplica. Tarde: B prueba en `VERTEX_V2` lo que A ya revisó.
-  Fuera de su turno, cada cuenta solo hace `SELECT` livianos al catálogo y código. Turno actual: **A**.
-- **Carpeta:** hasta que exista la rama de B, B solo crea archivos nuevos (sus migraciones V070+, procedimientos nuevos de
-  su dominio, pruebas) y no edita archivos existentes. Al haber commit de lo pendiente en `main` (con «aprobado»), B pasa a
-  un worktree propio `06_PROYECTO_B`, rama `f07-cuenta-b`.
+  Fuera de su turno, cada cuenta solo hace `SELECT` livianos al catálogo y código. Turno actual: **A**. Cuenta B sin cuota hasta lun 14/12 03:00 (límite semanal); al volver, coordinar en Sonnet y Opus solo para revisar.
+- **Carpeta:** punto de partida en `main` = commit `405c445` (12/12). B trabaja en su worktree propio
+  `MARCO_DE_TRABAJO_VERTEX\06_PROYECTO_B`, rama `f07-cuenta-b`, creado por B desde `405c445`
+  (`git -C 06_PROYECTO worktree add ..\06_PROYECTO_B -b f07-cuenta-b 405c445`). B hace commits solo en su rama; nunca en
+  `main` ni push. A une la rama con «aprobado» del usuario.
 - Pruebas en navegador: una cuenta a la vez; cerrar Chrome al terminar.
 
 ## Tareas
@@ -60,8 +69,8 @@ revisión, el plan pasa a 7–8 días.
 |---|---|---|---|---|
 | 1 | Inventario de dependencias | B | hecha 12/12 | `INVENTARIO_DEPENDENCIAS.md` |
 | 2 | Limpieza de espacio V048 | A | aplicada 12/12 (−400 MB, conteos iguales) | `V048__espacio_lecturas_nodo_y_crudo.sql` |
-| 3 | Día 1 · Foto de equivalencia, reglas de lógica, `VERTEX_V2`, núcleo + `MapaLlaves` | A | pendiente | migraciones V049+ |
-| 4 | Día 1 · Seguridad y Configuración, resumen diario, guardado configurable (escribir, no aplicar) | B | pendiente | migraciones V070+ y procedimientos |
+| 3 | Día 1 · Foto de equivalencia, reglas de lógica, `VERTEX_V2`, núcleo + `MapaLlaves` | A | hecha 12/12: V049–V051 aplicadas en `VERTEX_V2` (21 tablas v2, 2.174 llaves; 76 tomas vacías excluidas); foto en `database/tests/equivalencia/foto`; reglas sobre `VERTEX_PRUEBA` sin errores reales (4 falsos positivos a ajustar) | migraciones V049–V051 |
+| 4 | Día 1 · Seguridad y Configuración, resumen diario, guardado configurable | **A** (B sin cuota hasta lun 14/12 03:00; su borrador V075 en `06_PROYECTO_B` se usó como referencia) | hecha 12/12: V070–V079 + 11 procedimientos `_v2` aplicados en `VERTEX_V2` (32 tablas v2); resumen 20.102 días-equipo / 6.517 días-caja, 0 diferencias, días cerrados = 1.440 min; usuario sin área no ve nada (solo ADMINISTRADOR ve todo) | migraciones V070–V079 y procedimientos `_v2` |
 
 ## Archivos tomados
 - A: `ESTADO.md`, `COORDINACION.md` (salvo «Informes de B»), migraciones V049–V069, procedimientos del núcleo.
