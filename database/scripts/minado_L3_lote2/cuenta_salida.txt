@@ -1,0 +1,61 @@
+######## etapa cuenta (cuenta) ########
+# CONTEO L256 antes lecturas=473730 eventos=1788 sesiones=98 paros=24 cambios_estado=44 lotes=4 medidor=14 medidor_kwh=44171.1 lote_mes=5 lote_mes_sumas=1529198.59 lote_equipo=76 lote_equipo_kwh=29342.299
+# 00 PROPUESTA (BORRA_SD=0, no se borra): 9 avisos SIN_DATOS CERRADOS falsos de los CEROS de L3 (detectado 21/07 13:00, cerrado 16/07 13:00). Corre con BORRA_SD=1 para borrarlos.
+# 10 capacidad L3 en 30x60 = 42.44 pz/min (ya existia; no se toca)
+# 10 lote L3 cargado (PROGRAMADO) en el programa de julio
+# 15 paro de cambio de referencia registrado: 2026-07-16 13:00 a 13:45 UTC (08:00-08:45 Colombia), conectado = 1
+# episodios de anomalias: total=8 (CEROS con falla=0, leves=2)
+# 2026-07-16 lecturas_nuevas=2304 seg=34
+# 2026-07-17 lecturas_nuevas=3456 seg=45
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 5760 lecturas de toma nuevas, 3 eventos (modo cuenta: lo deshace el ROLLBACK de corre.sh)
+# 30 interrupciones y cambios de estado revisados desde 2026-07-16 05:00:00 UTC
+# 30 paros revisados dia a dia: 2 dias
+# lote L3 iniciado 2026-07-16T13:45 y cerrado 2026-08-11T13:45 (UTC)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# produccion lista (arranque = primer paquete de la sonda; las comprobaciones fallidas, si hubo, quedaron en MinadoError)
+# 45 lecturas de contador registradas ahora=1
+# 2026-07 errores INTERRUPCION_FIN_INVALIDO (ABIERTO) = 2
+# 2026-07 errores INTERRUPCION_SIN_RESOLVER (ABIERTO) = 2
+# corte lote L3-2607-01 mes 2026-07 TERMINADO horas=359.92 piezas=NULL m2=NULL kwh=1668.014
+# corte lote L3-2607-02 mes 2026-07 TERMINADO horas=375.25 piezas=77228.00 m2=13901.0400 kwh=241.623
+# corte lote L3-2607-02 mes 2026-08 TERMINADO horas=248.75 piezas=NULL m2=NULL kwh=NULL
+# 50 revision y corte por mes listos
+# COMPROBACION errores ABIERTOS (todo el minado) = 4  FALLA (ver lista)
+# ABIERTO INTERRUPCION_FIN_INVALIDO InterrupcionesEnergiaRed 92: Interrupción 92 (SIN_DATOS): inicio 2026-07-21 13:00:00 UTC, fin vacío.
+# ABIERTO INTERRUPCION_FIN_INVALIDO InterrupcionesEnergiaRed 93: Interrupción 93 (SIN_DATOS): inicio 2026-07-21 13:00:00 UTC, fin vacío.
+# ABIERTO INTERRUPCION_SIN_RESOLVER InterrupcionesEnergiaRed 93: Interrupción 93 (SIN_DATOS, 2026-07-21 13:00:00 UTC) sin resolver; causa vacía.
+# ABIERTO INTERRUPCION_SIN_RESOLVER InterrupcionesEnergiaRed 92: Interrupción 92 (SIN_DATOS, 2026-07-21 13:00:00 UTC) sin resolver; causa vacía.
+# COMPROBACION lote L3-2607-02 estado=TERMINADO inicio_real=2026-07-16 13:45:00 fin_real=2026-08-11 13:45:00 (UTC)
+# COMPROBACION piezas del nodo = 77228 (plan 1227778)
+# COMPROBACION lecturas sin fecha o fuera de rango = 0
+# REGLA30 CERO-004 acumulado 0.00 % (0 de 480 registros en marcha)
+# REGLA30 CERO-008 acumulado 2.83 % (136 de 4800 registros en marcha)
+# REGLA30 CERO-023 acumulado 0.00 % (0 de 480 registros en marcha)
+# REGLA30 CERO-025 acumulado 0.00 % (0 de 480 registros en marcha)
+# REGLA30 CERO-059 acumulado 0.00 % (0 de 9600 registros en marcha)
+# REGLA30 CERO-065 acumulado 3.17 % (152 de 4800 registros en marcha)
+# REGLA30 CERO-070 acumulado 0.00 % (0 de 8636 registros en marcha)
+# SIEMBRA | fecha-hora Colombia | linea-lote | CERO | toma | tipo | detalle
+# SIEMBRA | 2026-07-16 08:00 | L3-L3-2607-02 | (linea) | - | CAMBIO_REFERENCIA | paro conectado hasta 2026-07-16 08:45 Col, Cervino blanco a Solera (30x60), sin produccion
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-040 | L3-C07 toma 2 | CERO_SOLO_SONDA | conectado y APAGADO: sin lecturas de inversor, solo sonda (identificacion del CERO); 480 ventanas con sonda
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-046 | L3-C10 toma 2 | CERO_SOLO_SONDA | conectado y APAGADO: sin lecturas de inversor, solo sonda (identificacion del CERO); 480 ventanas con sonda
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-055 | L3-C08 toma 2 | CERO_SOLO_SONDA | conectado y APAGADO: sin lecturas de inversor, solo sonda (identificacion del CERO); 480 ventanas con sonda
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-070 | L3-C02 toma 1 | CERO_SOLO_SONDA | conectado y APAGADO: sin lecturas de inversor, solo sonda (identificacion del CERO); 960 ventanas con sonda
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-004 | L3-C09 toma 1 | ENTRADA_EN_MARCHA | primera lectura con motor en marcha (en julio estaba conectado y apagado)
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-023 | L3-C06 toma 2 | ENTRADA_EN_MARCHA | primera lectura con motor en marcha (en julio estaba conectado y apagado)
+# SIEMBRA | 2026-07-16 08:05 | L3-lote 2 | CERO-025 | L3-C04 toma 1 | ENTRADA_EN_MARCHA | primera lectura con motor en marcha (en julio estaba conectado y apagado)
+# SIEMBRA | 2026-07-16 12:20 | L3-lote 2 | CERO-065 | tomas 45 | ANOMALIA_LEVE_SOBRECORRIENTE | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-16 16:35 | L3-lote 2 | CERO-008 | tomas 42 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-16 22:15 | L3-lote 2 | CERO-065 | tomas 45 | ANOMALIA_LEVE_SOBRECORRIENTE | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-17 10:30 | L3-lote 2 | CERO-008 | tomas 42 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-17 14:10 | L3-lote 2 | CERO-008 | tomas 42 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-17 23:05 | L3-lote 2 | CERO-065 | tomas 45 | ANOMALIA_LEVE_SOBRECORRIENTE | 4 ventanas de 5 min
+# 60 comprobacion lista
+# COMPROBACION sello ProduccionLoteEquipo L3-2607-01 2026-07 = 30 equipos, kwh=7932.295
+# COMPROBACION sello ProduccionLoteEquipo L3-2607-02 2026-07 = 10 equipos, kwh=241.623
+# COMPROBACION SIN_DATOS/SONDA de los 10 CEROS de L3 detectados desde el 16/07 13:00 = 0  OK
+# CONTEO L256 despues lecturas=473730 eventos=1788 sesiones=98 paros=24 cambios_estado=45 lotes=4 medidor=14 medidor_kwh=44171.1 lote_mes=5 lote_mes_sumas=1529198.59 lote_equipo=76 lote_equipo_kwh=29342.299
+# cuenta terminada: TODO DESHECHO (ROLLBACK), nada quedo escrito
+######## L2/L5/L6 antes = despues: NO ########
+######## cuenta terminada (nada quedo escrito) ########

@@ -1,0 +1,92 @@
+######## minado mensual 2026-08 (cuenta) lineas=5,6 hasta=202609010500 inicio 2026-12-12 00:25:10 ########
+######## L5 ########
+# RANGO L5 L0=202607271300 LF=202607290500 LOTES=15 CEROS_EN_MARCHA_SET=6
+# LOTE L5-2607-02 Crosella plata 90x45 127500 m2 cambio=FORMATO/480 min prev=0 2026-07-27T21:00 -> 2026-08-13T21:00
+# LOTE L5-2608-01 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-08-14T05:00 -> 2026-08-22T03:00
+# LOTE L5-2608-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-08-22T11:00 -> 2026-08-30T11:00
+# LOTE L5-2608-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-08-30T11:45 -> 2026-09-07T11:45
+# LOTE L5-2609-01 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-09-07T19:45 -> 2026-09-15T19:45
+# LOTE L5-2609-02 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-09-16T03:45 -> 2026-09-24T01:45
+# LOTE L5-2609-03 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-09-24T09:45 -> 2026-10-02T09:45
+# LOTE L5-2610-01 Solera 30x60 68000 m2 cambio=REFERENCIA/360 min prev=1 2026-10-02T15:45 -> 2026-10-10T15:45
+# LOTE L5-2610-02 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-10-10T23:45 -> 2026-10-18T23:45
+# LOTE L5-2610-03 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-10-19T07:45 -> 2026-10-27T05:45
+# LOTE L5-2610-04 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-10-27T13:45 -> 2026-11-04T13:45
+# LOTE L5-2611-01 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-11-04T14:30 -> 2026-11-12T14:30
+# LOTE L5-2611-02 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-11-12T22:30 -> 2026-11-20T22:30
+# LOTE L5-2611-03 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-11-21T06:30 -> 2026-11-29T04:30
+# LOTE L5-2611-04 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-11-29T12:30 -> 2026-12-07T12:30
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 05 programa: meses cargados=1, lotes pendientes de la linea=1
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 10 paros de linea registrados: 1 (cambios + no programados)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 15 relevos: eventos=1 asignaciones=9
+# episodios de anomalias: total=19 (CEROS con falla=1, leves=31)
+# 2026-07-27 lecturas_nuevas=2628 seg=6
+# 2026-07-28 lecturas_nuevas=4032 seg=5
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 6660 lecturas de toma nuevas, 25 eventos (modo cuenta: lo deshace el ROLLBACK de corre.sh)
+# 30 interrupciones y cambios de estado revisados desde 2026-07-27 05:00:00 UTC
+# 30 paros revisados dia a dia: 2 dias
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 40 ordenes de mantenimiento registradas: 0 (de 0 del rango)
+# lote L5-2607-02 L5 2026-07-27T21:00 -> 2026-08-13T21:00 (UTC) procesado
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 50 produccion lista: lotes procesados=1
+# 60 lecturas de contador borradas desde 2026-07-22: 1
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 60 lecturas de contador registradas: 1
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 75 sesiones SIN_SENAL a PARADA=0, paros del corte borrados=0, paros EQUIPO aun abiertos de la linea=28
+# cuenta terminada: TODO DESHECHO (ROLLBACK), nada quedo escrito
+     t=44s
+######## L6 ########
+# RANGO L6 L0=202607181300 LF=202607200500 LOTES=17 CEROS_EN_MARCHA_SET=7
+# LOTE L6-2607-02 Itria gris 60x60 180000 m2 cambio=FORMATO/360 min prev=0 2026-07-18T19:00 -> 2026-08-07T13:00
+# LOTE L6-2608-01 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-08-07T19:00 -> 2026-08-15T19:00
+# LOTE L6-2608-02 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-08-15T19:45 -> 2026-08-23T19:45
+# LOTE L6-2608-03 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-08-24T01:45 -> 2026-09-01T01:45
+# LOTE L6-2609-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-09-01T07:45 -> 2026-09-09T05:45
+# LOTE L6-2609-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-09-09T11:45 -> 2026-09-17T11:45
+# LOTE L6-2609-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-09-17T12:30 -> 2026-09-25T12:30
+# LOTE L6-2609-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-09-25T18:30 -> 2026-10-03T18:30
+# LOTE L6-2610-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=1 2026-10-04T00:30 -> 2026-10-11T22:30
+# LOTE L6-2610-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-10-12T04:30 -> 2026-10-20T04:30
+# LOTE L6-2610-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-10-20T05:15 -> 2026-10-28T05:15
+# LOTE L6-2610-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-10-28T11:15 -> 2026-11-05T11:15
+# LOTE L6-2611-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-11-05T17:15 -> 2026-11-13T15:15
+# LOTE L6-2611-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-11-13T21:15 -> 2026-11-21T21:15
+# LOTE L6-2611-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-11-21T22:00 -> 2026-11-29T22:00
+# LOTE L6-2611-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-11-30T04:00 -> 2026-12-08T04:00
+# LOTE L6-2612-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-12-08T10:00 -> 2026-12-16T08:00
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 05 programa: meses cargados=1, lotes pendientes de la linea=1
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 10 paros de linea registrados: 1 (cambios + no programados)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 15 relevos: eventos=1 asignaciones=1
+# episodios de anomalias: total=28 (CEROS con falla=1, leves=35)
+# 2026-07-18 lecturas_nuevas=3446 seg=6
+# 2026-07-19 lecturas_nuevas=5184 seg=4
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 8630 lecturas de toma nuevas, 15 eventos (modo cuenta: lo deshace el ROLLBACK de corre.sh)
+# 30 interrupciones y cambios de estado revisados desde 2026-07-18 05:00:00 UTC
+# 30 paros revisados dia a dia: 2 dias
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 40 ordenes de mantenimiento registradas: 0 (de 0 del rango)
+# lote L6-2607-02 L6 2026-07-18T19:00 -> 2026-08-07T13:00 (UTC) procesado
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 50 produccion lista: lotes procesados=1
+# 60 lecturas de contador borradas desde 2026-07-15: 2
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 60 lecturas de contador registradas: 1
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 75 sesiones SIN_SENAL a PARADA=0, paros del corte borrados=0, paros EQUIPO aun abiertos de la linea=31
+# cuenta terminada: TODO DESHECHO (ROLLBACK), nada quedo escrito
+     t=36s
+######## RESUMEN de errores ABIERTOS (MinadoError) ########
+# INTERRUPCION_FIN_INVALIDO = 2
+# INTERRUPCION_SIN_RESOLVER = 2
+# TOTAL ABIERTOS = 4
+######## fin 2026-12-12 00:26:36; la verificacion la corre otro agente ########

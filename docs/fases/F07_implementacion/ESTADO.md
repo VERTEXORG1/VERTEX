@@ -1845,15 +1845,157 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - **Siguiente:** «aprobado» → commit de lo de hoy; luego abierto 1 → abierto 2 → L5 (Crosella) y L6 (Itria) con el guion de L3.
 - **Archivos a leer:** esta sección, `database/scripts/minado_L3_lote2/README.md` y `SEGUIMIENTO_SIEMBRAS.md` (filas 29–34).
 
-## Siguiente conversación (11/12/2026, 21.ª) · verificar tramos, corte de mes, luego L5 y L6
+## (Hecha 11/12, pasos 1 y 2) Siguiente conversación (11/12/2026, 21.ª) · verificar tramos, corte de mes, luego L5 y L6
 - **Hecho en la 20.ª (commit de hoy):** abierto 1 (paros de L3, `minado_L3_lote2/70_paros_abiertos.sql`), abierto 2 (MT de L2 y L3,
   `database/scripts/minado_tramos/`, cadencia 20 min desde L2 14/07), índice forzado en `sp_vx_huerfanas_reatribuir` (×80 más rápido) e
   informes `INFORME_LENTITUD_CAPTURA_L2.md` y `ANALISIS_ESQUEMA_TABLAS.md`. Detalle en la sección de la 20.ª, arriba.
-- **Paso 1:** verificador independiente de los tramos (agente aparte; norma minero/verificador): 1 sesión continua por MT, 0 paros, hueco ≤ 20
+- **Paso 1 (HECHO 11/12, 21.ª):** `database/tests/verificar_tramos_qa.sql` (agente aparte, solo lectura) → 361 OK / 37 FALLA, ninguna de fondo:
+  sesión única, 0 paros, huecos ≤ 5/20 min, 0 lecturas con línea apagada, regla 30 % máx. 9,2 %, FUERA idéntico a la corrida (el «ATENCION» era falta
+  de `antes.out`). Fallas aceptadas: SIN_SENAL de los 20 MT de L2 el 05/08 19:00 (fin de datos de L2; los CEROS cierran igual), MEDIDOR literal ±1 %
+  (por diseño la cobertura es 0,60–0,74 ± 3 %; MEDIDOR_FACTOR 11/12, MED-L3 29/07 a 6,55 %), energía 4,6–4,8× en los 4 MT con sobrecarga.
+  Corregido directo: MT-022/029 disparaban la regla del 30 % en la 1.ª hora (`minado_tramos/80_correccion_inicio.sql`, 4+4 lecturas normalizadas,
+  4 eventos borrados, estados recalculados; mejora 28). Siguiente: paso 2.
+- ~~Paso 1~~ (enunciado original): verificador independiente de los tramos (agente aparte; norma minero/verificador): 1 sesión continua por MT, 0 paros, hueco ≤ 20
   min, regla 30 % < 30 %, energía ×4 en lo de 20 min, MED-L2/MED-L3 coherentes con las lecturas, nada fuera del alcance cambiado.
-- **Paso 2:** `corte_mes` jul y ago (con foto antes/después de las demás líneas) para que la energía de los MT entre a `ProduccionLoteMes`.
+- **Paso 2 (HECHO 11/12, 21.ª):** `database/scripts/minado_tramos/90_corte_mes.sql` (agente 09; simulado y aplicado con `-v CONFIRMAR=1`, salida
+  `90_salida.txt`): guarda 0 diferencias fuera de `kwh_total`/MT; kWh de MT en `kwh_total` cuadran 1,0000 en los 6 lote×mes de L2/L3 (L3-2607-01 ya los
+  traía). `costo_energia` sigue solo con CEROS (así está el sp). Siguiente: paso 3.
+- ~~Paso 2~~ (enunciado original): `corte_mes` jul y ago (con foto antes/después de las demás líneas) para que la energía de los MT entre a `ProduccionLoteMes`.
 - **Paso 3:** L5 (Crosella) y L6 (Itria) con el guion de L3: incluir la etapa 70 (paros abiertos), los tramos con `minado_tramos`
   (`@cad` 20, sin paros, línea apagada sin consumo) y la etapa 25 (unir sesiones); guardar y devolver los CambiosEstado de las demás líneas.
 - **Pendientes de decisión del usuario:** opción A de limpieza de tablas (más adelante); defecto posible de `sp_vx_paros_revisar` (no cierra un
   paro si la sesión siguiente empieza en el mismo instante). Interrupciones 92/93 de L2 se cierran desde la consola.
 - **Archivos a leer:** esta sección, `database/scripts/minado_tramos/README.md` y `database/scripts/minado_L3_lote2/README.md`.
+
+## (Hecha 12/12) Siguiente conversación (11/12/2026, 22.ª) · L5 y L6
+- **Hecho en la 21.ª:** verificador de tramos (361/37, fallas aceptadas), corrección MT-022/029 (`80_correccion_inicio.sql`, mejora 28) y
+  `90_corte_mes.sql` aplicado (kWh de MT en `kwh_total` de L2/L3). Detalle en la sección de la 21.ª, arriba. Sin commit.
+- **Paso 3:** L5 (Crosella) y L6 (Itria) con el guion de L3 (`minado_L3_lote2`): incluir la etapa 70 (paros abiertos), los tramos con
+  `minado_tramos` (`@cad` 20, sin paros, línea apagada sin consumo; vigilar eventos leves en la 1.ª hora del ciclo, mejora 28) y la etapa 25
+  (unir sesiones); guardar y devolver los CambiosEstado de las demás líneas. Ciclo: agente 09 escribe → Opus revisa y simula → «sí» → verificador
+  aparte (reusar `database/tests/verificar_tramos_qa.sql` ampliando el alcance) → `90_corte_mes.sql`.
+- **Pendientes de decisión del usuario:** opción A de limpieza de tablas; defecto posible de `sp_vx_paros_revisar` (no cierra un paro si la sesión
+  siguiente empieza en el mismo instante); `costo_energia` solo con CEROS (los MT no suman costo). Interrupciones 92/93 de L2 desde la consola.
+- **Archivos a leer:** esta sección, `database/scripts/minado_tramos/README.md` y `database/scripts/minado_L3_lote2/README.md`.
+
+## Minado ago–dic hecho (12/12/2026, 22.ª, autónoma con permiso del usuario)
+- **Generador:** `database/scripts/minado_mensual/` (PLAN.md manda; `corre_mes.sh` por mes y líneas, cuenta → completa; tramos con `minado_tramos`).
+  Verificador aparte: `database/tests/verificar_minado_mes.sql` (agente 13, `:setvar MES/LINEAS`).
+- **Minado:** L5/L6 lote 2 (Crosella / Itria) y agosto de las 4 líneas; septiembre–noviembre L2/L3/L5/L6 con 3–4 lotes por mes; diciembre hasta
+  12/12 05:00 UTC con L4 encendida (01/12) y L5 apagada (07/12) en `CalendarioLineas`. CEROS a 5 min, MT a 20 min. Lotes del corte EN_PROCESO.
+- **Mantenimiento:** fallas 060 (17/09 → correctivo 19/09), 069 (cruza 06/09, correctivo 01/10: caso de reacción tardía), 064 (cruza 20/10, falla
+  04/11), 002 (falla 20/11), con relevo y vuelta al banco; preventivo trimestral en octubre (10 CEROS); 8 CEROS con preventivo vencido a propósito
+  (010, 053, 002, 041, 003, 036, 064, 008); al 12/12 cerca del 30 %: 053 22 %, 036 21 %, 008 20 % (posible mantenimiento).
+- **Correcciones directas (demo):** 20 paros falsos de MT-081..100; corte de julio rehecho (L6-2607-02); 8 preventivos de octubre quitados
+  (`minado_mensual/correccion_preventivos_oct.sql`); `limpieza_final.sql` (paros cerrados, STANDBY, clasificaciones, inicio real de lotes en curso,
+  34 SIN_DATOS falsos); `32_minado_correccion_en_bloque.sh` jul–dic + CANCELAR de las 9 guardas. **MinadoError: 0 abiertos.**
+- **Aceptado (verificador):** CEROS giran en paros de línea; L3-2608-01 con 9 motores (faltaron 2 dobles; desde sept. se traen de L1/L4);
+  paros STANDBY abiertos de CEROS conectados y apagados y el SIN_SENAL de 056 (demo); un CERO de más en marcha en algunos lotes (mejora 29).
+- Ningún procedimiento `sp_vx_*` cambió. Sin commit.
+
+## (Hecha 12/12, parcial) Siguiente conversación (12/12/2026, 23.ª) · revisar el minado en el dashboard
+- Pendientes que siguen: mejora 29 (CERO de más en marcha), ajustar el verificador a los casos aceptados, commit con «aprobado».
+
+## Revisión del minado y dona (12/12/2026, 23.ª)
+- **Permisos autónomos RETIRADOS por el usuario (12/12):** vuelve el protocolo normal (plan → «sí» → ejecutar). Cambios de diseño: mostrar
+  imagen antes de tocar código.
+- **Hallazgos sin corregir (decisión del usuario: dejarlos por ahora):**
+  1. L2 julio: los CEROS apagados 058 (hasta 21/07), 039/029/069/021 (hasta 05/08) no tienen lecturas de sonda (la siembra de julio no las
+     hizo); el calendario del CERO arranca en su primera lectura. Corrección propuesta: sembrar sonda (seg_marcha 0), sin señal en sus
+     ventanas de banco, y recalcular estados desde 01/07 (~25 mil filas; 45–60 min).
+  2. `EstadoRegistros`/`EstadoCiclos` de los CEROS quedan en 2026-11-01 05:00 UTC (los MT llegan al 12/12): el procedimiento de estados no
+     avanzó sobre nov–dic de los CEROS en el minado. Acumulado real al 12/12 (desde lecturas): 041 22,6 %, 053 22,3 %, 036 21,3 %, 008 20,1 %.
+- **Dona del dashboard (SIN commit, NO aceptada):** backend `series.service.ts` cuenta ALARMA como EVENTO y devuelve `linea_tiempo`
+  (tuplas [estado, a, b] en min desde `desde`; pruebas 22/22). Frontend `c3/DashDona.tsx`, `dashComun.ts` (`dDMH`), `dash.module.css`
+  (`dbmes`), `contracts/series.ts`, `dash.test.tsx`: aro interno 64–74 por meses con muescas de 2°, nombres de mes, rayas de evento ≥ 1,2°,
+  evento externo ≥ 6° (155 pruebas). **El usuario lo rechaza:** la separación entre meses debe verse claramente (≥ ~3 mm en pantalla) y con
+  el color del fondo (oscuro en tema oscuro, blanco en claro), como en su dibujo a mano; las rayas rojas «como de manómetro» no son lo pedido.
+  Queda para después: primero imagen y «sí»; decidir si se conserva o se revierte lo hecho (`git diff` en esos archivos).
+
+## (Hecha 12/12, en diseño) Siguiente conversación (12/12/2026, 24.ª) · reducción de tablas (opción A)
+- Protocolo normal (sin permisos autónomos). Tema: limpieza dirigida 124 → ~102 tablas (opción A de `ANALISIS_ESQUEMA_TABLAS.md`, §4);
+  la consolidación a ~62 (opción B) sigue para antes de la base real.
+- Pasos propuestos (cada uno con plan corto y «sí» del usuario):
+  1. Respaldo `.bak` de `VERTEX_PRUEBA` (≈ 1,6 GB de datos; disco C con 29 GB libres) en `database/respaldos/` y `C:\Users\Public\vertex\`.
+  2. Inventario de dependencias por tabla candidata (procedimientos, vistas, servicios del backend, frontend). Ojo: `Mediciones` tiene los
+     datos reales del ESP32 de CERO-011: confirmar con el usuario antes de quitarla o migrarla.
+  3. Una tabla (o una fusión) por vez: migración nueva (agente 09) → revisión Opus → «sí» → aplicar → pruebas backend/frontend y verificador.
+  4. Al final: conteo de tablas, tamaño, `ESTADO.md` y commit con «aprobado».
+- **Archivos a leer:** esta sección, `ANALISIS_ESQUEMA_TABLAS.md` (§ resumen y § 4) y `database/CLAUDE.md` (lo carga la app).
+
+## Saneamiento del esquema, grupo por grupo (12/12/2026, 24.ª; solo análisis, sin cambios en la base)
+- `VERTEX_PRUEBA` del servidor reemplazada por la local (12/12, 15:48; sin respaldo del servidor por decisión del usuario):
+  124 tablas, 153 procedimientos, 3.999.287 lecturas; `.gz` local en `database/respaldos/VERTEX_PRUEBA-local-20261212.bak.gz`.
+- Ruta elegida en análisis: consolidar por tandas hacia ~61–64 tablas (pasa por ~100 en la tanda 2), sin re-minado (datos se
+  migran con la misma migración). Guardado nuevo propuesto: crudo N días, detalle 5 min con cortes configurables (`15,FIN`,
+  `10,20,FIN`) y M meses, `ResumenDiario` por equipo para siempre (reabre dec. 11, 12–14, 16, 106, 113; pendiente de redactar).
+- **Grupo Lecturas («sí» del usuario):** de 12 a 4 tablas + `ResumenDiario`. `Paquetes` (= PaquetesAdquisicion + RegistrosOriginales),
+  `LecturasInversor5min` (+ `sonda_id`; sin `nodo_num`), `LecturasNodo5min` (+ `piezas_contador` acumulado y `sensor_obstruido_ms`;
+  absorbe LecturasPiezasNodo), `LecturasMedidorEnergia` (se queda: consumo total de línea/factura). Se quitan Mediciones (antes
+  repuntar 4 SP y 4 servicios y pasar lo real del CERO-011), MedicionesModificacion, LecturasInversorExtra, ConflictosAdquisicion,
+  AvisosLecturasSinIdentificar, Sensores.
+- Siguiente grupo: Planta, con las 5 secciones del usuario (Semielaborados, Prensas, Líneas de esmaltado, Hornos, Selección y empaque).
+- **Grupo Planta («sí» del usuario):** de 19 a 11 tablas. Jerarquía Planta → Sección → Sistema → Tramo → Equipo.
+  `Plantas` · `Secciones` (5: Semielaborados, Prensas, Líneas de esmaltado, Hornos de cocción, Selección y empaque; reemplaza Areas) ·
+  `Sistemas` (tipo transporte/proceso/almacenamiento, «alimenta a»; Línea 1–6, bandas, atomizadores, prensas, hornos; reemplaza Lineas)
+  · `Tramos` (de cualquier sistema de transporte, con orden y tipo) · `Lugares` (cualquier punto fijo de la planta; sin filas que repitan
+  líneas) · `Cajas` (= ESP32: une CajasInversores, Nodos, Dispositivos; se quita AsignacionNodoCaja) · `Inversores` (absorbe Tomas y
+  TomaPresencia: posición en caja, tiene toma, guardamotor, conectado) · `ModelosInversor` · `MapaRegistrosInversor` · `PuntosAcceso` ·
+  `Balizas` (solo CEROS: postura y ubicación sin conexión). Lecturas: la principal pasa a clave (instante, inversor_num).
+  MedidoresEnergia entra en LecturasMedidorEnergia. CodigosFalla y Umbrales → Configuración (cargar umbrales de corriente, tensión,
+  frecuencia, potencia y temperatura). Sonda = huella de 64 bits que identifica al equipo (cualquier motor).
+- **Grupo Equipos («sí»):** de 20 a 10 tablas. `Equipos` (sistema/tramo propios solo en fijos) · `Motores` · `Sondas` (huella 64 bits; una por
+  motor: CERO doble = 2 sondas al mismo equipo) · `TiposEquipo` (absorbe PerfilesEquipo) · `FuncionesMotor` (absorbe PerfilesEquipoFuncion)
+  · `Componentes` · `TiposComponente` (revisar contra Repuestos en Mantenimiento) · `Variables` (absorbe ConfiguracionVariables) ·
+  `AsignacionesEquipo` (motor, sonda, baliza, componente con vigencia) · `MovimientosEquipo` (inversor o ubicación, rol, vigencia; reúne
+  TomaInversorHistorial, UbicacionesActivo, EquipoRolHistorial). `Lugares` se renombra `Ubicaciones`. Se quitan los restos V012.
+- **Grupo Eventos («sí»):** de 18 a 8 tablas. `SesionesMarcha` · `Eventos` (EventosInversor + EventosPostura) · `EventosRed` (InterrupcionesEnergiaRed
+  + EventosTension; dueña única, dec. 49) · `Paros` · `CausasParo` (Configuración decide si va a Catalogos) · `CambiosEstado` (Bandeja) ·
+  `BloquesEstado` (= EstadoTramos) · `CiclosMotor` (EstadoCiclos + ContadoresCicloMotor). EstadoRegistros → columna `estado` en
+  LecturasInversor5min («sin dato» = ausencia de lectura); EstadoCalculo → 3 columnas en Equipos. Se quitan CortesEnergia_V013,
+  ResultadosIndividuales, EjecucionesCalculo, IntervalosFuncionamiento (repuntar vw_EstadoMotores y sp_vx_get_horas_motor).
+  AutorizacionesOperacion se revisa en Seguridad.
+- **Grupo Producción (aprobado):** de 16 a 11 tablas. `ProduccionLotes` (sistema_id; sin columna `linea` duplicada; número por SEQUENCE) ·
+  `CorridasLote` (= ProduccionTramos + ProduccionTramoM2) · `ProduccionLoteCierre` · `ProduccionLoteEquipo` · `HistorialProduccion`
+  (ProduccionLoteFechas + ProgramaMensualHistorial, inmutable) · `ProgramasMensuales` · `ProduccionProductos` (solo nombre y activo: sin
+  espesor, esmalte, absorción) · `ProduccionFormatos` · `PreciosProducto` (se queda, decisión del usuario) · `CalendarioSistemas` ·
+  `CapacidadFormato`. ProduccionLoteMes → consulta; ProduccionTramoCajas → de lecturas; se quita ProduccionLoteConsecutivo.
+- **Regla para todas las tablas nuevas:** conservan huellas, sellos y triggers de inalterable, apagados por el interruptor de modo demo
+  (dec. 115) para poder corregir el minado.
+- **Grupo Mantenimiento («sí»):** 8 tablas. `PlanesMantenimiento` (base días/horas/**condición**: variable, límite, duración) · `Intervenciones`
+  (+ fecha_programada_sap, fecha_sugerida_vertex (foto al confirmar), fechas reales, horas_reales_al_ejecutar, condición que disparó) ·
+  `IntervencionPersonal` · `IntervencionRepuestos` (+ cantidad_programada SAP y cantidad_usada) · `CargasOrdenesMant` (Excel SAP como el
+  programa de producción: ubica CERO, repuestos y fecha) · `Repuestos` (absorbe TiposComponente: código SAP, lleva serie; Equipos baja a 9)
+  · `PreciosRepuesto` · `Personal` (revisar en Seguridad). EjecucionesMantenimiento era la bitácora de tareas de la base → `TareasProgramadas`
+  en Retención. HistorialProduccion pasa a `HistorialPlanes` (lote, programa y orden de mantenimiento).
+- **Grupos Energía y Retención («sí»):** de 14 a 6 tablas. `CostosUnitarios` (absorbe TarifasEnergia; concepto con vigencia) ·
+  `ResumenDiarioEquipo` · `ResumenDiarioCaja` (piezas y red) · `ArchivosDetalle` (ArchivosMensuales + CopiasArchivoMensual; 4 copias como
+  columnas; un archivo por corte) · `TareasProgramadas` (CompilacionesMensuales + EjecucionesMantenimiento) · `GraficasGuardadas`.
+  Se quitan ResumenMensual×4, ResumenMedicionHora, GraficasMensuales. Reescribir dec. 11, 12 y 16; 13 y 14 siguen por corte.
+- **Seguridad y Configuración («sí»):** 10 tablas (Usuarios absorbe Personal; Permisos une Permisos, RolPermisos, PermisosPestana y
+  UsuarioAreas; Parametros une ConfiguracionSistema, ConfiguracionCalculo y ParametrosHistorial; Catalogos absorbe AuditoriaAcciones;
+  Umbrales; CodigosFalla; schema_migrations; se quita AutorizacionesOperacion). **Esquema completo: 66 tablas + 4 de minado** en
+  `ESQUEMA_67_TABLAS.md`.
+
+## Siguiente conversación (13/12/2026, 25.ª) · dos evaluadores de conexiones del esquema de 66 tablas
+- Protocolo normal: plan corto y «sí» del usuario antes de lanzar agentes.
+- Tarea: 2 agentes Sonnet de solo lectura (~25–30 llamadas c/u), cada uno escribe una página en `docs/fases/F07_implementacion/`:
+  **A · integridad primero** (llaves foráneas y reglas en la base) y **B · rendimiento primero** (llaves cortas, índices para pestañas
+  y resumen diario, mínimo de uniones en tablas grandes). Opus compara contra `VERTEX_PRUEBA` actual (Express, 10 GB, 4 M lecturas):
+  espacio, velocidad, costo de migrar, riesgo; recomienda una. Luego: inventario de dependencias y plan de la tanda 1 (guardado
+  configurable + resumen diario).
+- **Archivos a leer:** esta sección y `ESQUEMA_67_TABLAS.md`.
+
+## Esquema de 66 tablas · evaluadores, V048 y plan completo (12/12/2026, 25.ª)
+- Evaluadores A (integridad) y B (rendimiento): `EVAL_A_INTEGRIDAD.md`, `EVAL_B_RENDIMIENTO.md`. Recomendación aceptada: B de
+  base + reglas de A en catálogos; FK en lecturas sin índice.
+- **V048 aplicada en `VERTEX_PRUEBA`** (`database/migrations/V048__espacio_lecturas_nodo_y_crudo.sql`): `LecturasNodo5min`
+  476,9 → 86,8 MB, `RegistrosOriginales` 362,3 → 352,1 MB (−400 MB); conteos de todas las tablas iguales, DBCC limpio.
+  `IX_LectInv5_toma` se conserva (hint en `sp_vx_huerfanas_reatribuir`); el crudo ya es gzip: solo se libera con retención.
+- Dos cuentas Claude en paralelo (A escritorio orquestador, B terminal coordinador Opus). Coordinación, decisiones cerradas,
+  plan de 5 días, numeración de migraciones (A V049–V069, B V070–V089) y turno de base: `COORDINACION.md`.
+- Inventario de dependencias (cuenta B): `INVENTARIO_DEPENDENCIAS.md` (235 objetos, 155 de esfuerzo alto; ~70 rutas).
+- **Alcance completo decidido por el usuario** (66 tablas con cambio de llaves; Usuarios y Roles conservan guid). Estimado
+  150–220 h de trabajo; meta 5 días con dos cuentas (7–8 si se agota la cuota). Esquema nuevo en base paralela
+  `VERTEX_V2`; controles automáticos por dominio: equivalencia contra `VERTEX_PRUEBA` + reglas de lógica.
+- Pendiente: commit de lo acumulado en `main` (35 archivos) con «aprobado», para abrir el worktree de B.

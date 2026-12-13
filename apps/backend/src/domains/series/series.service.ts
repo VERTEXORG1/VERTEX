@@ -157,7 +157,7 @@ export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIn
   const sesIv = recorta(sesiones, a, b, b);
   const mtIv = recorta(mtto, a, b, b);
   const evIv = recorta(
-    eventos.filter((e) => e.tipo === 'FALLA' || e.tipo === 'SOBRECARGA').map((e) => ({ inicio: e.instante, fin: e.fin ?? new Date(e.instante.getTime() + 5 * MIN) })),
+    eventos.filter((e) => e.tipo === 'FALLA' || e.tipo === 'SOBRECARGA' || e.tipo === 'ALARMA').map((e) => ({ inicio: e.instante, fin: e.fin ?? new Date(e.instante.getTime() + 5 * MIN) })),
     a, b, b,
   );
   const cortes = new Set<number>([a, b]);
@@ -183,6 +183,22 @@ export function horasPorEstado(bloques: Bloque[]) {
 }
 
 const MAX_BLOQUES = 500;
+
+/** Linea de tiempo compacta: [estado, a, b] con minutos enteros desde `desde`. */
+export function construirLineaTiempo(desde: Date, bloques: Bloque[]): [EstadoCero, number, number][] {
+  const d0 = desde.getTime();
+  const out: [EstadoCero, number, number][] = [];
+  for (const x of bloques) {
+    const a = Math.round((x.inicio.getTime() - d0) / MIN);
+    let b = Math.round((x.fin.getTime() - d0) / MIN);
+    if (a === b) {
+      if (x.estado === 'ENCENDIDO' || x.estado === 'APAGADO') continue;
+      b = a + 1;
+    }
+    out.push([x.estado, a, b]);
+  }
+  return out;
+}
 const romano = (n: number) => {
   const t: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
   let r = '';
@@ -262,6 +278,7 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
       minutos: Math.round((x.fin.getTime() - x.inicio.getTime()) / MIN),
     })),
     bloques_total: bloques.length,
+    linea_tiempo: construirLineaTiempo(desde, bloques),
     ubicacion: {
       lugar_codigo: cero.lugar_codigo,
       lugar_nombre: cero.lugar_nombre,

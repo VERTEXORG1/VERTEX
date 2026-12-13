@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
-import { construirBloques, construirCiclos, horasPorEstado, pasoParaRango } from '../series.service';
+import { construirBloques, construirLineaTiempo, construirCiclos, horasPorEstado, pasoParaRango } from '../series.service';
 
 const r = vi.hoisted(() => ({
   buscarCero: vi.fn(), tomasDelCero: vi.fn(), puntosInversor: vi.fn(), puntosNodo: vi.fn(), eventosDelCero: vi.fn(),
@@ -104,6 +104,9 @@ describe('GET /api/dashboard/resumen', () => {
     expect(res.body.ciclos[0]).toMatchObject({ numero: 1, romano: 'I', completo: false });
     expect(res.body.bloques[0]).toMatchObject({ estado: 'APAGADO', inicio: '2026-07-10T10:00:00.000Z' }); // el más reciente primero
     expect(res.body.bloques_total).toBe(4);
+    expect(res.body.linea_tiempo).toHaveLength(4);
+    expect(res.body.linea_tiempo[0][1]).toBe(0);
+    expect(res.body.linea_tiempo[3][2]).toBe(1440);
     expect(res.body.info).toMatchObject({ estado: 'APAGADO', producto: 'Mármol', lote: 'L1-2607-05', linea: 1, caja_codigo: 'L1-C07', doble: false });
     expect(res.body.ubicacion).toMatchObject({ lugar_codigo: 'LINEA_1', caja_posicion: 7 });
   });
@@ -138,6 +141,22 @@ describe('estados y ciclos', () => {
       [{ instante: d('2026-07-10T04:30:00Z'), fin: null, tipo: 'FALLA', codigo_falla_id: null }]);
     expect(bl.map((b) => b.estado)).toEqual(['ENCENDIDO', 'MANTENIMIENTO', 'ENCENDIDO', 'APAGADO']);
     expect(horasPorEstado(bl)).toEqual({ ENCENDIDO: 7, APAGADO: 4, EVENTO: 0, MANTENIMIENTO: 1 });
+  });
+  it('ALARMA cuenta como EVENTO y REARME no', () => {
+    const bl = construirBloques(d('2026-07-10T00:00:00Z'), d('2026-07-10T01:00:00Z'), [], [],
+      [{ instante: d('2026-07-10T00:10:00Z'), fin: null, tipo: 'ALARMA', codigo_falla_id: null },
+       { instante: d('2026-07-10T00:30:00Z'), fin: null, tipo: 'REARME', codigo_falla_id: null }]);
+    expect(bl.map((b) => b.estado)).toEqual(['APAGADO', 'EVENTO', 'APAGADO']);
+    expect(horasPorEstado(bl).EVENTO).toBeCloseTo(5 / 60, 2);
+  });
+  it('linea_tiempo cubre 0..duración total sin tope de 500', () => {
+    const ses = Array.from({ length: 700 }, (_, i) => ({ inicio: new Date(Date.UTC(2026, 6, 10) + i * 2 * 60000), fin: new Date(Date.UTC(2026, 6, 10) + (i * 2 + 1) * 60000) }));
+    const desde = d('2026-07-10T00:00:00Z'), hasta = d('2026-07-11T00:00:00Z');
+    const lt = construirLineaTiempo(desde, construirBloques(desde, hasta, ses, [], []));
+    expect(lt.length).toBeGreaterThan(500);
+    expect(lt[0][1]).toBe(0);
+    expect(lt[lt.length - 1][2]).toBe(1440);
+    for (let i = 1; i < lt.length; i++) expect(lt[i][1]).toBe(lt[i - 1][2]);
   });
   it('los cortes de ciclo parten el rango', () => {
     const c = construirCiclos(d('2026-07-01T00:00:00Z'), d('2026-08-01T00:00:00Z'), d('2026-06-01T00:00:00Z'), [d('2026-07-21T15:05:00Z')]);

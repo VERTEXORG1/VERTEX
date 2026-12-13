@@ -1,0 +1,96 @@
+######## etapa 00 (completa) ########
+# CONTEO L356 antes lecturas=551490 eventos=1847 sesiones=105 paros=14 cambios_estado=45 lotes=3 medidor=12
+######## etapa 00 (completa) ########
+# 00 conteo previo: TomaInversorHistorial=4 (vacias abiertas=2, 039 cerrada=1, 021 cerrada=1) avisos=4 cambios_estado=1 equipos_revisar=2 lecturas_medidor(se dejan)=3
+# 00 hecho: 2 filas vacias borradas, 039 reabierta (2 tomas), toma de 021 vacia, 4 avisos y 1 cambio de estado borrados, 2 marcas de revision limpiadas
+# 00 borrados los 3 SIN_DATOS falsos de 010/053/060 (033 y 056 si se apagan: su aviso es verdadero)
+######## etapa 05 (completa) ########
+# 05 CERO-021 asignado a L2-C10 toma 1 desde 2026-07-21 13:00 UTC (10 CEROS en L2)
+######## etapa 10 (completa) ########
+# 10 capacidad L2 30x60 = 42.44 pz/min (copiada de la de L3)
+# 10 lote L2 cargado (PROGRAMADO) en el programa de julio
+######## etapa 15 (completa) ########
+# 15 paro de cambio de formato registrado: 2026-07-21 13:00 a 19:00 UTC (08:00-14:00 Colombia), conectado = 1
+######## etapa 20 (completa) ########
+# episodios de anomalias: total=22 (CEROS con falla=0, leves=2)
+# 2026-07-21 lecturas_nuevas=1152 seg=7
+# 2026-07-22 lecturas_nuevas=1728 seg=8
+# 2026-07-23 lecturas_nuevas=1728 seg=21
+# 2026-07-24 lecturas_nuevas=1728 seg=6
+# 2026-07-25 lecturas_nuevas=1728 seg=4
+# 2026-07-26 lecturas_nuevas=1728 seg=2
+# 2026-07-27 lecturas_nuevas=1728 seg=1
+# 2026-07-28 lecturas_nuevas=1728 seg=2
+# 2026-07-29 lecturas_nuevas=1728 seg=2
+# 2026-07-30 lecturas_nuevas=1728 seg=2
+# 2026-07-31 lecturas_nuevas=1728 seg=1
+# 2026-08-01 lecturas_nuevas=1728 seg=1
+# 2026-08-02 lecturas_nuevas=1728 seg=1
+# 2026-08-03 lecturas_nuevas=1728 seg=1
+# 2026-08-04 lecturas_nuevas=1728 seg=1
+# 2026-08-05 lecturas_nuevas=1008 seg=0
+# regla30 CERO-053: cruza 30 % el NUNCA UTC, maximo 0.8 %, leve
+# regla30 CERO-058: cruza 30 % el NUNCA UTC, maximo 0.1 %, leve
+# regla30 CERO-060: cruza 30 % el NUNCA UTC, maximo 0.2 %, leve
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 26352 lecturas de toma nuevas, 50 eventos
+######## etapa 30 (completa) ########
+# 30 interrupciones y cambios de estado revisados desde 2026-07-21 05:00:00 UTC
+# 30 paros revisados dia a dia: 16 dias
+######## etapa 30 (completa) ########
+######## etapa 30 (completa) ########
+######## etapa 40 (completa) ########
+# lote L2 iniciado 2026-07-21T19:00 y cerrado 2026-08-05T19:00 (UTC)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# produccion lista (arranque = primer paquete de la sonda; las comprobaciones fallidas, si hubo, quedaron en MinadoError)
+######## etapa 45 (completa) ########
+# 45 lecturas de contador registradas ahora=3
+######## etapa 50 (completa) ########
+# 2026-07 errores INTERRUPCION_FIN_INVALIDO (ABIERTO) = 2
+# 2026-07 errores INTERRUPCION_SIN_RESOLVER (ABIERTO) = 2
+# corte lote L2-2607-01 mes 2026-07 TERMINADO horas=473.92 piezas=500000.00 m2=180000.0000 kwh=2435.803
+# corte lote L2-2607-02 mes 2026-07 TERMINADO horas=250.00 piezas=491897.00 m2=88541.4600 kwh=1181.395
+# corte lote L2-2607-02 mes 2026-08 TERMINADO horas=110.00 piezas=216436.00 m2=38958.4800 kwh=522.987
+# 50 revision y corte por mes listos
+######## etapa 60 (completa) ########
+# COMPROBACION errores ABIERTOS (todo el minado) = 4  FALLA (ver lista)
+# ABIERTO INTERRUPCION_FIN_INVALIDO InterrupcionesEnergiaRed 92: Interrupción 92 (SIN_DATOS): inicio 2026-07-21 13:00:00 UTC, fin vacío.
+# ABIERTO INTERRUPCION_FIN_INVALIDO InterrupcionesEnergiaRed 93: Interrupción 93 (SIN_DATOS): inicio 2026-07-21 13:00:00 UTC, fin vacío.
+# ABIERTO INTERRUPCION_SIN_RESOLVER InterrupcionesEnergiaRed 93: Interrupción 93 (SIN_DATOS, 2026-07-21 13:00:00 UTC) sin resolver; causa vacía.
+# ABIERTO INTERRUPCION_SIN_RESOLVER InterrupcionesEnergiaRed 92: Interrupción 92 (SIN_DATOS, 2026-07-21 13:00:00 UTC) sin resolver; causa vacía.
+# COMPROBACION lote L2-2607-02 estado=TERMINADO inicio_real=2026-07-21 19:00:00 fin_real=2026-08-05 19:00:00 (UTC)
+# COMPROBACION piezas del nodo = 708333 (plan 708333)
+# COMPROBACION lecturas sin fecha o fuera de rango = 0
+# REGLA30 CERO-010 acumulado 0.18 % (18 de 10072 registros en marcha)
+# REGLA30 CERO-033 acumulado 0.00 % (0 de 5688 registros en marcha)
+# REGLA30 CERO-053 acumulado 0.77 % (156 de 20150 registros en marcha)
+# REGLA30 CERO-056 acumulado 0.04 % (2 de 5688 registros en marcha)
+# REGLA30 CERO-058 acumulado 0.10 % (9 de 8776 registros en marcha)
+# REGLA30 CERO-060 acumulado 0.15 % (15 de 10078 registros en marcha)
+# SIEMBRA | fecha-hora Colombia | linea-lote | CERO | toma | tipo | detalle
+# SIEMBRA | 2026-07-21 08:00 | L2-L2-2607-02 | (linea) | - | CAMBIO_FORMATO | paro conectado hasta 2026-07-21 14:00 Col, 60x60 a 30x60, sin produccion
+# SIEMBRA | 2026-07-21 08:00 | L2-lote 2 | CERO-021 | L2-C10 toma 1 | ENTRADA_CERO | 021 pasa de reserva a toma como 10.o CERO, conectado y apagado
+# SIEMBRA | 2026-07-25 10:00 | L2-lote 2 | CERO-058 | tomas 23/24 | ANOMALIA_LEVE_SOBRECORRIENTE | 3 ventanas de 5 min (leve nueva sembrada)
+# SIEMBRA | 2026-07-26 05:10 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-27 02:10 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-28 08:35 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_SOBRECORRIENTE | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-28 09:25 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-29 07:25 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-29 22:20 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-30 02:35 | L2-lote 2 | CERO-060 | tomas 22 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-30 03:20 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-30 15:00 | L2-lote 2 | CERO-058 | tomas 23/24 | ANOMALIA_LEVE_SOBRECORRIENTE | 3 ventanas de 5 min (leve nueva sembrada)
+# SIEMBRA | 2026-07-30 18:35 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-07-31 20:10 | L2-lote 2 | CERO-060 | tomas 22 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-01 11:10 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-02 06:30 | L2-lote 2 | CERO-060 | tomas 22 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-03 09:00 | L2-lote 2 | CERO-058 | tomas 23/24 | ANOMALIA_LEVE_SOBRECORRIENTE | 3 ventanas de 5 min (leve nueva sembrada)
+# SIEMBRA | 2026-08-04 13:05 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-05 06:05 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-05 07:30 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# SIEMBRA | 2026-08-05 10:20 | L2-lote 2 | CERO-053 | tomas 27/28 | ANOMALIA_LEVE_TEMPERATURA | 4 ventanas de 5 min
+# 60 comprobacion lista
+######## etapa 60 (completa) ########
+# CONTEO L356 despues lecturas=551490 eventos=1847 sesiones=105 paros=14 cambios_estado=44 lotes=3 medidor=12
+######## ATENCION: conteos de L3/L5/L6 distintos antes/despues (o falta antes.out si arrancaste en otra etapa) ########
+######## minado L2 lote 2 terminado (la verificacion la corre otro agente) ########

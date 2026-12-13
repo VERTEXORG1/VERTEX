@@ -45,5 +45,7 @@ export interface ResumenRespuesta {
   };
   bloques: { n: number; estado: Estado; inicio: string; fin: string; minutos: number }[];
   bloques_total: number;
+  /** Línea de tiempo del período: [estado, a, b] con a y b en minutos enteros desde `desde` (todos los bloques). Opcional mientras el backend no la envíe. */
+  linea_tiempo?: Array<[Estado, number, number]>;
   ubicacion: { lugar_codigo: string | null; lugar_nombre: string | null; linea: number | null; caja_codigo: string | null; caja_posicion: number | null };
 }

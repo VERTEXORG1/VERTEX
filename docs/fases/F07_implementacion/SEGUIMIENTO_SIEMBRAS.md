@@ -61,6 +61,14 @@ Tipos: `ANOMALÍA` (primera marca que el sistema captura; se acumula hacia el 30
 | 32 | 16/07 – 11/08 | L3 · L3-2607-02 | 008, 065 | 42, 45 | ANOMALÍA | Leves con ritmo: 008 temperatura, 065 sobrecorriente; acumulado 3,45 % y 3,62 % (máx. ventana 8,8 % y 11,8 %), lejos del 30 % | por verificar |
 | 33 | 16/07 08:00 | L3 · L3-2607-02 | MT-041..060, 008, 065, 070D | — | ERROR DE MINADO | 23 paros EQUIPO SIN_SENAL_WIFI abiertos (fin vacío), enlazados a SesionesMarcha del lote 1; 008/065 no deberían tenerlo | abierto |
 | 34 | 11/12 (corrección) | L3 · L3-2607-02 | varios | — | CORRECCIÓN | Borrados 9 SIN_DATOS falsos de L3 y 3 duplicados de otras líneas (015, 033, 056); 033/056 verdaderos devueltos a PENDIENTE; MED-L3 semanas 15 y 22/07 resembradas + 29/07 y 05/08 (continuo 01/07–12/08) | por verificar |
+| 35 | ago–dic | L2, L3, L5, L6 (L4 dic.) | (lotes) | — | LOTES | 3–4 lotes por mes y línea con cambios de referencia (45 min) y formato (6–8 h); L5/L6 lote 2 Crosella/Itria; L4 arranca 01/12 y L5 se apaga 07/12 | por verificar |
+| 36 | 17/09 → 19/09 | L2 | 060 | 22 | FALLA → MANTENIMIENTO | Temperatura cruza 30 % el 17/09; correctivo 19/09–26/09, relevo desde el banco, vuelve al banco | por verificar |
+| 37 | 06/09 → 01/10 | L2 | 069 | — | FALLA → MANTENIMIENTO | Corriente cruza 30 % el 06/09 (rojo casi un mes: reacción tardía); correctivo 01/10–11/10 con relevo | por verificar |
+| 38 | 20/10 → 04/11 | L6 | 064 | — | FALLA → MANTENIMIENTO | Temperatura cruza 30 % el 20/10; correctivo 04/11–12/11 con relevo | por verificar |
+| 39 | 05/11 → 20/11 | L5 | 002 | — | FALLA → MANTENIMIENTO | Temperatura cruza 30 % el 05/11; correctivo 20/11–28/11 con relevo | por verificar |
+| 40 | oct | L2, L3, L5, L6 | 033, 056, 016, 028, 009, 052, 054, 059, 070… | — | PREVENTIVO | Preventivo trimestral en la primera parada de cambio de octubre; 8 CEROS quedan vencidos a propósito (010, 053, 002, 041, 003, 036, 064, 008) | por verificar |
+| 41 | 12/12 | L2, L6, L3 | 053, 036, 008 | — | ANOMALÍA | Cerca del 30 % al corte (22 %, 21 %, 20 %): posible mantenimiento | por verificar |
+| 42 | 11/08 | L3 · L3-2608-01 | (2 dobles) | — | FALTANTE | Crosella corrió con 9 motores: no había dobles en el banco (desde sept. se traen de L1/L4) | por verificar |
 
 Notas de la base al 11/12: 069 es candidato a sobrecorriente en sep–oct (sin anomalía en julio). Solo el relevo de 026 tiene
 evento REEMPLAZADO en CambiosEstado; 015 y 044 lo tienen como SIN_DATOS → MANTENIMIENTO: revisar en el dashboard (filas 12–15).

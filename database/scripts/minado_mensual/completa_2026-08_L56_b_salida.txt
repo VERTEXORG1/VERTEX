@@ -1,0 +1,388 @@
+######## minado mensual 2026-08 (completa) lineas=5,6 hasta=202609010500 inicio 2026-12-12 00:51:19 ########
+######## L5 ########
+# RANGO L5 L0=202609010500 LF=202609010500 LOTES=15 CEROS_EN_MARCHA_SET=9
+# LOTE L5-2607-02 Crosella plata 90x45 127500 m2 cambio=FORMATO/480 min prev=0 2026-07-27T21:00 -> 2026-08-13T21:00
+# LOTE L5-2608-01 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-08-14T05:00 -> 2026-08-22T03:00
+# LOTE L5-2608-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-08-22T11:00 -> 2026-08-30T11:00
+# LOTE L5-2608-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-08-30T11:45 -> 2026-09-07T11:45
+# LOTE L5-2609-01 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-09-07T19:45 -> 2026-09-15T19:45
+# LOTE L5-2609-02 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-09-16T03:45 -> 2026-09-24T01:45
+# LOTE L5-2609-03 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-09-24T09:45 -> 2026-10-02T09:45
+# LOTE L5-2610-01 Solera 30x60 68000 m2 cambio=REFERENCIA/360 min prev=1 2026-10-02T15:45 -> 2026-10-10T15:45
+# LOTE L5-2610-02 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-10-10T23:45 -> 2026-10-18T23:45
+# LOTE L5-2610-03 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-10-19T07:45 -> 2026-10-27T05:45
+# LOTE L5-2610-04 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-10-27T13:45 -> 2026-11-04T13:45
+# LOTE L5-2611-01 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-11-04T14:30 -> 2026-11-12T14:30
+# LOTE L5-2611-02 Crosella plata 90x45 60000 m2 cambio=FORMATO/480 min prev=0 2026-11-12T22:30 -> 2026-11-20T22:30
+# LOTE L5-2611-03 Itria gris 60x60 72000 m2 cambio=FORMATO/480 min prev=0 2026-11-21T06:30 -> 2026-11-29T04:30
+# LOTE L5-2611-04 Cervino blanco 30x60 68000 m2 cambio=FORMATO/480 min prev=0 2026-11-29T12:30 -> 2026-12-07T12:30
+---- etapa 05 (05_programa.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 05 programa: meses cargados=1, lotes pendientes de la linea=3
+     t=1s
+---- etapa 10 (10_paros.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 10 paros de linea registrados: 0 (cambios + no programados)
+     t=0s
+---- etapa 15 (15_relevos.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 15 relevos: eventos=3 asignaciones=0
+     t=1s
+---- etapa 20 (20_lecturas.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# episodios de anomalias: total=606 (CEROS con falla=1, leves=31)
+# 2026-07-27 lecturas_nuevas=0 seg=2
+# 2026-07-28 lecturas_nuevas=0 seg=2
+# 2026-07-29 lecturas_nuevas=0 seg=1
+# 2026-07-30 lecturas_nuevas=0 seg=1
+# 2026-07-31 lecturas_nuevas=0 seg=1
+# 2026-08-01 lecturas_nuevas=0 seg=1
+# 2026-08-02 lecturas_nuevas=0 seg=0
+# 2026-08-03 lecturas_nuevas=0 seg=1
+# 2026-08-04 lecturas_nuevas=0 seg=1
+# 2026-08-05 lecturas_nuevas=0 seg=1
+# 2026-08-06 lecturas_nuevas=0 seg=2
+# 2026-08-07 lecturas_nuevas=0 seg=1
+# 2026-08-08 lecturas_nuevas=0 seg=1
+# 2026-08-09 lecturas_nuevas=0 seg=2
+# 2026-08-10 lecturas_nuevas=0 seg=1
+# 2026-08-11 lecturas_nuevas=0 seg=1
+# 2026-08-12 lecturas_nuevas=0 seg=1
+# 2026-08-13 lecturas_nuevas=0 seg=3
+# 2026-08-14 lecturas_nuevas=0 seg=2
+# 2026-08-15 lecturas_nuevas=0 seg=2
+# 2026-08-16 lecturas_nuevas=0 seg=1
+# 2026-08-17 lecturas_nuevas=0 seg=1
+# 2026-08-18 lecturas_nuevas=0 seg=1
+# 2026-08-19 lecturas_nuevas=0 seg=1
+# 2026-08-20 lecturas_nuevas=0 seg=1
+# 2026-08-21 lecturas_nuevas=0 seg=1
+# 2026-08-22 lecturas_nuevas=0 seg=1
+# 2026-08-23 lecturas_nuevas=0 seg=1
+# 2026-08-24 lecturas_nuevas=0 seg=1
+# 2026-08-25 lecturas_nuevas=0 seg=1
+# 2026-08-26 lecturas_nuevas=0 seg=1
+# 2026-08-27 lecturas_nuevas=0 seg=1
+# 2026-08-28 lecturas_nuevas=0 seg=1
+# 2026-08-29 lecturas_nuevas=0 seg=2
+# 2026-08-30 lecturas_nuevas=0 seg=1
+# 2026-08-31 lecturas_nuevas=0 seg=1
+# regla30 CERO-017: cruza 30 % el NUNCA UTC, maximo 16.0 %, leve
+# regla30 CERO-006: cruza 30 % el NUNCA UTC, maximo 1.1 %, leve
+# regla30 CERO-002: cruza 30 % el NUNCA UTC, maximo 10.9 %, falla 2026-11-20 14:55
+# regla30 CERO-032: cruza 30 % el NUNCA UTC, maximo 0.5 %, leve
+# regla30 CERO-001: cruza 30 % el NUNCA UTC, maximo 0.0 %, leve
+# regla30 CERO-016: cruza 30 % el NUNCA UTC, maximo 0.0 %, leve
+# regla30 CERO-045: cruza 30 % el NUNCA UTC, maximo 4.4 %, leve
+# regla30 CERO-041: cruza 30 % el NUNCA UTC, maximo 10.5 %, leve
+# regla30 CERO-020: cruza 30 % el NUNCA UTC, maximo 0.0 %, leve
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 0 lecturas de toma nuevas, 0 eventos
+     t=65s
+---- etapa 25 tramos (20_lecturas.sql -v MODO=completa -v LINEA=5 -v TRAMO=TODOS -v DESDE=202607271300 -v HASTA=202609010500)
+# 20 lecturas de MT borradas en el rango: 0
+Msg 547, Level 16, State 1, Server Islender, Procedure TR_Paros_no_borrar, Line 6
+FALLO en 20_lecturas.sql (codigo 1). Salida completa: /tmp/vx_mensual_tramos/x_20_lecturas.sql.out
+ERROR en tramos 25: se registra y SIGUE
+     t=0s
+---- etapa 25 tramos (25_unir_sesiones.sql -v MODO=completa -v LINEA=5 -v TRAMO=TODOS -v DESDE=202607271300 -v HASTA=202609010500)
+# 25 sesiones partidas borradas: 0
+# 25 sesiones reabiertas: 20
+# 25 MT-081 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-082 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-083 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-084 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-085 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-086 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-087 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-088 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-089 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-090 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-091 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-092 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-093 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-094 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-095 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-096 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-097 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-098 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-099 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+# 25 MT-100 L5: sesiones_desde_rango=1 abiertas=0 fin=2026-07-27 13:00 SIN_SENAL
+     t=4s
+---- etapa 25 tramos (30_derivados.sql -v MODO=completa -v LINEA=5 -v TRAMO=TODOS -v DESDE=202607271300 -v HASTA=202609010500)
+# 30 estados recalculados: 20 MT ok, 0 con aviso
+     t=44s
+---- etapa 30 (30_derivados.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# 30 interrupciones y cambios de estado revisados desde 2026-07-27 05:00:00 UTC
+# 30 paros revisados dia a dia: 36 dias
+     t=255s
+---- etapa 40 (40_mantenimiento.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 40 ordenes de mantenimiento registradas: 0 (de 0 del rango)
+     t=1s
+---- etapa 50 (50_produccion.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# lote L5-2607-02 L5 2026-07-27T21:00 -> 2026-08-13T21:00 (UTC) procesado
+# lote L5-2608-01 L5 2026-08-14T05:00 -> 2026-08-22T03:00 (UTC) procesado
+# lote L5-2608-02 L5 2026-08-22T11:00 -> 2026-08-30T11:00 (UTC) procesado
+# lote L5-2608-03 L5 2026-08-30T11:45 -> 2026-09-07T11:45 (UTC) procesado
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 50 produccion lista: lotes procesados=4
+     t=5s
+---- etapa 60 (60_contadores.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# 60 lecturas de contador borradas desde 2026-07-22: 6
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 60 lecturas de contador registradas: 6
+     t=0s
+---- etapa 75 (75_paros_abiertos.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607271300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 75 sesiones SIN_SENAL a PARADA=7, paros del corte borrados=0, paros EQUIPO aun abiertos de la linea=27
+     t=1s
+######## L6 ########
+# RANGO L6 L0=202607181300 LF=202609010500 LOTES=17 CEROS_EN_MARCHA_SET=9
+# LOTE L6-2607-02 Itria gris 60x60 180000 m2 cambio=FORMATO/360 min prev=0 2026-07-18T19:00 -> 2026-08-07T13:00
+# LOTE L6-2608-01 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-08-07T19:00 -> 2026-08-15T19:00
+# LOTE L6-2608-02 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-08-15T19:45 -> 2026-08-23T19:45
+# LOTE L6-2608-03 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-08-24T01:45 -> 2026-09-01T01:45
+# LOTE L6-2609-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-09-01T07:45 -> 2026-09-09T05:45
+# LOTE L6-2609-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-09-09T11:45 -> 2026-09-17T11:45
+# LOTE L6-2609-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-09-17T12:30 -> 2026-09-25T12:30
+# LOTE L6-2609-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-09-25T18:30 -> 2026-10-03T18:30
+# LOTE L6-2610-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=1 2026-10-04T00:30 -> 2026-10-11T22:30
+# LOTE L6-2610-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-10-12T04:30 -> 2026-10-20T04:30
+# LOTE L6-2610-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-10-20T05:15 -> 2026-10-28T05:15
+# LOTE L6-2610-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-10-28T11:15 -> 2026-11-05T11:15
+# LOTE L6-2611-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-11-05T17:15 -> 2026-11-13T15:15
+# LOTE L6-2611-02 Cervino blanco 30x60 68000 m2 cambio=FORMATO/360 min prev=0 2026-11-13T21:15 -> 2026-11-21T21:15
+# LOTE L6-2611-03 Solera 30x60 68000 m2 cambio=REFERENCIA/45 min prev=0 2026-11-21T22:00 -> 2026-11-29T22:00
+# LOTE L6-2611-04 Crosella plata 90x45 60000 m2 cambio=FORMATO/360 min prev=0 2026-11-30T04:00 -> 2026-12-08T04:00
+# LOTE L6-2612-01 Itria gris 60x60 72000 m2 cambio=FORMATO/360 min prev=0 2026-12-08T10:00 -> 2026-12-16T08:00
+---- etapa 05 (05_programa.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 05 programa: meses cargados=1, lotes pendientes de la linea=3
+     t=1s
+---- etapa 10 (10_paros.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 10 paros de linea registrados: 0 (cambios + no programados)
+     t=0s
+---- etapa 15 (15_relevos.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 15 relevos: eventos=3 asignaciones=0
+     t=1s
+---- etapa 20 (20_lecturas.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# episodios de anomalias: total=757 (CEROS con falla=1, leves=35)
+# 2026-07-18 lecturas_nuevas=3446 seg=2
+# 2026-07-19 lecturas_nuevas=5184 seg=2
+# 2026-07-20 lecturas_nuevas=5184 seg=2
+# 2026-07-21 lecturas_nuevas=5184 seg=2
+# 2026-07-22 lecturas_nuevas=5184 seg=2
+# 2026-07-23 lecturas_nuevas=5184 seg=2
+# 2026-07-24 lecturas_nuevas=5184 seg=2
+# 2026-07-25 lecturas_nuevas=5184 seg=2
+# 2026-07-26 lecturas_nuevas=5184 seg=2
+# 2026-07-27 lecturas_nuevas=5184 seg=2
+# 2026-07-28 lecturas_nuevas=5184 seg=2
+# 2026-07-29 lecturas_nuevas=5184 seg=2
+# 2026-07-30 lecturas_nuevas=5184 seg=2
+# 2026-07-31 lecturas_nuevas=5184 seg=2
+# 2026-08-01 lecturas_nuevas=5184 seg=2
+# 2026-08-02 lecturas_nuevas=5184 seg=3
+# 2026-08-03 lecturas_nuevas=5184 seg=2
+# 2026-08-04 lecturas_nuevas=5184 seg=2
+# 2026-08-05 lecturas_nuevas=5184 seg=2
+# 2026-08-06 lecturas_nuevas=5184 seg=2
+# 2026-08-07 lecturas_nuevas=5184 seg=2
+# 2026-08-08 lecturas_nuevas=5184 seg=3
+# 2026-08-09 lecturas_nuevas=5184 seg=2
+# 2026-08-10 lecturas_nuevas=5184 seg=2
+# 2026-08-11 lecturas_nuevas=5184 seg=2
+# 2026-08-12 lecturas_nuevas=5184 seg=2
+# 2026-08-13 lecturas_nuevas=5184 seg=2
+# 2026-08-14 lecturas_nuevas=5184 seg=2
+# 2026-08-15 lecturas_nuevas=5298 seg=2
+# 2026-08-16 lecturas_nuevas=5472 seg=2
+# 2026-08-17 lecturas_nuevas=5472 seg=3
+# 2026-08-18 lecturas_nuevas=5472 seg=3
+# 2026-08-19 lecturas_nuevas=5472 seg=2
+# 2026-08-20 lecturas_nuevas=5472 seg=2
+# 2026-08-21 lecturas_nuevas=5472 seg=3
+# 2026-08-22 lecturas_nuevas=5472 seg=2
+# 2026-08-23 lecturas_nuevas=5472 seg=2
+# 2026-08-24 lecturas_nuevas=5472 seg=2
+# 2026-08-25 lecturas_nuevas=5472 seg=3
+# 2026-08-26 lecturas_nuevas=5472 seg=2
+# 2026-08-27 lecturas_nuevas=5472 seg=3
+# 2026-08-28 lecturas_nuevas=5472 seg=3
+# 2026-08-29 lecturas_nuevas=5472 seg=4
+# 2026-08-30 lecturas_nuevas=5472 seg=4
+# 2026-08-31 lecturas_nuevas=5472 seg=3
+# regla30 CERO-034: cruza 30 % el NUNCA UTC, maximo 0.5 %, leve
+# regla30 CERO-030: cruza 30 % el NUNCA UTC, maximo 2.7 %, leve
+# regla30 CERO-003: cruza 30 % el NUNCA UTC, maximo 1.5 %, leve
+# regla30 CERO-036: cruza 30 % el NUNCA UTC, maximo 12.3 %, leve
+# regla30 CERO-005: cruza 30 % el NUNCA UTC, maximo 0.9 %, leve
+# regla30 CERO-064: cruza 30 % el NUNCA UTC, maximo 12.1 %, falla 2026-11-04 14:55
+# regla30 CERO-012: cruza 30 % el NUNCA UTC, maximo 0.0 %, leve
+# regla30 CERO-024: cruza 30 % el NUNCA UTC, maximo 13.1 %, leve
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# lecturas y sesiones listas: 236264 lecturas de toma nuevas, 1446 eventos
+     t=130s
+---- etapa 25 tramos (20_lecturas.sql -v MODO=completa -v LINEA=6 -v TRAMO=TODOS -v DESDE=202607181300 -v HASTA=202609010500)
+# 20 lecturas de MT borradas en el rango: 0
+# 20 sesiones reabiertas (continuidad): 20
+# 20 episodios leves sembrados (todos los MT del alcance): 1946
+# 2026-07-18 lecturas_nuevas=960 seg=1
+# 2026-07-19 lecturas_nuevas=1440 seg=2
+# 2026-07-20 lecturas_nuevas=1440 seg=0
+# 2026-07-21 lecturas_nuevas=1440 seg=0
+# 2026-07-22 lecturas_nuevas=1440 seg=0
+# 2026-07-23 lecturas_nuevas=1440 seg=0
+# 2026-07-24 lecturas_nuevas=1440 seg=0
+# 2026-07-25 lecturas_nuevas=1440 seg=0
+# 2026-07-26 lecturas_nuevas=1440 seg=0
+# 2026-07-27 lecturas_nuevas=1440 seg=0
+# 2026-07-28 lecturas_nuevas=1440 seg=0
+# 2026-07-29 lecturas_nuevas=1440 seg=0
+# 2026-07-30 lecturas_nuevas=1440 seg=0
+# 2026-07-31 lecturas_nuevas=1440 seg=0
+# 2026-08-01 lecturas_nuevas=1440 seg=0
+# 2026-08-02 lecturas_nuevas=1440 seg=0
+# 2026-08-03 lecturas_nuevas=1440 seg=0
+# 2026-08-04 lecturas_nuevas=1440 seg=0
+# 2026-08-05 lecturas_nuevas=1440 seg=1
+# 2026-08-06 lecturas_nuevas=1440 seg=1
+# 2026-08-07 lecturas_nuevas=1440 seg=0
+# 2026-08-08 lecturas_nuevas=1440 seg=1
+# 2026-08-09 lecturas_nuevas=1440 seg=1
+# 2026-08-10 lecturas_nuevas=1440 seg=0
+# 2026-08-11 lecturas_nuevas=1440 seg=0
+# 2026-08-12 lecturas_nuevas=1440 seg=0
+# 2026-08-13 lecturas_nuevas=1440 seg=1
+# 2026-08-14 lecturas_nuevas=1440 seg=1
+# 2026-08-15 lecturas_nuevas=1440 seg=1
+# 2026-08-16 lecturas_nuevas=1440 seg=1
+# 2026-08-17 lecturas_nuevas=1440 seg=1
+# 2026-08-18 lecturas_nuevas=1440 seg=1
+# 2026-08-19 lecturas_nuevas=1440 seg=1
+# 2026-08-20 lecturas_nuevas=1440 seg=1
+# 2026-08-21 lecturas_nuevas=1440 seg=1
+# 2026-08-22 lecturas_nuevas=1440 seg=0
+# 2026-08-23 lecturas_nuevas=1440 seg=0
+# 2026-08-24 lecturas_nuevas=1440 seg=0
+# 2026-08-25 lecturas_nuevas=1440 seg=1
+# 2026-08-26 lecturas_nuevas=1440 seg=1
+# 2026-08-27 lecturas_nuevas=1440 seg=1
+# 2026-08-28 lecturas_nuevas=1440 seg=1
+# 2026-08-29 lecturas_nuevas=1440 seg=1
+# 2026-08-30 lecturas_nuevas=1440 seg=0
+# 2026-08-31 lecturas_nuevas=1440 seg=0
+# lecturas y sesiones de tramos listas: 64320 lecturas nuevas, 997 eventos
+     t=53s
+---- etapa 25 tramos (25_unir_sesiones.sql -v MODO=completa -v LINEA=6 -v TRAMO=TODOS -v DESDE=202607181300 -v HASTA=202609010500)
+# 25 sesiones partidas borradas: 0
+# 25 sesiones reabiertas: 20
+# 25 MT-101 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-102 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-103 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-104 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-105 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-106 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-107 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-108 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-109 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-110 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-111 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-112 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-113 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-114 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-115 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-116 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-117 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-118 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-119 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+# 25 MT-120 L6: sesiones_desde_rango=1 abiertas=1 fin=abierta 
+     t=5s
+---- etapa 25 tramos (30_derivados.sql -v MODO=completa -v LINEA=6 -v TRAMO=TODOS -v DESDE=202607181300 -v HASTA=202609010500)
+# 30 estados recalculados: 20 MT ok, 0 con aviso
+     t=85s
+---- etapa 30 (30_derivados.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# 30 interrupciones y cambios de estado revisados desde 2026-07-18 05:00:00 UTC
+# 30 paros revisados dia a dia: 45 dias
+     t=318s
+---- etapa 40 (40_mantenimiento.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 40 ordenes de mantenimiento registradas: 0 (de 0 del rango)
+     t=1s
+---- etapa 50 (50_produccion.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# lote L6-2607-02 L6 2026-07-18T19:00 -> 2026-08-07T13:00 (UTC) procesado
+# lote L6-2608-01 L6 2026-08-07T19:00 -> 2026-08-15T19:00 (UTC) procesado
+# lote L6-2608-02 L6 2026-08-15T19:45 -> 2026-08-23T19:45 (UTC) procesado
+# lote L6-2608-03 L6 2026-08-24T01:45 -> 2026-09-01T01:45 (UTC) procesado
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 50 produccion lista: lotes procesados=4
+     t=9s
+---- etapa 60 (60_contadores.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# 60 lecturas de contador borradas desde 2026-07-15: 7
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 60 lecturas de contador registradas: 7
+     t=1s
+---- etapa 75 (75_paros_abiertos.sql -v MODO=completa -v LINEA=6 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v MES_DESDE=2026-08-01 -v L0=202607181300)
+# guardas: todas las comprobaciones se cumplieron (0 errores registrados)
+# 75 sesiones SIN_SENAL a PARADA=0, paros del corte borrados=0, paros EQUIPO aun abiertos de la linea=17
+     t=0s
+---- etapa 70 (70_limpieza.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v L0=AUTO -v MES_DESDE=2026-08-01)
+# 35 falso borrado: CERO-033 toma 31 SIN_DATOS PENDIENTE detectado 2026-07-22 05:00:00
+# 35 falso borrado: CERO-056 toma 34 SIN_DATOS PENDIENTE detectado 2026-07-22 05:00:00
+# 35 falso borrado: MT-022 toma 304 ADVERTENCIA PENDIENTE detectado 2026-07-27 05:20:00
+# 35 falso borrado: MT-029 toma 311 ADVERTENCIA PENDIENTE detectado 2026-07-27 05:40:00
+# 35 falso borrado: MT-024 toma 306 ADVERTENCIA PENDIENTE detectado 2026-07-27 05:40:00
+# 35 falso borrado: MT-056 toma 338 ADVERTENCIA PENDIENTE detectado 2026-07-27 06:20:00
+# 35 falso borrado: MT-024 toma 306 ADVERTENCIA PENDIENTE detectado 2026-07-27 06:20:00
+# 35 falso borrado: MT-042 toma 324 ADVERTENCIA PENDIENTE detectado 2026-07-27 06:20:00
+# 35 falso borrado: MT-036 toma 318 ADVERTENCIA PENDIENTE detectado 2026-07-27 07:20:00
+# 35 falso borrado: MT-029 toma 311 ADVERTENCIA PENDIENTE detectado 2026-07-27 07:20:00
+# 35 falso borrado: MT-053 toma 335 ADVERTENCIA PENDIENTE detectado 2026-07-27 07:40:00
+# 35 falso borrado: MT-045 toma 327 ADVERTENCIA PENDIENTE detectado 2026-07-27 08:20:00
+# 35 falso borrado: MT-022 toma 304 ADVERTENCIA PENDIENTE detectado 2026-07-27 08:20:00
+# 35 falso borrado: MT-033 toma 315 ADVERTENCIA PENDIENTE detectado 2026-07-27 08:20:00
+# 35 falso borrado: MT-025 toma 307 ADVERTENCIA PENDIENTE detectado 2026-07-27 08:40:00
+# 35 falso borrado: MT-039 toma 321 ADVERTENCIA PENDIENTE detectado 2026-07-27 09:20:00
+# 35 falso borrado: MT-045 toma 327 ADVERTENCIA PENDIENTE detectado 2026-07-27 11:40:00
+# 35 falso borrado: MT-036 toma 318 ADVERTENCIA PENDIENTE detectado 2026-07-27 11:40:00
+# 35 falso borrado: MT-042 toma 324 ADVERTENCIA PENDIENTE detectado 2026-07-27 12:20:00
+# 35 falso borrado: MT-048 toma 330 ADVERTENCIA PENDIENTE detectado 2026-07-27 13:20:00
+# 35 falso borrado: MT-044 toma 326 ADVERTENCIA PENDIENTE detectado 2026-07-27 14:40:00
+# 35 falso borrado: MT-028 toma 310 ADVERTENCIA PENDIENTE detectado 2026-07-27 16:40:00
+# 35 falso borrado: MT-053 toma 335 ADVERTENCIA PENDIENTE detectado 2026-07-27 16:40:00
+# 35 falso borrado: MT-039 toma 321 ADVERTENCIA PENDIENTE detectado 2026-07-27 19:20:00
+# 35 falso borrado: MT-049 toma 331 ADVERTENCIA PENDIENTE detectado 2026-07-27 19:40:00
+# 35 falso borrado: MT-025 toma 307 ADVERTENCIA PENDIENTE detectado 2026-07-27 20:40:00
+# 35 falso borrado: MT-049 toma 331 ADVERTENCIA PENDIENTE detectado 2026-07-28 00:40:00
+# 35 falso borrado: MT-059 toma 341 ADVERTENCIA PENDIENTE detectado 2026-07-28 00:40:00
+# 35 falso borrado: MT-044 toma 326 ADVERTENCIA PENDIENTE detectado 2026-07-28 04:40:00
+# 35 falso borrado: MT-028 toma 310 ADVERTENCIA PENDIENTE detectado 2026-07-28 04:40:00
+# 35 falso borrado: CERO-033 toma 31 SIN_DATOS CERRADO detectado 2026-07-28 05:00:00
+# 35 falso borrado: CERO-056 toma 34 SIN_DATOS CERRADO detectado 2026-07-28 05:00:00
+# 35 falso borrado: MT-048 toma 330 ADVERTENCIA PENDIENTE detectado 2026-07-28 05:20:00
+# 35 falso borrado: MT-059 toma 341 ADVERTENCIA PENDIENTE detectado 2026-07-28 05:40:00
+# 35 falso borrado: MT-033 toma 315 ADVERTENCIA PENDIENTE detectado 2026-07-28 16:20:00
+# 35 falso borrado: MT-056 toma 338 ADVERTENCIA PENDIENTE detectado 2026-07-29 11:20:00
+# 35 CambiosEstado falsos de otras lineas borrados: 36
+     t=1s
+---- etapa 78 (resolver_mes.sql -v MES=2026-08-01)
+     t=1s
+---- etapa 80 (80_cierre.sql -v MODO=completa -v LINEA=5 -v MES=2026-08-01 -v HASTA=202609010500 -v LINEAS=5_6 -v INI=20261212055119779 -v L0=AUTO -v MES_DESDE=2026-08-01)
+# 80 corte de 2026-08 hecho
+# 2026-08 errores FILA_ORIGEN_DESAPARECIDA (ABIERTO) = 8
+# 2026-08 errores GUARDA_MINADO_L2 (ABIERTO) = 8
+# 2026-08 errores PARO_CLASIFICADO_ANTES_DEL_FIN (ABIERTO) = 1
+# 2026-08 errores PARO_SIN_FIN (ABIERTO) = 6
+# 80 revision y corte listos
+     t=11s
+######## RESUMEN de errores ABIERTOS (MinadoError) ########
+# FILA_ORIGEN_DESAPARECIDA = 8
+# GUARDA_MINADO_L2 = 8
+# INTERRUPCION_FIN_INVALIDO = 2
+# INTERRUPCION_SIN_RESOLVER = 2
+# PARO_CLASIFICADO_ANTES_DEL_FIN = 1
+# PARO_SIN_FIN = 6
+# TOTAL ABIERTOS = 27
+######## fin 2026-12-12 01:07:55; la verificacion la corre otro agente ########

@@ -1,0 +1,5 @@
+#ANTES L2/L5/L6: L2=10 L5=7 L6=7
+#PAROS EQUIPO ABIERTOS L3 (esperado 2): 2
+#SESIONES SIN_SENAL 16/07 13:00 de L3 (esperado 0): 0
+#DESPUES L2/L5/L6: L2=10 L5=7 L6=7  (lineas distintas: 0)
+#COMMIT: aplicado

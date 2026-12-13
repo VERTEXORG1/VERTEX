@@ -66,6 +66,7 @@
 .dbdsvg .dbvac{fill:var(--ln)}
 .dbdsvg .dbrom{font:700 16px var(--m);fill:var(--ink)}
 .dbdsvg .dbdf{font:8px var(--m);fill:var(--mute)}
+.dbdsvg .dbmes{font:7px var(--m);fill:var(--mute)}
 .dbuni{display:flex;flex-direction:column;gap:6px;align-items:flex-start;justify-self:end;align-self:center}
 .dbuni small{font-size:12px;line-height:15px;font-weight:400;color:var(--mute)}
 .dbrad{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);font-size:12px;line-height:14px;white-space:nowrap}

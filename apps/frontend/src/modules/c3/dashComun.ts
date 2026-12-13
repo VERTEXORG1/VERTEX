@@ -33,5 +33,10 @@ export const enU = (h: number, u: keyof typeof DUNI) => (u === 'h' ? Math.round(
 
 const fDM = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit' });
 const fDMA = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
+const fDMH = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const dDMH = (iso: string | number) => {
+  const q = Object.fromEntries(fDMH.formatToParts(new Date(iso)).map((x) => [x.type, x.value.padStart(2, '0')]));
+  return `${q.day}/${q.month} ${q.hour}:${q.minute}`;
+};
 export const dDM = (iso: string | number) => fDM.format(new Date(iso));
 export const dDMA = (iso: string | number) => fDMA.format(new Date(iso));
