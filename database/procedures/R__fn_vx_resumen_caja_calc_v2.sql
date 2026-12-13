@@ -12,9 +12,8 @@ GO
 -- ============================================================
 -- R__fn_vx_resumen_caja_calc_v2.sql   (F07, resumen diario)
 -- ESCRITA, SIN APLICAR. Calculo del resumen diario por caja para los dias UTC [@desde, @hasta].
--- Devuelve las columnas de v2.ResumenDiarioCaja (menos calculado_en). Lee dbo.LecturasNodo5min (nodo_num = caja_num),
--- dbo.LecturasPiezasNodo (piezas y obs_suma_ms por 5 min), dbo.ProduccionTramos (area_m2 y ventana del tramo activo por linea;
--- ProduccionTramos.linea = v2.Cajas.sistema_id: las 6 lineas coinciden) y v2.Cajas (sistema_id, posicion, sensor_piezas).
+-- Devuelve las columnas de v2.ResumenDiarioCaja (menos calculado_en). Lee v2.LecturasNodo5min (caja_num; piezas y obs_suma_ms por 5 min, V055),
+-- v2.CorridasLote (area_m2 y ventana del tramo activo por sistema; CorridasLote.sistema_id = v2.Cajas.sistema_id) y v2.Cajas (sistema_id, posicion, sensor_piezas).
 -- m2 = SUM(piezas x area_m2 del tramo activo de la linea en ese instante); sin tramo activo el m2 de ese instante es 0.
 -- perdida = piezas de la primera caja con sensor de la linea (menor posicion) - piezas de esta; NULL en la primera.
 -- obstruido_s = SUM(obs_suma_ms) / SUM(piezas) / 1000.
@@ -25,27 +24,27 @@ RETURNS TABLE
 AS
 RETURN
 WITH n AS (
-    SELECT CAST(x.instante AS date) AS fecha, x.nodo_num AS caja_num,
+    SELECT CAST(x.instante AS date) AS fecha, x.caja_num AS caja_num,
            MIN(x.rssi_min_dbm) AS rssi_min,
            SUM(CAST(x.reconexiones AS int)) AS reconexiones, SUM(CAST(x.seg_sin_red AS int)) AS seg_sin_red,
            COUNT(*) AS muestras
-    FROM dbo.LecturasNodo5min x
+    FROM v2.LecturasNodo5min x
     WHERE x.instante >= @desde AND x.instante < DATEADD(DAY, 1, @hasta)
-    GROUP BY CAST(x.instante AS date), x.nodo_num
+    GROUP BY CAST(x.instante AS date), x.caja_num
 ),
 p AS (
-    SELECT CAST(q.instante AS date) AS fecha, q.nodo_num AS caja_num,
+    SELECT CAST(q.instante AS date) AS fecha, q.caja_num AS caja_num,
            SUM(CAST(q.piezas AS bigint)) AS piezas, SUM(CAST(q.obs_suma_ms AS bigint)) AS obs_ms,
            SUM(CAST(q.piezas AS decimal(18, 4)) * ISNULL(t.area_m2, 0)) AS m2
-    FROM dbo.LecturasPiezasNodo q
-    JOIN v2.Cajas c ON c.caja_num = q.nodo_num
-    OUTER APPLY (SELECT TOP (1) tr.area_m2 FROM dbo.ProduccionTramos tr
-                 WHERE tr.linea = c.sistema_id
+    FROM v2.LecturasNodo5min q
+    JOIN v2.Cajas c ON c.caja_num = q.caja_num
+    OUTER APPLY (SELECT TOP (1) tr.area_m2 FROM v2.CorridasLote tr
+                 WHERE tr.sistema_id = c.sistema_id
                    AND q.instante >= ISNULL(tr.inicio_real, tr.inicio_clic)
                    AND q.instante <  ISNULL(tr.fin_real, ISNULL(tr.cierre_clic, CAST('9999-12-31' AS datetime2(7))))
                  ORDER BY tr.inicio_clic DESC) t
-    WHERE q.instante >= @desde AND q.instante < DATEADD(DAY, 1, @hasta)
-    GROUP BY CAST(q.instante AS date), q.nodo_num
+    WHERE q.piezas IS NOT NULL AND q.instante >= @desde AND q.instante < DATEADD(DAY, 1, @hasta)
+    GROUP BY CAST(q.instante AS date), q.caja_num
 ),
 k AS (
     SELECT fecha, caja_num FROM n

@@ -29,6 +29,9 @@ GO
 --     CalendarioSistemas (cal_id, desde) · Intervenciones (intervencion_num, fecha_inicio) · CargasOrdenesMant (carga_id, cargado_en)
 --     CorridasLote (tramo_id, COALESCE(inicio_real, inicio_clic)) · HistorialPlanes (fecha_id, cambiado_en)
 --   ProduccionLoteMes pasa a consulta (sin tabla): sus filas del registro se deciden el dia 3.
+-- [DIA 3 HECHO] Ya incluye ProduccionLotes, CorridasLote, HistorialPlanes (solo tipo LOTE: las fechas del lote; PROGRAMA y ORDEN_MANT no se minan), ProduccionLoteCierre, ProduccionLoteEquipo,
+--   ProgramasMensuales, CalendarioSistemas, Intervenciones y CargasOrdenesMant, con las llaves de V058/V057 (HistorialPlanes: hist_id = fecha_id viejo; ProduccionLoteEquipo: lote|mes|equipo_num).
+--   ProduccionLoteMes no entra (pasa a vista v2.vw_ProduccionLoteMes).
 -- REVERSA: DROP FUNCTION dbo.fn_vx_minado_filas_v2;
 -- ============================================================
 CREATE OR ALTER FUNCTION dbo.fn_vx_minado_filas_v2 ()
@@ -51,7 +54,25 @@ RETURN
     UNION ALL
     SELECT 'LecturasMedidorEnergia', CONVERT(varchar(100), CONCAT_WS('|', medidor_codigo, desde, hasta)),
            DATEADD(HOUR, 5, CAST(desde AS datetime2(3)))
-    FROM v2.LecturasMedidorEnergia;
+    FROM v2.LecturasMedidorEnergia
+    UNION ALL
+    SELECT 'ProduccionLotes', CONVERT(varchar(100), lote_id), CAST(COALESCE(inicio_real, inicio_vigente, inicio_prog) AS datetime2(3)) FROM v2.ProduccionLotes
+    UNION ALL
+    SELECT 'CorridasLote', CONVERT(varchar(100), tramo_id), CAST(COALESCE(inicio_real, inicio_clic) AS datetime2(3)) FROM v2.CorridasLote
+    UNION ALL
+    SELECT 'HistorialPlanes', CONVERT(varchar(100), hist_id), CAST(cambiado_en AS datetime2(3)) FROM v2.HistorialPlanes WHERE tipo = 'LOTE'
+    UNION ALL
+    SELECT 'ProduccionLoteCierre', CONVERT(varchar(100), CONCAT_WS('|', lote_id, [version])), CAST(cerrado_en AS datetime2(3)) FROM v2.ProduccionLoteCierre
+    UNION ALL
+    SELECT 'ProduccionLoteEquipo', CONVERT(varchar(100), CONCAT_WS('|', lote_id, mes, equipo_num)), DATEADD(HOUR, 5, CAST(mes AS datetime2(3))) FROM v2.ProduccionLoteEquipo
+    UNION ALL
+    SELECT 'ProgramasMensuales', CONVERT(varchar(100), programa_id), DATEADD(HOUR, 5, CAST(mes AS datetime2(3))) FROM v2.ProgramasMensuales
+    UNION ALL
+    SELECT 'CalendarioSistemas', CONVERT(varchar(100), cal_id), CAST(desde AS datetime2(3)) FROM v2.CalendarioSistemas
+    UNION ALL
+    SELECT 'Intervenciones', CONVERT(varchar(100), intervencion_num), CAST(fecha_inicio AS datetime2(3)) FROM v2.Intervenciones
+    UNION ALL
+    SELECT 'CargasOrdenesMant', CONVERT(varchar(100), carga_id), CAST(cargado_en AS datetime2(3)) FROM v2.CargasOrdenesMant;
 GO
 SET NOEXEC OFF;
 GO

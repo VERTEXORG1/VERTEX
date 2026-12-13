@@ -26,7 +26,7 @@ GO
 -- BANDEJA: NO se deja aviso en la Bandeja. dbo.vw_Bandeja es una vista sobre tablas viejas con llaves guid (CambiosEstado exige
 --   equipo_id y su CHECK de tipo solo admite CRUCE_SAP, ADVERTENCIA, REEMPLAZADO, SONDA, SIN_DATOS); ninguna admite "resumen
 --   distinto del detalle". Pendiente para la cuenta A: tipo 'CONTROL_RESUMEN' en la Bandeja del esquema v2. Mientras tanto el aviso
---   es el resultado + @fallar = 1 en la tarea programada (queda en EjecucionesMantenimiento).
+--   es el resultado + @fallar = 1 en la tarea programada (queda en v2.TareasProgramadas).
 -- REVERSA: DROP PROCEDURE dbo.sp_vx_resumen_diario_control_v2;
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_resumen_diario_control_v2
@@ -42,23 +42,23 @@ BEGIN
     DECLARE @hoy date = CAST(SYSUTCDATETIME() AS date);
     IF @hasta IS NULL SET @hasta = DATEADD(DAY, -1, @hoy);
     IF @hasta >= @hoy SET @hasta = DATEADD(DAY, -1, @hoy);
-    IF @dias IS NULL SET @dias = ISNULL(TRY_CAST(dbo.fn_vx_parametro('RESUMEN_CONTROL_DIAS', 'GLOBAL', NULL, NULL) AS int), 7);
+    IF @dias IS NULL SET @dias = ISNULL(TRY_CAST(dbo.fn_vx_parametro_v2('RESUMEN_CONTROL_DIAS', 'GLOBAL', NULL, NULL) AS int), 7);
     IF @dias < 1 OR @dias > 400 THROW 50772, N'Los dias del control deben ser de 1 a 400.', 1;
     DECLARE @desde date = DATEADD(DAY, -(@dias - 1), @hasta);
-    DECLARE @tol_seg int = ISNULL(TRY_CAST(dbo.fn_vx_parametro('RESUMEN_CONTROL_TOL_SEG', 'GLOBAL', NULL, NULL) AS int), 60);
-    DECLARE @tol_kwh decimal(9, 3) = ISNULL(TRY_CAST(dbo.fn_vx_parametro('RESUMEN_CONTROL_TOL_KWH', 'GLOBAL', NULL, NULL) AS decimal(9, 3)), 0.05);
+    DECLARE @tol_seg int = ISNULL(TRY_CAST(dbo.fn_vx_parametro_v2('RESUMEN_CONTROL_TOL_SEG', 'GLOBAL', NULL, NULL) AS int), 60);
+    DECLARE @tol_kwh decimal(9, 3) = ISNULL(TRY_CAST(dbo.fn_vx_parametro_v2('RESUMEN_CONTROL_TOL_KWH', 'GLOBAL', NULL, NULL) AS decimal(9, 3)), 0.05);
 
     CREATE TABLE #dias_eq   (fecha date NOT NULL PRIMARY KEY);
     CREATE TABLE #dias_caja (fecha date NOT NULL PRIMARY KEY);
     DECLARE @dif TABLE (tabla varchar(6) NOT NULL, fecha date NOT NULL, llave smallint NOT NULL, motivo varchar(20) NOT NULL,
                         campo varchar(20) NULL, resumen decimal(18, 3) NULL, detalle decimal(18, 3) NULL);
 
-    INSERT INTO #dias_eq (fecha) SELECT DISTINCT CAST(instante AS date) FROM dbo.LecturasInversor5min
+    INSERT INTO #dias_eq (fecha) SELECT DISTINCT CAST(instante AS date) FROM v2.LecturasInversor5min
     WHERE instante >= @desde AND instante < DATEADD(DAY, 1, @hasta);
     INSERT INTO #dias_caja (fecha)
-    SELECT CAST(instante AS date) FROM dbo.LecturasNodo5min WHERE instante >= @desde AND instante < DATEADD(DAY, 1, @hasta) GROUP BY CAST(instante AS date)
+    SELECT CAST(instante AS date) FROM v2.LecturasNodo5min WHERE instante >= @desde AND instante < DATEADD(DAY, 1, @hasta) GROUP BY CAST(instante AS date)
     UNION
-    SELECT CAST(instante AS date) FROM dbo.LecturasPiezasNodo WHERE instante >= @desde AND instante < DATEADD(DAY, 1, @hasta) GROUP BY CAST(instante AS date);
+    SELECT CAST(instante AS date) FROM v2.LecturasNodo5min WHERE piezas IS NOT NULL AND instante >= @desde AND instante < DATEADD(DAY, 1, @hasta) GROUP BY CAST(instante AS date);
 
     -- ---------- Equipos ----------
     SELECT * INTO #ce FROM dbo.fn_vx_resumen_equipo_calc_v2(@desde, @hasta) c WHERE EXISTS (SELECT 1 FROM #dias_eq z WHERE z.fecha = c.fecha);

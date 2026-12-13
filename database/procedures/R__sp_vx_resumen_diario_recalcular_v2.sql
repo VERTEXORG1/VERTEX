@@ -33,7 +33,7 @@ BEGIN
 
     DECLARE @ini datetime2(3) = SYSUTCDATETIME();
     DECLARE @hoy date = CAST(SYSUTCDATETIME() AS date);
-    DECLARE @n int = ISNULL(TRY_CAST(dbo.fn_vx_parametro('RESUMEN_DIAS_RECALCULO', 'GLOBAL', NULL, NULL) AS int), 3);
+    DECLARE @n int = ISNULL(TRY_CAST(dbo.fn_vx_parametro_v2('RESUMEN_DIAS_RECALCULO', 'GLOBAL', NULL, NULL) AS int), 3);
     IF @n < 1 OR @n > 400 SET @n = 3;
     IF @hasta IS NULL OR @hasta > @hoy SET @hasta = @hoy;
     IF @desde IS NULL SET @desde = DATEADD(DAY, -(@n - 1), @hasta);
@@ -56,13 +56,13 @@ BEGIN
             DELETE FROM #dias_eq;
             DELETE FROM #dias_caja;
             INSERT INTO #dias_eq (fecha)
-            SELECT DISTINCT CAST(instante AS date) FROM dbo.LecturasInversor5min
+            SELECT DISTINCT CAST(instante AS date) FROM v2.LecturasInversor5min
             WHERE instante >= @d AND instante < DATEADD(DAY, 1, @h);
             INSERT INTO #dias_caja (fecha)
-            SELECT CAST(instante AS date) FROM dbo.LecturasNodo5min WHERE instante >= @d AND instante < DATEADD(DAY, 1, @h)
+            SELECT CAST(instante AS date) FROM v2.LecturasNodo5min WHERE instante >= @d AND instante < DATEADD(DAY, 1, @h)
             GROUP BY CAST(instante AS date)
             UNION
-            SELECT CAST(instante AS date) FROM dbo.LecturasPiezasNodo WHERE instante >= @d AND instante < DATEADD(DAY, 1, @h)
+            SELECT CAST(instante AS date) FROM v2.LecturasNodo5min WHERE piezas IS NOT NULL AND instante >= @d AND instante < DATEADD(DAY, 1, @h)
             GROUP BY CAST(instante AS date);
 
             DELETE r FROM v2.ResumenDiarioEquipo r

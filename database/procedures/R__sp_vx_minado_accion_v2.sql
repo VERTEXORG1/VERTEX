@@ -22,7 +22,7 @@ GO
 --                  @toma_num por @inversor_num: (@inversor_num, @silencioso) / (@desde, @hasta, @inversor_num) / (@desde, @hasta, @instante) / (@desde, @hasta, @silencioso) / (@instante).
 --                  EXEC a un procedimiento que no existe compila; falla al correr y la accion devuelve el mensaje (el TRY/CATCH la deja en @Ok = 0).
 --   CANCELAR       el error pasa a CANCELADO (se acepta); la fila pasa a CANCELADA si no le quedan errores abiertos.
---   ELIMINAR       borra la fila de la tabla origen y la marca ELIMINADA. Con dbo.fn_vx_modo_demo() = 1 (dec. 115) los disparadores de «no borrar» dejan pasar y se
+--   ELIMINAR       borra la fila de la tabla origen y la marca ELIMINADA. Con dbo.fn_vx_modo_demo_v2() = 1 (dec. 115) los disparadores de «no borrar» dejan pasar y se
 --                  borra. Con el modo demo apagado, si la tabla tiene un disparador de «no borrar» activo o la fila tiene dependientes, NO borra y devuelve el motivo.
 -- Una transaccion por accion (XACT_ABORT ON). Resultado en @Ok / @Mensaje y, con @Silencioso = 0, en una fila.
 -- PERMISOS: WITH EXECUTE AS OWNER (igual que el viejo; el actor sale de @Usuario o de ORIGINAL_LOGIN()). El SQL dinamico solo se arma con tablas de la lista fija,
@@ -170,7 +170,7 @@ BEGIN
         ELSE IF @Accion = 'ELIMINAR'
         BEGIN
             IF @pred IS NULL BEGIN SET @Mensaje = CONCAT(N'La tabla ', @Tabla, N' no admite borrar filas desde el registro del minado.'); GOTO Salir; END
-            DECLARE @trg SYSNAME = CASE WHEN dbo.fn_vx_modo_demo() = 1 THEN NULL
+            DECLARE @trg SYSNAME = CASE WHEN dbo.fn_vx_modo_demo_v2() = 1 THEN NULL
                                 ELSE (SELECT TOP (1) t.name FROM sys.triggers t JOIN sys.trigger_events te ON te.object_id = t.object_id
                                       WHERE t.parent_id = @obj AND te.type_desc = N'DELETE' AND t.is_disabled = 0 ORDER BY t.name) END;
             IF @trg IS NOT NULL

@@ -11,13 +11,13 @@ GO
 
 -- ============================================================
 -- R__sp_vx_minado_revisar_v2.sql  (F07, registro del minado en el esquema v2)
--- ESCRITA, SIN APLICAR. Version v2 de dbo.sp_vx_minado_revisar (la vieja no se toca). Requiere V054, dbo.fn_vx_minado_filas_v2 y dbo.fn_vx_corte_lineas.
+-- ESCRITA, SIN APLICAR. Version v2 de dbo.sp_vx_minado_revisar (la vieja no se toca). Requiere V054, dbo.fn_vx_minado_filas_v2 y dbo.fn_vx_corte_lineas_v2.
 -- Revisa las filas indexadas de @Mes ('AAAA-MM') con el catalogo ACTIVO de v2.MinadoChequeo. Cada chequeo corre en su propio BEGIN TRY / BEGIN CATCH: si uno
 -- falla se anota un error REVISION_FALLIDA (con el mensaje) y la revision sigue. Cada chequeo anota UNA fila de v2.MinadoError por fila mala, con el detalle
 -- concreto, y pone v2.MinadoFila.Estado = 'ERROR'. Los errores ABIERTOS de un chequeo que corrio bien y que ya no aparecen pasan a CORREGIDO (Accion AUTOMATICA
 -- si no la fijo una accion); un error CANCELADO (aceptado) no se reabre. Una fila sin errores abiertos vuelve a OK (CORREGIDA si tuvo alguno corregido).
 -- Las filas CANCELADA y ELIMINADA no se revisan. Re-ejecutable. Horas en UTC. Devuelve (si @Silencioso = 0) un resumen por codigo.
--- Modo demo (dbo.fn_vx_modo_demo() = 1): cada sistema (linea) se evalua solo hasta su corte (dbo.fn_vx_corte_lineas, que sigue siendo el viejo: lee dbo y devuelve
+-- Modo demo (dbo.fn_vx_modo_demo_v2() = 1): cada sistema (linea) se evalua solo hasta su corte (dbo.fn_vx_corte_lineas_v2: lee v2 y devuelve
 --   linea_id guid; aqui se traduce a sistema_id por v2.MapaLlaves 'Sistema'. Sustituirlo por una fn_vx_corte_lineas_v2 cuando se migre ese dominio).
 -- TRADUCCION de nombres y columnas (viejo -> nuevo): toda tabla escrita como texto va en su nombre v2 (varchar, sin N''):
 --   SesionesMarcha, Paros (linea_id -> sistema_id, toma_id -> inversor_num, equipo_id -> equipo_num), EventosRed (InterrupcionesEnergiaRed = tipo ENERGIA,
@@ -56,7 +56,7 @@ BEGIN
     -- Corte por sistema (modo demo = 1; modo 0: '9999-12-31' y nada se omite). @corte_max = corte del sistema mas avanzado (para lo de alcance planta)
     CREATE TABLE #corte (sistema_id SMALLINT NOT NULL PRIMARY KEY, corte DATETIME2(0) NOT NULL);
     INSERT INTO #corte (sistema_id, corte)
-    SELECT m.num_nuevo, c.corte FROM dbo.fn_vx_corte_lineas() c JOIN v2.MapaLlaves m ON m.entidad = 'Sistema' AND m.guid_viejo = c.linea_id;
+    SELECT c.sistema_id, c.corte FROM dbo.fn_vx_corte_lineas_v2() c;
     DECLARE @corte_max DATETIME2(0) = ISNULL((SELECT MAX(corte) FROM #corte), '0001-01-01');
 
     -- Filas a revisar: las del mes aun vivas y ya traducidas a v2
@@ -205,7 +205,7 @@ BEGIN
           -- Es normal que siga abierto si el equipo/inversor no volvio a marchar en el mes (sigue parado): solo es error si hay una sesion de marcha
           -- posterior al inicio del paro dentro del mes. Un paro sin inversor ni equipo (sistema, caja) conserva la regla anterior.
           AND (p.inversor_num IS NULL AND p.equipo_num IS NULL
-               AND NOT (dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = p.sistema_id), @corte_max) < @fin)
+               AND NOT (dbo.fn_vx_modo_demo_v2() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = p.sistema_id), @corte_max) < @fin)
                OR EXISTS (SELECT 1 FROM v2.SesionesMarcha s
                           WHERE s.estado <> 'DESCARTADA' AND s.inicio > p.inicio AND s.inicio < @fin
                             AND ((p.inversor_num IS NOT NULL AND s.inversor_num = p.inversor_num) OR (p.equipo_num IS NOT NULL AND s.equipo_num = p.equipo_num))));
@@ -264,7 +264,7 @@ BEGIN
         FROM #f f JOIN v2.EventosRed i ON f.Tabla = 'EventosRed' AND f.Clave = CONVERT(VARCHAR(100), i.evento_red_id)
         WHERE i.tipo = 'ENERGIA'
           AND (i.fin < i.inicio
-               OR (i.fin IS NULL AND NOT (dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = i.sistema_id), @corte_max) < @fin)));
+               OR (i.fin IS NULL AND NOT (dbo.fn_vx_modo_demo_v2() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = i.sistema_id), @corte_max) < @fin)));
         INSERT #ok VALUES ('INTERRUPCION_FIN_INVALIDO');
     END TRY
     BEGIN CATCH
@@ -278,7 +278,7 @@ BEGIN
                            ISNULL(i.causa, N'vacía'), N'.'), 400)
         FROM #f f JOIN v2.EventosRed i ON f.Tabla = 'EventosRed' AND f.Clave = CONVERT(VARCHAR(100), i.evento_red_id)
         WHERE i.tipo = 'ENERGIA' AND i.clase <> 'RED_LOCAL' AND i.resuelto_en IS NULL
-          AND NOT (i.fin IS NULL AND dbo.fn_vx_modo_demo() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = i.sistema_id), @corte_max) < @fin);
+          AND NOT (i.fin IS NULL AND dbo.fn_vx_modo_demo_v2() = 1 AND ISNULL((SELECT k.corte FROM #corte k WHERE k.sistema_id = i.sistema_id), @corte_max) < @fin);
         INSERT #ok VALUES ('INTERRUPCION_SIN_RESOLVER');
     END TRY
     BEGIN CATCH

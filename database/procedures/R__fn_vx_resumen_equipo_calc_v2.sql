@@ -11,8 +11,8 @@ GO
 
 -- ============================================================
 -- R__fn_vx_resumen_equipo_calc_v2.sql   (F07, resumen diario)
--- ESCRITA, SIN APLICAR. Requiere V075 no (solo lee); lee dbo.LecturasInversor5min, dbo.EventosInversor, dbo.EstadoTramos,
--- dbo.IntervencionesMantenimiento y v2.MapaLlaves (entidad 'Equipo': guid viejo -> equipo_num).
+-- ESCRITA, SIN APLICAR. Requiere V075 no (solo lee); lee v2.LecturasInversor5min, v2.Eventos (FALLA/ALARMA), v2.BloquesEstado (clase 'T')
+-- y v2.Intervenciones (todo por equipo_num; sin MapaLlaves).
 -- Calculo del resumen diario por equipo para los dias UTC [@desde, @hasta] (@desde <= @hasta; maximo ~4000 dias).
 -- Devuelve las mismas columnas que v2.ResumenDiarioEquipo (menos calculado_en). Lo usan sp_vx_resumen_diario_recalcular_v2
 -- y sp_vx_resumen_diario_control_v2 (misma formula en los dos: el control detecta cambios del detalle, no de la formula).
@@ -38,7 +38,7 @@ l AS (
            MAX(x.kwh_contador_dkwh) AS kc, MAX(x.horas_oper_contador) AS hc,
            MIN(x.bus_dc_min_v) AS bus, MAX(x.temp_motor_max_dc) AS tm,
            COUNT(*) AS muestras, COUNT(DISTINCT x.instante) AS instantes
-    FROM dbo.LecturasInversor5min x
+    FROM v2.LecturasInversor5min x
     WHERE x.instante >= @desde AND x.instante < DATEADD(DAY, 1, @hasta) AND x.equipo_num IS NOT NULL
     GROUP BY CAST(x.instante AS date), x.equipo_num
 ),
@@ -46,34 +46,32 @@ ev AS (
     SELECT CAST(e.instante AS date) AS fecha, e.equipo_num,
            SUM(CASE WHEN e.tipo = 'FALLA'  THEN 1 ELSE 0 END) AS fallas,
            SUM(CASE WHEN e.tipo = 'ALARMA' THEN 1 ELSE 0 END) AS alarmas
-    FROM dbo.EventosInversor e
-    WHERE e.instante >= @desde AND e.instante < DATEADD(DAY, 1, @hasta) AND e.equipo_num IS NOT NULL
+    FROM v2.Eventos e
+    WHERE e.tipo IN ('FALLA', 'ALARMA') AND e.instante >= @desde AND e.instante < DATEADD(DAY, 1, @hasta) AND e.equipo_num IS NOT NULL
     GROUP BY CAST(e.instante AS date), e.equipo_num
 ),
 bl AS (
-    SELECT d.fecha, m.num_nuevo AS equipo_num,
+    SELECT d.fecha, t.equipo_num,
            SUM(CASE WHEN t.segmento = 'ENCENDIDO' THEN s.seg ELSE 0 END) AS seg_enc,
            SUM(CASE WHEN t.segmento = 'APAGADO'   THEN s.seg ELSE 0 END) AS seg_apa,
            SUM(CASE WHEN t.segmento = 'EVENTO'    THEN s.seg ELSE 0 END) AS seg_eve
     FROM dias d
-    JOIN dbo.EstadoTramos t ON t.inicio < DATEADD(DAY, 1, d.fecha) AND ISNULL(t.fin, SYSUTCDATETIME()) > d.fecha
-    JOIN v2.MapaLlaves m ON m.entidad = 'Equipo' AND m.guid_viejo = t.equipo_id
+    JOIN v2.BloquesEstado t ON t.clase = 'T' AND t.inicio < DATEADD(DAY, 1, d.fecha) AND ISNULL(t.fin, SYSUTCDATETIME()) > d.fecha
     CROSS APPLY (SELECT DATEDIFF(SECOND,
                         CASE WHEN t.inicio > d.fecha THEN t.inicio ELSE CAST(d.fecha AS datetime2(0)) END,
                         CASE WHEN ISNULL(t.fin, SYSUTCDATETIME()) < DATEADD(DAY, 1, d.fecha) THEN ISNULL(t.fin, SYSUTCDATETIME())
                              ELSE CAST(DATEADD(DAY, 1, d.fecha) AS datetime2(0)) END) AS seg) s
-    GROUP BY d.fecha, m.num_nuevo
+    GROUP BY d.fecha, t.equipo_num
 ),
 mn AS (
-    SELECT d.fecha, m.num_nuevo AS equipo_num, SUM(s.seg) AS seg_man
+    SELECT d.fecha, i.equipo_num, SUM(s.seg) AS seg_man
     FROM dias d
-    JOIN dbo.IntervencionesMantenimiento i ON i.fecha_inicio < DATEADD(DAY, 1, d.fecha) AND ISNULL(i.fecha_fin, SYSUTCDATETIME()) > d.fecha
-    JOIN v2.MapaLlaves m ON m.entidad = 'Equipo' AND m.guid_viejo = i.equipo_id
+    JOIN v2.Intervenciones i ON i.equipo_num IS NOT NULL AND i.fecha_inicio < DATEADD(DAY, 1, d.fecha) AND ISNULL(i.fecha_fin, SYSUTCDATETIME()) > d.fecha
     CROSS APPLY (SELECT DATEDIFF(SECOND,
                         CASE WHEN i.fecha_inicio > d.fecha THEN i.fecha_inicio ELSE CAST(d.fecha AS datetime2(0)) END,
                         CASE WHEN ISNULL(i.fecha_fin, SYSUTCDATETIME()) < DATEADD(DAY, 1, d.fecha) THEN ISNULL(i.fecha_fin, SYSUTCDATETIME())
                              ELSE CAST(DATEADD(DAY, 1, d.fecha) AS datetime2(0)) END) AS seg) s
-    GROUP BY d.fecha, m.num_nuevo
+    GROUP BY d.fecha, i.equipo_num
 ),
 k AS (
     SELECT fecha, equipo_num FROM l
