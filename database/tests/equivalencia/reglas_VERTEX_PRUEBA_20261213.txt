@@ -1,0 +1,16 @@
+Warning: Null value is eliminated by an aggregate or other SET operation.
+regla|clave|valor
+-----|-----|-----
+regla|violaciones|resultado|descripcion
+-----|-----------|---------|-----------
+R01_minutos_dia|0|OK|Minutos por estado por equipo y dia UTC no pueden pasar de 1440 (estados + sin_datos = 1440 por construccion; la violacion es solape de tramos o tramo con fin < inicio)
+R02_negativos|0|OK|kWh, costo, horas, m2, cantidades o duraciones negativas
+R03_fuera_de_mes|0|OK|Registro con fecha fuera de su mes asignado (corte 05:00 UTC)
+R04a_equipo_dos_tomas|0|OK|Equipo en dos tomas a la vez repitiendo toma, inversor, motor o funcion de motor (el CERO doble bomba+agitador en dos inversores es valido)
+R04b_equipo_dos_motores|0|OK|Equipo con dos motores de la misma funcion a la vez (EquipoMotorHistorial superpuesto)
+R04c_equipo_dos_sondas|0|OK|Equipo con dos sondas de la misma funcion a la vez (AsignacionSondaCero superpuesta)
+R05_horas_enc_vs_lecturas|0|OK|Horas en marcha del mes > horas cubiertas por lecturas 5 min (ventanas x 5/60), tolerancia 0,1 h; o ventana con seg_marcha > 300
+R06a_kwh_lote_total|0|OK|ProduccionLoteMes.kwh_total <> suma de kWh por equipo del lote (tolerancia 0,01; solo meses cerrados)
+R06b_kwh_lote_ceros|0|OK|ProduccionLoteMes.kwh <> suma de kWh de los equipos CERO-* del lote (tolerancia 0,01; solo meses cerrados)
+R07a_m2_lote_vs_corridas|0|OK|m2 del lote (suma de meses) <> suma de m2 de sus corridas/tramos (tolerancia 0,10 m2); omite lotes con m2 NULL o con mes abierto
+R07b_m2_cierre_vs_corridas|0|OK|m2 censado del cierre vigente (ultima version) <> suma de m2 de sus corridas

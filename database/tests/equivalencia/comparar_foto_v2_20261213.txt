@@ -1,0 +1,26 @@
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+indicador|clave|foto|v2
+---------|-----|----|--
+dominio|resultado|detalle
+-------|---------|-------
+a Estados: minutos por equipo/dia (BloquesEstado T)|IGUAL|filas foto=14395 v2=14395 filas distintas=0
+b Paros por ambito/mes/causa/estado|IGUAL|grupos foto=491 v2=491 paros foto=1138 v2=1138 grupos distintos=0
+e Lecturas 5 min por equipo/dia (LecturasInversor5min)|IGUAL|lecturas foto=3999287 v2=3999287 energia_wh foto=368973501 v2=368973501 dias distintos=0
+j Resumen diario (ResumenDiarioEquipo) vs foto a+e|IGUAL|filas v2=20102 filas foto e=20102 filas distintas=0 | kWh v2=368973.501 foto=368973.501
+k kWh por equipo (suma lecturas 5 min) vs foto e|IGUAL|kWh total foto=368973.501 v2=368973.501 equipos con diferencia>0,01=0
+h Sesiones de marcha (n, seg, kWh, arranques)|IGUAL|PRUEBA=1393/808764716/368982.658/1188 v2=1393/808764716/368982.658/1188
+i Eventos (inversor + postura)|IGUAL|PRUEBA=34333+5/falla=7 v2=34333+5/falla=7
+l Bandeja de cambios de estado|IGUAL|PRUEBA=204 (+0 avisos) v2=204 (+2 LECT_SIN_IDENT/CONTROL_RESUMEN: semilla demo de V053, tipos nuevos)
+m Paquetes de adquisicion|IGUAL|PRUEBA=16939 v2=16939
+n Lecturas de nodo/caja 5 min (n, reconexiones, seg_sin_red)|IGUAL|PRUEBA=1857228/612/19498 v2=1857228/612/19498
+o Piezas por caja (suma piezas)|IGUAL|PRUEBA=20090357 v2=20090357
+p Minado (filas, errores)|IGUAL|PRUEBA=48684/253 v2=48684/253
+q Medidor de energia (lecturas)|IGUAL|PRUEBA=105 v2=105
+c/c2 kWh y costo por equipo-lote-mes y por lote-mes (Produccion/Energia)|PENDIENTE|dia 3
+f Produccion por lote (m2 por calidad)|PENDIENTE|dia 3
+d Mantenimiento por equipo/mes (ordenes, horas-hombre, repuestos)|PENDIENTE|dia 3
+g Resumen mensual por equipo (cache)|PENDIENTE|dia 3; ademas g_resumen_mensual_equipo.csv de la foto esta vacio (solo cabecera)

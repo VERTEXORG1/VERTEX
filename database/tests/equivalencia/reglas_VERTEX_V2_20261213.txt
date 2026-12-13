@@ -1,0 +1,15 @@
+regla|clave|valor
+-----|-----|-----
+regla|violaciones|resultado|descripcion
+-----|-----------|---------|-----------
+R01_minutos_dia|0|OK|Minutos por estado por equipo y dia UTC (BloquesEstado clase T) no pasan de 1440; tramo con fin < inicio; en ResumenDiarioEquipo min_encendido+apagado+evento+sin_datos suman 1440 (min_mantenimiento es informativo)
+R02_negativos|0|OK|kWh, horas, seg, piezas, m2 o duraciones negativas en las tablas v2 migradas (parte Produccion/Mantenimiento: dia 3)
+R03_fuera_de_mes|0|DIA3|DIA3: fechas de ProduccionLoteMes/ProduccionLoteEquipo/ResumenMensualEquipo dentro de su mes (corte 05:00 UTC)
+R04a_equipo_dos_tomas|0|OK|Equipo en dos inversores a la vez repitiendo inversor, motor o funcion de motor, o sin motor (MovimientosEquipo); el CERO doble bomba+agitador es valido
+R04b_equipo_dos_motores|0|OK|Equipo con dos motores de la misma funcion a la vez (AsignacionesEquipo objeto motor)
+R04c_equipo_dos_sondas|0|OK|Equipo con dos sondas de la misma funcion a la vez (AsignacionesEquipo objeto sonda)
+R05_horas_enc_vs_lecturas|0|OK|Horas en marcha del mes (ResumenDiarioEquipo) > horas cubiertas por lecturas 5 min (ventanas x 5/60), tolerancia 0,1 h; o ventana con seg_marcha > 300
+R06a_kwh_lote_total|0|DIA3|DIA3: ProduccionLoteMes.kwh_total = suma de kWh por equipo del lote (solo meses cerrados)
+R06b_kwh_lote_ceros|0|DIA3|DIA3: ProduccionLoteMes.kwh = suma de kWh de los equipos CERO-* del lote (solo meses cerrados)
+R07a_m2_lote_vs_corridas|0|DIA3|DIA3: m2 del lote = suma de m2 de sus corridas (tolerancia 0,10; omite lotes con mes abierto)
+R07b_m2_cierre_vs_corridas|0|DIA3|DIA3: m2 censado del cierre vigente = suma de m2 de sus corridas

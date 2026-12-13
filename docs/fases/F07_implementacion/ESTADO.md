@@ -2037,6 +2037,55 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - Regla técnica: en índices filtrados sobre varchar, constantes sin N'' (error 10611).
 - Commit de V052 y V053 hecho («aprobado»).
 
+## Noche autónoma (13→14/12/2026, 27.ª) · usuario delegó «sí» y «aprobado» hasta su regreso; sin push
+- Protocolo de la noche: dudas de diseño → segundo agente Sonnet distinto del escritor; si coinciden, queda; si no, decide
+  Opus como el usuario. Reanudación automática a las 5:01 si se agotan créditos. Se trabaja en esta sola conversación.
+- Respaldo previo: `C:\Users\Public\vertex\VERTEX_V2_20261213_dia2b.bak` (antes de V054).
+- **V054 Minado aplicada** (commit `fe0e4bb`): 4 tablas v2, 48.684 filas; 863 de tablas del día 3 con `pendiente_dia3=1`
+  (las traduce la migración de cada dominio); 5 procedimientos `_v2`; `minado_revisar_v2` = viejo en jul y oct.
+- **V055 aplicada**: `v2.MovimientosEquipo.motor_id` (238/238, 0 discrepancias función-motor vs sonda en 3.998.407
+  lecturas) y `v2.LecturasNodo5min.piezas`/`obs_suma_ms` (173.490 filas; V052 las había omitido). ESQUEMA corregido.
+- Decisiones (segunda opinión): sonda por motor del inversor (no «menor inversor = bomba»); formato piloto `@registros`
+  retirado en v2 (50400; el SP viejo sigue en dbo hasta que backend/firmware pasen a `@lecturas` el día 4; Mediciones son
+  todas SIMULADA); historial nodo↔caja en Auditoria (0 reasignaciones hoy); marcas *_REVISADO_HASTA: excepción en el
+  trigger de Parametros; huella de parámetros en CiclosMotor clase E; `revisar_antes_uso` se apaga sin otro aviso de
+  sedimentación abierto; horas del equipo desde ResumenDiarioEquipo; se retiran `sp_vx_resultados_individuales_recalcular`,
+  `vw_IntervalosFuncionamiento` y `sp_vx_modificar_medicion_demo` (encargo aparte: get_horas_motor, get_serie_variable,
+  contador_ciclo_inicial y export-db-to-excel.ts).
+- Objetos `_v2` de Lecturas (12) y Eventos (22 + `sp_vx_actor_auditar_v2`) escritos y compilados en `VERTEX_V2`, salvo los
+  en corrección (huerfanas, sesiones_revisar, paros_revisar, estados_recalcular, cambios_estado_detectar, conexion_en,
+  ubicacion_cero_en). Verificación independiente en curso. Triggers V056 en escritura.
+- **V056 triggers aplicada** (16 triggers v2, interruptor en 1 = apagados; excepción de marcas en Parametros; los del día 3
+  en `migrations/pendientes_dia3/triggers_dia3.sql`). **V057 Mantenimiento** ensayada limpia y enviada a aplicar con commit
+  (comprobar con `git log` y `SELECT COUNT(*) FROM v2.Intervenciones` = 21; si no está, aplicarla: el ensayo dio OK).
+- Verificador 1: Lecturas, captura y clasificadores de Eventos OK; diferencias = cambios de diseño anotados.
+  Pendiente revisar: `cambios_estado_listar` con @limite=5 da 96 líneas la vieja y 160 la v2.
+- Decisiones V057 (escritor y segunda opinión coinciden): EjecucionesMantenimiento → TareasProgramadas con Retención;
+  agregar `intervencion_num` con FK a v2.AsignacionesEquipo (3 filas) y quitar la guid (migración aparte, pendiente);
+  `sentido` MAYOR/MENOR en planes por condición (aceptado).
+
+- **V057 aplicada** (21 intervenciones, FK de Paros/CiclosMotor/Componentes; commit `4a634a9`).
+- Verificador 2 (con transacciones deshechas): estados_recalcular, cambios_estado_detectar, sesiones/paros_revisar,
+  huerfanas_reatribuir, conexion_en y sesion_resolver = viejo (0 diferencias), salvo la sonda de la sesión del CERO doble
+  206 (v2 correcta por la regla del motor). Observación heredada (viejo y v2 igual): al recalcular cambia el número de
+  tramos T (154: 35 → 1; 155: 43 → 59) → revisar la clasificación de tramos (anotar en PENDIENTES_MEJORA).
+  `resumen_estados_v2` = viejo (CERO-003/005, jul/oct/dic).
+- Reglas: R04a/R06a/b/R07a ajustadas (sin falsos positivos en VERTEX_PRUEBA; R07a también salta lotes del mes abierto);
+  `reglas_logica_v2.sql` sin violaciones; `comparar_foto_v2.sql`: estados, paros, lecturas, resumen diario y kWh por equipo
+  IGUALES; sesiones, eventos, Bandeja, paquetes, nodo, piezas, minado y medidor iguales a VERTEX_PRUEBA. Pendientes día 3:
+  kWh/costo, producción, mantenimiento y resumen mensual.
+- Día 3 en escritura: V058 Producción y V059 Energía y Retención (incluye AsignacionesEquipo.intervencion_num).
+
+## Siguiente (27.ª, al reanudar)
+- Leer los informes del verificador 2 (recálculo, detectar, revisores, huérfanas) y del agente de reglas/foto
+  (`database/tests/equivalencia/reglas_logica_v2.sql`, `comparar_foto_v2.sql` y sus .txt); corregir lo que salga.
+- Repetir la prueba de `sp_vx_resumen_estados_v2` ahora que existe v2.Intervenciones.
+- Migración pequeña: AsignacionesEquipo.intervencion → intervencion_num.
+- Día 3: Producción (HistorialPlanes, CorridasLote, MinadoFila pendiente_dia3), Energía y Retención (TareasProgramadas
+  con EjecucionesMantenimiento, ArchivosDetalle), procedimientos de Mantenimiento; luego Planta y Equipos (91 objetos de B).
+- Nota: un ensayo con XACT_ABORT ON deshizo la transacción a mitad y compiló 9 objetos `_v2` nuevos fuera de ella (solo
+  objetos nuevos; sin daño). En ensayos, `SET XACT_ABORT OFF` y comprobar @@TRANCOUNT.
+
 ## Siguiente conversación (27.ª) · día 2 del paso a 66 tablas, segunda parte
 - Leer: la sección anterior, `COORDINACION.md` (reglas y turno), de `INVENTARIO_DEPENDENCIAS.md` las secciones Lecturas,
   Eventos, Minado y A.3, y las cabeceras de V052 y V053.

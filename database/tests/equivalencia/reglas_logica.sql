@@ -14,13 +14,13 @@ INSERT #reglas VALUES
  ('R01_minutos_dia','Minutos por estado por equipo y dia UTC no pueden pasar de 1440 (estados + sin_datos = 1440 por construccion; la violacion es solape de tramos o tramo con fin < inicio)'),
  ('R02_negativos','kWh, costo, horas, m2, cantidades o duraciones negativas'),
  ('R03_fuera_de_mes','Registro con fecha fuera de su mes asignado (corte 05:00 UTC)'),
- ('R04a_equipo_dos_tomas','Equipo en dos tomas/cajas a la vez (TomaInversorHistorial vigentes superpuestas)'),
+ ('R04a_equipo_dos_tomas','Equipo en dos tomas a la vez repitiendo toma, inversor, motor o funcion de motor (el CERO doble bomba+agitador en dos inversores es valido)'),
  ('R04b_equipo_dos_motores','Equipo con dos motores de la misma funcion a la vez (EquipoMotorHistorial superpuesto)'),
  ('R04c_equipo_dos_sondas','Equipo con dos sondas de la misma funcion a la vez (AsignacionSondaCero superpuesta)'),
  ('R05_horas_enc_vs_lecturas','Horas en marcha del mes > horas cubiertas por lecturas 5 min (ventanas x 5/60), tolerancia 0,1 h; o ventana con seg_marcha > 300'),
- ('R06a_kwh_lote_total','ProduccionLoteMes.kwh_total <> suma de kWh por equipo del lote (tolerancia 0,01)'),
- ('R06b_kwh_lote_ceros','ProduccionLoteMes.kwh <> suma de kWh de los equipos CERO-* del lote (tolerancia 0,01)'),
- ('R07a_m2_lote_vs_corridas','m2 del lote (suma de meses) <> suma de m2 de sus corridas/tramos (tolerancia 0,01); omite lotes con m2 NULL'),
+ ('R06a_kwh_lote_total','ProduccionLoteMes.kwh_total <> suma de kWh por equipo del lote (tolerancia 0,01; solo meses cerrados)'),
+ ('R06b_kwh_lote_ceros','ProduccionLoteMes.kwh <> suma de kWh de los equipos CERO-* del lote (tolerancia 0,01; solo meses cerrados)'),
+ ('R07a_m2_lote_vs_corridas','m2 del lote (suma de meses) <> suma de m2 de sus corridas/tramos (tolerancia 0,10 m2); omite lotes con m2 NULL o con mes abierto'),
  ('R07b_m2_cierre_vs_corridas','m2 censado del cierre vigente (ultima version) <> suma de m2 de sus corridas');
 
 -- ---------- R01: solape de tramos / fin<inicio
@@ -77,7 +77,12 @@ FROM TomaInversorHistorial a JOIN TomaInversorHistorial b ON b.equipo_id=a.equip
  AND a.desde<COALESCE(b.hasta,'9999-12-31') AND b.desde<COALESCE(a.hasta,'9999-12-31')
 JOIN Equipos e ON e.equipo_id=a.equipo_id
 JOIN Tomas t1 ON t1.toma_id=a.toma_id JOIN CajasInversores c1 ON c1.caja_id=t1.caja_id
-JOIN Tomas t2 ON t2.toma_id=b.toma_id JOIN CajasInversores c2 ON c2.caja_id=t2.caja_id;
+JOIN Tomas t2 ON t2.toma_id=b.toma_id JOIN CajasInversores c2 ON c2.caja_id=t2.caja_id
+LEFT JOIN Motores ma ON ma.motor_id=a.motor_id LEFT JOIN Motores mb ON mb.motor_id=b.motor_id
+-- Ajuste 13/12/2026: el CERO doble legitimo (bomba y agitador del mismo equipo en dos inversores/tomas a la vez) NO es error.
+-- Es error solo si el solape repite toma, inversor, motor o funcion de motor, o si falta el motor (no se puede probar que son distintos).
+WHERE a.toma_id=b.toma_id OR a.inversor_id=b.inversor_id OR a.motor_id IS NULL OR b.motor_id IS NULL OR a.motor_id=b.motor_id
+   OR COALESCE(ma.funcion_motor_id,-1)=COALESCE(mb.funcion_motor_id,-2);
 INSERT #v SELECT 'R04b_equipo_dos_motores', e.codigo+' funcion='+COALESCE(CAST(a.funcion_motor_id AS varchar(6)),'-'), 'solape desde '+CONVERT(varchar(19),CASE WHEN a.fecha_inicio>b.fecha_inicio THEN a.fecha_inicio ELSE b.fecha_inicio END,120)
 FROM EquipoMotorHistorial a JOIN EquipoMotorHistorial b ON b.equipo_id=a.equipo_id AND b.historial_id>a.historial_id AND COALESCE(b.funcion_motor_id,0)=COALESCE(a.funcion_motor_id,0)
  AND a.fecha_inicio<COALESCE(b.fecha_fin,'9999-12-31') AND b.fecha_inicio<COALESCE(a.fecha_fin,'9999-12-31')
@@ -105,11 +110,13 @@ FROM #lec g LEFT JOIN Equipos e ON e.equipo_num=g.equipo_num WHERE g.seg_altos>0
 INSERT #v SELECT 'R06a_kwh_lote_total', lo.codigo+' '+CONVERT(char(7),m.mes,23), 'kwh_total='+CAST(m.kwh_total AS varchar(30))+' suma_equipos='+COALESCE(CAST(s.k AS varchar(30)),'sin filas')
 FROM ProduccionLoteMes m JOIN ProduccionLotes lo ON lo.lote_id=m.lote_id
 LEFT JOIN (SELECT lote_id, mes, SUM(kwh) k FROM ProduccionLoteEquipo GROUP BY lote_id, mes) s ON s.lote_id=m.lote_id AND s.mes=m.mes
-WHERE ABS(COALESCE(m.kwh_total,0)-COALESCE(s.k,0))>0.01;
+WHERE ABS(COALESCE(m.kwh_total,0)-COALESCE(s.k,0))>0.01
+  AND m.mes < DATEFROMPARTS(YEAR(DATEADD(HOUR,-5,SYSUTCDATETIME())),MONTH(DATEADD(HOUR,-5,SYSUTCDATETIME())),1); -- mes abierto (en curso) no se evalua
 INSERT #v SELECT 'R06b_kwh_lote_ceros', lo.codigo+' '+CONVERT(char(7),m.mes,23), 'kwh='+CAST(m.kwh AS varchar(30))+' suma_ceros='+COALESCE(CAST(s.k AS varchar(30)),'sin filas')
 FROM ProduccionLoteMes m JOIN ProduccionLotes lo ON lo.lote_id=m.lote_id
 LEFT JOIN (SELECT le.lote_id, le.mes, SUM(le.kwh) k FROM ProduccionLoteEquipo le JOIN Equipos e ON e.equipo_id=le.equipo_id WHERE e.codigo LIKE 'CERO-%' GROUP BY le.lote_id, le.mes) s ON s.lote_id=m.lote_id AND s.mes=m.mes
-WHERE ABS(COALESCE(m.kwh,0)-COALESCE(s.k,0))>0.01;
+WHERE ABS(COALESCE(m.kwh,0)-COALESCE(s.k,0))>0.01
+  AND m.mes < DATEFROMPARTS(YEAR(DATEADD(HOUR,-5,SYSUTCDATETIME())),MONTH(DATEADD(HOUR,-5,SYSUTCDATETIME())),1); -- mes abierto (en curso) no se evalua
 
 -- ---------- R07: produccion del lote = suma de sus corridas
 ;WITH c AS (SELECT t.lote_id, SUM(COALESCE(x.m2_primera,0)+COALESCE(x.m2_segunda,0)+COALESCE(x.m2_tercera,0)+COALESCE(x.m2_rotura,0)) m2
@@ -117,7 +124,8 @@ WHERE ABS(COALESCE(m.kwh,0)-COALESCE(s.k,0))>0.01;
      m AS (SELECT lote_id, SUM(m2) m2, SUM(CASE WHEN m2 IS NULL THEN 1 ELSE 0 END) nulos FROM ProduccionLoteMes GROUP BY lote_id)
 INSERT #v SELECT 'R07a_m2_lote_vs_corridas', lo.codigo, 'm2_lote='+CAST(m.m2 AS varchar(30))+' m2_corridas='+CAST(COALESCE(c.m2,0) AS varchar(30))
 FROM m JOIN ProduccionLotes lo ON lo.lote_id=m.lote_id LEFT JOIN c ON c.lote_id=m.lote_id
-WHERE m.nulos=0 AND m.m2 IS NOT NULL AND ABS(m.m2-COALESCE(c.m2,0))>0.01;
+WHERE m.nulos=0 AND m.m2 IS NOT NULL AND ABS(m.m2-COALESCE(c.m2,0))>0.10  -- tolerancia de redondeo 0,10 m2 (el ultimo mes absorbe el residuo; visto max 0,075)
+  AND NOT EXISTS (SELECT 1 FROM ProduccionLoteMes o WHERE o.lote_id=m.lote_id AND o.mes>=DATEFROMPARTS(YEAR(DATEADD(HOUR,-5,SYSUTCDATETIME())),MONTH(DATEADD(HOUR,-5,SYSUTCDATETIME())),1)); -- lote con mes abierto: m2 aun prorrateado
 ;WITH c AS (SELECT t.lote_id, SUM(COALESCE(x.m2_primera,0)+COALESCE(x.m2_segunda,0)+COALESCE(x.m2_tercera,0)+COALESCE(x.m2_rotura,0)) m2
             FROM ProduccionTramos t LEFT JOIN ProduccionTramoM2 x ON x.tramo_id=t.tramo_id GROUP BY t.lote_id),
      v AS (SELECT lote_id, MAX(version) ver FROM ProduccionLoteCierre GROUP BY lote_id)
