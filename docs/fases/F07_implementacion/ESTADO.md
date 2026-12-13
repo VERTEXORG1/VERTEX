@@ -2076,7 +2076,33 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   kWh/costo, producción, mantenimiento y resumen mensual.
 - Día 3 en escritura: V058 Producción y V059 Energía y Retención (incluye AsignacionesEquipo.intervencion_num).
 
-## Siguiente (27.ª, al reanudar)
+## Cierre de la capa de base de datos (14/12/2026, 27.ª) · ~97 %, usuario de vuelta (delegación terminada)
+- Commits locales (sin push): `7cadccd` (Mantenimiento, Energía, Producción 1, resumen diario), `46c6811` (Producción 2,
+  Planta 46, Equipos 45), `000c249` (Seguridad, vw_ResumenMensualLinea_v2, gráfica mensual, correcciones de verificación).
+- `ResumenDiarioCaja` recalculado completo (jul→13/12): el llenado inicial usaba nodo_num como caja; piezas 20.090.357 = LecturasNodo5min.
+- Corte parcial de diciembre aplicado con `sp_vx_produccion_corte_mes_v2` (9 lotes, 274 filas, 26.668,9 kWh); los cerrados
+  igual al viejo. Sellos/triggers: interruptor `MODO_DEMO_SIN_SELLO`=1 (apagados), sin cambios.
+- Decisiones: huecos de la SEQUENCE de lotes aceptados (código visible sin huecos); cierre de lote por CERO exacto en la
+  ventana real (`fn_vx_corrida_ceros_v2`); CERO por `TiposEquipo.grupo='CERO'` (nunca codigo); medidores sin tabla propia
+  (`medidor_guardar_v2` retirado, decisión del esquema); intercambio de posiciones de inversor; gráfica mensual en
+  `GraficasGuardadas` tipo MENSUAL; caja sin ubicación propia; activación en Auditoria; perfil = modelo; auditoría por
+  sección en el backend; restablecer demo conserva origen MINADO/SEED.
+- Verificación independiente (agente 13): Producción, Energía/Retención, Mantenimiento, Planta y Equipos = viejo salvo
+  diseño; regla de la sonda cumplida (209 conexiones, 0 diferencias). Defectos corregidos: horas del motor (+1 día),
+  tipo CAJA en caja_detalle, CERO sin línea en vw_ResumenMensualLinea_v2, validaciones de mes en grafica_guardar_v2.
+- Sin probar (sin casos reales): intervencion_cerrar, plan_mantenimiento_guardar, toma_configurar, equipo_guardar,
+  cierre_mes_archivar completo (sin archivos DATOS_5MIN).
+- Retiro (día 4): sin llamadas en backend: resultados_individuales_recalcular, vw_IntervalosFuncionamiento,
+  grafica_obtener, modificar_medicion_demo, restablecer_demo, actor_auditar, planta_auditar, actor_admin_verificar;
+  ~95 objetos dbo con gemelo `_v2` aún llamados por `apps/backend/src` (grep -rlw del nombre viejo).
+- Tokens: ~4,5 M en agentes en la noche; retrabajo ~8–10 %. Desde ahora máximo 2 agentes a la vez. Límite semanal ~80 %.
+
+## Siguiente (28.ª) · día 4 del plan (cuenta A frontend, cuenta B backend)
+- Backend: ~70 rutas a los `_v2` (llaves numéricas, 38 `sql.UniqueIdentifier`, 9 regex uuid, `admin-tablas`); luego
+  frontend (8 pestañas, 13 pantallas del administrador). Firmas nuevas en la cabecera de cada `R__*_v2.sql`.
+- Plan corto y «sí» antes de lanzar agentes; revisar el límite semanal.
+
+## Siguiente (27.ª, al reanudar) · hecho
 - Leer los informes del verificador 2 (recálculo, detectar, revisores, huérfanas) y del agente de reglas/foto
   (`database/tests/equivalencia/reglas_logica_v2.sql`, `comparar_foto_v2.sql` y sus .txt); corregir lo que salga.
 - Repetir la prueba de `sp_vx_resumen_estados_v2` ahora que existe v2.Intervenciones.
