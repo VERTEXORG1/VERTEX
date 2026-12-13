@@ -2014,6 +2014,39 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   apuntar `fn_vx_modo_demo`, `fn_vx_parametro`, `fn_vx_umbral` a v2 al cerrar; FK de `quien/alta_por` a `v2.Usuarios`.
 - Sin commit (pedir «aprobado»): V049–V051, V070–V079, procedimientos `_v2`, `database/tests/equivalencia/`, COORDINACION.md.
 
+## Día 2 del paso a 66 tablas (13/12/2026, 26.ª) · en curso
+- Commit del día 1: `6eef91b`.
+- V052 Lecturas aplicada en `VERTEX_V2` («sí»): v2.Paquetes 16.939, LecturasInversor5min 3.999.287, LecturasNodo5min 1.857.228,
+  LecturasMedidorEnergia 105; 0 excluidas; 36 tablas v2. Índices `IX_LectInv5_toma` e `IX_LectInv5_equipo` (los piden por nombre
+  `huerfanas_reatribuir` y `ubicacion_cero_en`).
+- Regla (usuario): el equipo medido es el motor; un CERO doble tiene bomba y agitador, cada uno con inversor y sonda. La sonda
+  de cada lectura sale de la función del motor de su inversor. Ocho conexiones de octubre sin motor (error del minado): con marcha,
+  mayor corriente = bomba (155, 205); solo sonda = CERO parado en el banco (161, 168, 204, 206, 211, 222; 704 lecturas): pasan al
+  receptor del banco el día 3 (SELECT de referencia en la cabecera de V052).
+- Requisitos para Eventos (V053) y captura: (1) CERO doble sin sonda → cada inversor se reconoce por su corriente frente a la
+  nominal; solo agitador = CERO auxiliar agitando, solo bomba = desocupando, ambos = operación; aviso «sin sonda» en la Bandeja
+  y baliza/sirena de la caja (V032, `vw_AlarmaLecturasSinIdentificar`). (2) Solo sonda = CERO parado. (3) Sembrar los 8 avisos de
+  octubre como resueltos (re-atribuidos al volver la sonda). Nota: la tabla Balizas es ubicación BLE, no la alarma.
+- V053 Eventos aplicada en `VERTEX_V2` («sí»): SesionesMarcha 1.393, Eventos 34.338 (inversor + postura), EventosRed 2 (Wi-Fi sin
+  filas viejas), Paros 1.138 (valores TOMA→INVERSOR, LINEA→SISTEMA, `detiene_sistema`), CausasParo 20, CambiosEstado/Bandeja 206
+  (tipos nuevos LECT_SIN_IDENT y CONTROL_RESUMEN; caja_num, inversor2_num, desde/hasta, ventanas, resuelto_en, modo_detectado),
+  BloquesEstado 1.555.102 (clase R registros, T tramos), CiclosMotor 135 (E estado, C contadores). 44 tablas v2. EstadoCalculo ya
+  estaba en Equipos.calculo (0 diferencias). Semilla: 2 avisos resueltos (205 y 155, OPERACION); los 6 de banco sin aviso
+  (solo sonda = parado). Pendientes: FK de `intervencion_num` (Paros, CiclosMotor) al crear Intervenciones (día 3; reusar
+  MapaLlaves 'Intervencion'); triggers de no borrar en SesionesMarcha, Eventos, EventosRed, Paros y CambiosEstado.
+- Regla técnica: en índices filtrados sobre varchar, constantes sin N'' (error 10611).
+- Commit de V052 y V053 hecho («aprobado»).
+
+## Siguiente conversación (27.ª) · día 2 del paso a 66 tablas, segunda parte
+- Leer: la sección anterior, `COORDINACION.md` (reglas y turno), de `INVENTARIO_DEPENDENCIAS.md` las secciones Lecturas,
+  Eventos, Minado y A.3, y las cabeceras de V052 y V053.
+- V052 y V053 ya con commit.
+- Siguen, con el mismo patrón (agente 09 Sonnet escribe → Opus ensaya en `VERTEX_V2` con transacción deshecha → «sí» → aplicar):
+  V054 Minado (4 tablas, `minado_accion` con SQL dinámico y lista blanca, `minado_revisar`, `fn_vx_minado_filas`,
+  `minado_indexar`, `restauracion_comparar`) → procedimientos y vistas de Lecturas (12) → de Eventos (34, en dos encargos, con las
+  reglas de corriente sin sonda y solo sonda = parado) → 39 triggers con modo demo → ajustar las 3 reglas falsas → comparación
+  por dominio contra la foto.
+
 ## Siguiente conversación (26.ª) · día 2 del paso a 66 tablas
 - Leer: esta sección y la anterior, `COORDINACION.md` (decisiones, plan, turno), `ESQUEMA_67_TABLAS.md` (Eventos, Lecturas) y
   de `INVENTARIO_DEPENDENCIAS.md` las secciones Lecturas, Eventos, Minado y A.3.
