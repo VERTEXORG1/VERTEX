@@ -17,7 +17,7 @@ Base actual: `VERTEX_PRUEBA` (124 tablas, 153 procedimientos), igual en local y 
 |---|---|
 | Paquetes | paquete_id · caja_num · numero_paquete_esp32 · recibido_en · num_registros · estado · contenido_comprimido |
 | LecturasInversor5min | **PK (instante, inversor_num)** · sonda_id · equipo_num · estado · seg_marcha · arranques · muestras · estado_bits · falla_bits · frec ref/prom/min/max/cambios · corr prom/min/max/desv/pico_arranque · tension salida · bus_dc prom/min · pot prom/max · par prom · sobrecarga max · energia_wh · contadores (kWh, horas oper, horas vent, arranques) · t_disipador_max · falla_codigo · alarma_codigo · temp_motor prom/max · anomalia_idx · atraso_min · calidad · origen |
-| LecturasNodo5min | instante · caja_num · recibido_en · rssi prom/min · bssid · canal · reconexiones · seg_sin_red · causa_reinicio · uptime · cola · modbus_errores · latencia · heap_libre · t_nodo · v_alim · bateria · piezas_contador (acumulado) · sensor_obstruido_ms · origen |
+| LecturasNodo5min | instante · caja_num · recibido_en · rssi prom/min · bssid · canal · reconexiones · seg_sin_red · causa_reinicio · uptime · cola · modbus_errores · latencia · heap_libre · t_nodo · v_alim · bateria · piezas (por 5 min) · obs_suma_ms · origen |
 | LecturasMedidorEnergia | medidor_codigo · alcance · sistema · desde · hasta · kwh · fuente · registrado_por (absorbe MedidoresEnergia) |
 
 ## Planta (11)
@@ -46,7 +46,7 @@ Base actual: `VERTEX_PRUEBA` (124 tablas, 153 procedimientos), igual en local y 
 | Componentes | componente_id · repuesto · serie · descripcion · estado |
 | Variables | variable_num · codigo · nombre · unidad · tipo_dato · escala · columna_lectura · fuente · es_acumulador · es_diagnostico · ajustes · estado |
 | AsignacionesEquipo | equipo · objeto (motor/sonda/baliza/componente) · cual · funcion · desde · hasta · motivo · quien · intervencion |
-| MovimientosEquipo | equipo · destino (inversor o ubicacion) · rol · desde · hasta · fuente · confianza · quien |
+| MovimientosEquipo | equipo · destino (inversor o ubicacion) · motor_id (motor conectado al inversor en el tramo; NULL si no aplica) · rol · desde · hasta · fuente · confianza · quien |
 
 ## Eventos (8)
 SesionesMarcha · Eventos (inversor + postura) · EventosRed (energía, tensión, Wi-Fi; dueña única dec. 49) · Paros · CausasParo ·
