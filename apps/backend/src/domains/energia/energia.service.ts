@@ -179,7 +179,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   }
   ceros.sort((a, b) => a.linea - b.linea || (a.caja ?? '').localeCompare(b.caja ?? '') || a.cero.localeCompare(b.cero));
 
-  // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (fn_vx_energia_linea es_cero = 0)
+  // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (fn_vx_energia_linea_v2 es_cero = 0)
   const kwhOtros = new Map<number, number>();
   for (const f of otrosSegs.flat()) kwhOtros.set(f.equipo_num, (kwhOtros.get(f.equipo_num) ?? 0) + Number(f.kwh ?? 0));
   const lineaCero = new Map(ceros.map((c) => [c.cero, c.linea || null]));
@@ -244,8 +244,8 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   // --- Medidores (lecturas mensuales de los últimos 5 meses hasta el mes de `hasta`)
   const medidores: Medidor[] = medidoresRaw.map((m) => ({
     codigo: m.codigo, nombre: m.codigo, ambito: m.alcance, linea: m.linea,
-    lecturas: lecturasMed.filter((x) => x.medidor_id === m.medidor_id)
-      .map((x) => ({ mes: x.periodo_desde.toISOString().slice(0, 7), kwh: num(x.kwh) })),
+    lecturas: lecturasMed.filter((x) => x.medidor_codigo === m.codigo)
+      .map((x) => ({ mes: x.desde.toISOString().slice(0, 7), kwh: num(x.kwh) })),
   }));
 
   // --- Oportunidad

@@ -15,5 +15,5 @@ equiposRouter.get('/:codigo/bateria', getBateria);
 equiposRouter.get('/:codigo/bloques', getBloques);
 equiposRouter.get('/:codigo/resumen', getResumen);
 equiposRouter.get('/:codigo/mediciones', getMediciones);
-// Ficha del CERO (solo lectura): :cero = codigo, equipo_id o equipo_num
+// Ficha del CERO (solo lectura): :cero = codigo o equipo_num
 equiposRouter.get('/:cero/ficha', getFicha);

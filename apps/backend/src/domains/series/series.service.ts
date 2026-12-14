@@ -1,3 +1,4 @@
+import { enteroPositivo, MAX_SMALLINT } from '../../shared/ids';
 import * as repo from './series.repository';
 
 /** Error de validacion con estado HTTP (lo contesta responderError) */
@@ -75,24 +76,24 @@ export async function leerSerie(q: Record<string, unknown>) {
 
   const cero = await repo.buscarCero(codigo);
   if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
-  const tomas = await repo.tomasDelCero(cero.equipo_id);
+  const tomas = await repo.tomasDelCero(cero.equipo_num);
 
   let toma: repo.FilaToma | null = tomas[0] ?? null;
-  if (q.toma !== undefined && q.toma !== '') {
-    const n = Number(q.toma);
-    toma = tomas.find((t) => t.toma_numero === n) ?? null;
-    if (!toma) throw new ErrorHttp(400, `El ${codigo} no tiene la toma ${String(q.toma)}.`);
+  if (q.inversor_num !== undefined && q.inversor_num !== '') {
+    const n = enteroPositivo(q.inversor_num, MAX_SMALLINT);
+    if (n === null) throw new ErrorHttp(400, '«inversor_num» debe ser un número entero positivo.');
+    toma = tomas.find((t) => t.inversor_num === n) ?? null;
+    if (!toma) throw new ErrorHttp(400, `El ${codigo} no tiene el inversor ${String(q.inversor_num)}.`);
   }
 
   const paso = pasoParaRango(desde, hasta);
   const rssi = id === 'rssi';
   let aviso: string | null = null;
   let filas: repo.FilaPunto[] = [];
-  if (!toma) aviso = `El ${codigo} no está conectado a una toma.`;
+  if (!toma) aviso = `El ${codigo} no está conectado a un inversor.`;
   else if (rssi) {
-    if (toma.nodo_num == null) aviso = 'Sin nodo: el RSSI es del nodo ESP32 de la caja.';
-    else filas = await repo.puntosNodo(toma.nodo_num, desde, hasta, paso);
-  } else filas = await repo.puntosInversor(cero.equipo_num, toma.toma_num, id, desde, hasta, paso);
+    filas = await repo.puntosNodo(toma.caja_num, desde, hasta, paso); // el nodo ESP32 es la caja
+  } else filas = await repo.puntosInversor(cero.equipo_num, toma.inversor_num, id, desde, hasta, paso);
 
   const [eventos, umb, rssiDeb] = await Promise.all([
     repo.eventosDelCero(cero.equipo_num, desde, hasta),
@@ -124,8 +125,8 @@ export async function leerSerie(q: Record<string, unknown>) {
     paso_min: paso,
     agregacion: def.sentido, // max: maximo de la cubeta; min: minimo (RSSI: la peor señal)
     fuente: rssi ? 'nodo' : 'inversor',
-    toma: toma?.toma_numero ?? null,
-    tomas: tomas.map((t) => ({ numero: t.toma_numero, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, nodo_num: t.nodo_num })),
+    inversor_num: toma?.inversor_num ?? null,
+    inversores: tomas.map((t) => ({ inversor_num: t.inversor_num, posicion_en_caja: t.posicion_en_caja, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, caja_num: t.caja_num })),
     aviso,
     nominal,
     umbral_min: umbralMin,
@@ -229,12 +230,12 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
   if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
 
   const [tomas, sesiones, mtto, eventos, primer, sondas] = await Promise.all([
-    repo.tomasDelCero(cero.equipo_id),
+    repo.tomasDelCero(cero.equipo_num),
     repo.sesionesDelCero(cero.equipo_num, desde, hasta),
-    repo.mantenimientosDelCero(cero.equipo_id, hasta),
+    repo.mantenimientosDelCero(cero.equipo_num, hasta),
     repo.eventosDelCero(cero.equipo_num, desde, hasta),
     repo.primerDato(cero.equipo_num),
-    repo.sondasDelCero(cero.equipo_id, hasta),
+    repo.sondasDelCero(cero.equipo_num, hasta),
   ]);
 
   const mttoIv = mtto.filter((m) => m.fin && m.fin > desde);
@@ -244,10 +245,10 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
     return { numero: c.numero, romano: c.romano, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(), completo: c.completo, horas: horasPorEstado(bl) };
   });
 
-  const linea = tomas[0]?.linea_codigo ? Number(tomas[0].linea_codigo.replace(/\D/g, '')) : cero.lugar_codigo?.startsWith('LINEA_') ? Number(cero.lugar_codigo.slice(6)) : null;
+  const linea = tomas[0]?.sistema_numero ?? (cero.ubicacion_codigo?.startsWith('LINEA_') ? Number(cero.ubicacion_codigo.slice(6)) : null);
   const lote = linea ? await repo.loteDe(linea, hasta) : null;
-  const nodoBat = tomas.find((t) => t.nodo_num != null)?.nodo_num ?? null;
-  const lecBat = esAdmin && nodoBat != null ? await repo.bateriaNodo(nodoBat, hasta) : null;
+  const cajaBat = tomas[0]?.caja_num ?? null; // el nodo ESP32 es la caja
+  const lecBat = esAdmin && cajaBat != null ? await repo.bateriaNodo(cajaBat, hasta) : null;
   const bateria = lecBat ? { pct: lecBat.pct, instante: lecBat.instante.toISOString() } : null; // solo ADMINISTRADOR y solo si el nodo la envia
   const ultimo = bloques[bloques.length - 1];
   const recientes = bloques.slice(-MAX_BLOQUES).reverse(); // el boceto lista el mas reciente primero
@@ -264,9 +265,10 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
       producto: lote?.producto ?? null,
       lote: lote?.codigo ?? null,
       linea,
+      caja_num: tomas[0]?.caja_num ?? null,
       caja_codigo: tomas[0]?.caja_codigo ?? null,
       doble: tomas.length > 1,
-      tomas: tomas.map((t) => ({ numero: t.toma_numero, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, nodo_num: t.nodo_num })),
+      inversores: tomas.map((t) => ({ inversor_num: t.inversor_num, posicion_en_caja: t.posicion_en_caja, inversor_serie: t.inversor_serie, funcion: t.funcion_codigo, caja_num: t.caja_num })),
       bateria,
       sondas: sondas.map((s) => ({ alias: s.alias, estado: s.estado, funcion: s.funcion_codigo, desde: s.desde.toISOString() })),
     },
@@ -280,8 +282,8 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
     bloques_total: bloques.length,
     linea_tiempo: construirLineaTiempo(desde, bloques),
     ubicacion: {
-      lugar_codigo: cero.lugar_codigo,
-      lugar_nombre: cero.lugar_nombre,
+      ubicacion_codigo: cero.ubicacion_codigo,
+      ubicacion_nombre: cero.ubicacion_nombre,
       linea,
       caja_codigo: tomas[0]?.caja_codigo ?? null,
       caja_posicion: tomas[0]?.caja_posicion ?? null,

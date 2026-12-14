@@ -46,70 +46,70 @@ export interface FilaPrograma {
 }
 
 const COLUMNAS_LOTE = `
-SELECT l.lote_id, l.codigo, l.linea, p.nombre AS producto, f.codigo AS formato, l.estado,
+SELECT l.lote_id, l.codigo, s.numero AS linea, p.nombre AS producto, f.codigo AS formato, l.estado,
        l.inicio_prog, l.fin_prog, l.inicio_real, l.fin_real, l.m2_programados, l.fin_tentativo,
        l.m2_stock, l.umbral_pct, l.m2_esperados, l.duracion_estimada_h,
-       (SELECT TOP 1 t.tramo_id FROM dbo.ProduccionTramos t WHERE t.lote_id = l.lote_id AND t.fin_real IS NULL ORDER BY t.numero DESC) AS tramo_abierto_id
-FROM dbo.ProduccionLotes l
-LEFT JOIN dbo.ProduccionProductos p ON p.producto_id = l.producto_id
-LEFT JOIN dbo.ProduccionFormatos f ON f.formato_id = l.formato_id`;
+       (SELECT TOP 1 t.tramo_id FROM v2.CorridasLote t WHERE t.lote_id = l.lote_id AND t.fin_real IS NULL ORDER BY t.numero DESC) AS tramo_abierto_id
+FROM v2.ProduccionLotes l
+JOIN v2.Sistemas s ON s.sistema_id = l.sistema_id
+LEFT JOIN v2.ProduccionProductos p ON p.producto_id = l.producto_id
+LEFT JOIN v2.ProduccionFormatos f ON f.formato_id = l.formato_id`;
 
 const SQL_LOTES = `${COLUMNAS_LOTE}
 WHERE l.cancelado_en IS NULL
   AND COALESCE(l.inicio_real, l.inicio_prog) < @fin
   AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini)
-ORDER BY l.linea, COALESCE(l.inicio_real, l.inicio_prog)`;
+ORDER BY s.numero, COALESCE(l.inicio_real, l.inicio_prog)`;
 
 const SQL_LOTES_PROGRAMA = `${COLUMNAS_LOTE}
 WHERE l.programa_id = @programa_id AND l.cancelado_en IS NULL
-ORDER BY l.linea, l.inicio_prog`;
+ORDER BY s.numero, l.inicio_prog`;
 
 const SQL_LOTE_MES = `
-SELECT lote_id, mes, m2, kwh FROM dbo.ProduccionLoteMes WHERE mes >= @mes_desde AND mes <= @mes_hasta`;
+SELECT lote_id, mes, m2, kwh FROM v2.vw_ProduccionLoteMes WHERE mes >= @mes_desde AND mes <= @mes_hasta`;
 
 const SQL_CIERRES = `
 SELECT lote_id, version, corrige_motivo,
        m2_censado_primera, m2_censado_segunda, m2_censado_rotura,
        m2_digitado_primera, m2_digitado_segunda, m2_digitado_rotura,
        kwh_ceros, cerrado_en
-FROM (SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.lote_id ORDER BY c.version DESC) AS rn FROM dbo.ProduccionLoteCierre c) x
+FROM (SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.lote_id ORDER BY c.version DESC) AS rn FROM v2.ProduccionLoteCierre c) x
 WHERE rn = 1`;
 
 // Tramos del lote que tocan la ventana de meses (SUM de NULL = NULL: no se inventa el dato)
 const SQL_TRAMOS_M2 = `
-SELECT t.lote_id, SUM(m.m2_primera) AS primera, SUM(m.m2_segunda) AS segunda, SUM(m.m2_rotura) AS rotura
-FROM dbo.ProduccionTramos t
-JOIN dbo.ProduccionTramoM2 m ON m.tramo_id = t.tramo_id
-WHERE t.inicio_real < @fin AND (t.fin_real IS NULL OR t.fin_real > @ini)
+SELECT t.lote_id, SUM(t.m2_primera) AS primera, SUM(t.m2_segunda) AS segunda, SUM(t.m2_rotura) AS rotura
+FROM v2.CorridasLote t
+WHERE t.m2_guardado_en IS NOT NULL AND t.inicio_real < @fin AND (t.fin_real IS NULL OR t.fin_real > @ini)
 GROUP BY t.lote_id`;
 
 const SQL_CALENDARIO = `
 SELECT l.numero AS linea, c.desde, c.hasta, c.estado, c.motivo
-FROM dbo.CalendarioLineas c
-JOIN dbo.Lineas l ON l.linea_id = c.linea_id
+FROM v2.CalendarioSistemas c
+JOIN v2.Sistemas l ON l.sistema_id = c.sistema_id
 WHERE c.desde < @fin AND (c.hasta IS NULL OR c.hasta > @ini)
 ORDER BY l.numero, c.desde`;
 
 const SQL_PIEZAS = `
-SELECT ci.linea, SUM(CAST(lp.piezas AS FLOAT)) AS piezas,
+SELECT s.numero AS linea, SUM(CAST(lp.piezas AS FLOAT)) AS piezas,
        SUM(CASE WHEN lp.piezas > 0 THEN 1 ELSE 0 END) AS lecturas_con_piezas
-FROM dbo.LecturasPiezasNodo lp
-JOIN dbo.CajasInversores ci ON ci.caja_id = lp.caja_id
+FROM v2.LecturasNodo5min lp
+JOIN v2.Cajas ci ON ci.caja_num = lp.caja_num AND ci.sensor_piezas = 1
+JOIN v2.Sistemas s ON s.sistema_id = ci.sistema_id
 WHERE lp.instante >= @desde AND lp.instante < @hasta
-GROUP BY ci.linea`;
+GROUP BY s.numero`;
 
 const SQL_PROGRAMA = `
 SELECT TOP (1) programa_id, mes, estado, confirmado_en, fecha_lanzamiento, turnos_dia, horas_turno, rendimiento_pct, m2_total
-FROM dbo.ProgramasMensuales WHERE mes = @mes ORDER BY programa_id DESC`;
+FROM v2.ProgramasMensuales WHERE mes = @mes ORDER BY programa_id DESC`;
 
 // Misma definición de «mes cerrado» que mantenimiento
 const SQL_MES_CERRADO = `
-SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.CompilacionesMensuales c WHERE c.mes = @mes AND c.archivado_en IS NOT NULL)
-              OR EXISTS (SELECT 1 FROM dbo.ResumenMensualEquipo r WHERE r.mes = @mes)
+SELECT CASE WHEN EXISTS (SELECT 1 FROM v2.ArchivosDetalle a WHERE a.tipo = 'COMPILACION' AND a.mes = @mes)
             THEN 1 ELSE 0 END AS cerrado`;
 
 const SQL_ULTIMO_LOTE = `
-SELECT TOP (1) COALESCE(inicio_real, inicio_prog) AS inicio FROM dbo.ProduccionLotes
+SELECT TOP (1) COALESCE(inicio_real, inicio_prog) AS inicio FROM v2.ProduccionLotes
 WHERE cancelado_en IS NULL AND COALESCE(inicio_real, inicio_prog) <= @ahora
 ORDER BY COALESCE(inicio_real, inicio_prog) DESC`;
 
@@ -119,8 +119,8 @@ WHERE l.lote_id = @lote_id`;
 // CEROS por lote en los meses del período (solo es_cero = 1), sumando los meses
 const SQL_CEROS_LOTES = `
 SELECT l.lote_id, f.equipo_codigo AS cero, SUM(f.kwh) AS kwh, SUM(CAST(f.seg_marcha AS BIGINT)) AS seg_marcha
-FROM dbo.ProduccionLotes l
-CROSS APPLY dbo.fn_vx_lote_equipo_mes(l.lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) f
+FROM v2.ProduccionLotes l
+CROSS APPLY dbo.fn_vx_lote_equipo_mes_v2(l.lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) f
 WHERE f.es_cero = 1 AND l.cancelado_en IS NULL
   AND COALESCE(l.inicio_real, l.inicio_prog) < @fin
   AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini)
@@ -128,16 +128,16 @@ GROUP BY l.lote_id, f.equipo_codigo`;
 
 const SQL_TRAMOS_LOTE = `
 SELECT t.numero, f.codigo AS formato, t.inicio_real, t.fin_real
-FROM dbo.ProduccionTramos t LEFT JOIN dbo.ProduccionFormatos f ON f.formato_id = t.formato_id
+FROM v2.CorridasLote t LEFT JOIN v2.ProduccionFormatos f ON f.formato_id = t.formato_id
 WHERE t.lote_id = @lote_id ORDER BY t.numero`;
 
 // Lecturas de los CEROS del lote dentro de la ventana; caja = conexión vigente al fin de la ventana
 const SQL_CEROS_PERIODO = `
 SELECT c.equipo_codigo AS cero, cx.caja_codigo AS caja,
        SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh, SUM(CAST(l.seg_marcha AS BIGINT)) AS seg_marcha, SUM(CAST(l.arranques AS INT)) AS arranques
-FROM (SELECT DISTINCT equipo_num, equipo_codigo FROM dbo.fn_vx_lote_equipo_mes(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
-LEFT JOIN dbo.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
-OUTER APPLY (SELECT TOP 1 x.caja_codigo FROM dbo.fn_vx_conexion_en(@hasta) x WHERE x.equipo_num = c.equipo_num) cx
+FROM (SELECT DISTINCT equipo_num, equipo_codigo FROM dbo.fn_vx_lote_equipo_mes_v2(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
+LEFT JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
+OUTER APPLY (SELECT TOP 1 x.caja_codigo FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.equipo_num = c.equipo_num) cx
 GROUP BY c.equipo_codigo, cx.caja_codigo`;
 
 // Día Colombia (UTC-5). m² = piezas × área del tramo vigente en la lectura (si no hay tramo, área del formato del lote)
@@ -145,19 +145,21 @@ const SQL_DIAS_PIEZAS = `
 SELECT CONVERT(CHAR(10), DATEADD(HOUR, -5, lp.instante), 23) AS dia, SUM(CAST(lp.piezas AS FLOAT)) AS piezas,
        SUM(CASE WHEN lp.piezas > 0 THEN 1 ELSE 0 END) AS lecturas_con_piezas,
        SUM(CAST(lp.piezas AS FLOAT) * COALESCE(t.area_m2, fl.area_m2)) AS m2
-FROM dbo.LecturasPiezasNodo lp
-JOIN dbo.CajasInversores ci ON ci.caja_id = lp.caja_id AND ci.linea = @linea
-OUTER APPLY (SELECT TOP 1 tr.area_m2 FROM dbo.ProduccionTramos tr
+FROM v2.LecturasNodo5min lp
+JOIN v2.ProduccionLotes lo ON lo.lote_id = @lote_id
+JOIN v2.Sistemas s ON s.sistema_id = lo.sistema_id AND s.numero = @linea
+JOIN v2.Cajas ci ON ci.caja_num = lp.caja_num AND ci.sistema_id = s.sistema_id AND ci.sensor_piezas = 1
+OUTER APPLY (SELECT TOP 1 tr.area_m2 FROM v2.CorridasLote tr
              WHERE tr.lote_id = @lote_id AND tr.inicio_real <= lp.instante AND (tr.fin_real IS NULL OR tr.fin_real > lp.instante)
              ORDER BY tr.numero DESC) t
-OUTER APPLY (SELECT f.area_m2 FROM dbo.ProduccionLotes l JOIN dbo.ProduccionFormatos f ON f.formato_id = l.formato_id WHERE l.lote_id = @lote_id) fl
+OUTER APPLY (SELECT f.area_m2 FROM v2.ProduccionLotes l JOIN v2.ProduccionFormatos f ON f.formato_id = l.formato_id WHERE l.lote_id = @lote_id) fl
 WHERE lp.instante >= @desde AND lp.instante < @hasta
 GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, lp.instante), 23)`;
 
 const SQL_DIAS_KWH = `
 SELECT CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23) AS dia, SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh
-FROM (SELECT DISTINCT equipo_num FROM dbo.fn_vx_lote_equipo_mes(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
-JOIN dbo.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
+FROM (SELECT DISTINCT equipo_num FROM dbo.fn_vx_lote_equipo_mes_v2(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
+JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
 GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23)`;
 
 type Entradas = Record<string, Date | number>;

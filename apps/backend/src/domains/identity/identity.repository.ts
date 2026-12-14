@@ -13,7 +13,8 @@ export interface UsuarioLogin {
   username: string;
   nombre: string;
   email: string | null;
-  password_hash: string;
+  /** v2: NULL for people who cannot sign in (puede_entrar = 0) */
+  password_hash: string | null;
   debe_cambiar_password: boolean;
   /** bloqueado_hasta is in the future */
   bloqueado: boolean;
@@ -96,7 +97,7 @@ async function ejecutar<T>(fn: () => Promise<T>): Promise<T> {
 
 const roles = (lista: string | null) => (lista ? lista.split(',') : []);
 
-/** dbo.sp_vx_login_obtener_usuario, by credential (email or username) or by id */
+/** dbo.sp_vx_login_obtener_usuario_v2, by credential (email or username) or by id */
 export function obtenerUsuario(
   buscar: { credencial: string } | { usuarioId: string },
   ip: string | null,
@@ -106,7 +107,7 @@ export function obtenerUsuario(
     if ('credencial' in buscar) request.input('credencial', sql.NVarChar(150), buscar.credencial);
     else request.input('usuario_id', sql.UniqueIdentifier, buscar.usuarioId);
 
-    const result = await request.execute('dbo.sp_vx_login_obtener_usuario');
+    const result = await request.execute('dbo.sp_vx_login_obtener_usuario_v2');
     const sets = result.recordsets as unknown as [{ ip_bloqueada: boolean }[], (Omit<UsuarioLogin, 'roles'> & { roles: string | null })[]];
     const filas = sets[1];
     // An email could in theory equal another user's username: refuse rather
@@ -119,7 +120,7 @@ export function obtenerUsuario(
   });
 }
 
-/** dbo.sp_vx_login_registrar_resultado: counters, lockout and audit */
+/** dbo.sp_vx_login_registrar_resultado_v2: counters, lockout and audit */
 export function registrarIntento(intento: {
   usuarioId: string | null;
   resultado: ResultadoIntento;
@@ -134,22 +135,22 @@ export function registrarIntento(intento: {
       .input('accion', sql.VarChar(80), intento.accion)
       .input('ip_origen', sql.VarChar(45), intento.ip)
       .input('motivo', sql.NVarChar(200), intento.motivo)
-      .execute('dbo.sp_vx_login_registrar_resultado');
+      .execute('dbo.sp_vx_login_registrar_resultado_v2');
   });
 }
 
-/** dbo.sp_vx_password_cambiar: the user's own new hash */
+/** dbo.sp_vx_password_cambiar_v2: the user's own new hash */
 export function cambiarPassword(usuarioId: string, hash: string, ip: string | null): Promise<void> {
   return ejecutar(async () => {
     await new sql.Request()
       .input('usuario_id', sql.UniqueIdentifier, usuarioId)
       .input('password_hash', sql.NVarChar(255), hash)
       .input('ip_origen', sql.VarChar(45), ip)
-      .execute('dbo.sp_vx_password_cambiar');
+      .execute('dbo.sp_vx_password_cambiar_v2');
   });
 }
 
-/** dbo.sp_vx_password_restablecer_admin: temporary hash with a forced change */
+/** dbo.sp_vx_password_restablecer_admin_v2: temporary hash with a forced change */
 export function restablecerPassword(actorId: string, usuarioId: string, hash: string, ip: string | null): Promise<void> {
   return ejecutar(async () => {
     await new sql.Request()
@@ -157,11 +158,11 @@ export function restablecerPassword(actorId: string, usuarioId: string, hash: st
       .input('usuario_id', sql.UniqueIdentifier, usuarioId)
       .input('password_hash', sql.NVarChar(255), hash)
       .input('ip_origen', sql.VarChar(45), ip)
-      .execute('dbo.sp_vx_password_restablecer_admin');
+      .execute('dbo.sp_vx_password_restablecer_admin_v2');
   });
 }
 
-/** dbo.sp_vx_usuario_crear → the new usuario_id */
+/** dbo.sp_vx_usuario_crear_v2 → the new usuario_id */
 export function crearUsuario(actorId: string, datos: NuevoUsuario, hash: string, ip: string | null): Promise<string> {
   return ejecutar(async () => {
     const result = await new sql.Request()
@@ -172,7 +173,7 @@ export function crearUsuario(actorId: string, datos: NuevoUsuario, hash: string,
       .input('rol_codigo', sql.VarChar(50), datos.rol)
       .input('password_hash', sql.NVarChar(255), hash)
       .input('ip_origen', sql.VarChar(45), ip)
-      .execute<{ usuario_id: string }>('dbo.sp_vx_usuario_crear');
+      .execute<{ usuario_id: string }>('dbo.sp_vx_usuario_crear_v2');
     return result.recordset[0].usuario_id;
   });
 }
@@ -186,9 +187,10 @@ export function listarUsuarios(): Promise<UsuarioListado[]> {
              u.debe_cambiar_password,
              CAST(CASE WHEN u.bloqueado_hasta > SYSUTCDATETIME() THEN 1 ELSE 0 END AS BIT) AS bloqueado,
              u.ultimo_acceso, u.creado_en
-      FROM dbo.Usuarios u
-      LEFT JOIN dbo.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
-      LEFT JOIN dbo.Roles r         ON r.rol_id = ur.rol_id AND r.activo = 1
+      FROM v2.Usuarios u
+      LEFT JOIN v2.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
+      LEFT JOIN v2.Roles r         ON r.rol_id = ur.rol_id AND r.activo = 1
+      WHERE u.puede_entrar = 1
       GROUP BY u.usuario_id, u.username, u.nombre, u.email, u.activo,
                u.debe_cambiar_password, u.bloqueado_hasta, u.ultimo_acceso, u.creado_en
       ORDER BY u.username
@@ -201,7 +203,7 @@ export function listarUsuarios(): Promise<UsuarioListado[]> {
 export function listarRoles(): Promise<Rol[]> {
   return ejecutar(async () => {
     const result = await new sql.Request().query<Rol>(
-      'SELECT codigo, nombre FROM dbo.Roles WHERE activo = 1 ORDER BY nombre',
+      'SELECT codigo, nombre FROM v2.Roles WHERE activo = 1 ORDER BY nombre',
     );
     return result.recordset;
   });

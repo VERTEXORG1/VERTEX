@@ -12,8 +12,8 @@ vi.mock('../equipos.service', async (importOriginal) => {
       codigo === 'CERO-010' ? { codigo, nombre: 'Equipo de prueba', area: 'Area de prueba' } : null,
     ),
     findEquipos: vi.fn(async () => [
-      { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
-      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null, disponible: true },
+      { codigo: 'CERO-010', nombre: 'Equipo 10', sistema: 'L1', caja: 'L1-C01', toma: 1, equipo_num: 10, perfil: 'CERO_SIMPLE', rol: null, lugar: null, tiene_postdata: true, inversor_num: 1, sistema_id: 1 },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', sistema: null, caja: null, toma: null, disponible: true, equipo_num: 30, perfil: 'CERO_SIMPLE', rol: null, lugar: null, tiene_postdata: true, inversor_num: null, sistema_id: null },
     ]),
   };
 });
@@ -64,12 +64,12 @@ describe('GET /api/equipos (lista para el árbol)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('con token de cualquier rol devuelve los CEROS con su línea, caja y toma', async () => {
+  it('con token de cualquier rol devuelve los CEROS con su sistema, caja y toma', async () => {
     const res = await request(app).get('/api/equipos').set('Authorization', `Bearer ${token()}`);
     expect(res.status).toBe(200);
     expect(res.body.equipos).toEqual([
-      { codigo: 'CERO-010', nombre: 'Equipo 10', linea: 1, caja: 'L1-C01', toma: 1 },
-      { codigo: 'CERO-030', nombre: 'Equipo 30', linea: null, caja: null, toma: null, disponible: true },
+      { codigo: 'CERO-010', nombre: 'Equipo 10', sistema: 'L1', caja: 'L1-C01', toma: 1, equipo_num: 10, perfil: 'CERO_SIMPLE', rol: null, lugar: null, tiene_postdata: true, inversor_num: 1, sistema_id: 1 },
+      { codigo: 'CERO-030', nombre: 'Equipo 30', sistema: null, caja: null, toma: null, disponible: true, equipo_num: 30, perfil: 'CERO_SIMPLE', rol: null, lugar: null, tiene_postdata: true, inversor_num: null, sistema_id: null },
     ]);
   });
 

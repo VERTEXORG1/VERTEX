@@ -7,24 +7,24 @@ import { leerMomento } from '../periodo.service';
 
 const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
-const cero = (codigo: string, cajaId: string | null, marcha: number, extra: object = {}) => ({
-  equipo_id: `id-${codigo}`, codigo, caja_id: cajaId, caja_codigo: cajaId ? `L1-${cajaId}` : null,
+const cero = (codigo: string, cajaNum: number | null, marcha: number, extra: object = {}) => ({
+  equipo_num: Number(codigo.slice(5)), codigo, caja_num: cajaNum, caja_codigo: cajaNum ? `L1-C0${cajaNum}` : null,
   ventanas: marcha, ventanas_marcha: marcha, seg_marcha: marcha * 300,
   ultima_llegada: marcha ? D('2026-12-10T14:58:00Z') : null, ...extra,
 });
 const base = () => ({
   calendario: [],
   cajas: [
-    { caja_id: 'C01', codigo: 'L1-C01', posicion: 1, es_sensor_piezas: 0 },
-    { caja_id: 'C02', codigo: 'L1-C02', posicion: 2, es_sensor_piezas: 1 },
-    { caja_id: 'C03', codigo: 'L1-C03', posicion: 3, es_sensor_piezas: 0 },
+    { caja_num: 1, codigo: 'L1-C01', posicion: 1, es_sensor_piezas: 0 },
+    { caja_num: 2, codigo: 'L1-C02', posicion: 2, es_sensor_piezas: 1 },
+    { caja_num: 3, codigo: 'L1-C03', posicion: 3, es_sensor_piezas: 0 },
   ],
-  ceros: [cero('CERO-001', 'C01', 3), cero('CERO-002', 'C01', 2), cero('CERO-003', 'C02', 0)],
+  ceros: [cero('CERO-001', 1, 3), cero('CERO-002', 1, 2), cero('CERO-003', 2, 0)],
   lotes: [{ codigo: 'LT-00001', producto: 'Mármol', inicio_real: D('2026-12-10T10:00:00Z'), fin_real: null }],
 });
 
 beforeEach(() => {
-  buscarLinea.mockReset().mockResolvedValue({ linea_id: 'L-ID', codigo: 'L1' });
+  buscarLinea.mockReset().mockResolvedValue({ sistema_id: 7, codigo: 'L1' });
   leerRepo.mockReset().mockResolvedValue(base());
 });
 
@@ -32,7 +32,7 @@ describe('leerMomento', () => {
   it('sin periodo = ahora: ventana de 15 min terminando en ahora', async () => {
     const r = await leerMomento({ linea: 'L1' }, AHORA);
     expect(r.periodo).toEqual({ desde: '2026-12-10T14:45:00.000Z', hasta: '2026-12-10T15:00:00.000Z', esAhora: true });
-    expect(leerRepo).toHaveBeenCalledWith('L-ID', D('2026-12-10T14:45:00Z'), AHORA);
+    expect(leerRepo).toHaveBeenCalledWith(7, D('2026-12-10T14:45:00Z'), AHORA);
   });
 
   it('CERO activo (con marcha) e inactivo (sin lecturas en marcha)', async () => {
@@ -46,7 +46,7 @@ describe('leerMomento', () => {
   });
 
   it('CERO con lecturas pero sin marcha = inactivo', async () => {
-    leerRepo.mockResolvedValue({ ...base(), ceros: [cero('CERO-009', 'C01', 0, { ventanas: 3 })] });
+    leerRepo.mockResolvedValue({ ...base(), ceros: [cero('CERO-009', 1, 0, { ventanas: 3 })] });
     const r = await leerMomento({ linea: 'L1' }, AHORA);
     expect(r.ceros[0].activoEnPeriodo).toBe(false);
   });

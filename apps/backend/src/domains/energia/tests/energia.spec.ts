@@ -39,7 +39,7 @@ beforeEach(() => {
   repo.leerUltimoLote.mockResolvedValue(lote);
   repo.leerTarifas.mockResolvedValue([{ desde: D('2026-07-01T00:00:00Z'), hasta: null, cop_kwh: 650, es_estimado: 1, fuente: 'x' }]);
   repo.leerPrecios.mockResolvedValue([]);
-  repo.leerMedidores.mockResolvedValue([{ medidor_id: 1, codigo: 'MED-L1', alcance: 'LINEA', linea: 1 }]);
+  repo.leerMedidores.mockResolvedValue([{ codigo: 'MED-L1', alcance: 'LINEA', linea: 1 }]);
   repo.leerLecturasMedidor.mockResolvedValue([]);
   repo.leerOportunidad.mockResolvedValue([]);
   repo.leerHorasTecnico.mockResolvedValue([]);

@@ -12,8 +12,8 @@ import { consultar } from './retencion.db';
  * línea (más uno de planta) con huella SHA-256 → copias verificadas → restaurar en una base
  * temporal VERTEX_RESTAURA_* y comparar (diferencia 0) → ARCHIVADO → purga del mes.
  * Las reglas viven en los procedimientos; aquí solo se exporta, se copia y se reimporta.
- * [S2] Las lecturas del inversor van al archivo de su línea (toma → caja → línea). Nodos,
- * estados y mediciones van al archivo de planta: un nodo no tiene línea fija y un CERO
+ * [S2] Las lecturas del inversor van al archivo de su línea (inversor → caja → sistema). Cajas (nodo)
+ * y bloques de estado van al archivo de planta: un nodo no tiene línea fija y un CERO
  * cambia de lugar. Así la suma de filas de los archivos es todo el detalle del mes.
  */
 
@@ -26,15 +26,13 @@ export type Destino = (typeof DESTINOS)[number];
 /** Tablas de detalle de 5 min: columna de tiempo y, si va por línea, cómo se llega a la toma */
 const TABLAS = [
   { nombre: 'LecturasInversor5min', tiempo: 'instante', porLinea: true, filtro: '' },
-  { nombre: 'LecturasInversorExtra', tiempo: 'instante', porLinea: true, filtro: '' },
   { nombre: 'LecturasNodo5min', tiempo: 'instante', porLinea: false, filtro: '' },
-  { nombre: 'EstadoRegistros', tiempo: 'event_time', porLinea: false, filtro: '' },
-  { nombre: 'Mediciones', tiempo: 'event_time', porLinea: false, filtro: ' AND x.equipo_id IS NOT NULL' },
+  { nombre: 'BloquesEstado', tiempo: 'inicio', porLinea: false, filtro: " AND x.clase = 'R'" },
 ] as const;
 
-const UNION_LINEA = `LEFT JOIN dbo.Tomas t ON t.toma_num = x.toma_num
-  LEFT JOIN dbo.CajasInversores c ON c.caja_id = t.caja_id
-  LEFT JOIN dbo.Lineas l ON l.linea_id = c.linea_id`;
+const UNION_LINEA = `LEFT JOIN v2.Inversores t ON t.inversor_num = x.inversor_num
+  LEFT JOIN v2.Cajas c ON c.caja_num = t.caja_num
+  LEFT JOIN v2.Sistemas l ON l.sistema_id = c.sistema_id`;
 
 /** 'AAAA-MM' → primer día del mes (UTC) */
 export function primerDia(mes: string): Date {
@@ -55,8 +53,7 @@ const parametrosMes = (mes: string): Param[] => {
 export async function lineasDelMes(mes: string): Promise<number[]> {
   const r = await consultar(
     `SELECT DISTINCT l.numero AS linea FROM (
-       SELECT toma_num FROM dbo.LecturasInversor5min WHERE instante >= @mes AND instante < @sig
-       UNION SELECT toma_num FROM dbo.LecturasInversorExtra WHERE instante >= @mes AND instante < @sig) x
+       SELECT DISTINCT inversor_num FROM v2.LecturasInversor5min WHERE instante >= @mes AND instante < @sig) x
      ${UNION_LINEA} WHERE l.numero IS NOT NULL ORDER BY l.numero`,
     parametrosMes(mes),
   );
@@ -66,8 +63,8 @@ export async function lineasDelMes(mes: string): Promise<number[]> {
 async function filasTabla(mes: string, tabla: (typeof TABLAS)[number], linea: number | null) {
   const where = `x.${tabla.tiempo} >= @mes AND x.${tabla.tiempo} < @sig${tabla.filtro}`;
   const texto = tabla.porLinea
-    ? `SELECT x.* FROM dbo.${tabla.nombre} x ${UNION_LINEA} WHERE ${where} AND ${linea === null ? 'l.numero IS NULL' : 'l.numero = @linea'} ORDER BY x.${tabla.tiempo}`
-    : `SELECT x.* FROM dbo.${tabla.nombre} x WHERE ${where} ORDER BY x.${tabla.tiempo}`;
+    ? `SELECT x.* FROM v2.${tabla.nombre} x ${UNION_LINEA} WHERE ${where} AND ${linea === null ? 'l.numero IS NULL' : 'l.numero = @linea'} ORDER BY x.${tabla.tiempo}`
+    : `SELECT x.* FROM v2.${tabla.nombre} x WHERE ${where} ORDER BY x.${tabla.tiempo}`;
   const params = parametrosMes(mes);
   if (linea !== null) params.push(['linea', sql.Int, linea]);
   return consultar(texto, params);
@@ -117,7 +114,7 @@ export async function exportarMes(actorId: string, mes: string, dir: string) {
   for (const linea of [...(await lineasDelMes(mes)), null]) {
     const a = await exportarLinea(mes, linea, dir);
     if (linea === null && a.filas === 0) continue; // sin detalle de planta: no hace falta archivo vacío
-    const r = await ejecutarSp('dbo.sp_vx_archivo_mensual_registrar', [
+    const r = await ejecutarSp('dbo.sp_vx_archivo_mensual_registrar_v2', [
       ['actor_id', sql.UniqueIdentifier, actorId],
       ['mes', sql.Date, primerDia(mes)],
       ['tipo', sql.VarChar(12), 'DATOS_5MIN'],
@@ -148,7 +145,7 @@ export async function copiarSimulado(actorId: string, archivo: { archivoId: numb
     const ruta = join(carpeta, archivo.nombre);
     await writeFile(ruta, datos);
     const huellaOk = huella(await readFile(ruta)).equals(archivo.huella);
-    await ejecutarSp('dbo.sp_vx_copia_archivo_registrar', [
+    await ejecutarSp('dbo.sp_vx_copia_archivo_registrar_v2', [
       ['actor_id', sql.UniqueIdentifier, actorId],
       ['archivo_id', sql.Int, archivo.archivoId],
       ['destino', sql.VarChar(8), destino],
@@ -168,8 +165,10 @@ async function crearBaseTemporal(nombre: string) {
   const existe = await consultar(`SELECT DB_ID(N'${nombre}') AS id`);
   if (existe.recordset[0]?.id != null) throw new Error(`La base ${nombre} ya existe`);
   await consultar(`CREATE DATABASE [${nombre}]`);
+  // sp_vx_restauracion_comparar_v2 lee las tablas del esquema v2 de la base temporal
+  await consultar(`EXEC [${nombre}].sys.sp_executesql N'CREATE SCHEMA v2'`);
   for (const t of TABLAS) {
-    await consultar(`SELECT TOP (0) * INTO [${nombre}].dbo.[${t.nombre}] FROM dbo.[${t.nombre}] UNION ALL SELECT TOP (0) * FROM dbo.[${t.nombre}]`);
+    await consultar(`SELECT TOP (0) * INTO [${nombre}].v2.[${t.nombre}] FROM v2.[${t.nombre}] UNION ALL SELECT TOP (0) * FROM v2.[${t.nombre}]`);
   }
 }
 
@@ -191,7 +190,7 @@ export async function reimportar(base: string, datos: Buffer, huellaEsperada: Bu
     const cols = t.columnas.map((c) => `[${c.replace(/]/g, ']]')}]`).join(', ');
     for (let i = 0; i < t.filas.length; i += LOTE_INSERT) {
       const valores = t.filas.slice(i, i + LOTE_INSERT).map((f) => `(${f.map(literalSql).join(', ')})`).join(',\n');
-      await consultar(`INSERT INTO [${base}].dbo.[${t.nombre}] (${cols}) VALUES\n${valores}`);
+      await consultar(`INSERT INTO [${base}].v2.[${t.nombre}] (${cols}) VALUES\n${valores}`);
     }
     filas += t.filas.length;
   }
@@ -216,7 +215,7 @@ export async function restaurarYComparar(mes: string, archivos: { ruta: string; 
       }
       filas += (await reimportar(base, await readFile(a.copias?.[0] ?? a.ruta), a.huella)).filas;
     }
-    const r = await ejecutarSp('dbo.sp_vx_restauracion_comparar', [
+    const r = await ejecutarSp('dbo.sp_vx_restauracion_comparar_v2', [
       ['mes', sql.Date, primerDia(mes)],
       ['base_temporal', sql.NVarChar(128), base],
     ]);
@@ -237,10 +236,10 @@ async function compararTablas(mes: string, base: string): Promise<Fila[]> {
   const salida: Fila[] = [];
   for (const t of TABLAS) {
     const origen = await consultar(
-      `SELECT COUNT_BIG(*) AS filas, ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(*)), 0) AS suma FROM dbo.[${t.nombre}] x WHERE x.${t.tiempo} >= @mes AND x.${t.tiempo} < @sig${t.filtro}`,
+      `SELECT COUNT_BIG(*) AS filas, ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(*)), 0) AS suma FROM v2.[${t.nombre}] x WHERE x.${t.tiempo} >= @mes AND x.${t.tiempo} < @sig${t.filtro}`,
       parametrosMes(mes),
     );
-    const copia = await consultar(`SELECT COUNT_BIG(*) AS filas, ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(*)), 0) AS suma FROM [${base}].dbo.[${t.nombre}]`);
+    const copia = await consultar(`SELECT COUNT_BIG(*) AS filas, ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(*)), 0) AS suma FROM [${base}].v2.[${t.nombre}]`);
     const o = origen.recordset[0] ?? {};
     const c = copia.recordset[0] ?? {};
     const difFilas = Number(c.filas ?? 0) - Number(o.filas ?? 0);
@@ -258,7 +257,7 @@ async function exigirBasePrueba() {
 }
 
 export async function archivarMes(actorId: string, mes: string, restauracionOk: boolean, nota: string | null = null) {
-  const r = await ejecutarSp('dbo.sp_vx_cierre_mes_archivar', [
+  const r = await ejecutarSp('dbo.sp_vx_cierre_mes_archivar_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['mes', sql.Date, primerDia(mes)],
     ['restauracion_ok', sql.Bit, restauracionOk],
@@ -268,7 +267,7 @@ export async function archivarMes(actorId: string, mes: string, restauracionOk: 
 }
 
 export async function purgarMes(mes: string) {
-  const r = await ejecutarSp('dbo.sp_vx_purga_ejecutar', [
+  const r = await ejecutarSp('dbo.sp_vx_purga_ejecutar_v2', [
     ['lote_filas', sql.Int, 20000],
     ['forzar', sql.Bit, true],
     ['mes', sql.Date, primerDia(mes)],

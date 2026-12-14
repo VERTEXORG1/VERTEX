@@ -12,7 +12,7 @@ export interface LoteFlujo {
   estado: string; // ProduccionLotes.estado
   /** m² del lote en los meses del período ÷ m2_programados × 100, entero 0–100; null si m2_programados es 0/null */
   avancePct: number | null;
-  /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes, solo es_cero = 1), por kWh desc.
+  /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes_v2, solo es_cero = 1), por kWh desc.
    *  Sirve para: resaltar el lote del CERO elegido en el árbol y la lista clicable del detalle */
   ceros: { cero: string; kwh: number | null; horas: number | null }[];
 }

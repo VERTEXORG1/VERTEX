@@ -43,9 +43,9 @@ export async function putOpcion(req: Request, res: Response) {
   }
 }
 
-export async function getSondas(_req: Request, res: Response) {
+export async function getSondas(req: Request, res: Response) {
   try {
-    res.json({ sondas: await svc.listarSondas() });
+    res.json({ sondas: await svc.listarSondas(req.usuario!.userId) });
   } catch (err) {
     responder(res, err, 'listado de sondas');
   }
@@ -70,8 +70,10 @@ export async function postAsignar(req: Request, res: Response) {
   if (!rom) return rechazar(res, 'El ROM de la sonda es obligatorio (16 caracteres hexadecimales).');
   if (!motivo) return rechazar(res, 'El motivo es obligatorio.');
   if (!cero || cero.length > 30) return rechazar(res, 'El código del CERO no es válido.');
+  const funcion = texto(req.body?.funcion_codigo) || null;
+  if (funcion && funcion.length > 20) return rechazar(res, 'El código de la función no es válido.');
   try {
-    res.json(await svc.asignarSonda(req.usuario!.userId, rom, cero, motivo, req.body?.confirmarTraslado === true, ipDe(req)));
+    res.json(await svc.asignarSonda(req.usuario!.userId, rom, cero, motivo, req.body?.confirmarTraslado === true, ipDe(req), funcion));
   } catch (err) {
     responder(res, err, 'asignación de sonda');
   }
@@ -101,7 +103,7 @@ export async function getHistorial(req: Request, res: Response) {
   const rom = leerRom(req.params.rom);
   if (!rom) return rechazar(res, 'El ROM de la sonda no es válido.');
   try {
-    res.json({ historial: await svc.historialSonda(rom) });
+    res.json({ historial: await svc.historialSonda(req.usuario!.userId, rom) });
   } catch (err) {
     responder(res, err, 'historial de sonda');
   }

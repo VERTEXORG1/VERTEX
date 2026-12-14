@@ -2,7 +2,7 @@
 //
 // El CERO-011 recibe lecturas reales del ESP32 (temperatura de la sonda y
 // corriente en 0 porque todavía no hay sensor de corriente). La tendencia
-// normal (dbo.sp_vx_tendencia_variable) solo cuenta minutos con el motor
+// normal (dbo.sp_vx_tendencia_variable_v2) solo cuenta minutos con el motor
 // encendido, así que para este equipo no mostraría nada.
 //
 // Para los equipos de EQUIPOS_PRUEBA la tendencia usa TODAS las lecturas del
@@ -25,7 +25,7 @@ export function esEquipoPrueba(codigo: string) {
 
 export interface DispositivoPrueba {
   codigo: string;
-  /** Último lote recibido (hora del servidor, UTC) */
+  /** Último paquete recibido de la caja del equipo (hora del servidor, UTC) */
   ultimo_contacto: Date | null;
 }
 
@@ -42,11 +42,13 @@ export async function conLecturasPrueba(
     const dispositivo = await new sql.Request()
       .input('codigo', sql.VarChar(30), codigo)
       .query<DispositivoPrueba>(`
-        SELECT TOP (1) d.codigo, d.ultimo_contacto
-        FROM dbo.Dispositivos d
-        JOIN dbo.EquiposCero e ON e.equipo_id = d.equipo_id
-        WHERE e.codigo = @codigo AND d.activo = 1
-        ORDER BY d.ultimo_contacto DESC
+        SELECT TOP (1) cj.codigo, (SELECT MAX(p.recibido_en) FROM v2.Paquetes p WHERE p.caja_num = cj.caja_num) AS ultimo_contacto
+        FROM v2.Equipos e
+        JOIN v2.LecturasInversor5min li ON li.equipo_num = e.equipo_num
+        JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+        JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+        WHERE e.codigo = @codigo AND cj.activa = 1
+        ORDER BY li.instante DESC
       `);
 
     if (!base.desde || !base.fecha_referencia) {
@@ -69,9 +71,9 @@ export async function conLecturasPrueba(
                MAX(m.valor) AS maximo,
                COUNT(*) AS lecturas,
                SUM(CASE WHEN m.valor > @umax OR m.valor < @umin THEN 1 ELSE 0 END) AS marcas
-        FROM dbo.Mediciones m
-        JOIN dbo.EquiposCero e ON e.equipo_id = m.equipo_id
-        JOIN dbo.Variables v ON v.variable_id = m.variable_id
+        FROM dbo.vw_MedicionesUnificadas_v2 m
+        JOIN v2.Equipos e ON e.equipo_num = m.equipo_num
+        JOIN v2.Variables v ON v.variable_num = m.variable_num
         WHERE e.codigo = @codigo AND v.codigo = @variable
           AND m.event_time >= @desde AND m.event_time <= @hasta
         GROUP BY DATEDIFF(MINUTE, '20000101', m.event_time) / @mp

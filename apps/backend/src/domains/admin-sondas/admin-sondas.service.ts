@@ -16,6 +16,8 @@ export interface OpcionActiva {
 }
 
 export interface Sonda {
+  sonda_id: number;
+  funcion: string | null;
   rom: string;
   alias: string | null;
   estado: string;
@@ -73,7 +75,7 @@ function escritura(actorId: string, ip: string | null) {
 
 export function leerOpcion(): Promise<OpcionActiva> {
   return ejecutar(async () => {
-    const r = await new sql.Request().execute('dbo.sp_vx_opcion_captura_leer');
+    const r = await new sql.Request().execute('dbo.sp_vx_opcion_captura_leer_v2');
     return r.recordset[0] as OpcionActiva;
   });
 }
@@ -82,15 +84,17 @@ export function cambiarOpcion(actorId: string, opcion: Opcion, motivo: string, i
   return ejecutar(async () => {
     const r = await escritura(actorId, ip)
       .input('opcion', sql.Char(1), opcion)
-      .input('motivo', sql.NVarChar(500), motivo)
-      .execute('dbo.sp_vx_opcion_captura_cambiar');
+      .input('motivo', sql.NVarChar(300), motivo)
+      .execute('dbo.sp_vx_opcion_captura_cambiar_v2');
     return r.recordset[0] as OpcionActiva;
   });
 }
 
-export function listarSondas(): Promise<Sonda[]> {
+export function listarSondas(actorId: string): Promise<Sonda[]> {
   return ejecutar(async () => {
-    const r = await new sql.Request().input('incluir_baja', sql.Bit, 1).execute('dbo.sp_vx_sondas_listar');
+    const r = await new sql.Request()
+      .input('actor_id', sql.UniqueIdentifier, actorId)
+      .input('incluir_baja', sql.Bit, 1).execute('dbo.sp_vx_sondas_listar_v2');
     return r.recordset as Sonda[];
   });
 }
@@ -100,7 +104,7 @@ export function registrarSonda(actorId: string, rom: string, alias: string | nul
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
       .input('alias', sql.NVarChar(100), alias)
-      .execute('dbo.sp_vx_sonda_registrar');
+      .execute('dbo.sp_vx_sonda_registrar_v2');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -112,14 +116,16 @@ export function asignarSonda(
   motivo: string,
   confirmarTraslado: boolean,
   ip: string | null,
+  funcion: string | null = null,
 ) {
   return ejecutar(async () => {
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
       .input('equipo_codigo', sql.VarChar(30), cero)
-      .input('motivo', sql.NVarChar(500), motivo)
+      .input('motivo', sql.NVarChar(300), motivo)
       .input('confirmar_traslado', sql.Bit, confirmarTraslado)
-      .execute('dbo.sp_vx_sonda_asignar');
+      .input('funcion_codigo', sql.VarChar(20), funcion)
+      .execute('dbo.sp_vx_sonda_asignar_v2');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -128,8 +134,8 @@ export function desasignarSonda(actorId: string, rom: string, motivo: string, ip
   return ejecutar(async () => {
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
-      .input('motivo', sql.NVarChar(500), motivo)
-      .execute('dbo.sp_vx_sonda_desasignar');
+      .input('motivo', sql.NVarChar(300), motivo)
+      .execute('dbo.sp_vx_sonda_desasignar_v2');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -138,15 +144,17 @@ export function bajaSonda(actorId: string, rom: string, motivo: string, ip: stri
   return ejecutar(async () => {
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
-      .input('motivo', sql.NVarChar(500), motivo)
-      .execute('dbo.sp_vx_sonda_baja');
+      .input('motivo', sql.NVarChar(300), motivo)
+      .execute('dbo.sp_vx_sonda_baja_v2');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
 
-export function historialSonda(rom: string): Promise<Record<string, unknown>[]> {
+export function historialSonda(actorId: string, rom: string): Promise<Record<string, unknown>[]> {
   return ejecutar(async () => {
-    const r = await new sql.Request().input('rom', sql.VarChar(16), rom).execute('dbo.sp_vx_sonda_historial');
+    const r = await new sql.Request()
+      .input('actor_id', sql.UniqueIdentifier, actorId)
+      .input('rom', sql.VarChar(16), rom).execute('dbo.sp_vx_sonda_historial_v2');
     return r.recordset as Record<string, unknown>[];
   });
 }

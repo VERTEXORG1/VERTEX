@@ -34,10 +34,10 @@ export function textoPlaca(m: FilaMotor): string | null {
   return partes.length ? partes.join(' · ') : null;
 }
 
-/** Toma del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
+/** Toma (inversor) del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
 function tomaDe(m: FilaMotor, tomas: FilaToma[], totalMotores: number): FilaToma | null {
   return (
-    tomas.find((t) => t.motor_id && t.motor_id.toLowerCase() === m.motor_id.toLowerCase()) ??
+    tomas.find((t) => t.motor_id !== null && t.motor_id === m.motor_id) ??
     tomas.find((t) => !t.motor_id && t.funcion_motor_id === m.funcion_motor_id) ??
     (totalMotores === 1 ? (tomas.find((t) => !t.motor_id) ?? null) : null)
   );
@@ -74,6 +74,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
       toma: toma
         ? {
             cajaCodigo: toma.caja_codigo,
+            inversorNum: toma.inversor_num,
             toma: toma.toma,
             inversor: toma.inversor_modelo || toma.inversor_serie ? { modelo: toma.inversor_modelo, serie: toma.inversor_serie } : null,
             desde: iso(toma.desde),
@@ -87,7 +88,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     d.lugarVigente?.lugar || conexion
       ? {
           lugar: d.lugarVigente?.lugar ?? conexion?.caja_codigo ?? null,
-          linea: conexion?.linea_codigo ?? null,
+          sistema: conexion?.sistema_codigo ?? null,
           cajaCodigo: conexion?.caja_codigo ?? null,
           desde: iso(d.lugarVigente?.desde ?? conexion?.desde ?? null),
         }
@@ -124,21 +125,20 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
 
   return {
     cero: {
-      equipoId: cero.equipo_id,
+      equipoNum: cero.equipo_num,
       codigo: cero.codigo,
-      num: cero.equipo_num,
       tienePostdata: bool(cero.tiene_postdata),
       rol: d.rol,
     },
     motores,
     baliza: d.baliza
-      ? { mac: d.baliza.mac, codigo: d.baliza.mac, desde: iso(d.baliza.desde), pila: d.baliza.pila_pct ?? null, ultimaVez: iso(d.baliza.ultima_lectura_en) }
+      ? { mac: d.baliza.mac, codigo: d.baliza.mac, desde: iso(d.baliza.desde), pila: d.baliza.pila_pct ?? null, ultimaVez: iso(d.baliza.ultima_senal) }
       : null,
     lugar: {
       vigente: lugarVigente,
       historial: d.lugarHistorial.map((l) => ({ lugar: l.lugar, desde: iso(l.desde), hasta: iso(l.hasta) })),
     },
-    tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
+    tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, inversorNum: t.inversor_num, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
     senales,
     serie,
     mantenimiento,

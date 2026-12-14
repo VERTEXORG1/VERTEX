@@ -45,7 +45,7 @@ export function mesAnterior(ahora = new Date()): string {
   return new Date(Date.UTC(c.getUTCFullYear(), c.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 }
 
-export type GrupoEspacioCodigo = 'LECTURAS_INVERSOR' | 'LECTURAS_NODO' | 'MEDICIONES' | 'CAMBIOS_PAROS' | 'RESUMENES' | 'OTRAS';
+export type GrupoEspacioCodigo = 'LECTURAS_INVERSOR' | 'LECTURAS_NODO' | 'CAMBIOS_PAROS' | 'RESUMENES' | 'OTRAS';
 
 export interface GrupoEspacio {
   codigo: GrupoEspacioCodigo;
@@ -58,12 +58,11 @@ export interface GrupoEspacio {
 const GRUPOS: { codigo: Exclude<GrupoEspacioCodigo, 'OTRAS'>; nombre: string; tablas: string[] }[] = [
   { codigo: 'LECTURAS_INVERSOR', nombre: 'LecturasInversor5min', tablas: ['LecturasInversor5min'] },
   { codigo: 'LECTURAS_NODO', nombre: 'LecturasNodo5min', tablas: ['LecturasNodo5min'] },
-  { codigo: 'MEDICIONES', nombre: 'Mediciones', tablas: ['Mediciones'] },
   { codigo: 'CAMBIOS_PAROS', nombre: 'CambiosEstado y Paros', tablas: ['CambiosEstado', 'Paros'] },
   {
     codigo: 'RESUMENES',
     nombre: 'Resúmenes mensuales',
-    tablas: ['ResumenMensualEquipo', 'ResumenMensualToma', 'ResumenMensualLinea', 'ResumenMensualNodo', 'ResumenMedicionHora', 'CompilacionesMensuales', 'GraficasMensuales'],
+    tablas: ['ResumenDiarioEquipo', 'ResumenDiarioCaja', 'ArchivosDetalle', 'GraficasGuardadas'],
   },
 ];
 
@@ -77,7 +76,7 @@ const SQL_TAMANO_TABLAS = `
   FROM sys.tables t
   JOIN sys.partitions p ON p.object_id = t.object_id
   JOIN sys.allocation_units a ON a.container_id = p.partition_id
-  WHERE t.name IN (${lista(GRUPOS.flatMap((g) => g.tablas))})
+  WHERE SCHEMA_NAME(t.schema_id) = 'v2' AND t.name IN (${lista(GRUPOS.flatMap((g) => g.tablas))})
   GROUP BY t.name`;
 
 /** Tamaño por grupo de tablas; «Otras» = datos usados − suma de los demás grupos. Tablas ausentes cuentan 0 */
@@ -100,7 +99,7 @@ export async function gruposEspacio(datosUsadosMb: number): Promise<GrupoEspacio
  * `limiteMb` = capacidadMb (10 240 = 10 GB, `limite` 'LIMITE_10GB'). El total frente al límite es datosUsadosMb / limiteMb.
  */
 export async function obtenerEspacio() {
-  const r = await ejecutarSp('dbo.sp_vx_espacio_obtener', []);
+  const r = await ejecutarSp('dbo.sp_vx_espacio_obtener_v2', []);
   const base = camel(r.recordset[0] ?? {});
   const usados = Number(base.datosUsadosMb ?? 0);
   return { ...base, grupos: await gruposEspacio(usados), limiteMb: Number(base.capacidadMb ?? 10240) };
@@ -145,7 +144,7 @@ const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? n
 
 /** Un mes por fila (compilaciones) con sus archivos y el estado de cada copia (DRIVE, CORREO_1, CORREO_2, USB). Sin datos → [] */
 export async function listarCierres(): Promise<CierreMes[]> {
-  const [comp, arch] = await Promise.all([ejecutarSp('dbo.sp_vx_compilaciones_listar', []), ejecutarSp('dbo.sp_vx_archivo_mensual_listar', [['mes', sql.Date, null], ['planta_id', sql.UniqueIdentifier, null]])]);
+  const [comp, arch] = await Promise.all([ejecutarSp('dbo.sp_vx_compilaciones_listar_v2', []), ejecutarSp('dbo.sp_vx_archivo_mensual_listar_v2', [['mes', sql.Date, null], ['planta_num', sql.TinyInt, null]])]);
   const [archivos = [], copias = []] = arch.recordsets;
   const copiasDe = new Map<number, CopiaCierre[]>();
   for (const k of copias) {
@@ -190,7 +189,7 @@ export async function listarCierres(): Promise<CierreMes[]> {
 }
 
 export async function guardarUmbral(actorId: string, umbralPct: number | null, motivo: string) {
-  await ejecutarSp('dbo.sp_vx_retencion_umbral_guardar', [
+  await ejecutarSp('dbo.sp_vx_retencion_umbral_guardar_v2', [
     ['umbral_pct', sql.Int, umbralPct],
     ['usuario_id', sql.UniqueIdentifier, actorId],
     ['motivo', sql.NVarChar(400), motivo],
@@ -199,7 +198,7 @@ export async function guardarUmbral(actorId: string, umbralPct: number | null, m
 }
 
 export async function listarCompilaciones() {
-  const r = await ejecutarSp('dbo.sp_vx_compilaciones_listar', []);
+  const r = await ejecutarSp('dbo.sp_vx_compilaciones_listar_v2', []);
   return r.recordset.map((f) => {
     const c = camel(f);
     const l = f.lineas_con_grafica;
@@ -228,9 +227,9 @@ export interface DatosLinea {
   lotes: FilaLote[];
 }
 
-/** sp_vx_compilacion_datos: (1) promedios por hora y variable, (2) tramos, (3) detalle por CERO y hora */
+/** sp_vx_compilacion_datos_v2: (1) promedios por hora y variable, (2) tramos, (3) detalle por CERO y hora */
 export async function datosLinea(mes: string, linea: number): Promise<DatosLinea> {
-  const r = await ejecutarSp('dbo.sp_vx_compilacion_datos', [
+  const r = await ejecutarSp('dbo.sp_vx_compilacion_datos_v2', [
     ['mes', sql.Date, mesADate(mes)],
     ['linea', sql.Int, linea],
   ]);
@@ -282,7 +281,7 @@ export async function generarGraficas(mes: string): Promise<number[]> {
   const hechas: number[] = [];
   for (const linea of LINEAS) {
     const svg = await graficaSvg(mes, linea);
-    await ejecutarSp('dbo.sp_vx_grafica_guardar', [
+    await ejecutarSp('dbo.sp_vx_grafica_guardar_v2', [
       ['mes', sql.Date, mesADate(mes)],
       ['linea', sql.Int, linea],
       ['svg', sql.NVarChar(sql.MAX), svg],
@@ -294,13 +293,13 @@ export async function generarGraficas(mes: string): Promise<number[]> {
 
 /** Compila el mes (idempotente) y genera las 6 gráficas */
 export async function compilarMes(mes: string) {
-  const r = await ejecutarSp('dbo.sp_vx_compilacion_mensual', [['mes', sql.Date, mesADate(mes)]]);
+  const r = await ejecutarSp('dbo.sp_vx_compilacion_mensual_v2', [['mes', sql.Date, mesADate(mes)]]);
   const graficas = await generarGraficas(mes);
   return { mes, resultado: r.recordset[0] ? camel(r.recordset[0]) : null, graficas };
 }
 
 export async function purgar() {
-  const r = await ejecutarSp('dbo.sp_vx_purga_ejecutar', [
+  const r = await ejecutarSp('dbo.sp_vx_purga_ejecutar_v2', [
     ['lote_filas', sql.Int, 20000],
     ['forzar', sql.Bit, false],
   ]);
@@ -318,7 +317,7 @@ export async function tareaDiaria(ahora = new Date()) {
   enCurso = true;
   try {
     const mes = mesAnterior(ahora);
-    const fila = (await ejecutarSp('dbo.sp_vx_compilaciones_listar', [])).recordset.find((f) => textoMes(f.mes) === mes);
+    const fila = (await ejecutarSp('dbo.sp_vx_compilaciones_listar_v2', [])).recordset.find((f) => textoMes(f.mes) === mes);
     let compilado = false;
     if (!fila) {
       await compilarMes(mes);

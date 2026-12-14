@@ -36,7 +36,7 @@ export function getColumnasFecha(_req: Request, res: Response) {
 
 export async function postAccion(req: Request, res: Response) {
   const idTxt = texto(req.params.errorId);
-  if (!/^\d{1,18}$/.test(idTxt)) return rechazar(res, 'El identificador del error debe ser un entero.');
+  if (!/^\d{1,9}$/.test(idTxt)) return rechazar(res, 'El identificador del error debe ser un entero.');
   const errorId = Number(idTxt);
   if (!Number.isSafeInteger(errorId) || errorId < 1) return rechazar(res, 'El identificador del error debe ser un entero.');
 

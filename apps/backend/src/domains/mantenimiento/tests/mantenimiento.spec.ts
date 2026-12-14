@@ -116,7 +116,7 @@ describe('SQL: un CERO cuenta una vez por instante (dos inversores)', () => {
   it('SQL_CICLOS y SQL_HORAS_MES agrupan por instante con MAX(seg_marcha)', async () => {
     const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../mantenimiento.repository.ts', import.meta.url), 'utf8'));
     expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, DATEADD\(MINUTE, MIN\(l\.atraso_min\), l\.instante\)[\s\S]*?GROUP BY l\.instante/);
-    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM dbo\.LecturasInversor5min[\s\S]*?GROUP BY e\.equipo_num, e\.codigo, l\.instante/);
+    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM v2\.LecturasInversor5min[\s\S]*?GROUP BY e\.equipo_num, e\.codigo, l\.instante/);
   });
 });
 
@@ -125,7 +125,7 @@ describe('leerMantenimiento', () => {
     repo.leerCiclos.mockResolvedValue([ciclo()]);
     repo.leerUbicaciones.mockResolvedValue([ubic]);
     repo.leerOrdenes.mockResolvedValue([{
-      intervencion_id: 'A', numero_sap: '4001', cero: 'CERO-001', tipo: 'CORRECTIVO', estado: 'ABIERTA', lugar: 'Banco 1', trabajo_min: 90,
+      intervencion_num: 7, numero_sap: '4001', cero: 'CERO-001', tipo: 'CORRECTIVO', estado: 'ABIERTA', lugar: 'Banco 1', trabajo_min: 90,
       fecha_inicio: D('2026-07-05T10:00:00Z'), fecha_fin: null, retirado_en: D('2026-07-05T10:00:00Z'), llegada_lugar_en: D('2026-07-05T11:00:00Z'),
       regreso_en: null, espera_repuesto_min: 0, prioridad: 'ALTA',
     }]);

@@ -75,7 +75,7 @@ function firmarToken(usuario: UsuarioLogin, debeCambiar: boolean): Sesion {
  */
 async function comparar(password: string, usuario: UsuarioLogin | null): Promise<boolean> {
   // bcrypt only: argon2 hashes (also allowed by the table) never match here
-  const hash = usuario?.password_hash.startsWith('$2') ? usuario.password_hash : DUMMY_HASH;
+  const hash = usuario?.password_hash?.startsWith('$2') ? usuario.password_hash : DUMMY_HASH;
   const valid = await bcrypt.compare(password, hash);
   return !!usuario && hash !== DUMMY_HASH && valid;
 }
@@ -167,7 +167,7 @@ export async function cambiarPasswordPropia(
 
   const regla = validarPassword(nueva, usuario);
   if (regla) throw new PoliticaError(regla);
-  if (await bcrypt.compare(nueva, usuario.password_hash)) {
+  if (usuario.password_hash && (await bcrypt.compare(nueva, usuario.password_hash))) {
     throw new PoliticaError('La nueva contraseña debe ser distinta de la actual.');
   }
 

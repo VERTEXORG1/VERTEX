@@ -9,15 +9,15 @@ import * as repo from './admin-tablas.repository';
 export const LIMITE_DEFECTO = 200;
 export const LIMITE_MAXIMO = 500;
 const SENSIBLE = /hash|password|contrasena|token|secret|salt/i;
-const ID_GUID = new Set(['Areas', 'Nodos', 'TiposEquipo', 'PerfilesEquipo', 'Motores', 'Inversores', 'Sondas', 'Equipos', 'Roles', 'Usuarios']);
-const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'ParametrosHistorial']);
+const ID_GUID = new Set(['Roles', 'Usuarios']); // las demás tablas de v2 usan llave numérica
+const CON_EDITOR = new Set([...Object.keys(FORMULARIOS), 'Parametros']);
 const TABLAS_PERMITIDAS = new Set(TAB_SEC.flatMap((s) => s[2].map((t) => t[0])));
 
 /** Parámetros de cabecera de toda escritura: actor, ip y motivo */
-function cabecera(def: FormularioDef, usuarioId: string, ip: string | null, motivo: string): Parametro[] {
+function cabecera(def: FormularioDef, usuarioId: string, ip: string | null, motivo: string, motivoParam?: string): Parametro[] {
   const [actor, ipP] = escritura(usuarioId, ip);
   const base: Parametro[] = [['actor_id', actor[1], actor[2]], ipP];
-  return def.sinMotivo ? base : [...base, [def.motivoParam ?? 'motivo', sql.NVarChar(300), motivo]];
+  return def.sinMotivo ? base : [...base, [motivoParam ?? def.motivoParam ?? 'motivo', sql.NVarChar(300), motivo]];
 }
 
 const contar = (v: unknown): number | null => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
@@ -87,7 +87,7 @@ export async function listarParametros(ambito: unknown, ambitoId: unknown, todos
   const filas = await repo.leerParametros(a, id, String(todos) === '1' || String(todos) === 'true');
   return {
     filas: filas.map((f) => ({
-      id: Number(f.param_hist_id),
+      id: Number(f.parametro_num),
       clave: String(f.clave),
       valor: String(f.valor ?? ''),
       ambito: String(f.ambito),
@@ -141,7 +141,7 @@ export async function guardarVigencia(usuarioId: string, cuerpo: unknown, ip: st
   return listarParametros(null, null, 0);
 }
 
-/* ───────────── Tanda 2c-1: formularios y guardado por tabla (Energía) ───────────── */
+/* ───────────── Formularios y guardado por tabla (esquema v2) ───────────── */
 
 function definicion(tabla: string): FormularioDef {
   const def = Object.prototype.hasOwnProperty.call(FORMULARIOS, tabla) ? FORMULARIOS[tabla] : undefined;
@@ -192,12 +192,6 @@ export async function formulario(tabla: string): Promise<FormularioTabla> {
       valores: Object.fromEntries(nombres.map((n) => [n, filaValor(f[n])])),
     }));
   }
-  if (tabla === 'MedidoresEnergia') {
-    r.filasEditables = (await repo.leerMedidores()).map((f) => ({
-      id: Number(f.medidor_id),
-      valores: { codigo: String(f.codigo), alcance: String(f.alcance), planta_id: f.planta_id == null ? null : String(f.planta_id), linea_id: f.linea_id == null ? null : String(f.linea_id), area_id: f.area_id == null ? null : String(f.area_id), activo: Boolean(f.activo) },
-    }));
-  }
   if (tabla === 'PreciosProducto') {
     const [precios, iva] = await Promise.all([repo.leerPreciosMatriz(), repo.leerIva()]);
     r.precios = celdas(precios);
@@ -234,7 +228,7 @@ export async function guardarFilas(usuarioId: string, tabla: string, cuerpo: unk
     for (let i = 0; i < lotes.length; i++) {
       try {
         const sel = def.spSegun ? def.spSegun(lotes[i]) : { sp: def.sp, params: lotes[i] };
-        await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...sel.params, ...(def.fijos ?? [])]);
+        await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo, 'motivoParam' in sel ? sel.motivoParam : undefined), ...sel.params, ...(def.fijos ?? [])]);
       } catch (e) {
         throw e instanceof ReglaError ? new ReglaError(e.status, `Fila ${i + 1}: ${e.message}`) : e;
       }
@@ -272,7 +266,7 @@ export async function editarFila(usuarioId: string, tabla: string, idCrudo: unkn
   const sel = def.spEditarSegun ? def.spEditarSegun(validados) : { sp: def.sp, params: validados };
   const tx = await repo.abrirTransaccion();
   try {
-    await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo), ...(def.idParam ? ([[def.idParam, sql.Int, id]] as Parametro[]) : []), ...extra, ...sel.params]);
+    await tx.ejecutar(sel.sp, [...cabecera(def, usuarioId, ip, motivo, 'motivoParam' in sel ? sel.motivoParam : undefined), ...(def.idParam ? ([[def.idParam, sql.Int, id]] as Parametro[]) : []), ...('sinExtra' in sel && sel.sinExtra ? [] : extra), ...sel.params]);
     await tx.commit();
   } catch (e) {
     await tx.rollback();

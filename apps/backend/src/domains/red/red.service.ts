@@ -75,24 +75,24 @@ export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): 
   const apPorBssid = new Map<string, string>();
   for (const a of apsDb) { const b = normBssid(a.bssid); if (b) apPorBssid.set(b, a.nombre); }
   const asigPorNodo = new Map<number, { desde: Date; hasta: Date | null }[]>();
-  for (const a of asigs) (asigPorNodo.get(a.nodo_num) ?? asigPorNodo.set(a.nodo_num, []).get(a.nodo_num)!).push(a);
-  const aggPorNodo = new Map(aggs.map((a) => [a.nodo_num, a]));
-  const ultPorNodo = new Map(ultimas.map((u) => [u.nodo_num, u]));
+  for (const a of asigs) (asigPorNodo.get(a.caja_num) ?? asigPorNodo.set(a.caja_num, []).get(a.caja_num)!).push(a);
+  const aggPorNodo = new Map(aggs.map((a) => [a.caja_num, a]));
+  const ultPorNodo = new Map(ultimas.map((u) => [u.caja_num, u]));
   const bssidPorNodo = new Map<number, { b: string; n: number }>();
   for (const f of bssids) {
     const b = normBssid(f.bssid)!;
-    const cur = bssidPorNodo.get(f.nodo_num);
-    if (!cur || Number(f.n) > cur.n) bssidPorNodo.set(f.nodo_num, { b, n: Number(f.n) });
+    const cur = bssidPorNodo.get(f.caja_num);
+    if (!cur || Number(f.n) > cur.n) bssidPorNodo.set(f.caja_num, { b, n: Number(f.n) });
   }
 
   let sumRecHoy = 0;
   let sumEspHoy = 0;
   const lineasPorAp = new Map<string, Set<number>>();
   const nodos: NodoRed[] = nodosDb.map((n) => {
-    const agg = aggPorNodo.get(n.nodo_num);
-    const ult = ultPorNodo.get(n.nodo_num);
-    const asg = asigPorNodo.get(n.nodo_num);
-    const bss = bssidPorNodo.get(n.nodo_num)?.b ?? null;
+    const agg = aggPorNodo.get(n.caja_num);
+    const ult = ultPorNodo.get(n.caja_num);
+    const asg = asigPorNodo.get(n.caja_num);
+    const bss = bssidPorNodo.get(n.caja_num)?.b ?? null;
     const rssiAhora = ult ? num(ult.rssi_prom_dbm) : null;
     const hayRecientes = ult !== undefined && ult.instante.getTime() >= fin.getTime() - SIN_SENAL_MS;
     const estado: EstadoNodo = !hayRecientes ? 'sin' : rssiAhora !== null && rssiAhora < RSSI_DEBIL ? 'debil' : 'ok';
@@ -104,8 +104,8 @@ export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): 
     if (bss && n.linea !== null) (lineasPorAp.get(bss) ?? lineasPorAp.set(bss, new Set()).get(bss)!).add(n.linea);
     const hay = !!agg && Number(agg.recibidas) > 0;
     return {
-      nodoNum: n.nodo_num,
-      nombre: n.nombre ?? `ND-${n.nodo_num}`,
+      nodoNum: n.caja_num,
+      nombre: n.nombre ?? `ND-${n.caja_num}`,
       tipo: n.tipo,
       linea: n.linea,
       caja: n.caja,
@@ -133,7 +133,7 @@ export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): 
 
   const interrupciones: Interrupcion[] = interDb.map((i) => ({
     clase: i.clase, inicio: i.inicio.toISOString(), fin: i.fin ? i.fin.toISOString() : null,
-    duracionMin: num(i.duracion_min), linea: i.linea, nodosAfectados: num(i.nodos_afectados),
+    duracionMin: num(i.duracion_min), linea: i.linea, cajasAfectadas: num(i.cajas_afectadas),
   }));
 
   const dias7: string[] = [];

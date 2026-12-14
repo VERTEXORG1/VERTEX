@@ -5,11 +5,10 @@ import { createApp } from '../../../app';
 import { ReglaError } from '../../identity/identity.repository';
 import { TAB_SEC } from '../tablas.catalogo';
 
-const { leerConteos, leerColumnas, leerFilas, leerParametros, guardarParametro, abrirTransaccion, leerOpciones, leerMedidores, leerPreciosMatriz, leerIva, leerFilasEditables } = vi.hoisted(() => ({
+const { leerConteos, leerColumnas, leerFilas, leerParametros, guardarParametro, abrirTransaccion, leerOpciones, leerPreciosMatriz, leerIva, leerFilasEditables } = vi.hoisted(() => ({
   leerFilasEditables: vi.fn(),
   abrirTransaccion: vi.fn(),
   leerOpciones: vi.fn(),
-  leerMedidores: vi.fn(),
   leerPreciosMatriz: vi.fn(),
   leerIva: vi.fn(),
   leerConteos: vi.fn(),
@@ -20,7 +19,7 @@ const { leerConteos, leerColumnas, leerFilas, leerParametros, guardarParametro, 
 }));
 vi.mock('../admin-tablas.repository', async (orig) => ({
   ...(await orig<typeof import('../admin-tablas.repository')>()),
-  leerConteos, leerColumnas, leerFilas, leerParametros, guardarParametro, abrirTransaccion, leerOpciones, leerMedidores, leerPreciosMatriz, leerIva, leerFilasEditables,
+  leerConteos, leerColumnas, leerFilas, leerParametros, guardarParametro, abrirTransaccion, leerOpciones, leerPreciosMatriz, leerIva, leerFilasEditables,
 }));
 
 const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
@@ -43,11 +42,10 @@ beforeEach(() => {
   ]);
   leerFilas.mockReset().mockResolvedValue([['u-1', 'adm', new Date('2026-12-01T05:00:00Z'), Buffer.from([1])]]);
   leerParametros.mockReset().mockResolvedValue([
-    { param_hist_id: 3, clave: 'X', valor: '1', ambito: 'GLOBAL', ambito_id: null, vigente_desde: new Date('2026-12-01T05:00:00Z'), vigente_hasta: null, motivo: 'm', cambiado_por: 'adm' },
+    { parametro_num: 3, clave: 'X', valor: '1', ambito: 'GLOBAL', ambito_id: null, vigente_desde: new Date('2026-12-01T05:00:00Z'), vigente_hasta: null, motivo: 'm', cambiado_por: 'adm' },
   ]);
   guardarParametro.mockReset().mockResolvedValue(undefined);
   leerOpciones.mockReset().mockResolvedValue([{ valor: '1', etiqueta: 'Uno' }]);
-  leerMedidores.mockReset().mockResolvedValue([{ medidor_id: 7, planta_id: 'P', codigo: 'M1', alcance: 'PLANTA', linea_id: null, area_id: null, activo: true }]);
   leerPreciosMatriz.mockReset().mockResolvedValue([
     { producto_id: 1, formato_id: 2, producto: 'Kalahari Beige', formato: '60×60', calidad: 'PRIMERA', calidad_activa: true, cop_m2: 45000, desde: new Date('2026-12-01T00:00:00Z'), hasta: null },
     { producto_id: 1, formato_id: 2, producto: 'Kalahari Beige', formato: '60×60', calidad: 'TERCERA', calidad_activa: false, cop_m2: null, desde: null, hasta: null },
@@ -69,27 +67,26 @@ describe('seguridad', () => {
 });
 
 describe('GET /api/admin/tablas', () => {
-  it('catálogo: 8 sectores, todas las tablas de la lista blanca y conteos', async () => {
+  it('catálogo: 8 sectores, las 65 tablas v2 de la lista blanca y conteos', async () => {
     const r = await request(app).get('/api/admin/tablas').set(admin);
     expect(r.status).toBe(200);
     expect(r.body.sectores).toHaveLength(8);
     const tablas = r.body.sectores.flatMap((s: { tablas: unknown[] }) => s.tablas);
     expect(tablas).toHaveLength(TAB_SEC.flatMap((s) => s[2]).length);
-    expect(tablas).toHaveLength(60);
+    expect(tablas).toHaveLength(65);
     expect(tablas.find((t: { tabla: string }) => t.tabla === 'Motores')).toMatchObject({ edicion: 'VAE', vaciaPermitida: false, filas: 12 });
     expect(tablas.find((t: { tabla: string }) => t.tabla === 'Roles').filas).toBeNull();
     const con = tablas.filter((t: { conEditor: boolean }) => t.conEditor).map((t: { tabla: string }) => t.tabla).sort();
-    expect(con).toEqual([...['Areas', 'AsignacionNodoCaja', 'CajasInversores', 'CatalogosValores', 'CostosUnitarios', 'LecturasMedidorEnergia', 'Lineas', 'Lugares', 'MedidoresEnergia', 'Nodos', 'ParametrosHistorial', 'PerfilesEquipo', 'Plantas', 'PreciosProducto', 'PreciosRepuesto', 'PuntosAcceso', 'TarifasEnergia', 'TiposEquipo', 'TramosLinea', 'UbicacionesActivo',
-      'AsignacionSondaCero', 'CodigosFallaInversor', 'EquipoMotorHistorial', 'FuncionesMotor', 'Inversores', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'Sondas', 'TomaInversorHistorial', 'UmbralesInversor',
-      'AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente',
-      'CalendarioLineas', 'CapacidadLineaFormato',
-      'Roles', 'Usuarios', 'ProduccionProductos', 'ProduccionFormatos'].sort()].sort());
+    expect(con).toEqual(['AsignacionesEquipo', 'CalendarioSistemas', 'CapacidadFormato', 'Catalogos', 'Cajas', 'CausasParo', 'CodigosFalla', 'Componentes', 'CostosUnitarios',
+      'Equipos', 'FuncionesMotor', 'Inversores', 'LecturasMedidorEnergia', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'MovimientosEquipo', 'Parametros', 'Plantas',
+      'PlanesMantenimiento', 'PreciosProducto', 'PreciosRepuesto', 'ProduccionFormatos', 'ProduccionProductos', 'PuntosAcceso', 'Repuestos', 'Roles', 'Secciones', 'Sistemas',
+      'Sondas', 'TiposEquipo', 'Tramos', 'Ubicaciones', 'Umbrales', 'Usuarios', 'Balizas'].sort());
   });
 });
 
 describe('GET /api/admin/tablas/:tabla', () => {
   it('tabla fuera de la lista blanca → 404 sin tocar la base', async () => {
-    for (const t of ['sys.objects', 'Auditoria', 'Usuarios%3BDROP', 'usuarios']) {
+    for (const t of ['sys.objects', 'Mediciones', 'Nodos', 'MedidoresEnergia', 'Usuarios%3BDROP', 'usuarios']) {
       expect((await request(app).get(`/api/admin/tablas/${t}`).set(admin)).status).toBe(404);
     }
     expect(leerColumnas).not.toHaveBeenCalled();
@@ -111,6 +108,9 @@ describe('GET /api/admin/tablas/:tabla', () => {
     for (const p of PATRONES_SENSIBLES) expect(SQL_FILAS).toContain(`NOT LIKE '%${p}%'`);
     expect(SQL_FILAS).toContain('QUOTENAME(@tabla)');
     expect(SQL_FILAS).toContain('QUOTENAME(c.COLUMN_NAME)');
+    expect(SQL_FILAS).toContain("TABLE_SCHEMA = 'v2'");
+    expect(SQL_FILAS).toContain('FROM v2.');
+    expect(SQL_FILAS).not.toContain('dbo');
   });
 
   it('límite acotado a 1–500, por defecto 200', async () => {
@@ -170,33 +170,39 @@ describe('parámetros', () => {
   });
 });
 
-describe('tanda 2c-1: editor de Energía', () => {
+describe('esquema v2: editores de Tablas', () => {
   const tx = () => {
     const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
     abrirTransaccion.mockResolvedValue(t);
     return t;
   };
-  const motivo = 'Alta acordada con planta';
-  const lectura = { medidor_id: '3', periodo_desde: '2026-11-01', periodo_hasta: '2026-11-30', kwh: 1200.5, fuente: 'FACTURA' };
+  type Tx = ReturnType<typeof tx>;
+  const motivo = 'Cambio acordado con planta';
+  const sp = (t: Tx, i = 0) => t.ejecutar.mock.calls[i][0] as string;
+  const par = (t: Tx, n: string, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
+  const nombres = (t: Tx, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).map((x) => x[0]);
+  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
+  const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
+  const lectura = { medidor_codigo: 'M-01', alcance: 'LINEA', sistema_id: '3', periodo_desde: '2026-11-01', periodo_hasta: '2026-11-30', kwh: 1200.5, fuente: 'FACTURA' };
 
-  it('401 sin sesión y 403 sin rol en las 3 rutas nuevas', async () => {
-    for (const [m, u] of [['get', '/api/admin/tablas/TarifasEnergia/formulario'], ['post', '/api/admin/tablas/TarifasEnergia/filas'], ['put', '/api/admin/tablas/MedidoresEnergia/filas/1']] as const) {
+  it('401 sin sesión y 403 sin rol en las 3 rutas', async () => {
+    for (const [m, u] of [['get', '/api/admin/tablas/CostosUnitarios/formulario'], ['post', '/api/admin/tablas/CostosUnitarios/filas'], ['put', '/api/admin/tablas/Plantas/filas/1']] as const) {
       expect((await request(app)[m](u)).status).toBe(401);
       expect((await request(app)[m](u).set(auth(['TECNICO']))).status).toBe(403);
     }
     expect(abrirTransaccion).not.toHaveBeenCalled();
   });
 
-  it('formulario: 404 si la tabla no tiene editor; trae campos, opciones, filas editables y precios', async () => {
-    expect((await request(app).get('/api/admin/tablas/Permisos/formulario').set(admin)).status).toBe(404);
-    expect((await request(app).get('/api/admin/tablas/NoExiste/formulario').set(admin)).status).toBe(404);
-    const m = await request(app).get('/api/admin/tablas/MedidoresEnergia/formulario').set(admin);
+  it('formulario: 404 sin editor y para los formularios retirados; campos, opciones y precios', async () => {
+    for (const t of ['Permisos', 'NoExiste', 'MedidoresEnergia', 'Nodos', 'AsignacionNodoCaja', 'TiposComponente', 'Personal', 'PerfilesEquipo', 'TarifasEnergia', 'Lineas']) {
+      expect((await request(app).get(`/api/admin/tablas/${t}/formulario`).set(admin)).status).toBe(404);
+    }
+    const m = await request(app).get('/api/admin/tablas/LecturasMedidorEnergia/formulario').set(admin);
     expect(m.status).toBe(200);
-    expect(m.body.edicion).toBe('VAE');
+    expect(m.body.edicion).toBe('H');
     expect(m.body.campos.find((c: { nombre: string }) => c.nombre === 'alcance').opciones.map((o: { valor: string }) => o.valor)).toEqual(['LINEA', 'AREA', 'PLANTA']);
-    expect(m.body.campos.find((c: { nombre: string }) => c.nombre === 'linea_id').opciones).toEqual([{ valor: '1', etiqueta: 'Uno' }]);
+    expect(m.body.campos.find((c: { nombre: string }) => c.nombre === 'sistema_id').opciones).toEqual([{ valor: '1', etiqueta: 'Uno' }]);
     expect(m.body.campos[0]).not.toHaveProperty('sql');
-    expect(m.body.filasEditables).toEqual([{ id: 7, valores: { codigo: 'M1', alcance: 'PLANTA', planta_id: 'P', linea_id: null, area_id: null, activo: true } }]);
     const p = await request(app).get('/api/admin/tablas/PreciosProducto/formulario').set(admin);
     expect(p.body.ivaPct).toBe(19);
     expect(p.body.precios[0]).toEqual({ productoId: 1, formatoId: 2, productoFormato: 'Kalahari Beige 60×60', calidad: 'PRIMERA', calidadActiva: true, copM2: 45000, desde: '2026-12-01', hasta: null });
@@ -211,6 +217,7 @@ describe('tanda 2c-1: editor de Energía', () => {
       { filas: [{ ...lectura, inventado: 1 }], motivo },
       { filas: [{ ...lectura, kwh: undefined }], motivo },
       { filas: [{ ...lectura, kwh: 'abc' }], motivo },
+      { filas: [{ ...lectura, medidor_codigo: undefined }], motivo },
       { filas: [{ ...lectura, periodo_desde: '01/11/2026' }], motivo },
       { filas: [{ ...lectura, periodo_hasta: '2026-02-31' }], motivo },
       { filas: [{ ...lectura, fuente: 'OTRA' }], motivo },
@@ -221,24 +228,23 @@ describe('tanda 2c-1: editor de Energía', () => {
       expect(r.status).toBe(400);
       expect(typeof r.body.error).toBe('string');
     }
-    const bool = await request(app).post('/api/admin/tablas/TarifasEnergia/filas').set(admin)
-      .send({ filas: [{ planta_id: '11111111-1111-1111-1111-111111111111', cop_kwh: 700, desde: '2026-12-01', fuente: 'Factura', es_estimado: 'quizá' }], motivo });
-    expect(bool.status).toBe(400);
+    expect((await post('CostosUnitarios', { cop_kwh: 700, desde: '2026-12-01', fuente: 'Factura', es_estimado: 'quizá' })).status).toBe(400);
     expect(abrirTransaccion).not.toHaveBeenCalled();
   });
 
-  it('POST guarda varias filas en una transacción con actor, motivo y valores tipados', async () => {
+  it('POST LecturasMedidorEnergia: varias filas en una transacción con medidor_codigo, alcance y sistema_id numérico', async () => {
     const t = tx();
     const r = await request(app).post('/api/admin/tablas/LecturasMedidorEnergia/filas').set(admin).send({ filas: [lectura, lectura], motivo: `  ${motivo}  ` });
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ guardadas: 2 });
-    expect(t.ejecutar).toHaveBeenCalledTimes(2);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_medidor_lectura_registrar');
-    const p = t.ejecutar.mock.calls[0][1] as [string, unknown, unknown][];
-    expect(p.find((x) => x[0] === 'actor_id')?.[2]).toBe(ADMIN_ID);
-    expect(p.find((x) => x[0] === 'motivo')?.[2]).toBe(motivo);
-    expect(p.find((x) => x[0] === 'medidor_id')?.[2]).toBe(3);
-    expect(p.find((x) => x[0] === 'periodo_desde')?.[2]).toEqual(new Date('2026-11-01T00:00:00Z'));
+    expect(sp(t)).toBe('dbo.sp_vx_medidor_lectura_registrar_v2');
+    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
+    expect(par(t, 'motivo')).toBe(motivo);
+    expect(par(t, 'medidor_codigo')).toBe('M-01');
+    expect(par(t, 'alcance')).toBe('LINEA');
+    expect(par(t, 'sistema_id')).toBe(3);
+    expect(nombres(t)).not.toContain('medidor_id');
+    expect(par(t, 'periodo_desde')).toEqual(new Date('2026-11-01T00:00:00Z'));
     expect(t.commit).toHaveBeenCalledTimes(1);
     expect(t.rollback).not.toHaveBeenCalled();
   });
@@ -254,916 +260,551 @@ describe('tanda 2c-1: editor de Energía', () => {
     expect(t.commit).not.toHaveBeenCalled();
   });
 
-  it('mapea 400/403/404/409 del procedimiento con su mensaje', async () => {
+  it('mapea 400/403/404/409 del procedimiento con su mensaje (PreciosRepuesto, repuesto_id numérico)', async () => {
     for (const s of [400, 403, 404, 409]) {
       const t = tx();
       t.ejecutar.mockRejectedValueOnce(new ReglaError(s, `Mensaje ${s}`));
-      const r = await request(app).post('/api/admin/tablas/PreciosRepuesto/filas').set(admin)
-        .send({ filas: [{ repuesto_id: 5, cop_unidad: 12000, desde: '2026-12-01', fuente: 'Cotización' }], motivo });
+      const r = await post('PreciosRepuesto', { repuesto_id: 5, cop_unidad: 12000, desde: '2026-12-01', fuente: 'Cotización', planta_num: '1' });
       expect(r.status).toBe(s);
       expect(r.body).toEqual({ error: `Fila 1: Mensaje ${s}` });
+      expect(sp(t)).toBe('dbo.sp_vx_precio_repuesto_guardar_v2');
+      expect(par(t, 'repuesto_id')).toBe(5);
+      expect(par(t, 'planta_num')).toBe(1);
     }
   });
 
-  it('PUT: tabla H rechazada (405); VAE edita con medidor_id = :id', async () => {
-    const t = tx();
-    const h = await request(app).put('/api/admin/tablas/TarifasEnergia/filas/1').set(admin).send({ valores: {}, motivo });
-    expect(h.status).toBe(405);
-    expect((await request(app).put('/api/admin/tablas/Permisos/filas/1').set(admin).send({ valores: {}, motivo })).status).toBe(404);
-    expect((await request(app).put('/api/admin/tablas/MedidoresEnergia/filas/abc').set(admin).send({ valores: { codigo: 'M1', alcance: 'PLANTA' }, motivo })).status).toBe(400);
-    expect(t.ejecutar).not.toHaveBeenCalled();
-    const ok = await request(app).put('/api/admin/tablas/MedidoresEnergia/filas/7').set(admin).send({ valores: { codigo: 'M1', alcance: 'PLANTA', activo: false }, motivo });
-    expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ guardadas: 1 });
-    const p = t.ejecutar.mock.calls[0][1] as [string, unknown, unknown][];
-    expect(p.find((x) => x[0] === 'medidor_id')?.[2]).toBe(7);
-    expect(p.find((x) => x[0] === 'activo')?.[2]).toBe(false);
-    expect(t.commit).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('tanda 2c-2: editor de Planta', () => {
-  const tx = () => {
-    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
-    abrirTransaccion.mockResolvedValue(t);
-    return t;
-  };
-  const motivo = 'Cambio acordado con planta';
-  const par = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
-
-  it('conEditor: las 7 tablas con editor y Tomas sin él', async () => {
-    const r = await request(app).get('/api/admin/tablas').set(admin);
-    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean }[] }) => s.tablas);
-    for (const n of ['Plantas', 'Areas', 'Lineas', 'TramosLinea', 'CajasInversores', 'Lugares', 'UbicacionesActivo']) {
-      expect(todas.find((t: { tabla: string }) => t.tabla === n)?.conEditor, n).toBe(true);
-    }
-    expect(todas.find((t: { tabla: string }) => t.tabla === 'Tomas')?.conEditor).toBe(false);
-  });
-
-  it('formulario: claves marcadas, planta por defecto y filas editables en códigos', async () => {
-    leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'L1', planta_codigo: 'CI-CUC', numero: 1, nombre: 'Línea 1', area_codigo: 'LINEAS', lado_codigo: null, centro_costo: null, descripcion: null, activo: true }]);
-    const l = await request(app).get('/api/admin/tablas/Lineas/formulario').set(admin);
-    expect(l.status).toBe(200);
-    expect(l.body.campos[0]).toMatchObject({ nombre: 'codigo', clave: true });
-    const pl = l.body.campos.find((c: { nombre: string }) => c.nombre === 'planta_codigo');
-    expect(pl).toMatchObject({ clave: true, porDefecto: '1' });
-    expect(l.body.filasEditables[0]).toMatchObject({ id: 3, valores: { codigo: 'L1', planta_codigo: 'CI-CUC', lado_codigo: null } });
-    const c = await request(app).get('/api/admin/tablas/CajasInversores/formulario').set(admin);
-    expect(c.body.campos.filter((x: { clave?: boolean }) => x.clave).map((x: { nombre: string }) => x.nombre)).toEqual(['linea_codigo', 'posicion']);
-    const u = await request(app).get('/api/admin/tablas/UbicacionesActivo/formulario').set(admin);
-    expect(u.body.edicion).toBe('H');
-    expect(u.body.filasEditables).toBeUndefined();
-  });
-
-  it('PUT Lineas: la clave sale de la fila y no del cuerpo; 404 si el id no existe', async () => {
-    const t = tx();
-    expect((await request(app).put('/api/admin/tablas/Lineas/filas/99').set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(404);
-    expect(t.ejecutar).not.toHaveBeenCalled();
-    leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'L1', planta_codigo: 'CI-CUC' }]);
-    const ok = await request(app).put('/api/admin/tablas/Lineas/filas/3').set(admin).send({ valores: { codigo: 'HACK', planta_codigo: 'OTRA', nombre: 'Línea uno', activo: false }, motivo });
-    expect(ok.status).toBe(200);
-    expect(leerFilasEditables).toHaveBeenLastCalledWith('Lineas', 3);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_linea_guardar');
-    expect(par(t, 'codigo')).toBe('L1');
-    expect(par(t, 'planta_codigo')).toBe('CI-CUC');
-    expect(par(t, 'nombre')).toBe('Línea uno');
-    expect(par(t, 'activo')).toBe(false);
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(t.commit).toHaveBeenCalledTimes(1);
-  });
-
-  it('PUT Lugares usa lugar_id = :id; Cajas manda la planta de la fila y "" desliga el tramo', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 5, codigo: 'BANCO1' }]);
-    await request(app).put('/api/admin/tablas/Lugares/filas/5').set(admin).send({ valores: { nombre: 'Banco 1', tipo_codigo: 'BANCO', tramo_codigo: '' }, motivo });
-    expect(par(t, 'lugar_id')).toBe(5);
-    expect(par(t, 'codigo')).toBe('BANCO1');
-    expect(par(t, 'tramo_codigo')).toBe('');
-    expect(par(t, 'padre_codigo')).toBeNull();
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 8, linea_codigo: 'L2', planta_codigo: 'CI-CUC', posicion: 4 }]);
-    const r = await request(app).put('/api/admin/tablas/CajasInversores/filas/8').set(admin).send({ valores: { tomas: 6, tramo_codigo: '', activa: true }, motivo });
-    expect(r.status).toBe(200);
-    expect(par(t2, 'linea_codigo')).toBe('L2');
-    expect(par(t2, 'posicion')).toBe(4);
-    expect(par(t2, 'planta_codigo')).toBe('CI-CUC');
-    expect(par(t2, 'tomas')).toBe(6);
-  });
-
-  it('POST UbicacionesActivo pasa el motivo como @nota (sin @motivo) y fuente MANUAL por defecto', async () => {
-    const t = tx();
-    const r = await request(app).post('/api/admin/tablas/UbicacionesActivo/filas').set(admin).send({ filas: [{ tipo_activo: 'EQUIPO', activo_id: 'CERO-01', lugar_id: '4' }], motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_equipo_mover');
-    expect(par(t, 'nota')).toBe(motivo);
-    expect(par(t, 'motivo')).toBeUndefined();
-    expect(par(t, 'lugar_id')).toBe(4);
-    expect(par(t, 'fuente')).toBe('MANUAL');
-    expect(par(t, 'confianza_pct')).toBeNull();
-    const mal = await request(app).post('/api/admin/tablas/CajasInversores/filas').set(admin).send({ filas: [{ linea_codigo: 'L1', posicion: 300 }], motivo });
-    expect(mal.status).toBe(400);
-  });
-
-  it('Areas: id GUID en PUT (otras tablas siguen numéricas) y filasEditables con id string', async () => {
-    const t = tx();
-    const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-    expect((await request(app).put('/api/admin/tablas/Areas/filas/7').set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(400);
-    expect((await request(app).put(`/api/admin/tablas/Lineas/filas/${g}`).set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(400);
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'PASTA', planta_codigo: 'CI-CUC' }]);
-    const ok = await request(app).put(`/api/admin/tablas/Areas/filas/${g}`).set(admin).send({ valores: { nombre: 'Pasta' }, motivo });
-    expect(ok.status).toBe(200);
-    expect(leerFilasEditables).toHaveBeenLastCalledWith('Areas', g);
-    expect(par(t, 'codigo')).toBe('PASTA');
-    const f = await request(app).get('/api/admin/tablas/Areas/formulario').set(admin);
-    expect(f.body.filasEditables[0].id).toBe(g);
-  });
-
-  it('UbicacionesActivo: inversor_serie y toma_numero viajan al SP', async () => {
-    const t = tx();
-    const r = await request(app).post('/api/admin/tablas/UbicacionesActivo/filas').set(admin).send({ filas: [{ tipo_activo: 'EQUIPO', activo_id: 'CERO-01', lugar_id: '4', inversor_serie: 'SN123', toma_numero: 2 }], motivo });
-    expect(r.status).toBe(200);
-    expect(par(t, 'inversor_serie')).toBe('SN123');
-    expect(par(t, 'toma_numero')).toBe(2);
-  });
-});
-
-describe('tanda 2c-3: editor de Red', () => {
-  const tx = () => {
-    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
-    abrirTransaccion.mockResolvedValue(t);
-    return t;
-  };
-  const motivo = 'Cambio acordado con planta';
-  const par = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-
-  it('conEditor: Nodos, AsignacionNodoCaja y PuntosAcceso sí; Dispositivos no (formulario 404)', async () => {
-    const r = await request(app).get('/api/admin/tablas').set(admin);
-    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean }[] }) => s.tablas);
-    for (const n of ['Nodos', 'AsignacionNodoCaja', 'PuntosAcceso']) expect(todas.find((t: { tabla: string }) => t.tabla === n)?.conEditor, n).toBe(true);
-    expect(todas.find((t: { tabla: string }) => t.tabla === 'Dispositivos')?.conEditor).toBe(false);
-    expect((await request(app).get('/api/admin/tablas/Dispositivos/formulario').set(admin)).status).toBe(404);
-  });
-
-  it('formularios: Nodos (mac clave, id GUID), AsignacionNodoCaja (H) y PuntosAcceso', async () => {
-    leerFilasEditables.mockResolvedValue([{ id: g, mac: 'AABBCCDDEEFF', nombre: 'N1', tipo: 'CAJA', fecha_instalacion: '2026-12-01', intervalo_envio_min: 5, dispositivo_codigo: 'NODO-1', lugar_id: '4' }]);
-    const n = await request(app).get('/api/admin/tablas/Nodos/formulario').set(admin);
-    expect(n.status).toBe(200);
-    expect(n.body.campos[0]).toMatchObject({ nombre: 'mac', clave: true, obligatorio: true });
-    expect(n.body.campos.find((c: { nombre: string }) => c.nombre === 'tipo').opciones.map((o: { valor: string }) => o.valor)).toEqual(['CAJA', 'PILOTO', 'RECEPTOR_BANCO']);
-    expect(n.body.filasEditables[0]).toMatchObject({ id: g, valores: { mac: 'AABBCCDDEEFF', lugar_id: '4', dispositivo_codigo: 'NODO-1' } });
-    const a = await request(app).get('/api/admin/tablas/AsignacionNodoCaja/formulario').set(admin);
-    expect(a.body.edicion).toBe('H');
-    expect(a.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['mac', 'caja_codigo', 'confirmar_traslado']);
-    const p = await request(app).get('/api/admin/tablas/PuntosAcceso/formulario').set(admin);
-    expect(p.body.edicion).toBe('VAE');
-    expect(p.body.campos.filter((c: { clave?: boolean }) => c.clave).map((c: { nombre: string }) => c.nombre)).toEqual(['planta_codigo', 'nombre']);
-    expect(leerOpciones).toHaveBeenCalledWith('dispositivos_nodo');
-    expect(leerOpciones).toHaveBeenCalledWith('nodos_caja');
-    expect(leerOpciones).toHaveBeenCalledWith('cajas_activas');
-  });
-
-  it('PUT Nodos: la mac sale de la fila; lugar "" llega como -1, ausente como NULL; intervalo fuera de rango = 400', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, mac: 'AABBCCDDEEFF' }]);
-    const ok = await request(app).put(`/api/admin/tablas/Nodos/filas/${g}`).set(admin).send({ valores: { mac: 'HACK', nombre: 'Nodo 1', lugar_id: '', intervalo_envio_min: '10' }, motivo });
-    expect(ok.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_nodo_registrar_editar');
-    expect(par(t, 'mac')).toBe('AABBCCDDEEFF');
-    expect(par(t, 'lugar_id')).toBe(-1);
-    expect(par(t, 'intervalo_envio_min')).toBe(10);
-    expect(par(t, 'dispositivo_codigo')).toBeNull();
-    const t2 = tx();
-    await request(app).put(`/api/admin/tablas/Nodos/filas/${g}`).set(admin).send({ valores: { nombre: 'Nodo 1' }, motivo });
-    expect(par(t2, 'lugar_id')).toBeNull();
-    for (const mal of ['0', '1441', '2.5']) {
-      const r = await request(app).put(`/api/admin/tablas/Nodos/filas/${g}`).set(admin).send({ valores: { nombre: 'Nodo 1', intervalo_envio_min: mal }, motivo });
-      expect(r.status).toBe(400);
-    }
-    expect((await request(app).put('/api/admin/tablas/Nodos/filas/7').set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(400);
-  });
-
-  it('AsignacionNodoCaja: con caja → asignar_caja; sin caja → retirar_caja (sin caja ni confirmar_traslado)', async () => {
-    const t = tx();
-    const a = await request(app).post('/api/admin/tablas/AsignacionNodoCaja/filas').set(admin).send({ filas: [{ mac: 'AABBCCDDEEFF', caja_codigo: 'L2-C04', confirmar_traslado: true }], motivo });
-    expect(a.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_nodo_asignar_caja');
-    expect(par(t, 'caja_codigo')).toBe('L2-C04');
-    expect(par(t, 'confirmar_traslado')).toBe(true);
-    expect(par(t, 'motivo')).toBe(motivo);
-    const t2 = tx();
-    const r = await request(app).post('/api/admin/tablas/AsignacionNodoCaja/filas').set(admin).send({ filas: [{ mac: 'AABBCCDDEEFF', caja_codigo: '' }], motivo });
-    expect(r.status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_nodo_retirar_caja');
-    const nombres = (t2.ejecutar.mock.calls[0][1] as [string][]).map((x) => x[0]);
-    expect(nombres).toContain('mac');
-    expect(nombres).toContain('motivo');
-    expect(nombres).not.toContain('caja_codigo');
-    expect(nombres).not.toContain('confirmar_traslado');
-  });
-
-  it('PUT PuntosAcceso: planta y nombre salen de la fila (ap_id); ninguna consulta de opciones usa clave_hash', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 2, planta_codigo: 'CI-CUC', nombre: 'AP-2' }]);
-    const r = await request(app).put('/api/admin/tablas/PuntosAcceso/filas/2').set(admin).send({ valores: { nombre: 'HACK', bssid: 'AA:BB:CC:DD:EE:FF', lado_codigo: 'IZQ', activo: false }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_punto_acceso_guardar');
-    expect(par(t, 'nombre')).toBe('AP-2');
-    expect(par(t, 'planta_codigo')).toBe('CI-CUC');
-    expect(par(t, 'bssid')).toBe('AA:BB:CC:DD:EE:FF');
-    expect(par(t, 'activo')).toBe(false);
-  });
-
-  it('el SQL de Nodos, PuntosAcceso y las listas nuevas nunca menciona clave_hash', async () => {
-    const { SQL_FILAS_EDITABLES_TEST, SQL_OPCIONES_TEST } = await import('../admin-tablas.repository');
-    const todo = [SQL_FILAS_EDITABLES_TEST.Nodos, SQL_FILAS_EDITABLES_TEST.PuntosAcceso, SQL_OPCIONES_TEST.nodos_caja, SQL_OPCIONES_TEST.cajas_activas, SQL_OPCIONES_TEST.dispositivos_nodo].join(' ');
-    expect(todo).not.toMatch(/clave_hash/i);
-  });
-});
-
-describe('tanda 2c-4: editor de Parámetros y catálogos', () => {
-  const tx = () => {
-    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
-    abrirTransaccion.mockResolvedValue(t);
-    return t;
-  };
-  const motivo = 'Cambio acordado con planta';
-  const par = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-
-  it('formularios: CatalogosValores, TiposEquipo y PerfilesEquipo (claves, listas, ids GUID)', async () => {
-    leerFilasEditables.mockResolvedValueOnce([{ id: 5, catalogo: 'LADO_PLANTA', codigo: 'IZQ', nombre: 'Izquierda', orden: 1, activo: true }]);
-    const c = await request(app).get('/api/admin/tablas/CatalogosValores/formulario').set(admin);
-    expect(c.status).toBe(200);
-    expect(c.body.edicion).toBe('VAE');
-    expect(c.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['catalogo', 'codigo', 'nombre', 'orden', 'activo']);
-    expect(c.body.campos.filter((x: { clave?: boolean }) => x.clave).map((x: { nombre: string }) => x.nombre)).toEqual(['catalogo', 'codigo']);
-    expect(c.body.filasEditables[0]).toMatchObject({ id: 5, valores: { catalogo: 'LADO_PLANTA', orden: 1 } });
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'CERO', nombre: 'Cero', descripcion: null, es_movil: true, usa_roles: true, prefijo_codigo: 'CERO-', activo: true }]);
-    const t = await request(app).get('/api/admin/tablas/TiposEquipo/formulario').set(admin);
-    expect(t.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['codigo', 'nombre', 'descripcion', 'es_movil', 'usa_roles', 'prefijo_codigo', 'activo']);
-    expect(t.body.campos.find((x: { nombre: string }) => x.nombre === 'es_movil').porDefecto).toBe('true');
-    expect(t.body.campos.find((x: { nombre: string }) => x.nombre === 'usa_roles').porDefecto).toBe('false');
-    expect(t.body.filasEditables[0]).toMatchObject({ id: g, valores: { codigo: 'CERO', es_movil: true } });
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'CERO_SIMPLE', tipo_equipo_codigo: 'CERO', nombre: 'Cero simple', descripcion: null, motores_esperados: 1, sondas_esperadas: 0, tomas_esperadas: 1, funciones: 'A,B', activo: true }]);
-    const p = await request(app).get('/api/admin/tablas/PerfilesEquipo/formulario').set(admin);
-    expect(p.body.campos.filter((x: { clave?: boolean }) => x.clave).map((x: { nombre: string }) => x.nombre)).toEqual(['codigo', 'tipo_equipo_codigo']);
-    expect(p.body.campos.find((x: { nombre: string }) => x.nombre === 'tipo_equipo_codigo')).toMatchObject({ tipo: 'lista', obligatorio: true });
-    expect(p.body.filasEditables[0]).toMatchObject({ id: g, valores: { tipo_equipo_codigo: 'CERO', funciones: 'A,B', motores_esperados: 1 } });
-    expect(leerOpciones).toHaveBeenCalledWith('tipos_equipo');
-  });
-
-  it('PUT TiposEquipo (id GUID): el código sale de la fila; id entero = 400', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'CERO' }]);
-    const r = await request(app).put(`/api/admin/tablas/TiposEquipo/filas/${g}`).set(admin).send({ valores: { codigo: 'HACK', nombre: 'Cero', es_movil: false, prefijo_codigo: 'C-' }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_tipo_equipo_guardar');
-    expect(par(t, 'codigo')).toBe('CERO');
-    expect(par(t, 'es_movil')).toBe(false);
-    expect(par(t, 'usa_roles')).toBe(false);
-    expect(par(t, 'descripcion')).toBeNull();
-    expect((await request(app).put('/api/admin/tablas/TiposEquipo/filas/7').set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(400);
-  });
-
-  it('PUT PerfilesEquipo (id GUID): código y tipo salen de la fila; funciones y tinyint como parámetros', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'CERO_SIMPLE', tipo_equipo_codigo: 'CERO' }]);
-    const r = await request(app).put(`/api/admin/tablas/PerfilesEquipo/filas/${g}`).set(admin).send({ valores: { codigo: 'HACK', tipo_equipo_codigo: 'OTRO', nombre: 'Cero simple', motores_esperados: '2', funciones: 'A,B' }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_perfil_equipo_guardar');
-    expect(par(t, 'codigo')).toBe('CERO_SIMPLE');
-    expect(par(t, 'tipo_equipo_codigo')).toBe('CERO');
-    expect(par(t, 'motores_esperados')).toBe(2);
-    expect(par(t, 'sondas_esperadas')).toBeNull();
-    expect(par(t, 'funciones')).toBe('A,B');
-    const mal = await request(app).put(`/api/admin/tablas/PerfilesEquipo/filas/${g}`).set(admin).send({ valores: { nombre: 'X', tomas_esperadas: '300' }, motivo });
-    expect(mal.status).toBe(400);
-  });
-
-  it('PUT CatalogosValores (id entero): catálogo y código salen de la fila; orden vacío = NULL', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 5, catalogo: 'LADO_PLANTA', codigo: 'IZQ' }]);
-    const r = await request(app).put('/api/admin/tablas/CatalogosValores/filas/5').set(admin).send({ valores: { catalogo: 'HACK', codigo: 'X', nombre: 'Izquierda', orden: '', activo: true }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_catalogo_valor_guardar');
-    expect(par(t, 'catalogo')).toBe('LADO_PLANTA');
-    expect(par(t, 'codigo')).toBe('IZQ');
-    expect(par(t, 'orden')).toBeNull();
-    expect((await request(app).put(`/api/admin/tablas/CatalogosValores/filas/${g}`).set(admin).send({ valores: { nombre: 'X' }, motivo })).status).toBe(400);
-  });
-
-  it('Variables sigue sin editor (404) y el SQL de CatalogosValores ordena por catálogo y orden', async () => {
-    expect((await request(app).get('/api/admin/tablas/Variables/formulario').set(admin)).status).toBe(404);
-    const { SQL_FILAS_EDITABLES_TEST } = await import('../admin-tablas.repository');
-    expect(SQL_FILAS_EDITABLES_TEST.PerfilesEquipo).toMatch(/STRING_AGG/);
-  });
-});
-
-describe('tanda 2c-5: editor Eléctrico', () => {
-  const tx = () => {
-    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
-    abrirTransaccion.mockResolvedValue(t);
-    return t;
-  };
-  const motivo = 'Cambio acordado con planta';
-  type P = [string, unknown, unknown][];
-  const params = (t: ReturnType<typeof tx>) => t.ejecutar.mock.calls[0][1] as P;
-  const par = (t: ReturnType<typeof tx>, n: string) => params(t).find((x) => x[0] === n)?.[2];
-  const tiene = (t: ReturnType<typeof tx>, n: string) => params(t).some((x) => x[0] === n);
-  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-  const nueve = ['AsignacionSondaCero', 'CodigosFallaInversor', 'EquipoMotorHistorial', 'FuncionesMotor', 'Inversores', 'MapaRegistrosInversor', 'ModelosInversor', 'Motores', 'Sondas', 'TomaInversorHistorial', 'UmbralesInversor'];
-
-  it('conEditor: las 11 tablas del sector Eléctrico', async () => {
-    const r = await request(app).get('/api/admin/tablas').set(admin);
-    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean }[] }) => s.tablas);
-    for (const n of nueve) expect(todas.find((t: { tabla: string }) => t.tabla === n)?.conEditor, n).toBe(true);
-  });
-
-  it('formularios: Motores (placa), claves de CodigosFalla y listas nuevas', async () => {
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'M1', nombre: 'Bomba 1', funcion_codigo: 'BOMBA', potencia_kw: 5.5, activo: true }]);
-    const m = await request(app).get('/api/admin/tablas/Motores/formulario').set(admin);
-    expect(m.status).toBe(200);
-    const nombres = m.body.campos.map((x: { nombre: string }) => x.nombre);
-    expect(nombres).toContain('grado_ip');
-    expect(nombres).not.toContain('regimen_alterno_json');
-    expect(nombres).not.toContain('equipo_codigo');
-    expect(m.body.filasEditables[0]).toMatchObject({ id: g, valores: { codigo: 'M1', funcion_codigo: 'BOMBA', potencia_kw: 5.5 } });
-    expect(leerOpciones).toHaveBeenCalledWith('funciones_motor');
-    expect(leerOpciones).toHaveBeenCalledWith('tipos_equipo');
-    const c = await request(app).get('/api/admin/tablas/CodigosFallaInversor/formulario').set(admin);
-    expect(c.body.campos.filter((x: { clave?: boolean }) => x.clave).map((x: { nombre: string }) => x.nombre)).toEqual(['modelo_inversor', 'sigla']);
-    expect(leerOpciones).toHaveBeenCalledWith('modelos_inversor');
-  });
-
-  it("MapaRegistrosInversor: 'marca|modelo' se parte en @marca y @modelo", async () => {
-    const t = tx();
-    const r = await post('MapaRegistrosInversor', { modelo_inversor: 'Yaskawa|GA500', variable_codigo: 'CORRIENTE_MOTOR', registro: 'U1-03', escala: '0,01', confirmado: true });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_mapa_registros_guardar');
-    expect(par(t, 'marca')).toBe('Yaskawa');
-    expect(par(t, 'modelo')).toBe('GA500');
-    expect(tiene(t, 'modelo_inversor')).toBe(false);
-    expect(par(t, 'escala')).toBe(0.01);
-    expect(par(t, 'motivo')).toBe(motivo);
-  });
-
-  it("'marca|modelo' sin '|', con dos o vacío = 400 y no llega al SP", async () => {
-    const t = tx();
-    for (const malo of ['YaskawaGA500', 'A|B|C', '|GA500', 'Yaskawa|']) {
-      const r = await post('MapaRegistrosInversor', { modelo_inversor: malo, variable_codigo: 'X' });
-      expect(r.status, malo).toBe(400);
-    }
-    expect((await post('CodigosFallaInversor', { sigla: 'oC' })).status).toBe(400);
+  it('CostosUnitarios: con COP/kWh = tarifa (franja UNICA), con concepto = costo; ambos o ninguno = 400', async () => {
+    let t = tx();
+    expect((await post('CostosUnitarios', { cop_kwh: 700, desde: '2026-12-01', fuente: 'Factura' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_tarifa_energia_guardar_v2');
+    expect(par(t, 'cop_kwh')).toBe(700);
+    expect(par(t, 'franja')).toBe('UNICA');
+    expect(nombres(t)).not.toContain('concepto');
+    expect(nombres(t)).not.toContain('planta_id');
+    t = tx();
+    expect((await post('CostosUnitarios', { concepto: 'HORA_TECNICO', valor_cop: 50000, desde: '2026-12-01', fuente: 'RRHH', planta_num: '1' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_costo_unitario_guardar_v2');
+    expect(par(t, 'valor_cop')).toBe(50000);
+    expect(par(t, 'planta_num')).toBe(1);
+    expect(nombres(t)).not.toContain('franja');
+    t = tx();
+    expect((await post('CostosUnitarios', { cop_kwh: 700, concepto: 'HORA_TECNICO', desde: '2026-12-01', fuente: 'x' })).status).toBe(400);
+    expect((await post('CostosUnitarios', { desde: '2026-12-01', fuente: 'x' })).status).toBe(400);
     expect(t.ejecutar).not.toHaveBeenCalled();
   });
 
-  it('CodigosFallaInversor: PUT toma modelo y sigla de la fila', async () => {
+  it('PUT: tabla H rechazada (405); sin editor 404; id inválido 400', async () => {
     const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 4, modelo_inversor: 'Yaskawa|GA500', sigla: 'oC' }]);
-    const r = await request(app).put('/api/admin/tablas/CodigosFallaInversor/filas/4').set(admin).send({ valores: { modelo_inversor: 'X|Y', sigla: 'zz', descripcion: 'Sobrecorriente', grupo: 'SOBRECORRIENTE', es_alarma: 'false', valor_registro: '7' }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_codigo_falla_guardar');
-    expect(par(t, 'marca')).toBe('Yaskawa');
-    expect(par(t, 'modelo')).toBe('GA500');
-    expect(par(t, 'sigla')).toBe('oC');
-    expect(par(t, 'es_alarma')).toBe(false);
-    expect(par(t, 'valor_registro')).toBe(7);
-    expect((await request(app).put('/api/admin/tablas/CodigosFallaInversor/filas/4').set(admin).send({ valores: { grupo: 'NO_EXISTE' }, motivo })).status).toBe(400);
-  });
-
-  it('UmbralesInversor: solo viaja el id del ámbito (INVERSOR descarta el modelo)', async () => {
-    const t = tx();
-    const r = await post('UmbralesInversor', { ambito: 'INVERSOR', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '1', inversor_id: '44444444-4444-4444-4444-444444444401', umbral_min: 4, umbral_max: 8 });
-    expect(r.status).toBe(200);
-    expect(par(t, 'modelo_inversor_id')).toBeNull();
-    expect(par(t, 'inversor_id')).toBe('44444444-4444-4444-4444-444444444401');
-  });
-
-  it('UmbralesInversor manda @actor_id', async () => {
-    const t = tx();
-    const r = await post('UmbralesInversor', { ambito: 'MODELO', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '3', umbral_min: '1,5', umbral_max: 20, histeresis: '0.5' });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_umbral_inversor_guardar');
-    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
-    expect(tiene(t, 'usuario_id')).toBe(false);
-    expect(par(t, 'modelo_inversor_id')).toBe(3);
-    expect(par(t, 'inversor_id')).toBeNull();
-    expect(par(t, 'habilitado')).toBe(true);
-    expect(par(t, 'umbral_min')).toBe(1.5);
-    expect((await post('UmbralesInversor', { variable_codigo: 'X' })).status).toBe(400);
-    expect((await post('UmbralesInversor', { ambito: 'INVERSOR', variable_codigo: 'X', inversor_id: 'no-guid' })).status).toBe(400);
-  });
-
-  it('Sondas POST: registrar con @motivo', async () => {
-    const t = tx();
-    const r = await post('Sondas', { rom: '28FF1A2B3C4D5E6F', alias: 'Bomba 1' });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_sonda_registrar');
-    expect(par(t, 'rom')).toBe('28FF1A2B3C4D5E6F');
-    expect(par(t, 'alias')).toBe('Bomba 1');
-    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'dar_de_baja')).toBe(false);
-    const sin = await request(app).post('/api/admin/tablas/Sondas/filas').set(admin).send({ filas: [{ rom: '28FF1A2B3C4D5E6F' }], motivo: 'corto' });
-    expect(sin.status).toBe(400);
-    expect((await post('Sondas', { rom: '28FF1A2B3C4D5E6F', dar_de_baja: true })).status).toBe(400);
-  });
-
-  it('Sondas PUT: dar_de_baja → sonda_baja con rom de la fila; sin baja → sonda_editar', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, rom: '28FF1A2B3C4D5E6F', alias: 'Bomba 1' }]);
-    const r = await request(app).put(`/api/admin/tablas/Sondas/filas/${g}`).set(admin).send({ valores: { rom: 'HACK', alias: 'otro', dar_de_baja: true }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_sonda_baja');
-    expect(par(t, 'rom')).toBe('28FF1A2B3C4D5E6F');
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'alias')).toBe(false);
-    expect(tiene(t, 'dar_de_baja')).toBe(false);
-    abrirTransaccion.mockClear();
-    const t2 = tx();
-    const ed = await request(app).put(`/api/admin/tablas/Sondas/filas/${g}`).set(admin).send({ valores: { rom: 'HACK', alias: 'otro' }, motivo });
-    expect(ed.status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_sonda_editar');
-    expect(par(t2, 'rom')).toBe('28FF1A2B3C4D5E6F');
-    expect(par(t2, 'alias')).toBe('otro');
-    expect(par(t2, 'motivo')).toBe(motivo);
-    expect(par(t2, 'actor_id')).toBe(ADMIN_ID);
-    expect(tiene(t2, 'dar_de_baja')).toBe(false);
-    expect((await request(app).put('/api/admin/tablas/Sondas/filas/7').set(admin).send({ valores: { dar_de_baja: true }, motivo })).status).toBe(400);
-  });
-
-  it('AsignacionSondaCero: con equipo asigna; sin equipo desasigna', async () => {
-    const t = tx();
-    const a = await post('AsignacionSondaCero', { rom: '28FF1A2B3C4D5E6F', equipo_codigo: 'CERO-01', funcion_codigo: 'BOMBA', confirmar_traslado: true });
-    expect(a.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_sonda_asignar');
-    expect(par(t, 'equipo_codigo')).toBe('CERO-01');
-    expect(par(t, 'funcion_codigo')).toBe('BOMBA');
-    expect(par(t, 'confirmar_traslado')).toBe(true);
-    const t2 = tx();
-    const d = await post('AsignacionSondaCero', { rom: '28FF1A2B3C4D5E6F', equipo_codigo: '' });
-    expect(d.status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_sonda_desasignar');
-    expect(par(t2, 'rom')).toBe('28FF1A2B3C4D5E6F');
-    expect(par(t2, 'motivo')).toBe(motivo);
-    expect(tiene(t2, 'equipo_codigo')).toBe(false);
-    expect(tiene(t2, 'confirmar_traslado')).toBe(false);
-  });
-
-  it("EquipoMotorHistorial: equipo vacío o null llega al SP como ''", async () => {
-    const t = tx();
-    expect((await post('EquipoMotorHistorial', { codigo: 'M1', equipo_codigo: '' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_motor_guardar');
-    expect(par(t, 'codigo')).toBe('M1');
-    expect(par(t, 'equipo_codigo')).toBe('');
-    const t2 = tx();
-    expect((await post('EquipoMotorHistorial', { codigo: 'M1', equipo_codigo: null })).status).toBe(200);
-    expect(par(t2, 'equipo_codigo')).toBe('');
-    const t3 = tx();
-    await post('EquipoMotorHistorial', { codigo: 'M1', equipo_codigo: 'CERO-01' });
-    expect(par(t3, 'equipo_codigo')).toBe('CERO-01');
-    expect((await post('EquipoMotorHistorial', { equipo_codigo: 'X' })).status).toBe(400);
-  });
-
-  it('TomaInversorHistorial: tinyint, opcionales y traslado', async () => {
-    const t = tx();
-    const r = await post('TomaInversorHistorial', { serie: 'S1', caja_codigo: 'L1-C1', toma_numero: '3', cero_codigo: '', numero_en_caja: '2' });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_inversor_asignar_toma');
-    expect(par(t, 'toma_numero')).toBe(3);
-    expect(par(t, 'numero_en_caja')).toBe(2);
-    expect(par(t, 'cero_codigo')).toBeNull();
-    expect(par(t, 'motor_codigo')).toBeNull();
-    expect(par(t, 'confirmar_traslado')).toBe(false);
-    expect((await post('TomaInversorHistorial', { serie: 'S1', caja_codigo: 'L1-C1' })).status).toBe(400);
-    expect((await post('TomaInversorHistorial', { serie: 'S1', caja_codigo: 'L1-C1', toma_numero: 300 })).status).toBe(400);
-  });
-
-  it('Inversores PUT: la serie sale de la fila; modbus 1–247; motor vacío = desligar', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, serie: 'SER-1' }]);
-    const r = await request(app).put(`/api/admin/tablas/Inversores/filas/${g}`).set(admin).send({ valores: { serie: 'HACK', modelo: 'GA500', direccion_modbus: '5', corriente_nominal_ca: '18', potencia_kw: '5,5', motor_codigo: '' }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_inversor_registrar');
-    expect(par(t, 'serie')).toBe('SER-1');
-    expect(par(t, 'modelo')).toBe('GA500');
-    expect(par(t, 'direccion_modbus')).toBe(5);
-    expect(par(t, 'corriente_nominal_ca')).toBe(18);
-    expect(par(t, 'potencia_kw')).toBe(5.5);
-    expect(par(t, 'motor_codigo')).toBe('');
-    expect(par(t, 'marca')).toBeNull();
-    for (const mal of ['0', '248']) {
-      expect((await request(app).put(`/api/admin/tablas/Inversores/filas/${g}`).set(admin).send({ valores: { modelo: 'GA500', direccion_modbus: mal }, motivo })).status, mal).toBe(400);
-    }
-    expect((await request(app).put('/api/admin/tablas/Inversores/filas/7').set(admin).send({ valores: { modelo: 'GA500' }, motivo })).status).toBe(400);
-  });
-
-  it('Motores, FuncionesMotor y ModelosInversor: tipos del SP y claves de la fila', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'M1' }]);
-    const r = await request(app).put(`/api/admin/tablas/Motores/filas/${g}`).set(admin).send({ valores: { codigo: 'HACK', nombre: 'Bomba 1', funcion_codigo: 'BOMBA', potencia_kw: '5,5', polos: '4', voltaje_nominal_v: '440', conexion: 'D_Y', tiene_reductor: false, grado_ip: 'IP55' }, motivo });
-    expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_motor_guardar');
-    expect(par(t, 'codigo')).toBe('M1');
-    expect(par(t, 'potencia_kw')).toBe(5.5);
-    expect(par(t, 'polos')).toBe(4);
-    expect(par(t, 'voltaje_nominal_v')).toBe(440);
-    expect(par(t, 'tiene_reductor')).toBe(false);
-    expect(par(t, 'placa_verificada')).toBeNull();
-    expect(par(t, 'grado_ip')).toBe('IP55');
-    expect((await request(app).put(`/api/admin/tablas/Motores/filas/${g}`).set(admin).send({ valores: { nombre: 'X', funcion_codigo: 'BOMBA', conexion: 'Z' }, motivo })).status).toBe(400);
-    expect((await request(app).put(`/api/admin/tablas/Motores/filas/${g}`).set(admin).send({ valores: { nombre: 'X', funcion_codigo: 'BOMBA', potencia_kw: '100000' }, motivo })).status).toBe(400);
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 2, tipo_equipo_codigo: 'CERO', codigo: 'BOMBA' }]);
-    expect((await request(app).put('/api/admin/tablas/FuncionesMotor/filas/2').set(admin).send({ valores: { tipo_equipo_codigo: 'X', codigo: 'Y', nombre: 'Bomba' }, motivo })).status).toBe(200);
-    expect(par(t2, 'tipo_equipo_codigo')).toBe('CERO');
-    expect(par(t2, 'codigo')).toBe('BOMBA');
-    const t3 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 1, marca: 'Yaskawa', modelo: 'GA500' }]);
-    expect((await request(app).put('/api/admin/tablas/ModelosInversor/filas/1').set(admin).send({ valores: { marca: 'X', modelo: 'Y', protocolo: 'MODBUS_RTU', baudios: '9600', paridad: 'N' }, motivo })).status).toBe(200);
-    expect(par(t3, 'marca')).toBe('Yaskawa');
-    expect(par(t3, 'baudios')).toBe(9600);
-    expect(par(t3, 'paridad')).toBe('N');
-    expect((await request(app).put('/api/admin/tablas/ModelosInversor/filas/1').set(admin).send({ valores: { protocolo: 'USB' }, motivo })).status).toBe(400);
+    expect((await put('CostosUnitarios', 1, {})).status).toBe(405);
+    expect((await put('Permisos', 1, {})).status).toBe(404);
+    expect((await put('Plantas', 'abc', { nombre: 'x' })).status).toBe(400);
+    expect(t.ejecutar).not.toHaveBeenCalled();
   });
 });
 
-describe('tanda 2c-6: editor Mecánico', () => {
+describe('esquema v2: Planta y Red', () => {
   const tx = () => {
     const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
     abrirTransaccion.mockResolvedValue(t);
     return t;
   };
+  type Tx = ReturnType<typeof tx>;
   const motivo = 'Cambio acordado con planta';
-  type P = [string, unknown, unknown][];
-  const params = (t: ReturnType<typeof tx>) => t.ejecutar.mock.calls[0][1] as P;
-  const par = (t: ReturnType<typeof tx>, n: string) => params(t).find((x) => x[0] === n)?.[2];
-  const tiene = (t: ReturnType<typeof tx>, n: string) => params(t).some((x) => x[0] === n);
+  const sp = (t: Tx, i = 0) => t.ejecutar.mock.calls[i][0] as string;
+  const par = (t: Tx, n: string, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
+  const nombres = (t: Tx, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).map((x) => x[0]);
   const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
   const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-  const once = ['AsignacionBalizaEquipo', 'Balizas', 'CausasParo', 'Componentes', 'EquipoComponenteHistorial', 'EquipoRolHistorial', 'Equipos', 'Personal', 'PlanesMantenimiento', 'Repuestos', 'TiposComponente'];
 
-  it('conEditor: las 11 tablas; IntervencionesMantenimiento sin editor (formulario 404)', async () => {
+  it('conEditor: las 36 tablas con editor del esquema v2 y las retiradas no aparecen', async () => {
     const r = await request(app).get('/api/admin/tablas').set(admin);
     const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean }[] }) => s.tablas);
-    for (const n of once) expect(todas.find((t: { tabla: string }) => t.tabla === n)?.conEditor, n).toBe(true);
-    expect(todas.find((t: { tabla: string }) => t.tabla === 'IntervencionesMantenimiento')).toMatchObject({ conEditor: false, edicion: 'V' });
-    expect((await request(app).get('/api/admin/tablas/IntervencionesMantenimiento/formulario').set(admin)).status).toBe(404);
+    const con = todas.filter((t: { conEditor: boolean }) => t.conEditor).map((t: { tabla: string }) => t.tabla);
+    expect(con).toHaveLength(36);
+    for (const retirada of ['MedidoresEnergia', 'Nodos', 'Dispositivos', 'AsignacionNodoCaja', 'TiposComponente', 'PerfilesEquipo', 'Personal', 'Tomas', 'Lineas', 'Areas']) {
+      expect(todas.map((t: { tabla: string }) => t.tabla)).not.toContain(retirada);
+    }
   });
 
-  it('formularios: listas nuevas y filasEditables de Equipos (id GUID)', async () => {
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'CERO-001', tipo_equipo_codigo: 'CERO', nombre: 'C1', anio_fabricacion: 2020, activo: true }]);
-    const r = await request(app).get('/api/admin/tablas/Equipos/formulario').set(admin);
+  it('formulario: claves marcadas, planta por defecto y filas editables con id numérico', async () => {
+    leerFilasEditables.mockResolvedValue([{ id: 2, codigo: 'L2', planta_codigo: 'CUC', numero: 2, nombre: 'Línea 2', area_codigo: 'LINEAS', lado_codigo: null, centro_costo: null, tipo: 'transporte', activo: true }]);
+    const r = await request(app).get('/api/admin/tablas/Sistemas/formulario').set(admin);
     expect(r.status).toBe(200);
-    expect(r.body.filasEditables[0]).toMatchObject({ id: g, valores: { codigo: 'CERO-001', anio_fabricacion: 2020 } });
-    for (const f of ['perfiles_tipo', 'tipos_equipo', 'plantas_cod', 'areas_cod', 'lineas_cod', 'tramos_cod', 'equipos']) expect(leerOpciones).toHaveBeenCalledWith(f);
-    const p = await request(app).get('/api/admin/tablas/Personal/formulario').set(admin);
-    expect(p.status).toBe(200);
-    for (const f of ['cat:ROL_PERSONAL', 'cat:ESPECIALIDAD', 'usuarios_activos']) expect(leerOpciones).toHaveBeenCalledWith(f);
-    await request(app).get('/api/admin/tablas/AsignacionBalizaEquipo/formulario').set(admin);
-    for (const f of ['balizas_asignables', 'ceros_activos']) expect(leerOpciones).toHaveBeenCalledWith(f);
+    expect(r.body.campos.find((c: { nombre: string }) => c.nombre === 'codigo').clave).toBe(true);
+    expect(r.body.campos.find((c: { nombre: string }) => c.nombre === 'planta_codigo').porDefecto).toBe('1');
+    expect(r.body.campos.map((c: { nombre: string }) => c.nombre)).not.toContain('descripcion');
+    expect(r.body.filasEditables[0]).toMatchObject({ id: 2, valores: { codigo: 'L2', numero: 2, area_codigo: 'LINEAS', tipo: 'transporte', activo: true } });
   });
 
-  it('Equipos POST: código vacío = NULL, rol y principal viajan; PUT sin rol ni principal y con la clave de la fila', async () => {
+  it('PUT Sistemas: la clave sale de la fila y no del cuerpo; 404 si el id no existe', async () => {
     const t = tx();
-    const r = await post('Equipos', { tipo_equipo_codigo: 'CERO', nombre: 'Nuevo', anio_fabricacion: '2021', rol: 'AUXILIAR', principal_codigo: 'CERO-001' });
+    expect((await put('Sistemas', 9, { nombre: 'X' })).status).toBe(404);
+    leerFilasEditables.mockResolvedValue([{ id: 2, codigo: 'L2', planta_codigo: 'CUC' }]);
+    const r = await put('Sistemas', 2, { codigo: 'HACK', nombre: 'Línea 2', numero: 2, tipo: 'transporte', activo: true });
     expect(r.status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_equipo_guardar');
-    expect(par(t, 'codigo')).toBeNull();
-    expect(par(t, 'anio_fabricacion')).toBe(2021);
-    expect(par(t, 'rol')).toBe('AUXILIAR');
-    expect(par(t, 'principal_codigo')).toBe('CERO-001');
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect((await post('Equipos', { tipo_equipo_codigo: 'CERO', nombre: 'X', anio_fabricacion: '1900' })).status).toBe(400);
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'CERO-001', tipo_equipo_codigo: 'CERO' }]);
-    const e = await put('Equipos', g, { codigo: 'HACK', tipo_equipo_codigo: 'MOTOR_TRAMO_CORREA', nombre: 'Editado', rol: 'RESERVA', principal_codigo: 'CERO-002', activo: true });
-    expect(e.status).toBe(200);
-    expect(par(t2, 'codigo')).toBe('CERO-001');
-    expect(par(t2, 'tipo_equipo_codigo')).toBe('CERO');
-    expect(tiene(t2, 'rol')).toBe(false);
-    expect(tiene(t2, 'principal_codigo')).toBe(false);
-    expect((await put('Equipos', '7', { nombre: 'X' })).status).toBe(400);
+    expect(sp(t)).toBe('dbo.sp_vx_linea_guardar_v2');
+    expect(par(t, 'codigo')).toBe('L2');
+    expect(par(t, 'numero')).toBe(2);
+    expect(par(t, 'tipo')).toBe('transporte');
   });
 
-  it("TiposComponente: perfil y tipo vacíos o null llegan como ''", async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 4, codigo: 'EJE' }]);
-    expect((await put('TiposComponente', 4, { codigo: 'X', nombre: 'Eje', es_serializado: true, tipo_equipo_codigo: '', perfil_codigo: null })).status).toBe(200);
-    expect(par(t, 'codigo')).toBe('EJE');
-    expect(par(t, 'tipo_equipo_codigo')).toBe('');
-    expect(par(t, 'perfil_codigo')).toBe('');
-    expect(par(t, 'es_serializado')).toBe(true);
-  });
-
-  it('Componentes: PUT con componente_id = :id y claves de la fila; EquipoComponenteHistorial retira con \'\'', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 9, tipo_componente_codigo: 'SELLO', serie: 'S-1' }]);
-    expect((await put('Componentes', 9, { tipo_componente_codigo: 'X', serie: 'Y', descripcion: 'd', estado: 'BAJA' })).status).toBe(200);
-    expect(par(t, 'componente_id')).toBe(9);
-    expect(par(t, 'tipo_componente_codigo')).toBe('SELLO');
-    expect(par(t, 'serie')).toBe('S-1');
-    expect(par(t, 'estado')).toBe('BAJA');
-    expect((await put('Componentes', 9, { tipo_componente_codigo: 'X', estado: 'ROTA' })).status).toBe(400);
-    const t2 = tx();
-    expect((await post('EquipoComponenteHistorial', { componente_id: '12', equipo_codigo: '' })).status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_componente_guardar');
-    expect(par(t2, 'componente_id')).toBe(12);
-    expect(par(t2, 'equipo_codigo')).toBe('');
-    const t3 = tx();
-    await post('EquipoComponenteHistorial', { componente_id: '12', equipo_codigo: 'CERO-001' });
-    expect(par(t3, 'equipo_codigo')).toBe('CERO-001');
-  });
-
-  it('EquipoRolHistorial: la planta la pone el backend solo con línea; sin línea no viaja planta', async () => {
-    leerOpciones.mockResolvedValue([{ valor: 'CUC', etiqueta: 'Cúcuta' }]);
-    const t = tx();
-    expect((await post('EquipoRolHistorial', { equipo_codigo: 'CERO-001', rol: 'AUXILIAR', principal_codigo: 'CERO-002', linea_codigo: 'L1' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_equipo_rol_cambiar');
-    expect(par(t, 'planta_codigo')).toBe('CUC');
+  it('Secciones, Tramos, Ubicaciones y Plantas: SP v2, ids numéricos y campos nuevos', async () => {
+    let t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 1, codigo: 'LINEAS', planta_codigo: 'CUC' }]);
+    expect((await put('Secciones', 1, { nombre: 'Líneas', orden: 2, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_area_guardar_v2');
+    expect(par(t, 'orden')).toBe(2);
+    expect(nombres(t)).not.toContain('tiene_totalizador');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 5, codigo: 'T1', linea_codigo: 'L1', planta_codigo: 'CUC' }]);
+    expect((await put('Tramos', 5, { nombre: 'Tramo 1', tipo: 'tramo_linea', longitud_m: 12.5, velocidad_nominal_m_min: 40, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_tramo_guardar_v2');
     expect(par(t, 'linea_codigo')).toBe('L1');
-    const t2 = tx();
-    await post('EquipoRolHistorial', { equipo_codigo: 'CERO-001', rol: 'PRINCIPAL' });
-    expect(tiene(t2, 'planta_codigo')).toBe(false);
-    expect(par(t2, 'linea_codigo')).toBeNull();
-    leerOpciones.mockResolvedValue([{ valor: 'A', etiqueta: 'A' }, { valor: 'B', etiqueta: 'B' }]);
-    tx();
-    expect((await post('EquipoRolHistorial', { equipo_codigo: 'CERO-001', rol: 'PRINCIPAL', linea_codigo: 'L1' })).status).toBe(400);
-    expect((await post('EquipoRolHistorial', { equipo_codigo: 'CERO-001', rol: 'DUEÑO' })).status).toBe(400);
+    expect(par(t, 'planta_codigo')).toBe('CUC');
+    expect(par(t, 'tipo')).toBe('tramo_linea');
+    expect(nombres(t)).not.toContain('proceso');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 8, codigo: 'U1' }]);
+    expect((await put('Ubicaciones', 8, { nombre: 'Bodega', tipo_codigo: 'AREA', linea_codigo: '', padre_codigo: '', activa: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_lugar_guardar_v2');
+    expect(par(t, 'lugar_id')).toBe(8);
+    expect(par(t, 'linea_codigo')).toBe('');
+    expect(nombres(t)).not.toContain('caja_codigo');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 1, codigo: 'CUC' }]);
+    expect((await put('Plantas', 1, { nombre: 'Cúcuta', opera_24_7: true, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_planta_guardar_v2');
+    expect(nombres(t)).not.toContain('descripcion');
   });
 
-  it('F07: Personal, Repuestos y CausasParo pasan @motivo al SP; el id va como parámetro propio', async () => {
+  it('Cajas: PUT con la planta y la clave de la fila, tramo vacío desliga; MAC nueva → nodo_asignar_caja_v2 sin planta', async () => {
+    leerFilasEditables.mockResolvedValue([{ id: 4, codigo: 'L1-C01', sistema_codigo: 'L1', planta_codigo: 'CUC', posicion: 1, mac: 'AABBCCDDEEFF' }]);
+    let t = tx();
+    expect((await put('Cajas', 4, { tramo_codigo: '', observaciones: 'Riel nuevo', activa: true, intervalo_envio_min: 5 })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_caja_guardar_v2');
+    expect(par(t, 'sistema_codigo')).toBe('L1');
+    expect(par(t, 'posicion')).toBe(1);
+    expect(par(t, 'mac')).toBe('AABBCCDDEEFF');
+    expect(par(t, 'planta_codigo')).toBe('CUC');
+    expect(par(t, 'tramo_codigo')).toBe('');
+    expect(par(t, 'intervalo_envio_min')).toBe(5);
+    expect(nombres(t)).not.toContain('codigo');
+    expect(nombres(t)).not.toContain('mac_nuevo');
+    expect((await put('Cajas', 4, { intervalo_envio_min: 2000 })).status).toBe(400);
+    t = tx();
+    expect((await put('Cajas', 4, { mac_nuevo: '112233445566', confirmar_traslado: true, firmware: '1.2.0' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_nodo_asignar_caja_v2');
+    expect(par(t, 'mac')).toBe('112233445566');
+    expect(par(t, 'caja_codigo')).toBe('L1-C01');
+    expect(par(t, 'confirmar_traslado')).toBe(true);
+    expect(nombres(t)).not.toContain('planta_codigo');
+    expect(nombres(t)).toContain('motivo');
+  });
+
+  it('Cajas POST: sistema, posición y MAC obligatorios; no viajan codigo ni mac_nuevo', async () => {
     const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'TEC-03' }]);
-    expect((await put('Personal', 3, { codigo: 'X', rol: 'MECANICO', usuario_id: g, activo: true })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_personal_guardar');
+    expect((await post('Cajas', { sistema_codigo: 'L1', posicion: 3 })).status).toBe(400);
+    expect((await post('Cajas', { sistema_codigo: 'L1', posicion: 3, mac: 'AABBCCDDEEFF', guardamotor_riel: 'R1' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_caja_guardar_v2');
+    expect(par(t, 'guardamotor_riel')).toBe('R1');
+    expect(nombres(t)).not.toContain('codigo');
+    expect(nombres(t)).not.toContain('confirmar_traslado');
+  });
+
+  it('MovimientosEquipo: MOVER manda @nota y inversor_num; ASIGNAR_TOMA manda @motivo; faltantes = 400', async () => {
+    let t = tx();
+    expect((await post('MovimientosEquipo', { accion: 'MOVER', activo_id: 'CERO-001', inversor_num: '12', motor_id: '3' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_equipo_mover_v2');
+    expect(par(t, 'nota')).toBe(motivo);
+    expect(nombres(t)).not.toContain('motivo');
+    expect(par(t, 'inversor_num')).toBe(12);
+    expect(par(t, 'motor_id')).toBe(3);
+    expect(par(t, 'tipo_activo')).toBe('EQUIPO');
+    expect(par(t, 'fuente')).toBe('MANUAL');
+    expect(nombres(t)).not.toContain('inversor_serie');
+    t = tx();
+    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_TOMA', serie: 'INV-9', caja_codigo: 'L1-C01', toma_numero: 2, cero_codigo: 'CERO-005', confirmar_traslado: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_inversor_asignar_toma_v2');
     expect(par(t, 'motivo')).toBe(motivo);
-    expect(par(t, 'personal_id')).toBe(3);
-    expect(par(t, 'codigo')).toBe('TEC-03');
-    expect(par(t, 'usuario_id')).toBe(g);
-    expect((await request(app).put('/api/admin/tablas/Personal/filas/3').set(admin).send({ valores: { rol: 'X' }, motivo: 'corto' })).status).toBe(400);
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 5, codigo: 'REP-1' }]);
-    expect((await put('Repuestos', 5, { codigo: 'X', nombre: 'Sello', tipo_equipo_id: '2', perfil_id: g, unidad: 'UND' })).status).toBe(200);
-    expect(par(t2, 'motivo')).toBe(motivo);
-    expect(par(t2, 'repuesto_id')).toBe(5);
-    expect(par(t2, 'tipo_equipo_id')).toBe(2);
-    expect(par(t2, 'codigo')).toBe('REP-1');
-    const t3 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 8, codigo: 'SIN_CLASIFICAR' }]);
-    expect((await put('CausasParo', 8, { codigo: 'X', nombre: 'Sin clasificar', grupo: 'PENDIENTE', planificado: false, es_falla: false, activo: true })).status).toBe(200);
-    expect(par(t3, 'causa_id')).toBe(8);
-    expect(par(t3, 'motivo')).toBe(motivo);
-    expect((await put('CausasParo', 8, { codigo: 'X', nombre: 'n', grupo: 'OTRO' })).status).toBe(400);
-  });
-
-  it('PlanesMantenimiento: POST con dos dueños o ninguno = 400; PUT solo cada_*, vigente_hasta y plan_id', async () => {
-    const t = tx();
-    const dos = await post('PlanesMantenimiento', { perfil_id: g, equipo_id: g, base: 'HORAS', cada_horas: '2160' });
-    expect(dos.status).toBe(400);
-    expect((await post('PlanesMantenimiento', { base: 'HORAS', cada_horas: '2160' })).status).toBe(400);
+    expect(par(t, 'toma_numero')).toBe(2);
+    expect(par(t, 'confirmar_traslado')).toBe(true);
+    expect(nombres(t)).not.toContain('numero_en_caja');
+    t = tx();
+    expect((await post('MovimientosEquipo', { accion: 'MOVER', activo_id: 'CERO-001' })).status).toBe(400);
+    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_TOMA', serie: 'INV-9' })).status).toBe(400);
     expect(t.ejecutar).not.toHaveBeenCalled();
-    const t2 = tx();
-    expect((await post('PlanesMantenimiento', { perfil_id: g, base: 'HORAS', cada_horas: '2160', vigente_desde: '2026-12-01' })).status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_plan_mantenimiento_guardar');
-    expect(par(t2, 'cada_horas')).toBe(2160);
-    expect(par(t2, 'equipo_id')).toBeNull();
-    expect(par(t2, 'motivo')).toBe(motivo);
-    expect(tiene(t2, 'plan_id')).toBe(false);
-    const t3 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 2 }]);
-    expect((await put('PlanesMantenimiento', 2, { perfil_id: g, equipo_id: g, base: 'HORAS', cada_dias: '90', vigente_hasta: '2027-01-31' })).status).toBe(200);
-    expect(par(t3, 'plan_id')).toBe(2);
-    expect(par(t3, 'cada_dias')).toBe(90);
-    expect(tiene(t3, 'perfil_id')).toBe(false);
-    expect(tiene(t3, 'equipo_id')).toBe(false);
-    expect(tiene(t3, 'base')).toBe(false);
-    expect(tiene(t3, 'vigente_desde')).toBe(false);
-    expect(par(t3, 'vigente_hasta')).toBeInstanceOf(Date);
   });
 
-  it('Balizas: pila 0–100, fecha y claves de la fila; AsignacionBalizaEquipo: equipo vacío = \'\' y reemplazo por defecto no', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 4, mac: 'E0A5B0000001' }]);
-    expect((await put('Balizas', 4, { mac: 'X', modelo: 'BLE-1', pila_instalada_en: '2026-12-01', estado: 'ACTIVA', pila_pct: '80', es_referencia: false, lugar_id: '3' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_baliza_guardar');
-    expect(par(t, 'mac')).toBe('E0A5B0000001');
-    expect(par(t, 'pila_pct')).toBe(80);
-    expect(par(t, 'lugar_id')).toBe(3);
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect((await put('Balizas', 4, { modelo: 'x', pila_pct: '101' })).status).toBe(400);
-    const t2 = tx();
-    expect((await post('AsignacionBalizaEquipo', { mac: 'E0A5B0000001' })).status).toBe(200);
-    expect(t2.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_baliza_asignar');
-    expect(par(t2, 'equipo_codigo')).toBe('');
-    expect(par(t2, 'confirmar_reemplazo')).toBe(false);
-    expect(par(t2, 'motivo')).toBe(motivo);
+  it('PuntosAcceso y Catalogos: las claves salen de la fila', async () => {
+    let t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 2, planta_codigo: 'CUC', nombre: 'AP-2' }]);
+    expect((await put('PuntosAcceso', 2, { bssid: 'AA:BB:CC:DD:EE:FF', lado_codigo: 'NORTE', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_punto_acceso_guardar_v2');
+    expect(par(t, 'nombre')).toBe('AP-2');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 30, catalogo: 'LADO_PLANTA', codigo: 'NORTE' }]);
+    expect((await put('Catalogos', 30, { nombre: 'Norte', orden: '', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_catalogo_valor_guardar_v2');
+    expect(par(t, 'catalogo')).toBe('LADO_PLANTA');
+    expect(par(t, 'orden')).toBeNull();
   });
 
-  it('2c-7 Roles: formulario VAE con filas (id GUID); POST y PUT con @actor_id y @motivo, PUT manda el @codigo de la fila', async () => {
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, codigo: 'ANALISTA', nombre: 'Analista', descripcion: null, activo: true }]);
-    const f = await request(app).get('/api/admin/tablas/Roles/formulario').set(admin);
-    expect(f.status).toBe(200);
-    expect(f.body.edicion).toBe('VAE');
-    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['codigo', 'nombre', 'descripcion', 'activo']);
-    expect(f.body.campos[0]).toMatchObject({ clave: true, obligatorio: true });
-    expect(f.body.filasEditables[0]).toMatchObject({ id: g, valores: { codigo: 'ANALISTA', nombre: 'Analista', activo: true } });
-    const t = tx();
-    expect((await post('Roles', { codigo: 'NUEVO_ROL', nombre: 'Nuevo', descripcion: 'd' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_rol_guardar');
-    expect(par(t, 'codigo')).toBe('NUEVO_ROL');
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'actor_id')).toBe(true);
-    expect(tiene(t, 'rol_id')).toBe(false);
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, codigo: 'ANALISTA' }]);
-    expect((await put('Roles', g, { codigo: 'HACK', nombre: 'Otro', activo: false })).status).toBe(200);
-    expect(par(t2, 'codigo')).toBe('ANALISTA');
-    expect(par(t2, 'activo')).toBe(false);
-    expect(par(t2, 'motivo')).toBe(motivo);
-    expect(tiene(t2, 'rol_id')).toBe(false);
-    expect((await put('Roles', '7', { nombre: 'X' })).status).toBe(400);
-    const r = await request(app).get('/api/admin/tablas').set(admin);
-    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
-        expect(todas.find((x: { tabla: string }) => x.tabla === 'Roles')).toMatchObject({ conEditor: true, edicion: 'VAE' });
+  it('TiposEquipo: con grupo = perfil_equipo_guardar_v2; sin grupo al agregar = tipo_equipo_guardar_v2; PUT siempre perfil', async () => {
+    let t = tx();
+    expect((await post('TiposEquipo', { codigo: 'CERO_TRIPLE', tipo_equipo_codigo: 'CERO', nombre: 'Cero triple', inversores_esperados: 3, funciones: 'BOMBA,AGITADOR' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_perfil_equipo_guardar_v2');
+    expect(par(t, 'inversores_esperados')).toBe(3);
+    expect(nombres(t)).not.toContain('tomas_esperadas');
+    expect(nombres(t)).not.toContain('es_movil');
+    t = tx();
+    expect((await post('TiposEquipo', { codigo: 'BANDA_NUEVA', nombre: 'Banda', es_movil: false })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_tipo_equipo_guardar_v2');
+    expect(par(t, 'es_movil')).toBe(false);
+    expect(nombres(t)).not.toContain('funciones');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 7, codigo: 'CERO_DOBLE', tipo_equipo_codigo: 'CERO' }]);
+    expect((await put('TiposEquipo', 7, { nombre: 'Cero doble', motores_esperados: 2, sondas_esperadas: 2, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_perfil_equipo_guardar_v2');
+    expect(par(t, 'codigo')).toBe('CERO_DOBLE');
+    expect(par(t, 'tipo_equipo_codigo')).toBe('CERO');
+    expect(par(t, 'motores_esperados')).toBe(2);
   });
 });
 
-describe('tanda 2c-8: editor Producción', () => {
+describe('esquema v2: Eléctrico', () => {
   const tx = () => {
     const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
     abrirTransaccion.mockResolvedValue(t);
     return t;
   };
+  type Tx = ReturnType<typeof tx>;
   const motivo = 'Cambio acordado con planta';
-  type P = [string, unknown, unknown][];
-  const params = (t: ReturnType<typeof tx>) => t.ejecutar.mock.calls[0][1] as P;
-  const par = (t: ReturnType<typeof tx>, n: string) => params(t).find((x) => x[0] === n)?.[2];
-  const tiene = (t: ReturnType<typeof tx>, n: string) => params(t).some((x) => x[0] === n);
+  const sp = (t: Tx, i = 0) => t.ejecutar.mock.calls[i][0] as string;
+  const par = (t: Tx, n: string, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
+  const nombres = (t: Tx, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).map((x) => x[0]);
   const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+  const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
 
-  it('formularios de CapacidadLineaFormato y CalendarioLineas: campos y edición H', async () => {
-    leerOpciones.mockResolvedValue([{ valor: g, etiqueta: 'L1' }]);
-    const c = await request(app).get('/api/admin/tablas/CapacidadLineaFormato/formulario').set(admin);
-    expect(c.status).toBe(200);
-    expect(c.body.edicion).toBe('H');
-    expect(c.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['linea_id', 'formato_id', 'piezas_min', 'vigente_desde']);
-    expect(c.body.campos[0].opciones).toEqual([{ valor: g, etiqueta: 'L1' }]);
-    expect(leerOpciones).toHaveBeenCalledWith('lineas_activas');
-    expect(leerOpciones).toHaveBeenCalledWith('formatos');
-    const k = await request(app).get('/api/admin/tablas/CalendarioLineas/formulario').set(admin);
-    expect(k.body.edicion).toBe('H');
-    expect(k.body.campos.map((x: { nombre: string }) => x.nombre)).toEqual(['linea_id', 'desde', 'hasta', 'estado', ]);
-    expect(k.body.campos.find((x: { nombre: string }) => x.nombre === 'estado').opciones.map((o: { valor: string }) => o.valor)).toEqual(['ACTIVA', 'APAGADA_PROGRAMA', 'PARO_PROGRAMADO']);
+  it("MapaRegistrosInversor: 'marca|modelo' se parte en @marca y @modelo; mal formado = 400", async () => {
+    const t = tx();
+    expect((await post('MapaRegistrosInversor', { modelo_inversor: 'Yaskawa|GA500', variable_codigo: 'CORRIENTE_MOTOR', registro: 'U1-03', escala: 0.01 })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_mapa_registros_guardar_v2');
+    expect(par(t, 'marca')).toBe('Yaskawa');
+    expect(par(t, 'modelo')).toBe('GA500');
+    expect(nombres(t)).not.toContain('modelo_inversor');
+    for (const malo of ['GA500', 'a|b|c', '']) {
+      expect((await post('MapaRegistrosInversor', { modelo_inversor: malo, variable_codigo: 'X' })).status).toBe(400);
+    }
+    expect(t.ejecutar).toHaveBeenCalledTimes(1);
   });
 
-  it('POST CapacidadLineaFormato: SP con @motivo y sin @formato; piezas_min > 0', async () => {
+  it('CodigosFalla: PUT toma modelo y sigla de la fila', async () => {
     const t = tx();
-    expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: '12,5', vigente_desde: '' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_capacidad_linea_formato_guardar');
-    expect(par(t, 'linea_id')).toBe(g);
-    expect(par(t, 'formato_id')).toBe(4);
-    expect(par(t, 'piezas_min')).toBe(12.5);
-    expect(par(t, 'vigente_desde')).toBeNull();
+    leerFilasEditables.mockResolvedValue([{ id: 4, modelo_inversor: 'Yaskawa|GA500', sigla: 'oC' }]);
+    expect((await put('CodigosFalla', 4, { descripcion: 'Sobrecorriente', grupo: 'SOBRECORRIENTE', es_alarma: false })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_codigo_falla_guardar_v2');
+    expect(par(t, 'marca')).toBe('Yaskawa');
+    expect(par(t, 'sigla')).toBe('oC');
+  });
+
+  it('Umbrales: el inversor viaja como inversor_num y solo el id del ámbito', async () => {
+    let t = tx();
+    expect((await post('Umbrales', { ambito: 'INVERSOR', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '2', inversor_num: '14', umbral_max: 30 })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_umbral_inversor_guardar_v2');
+    expect(par(t, 'inversor_num')).toBe(14);
+    expect(par(t, 'modelo_inversor_id')).toBeNull();
+    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
+    expect(nombres(t)).not.toContain('inversor_id');
+    t = tx();
+    await post('Umbrales', { ambito: 'MODELO', variable_codigo: 'CORRIENTE_MOTOR', modelo_inversor_id: '2', inversor_num: '14' });
+    expect(par(t, 'modelo_inversor_id')).toBe(2);
+    expect(par(t, 'inversor_num')).toBeNull();
+  });
+
+  it('Sondas: POST registrar; PUT dar_de_baja → sonda_baja_v2 con el rom de la fila; sin baja → sonda_editar_v2', async () => {
+    let t = tx();
+    expect((await post('Sondas', { rom: '28FF123456789ABC', alias: 'S1' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_sonda_registrar_v2');
+    expect(nombres(t)).not.toContain('dar_de_baja');
+    expect((await post('Sondas', { rom: '28FF123456789ABC', dar_de_baja: true })).status).toBe(400);
+    leerFilasEditables.mockResolvedValue([{ id: 5, rom: '28FF123456789ABC' }]);
+    t = tx();
+    expect((await put('Sondas', 5, { rom: 'OTRA', dar_de_baja: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_sonda_baja_v2');
+    expect(par(t, 'rom')).toBe('28FF123456789ABC');
+    t = tx();
+    expect((await put('Sondas', 5, { alias: 'Nueva' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_sonda_editar_v2');
+    expect(par(t, 'alias')).toBe('Nueva');
+  });
+
+  it('Inversores: POST con caja y posición (sin motor); PUT con la serie de la fila y modbus 1–247', async () => {
+    let t = tx();
+    expect((await post('Inversores', { serie: 'INV-1', modelo: 'GA500', direccion_modbus: 3, potencia_kw: 2.2, caja_codigo: 'L1-C01', posicion_en_caja: 2 })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_inversor_registrar_v2');
+    expect(par(t, 'caja_codigo')).toBe('L1-C01');
+    expect(par(t, 'posicion_en_caja')).toBe(2);
+    expect(nombres(t)).not.toContain('motor_codigo');
+    leerFilasEditables.mockResolvedValue([{ id: 9, serie: 'INV-1' }]);
+    t = tx();
+    expect((await put('Inversores', 9, { modelo: 'GA500', direccion_modbus: 300 })).status).toBe(400);
+    expect((await put('Inversores', 9, { serie: 'OTRA', modelo: 'GA500', direccion_modbus: 5, caja_codigo: 'L2-C01' })).status).toBe(200);
+    expect(par(t, 'serie')).toBe('INV-1');
+    expect(nombres(t)).not.toContain('caja_codigo');
+    expect(nombres(t)).not.toContain('posicion_en_caja');
+  });
+
+  it('Motores, FuncionesMotor y ModelosInversor: tipos del SP v2 y claves de la fila', async () => {
+    let t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'MOT-1' }]);
+    expect((await put('Motores', 3, { nombre: 'Bomba', funcion_codigo: 'BOMBA', potencia_kw: 7.5, voltaje_nominal_v: 440, polos: 4, regimen_alterno_json: '{"a":1}', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_motor_guardar_v2');
+    expect(par(t, 'codigo')).toBe('MOT-1');
+    expect(par(t, 'regimen_alterno_json')).toBe('{"a":1}');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 2003, tipo_equipo_codigo: 'CERO_DOBLE', codigo: 'BOMBA' }]);
+    expect((await put('FuncionesMotor', 2003, { nombre: 'Bomba', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_funcion_motor_guardar_v2');
+    expect(par(t, 'tipo_equipo_codigo')).toBe('CERO_DOBLE');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 1, marca: 'Yaskawa', modelo: 'GA500' }]);
+    expect((await put('ModelosInversor', 1, { protocolo: 'MODBUS_RTU', baudios: 9600, paridad: 'N', notas: 'x', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_modelo_inversor_guardar_v2');
+    expect(par(t, 'baudios')).toBe(9600);
+  });
+
+  it('AsignacionesEquipo: SONDA asigna o desasigna; MOTOR, COMPONENTE y BALIZA retiran con vacío', async () => {
+    let t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'SONDA', rom: '28FF123456789ABC', equipo_codigo: 'CERO-001', funcion_codigo: 'BOMBA' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_sonda_asignar_v2');
+    expect(par(t, 'confirmar_traslado')).toBe(false);
+    expect(nombres(t)).not.toContain('confirmar_reemplazo');
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'SONDA', rom: '28FF123456789ABC' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_sonda_desasignar_v2');
+    expect(nombres(t)).not.toContain('equipo_codigo');
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'MOTOR', motor_codigo: 'MOT-1', equipo_codigo: '' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_motor_guardar_v2');
+    expect(par(t, 'codigo')).toBe('MOT-1');
+    expect(par(t, 'equipo_codigo')).toBe('');
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'COMPONENTE', componente_id: '12', equipo_codigo: 'CERO-001' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_componente_guardar_v2');
+    expect(par(t, 'componente_id')).toBe(12);
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'BALIZA', mac: 'AABBCCDDEEFF' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_baliza_asignar_v2');
+    expect(par(t, 'equipo_codigo')).toBe('');
+    expect(par(t, 'confirmar_reemplazo')).toBe(false);
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'SONDA' })).status).toBe(400);
+    expect((await post('AsignacionesEquipo', { objeto: 'OTRO' })).status).toBe(400);
+    expect(t.ejecutar).not.toHaveBeenCalled();
+  });
+
+  it('AsignacionesEquipo ROL: equipo y rol obligatorios; la planta la pone el backend solo con sistema; sin AUXILIAR', async () => {
+    let t = tx();
+    leerOpciones.mockResolvedValue([{ valor: 'CUC', etiqueta: 'Cúcuta' }]);
+    expect((await post('AsignacionesEquipo', { objeto: 'ROL', equipo_codigo: 'CERO-001', rol: 'PRINCIPAL', linea_codigo: 'L1' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_equipo_rol_cambiar_v2');
+    expect(par(t, 'planta_codigo')).toBe('CUC');
+    t = tx();
+    expect((await post('AsignacionesEquipo', { objeto: 'ROL', equipo_codigo: 'CERO-001', rol: 'RESERVA' })).status).toBe(200);
+    expect(nombres(t)).not.toContain('planta_codigo');
+    expect((await post('AsignacionesEquipo', { objeto: 'ROL', equipo_codigo: 'CERO-001', rol: 'AUXILIAR' })).status).toBe(400);
+    expect((await post('AsignacionesEquipo', { objeto: 'ROL', rol: 'RESERVA' })).status).toBe(400);
+  });
+});
+
+describe('esquema v2: Mecánico, Producción y Usuarios', () => {
+  const tx = () => {
+    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
+    abrirTransaccion.mockResolvedValue(t);
+    return t;
+  };
+  type Tx = ReturnType<typeof tx>;
+  const motivo = 'Cambio acordado con planta';
+  const sp = (t: Tx, i = 0) => t.ejecutar.mock.calls[i][0] as string;
+  const par = (t: Tx, n: string, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).find((x) => x[0] === n)?.[2];
+  const nombres = (t: Tx, i = 0) => (t.ejecutar.mock.calls[i][1] as [string, unknown, unknown][]).map((x) => x[0]);
+  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
+  const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
+  const GUID = '33333333-3333-3333-3333-333333333333';
+
+  it('Equipos: POST con código vacío = NULL, rol y sistema; PUT con la clave de la fila; sin descripcion ni principal', async () => {
+    let t = tx();
+    expect((await post('Equipos', { tipo_equipo_codigo: 'CERO', nombre: 'Cero nuevo', rol: 'RESERVA', sistema_codigo: 'L1', serie: 'S-1' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_equipo_guardar_v2');
+    expect(par(t, 'codigo')).toBeNull();
+    expect(par(t, 'rol')).toBe('RESERVA');
+    expect(par(t, 'sistema_codigo')).toBe('L1');
+    expect(par(t, 'serie')).toBe('S-1');
+    for (const viejo of ['linea_codigo', 'num_serie', 'descripcion', 'principal_codigo', 'area_codigo']) expect(nombres(t)).not.toContain(viejo);
+    expect((await post('Equipos', { tipo_equipo_codigo: 'CERO', nombre: 'x', rol: 'AUXILIAR' })).status).toBe(400);
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 6, codigo: 'CERO-006', tipo_equipo_codigo: 'CERO' }]);
+    expect((await put('Equipos', 6, { nombre: 'Cero 6', rol: 'RESERVA', anio_fabricacion: 2020, activo: true })).status).toBe(200);
+    expect(par(t, 'codigo')).toBe('CERO-006');
+    expect(nombres(t)).not.toContain('rol');
+    expect(par(t, 'anio_fabricacion')).toBe(2020);
+  });
+
+  it('Componentes y Repuestos: tipo = repuesto; ids numéricos y @motivo', async () => {
+    let t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 12, tipo_componente_codigo: 'IMPELLER', serie: 'IMP-1' }]);
+    expect((await put('Componentes', 12, { descripcion: 'Impeller', estado: 'BAJA' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_componente_guardar_v2');
+    expect(par(t, 'componente_id')).toBe(12);
+    expect(par(t, 'tipo_componente_codigo')).toBe('IMPELLER');
     expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'formato')).toBe(false);
-    tx();
-    expect((await post('CapacidadLineaFormato', { linea_id: g, formato_id: '4', piezas_min: 0 })).status).toBe(400);
-    expect((await post('CapacidadLineaFormato', { linea_id: g, piezas_min: 5 })).status).toBe(400);
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 40, codigo: 'RP-040' }]);
+    expect((await put('Repuestos', 40, { nombre: 'Rodamiento', generico: 'RODAMIENTO', grupo_equipo: 'CERO', tipo_equipo_num: '2', es_serializado: true, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_repuesto_guardar_v2');
+    expect(par(t, 'repuesto_id')).toBe(40);
+    expect(par(t, 'tipo_equipo_num')).toBe(2);
+    expect(par(t, 'es_serializado')).toBe(true);
+    for (const viejo of ['tipo_componente', 'tipo_equipo_id', 'perfil_id']) expect(nombres(t)).not.toContain(viejo);
   });
 
-  it('POST CalendarioLineas: fechas de Colombia a T05:00:00 UTC, hasta vacío = null, origen MANUAL, con motivo', async () => {
-    const t = tx();
-    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', hasta: '', estado: 'PARO_PROGRAMADO' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_calendario_lineas_guardar');
-    expect((par(t, 'desde') as Date).toISOString()).toBe('2026-07-01T05:00:00.000Z');
+  it('PlanesMantenimiento: POST con dos dueños o ninguno = 400; PUT solo cada_*, condición, vigente_hasta y plan_id', async () => {
+    let t = tx();
+    const ok = { tipo_equipo_num: '2', base: 'CALENDARIO', cada_dias: 90, vigente_desde: '2026-12-01' };
+    expect((await post('PlanesMantenimiento', { ...ok, equipo_num: '5' })).status).toBe(400);
+    expect((await post('PlanesMantenimiento', { base: 'HORAS', cada_horas: 2160 })).status).toBe(400);
+    expect(t.ejecutar).not.toHaveBeenCalled();
+    expect((await post('PlanesMantenimiento', ok)).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_plan_mantenimiento_guardar_v2');
+    expect(par(t, 'tipo_equipo_num')).toBe(2);
+    expect(nombres(t)).not.toContain('perfil_id');
+    expect(nombres(t)).not.toContain('vigente_hasta');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 11 }]);
+    expect((await put('PlanesMantenimiento', 11, { cada_dias: 60, variable_num: '4', limite: 85.5, sentido: 'MAYOR', vigente_hasta: '2027-01-01', equipo_num: '5' })).status).toBe(200);
+    expect(par(t, 'plan_id')).toBe(11);
+    expect(par(t, 'variable_num')).toBe(4);
+    expect(par(t, 'limite')).toBe(85.5);
+    expect(nombres(t)).not.toContain('equipo_num');
+  });
+
+  it('CausasParo y Balizas: @causa_id / ubicacion_id y pila_fecha', async () => {
+    let t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 3, codigo: 'FALLA_MEC' }]);
+    expect((await put('CausasParo', 3, { nombre: 'Falla mecánica', grupo: 'FALLA', planificado: false, es_falla: true, activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_causa_paro_guardar_v2');
+    expect(par(t, 'causa_id')).toBe(3);
+    expect(par(t, 'motivo')).toBe(motivo);
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: 2, mac: 'AABBCCDDEEFF' }]);
+    expect((await put('Balizas', 2, { pila_fecha: '2026-11-01', pila_pct: 80, ubicacion_id: '4', es_referencia: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_baliza_guardar_v2');
+    expect(par(t, 'pila_fecha')).toEqual(new Date('2026-11-01T00:00:00Z'));
+    expect(par(t, 'ubicacion_id')).toBe(4);
+    expect(nombres(t)).not.toContain('lugar_id');
+    expect((await put('Balizas', 2, { pila_pct: 120 })).status).toBe(400);
+  });
+
+  it('CapacidadFormato y CalendarioSistemas: sistema_id numérico; fechas de Colombia a T05:00:00 UTC y origen MANUAL', async () => {
+    let t = tx();
+    expect((await post('CapacidadFormato', { sistema_id: '2', formato_id: '3', piezas_min: 18.5, vigente_desde: '2026-12-01' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_capacidad_linea_formato_guardar_v2');
+    expect(par(t, 'sistema_id')).toBe(2);
+    expect(nombres(t)).not.toContain('linea_id');
+    expect((await post('CapacidadFormato', { sistema_id: '2', formato_id: '3', piezas_min: 0 })).status).toBe(400);
+    t = tx();
+    expect((await post('CalendarioSistemas', { sistema_id: '2', desde: '2026-12-01', hasta: '', estado: 'APAGADA_PROGRAMA' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_calendario_lineas_guardar_v2');
+    expect(par(t, 'sistema_id')).toBe(2);
+    expect(par(t, 'desde')).toEqual(new Date('2026-12-01T05:00:00Z'));
     expect(par(t, 'hasta')).toBeNull();
     expect(par(t, 'origen')).toBe('MANUAL');
     expect(par(t, 'motivo')).toBe(motivo);
-    expect(par(t, 'estado')).toBe('PARO_PROGRAMADO');
-    const t2 = tx();
-    await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', hasta: '2026-07-03', estado: 'ACTIVA' });
-    expect((par(t2, 'hasta') as Date).toISOString()).toBe('2026-07-03T05:00:00.000Z');
-    tx();
-    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-07-01', estado: 'OTRA' })).status).toBe(400);
-    expect((await post('CalendarioLineas', { linea_id: g, estado: 'ACTIVA' })).status).toBe(400);
-    expect((await post('CalendarioLineas', { linea_id: g, desde: '2026-02-30', estado: 'ACTIVA' })).status).toBe(400);
   });
 
   it('Programas, Lotes y Cierre: solo lectura, formulario 404 y sin editor en el catálogo', async () => {
-    const solo = ['ProgramasMensuales', 'ProduccionLotes', 'ProduccionLoteCierre'];
     const r = await request(app).get('/api/admin/tablas').set(admin);
-    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string }[] }) => s.tablas);
-    for (const n of solo) {
-      expect(todas.find((x: { tabla: string }) => x.tabla === n), n).toMatchObject({ conEditor: false, edicion: 'V' });
-      expect((await request(app).get(`/api/admin/tablas/${n}/formulario`).set(admin)).status, n).toBe(404);
+    const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean; edicion: string }[] }) => s.tablas);
+    for (const n of ['ProgramasMensuales', 'ProduccionLotes', 'ProduccionLoteCierre', 'Intervenciones']) {
+      expect(todas.find((t: { tabla: string }) => t.tabla === n)).toMatchObject({ edicion: 'V', conEditor: false });
+      expect((await request(app).get(`/api/admin/tablas/${n}/formulario`).set(admin)).status).toBe(404);
     }
-    for (const n of ['CapacidadLineaFormato', 'CalendarioLineas']) expect(todas.find((x: { tabla: string }) => x.tabla === n), n).toMatchObject({ conEditor: true, edicion: 'H' });
-  });
-});
-
-describe('F07: Usuarios, Productos y Formatos con editor', () => {
-  const tx = () => {
-    const t = { ejecutar: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined) };
-    abrirTransaccion.mockResolvedValue(t);
-    return t;
-  };
-  const motivo = 'Cambio acordado con planta';
-  type P = [string, unknown, unknown][];
-  const par = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as P).find((x) => x[0] === n)?.[2];
-  const tiene = (t: ReturnType<typeof tx>, n: string) => (t.ejecutar.mock.calls[0][1] as P).some((x) => x[0] === n);
-  const put = (tabla: string, id: string | number, valores: Record<string, unknown>) => request(app).put(`/api/admin/tablas/${tabla}/filas/${id}`).set(admin).send({ valores, motivo });
-  const post = (tabla: string, fila: Record<string, unknown>) => request(app).post(`/api/admin/tablas/${tabla}/filas`).set(admin).send({ filas: [fila], motivo });
-  const g = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
-
-  it('Usuarios: formulario VAE sinAlta con rol de roles activos; POST = 405', async () => {
-    leerFilasEditables.mockResolvedValueOnce([{ id: g, username: 'ana', nombre: 'Ana', email: null, rol_codigo: 'ANALISTA', activo: true }]);
-    const f = await request(app).get('/api/admin/tablas/Usuarios/formulario').set(admin);
-    expect(f.status).toBe(200);
-    expect(f.body).toMatchObject({ edicion: 'VAE', sinAlta: true });
-    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['username', 'nombre', 'email', 'rol_codigo', 'activo']);
-    expect(f.body.campos[0]).toMatchObject({ clave: true });
-    expect(f.body.campos[3].opciones).toEqual([{ valor: '1', etiqueta: 'Uno' }]);
-    expect(leerOpciones).toHaveBeenCalledWith('roles_activos');
-    expect(f.body.filasEditables[0]).toMatchObject({ id: g, valores: { username: 'ana', rol_codigo: 'ANALISTA', email: null } });
-    tx();
-    expect((await post('Usuarios', { username: 'nuevo' })).status).toBe(405);
   });
 
-  it('Usuarios PUT: @username de la fila, @rol_codigo, email vacío = \'\', activo sin valor = NULL, con @motivo', async () => {
-    const t = tx();
-    leerFilasEditables.mockResolvedValue([{ id: g, username: 'ana' }]);
-    expect((await put('Usuarios', g, { username: 'otro', nombre: 'Ana P', email: '', rol_codigo: 'ANALISTA' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_usuario_guardar');
-    expect(par(t, 'username')).toBe('ana');
+  it('Roles: formulario VAE con filas (id GUID); POST y PUT con sp_vx_rol_guardar_v2 y @actor_id; PUT manda el @codigo de la fila', async () => {
+    leerFilasEditables.mockResolvedValue([{ id: GUID, codigo: 'ING_X', nombre: 'Ing', descripcion: null, activo: true }]);
+    const f = await request(app).get('/api/admin/tablas/Roles/formulario').set(admin);
+    expect(f.body.edicion).toBe('VAE');
+    expect(f.body.filasEditables[0].id).toBe(GUID);
+    let t = tx();
+    expect((await post('Roles', { codigo: 'NUEVO_ROL', nombre: 'Nuevo' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_rol_guardar_v2');
+    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
+    t = tx();
+    expect((await put('Roles', GUID, { codigo: 'OTRO', nombre: 'Ing 2', activo: false })).status).toBe(200);
+    expect(par(t, 'codigo')).toBe('ING_X');
+    expect((await put('Roles', 5, { nombre: 'x' })).status).toBe(400);
+  });
+
+  it('Usuarios: ficha USUARIO solo edita (POST = 405); TECNICO agrega y edita con personal_guardar_v2', async () => {
+    let t = tx();
+    expect((await post('Usuarios', { ficha: 'USUARIO', username: 'nuevo', nombre: 'N' })).status).toBe(405);
+    expect((await post('Usuarios', {})).status).toBe(405);
+    expect(t.ejecutar).not.toHaveBeenCalled();
+    expect((await post('Usuarios', { ficha: 'TECNICO', personal_codigo: 'TEC-09', rol_personal: 'MECANICO', especialidad: 'ELECTRICO' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_personal_guardar_v2');
+    expect(par(t, 'codigo')).toBe('TEC-09');
+    expect(par(t, 'rol')).toBe('MECANICO');
+    expect(par(t, 'especialidad')).toBe('ELECTRICO');
+    expect((await post('Usuarios', { ficha: 'TECNICO' })).status).toBe(400);
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: GUID, username: 'jperez', personal_codigo: null }]);
+    expect((await put('Usuarios', GUID, { nombre: 'Juan', email: '', rol_codigo: 'TECNICO', username: 'otro' })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_usuario_guardar_v2');
+    expect(par(t, 'username')).toBe('jperez');
     expect(par(t, 'email')).toBe('');
-    expect(par(t, 'rol_codigo')).toBe('ANALISTA');
     expect(par(t, 'activo')).toBeNull();
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'actor_id')).toBe(true);
-    expect(tiene(t, 'usuario_id')).toBe(false);
-    expect((await put('Usuarios', '7', { nombre: 'X' })).status).toBe(400);
+    expect(par(t, 'actor_id')).toBe(ADMIN_ID);
+    expect(nombres(t)).not.toContain('personal_codigo');
+    t = tx();
+    leerFilasEditables.mockResolvedValue([{ id: GUID, username: 'tec09', personal_codigo: 'TEC-09' }]);
+    expect((await put('Usuarios', GUID, { ficha: 'TECNICO', especialidad: 'MECANICO', activo: false })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_personal_guardar_v2');
+    expect(par(t, 'codigo')).toBe('TEC-09');
+    expect(par(t, 'activo')).toBe(false);
   });
 
   it('Usuarios: errores 50400/50403/50404/50409 del SP salen como 400/403/404/409', async () => {
-    for (const [num, http] of [[50400, 400], [50403, 403], [50404, 404], [50409, 409]] as const) {
+    leerFilasEditables.mockResolvedValue([{ id: GUID, username: 'jperez', personal_codigo: null }]);
+    for (const s of [400, 403, 404, 409]) {
       const t = tx();
-      t.ejecutar.mockRejectedValue(new ReglaError(http, 'x'));
-      leerFilasEditables.mockResolvedValue([{ id: g, username: 'ana' }]);
-      expect((await put('Usuarios', g, { nombre: 'Ana' })).status, String(num)).toBe(http);
+      t.ejecutar.mockRejectedValueOnce(new ReglaError(s, `Mensaje ${s}`));
+      const r = await put('Usuarios', GUID, { nombre: 'Juan' });
+      expect(r.status).toBe(s);
+      expect(r.body).toEqual({ error: `Mensaje ${s}` });
     }
   });
 
-  it('Productos: alta y edición con decimales (4,1 y 6,1), @producto_id solo al editar', async () => {
-    const f = await request(app).get('/api/admin/tablas/ProduccionProductos/formulario').set(admin);
-    expect(f.body.edicion).toBe('VAE');
-    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['nombre', 'espesor_mm', 'esmalte_g_m2', 'absorcion', 'activo']);
-    const t = tx();
-    expect((await post('ProduccionProductos', { nombre: 'Kalahari', espesor_mm: '8,5', esmalte_g_m2: 120.5, absorcion: 'BIII' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_producto_guardar');
-    expect(par(t, 'espesor_mm')).toBe(8.5);
-    expect(par(t, 'esmalte_g_m2')).toBe(120.5);
-    expect(par(t, 'motivo')).toBe(motivo);
-    expect(tiene(t, 'producto_id')).toBe(false);
-    tx();
-    expect((await post('ProduccionProductos', { nombre: 'X', espesor_mm: 0 })).status).toBe(400);
-    expect((await post('ProduccionProductos', { nombre: 'X', espesor_mm: 1000 })).status).toBe(400);
-    expect((await post('ProduccionProductos', { nombre: 'X', absorcion: 'A'.repeat(21) })).status).toBe(400);
-    const t2 = tx();
+  it('ProduccionProductos y ProduccionFormatos: solo nombre/activo y ancho/largo; @producto_id y @formato_id solo al editar', async () => {
+    let t = tx();
+    expect((await post('ProduccionProductos', { nombre: 'Kalahari Beige', activo: true })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_producto_guardar_v2');
+    expect(nombres(t)).not.toContain('producto_id');
+    expect(nombres(t)).not.toContain('espesor_mm');
+    expect((await post('ProduccionProductos', { nombre: 'X', espesor_mm: 8 })).status).toBe(400);
+    t = tx();
     leerFilasEditables.mockResolvedValue([{ id: 4 }]);
-    expect((await put('ProduccionProductos', 4, { espesor_mm: '9' })).status).toBe(200);
-    expect(par(t2, 'producto_id')).toBe(4);
-    expect(par(t2, 'nombre')).toBeNull();
-    expect(par(t2, 'espesor_mm')).toBe(9);
-    const t3 = tx();
-    expect((await put('ProduccionProductos', 4, { activo: false })).status).toBe(200);
-    expect(par(t3, 'activo')).toBe(false);
-    expect(par(t3, 'nombre')).toBeNull();
-  });
-
-  it('Formatos: ancho y largo 1–999; @formato_id solo al editar; duplicado 409', async () => {
-    const f = await request(app).get('/api/admin/tablas/ProduccionFormatos/formulario').set(admin);
-    expect(f.body.edicion).toBe('VAE');
-    expect(f.body.campos.map((c: { nombre: string }) => c.nombre)).toEqual(['ancho_cm', 'largo_cm']);
-    const t = tx();
-    expect((await post('ProduccionFormatos', { ancho_cm: 60, largo_cm: '120' })).status).toBe(200);
-    expect(t.ejecutar.mock.calls[0][0]).toBe('dbo.sp_vx_formato_guardar');
-    expect(par(t, 'ancho_cm')).toBe(60);
-    expect(par(t, 'largo_cm')).toBe(120);
-    expect(tiene(t, 'formato_id')).toBe(false);
-    tx();
+    expect((await put('ProduccionProductos', 4, { nombre: 'Beige 2' })).status).toBe(200);
+    expect(par(t, 'producto_id')).toBe(4);
+    t = tx();
+    expect((await post('ProduccionFormatos', { ancho_cm: 60, largo_cm: 60 })).status).toBe(200);
+    expect(sp(t)).toBe('dbo.sp_vx_formato_guardar_v2');
+    expect(nombres(t)).not.toContain('formato_id');
     expect((await post('ProduccionFormatos', { ancho_cm: 0, largo_cm: 60 })).status).toBe(400);
-    expect((await post('ProduccionFormatos', { ancho_cm: 60, largo_cm: 1000 })).status).toBe(400);
-    const t2 = tx();
-    leerFilasEditables.mockResolvedValue([{ id: 2 }]);
-    expect((await put('ProduccionFormatos', 2, { ancho_cm: 30, largo_cm: 60 })).status).toBe(200);
-    expect(par(t2, 'formato_id')).toBe(2);
-    const t3 = tx();
-    t3.ejecutar.mockRejectedValue(new ReglaError(409, 'Ya existe'));
-    expect((await put('ProduccionFormatos', 2, { ancho_cm: 30, largo_cm: 60 })).status).toBe(409);
+    expect((await post('ProduccionFormatos', { ancho_cm: 1000, largo_cm: 60 })).status).toBe(400);
+    t = tx();
+    t.ejecutar.mockRejectedValueOnce(new ReglaError(409, 'Ese formato ya existe.'));
+    expect((await put('ProduccionFormatos', 2, { ancho_cm: 60, largo_cm: 60 })).status).toBe(409);
+    expect(par(t, 'formato_id')).toBe(2);
   });
 });

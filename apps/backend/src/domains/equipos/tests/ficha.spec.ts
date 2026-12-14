@@ -7,7 +7,7 @@ import { leerFicha } from '../ficha.service';
 
 const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
-const CERO = { equipo_id: 'EQ-1', codigo: 'CERO-011', equipo_num: 11, tiene_postdata: 1 };
+const CERO = { codigo: 'CERO-011', equipo_num: 11, tiene_postdata: 1 };
 const vacio = () => ({
   rol: null, motores: [], sondas: [], tomas: [], baliza: null, lugarVigente: null, lugarHistorial: [], tomaHistorial: [],
   senales: { ventanas: 0, frec_hz: null, corr_a: null, pot_kw: null, temp_c: null, bus_v: null, energia_wh: null, seg_marcha: null, ultima_llegada: null },
@@ -36,7 +36,7 @@ describe('leerFicha', () => {
     expect(r.baliza).toBeNull();
     expect(r.lugar).toEqual({ vigente: null, historial: [] });
     expect(r.mantenimiento).toEqual({ plan: null, ultimaOrden: null, horasDesdeMant: null });
-    expect(r.cero).toEqual({ equipoId: 'EQ-1', codigo: 'CERO-011', num: 11, tienePostdata: true, rol: null });
+    expect(r.cero).toEqual({ equipoNum: 11, codigo: 'CERO-011', tienePostdata: true, rol: null });
   });
 
   it('periodo: solo uno de los dos = 400; mas de 32 dias = 400; invertido = 400', async () => {
@@ -48,7 +48,7 @@ describe('leerFicha', () => {
   });
 
   it('vigencias: motor con sonda y toma por motor_id/funcion; motor sin sonda ni toma = null', async () => {
-    const motor = (id: string, fn: number, nombre: string) => ({
+    const motor = (id: number, fn: number, nombre: string) => ({
       motor_id: id, funcion_motor_id: fn, funcion: nombre, codigo: `M-${id}`, modelo: 'X', marca: null, fabricante: 'WEG',
       potencia_kw: 5.5, corriente_nominal_a: null, voltaje_nominal_v: null, frecuencia_nominal_hz: null, rpm_nominal: null,
       placa_verificada: 0, desde: D('2026-11-01T00:00:00Z'),
@@ -56,19 +56,19 @@ describe('leerFicha', () => {
     leerFichaRepo.mockResolvedValue({
       ...vacio(),
       rol: 'PRINCIPAL',
-      motores: [motor('a', 1, 'GIRO'), motor('b', 2, 'ELEVACION')],
+      motores: [motor(1, 1, 'GIRO'), motor(2, 2, 'ELEVACION')],
       sondas: [{ funcion_motor_id: 1, rom: 'AABB', alias: 'S-01', desde: D('2026-11-02T00:00:00Z') }],
-      tomas: [{ motor_id: 'a', funcion_motor_id: 1, caja_codigo: 'L1-C01', linea_codigo: 'L1', toma: 3, inversor_modelo: 'V1000', inversor_serie: 'SN1', desde: D('2026-11-03T00:00:00Z') }],
+      tomas: [{ motor_id: 1, funcion_motor_id: 1, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: 5, toma: 3, inversor_modelo: 'V1000', inversor_serie: 'SN1', desde: D('2026-11-03T00:00:00Z') }],
       lugarVigente: { lugar: 'Linea 1', desde: D('2026-11-03T00:00:00Z') },
     });
     const r = await leerFicha('11', {}, AHORA);
     expect(r.cero.rol).toBe('PRINCIPAL');
     expect(r.motores[0]).toMatchObject({ funcion: 'GIRO', marca: 'WEG', placa: '5.5 kW', placaVerificada: false });
     expect(r.motores[0]!.sonda).toEqual({ codigo: 'S-01', desde: '2026-11-02T00:00:00.000Z' });
-    expect(r.motores[0]!.toma).toMatchObject({ cajaCodigo: 'L1-C01', toma: 3, inversor: { modelo: 'V1000', serie: 'SN1' } });
+    expect(r.motores[0]!.toma).toMatchObject({ cajaCodigo: 'L1-C01', inversorNum: 5, toma: 3, inversor: { modelo: 'V1000', serie: 'SN1' } });
     expect(r.motores[1]!.sonda).toBeNull();
     expect(r.motores[1]!.toma).toBeNull();
-    expect(r.lugar.vigente).toEqual({ lugar: 'Linea 1', linea: 'L1', cajaCodigo: 'L1-C01', desde: '2026-11-03T00:00:00.000Z' });
+    expect(r.lugar.vigente).toEqual({ lugar: 'Linea 1', sistema: 'L1', cajaCodigo: 'L1-C01', desde: '2026-11-03T00:00:00.000Z' });
   });
 
   it('senales con lecturas: unidades convertidas y horas = seg/3600', async () => {

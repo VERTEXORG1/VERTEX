@@ -142,7 +142,7 @@ export function columnaOrden(o: Pick<FilaOrden, 'estado' | 'espera_repuesto_min'
 export function armarOrden(o: FilaOrden): OrdenMant {
   const trabajo = num(o.trabajo_min);
   return {
-    id: o.intervencion_id,
+    intervencion_num: o.intervencion_num,
     numeroSap: o.numero_sap ?? null,
     cero: o.cero ?? '',
     tipo: o.tipo ?? '',

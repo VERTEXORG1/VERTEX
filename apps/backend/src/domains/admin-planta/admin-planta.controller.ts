@@ -115,30 +115,15 @@ export const postDesactivarCaja = manejar('apagado de caja', async (req, res) =>
   if (d) res.json(await svc.desactivarCaja(actor(req), d.caja, d.motivo, ipDe(req)));
 });
 
-/** Ubicacion y observaciones: el procedimiento reemplaza ambas, asi que la que falte se conserva */
+/** v2: solo observaciones (la caja ya no tiene ubicacion propia); el procedimiento las reemplaza */
 export const patchCaja = manejar('edición de caja', async (req, res) => {
   const d = cajaYMotivo(req, res);
   if (!d) return;
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const trae = (k: string) => Object.prototype.hasOwnProperty.call(body, k);
-  if (!trae('ubicacion') && !trae('observaciones')) return rechazar(res, 'Envía la ubicación o las observaciones.');
-  for (const [k, nombre, max] of [
-    ['ubicacion', 'La ubicación', 200],
-    ['observaciones', 'Las observaciones', 500],
-  ] as const) {
-    const v = body[k];
-    if (trae(k) && v != null && (typeof v !== 'string' || v.trim().length > max)) {
-      return rechazar(res, `${nombre} admiten hasta ${max} caracteres.`);
-    }
-  }
-  let ubicacion = trae('ubicacion') ? texto(body.ubicacion) || null : undefined;
-  let observaciones = trae('observaciones') ? texto(body.observaciones) || null : undefined;
-  if (ubicacion === undefined || observaciones === undefined) {
-    const actual = (await svc.leerCaja(d.caja)).caja as { ubicacion?: string | null; observaciones?: string | null } | null;
-    ubicacion ??= actual?.ubicacion ?? null;
-    observaciones ??= actual?.observaciones ?? null;
-  }
-  res.json(await svc.editarCaja(actor(req), d.caja, ubicacion, observaciones, d.motivo, ipDe(req)));
+  if (!Object.prototype.hasOwnProperty.call(body, 'observaciones')) return rechazar(res, 'Envía las observaciones.');
+  const v = body.observaciones;
+  if (v != null && (typeof v !== 'string' || v.trim().length > 500)) return rechazar(res, 'Las observaciones admiten hasta 500 caracteres.');
+  res.json(await svc.editarCaja(actor(req), d.caja, texto(v) || null, d.motivo, ipDe(req)));
 });
 
 // ---------- Nodos ----------
@@ -149,8 +134,6 @@ export const postNodo = manejar('registro de nodo', async (req, res) => {
   const motivo = texto(b.motivo);
   if (!mac) return rechazar(res, 'La MAC del nodo es obligatoria (12 caracteres hexadecimales).');
   if (!motivo) return rechazar(res, 'El motivo es obligatorio.');
-  const nombre = texto(b.nombre) || null;
-  if (nombre && nombre.length > 100) return rechazar(res, 'El nombre admite hasta 100 caracteres.');
   let fecha: Date | null = null;
   if (b.fecha_instalacion != null && b.fecha_instalacion !== '') {
     const f = texto(b.fecha_instalacion);
@@ -162,16 +145,8 @@ export const postNodo = manejar('registro de nodo', async (req, res) => {
     intervalo = entero(b.intervalo_envio_min, 1, 1440);
     if (intervalo === null) return rechazar(res, 'El intervalo de envío debe estar entre 1 y 1440 minutos.');
   }
-  // '' quita el enlace con el dispositivo; ausente lo conserva
-  const disp = b.dispositivo_codigo == null ? null : texto(b.dispositivo_codigo);
-  if (disp && disp.length > 50) return rechazar(res, 'El código del dispositivo admite hasta 50 caracteres.');
-  const r = await svc.registrarNodo(
-    actor(req),
-    { mac, nombre, fecha_instalacion: fecha, intervalo_envio_min: intervalo, dispositivo_codigo: disp },
-    motivo,
-    ipDe(req),
-  );
-  res.status(r?.creado ? 201 : 200).json(r);
+  // v2: edita el ESP32 de una caja existente (no crea; MAC desconocida = 404 del procedimiento)
+  res.json(await svc.registrarNodo(actor(req), { mac, fecha_instalacion: fecha, intervalo_envio_min: intervalo }, motivo, ipDe(req)));
 });
 
 export const postAsignarNodo = manejar('asignación de nodo', async (req, res) => {
@@ -202,7 +177,7 @@ export const postToma = manejar('configuración de toma', async (req, res) => {
     numero = entero(req.body.numero, 1, 8);
     if (numero === null) return rechazar(res, 'El número de toma debe estar entre 1 y 8.');
   }
-  if (accion === 'QUITAR' && numero === null) return rechazar(res, 'Indica el número de la toma que se quita.');
+  if (numero === null) return rechazar(res, 'Indica el número de la toma (inversor) que se agrega o quita.');
   res.json(await svc.configurarToma(actor(req), d.caja, accion, numero, d.motivo, ipDe(req)));
 });
 
@@ -215,8 +190,51 @@ export const postInversor = manejar('registro de inversor', async (req, res) => 
   if (modelo.length > 100 || serie.length > 50) return rechazar(res, 'El modelo admite 100 caracteres y la serie 50.');
   if (!motivo) return rechazar(res, 'El motivo es obligatorio.');
   const perfil = texto(b.perfil_codigo) || null;
-  if (perfil && perfil.length > 30) return rechazar(res, 'El código de perfil admite hasta 30 caracteres.');
-  const r = await svc.registrarInversor(actor(req), modelo, serie, perfil, motivo, ipDe(req));
+  if (perfil && perfil.length > 120) return rechazar(res, 'El código de perfil admite hasta 120 caracteres.');
+  const marca = texto(b.marca) || null;
+  if (marca && marca.length > 60) return rechazar(res, 'La marca admite hasta 60 caracteres.');
+  const firmware = texto(b.firmware) || null;
+  if (firmware && firmware.length > 20) return rechazar(res, 'El firmware admite hasta 20 caracteres.');
+  const cajaTxt = texto(b.caja_codigo).toUpperCase();
+  const cajaCodigo = cajaTxt ? leerCodigo(cajaTxt) : null;
+  if (cajaTxt && !cajaCodigo) return rechazar(res, 'El código de la caja no es válido (por ejemplo L2-C04).');
+  const opcional = (v: unknown, nombre: string, min: number, max: number): number | null | undefined => {
+    if (v == null || v === '') return null;
+    const n = entero(v, min, max);
+    if (n === null) {
+      rechazar(res, `${nombre} debe ser un entero entre ${min} y ${max}.`);
+      return undefined;
+    }
+    return n;
+  };
+  const posicion = opcional(b.posicion_en_caja, 'La posición en la caja', 1, 8);
+  const modbus = opcional(b.direccion_modbus, 'La dirección Modbus', 1, 247);
+  const iNominal = opcional(b.corriente_nominal_ca, 'La corriente nominal', 0, 32767);
+  const iProgramada = opcional(b.corriente_motor_programada_ca, 'La corriente programada', 0, 32767);
+  if (posicion === undefined || modbus === undefined || iNominal === undefined || iProgramada === undefined) return;
+  let potencia: number | null = null;
+  if (b.potencia_kw != null && b.potencia_kw !== '') {
+    potencia = Number(b.potencia_kw);
+    if (!Number.isFinite(potencia) || potencia < 0 || potencia > 9999) return rechazar(res, 'La potencia (kW) no es válida.');
+  }
+  const r = await svc.registrarInversor(
+    actor(req),
+    {
+      modelo,
+      serie,
+      perfil,
+      marca,
+      caja_codigo: cajaCodigo,
+      posicion_en_caja: posicion,
+      direccion_modbus: modbus,
+      corriente_nominal_ca: iNominal,
+      corriente_motor_programada_ca: iProgramada,
+      potencia_kw: potencia,
+      firmware,
+    },
+    motivo,
+    ipDe(req),
+  );
   res.status(r?.creado ? 201 : 200).json(r);
 });
 

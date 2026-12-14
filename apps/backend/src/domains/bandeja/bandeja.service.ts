@@ -1,3 +1,4 @@
+import { esEnteroPositivo } from '../../shared/ids';
 import * as repo from './bandeja.repository';
 import type { FilaCaso } from './bandeja.repository';
 import type {
@@ -98,7 +99,7 @@ function clasificar(f: FilaCaso): { tipo: TipoCaso; grupo: GrupoCaso; grafica: G
 function textos(f: FilaCaso): { titulo: string; detalle: string } {
   const t = (f.tipo_raw ?? '').toUpperCase();
   const quien = f.cero ?? f.caja ?? 'equipo sin identificar';
-  const lugar = [f.caja, f.toma != null ? `toma ${f.toma}` : null].filter(Boolean).join(' · ');
+  const lugar = [f.caja, f.posicion_en_caja != null ? `toma ${f.posicion_en_caja}` : null].filter(Boolean).join(' · ');
   switch (f.origen) {
     case 'CAMBIO_ESTADO': {
       const base: Record<string, string> = {
@@ -128,7 +129,7 @@ function textos(f: FilaCaso): { titulo: string; detalle: string } {
     }
     case 'AVISO_SIN_IDENTIFICAR':
       return {
-        titulo: `Sesión huérfana en ${f.caja ?? 'caja sin identificar'}${f.toma != null ? ` · toma ${f.toma}` : ''}`,
+        titulo: `Sesión huérfana en ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · toma ${f.posicion_en_caja}` : ''}`,
         detalle: f.cero ? `Atribuida a ${f.cero}` : 'Lecturas sin sonda que identifique el equipo',
       };
     case 'PARO': {
@@ -168,7 +169,8 @@ export function armarCaso(f: FilaCaso): CasoBandeja {
     linea: nz(f.linea),
     caja: nz(f.caja),
     cero: nz(f.cero),
-    toma: nz(f.toma),
+    inversor_num: nz(f.inversor_num),
+    posicion_en_caja: nz(f.posicion_en_caja),
     rol: nz(f.rol),
     resuelto: esResuelto(f.resuelto),
     prioridad: nz(f.prioridad),
@@ -221,14 +223,12 @@ const PREFIJO_ORIGEN: Record<string, OrigenCaso> = {
   AV: 'AVISO_SIN_IDENTIFICAR',
   PA: 'PARO',
 };
-const ES_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function parsearId(id: string): { origen: OrigenCaso; clave: string } {
   const m = /^([A-Z]{2}):(.{1,40})$/.exec(id);
   const origen = m ? PREFIJO_ORIGEN[m[1]] : undefined;
   if (!m || !origen) throw new ErrorBandeja(400, 'Identificador de caso no válido.');
   const clave = m[2];
-  if (origen === 'CAMBIO_ESTADO' ? !ES_GUID.test(clave) : !/^\d{1,18}$/.test(clave)) throw new ErrorBandeja(400, 'Identificador de caso no válido.');
+  if (!esEnteroPositivo(clave, 9_223_372_036_854_775_000)) throw new ErrorBandeja(400, 'Identificador de caso no válido.');
   return { origen, clave };
 }
 
@@ -272,7 +272,7 @@ export async function leerSerie(id: string): Promise<SerieCaso> {
       metrica = 'frec';
       hasta = f.fin ?? f.instante;
       desde = f.instante;
-      titulo = `FRECUENCIA DEL INVERSOR · ${f.caja ?? 'caja sin identificar'}${f.toma != null ? ` · toma ${f.toma}` : ''}`;
+      titulo = `FRECUENCIA DEL INVERSOR · ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · toma ${f.posicion_en_caja}` : ''}`;
       unidad = 'Hz';
       break;
     default: // corriente, corte, tension, componente: corriente del equipo +-2 h
@@ -285,8 +285,7 @@ export async function leerSerie(id: string): Promise<SerieCaso> {
     desde,
     hasta,
     equipoNum: huerf ? null : f.equipo_num,
-    cajaId: f.caja_id,
-    tomaNum: huerf ? f.toma_num : null,
+    cajaNum: f.caja_num,
     inversorNum: huerf ? f.inversor_num : null,
   });
   const puntos: PuntoSerie[] = crudos.map((p) => ({ t: p.t.toISOString(), v: p.v === null || p.v === undefined ? null : redondeo(Number(p.v), 3) }));

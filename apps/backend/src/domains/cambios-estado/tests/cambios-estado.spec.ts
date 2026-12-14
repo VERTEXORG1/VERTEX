@@ -18,17 +18,17 @@ const auth = (rol: string[]) => ({
   Authorization: `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
 });
 const admin = auth(['ADMINISTRADOR']);
-const ID = 'a9db433e-f36b-1410-8d94-00dc4e3e9560';
+const ID = 42;
 
-const aviso = { cambio_id: ID, cero: 'CERO-020', caja: 'L3-C02', toma: 2, tipo: 'SIN_DATOS', prioridad: 'ALTA', estado: 'PENDIENTE' };
+const aviso = { cambio_num: ID, cero: 'CERO-020', caja: 'L3-C02', inversor_num: 2, tipo: 'SIN_DATOS', prioridad: 'ALTA', estado: 'PENDIENTE' };
 
 beforeEach(() => {
   ejecutarSp.mockReset();
   ejecutarSp.mockImplementation(async (nombre: string) => {
-    if (nombre.endsWith('detectar')) return res([{ nuevos: 0 }]);
-    if (nombre.endsWith('listar'))
+    if (nombre.endsWith('detectar_v2')) return res([{ nuevos: 0 }]);
+    if (nombre.endsWith('listar_v2'))
       return res([{ pendientes: 1, referencia: '2026-11-30T15:15:00.000Z', clave_min: 30 }], [aviso], [], [{ corte_id: 'x', inicio: 'a' }]);
-    return res([{ cambio_id: ID, estado: 'CLASIFICADO' }]);
+    return res([{ cambio_num: ID, estado: 'CLASIFICADO' }]);
   });
 });
 
@@ -47,7 +47,7 @@ describe('GET /api/admin/cambios-estado', () => {
   it('revisa las tomas y devuelve pendientes, historial y cortes', async () => {
     const r = await request(app).get('/api/admin/cambios-estado').set(admin);
     expect(r.status).toBe(200);
-    expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['dbo.sp_vx_cambios_estado_detectar', 'dbo.sp_vx_cambios_estado_listar']);
+    expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['dbo.sp_vx_cambios_estado_detectar_v2', 'dbo.sp_vx_cambios_estado_listar_v2']);
     expect(r.body).toMatchObject({ pendientes_total: 1, clave_min: 30, pendientes: [aviso], historial: [], cortes: [{ corte_id: 'x' }] });
   });
 
@@ -68,17 +68,17 @@ describe('POST /api/admin/cambios-estado/:id/clasificar', () => {
     const r = await request(app).post(ruta).set(admin).send({ motivo: 'sonda_danada', nota: '  cable suelto ' });
     expect(r.status).toBe(200);
     const [nombre, params] = ejecutarSp.mock.calls[0] as [string, [string, unknown, unknown][]];
-    expect(nombre).toBe('dbo.sp_vx_cambio_estado_clasificar');
+    expect(nombre).toBe('dbo.sp_vx_cambio_estado_clasificar_v2');
     const valor = (n: string) => params.find((p) => p[0] === n)?.[2];
     expect(valor('motivo')).toBe('SONDA_DANADA');
     expect(valor('nota')).toBe('cable suelto');
-    expect(valor('cambio_id')).toBe(ID);
+    expect(valor('cambio_num')).toBe(ID);
     expect(valor('actor_id')).toBe('11111111-1111-1111-1111-111111111111');
   });
 
   it('400 con motivo fuera de la lista o id inválido', async () => {
     expect((await request(app).post(ruta).set(admin).send({ motivo: 'ROBADO' })).status).toBe(400);
-    expect((await request(app).post('/api/admin/cambios-estado/123/clasificar').set(admin).send({ motivo: 'OTRO' })).status).toBe(400);
+    expect((await request(app).post('/api/admin/cambios-estado/abc/clasificar').set(admin).send({ motivo: 'OTRO' })).status).toBe(400);
     expect(ejecutarSp).not.toHaveBeenCalled();
   });
 
@@ -95,12 +95,12 @@ describe('revisarTodo (vuelta periódica, F07 · S2)', () => {
     const { revisarTodo } = await import('../cambios-estado.service');
     ejecutarSp.mockReset();
     ejecutarSp.mockImplementation(async (nombre: string) => {
-      if (nombre === 'dbo.sp_vx_cambios_estado_detectar') throw new Error('sin base');
+      if (nombre === 'dbo.sp_vx_cambios_estado_detectar_v2') throw new Error('sin base');
       return { recordset: [{ nombre }], recordsets: [[{ nombre }]] };
     });
     const r = await revisarTodo();
-    expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['dbo.sp_vx_sesiones_revisar', 'dbo.sp_vx_cambios_estado_detectar', 'dbo.sp_vx_paros_revisar']);
-    expect(r.paros).toEqual({ nombre: 'dbo.sp_vx_paros_revisar' });
+    expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['dbo.sp_vx_sesiones_revisar_v2', 'dbo.sp_vx_cambios_estado_detectar_v2', 'dbo.sp_vx_paros_revisar_v2']);
+    expect(r.paros).toEqual({ nombre: 'dbo.sp_vx_paros_revisar_v2' });
     expect(r.fallos).toEqual(['cambios: sin base']);
   });
 });

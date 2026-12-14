@@ -17,7 +17,7 @@ export interface EquipoEnergia {
   nombre: string;
   /** CERO: línea donde estuvo conectado en el período (null si sin toma); TRAMO/OTRO: línea de su ubicación (null si no tiene) */
   linea: number | null;
-  /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea); null si no hay corriente minada */
+  /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea_v2); null si no hay corriente minada */
   kwh: number | null;
 }
 

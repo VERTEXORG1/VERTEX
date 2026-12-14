@@ -22,7 +22,7 @@ import type { RegistroLote } from './captura.repository';
 
 export const MAX_LECTURAS_POR_LOTE = 120;
 
-/** Variable codes the device may send (dbo.Variables) */
+/** Variable codes the device may send (v2.Variables) */
 export const VARIABLES_CAPTURA = new Set([
   'CORRIENTE_MOTOR',
   'RPM_MOTOR',

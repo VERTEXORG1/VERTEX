@@ -16,14 +16,14 @@ const token = `Bearer ${jwt.sign({ userId: '1', username: 'u', email: null, rol:
 const tokenAdmin = `Bearer ${jwt.sign({ userId: '2', username: 'a', email: null, rol: ['ADMINISTRADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
 const d = (s: string) => new Date(s);
 const toma = {
-  toma_num: 13, toma_numero: 1, caja_codigo: 'L1-C07', caja_posicion: 7, linea_codigo: 'L1', inversor_num: 157,
-  inversor_serie: 'GA500-L1C07T1', nodo_num: 45, funcion_motor_id: 1, funcion_codigo: 'BOMBA',
+  inversor_num: 13, posicion_en_caja: 1, caja_num: 45, caja_codigo: 'L1-C07', caja_posicion: 7, sistema_codigo: 'L1', sistema_numero: 1,
+  inversor_serie: 'GA500-L1C07T1', funcion_motor_id: 1, funcion_codigo: 'BOMBA',
   corriente_programada_ca: 270, potencia_kw: null, modelo_inversor_id: 1,
 };
 
 beforeEach(() => {
   Object.values(r).forEach((f) => f.mockReset());
-  r.buscarCero.mockResolvedValue({ equipo_id: 'E1', equipo_num: 163, codigo: 'CERO-011', nombre: 'x', lugar_codigo: 'LINEA_1', lugar_nombre: 'Línea 1' });
+  r.buscarCero.mockResolvedValue({ equipo_num: 163, codigo: 'CERO-011', nombre: 'x', ubicacion_codigo: 'LINEA_1', ubicacion_nombre: 'Línea 1' });
   r.tomasDelCero.mockResolvedValue([toma]);
   r.puntosInversor.mockResolvedValue([{ t: d('2026-07-10T00:00:00Z'), v: 186 }, { t: d('2026-07-10T00:05:00Z'), v: 189 }]);
   r.puntosNodo.mockResolvedValue([{ t: d('2026-07-10T00:00:00Z'), v: -81 }]);
@@ -45,7 +45,7 @@ describe('GET /api/series', () => {
   it('devuelve puntos escalados, nominal y eventos', async () => {
     const res = await request(app).get(url).set('Authorization', token);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ cero: 'CERO-011', variable: 'corr', unidad: 'A', paso_min: 5, fuente: 'inversor', toma: 1, nominal: 2.7, umbral_max: 2.5, agregacion: 'max' });
+    expect(res.body).toMatchObject({ cero: 'CERO-011', variable: 'corr', unidad: 'A', paso_min: 5, fuente: 'inversor', inversor_num: 13, nominal: 2.7, umbral_max: 2.5, agregacion: 'max' });
     expect(res.body.desde).toBe('2026-07-10T00:00:00.000Z');
     expect(res.body.hasta).toBe('2026-07-11T00:00:00.000Z'); // «hasta» como fecha incluye el día
     expect(res.body.puntos).toEqual([{ t: '2026-07-10T00:00:00.000Z', v: 1.86 }, { t: '2026-07-10T00:05:00.000Z', v: 1.89 }]);
@@ -74,7 +74,7 @@ describe('GET /api/series', () => {
     ['desde=ayer', '«desde»'],
     ['hasta=2026-06-01', '«hasta» debe ser'],
     ['desde=2025-01-01', 'máximo'],
-    ['toma=9', 'no tiene la toma'],
+    ['inversor_num=9', 'no tiene el inversor'],
   ])('400 en español con %s', async (cambio, texto) => {
     const [k, v] = cambio.split('=');
     const u = new URLSearchParams({ cero: 'CERO-011', desde: '2026-07-10', hasta: '2026-07-10', var: 'corr', [k]: v });
@@ -108,7 +108,7 @@ describe('GET /api/dashboard/resumen', () => {
     expect(res.body.linea_tiempo[0][1]).toBe(0);
     expect(res.body.linea_tiempo[3][2]).toBe(1440);
     expect(res.body.info).toMatchObject({ estado: 'APAGADO', producto: 'Mármol', lote: 'L1-2607-05', linea: 1, caja_codigo: 'L1-C07', doble: false });
-    expect(res.body.ubicacion).toMatchObject({ lugar_codigo: 'LINEA_1', caja_posicion: 7 });
+    expect(res.body.ubicacion).toMatchObject({ ubicacion_codigo: 'LINEA_1', caja_posicion: 7 });
   });
   it('bateria: el administrador la ve si el nodo la envía', async () => {
     r.bateriaNodo.mockResolvedValue({ pct: 82, instante: d('2026-07-10T23:55:00Z') });

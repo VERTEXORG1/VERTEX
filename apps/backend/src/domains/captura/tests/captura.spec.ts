@@ -5,7 +5,7 @@ import { createApp } from '../../../app';
 import { DbUnavailableError } from '../../equipos/equipos.service';
 import type { RegistroLote } from '../captura.repository';
 
-// In-memory stand-in for dbo.sp_vx_dispositivo_credencial / sp_vx_captura_lote_recibir
+// In-memory stand-in for dbo.sp_vx_dispositivo_credencial_v2 / sp_vx_captura_lote_recibir_v2
 const db = vi.hoisted(() => ({
   dispositivos: new Map<string, { clave_hash: Buffer; equipo_codigo: string | null }>(),
   guardadas: new Set<string>(),

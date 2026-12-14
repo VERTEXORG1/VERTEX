@@ -8,12 +8,12 @@ export type EstadoNodo = 'ok' | 'debil' | 'sin';
 
 export interface NodoRed {
   nodoNum: number;
-  nombre: string; // Nodos.nombre ?? 'ND-' + nodo_num
-  tipo: string | null; // Nodos.tipo (p. ej. CAJA, RECEPTOR_BANCO)
-  linea: number | null; // por AsignacionNodoCaja vigente al `hasta`
-  caja: string | null; // CajasInversores código (p. ej. L2-C03)
+  nombre: string; // 'NODO ' + código de caja
+  tipo: string | null; // siempre CAJA (el receptor de banco no existe en v2)
+  linea: number | null; // por Sistemas.numero de la caja
+  caja: string | null; // Cajas.codigo (p. ej. L2-C03)
   cajaPosicion: number | null; // 1–10 en la línea (para el orden del dibujo)
-  ap: string | null; // PuntosAcceso.nombre según el bssid más frecuente de sus lecturas; null si no hay
+  ap: string | null; // v2.PuntosAcceso.nombre según el bssid más frecuente de sus lecturas; null si no hay
   /** Última lectura del período */
   rssiAhora: number | null;
   ultimaLectura: string | null;
@@ -43,7 +43,7 @@ export interface Interrupcion {
   fin: string | null;
   duracionMin: number | null;
   linea: number | null;
-  nodosAfectados: number | null;
+  cajasAfectadas: number | null;
 }
 
 export interface RespuestaRedC3 {

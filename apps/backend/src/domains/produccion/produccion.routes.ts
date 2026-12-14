@@ -9,7 +9,7 @@ export const produccionRouter = Router();
 
 /**
  * Programa de producción (diseño E6): el ADMINISTRADOR y el director de producción.
- * Los procedimientos vuelven a comprobar el rol en la base (sp_vx_actor_produccion_verificar).
+ * Los procedimientos vuelven a comprobar el rol en la base (cada procedimiento sp_vx_produccion_*_v2 lo hace).
  */
 export const ROLES_PRODUCCION = ['ADMINISTRADOR', 'DIRECTOR_PRODUCCION'] as const;
 

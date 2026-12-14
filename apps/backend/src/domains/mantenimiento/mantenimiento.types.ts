@@ -19,7 +19,7 @@ export interface CicloCero {
   /** Horas exactas (1 decimal) entre cicloInicio y el corte efectivo */
   horasCalendario: number | null;
   cadaDias: number | null;
-  /** Horas reales de marcha en el ciclo hasta el corte (LecturasInversor5min.seg_marcha / 3600, por sonda) */
+  /** Horas reales de marcha en el ciclo hasta el corte (v2.LecturasInversor5min.seg_marcha / 3600, por sonda) */
   horasCiclo: number | null;
   /** Horas del plan (cada_horas; si el plan es solo por calendario, cada_dias × 24) */
   cadaHoras: number | null;
@@ -46,7 +46,8 @@ export interface HitoOrden {
 export type ColumnaOrden = 'ABIERTA' | 'EN BANCO' | 'ESPERANDO REPUESTO' | 'CERRADA';
 
 export interface OrdenMant {
-  id: string;
+  /** v2.Intervenciones.intervencion_num (antes `id`, un uuid) */
+  intervencion_num: number;
   numeroSap: string | null;
   cero: string;
   tipo: string;
@@ -69,7 +70,7 @@ export interface FilaRepuesto {
 
 export interface RespuestaMantenimiento {
   corte: string;
-  /** El mes del corte está cerrado (horas de ResumenMensualEquipo) */
+  /** El mes del corte está cerrado (horas de v2.ResumenDiarioEquipo) */
   mesCerrado: boolean;
   ceros: CicloCero[];
   ordenes: OrdenMant[];

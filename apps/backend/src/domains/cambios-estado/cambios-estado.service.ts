@@ -11,15 +11,15 @@ type Fila = Record<string, unknown>;
 export const MOTIVOS = ['RETIRADO', 'SONDA_DANADA', 'MANTENIMIENTO', 'APAGADO', 'OTRO'] as const;
 export type Motivo = (typeof MOTIVOS)[number];
 
-/** Revisa todas las tomas (sp_vx_cambios_estado_detectar): avisos nuevos, cierres, reemplazos y cortes */
+/** Revisa todas las tomas (sp_vx_cambios_estado_detectar_v2): avisos nuevos, cierres, reemplazos y cortes */
 export async function detectar(): Promise<Fila | undefined> {
-  return (await ejecutarSp('dbo.sp_vx_cambios_estado_detectar', [])).recordset[0];
+  return (await ejecutarSp('dbo.sp_vx_cambios_estado_detectar_v2', [])).recordset[0];
 }
 
 /** Resumen, pendientes, historial y cortes */
 export async function listar() {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_cambios_estado_listar', []);
-  const [resumen, pendientes, historial, cortes] = recordsets;
+  const { recordsets } = await ejecutarSp('dbo.sp_vx_cambios_estado_listar_v2', []);
+  const [resumen, pendientes, historial, cortes, interrupciones] = recordsets;
   const r = resumen?.[0] ?? {};
   return {
     pendientes_total: Number(r.pendientes ?? 0),
@@ -28,13 +28,14 @@ export async function listar() {
     pendientes: pendientes ?? [],
     historial: historial ?? [],
     cortes: cortes ?? [],
+    interrupciones: interrupciones ?? [],
   };
 }
 
-export async function clasificar(actorId: string, cambioId: string, motivo: Motivo, nota: string | null, ip: string | null) {
-  const r = await ejecutarSp('dbo.sp_vx_cambio_estado_clasificar', [
+export async function clasificar(actorId: string, cambioNum: number, motivo: Motivo, nota: string | null, ip: string | null) {
+  const r = await ejecutarSp('dbo.sp_vx_cambio_estado_clasificar_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
-    ['cambio_id', sql.UniqueIdentifier, cambioId],
+    ['cambio_num', sql.Int, cambioNum],
     ['motivo', sql.VarChar(15), motivo],
     ['nota', sql.NVarChar(500), nota],
     ['ip_origen', sql.VarChar(45), ip],
@@ -49,9 +50,9 @@ export async function clasificar(actorId: string, cambioId: string, motivo: Moti
  */
 export async function revisarTodo() {
   const pasos: [string, () => Promise<Fila | undefined>][] = [
-    ['sesiones', async () => (await ejecutarSp('dbo.sp_vx_sesiones_revisar', [])).recordset[0]],
+    ['sesiones', async () => (await ejecutarSp('dbo.sp_vx_sesiones_revisar_v2', [])).recordset[0]],
     ['cambios', detectar],
-    ['paros', async () => (await ejecutarSp('dbo.sp_vx_paros_revisar', [])).recordset[0]],
+    ['paros', async () => (await ejecutarSp('dbo.sp_vx_paros_revisar_v2', [])).recordset[0]],
   ];
   const salida: Record<string, Fila | undefined> = {};
   const fallos: string[] = [];

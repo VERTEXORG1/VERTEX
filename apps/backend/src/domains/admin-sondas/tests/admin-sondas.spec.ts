@@ -9,7 +9,7 @@ vi.mock('../admin-sondas.service', async (importOriginal) => {
   return {
     ...real,
     leerOpcion: vi.fn(async () => ({ opcion: 'A', desde: '2026-11-29T00:00:00.000Z' })),
-    listarSondas: vi.fn(async () => [{ rom: '28FF000000000001', alias: null, estado: 'ACTIVA', cero: null, desde: null }]),
+    listarSondas: vi.fn(async () => [{ sonda_id: 1, funcion: null, rom: '28FF000000000001', alias: null, estado: 'ACTIVA', cero: null, desde: null }]),
     cambiarOpcion: vi.fn(async () => ({ opcion: 'B', desde: '2026-11-29T00:00:00.000Z' })),
     asignarSonda: vi.fn(async (_a: string, _r: string, cero: string, _m: string, confirmar: boolean) => {
       if (cero === 'NO-EXISTE') throw new ReglaError(404, 'No se encontró la sonda o el CERO indicado.');

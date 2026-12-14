@@ -14,11 +14,11 @@ import { leerBandeja, leerSerie } from '../bandeja.service';
 const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
 const fila = (extra: object = {}) => ({
-  origen: 'CAMBIO_ESTADO', clave: '6EA0483E-F36B-1410-8D9B-00DC4E3E9560', instante: D('2026-07-21T13:00:00Z'), fin: null,
+  origen: 'CAMBIO_ESTADO', clave: '4521', instante: D('2026-07-21T13:00:00Z'), fin: null,
   tipo_raw: 'SIN_DATOS', estado_raw: 'PENDIENTE', resuelto: 0, prioridad: 'ALTA', detalle: 'Dejo de enviar', causa_id: null,
   causa_sugerida_id: null, causa_codigo: null, refuerzos: null, valor_antes: null, valor_despues: null, origen_frecuencia: null,
-  motivo: null, caudal_lh: null, falla_sigla: null, falla_descripcion: null, equipo_num: 165, toma_num: null, inversor_num: null,
-  cero: 'CERO-013', caja_id: 'CJ1', caja: 'L1-C01', linea: 1, toma: 2, rol: 'BOMBA', lote_codigo: null, producto: null,
+  motivo: null, caudal_lh: null, falla_sigla: null, falla_descripcion: null, equipo_num: 165, inversor_num: null,
+  cero: 'CERO-013', caja_num: 11, caja: 'L1-C01', linea: 1, posicion_en_caja: 2, rol: 'BOMBA', lote_codigo: null, producto: null,
   formato: null, precio_m2: null, piezas_min: null, area_m2: null, ...extra,
 });
 const causas = [
@@ -37,8 +37,8 @@ describe('leerBandeja: mapeo', () => {
     repo.listarCasos.mockResolvedValue([fila()]);
     const r = await leerBandeja({}, AHORA);
     expect(r.casos[0]).toMatchObject({
-      id: 'CE:6EA0483E-F36B-1410-8D9B-00DC4E3E9560', origen: 'CAMBIO_ESTADO', tipo: 'red', grupo: 'adv', grafica: 'nodo',
-      titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', toma: 2, rol: 'BOMBA',
+      id: 'CE:4521', origen: 'CAMBIO_ESTADO', tipo: 'red', grupo: 'adv', grafica: 'nodo',
+      titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', posicion_en_caja: 2, rol: 'BOMBA',
       instante: '2026-07-21T13:00:00.000Z',
     });
     expect(r.causas[0]).toEqual({ id: 5, codigo: 'FALLA_MECANICA', nombre: 'Falla mecánica' });
@@ -148,12 +148,12 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
 });
 
 describe('leerSerie', () => {
-  const GUID = '6EA0483E-F36B-1410-8D9B-00DC4E3E9560';
+  const NUM = '4521';
 
   it('400 con id mal formado y 404 con caso inexistente', async () => {
     await expect(leerSerie('XX:1')).rejects.toMatchObject({ status: 400 });
     await expect(leerSerie('EV:abc')).rejects.toMatchObject({ status: 400 });
-    await expect(leerSerie('CE:123')).rejects.toMatchObject({ status: 400 });
+    await expect(leerSerie('CE:6EA0483E-F36B-1410-8D9B-00DC4E3E9560')).rejects.toMatchObject({ status: 400 });
     repo.buscarCaso.mockResolvedValue(null);
     await expect(leerSerie('EV:999')).rejects.toMatchObject({ status: 404 });
     expect(repo.buscarCaso).toHaveBeenCalledWith('EVENTO_INVERSOR', '999');
@@ -182,16 +182,16 @@ describe('leerSerie', () => {
   it('temp: 24 h previas; nodo: 2 h previas por caja; huérfana: periodo del aviso por toma e inversor', async () => {
     repo.leerSerie.mockResolvedValue([]);
     repo.buscarCaso.mockResolvedValueOnce(fila({ tipo_raw: 'TEMPERATURA' }));
-    await leerSerie(`CE:${GUID}`);
+    await leerSerie(`CE:${NUM}`);
     expect(repo.leerSerie).toHaveBeenLastCalledWith(expect.objectContaining({ metrica: 'temp', desde: D('2026-07-20T13:00:00Z'), hasta: D('2026-07-21T13:00:00Z') }));
     repo.buscarCaso.mockResolvedValueOnce(fila());
-    const n = await leerSerie(`CE:${GUID}`);
+    const n = await leerSerie(`CE:${NUM}`);
     expect(n.grafica).toBe('nodo');
-    expect(repo.leerSerie).toHaveBeenLastCalledWith(expect.objectContaining({ metrica: 'nodo', desde: D('2026-07-21T11:00:00Z'), cajaId: 'CJ1' }));
-    repo.buscarCaso.mockResolvedValueOnce(fila({ origen: 'AVISO_SIN_IDENTIFICAR', tipo_raw: 'HUERFANA', fin: D('2026-07-21T16:30:00Z'), toma_num: 4, inversor_num: 148, equipo_num: null }));
+    expect(repo.leerSerie).toHaveBeenLastCalledWith(expect.objectContaining({ metrica: 'nodo', desde: D('2026-07-21T11:00:00Z'), cajaNum: 11 }));
+    repo.buscarCaso.mockResolvedValueOnce(fila({ origen: 'AVISO_SIN_IDENTIFICAR', tipo_raw: 'HUERFANA', fin: D('2026-07-21T16:30:00Z'), inversor_num: 148, equipo_num: null }));
     await leerSerie('AV:5');
     expect(repo.leerSerie).toHaveBeenLastCalledWith(expect.objectContaining({
-      metrica: 'frec', desde: D('2026-07-21T13:00:00Z'), hasta: D('2026-07-21T16:30:00Z'), tomaNum: 4, inversorNum: 148, equipoNum: null,
+      metrica: 'frec', desde: D('2026-07-21T13:00:00Z'), hasta: D('2026-07-21T16:30:00Z'), inversorNum: 148, equipoNum: null,
     }));
   });
 });

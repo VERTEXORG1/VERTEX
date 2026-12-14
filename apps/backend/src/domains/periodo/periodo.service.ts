@@ -77,21 +77,21 @@ const loteJson = (l: FilaLote) => ({
 
 export async function leerMomento(entrada: EntradaMomento, ahora: Date = new Date()) {
   const ref = typeof entrada.linea === 'string' ? entrada.linea.trim() : '';
-  if (!ref) throw new ErrorPeriodo(400, 'Indique la línea (?linea=<id o código>).');
+  if (!ref) throw new ErrorPeriodo(400, 'Indique la línea (?linea=<código o número>).');
   if (ref.length > 40) throw new ErrorPeriodo(400, 'Línea no válida.');
   const { desde, hasta, esAhora } = resolverPeriodo(entrada, ahora);
 
   const linea = await repo.buscarLinea(ref);
   if (!linea) throw new ErrorPeriodo(404, 'Línea no encontrada.');
-  const datos = await repo.leerMomento(linea.linea_id, desde, hasta);
+  const datos = await repo.leerMomento(linea.sistema_id, desde, hasta);
 
   const loteMayor = elegirLote(datos.lotes, desde, hasta);
   const ceros = datos.ceros.map((c) => {
     const activo = (c.ventanas_marcha ?? 0) > 0;
     return {
-      ceroId: c.equipo_id,
+      equipo_num: c.equipo_num,
       codigo: c.codigo,
-      cajaId: c.caja_id,
+      caja_num: c.caja_num,
       cajaCodigo: c.caja_codigo,
       activoEnPeriodo: activo,
       lote: activo && loteMayor ? loteJson(loteMayor) : null,
@@ -100,9 +100,9 @@ export async function leerMomento(entrada: EntradaMomento, ahora: Date = new Dat
     };
   });
   const cajas = datos.cajas.map((cj) => {
-    const n = ceros.filter((c) => c.cajaId === cj.caja_id && c.activoEnPeriodo).length;
+    const n = ceros.filter((c) => c.caja_num === cj.caja_num && c.activoEnPeriodo).length;
     return {
-      cajaId: cj.caja_id,
+      caja_num: cj.caja_num,
       codigo: cj.codigo,
       orden: cj.posicion,
       esSensorPiezas: !!cj.es_sensor_piezas,
@@ -114,7 +114,7 @@ export async function leerMomento(entrada: EntradaMomento, ahora: Date = new Dat
   return {
     periodo: { desde: desde.toISOString(), hasta: hasta.toISOString(), esAhora },
     linea: {
-      id: linea.linea_id,
+      sistema_id: linea.sistema_id,
       codigo: linea.codigo,
       activaPorCalendario: activaPorCalendario(datos.calendario, desde, hasta),
     },

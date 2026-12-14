@@ -20,9 +20,9 @@ export interface CausaParo {
 export interface CambioFrecuencia {
   antesHz: number;
   despuesHz: number;
-  /** EventosInversor.origen_frecuencia (p. ej. DESCONOCIDO) */
+  /** Eventos.origen_frecuencia (p. ej. DESCONOCIDO) */
   origen: string | null;
-  /** EventosInversor.motivo_valor_id → texto, o null */
+  /** Eventos.motivo_valor_id → texto, o null */
   motivo: string | null;
   caudalLh: number | null;
 }
@@ -41,7 +41,7 @@ export interface CostoCaso {
 }
 
 export interface CasoBandeja {
-  /** Prefijo + clave: «CE:<cambio_id>», «EV:<evento_id>», «AV:<aviso_id>», «PA:<paro_id>» */
+  /** Prefijo + clave: «CE:<cambio_num>», «EV:<evento_id>», «AV:<cambio_num> (CambiosEstado tipo LECT_SIN_IDENT)», «PA:<paro_id>»; la clave es un entero */
   id: string;
   origen: OrigenCaso;
   tipo: TipoCaso;
@@ -61,7 +61,10 @@ export interface CasoBandeja {
   caja: string | null;
   /** Código del CERO; null si no hay equipo asignado (sesión huérfana) */
   cero: string | null;
-  toma: number | null;
+  /** Inversores.inversor_num del caso (antes la toma); null si el caso no es de un inversor */
+  inversor_num: number | null;
+  /** Posición del inversor en la caja (la «toma» del boceto) */
+  posicion_en_caja: number | null;
   /** Rol del CERO en ese momento (BOMBA, AGITADOR…) o null */
   rol: string | null;
   /** Resuelto/cerrado → subpestaña Historial; si no → Pendientes */

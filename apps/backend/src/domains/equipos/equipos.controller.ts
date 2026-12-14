@@ -82,11 +82,12 @@ async function responder(res: Response, que: string, consulta: () => Promise<unk
 }
 
 /**
- * GET /api/equipos → { equipos: [{ codigo, nombre, linea, caja, toma }] }:
- * CEROS with readings and where they are connected today (dashboard tree).
+ * GET /api/equipos → { equipos: [{ codigo, nombre, sistema, caja, toma, disponible, equipo_num, perfil, rol,
+ * lugar, tiene_postdata, inversor_num, sistema_id }] }: CEROS with readings and where they are connected today
+ * (dashboard tree), only those of the sections the user can see.
  */
-export async function getEquipos(_req: Request, res: Response) {
-  await responder(res, 'equipos', async () => ({ equipos: await findEquipos() }));
+export async function getEquipos(req: Request, res: Response) {
+  await responder(res, 'equipos', async () => ({ equipos: await findEquipos(req.usuario!.userId) }));
 }
 
 /** GET /api/equipos/:codigo → { encontrado, codigo, nombre, area } */
@@ -113,7 +114,7 @@ export async function getEquipo(req: Request<{ codigo: string }>, res: Response)
 /**
  * GET /api/equipos/:codigo/bloques?dias=N | ?desde=&hasta= →
  * { fecha_referencia, desde, primer_registro, ultimo_registro, horas, estado_actual, bloques, ciclos }
- * (dbo.sp_vx_resumen_estados): one call feeds the cycles chart and the events table.
+ * (dbo.sp_vx_resumen_estados_v2): one call feeds the cycles chart and the events table.
  * Without a period, all the data of the equipment.
  */
 export async function getBloques(req: Request<{ codigo: string }>, res: Response) {
@@ -127,7 +128,7 @@ export async function getBloques(req: Request<{ codigo: string }>, res: Response
  * GET /api/equipos/:codigo/resumen?dias=N | ?desde=&hasta= →
  * { fecha_referencia, desde, primer_registro, ultimo_registro,
  *   horas: { ENCENDIDO, APAGADO, EVENTO, MANTENIMIENTO }, estado_actual, ciclos, mantenimientos }
- * (dbo.sp_vx_resumen_estados). A period is required.
+ * (dbo.sp_vx_resumen_estados_v2). A period is required.
  */
 export async function getResumen(req: Request<{ codigo: string }>, res: Response) {
   const codigo = req.params.codigo.trim().toUpperCase();
@@ -150,7 +151,7 @@ export async function getBateria(req: Request<{ codigo: string }>, res: Response
  * { variable, unidad, fecha_referencia, desde, minutos_punto, umbral,
  *   puntos: [{ inicio, dia, promedio, minimo, maximo, lecturas, marcas }] }.
  * The interval of each point grows with the period; without a period, all
- * the data (dbo.sp_vx_tendencia_variable).
+ * the data (dbo.sp_vx_tendencia_variable_v2).
  */
 export async function getMediciones(req: Request<{ codigo: string }>, res: Response) {
   const codigo = req.params.codigo.trim().toUpperCase();
@@ -162,7 +163,7 @@ export async function getMediciones(req: Request<{ codigo: string }>, res: Respo
   const periodo = leerPeriodo(req, res);
   if (!periodo) return;
   await responder(res, 'mediciones', async () => {
-    const data = await findMediciones(codigo, variable as VariableTendencia, periodo);
+    const data = await findMediciones(req.usuario!.userId, codigo, variable as VariableTendencia, periodo);
     // PRUEBA-CERO011: equipos de prueba, todas las lecturas (ver lecturasPrueba.ts)
     if (data && esEquipoPrueba(codigo)) return conLecturasPrueba(codigo, data);
     return data;

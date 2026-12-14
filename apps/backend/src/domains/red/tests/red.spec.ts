@@ -14,52 +14,51 @@ import { leerRedC3 } from '../red.service';
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-07-10T12:00:00Z');
 const P = { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' };
-const nodo = (nodo_num: number, linea: number | null, posicion: number | null, extra = {}) =>
-  ({ nodo_num, nombre: null, tipo: 'CAJA', linea, caja: linea ? `L${linea}-C0${posicion}` : null, posicion, ...extra });
-const agg = (nodo_num: number, recibidas: number, recibidas_hoy: number) =>
-  ({ nodo_num, recibidas, rssi_prom: -70.04, rssi_min: -82, bajo: 3, reconexiones: 2, reinicios: 1, recibidas_hoy });
+const nodo = (caja_num: number, linea: number | null, posicion: number | null, extra = {}) =>
+  ({ caja_num, nombre: null, tipo: 'CAJA', linea, caja: linea ? `L${linea}-C0${posicion}` : null, posicion, ...extra });
+const agg = (caja_num: number, recibidas: number, recibidas_hoy: number) =>
+  ({ caja_num, recibidas, rssi_prom: -70.04, rssi_min: -82, bajo: 3, reconexiones: 2, reinicios: 1, recibidas_hoy });
 
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
-  repo.leerNodos.mockResolvedValue([nodo(5, 2, 1), nodo(3, 1, 2), nodo(2, 1, 1), nodo(4, 3, 1), { ...nodo(38, null, null), tipo: 'RECEPTOR_BANCO', nombre: 'Receptor banco 1' }]);
-  repo.leerAsignaciones.mockResolvedValue([2, 3, 4, 5].map((n) => ({ nodo_num: n, desde: D('2026-07-01T05:00:00Z'), hasta: null })));
+  repo.leerNodos.mockResolvedValue([nodo(5, 2, 1), nodo(3, 1, 2), nodo(2, 1, 1), nodo(4, 3, 1)]);
+  repo.leerAsignaciones.mockResolvedValue([2, 3, 4, 5].map((n) => ({ caja_num: n, desde: D('2026-07-01T05:00:00Z'), hasta: null })));
   repo.leerAgregados.mockResolvedValue([agg(2, 100, 288), agg(3, 100, 100), agg(5, 50, 0)]);
   repo.leerUltimas.mockResolvedValue([
-    { nodo_num: 2, instante: D('2026-07-10T11:55:00Z'), rssi_prom_dbm: -60, cola: 4 },
-    { nodo_num: 3, instante: D('2026-07-10T11:50:00Z'), rssi_prom_dbm: -80, cola: 0 },
-    { nodo_num: 5, instante: D('2026-07-10T10:00:00Z'), rssi_prom_dbm: -60, cola: 1 },
+    { caja_num: 2, instante: D('2026-07-10T11:55:00Z'), rssi_prom_dbm: -60, cola: 4 },
+    { caja_num: 3, instante: D('2026-07-10T11:50:00Z'), rssi_prom_dbm: -80, cola: 0 },
+    { caja_num: 5, instante: D('2026-07-10T10:00:00Z'), rssi_prom_dbm: -60, cola: 1 },
   ]);
   repo.leerBssid.mockResolvedValue([
-    { nodo_num: 2, bssid: '02A0B1000001', n: 90 }, { nodo_num: 2, bssid: '02A0B1000002', n: 10 },
-    { nodo_num: 3, bssid: '02A0B1000001', n: 100 }, { nodo_num: 5, bssid: '02A0B1000002', n: 50 },
+    { caja_num: 2, bssid: '02A0B1000001', n: 90 }, { caja_num: 2, bssid: '02A0B1000002', n: 10 },
+    { caja_num: 3, bssid: '02A0B1000001', n: 100 }, { caja_num: 5, bssid: '02A0B1000002', n: 50 },
   ]);
   repo.leerAps.mockResolvedValue([
     { ap_id: 1, nombre: 'AP-1', bssid: '02A0B1000001', lado: 'Lado del banco mecanico' },
     { ap_id: 2, nombre: 'AP-2', bssid: '02A0B1000002', lado: null },
   ]);
-  repo.leerReceptores.mockResolvedValue([{ nodo: 'Receptor banco 1', lugar: 'Banco 1', baliza: 'E0A5B0F00001' }]);
-  repo.leerInterrupciones.mockResolvedValue([{ clase: 'CORTE_ENERGIA', inicio: D('2026-07-09T10:00:00Z'), fin: null, duracion_min: null, linea: 2, nodos_afectados: 3 }]);
+  repo.leerReceptores.mockResolvedValue([]);
+  repo.leerInterrupciones.mockResolvedValue([{ clase: 'CORTE_ENERGIA', inicio: D('2026-07-09T10:00:00Z'), fin: null, duracion_min: null, linea: 2, cajas_afectadas: 3 }]);
   repo.leerUltimaLectura.mockResolvedValue(D('2026-07-21T13:00:00Z'));
 });
 
 describe('leerRedC3', () => {
   it('estado sin/debil/ok, orden y resumen', async () => {
     const r = await leerRedC3(P, AHORA);
-    expect(r.nodos.map((n) => n.nodoNum)).toEqual([2, 3, 5, 4, 38]); // línea, posición; receptor al final
+    expect(r.nodos.map((n) => n.nodoNum)).toEqual([2, 3, 5, 4]); // línea, posición
     const por = Object.fromEntries(r.nodos.map((n) => [n.nodoNum, n]));
     expect(por[2]).toMatchObject({ estado: 'ok', rssiAhora: -60, cola: 4, ap: 'AP-1', linea: 1, caja: 'L1-C01', cajaPosicion: 1, nombre: 'ND-2', rssiProm: -70, rssiMin: -82 });
     expect(por[3].estado).toBe('debil');
     expect(por[5].estado).toBe('sin'); // última lectura hace 2 h
     expect(por[4]).toMatchObject({ estado: 'sin', ultimaLectura: null, rssiAhora: null, rssiProm: null, ventanasBajo: null, ap: null, ventanasRecibidas: 0 });
-    expect(por[38]).toMatchObject({ nombre: 'Receptor banco 1', tipo: 'RECEPTOR_BANCO', ventanasEsperadas: null, estado: 'sin' });
-    expect(r.resumen).toMatchObject({ nodos: 5, conSenal: 2, debiles: 1, sinSenal: 3 });
+    expect(r.resumen).toMatchObject({ nodos: 4, conSenal: 2, debiles: 1, sinSenal: 2 });
     // ref = última lectura (11:55); la del nodo 5 (10:00) queda fuera de los 15 min
   });
 
   it('ref = fin de los datos: período ya cerrado no deja todo en sin', async () => {
-    repo.leerUltimas.mockResolvedValue([{ nodo_num: 2, instante: D('2026-07-21T13:00:00Z'), rssi_prom_dbm: -60, cola: 0 }, { nodo_num: 3, instante: D('2026-07-21T12:55:00Z'), rssi_prom_dbm: -80, cola: 0 }]);
+    repo.leerUltimas.mockResolvedValue([{ caja_num: 2, instante: D('2026-07-21T13:00:00Z'), rssi_prom_dbm: -60, cola: 0 }, { caja_num: 3, instante: D('2026-07-21T12:55:00Z'), rssi_prom_dbm: -80, cola: 0 }]);
     const r = await leerRedC3(P, D('2026-12-10T00:00:00Z'));
-    expect(r.resumen).toMatchObject({ conSenal: 2, debiles: 1, sinSenal: 3 });
+    expect(r.resumen).toMatchObject({ conSenal: 2, debiles: 1, sinSenal: 2 });
     expect(r.dias7[6]).toBe('2026-07-21');
   });
 
@@ -82,8 +81,8 @@ describe('leerRedC3', () => {
       { nombre: 'AP-1', bssid: '02A0B1000001', lado: 'Lado del banco mecanico', lineas: [1] },
       { nombre: 'AP-2', bssid: '02A0B1000002', lado: null, lineas: [2] },
     ]);
-    expect(r.receptores).toEqual([{ nodo: 'Receptor banco 1', lugar: 'Banco 1', balizaReferencia: 'E0A5B0F00001' }]);
-    expect(r.interrupciones[0]).toMatchObject({ clase: 'CORTE_ENERGIA', fin: null, linea: 2, nodosAfectados: 3 });
+    expect(r.receptores).toEqual([]);
+    expect(r.interrupciones[0]).toMatchObject({ clase: 'CORTE_ENERGIA', fin: null, linea: 2, cajasAfectadas: 3 });
     expect(r.dias7).toEqual(['2026-07-04', '2026-07-05', '2026-07-06', '2026-07-07', '2026-07-08', '2026-07-09', '2026-07-10']);
   });
 
@@ -110,7 +109,7 @@ describe('HTTP', () => {
   it('200 y 400 con sesión', async () => {
     const ok = await request(app).get('/api/red/c3').query(P).set('Authorization', `Bearer ${token}`);
     expect(ok.status).toBe(200);
-    expect(ok.body.nodos).toHaveLength(5);
+    expect(ok.body.nodos).toHaveLength(4);
     const mal = await request(app).get('/api/red/c3').query({ desde: 'x', hasta: 'y' }).set('Authorization', `Bearer ${token}`);
     expect(mal.status).toBe(400);
     expect(mal.body.error).toMatch(/ISO/);

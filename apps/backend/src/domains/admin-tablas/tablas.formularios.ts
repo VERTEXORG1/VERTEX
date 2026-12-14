@@ -1,5 +1,6 @@
-/* Tanda 2c-1 (Energía): definición de los formularios de edición. Cada campo = un parámetro del SP (sin «@»).
-   Todo el SQL es fijo; los valores de la petición solo viajan como parámetros tipados de mssql. */
+/* Definición de los formularios de edición (esquema v2). Cada campo = un parámetro del SP _v2 (sin «@»), salvo los campos
+   «selector» (objeto, accion, ficha…) que eligen el SP en spSegun. Todo el SQL es fijo; los valores de la petición solo viajan
+   como parámetros tipados de mssql. */
 import sql from 'mssql';
 import { ReglaError } from '../identity/identity.repository';
 import type { Parametro } from '../admin-planta/admin-planta.db';
@@ -29,6 +30,9 @@ export interface CampoDef extends CampoFormulario {
   fechaColombia?: boolean;
 }
 
+/** SP elegido y sus parámetros de campo; motivoParam cambia el nombre del parámetro del motivo; sinExtra omite @planta_codigo de la fila (PUT) */
+export interface SeleccionSp { sp: string; params: Parametro[]; motivoParam?: string; sinExtra?: boolean }
+
 export interface FormularioDef {
   tabla: string;
   edicion: Edicion;
@@ -43,9 +47,9 @@ export interface FormularioDef {
   /** Nombre del parámetro del motivo (por defecto «motivo»; sp_vx_equipo_mover lo recibe como «nota») */
   motivoParam?: string;
   /** 2c-3: elige el SP y los parámetros de campo según los valores de la fila (p. ej. asignar o retirar caja) */
-  spSegun?: (params: Parametro[]) => { sp: string; params: Parametro[] };
+  spSegun?: (params: Parametro[]) => SeleccionSp;
   /** 2c-5: igual que spSegun pero para el PUT (editar); si falta, el PUT usa `sp` */
-  spEditarSegun?: (params: Parametro[]) => { sp: string; params: Parametro[] };
+  spEditarSegun?: (params: Parametro[]) => SeleccionSp;
   /** 2c-6: el SP no recibe @motivo: el motivo se pide y se valida igual, pero no viaja (hoy ninguna tabla lo usa) */
   sinMotivo?: boolean;
   /** F07: tabla VAE sin alta desde Tablas (Usuarios): el POST responde 405 */
@@ -60,7 +64,7 @@ const LISTA_FIJA = (valores: string[]) => valores.map((v) => ({ valor: v, etique
 const fecha = (nombre: string, etiqueta: string, obligatorio: boolean, ayuda?: string): CampoDef => ({ nombre, etiqueta, tipo: 'fecha', obligatorio, sql: 'date', ...(ayuda ? { ayuda } : {}) });
 const fuenteTexto: CampoDef = { nombre: 'fuente', etiqueta: 'Fuente', tipo: 'texto', obligatorio: true, sql: 'nvarchar:300' };
 const estimado: CampoDef = { nombre: 'es_estimado', etiqueta: 'Estimado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'true' };
-const plantaOpc = (obligatorio: boolean): CampoDef => ({ nombre: 'planta_id', etiqueta: 'Planta', tipo: 'lista', obligatorio, sql: 'guid', fuente: 'plantas' });
+const plantaOpc = (obligatorio: boolean): CampoDef => ({ nombre: 'planta_num', etiqueta: 'Planta', tipo: 'lista', obligatorio, sql: 'tinyint', fuente: 'plantas' });
 const num = (nombre: string, etiqueta: string, obligatorio: boolean, p: number, s: number, ayuda?: string): CampoDef =>
   ({ nombre, etiqueta, tipo: 'numero', obligatorio, sql: `dec:${p}:${s}`, ...(ayuda ? { ayuda } : {}) });
 
@@ -73,53 +77,62 @@ const ent = (nombre: string, etiqueta: string, obligatorio: boolean, spec: strin
 const bool = (nombre: string, etiqueta: string): CampoDef => ({ nombre, etiqueta, tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'true' });
 const plantaCod: CampoDef = lista('planta_codigo', 'Planta', false, 'varchar:20', 'plantas_cod', { clave: true });
 
+/** Selección de campos por nombre y utilidades para armar la lista de parámetros de cada SP */
+const pick = (params: Parametro[], nombres: string[]): Parametro[] => params.filter((p) => nombres.includes(p[0]));
+const valorDe = (params: Parametro[], nombre: string): unknown => params.find((p) => p[0] === nombre)?.[2];
+const hay = (v: unknown) => v !== undefined && v !== null && v !== '';
+const exigir = (params: Parametro[], nombre: string, etiqueta: string): void => {
+  if (!hay(valorDe(params, nombre))) throw new ReglaError(400, `${etiqueta}: es obligatorio.`);
+};
+/** Renombra un parámetro (el campo del formulario → el parámetro del SP) */
+const ren = (params: Parametro[], de: string, a: string): Parametro[] => params.filter((p) => p[0] === de).map((p) => [a, p[1], p[2]] as Parametro);
+
 export const FORMULARIOS: Record<string, FormularioDef> = {
-  MedidoresEnergia: {
-    tabla: 'MedidoresEnergia', edicion: 'VAE', sp: 'dbo.sp_vx_medidor_guardar', idParam: 'medidor_id',
-    campos: [
-      { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true, sql: 'varchar:20' },
-      { nombre: 'alcance', etiqueta: 'Alcance', tipo: 'lista', obligatorio: true, sql: 'varchar:6', opciones: LISTA_FIJA(['LINEA', 'AREA', 'PLANTA']) },
-      plantaOpc(false),
-      { nombre: 'linea_id', etiqueta: 'Línea', tipo: 'lista', obligatorio: false, sql: 'guid', fuente: 'lineas' },
-      { nombre: 'area_id', etiqueta: 'Área', tipo: 'lista', obligatorio: false, sql: 'guid', fuente: 'areas' },
-      { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'true' },
-    ],
-  },
+  // ───── Energía ─────
+  // Medidores: sin tabla propia en v2 (el medidor es la clave de cada lectura): no hay formulario MedidoresEnergia
+  // (sp_vx_medidor_guardar_v2 solo responde 50400). Se registra la lectura con el medidor_codigo.
   LecturasMedidorEnergia: {
-    tabla: 'LecturasMedidorEnergia', edicion: 'H', sp: 'dbo.sp_vx_medidor_lectura_registrar',
+    tabla: 'LecturasMedidorEnergia', edicion: 'H', sp: 'dbo.sp_vx_medidor_lectura_registrar_v2',
     campos: [
-      { nombre: 'medidor_id', etiqueta: 'Medidor', tipo: 'lista', obligatorio: true, sql: 'int', fuente: 'medidores' },
+      txt('medidor_codigo', 'Medidor', true, 'varchar:20', { ayuda: 'código del medidor; el medidor ya no es una tabla: es la clave de la lectura' }),
+      { nombre: 'alcance', etiqueta: 'Alcance', tipo: 'lista', obligatorio: true, sql: 'varchar:6', opciones: LISTA_FIJA(['LINEA', 'AREA', 'PLANTA']) },
+      lista('sistema_id', 'Sistema', false, 'smallint', 'sistemas_lineas', { ayuda: 'obligatorio con alcance LINEA; prohibido con AREA o PLANTA' }),
       fecha('periodo_desde', 'Periodo desde', true),
       fecha('periodo_hasta', 'Periodo hasta', true),
       num('kwh', 'kWh', true, 12, 1),
       { nombre: 'fuente', etiqueta: 'Fuente', tipo: 'lista', obligatorio: true, sql: 'varchar:10', opciones: LISTA_FIJA(['CONTADOR', 'FACTURA', 'MINADO']) },
     ],
   },
-  TarifasEnergia: {
-    tabla: 'TarifasEnergia', edicion: 'H', sp: 'dbo.sp_vx_tarifa_energia_guardar',
-    campos: [
-      plantaOpc(true),
-      { nombre: 'franja', etiqueta: 'Franja', tipo: 'lista', obligatorio: false, sql: 'varchar:30', fuente: 'cat:FRANJA_TARIFA', porDefecto: 'UNICA' },
-      num('cop_kwh', 'COP/kWh', true, 10, 2),
-      fecha('desde', 'Desde', true),
-      fecha('hasta', 'Hasta', false, 'vacío = vigencia abierta'),
-      fuenteTexto, estimado,
-    ],
-  },
+  // CostosUnitarios absorbe TarifasEnergia: con «COP/kWh» se guarda una tarifa (sp_vx_tarifa_energia_guardar_v2);
+  // con «Concepto» un costo (sp_vx_costo_unitario_guardar_v2).
   CostosUnitarios: {
-    tabla: 'CostosUnitarios', edicion: 'H', sp: 'dbo.sp_vx_costo_unitario_guardar',
+    tabla: 'CostosUnitarios', edicion: 'H', sp: 'dbo.sp_vx_costo_unitario_guardar_v2',
     campos: [
-      { nombre: 'concepto', etiqueta: 'Concepto', tipo: 'lista', obligatorio: true, sql: 'varchar:30', fuente: 'cat:CONCEPTO_COSTO' },
-      num('valor_cop', 'Valor COP', false, 12, 2, 'valor único o rango mínimo–máximo'),
-      num('valor_min_cop', 'Mínimo COP', false, 12, 2, 'valor único o rango mínimo–máximo'),
-      num('valor_max_cop', 'Máximo COP', false, 12, 2, 'valor único o rango mínimo–máximo'),
+      { nombre: 'concepto', etiqueta: 'Concepto (costo)', tipo: 'lista', obligatorio: false, sql: 'varchar:30', fuente: 'cat:CONCEPTO_COSTO', ayuda: 'solo para costos; vacío si es una tarifa' },
+      { nombre: 'franja', etiqueta: 'Franja (tarifa)', tipo: 'lista', obligatorio: false, sql: 'varchar:30', fuente: 'cat:FRANJA_TARIFA', ayuda: 'solo para tarifas; vacío = UNICA' },
+      num('cop_kwh', 'COP/kWh (tarifa)', false, 10, 2, 'solo para tarifas'),
+      num('valor_cop', 'Valor COP', false, 12, 2, 'costo: valor único o rango mínimo–máximo'),
+      num('valor_min_cop', 'Mínimo COP', false, 12, 2, 'costo: valor único o rango mínimo–máximo'),
+      num('valor_max_cop', 'Máximo COP', false, 12, 2, 'costo: valor único o rango mínimo–máximo'),
       fecha('desde', 'Desde', true),
       fecha('hasta', 'Hasta', false, 'vacío = vigencia abierta'),
       fuenteTexto, estimado, plantaOpc(false),
     ],
+    spSegun: (params) => {
+      const costo = ['concepto', 'valor_cop', 'valor_min_cop', 'valor_max_cop'].some((n) => hay(valorDe(params, n)));
+      if (hay(valorDe(params, 'cop_kwh'))) {
+        if (costo) throw new ReglaError(400, 'Indica una tarifa (COP/kWh) o un costo (concepto y valor), no ambos.');
+        const base = pick(params, ['desde', 'cop_kwh', 'fuente', 'planta_num', 'hasta', 'es_estimado']);
+        const franja = params.find((p) => p[0] === 'franja');
+        return { sp: 'dbo.sp_vx_tarifa_energia_guardar_v2', params: [...base, ['franja', sql.VarChar(30), hay(franja?.[2]) ? franja?.[2] : 'UNICA']] };
+      }
+      if (!hay(valorDe(params, 'concepto'))) throw new ReglaError(400, 'Indica la tarifa (COP/kWh) o el concepto del costo.');
+      if (hay(valorDe(params, 'franja'))) throw new ReglaError(400, 'La franja solo aplica a las tarifas.');
+      return { sp: 'dbo.sp_vx_costo_unitario_guardar_v2', params: pick(params, ['concepto', 'valor_cop', 'valor_min_cop', 'valor_max_cop', 'desde', 'hasta', 'fuente', 'es_estimado', 'planta_num']) };
+    },
   },
   PreciosProducto: {
-    tabla: 'PreciosProducto', edicion: 'H', sp: 'dbo.sp_vx_precio_producto_guardar',
+    tabla: 'PreciosProducto', edicion: 'H', sp: 'dbo.sp_vx_precio_producto_guardar_v2',
     campos: [
       { nombre: 'producto_id', etiqueta: 'Producto', tipo: 'lista', obligatorio: false, sql: 'int', fuente: 'productos' },
       { nombre: 'formato_id', etiqueta: 'Formato', tipo: 'lista', obligatorio: false, sql: 'int', fuente: 'formatos' },
@@ -131,138 +144,149 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   PreciosRepuesto: {
-    tabla: 'PreciosRepuesto', edicion: 'H', sp: 'dbo.sp_vx_precio_repuesto_guardar',
+    tabla: 'PreciosRepuesto', edicion: 'H', sp: 'dbo.sp_vx_precio_repuesto_guardar_v2',
     campos: [
-      { nombre: 'repuesto_id', etiqueta: 'Repuesto', tipo: 'lista', obligatorio: true, sql: 'int', fuente: 'repuestos' },
+      { nombre: 'repuesto_id', etiqueta: 'Repuesto', tipo: 'lista', obligatorio: true, sql: 'smallint', fuente: 'repuestos' },
       num('cop_unidad', 'COP/unidad', true, 12, 2),
       fecha('desde', 'Desde', true),
       fecha('hasta', 'Hasta', false, 'vacío = vigencia abierta'),
       fuenteTexto, plantaOpc(false),
     ],
   },
-  // ───── Tanda 2c-2 (Planta): los SP se identifican por códigos; el PUT toma las claves de la fila (porFila) ─────
+  // ───── Planta: los SP se identifican por códigos; el PUT toma las claves de la fila (porFila) ─────
   Plantas: {
-    tabla: 'Plantas', edicion: 'VAE', sp: 'dbo.sp_vx_planta_guardar', porFila: true,
+    tabla: 'Plantas', edicion: 'VAE', sp: 'dbo.sp_vx_planta_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:20', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
       txt('ciudad', 'Ciudad', false, 'nvarchar:80'),
-      txt('descripcion', 'Descripción', false, 'nvarchar:300'),
       txt('zona_horaria', 'Zona horaria', false, 'varchar:40'),
       txt('moneda', 'Moneda', false, 'varchar:3'),
       bool('opera_24_7', 'Opera 24/7'),
       bool('activo', 'Activo'),
     ],
   },
-  Areas: {
-    tabla: 'Areas', edicion: 'VAE', sp: 'dbo.sp_vx_area_guardar', porFila: true,
+  // Areas → Secciones (sp_vx_area_guardar_v2); Secciones no tiene descripción ni totalizador
+  Secciones: {
+    tabla: 'Secciones', edicion: 'VAE', sp: 'dbo.sp_vx_area_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       { ...plantaCod },
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      txt('descripcion', 'Descripción', false, 'nvarchar:300'),
+      ent('orden', 'Orden', false, 'tinyint', { ayuda: 'vacío = el siguiente' }),
       bool('activo', 'Activo'),
-      bool('tiene_totalizador', 'Tiene totalizador'),
     ],
   },
-  Lineas: {
-    tabla: 'Lineas', edicion: 'VAE', sp: 'dbo.sp_vx_linea_guardar', porFila: true,
+  // Lineas → Sistemas (sp_vx_linea_guardar_v2); area_codigo = código de la sección
+  Sistemas: {
+    tabla: 'Sistemas', edicion: 'VAE', sp: 'dbo.sp_vx_linea_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       { ...plantaCod },
       ent('numero', 'Número', false, 'tinyint', { ayuda: 'vacío = el siguiente de la planta' }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      lista('area_codigo', 'Área', false, 'varchar:30', 'areas_cod'),
+      lista('area_codigo', 'Sección', false, 'varchar:30', 'secciones_cod'),
       lista('lado_codigo', 'Lado', false, 'varchar:30', 'cat:LADO_PLANTA'),
       txt('centro_costo', 'Centro de costo', false, 'varchar:20'),
-      txt('descripcion', 'Descripción', false, 'nvarchar:300'),
+      { nombre: 'tipo', etiqueta: 'Tipo', tipo: 'lista', obligatorio: false, sql: 'varchar:14', opciones: LISTA_FIJA(['transporte', 'proceso', 'almacenamiento']), ayuda: 'vacío = transporte al crear' },
       bool('activo', 'Activo'),
     ],
   },
-  TramosLinea: {
-    tabla: 'TramosLinea', edicion: 'VAE', sp: 'dbo.sp_vx_tramo_guardar', porFila: true, plantaDeFila: true,
+  // TramosLinea → Tramos (sp_vx_tramo_guardar_v2); linea_codigo = código del sistema; «proceso» se reemplaza por «tipo»
+  Tramos: {
+    tabla: 'Tramos', edicion: 'VAE', sp: 'dbo.sp_vx_tramo_guardar_v2', porFila: true, plantaDeFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:20', { clave: true }),
-      lista('linea_codigo', 'Línea', true, 'varchar:30', 'lineas_cod', { clave: true }),
+      lista('linea_codigo', 'Sistema', true, 'varchar:30', 'sistemas_cod', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      ent('orden', 'Orden', false, 'smallint', { ayuda: 'vacío = el siguiente de la línea' }),
-      txt('proceso', 'Proceso', false, 'nvarchar:60'),
+      ent('orden', 'Orden', false, 'smallint', { ayuda: 'vacío = el siguiente del sistema' }),
+      { nombre: 'tipo', etiqueta: 'Tipo', tipo: 'lista', obligatorio: false, sql: 'varchar:14', opciones: LISTA_FIJA(['tramo_linea', 'mesa', 'surtidor', 'ducto', 'banda']), ayuda: 'vacío = tramo_linea al crear' },
       num('longitud_m', 'Longitud (m)', false, 7, 2),
       num('velocidad_nominal_m_min', 'Velocidad nominal (m/min)', false, 6, 2),
-      num('m_min_por_hz', 'm/min por Hz', false, 8, 4, 'vacío = velocidad ÷ frecuencia nominal de la línea'),
+      num('m_min_por_hz', 'm/min por Hz', false, 8, 4, 'vacío = velocidad ÷ frecuencia nominal del sistema'),
       bool('activo', 'Activo'),
     ],
   },
-  CajasInversores: {
-    tabla: 'CajasInversores', edicion: 'VAE', sp: 'dbo.sp_vx_caja_guardar', porFila: true, plantaDeFila: true,
+  // CajasInversores + Nodos + AsignacionNodoCaja → Cajas: la caja lleva su ESP32 (mac, firmware, intervalo).
+  // POST/PUT = sp_vx_caja_guardar_v2; PUT con «mac_nuevo» = sp_vx_nodo_asignar_caja_v2 (reemplaza el ESP32 de la caja).
+  Cajas: {
+    tabla: 'Cajas', edicion: 'VAE', sp: 'dbo.sp_vx_caja_guardar_v2', porFila: true, plantaDeFila: true,
     campos: [
-      lista('linea_codigo', 'Línea', true, 'varchar:30', 'lineas_cod', { clave: true }),
+      lista('sistema_codigo', 'Sistema', true, 'varchar:30', 'sistemas_cod', { clave: true }),
       ent('posicion', 'Posición', true, 'tinyint', { clave: true }),
-      ent('tomas', 'Tomas', false, 'tinyint', { ayuda: 'tomas activas de la caja' }),
+      txt('codigo', 'Código de la caja', false, 'varchar:8', { clave: true, soloAlEditar: true, ayuda: 'lo calcula el sistema (L<n>-C<pp>); solo lectura' }),
       lista('tramo_codigo', 'Tramo', false, 'varchar:20', 'tramos_cod', { ayuda: 'vacío = sin tramo', vacioDesliga: true }),
-      txt('ubicacion', 'Ubicación', false, 'nvarchar:200'),
       txt('observaciones', 'Observaciones', false, 'nvarchar:500'),
       txt('guardamotor_riel', 'Guardamotor / riel', false, 'nvarchar:40'),
+      txt('mac', 'MAC del ESP32', true, 'varchar:12', { clave: true, ayuda: '12 hexadecimales sin separadores; en una caja existente no cambia aquí (usar «MAC nueva»)' }),
+      txt('firmware', 'Firmware', false, 'varchar:40'),
+      ent('intervalo_envio_min', 'Intervalo de envío (min)', false, 'smallint', { min: 1, max: 1440, ayuda: 'de 1 a 1440; vacío = parámetro INTERVALO_ENVIO_MIN' }),
       bool('activa', 'Activa'),
+      txt('mac_nuevo', 'MAC nueva (reemplazar ESP32)', false, 'varchar:17', { soloAlEditar: true, ayuda: 'solo al editar: cambia el ESP32 de la caja' }),
+      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', soloAlEditar: true },
     ],
+    spEditarSegun: (params) => {
+      if (hay(valorDe(params, 'mac_nuevo'))) {
+        return {
+          sp: 'dbo.sp_vx_nodo_asignar_caja_v2',
+          params: [...ren(params, 'mac_nuevo', 'mac'), ...ren(params, 'codigo', 'caja_codigo'), ...pick(params, ['confirmar_traslado', 'firmware'])],
+          sinExtra: true,
+        };
+      }
+      return { sp: 'dbo.sp_vx_caja_guardar_v2', params: params.filter((p) => !['codigo', 'mac_nuevo', 'confirmar_traslado'].includes(p[0])) };
+    },
   },
-  Lugares: {
-    tabla: 'Lugares', edicion: 'VAE', sp: 'dbo.sp_vx_lugar_guardar', idParam: 'lugar_id', porFila: true,
+  // Lugares → Ubicaciones (sp_vx_lugar_guardar_v2); sin caja ni tramo
+  Ubicaciones: {
+    tabla: 'Ubicaciones', edicion: 'VAE', sp: 'dbo.sp_vx_lugar_guardar_v2', idParam: 'lugar_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:20', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
       lista('tipo_codigo', 'Tipo', true, 'varchar:30', 'cat:TIPO_LUGAR'),
-      lista('padre_codigo', 'Dentro de', false, 'varchar:20', 'lugares_cod', { ayuda: 'vacío = sin padre', vacioDesliga: true }),
-      lista('linea_codigo', 'Línea', false, 'varchar:30', 'lineas_cod', { vacioDesliga: true }),
-      txt('caja_codigo', 'Caja', false, 'varchar:8', { vacioDesliga: true }),
-      lista('tramo_codigo', 'Tramo', false, 'varchar:20', 'tramos_cod', { vacioDesliga: true }),
+      lista('padre_codigo', 'Dentro de', false, 'varchar:20', 'ubicaciones_cod', { ayuda: 'vacío = sin padre', vacioDesliga: true }),
+      lista('linea_codigo', 'Sistema', false, 'varchar:30', 'sistemas_cod', { vacioDesliga: true }),
       txt('referencia', 'Referencia', false, 'nvarchar:200'),
       num('x_m', 'X (m)', false, 7, 2), num('y_m', 'Y (m)', false, 7, 2),
       num('ancho_m', 'Ancho (m)', false, 7, 2), num('alto_m', 'Alto (m)', false, 7, 2),
       bool('activa', 'Activa'),
     ],
   },
-  UbicacionesActivo: {
-    tabla: 'UbicacionesActivo', edicion: 'H', sp: 'dbo.sp_vx_equipo_mover', motivoParam: 'nota',
+  // UbicacionesActivo + TomaInversorHistorial → MovimientosEquipo (accion MOVER = sp_vx_equipo_mover_v2; ASIGNAR_TOMA = sp_vx_inversor_asignar_toma_v2)
+  MovimientosEquipo: {
+    tabla: 'MovimientosEquipo', edicion: 'H', sp: 'dbo.sp_vx_equipo_mover_v2',
     campos: [
-      { nombre: 'tipo_activo', etiqueta: 'Tipo de activo', tipo: 'lista', obligatorio: true, sql: 'varchar:10', opciones: LISTA_FIJA(['EQUIPO', 'NODO', 'CAJA', 'COMPONENTE']) },
-      txt('activo_id', 'Activo', true, 'varchar:40', { ayuda: 'código del equipo o la caja, MAC del nodo o GUID' }),
-      lista('lugar_id', 'Lugar', true, 'int', 'lugares_id'),
+      { nombre: 'accion', etiqueta: 'Acción', tipo: 'lista', obligatorio: true, sql: 'varchar:12', opciones: LISTA_FIJA(['MOVER', 'ASIGNAR_TOMA']), porDefecto: 'MOVER', ayuda: 'MOVER: poner un equipo en una ubicación o inversor · ASIGNAR_TOMA: poner un inversor en la posición de una caja' },
+      { nombre: 'tipo_activo', etiqueta: 'Tipo de activo', tipo: 'lista', obligatorio: false, sql: 'varchar:10', opciones: LISTA_FIJA(['EQUIPO']), porDefecto: 'EQUIPO', ayuda: 'MOVER: solo EQUIPO' },
+      lista('activo_id', 'Equipo', false, 'varchar:40', 'equipos', { ayuda: 'MOVER: código del equipo' }),
+      lista('ubicacion_id', 'Ubicación', false, 'smallint', 'ubicaciones_id', { ayuda: 'MOVER: opcional si se da el inversor' }),
       { nombre: 'fuente', etiqueta: 'Fuente', tipo: 'lista', obligatorio: false, sql: 'varchar:7', opciones: LISTA_FIJA(['MANUAL', 'BALIZA', 'SONDA']), porDefecto: 'MANUAL' },
-      fecha('desde', 'Desde', false, 'vacío = ahora'),
-      ent('confianza_pct', 'Confianza (%)', false, 'tinyint', { ayuda: 'obligatoria si la fuente es BALIZA o SONDA (0–100)' }),
-      txt('inversor_serie', 'Serie del inversor', false, 'varchar:50', { ayuda: 'solo si el lugar es una caja' }),
-      ent('toma_numero', 'Número de toma', false, 'tinyint', { ayuda: 'solo si el lugar es una caja' }),
-    ],
-  },
-  // ───── Tanda 2c-3 (Red) ─────
-  Nodos: {
-    tabla: 'Nodos', edicion: 'VAE', sp: 'dbo.sp_vx_nodo_registrar_editar', porFila: true,
-    campos: [
-      txt('mac', 'MAC', true, 'varchar:17', { clave: true }),
-      txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      { nombre: 'tipo', etiqueta: 'Tipo', tipo: 'lista', obligatorio: false, sql: 'varchar:14', opciones: LISTA_FIJA(['CAJA', 'PILOTO', 'RECEPTOR_BANCO']) },
-      fecha('fecha_instalacion', 'Fecha de instalación', false, 'vacío = hoy al registrar'),
-      ent('intervalo_envio_min', 'Intervalo de envío (min)', false, 'int', { min: 1, max: 1440, ayuda: 'de 1 a 1440; vacío = parámetro INTERVALO_REGISTRO_MIN' }),
-      lista('dispositivo_codigo', 'Dispositivo', false, 'varchar:50', 'dispositivos_nodo'),
-      lista('lugar_id', 'Lugar', false, 'int', 'lugares_id', { ayuda: 'vacío = quitar el lugar al editar', vacioValor: -1 }),
-    ],
-  },
-  AsignacionNodoCaja: {
-    tabla: 'AsignacionNodoCaja', edicion: 'H', sp: 'dbo.sp_vx_nodo_asignar_caja',
-    campos: [
-      lista('mac', 'Nodo', true, 'varchar:17', 'nodos_caja'),
-      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { ayuda: 'vacío = retirar el nodo de su caja' }),
-      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false' },
+      fecha('desde', 'Desde', false, 'MOVER: vacío = ahora'),
+      ent('confianza_pct', 'Confianza (%)', false, 'tinyint', { ayuda: 'MOVER: obligatoria si la fuente es BALIZA o SONDA (0–100)' }),
+      lista('inversor_num', 'Inversor', false, 'smallint', 'inversores_num', { ayuda: 'MOVER: inversor donde queda el equipo' }),
+      lista('motor_id', 'Motor', false, 'smallint', 'motores_id', { ayuda: 'MOVER: motor conectado al inversor en el tramo' }),
+      lista('serie', 'Inversor (serie)', false, 'varchar:50', 'inversores', { ayuda: 'ASIGNAR_TOMA' }),
+      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { ayuda: 'ASIGNAR_TOMA' }),
+      ent('toma_numero', 'Posición en la caja', false, 'tinyint', { ayuda: 'ASIGNAR_TOMA: posición (toma) de la caja' }),
+      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'ASIGNAR_TOMA: vacío = toma sin CERO' }),
+      lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores', { ayuda: 'ASIGNAR_TOMA' }),
+      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'ASIGNAR_TOMA' },
     ],
     spSegun: (params) => {
-      const caja = params.find((p) => p[0] === 'caja_codigo')?.[2];
-      if (caja == null || caja === '') return { sp: 'dbo.sp_vx_nodo_retirar_caja', params: params.filter((p) => p[0] === 'mac') };
-      return { sp: 'dbo.sp_vx_nodo_asignar_caja', params };
+      const accion = valorDe(params, 'accion');
+      if (accion === 'ASIGNAR_TOMA') {
+        for (const [n, e] of [['serie', 'Inversor (serie)'], ['caja_codigo', 'Caja'], ['toma_numero', 'Posición en la caja']] as const) exigir(params, n, e);
+        return { sp: 'dbo.sp_vx_inversor_asignar_toma_v2', params: pick(params, ['serie', 'caja_codigo', 'toma_numero', 'cero_codigo', 'motor_codigo', 'confirmar_traslado']) };
+      }
+      exigir(params, 'activo_id', 'Equipo');
+      if (!hay(valorDe(params, 'ubicacion_id')) && !hay(valorDe(params, 'inversor_num'))) throw new ReglaError(400, 'Indica la ubicación o el inversor.');
+      return { sp: 'dbo.sp_vx_equipo_mover_v2', params: pick(params, ['tipo_activo', 'activo_id', 'ubicacion_id', 'fuente', 'confianza_pct', 'desde', 'inversor_num', 'motor_id']), motivoParam: 'nota' };
     },
   },
+  // ───── Red ─────
+  // Nodos, Dispositivos y AsignacionNodoCaja ya no existen: el ESP32 es parte de la caja (formulario Cajas).
+  // sp_vx_nodo_retirar_caja_v2 solo responde 50400 (el ESP32 no se retira): no hay formulario.
   PuntosAcceso: {
-    tabla: 'PuntosAcceso', edicion: 'VAE', sp: 'dbo.sp_vx_punto_acceso_guardar', porFila: true,
+    tabla: 'PuntosAcceso', edicion: 'VAE', sp: 'dbo.sp_vx_punto_acceso_guardar_v2', porFila: true,
     campos: [
       { ...plantaCod },
       txt('nombre', 'Nombre', true, 'varchar:20', { clave: true }),
@@ -272,52 +296,52 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       bool('activo', 'Activo'),
     ],
   },
-  // ───── Tanda 2c-4 (Parámetros y catálogos): SP por código; el PUT toma las claves de la fila (porFila) ─────
-  CatalogosValores: {
-    tabla: 'CatalogosValores', edicion: 'VAE', sp: 'dbo.sp_vx_catalogo_valor_guardar', porFila: true,
+  // ───── Parámetros y catálogos ─────
+  Catalogos: {
+    tabla: 'Catalogos', edicion: 'VAE', sp: 'dbo.sp_vx_catalogo_valor_guardar_v2', porFila: true,
     campos: [
       txt('catalogo', 'Catálogo', true, 'varchar:30', { clave: true, ayuda: 'LADO_PLANTA, TIPO_LUGAR…; uno nuevo nace con su primer valor' }),
-      txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
-      txt('nombre', 'Nombre', true, 'nvarchar:100'),
+      txt('codigo', 'Código', true, 'varchar:80', { clave: true }),
+      txt('nombre', 'Nombre', true, 'nvarchar:300'),
       ent('orden', 'Orden', false, 'smallint', { ayuda: 'vacío = el siguiente' }),
       bool('activo', 'Activo'),
     ],
   },
+  // TiposEquipo absorbe PerfilesEquipo: cada fila es un perfil (CERO_SIMPLE…) de un grupo (CERO…).
+  // Con «grupo» (tipo_equipo_codigo) = sp_vx_perfil_equipo_guardar_v2; sin él al agregar = sp_vx_tipo_equipo_guardar_v2 (crea un grupo nuevo).
   TiposEquipo: {
-    tabla: 'TiposEquipo', edicion: 'VAE', sp: 'dbo.sp_vx_tipo_equipo_guardar', porFila: true,
+    tabla: 'TiposEquipo', edicion: 'VAE', sp: 'dbo.sp_vx_perfil_equipo_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
-      txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      txt('descripcion', 'Descripción', false, 'nvarchar:300'),
-      { nombre: 'es_movil', etiqueta: 'Es móvil', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'true' }, // DEFAULT de tabla = 1 (V018)
-      { nombre: 'usa_roles', etiqueta: 'Usa roles', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false' }, // DEFAULT de tabla = 0 (V018)
-      txt('prefijo_codigo', 'Prefijo de código', false, 'varchar:10'),
-      bool('activo', 'Activo'),
-    ],
-  },
-  PerfilesEquipo: {
-    tabla: 'PerfilesEquipo', edicion: 'VAE', sp: 'dbo.sp_vx_perfil_equipo_guardar', porFila: true,
-    campos: [
-      txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
-      lista('tipo_equipo_codigo', 'Tipo de equipo', true, 'varchar:30', 'tipos_equipo', { clave: true }),
+      lista('tipo_equipo_codigo', 'Grupo', false, 'varchar:30', 'tipos_equipo_grupo', { clave: true, ayuda: 'vacío al agregar = crear un grupo nuevo con este código' }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
       txt('descripcion', 'Descripción', false, 'nvarchar:500'),
       ent('motores_esperados', 'Motores esperados', false, 'tinyint'),
       ent('sondas_esperadas', 'Sondas esperadas', false, 'tinyint'),
-      ent('tomas_esperadas', 'Tomas esperadas', false, 'tinyint'),
+      ent('inversores_esperados', 'Inversores esperados', false, 'tinyint'),
       txt('funciones', 'Funciones', false, 'varchar:400', { ayuda: 'códigos de FuncionesMotor separados por coma; si se envía reemplaza las del perfil' }),
+      { nombre: 'es_movil', etiqueta: 'Es móvil (grupo nuevo)', tipo: 'booleano', obligatorio: false, sql: 'bit', soloAlAgregar: true, ayuda: 'solo al crear un grupo nuevo' },
+      { nombre: 'usa_roles', etiqueta: 'Usa roles (grupo nuevo)', tipo: 'booleano', obligatorio: false, sql: 'bit', soloAlAgregar: true, ayuda: 'solo al crear un grupo nuevo' },
+      txt('prefijo_codigo', 'Prefijo de código (grupo nuevo)', false, 'varchar:10', { soloAlAgregar: true, ayuda: 'solo al crear un grupo nuevo' }),
       bool('activo', 'Activo'),
     ],
+    spSegun: (params) => {
+      if (hay(valorDe(params, 'tipo_equipo_codigo'))) {
+        return { sp: 'dbo.sp_vx_perfil_equipo_guardar_v2', params: pick(params, ['codigo', 'tipo_equipo_codigo', 'nombre', 'descripcion', 'motores_esperados', 'sondas_esperadas', 'inversores_esperados', 'funciones', 'activo']) };
+      }
+      return { sp: 'dbo.sp_vx_tipo_equipo_guardar_v2', params: pick(params, ['codigo', 'nombre', 'descripcion', 'es_movil', 'usa_roles', 'prefijo_codigo', 'activo']) };
+    },
+    spEditarSegun: (params) => ({ sp: 'dbo.sp_vx_perfil_equipo_guardar_v2', params: pick(params, ['codigo', 'tipo_equipo_codigo', 'nombre', 'descripcion', 'motores_esperados', 'sondas_esperadas', 'inversores_esperados', 'funciones', 'activo']) }),
   },
 
-  // ───── Tanda 2c-5 (Eléctrico) ─────
+  // ───── Eléctrico ─────
   Motores: {
-    tabla: 'Motores', edicion: 'VAE', sp: 'dbo.sp_vx_motor_guardar', porFila: true,
+    tabla: 'Motores', edicion: 'VAE', sp: 'dbo.sp_vx_motor_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
       lista('funcion_codigo', 'Función', true, 'varchar:20', 'funciones_motor'),
-      lista('tipo_equipo_codigo', 'Tipo de equipo', false, 'varchar:30', 'tipos_equipo', { ayuda: 'solo si la función existe en varios tipos' }),
+      lista('tipo_equipo_codigo', 'Grupo de equipo', false, 'varchar:30', 'tipos_equipo_grupo', { ayuda: 'solo si la función existe en varios grupos' }),
       txt('marca', 'Marca', false, 'nvarchar:40'),
       txt('modelo', 'Modelo', false, 'nvarchar:100'),
       txt('fabricante', 'Fabricante', false, 'nvarchar:100'),
@@ -333,6 +357,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       num('factor_servicio', 'Factor de servicio', false, 3, 2),
       { nombre: 'placa_verificada', etiqueta: 'Placa verificada', tipo: 'booleano', obligatorio: false, sql: 'bit', ayuda: 'exige la corriente nominal' },
       { nombre: 'conexion', etiqueta: 'Conexión', tipo: 'lista', obligatorio: false, sql: 'varchar:4', opciones: LISTA_FIJA(['Y', 'D', 'D_Y']) },
+      txt('regimen_alterno_json', 'Régimen alterno (JSON)', false, 'nvarchar:600'),
       num('corriente_nominal_alt_a', 'Corriente nominal alterna (A)', false, 6, 2),
       ent('voltaje_trabajo_v', 'Voltaje de trabajo (V)', false, 'smallint'),
       txt('clase_eficiencia', 'Clase de eficiencia', false, 'varchar:4'),
@@ -347,17 +372,18 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       bool('activo', 'Activo'),
     ],
   },
+  // FuncionesMotor ahora cuelga del tipo (perfil) de equipo: tipo_equipo_codigo = código de TiposEquipo
   FuncionesMotor: {
-    tabla: 'FuncionesMotor', edicion: 'VAE', sp: 'dbo.sp_vx_funcion_motor_guardar', porFila: true,
+    tabla: 'FuncionesMotor', edicion: 'VAE', sp: 'dbo.sp_vx_funcion_motor_guardar_v2', porFila: true,
     campos: [
-      lista('tipo_equipo_codigo', 'Tipo de equipo', true, 'varchar:30', 'tipos_equipo', { clave: true }),
+      lista('tipo_equipo_codigo', 'Tipo de equipo', true, 'varchar:30', 'tipos_equipo_codigo', { clave: true }),
       txt('codigo', 'Código', true, 'varchar:20', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:60'),
       bool('activo', 'Activo'),
     ],
   },
   ModelosInversor: {
-    tabla: 'ModelosInversor', edicion: 'VAE', sp: 'dbo.sp_vx_modelo_inversor_guardar', porFila: true,
+    tabla: 'ModelosInversor', edicion: 'VAE', sp: 'dbo.sp_vx_modelo_inversor_guardar_v2', porFila: true,
     campos: [
       txt('marca', 'Marca', true, 'nvarchar:60', { clave: true }),
       txt('modelo', 'Modelo', true, 'nvarchar:60', { clave: true }),
@@ -365,12 +391,12 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       txt('funciones_modbus', 'Funciones Modbus', false, 'varchar:20'),
       ent('baudios', 'Baudios', false, 'int', { min: 1, max: 4000000 }),
       { nombre: 'paridad', etiqueta: 'Paridad', tipo: 'lista', obligatorio: false, sql: 'varchar:1', opciones: LISTA_FIJA(['N', 'E', 'O']) },
-      txt('notas', 'Notas', false, 'nvarchar:300'),
+      txt('notas', 'Notas', false, 'nvarchar:600'),
       bool('activo', 'Activo'),
     ],
   },
   MapaRegistrosInversor: {
-    tabla: 'MapaRegistrosInversor', edicion: 'H', sp: 'dbo.sp_vx_mapa_registros_guardar',
+    tabla: 'MapaRegistrosInversor', edicion: 'H', sp: 'dbo.sp_vx_mapa_registros_guardar_v2',
     campos: [
       lista('modelo_inversor', 'Modelo de inversor', true, 'nvarchar:121', 'modelos_inversor', { marcaModelo: true }),
       lista('variable_codigo', 'Variable', true, 'varchar:60', 'variables_cod'),
@@ -382,44 +408,48 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       { nombre: 'confirmado', etiqueta: 'Confirmado', tipo: 'booleano', obligatorio: false, sql: 'bit' },
     ],
   },
-  CodigosFallaInversor: {
-    tabla: 'CodigosFallaInversor', edicion: 'VAE', sp: 'dbo.sp_vx_codigo_falla_guardar', porFila: true,
+  // CodigosFallaInversor → CodigosFalla
+  CodigosFalla: {
+    tabla: 'CodigosFalla', edicion: 'VAE', sp: 'dbo.sp_vx_codigo_falla_guardar_v2', porFila: true,
     campos: [
       lista('modelo_inversor', 'Modelo de inversor', true, 'nvarchar:121', 'modelos_inversor', { marcaModelo: true, clave: true }),
       txt('sigla', 'Sigla', true, 'varchar:8', { clave: true }),
-      txt('descripcion', 'Descripción', false, 'nvarchar:200', { ayuda: 'obligatoria al crear' }),
+      txt('descripcion', 'Descripción', false, 'nvarchar:400', { ayuda: 'obligatoria al crear' }),
       { nombre: 'grupo', etiqueta: 'Grupo', tipo: 'lista', obligatorio: false, sql: 'varchar:14', opciones: LISTA_FIJA(['SOBRECORRIENTE', 'TENSION', 'TERMICA', 'SOBRECARGA', 'COMUNICACION', 'OTRA']), ayuda: 'obligatorio al crear' },
       { nombre: 'es_alarma', etiqueta: 'Es alarma', tipo: 'booleano', obligatorio: false, sql: 'bit', ayuda: 'obligatorio al crear' },
       ent('valor_registro', 'Valor del registro', false, 'smallint'),
     ],
   },
+  // En v2 el inversor es la toma: nace dentro de una caja (caja_codigo + posicion_en_caja, solo al agregar) y ya no lleva motor
   Inversores: {
-    tabla: 'Inversores', edicion: 'VAE', sp: 'dbo.sp_vx_inversor_registrar', porFila: true,
+    tabla: 'Inversores', edicion: 'VAE', sp: 'dbo.sp_vx_inversor_registrar_v2', porFila: true,
     campos: [
       txt('serie', 'Serie', true, 'varchar:50', { clave: true }),
       lista('modelo', 'Modelo', true, 'nvarchar:100', 'modelos_inversor_nombre'),
       txt('marca', 'Marca', false, 'nvarchar:60', { ayuda: 'solo para desambiguar si el modelo existe en varias marcas' }),
       ent('corriente_nominal_ca', 'Corriente nominal CA (A)', false, 'smallint'),
       ent('corriente_motor_programada_ca', 'Corriente de motor programada CA (A)', false, 'smallint'),
-      ent('direccion_modbus', 'Dirección Modbus', false, 'tinyint', { min: 1, max: 247 }),
+      ent('direccion_modbus', 'Dirección Modbus', false, 'tinyint', { min: 1, max: 247, ayuda: 'obligatoria al crear' }),
       num('potencia_kw', 'Potencia (kW)', false, 6, 2),
       txt('firmware', 'Firmware', false, 'varchar:20'),
-      lista('motor_codigo', 'Motor de tramo', false, 'varchar:30', 'motores', { ayuda: 'vacío = desligar el motor', vacioDesliga: true }),
+      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { soloAlAgregar: true, ayuda: 'obligatoria al crear; después se cambia en MovimientosEquipo (ASIGNAR_TOMA)' }),
+      ent('posicion_en_caja', 'Posición en la caja', false, 'tinyint', { soloAlAgregar: true, ayuda: 'obligatoria al crear (única por caja)' }),
     ],
   },
-  UmbralesInversor: {
-    tabla: 'UmbralesInversor', edicion: 'H', sp: 'dbo.sp_vx_umbral_inversor_guardar',
-    // 11/12: la fila muestra modelo e inversor a la vez; el SP rechaza los dos juntos → solo viaja el del ámbito
+  // UmbralesInversor → Umbrales: el inversor se identifica por inversor_num
+  Umbrales: {
+    tabla: 'Umbrales', edicion: 'H', sp: 'dbo.sp_vx_umbral_inversor_guardar_v2',
+    // la fila muestra modelo e inversor a la vez; el SP rechaza los dos juntos → solo viaja el del ámbito
     spSegun: (p) => {
       const ambito = p.find((x) => x[0] === 'ambito')?.[2];
-      const fuera = ambito === 'INVERSOR' ? 'modelo_inversor_id' : ambito === 'MODELO' ? 'inversor_id' : null;
-      return { sp: 'dbo.sp_vx_umbral_inversor_guardar', params: p.map((x) => (x[0] === fuera ? ([x[0], x[1], null] as typeof x) : x)) };
+      const fuera = ambito === 'INVERSOR' ? 'modelo_inversor_id' : ambito === 'MODELO' ? 'inversor_num' : null;
+      return { sp: 'dbo.sp_vx_umbral_inversor_guardar_v2', params: p.map((x) => (x[0] === fuera ? ([x[0], x[1], null] as typeof x) : x)) };
     },
     campos: [
       { nombre: 'ambito', etiqueta: 'Ámbito', tipo: 'lista', obligatorio: true, sql: 'varchar:8', opciones: LISTA_FIJA(['MODELO', 'INVERSOR']) },
       lista('variable_codigo', 'Variable', true, 'varchar:50', 'variables_cod'),
       lista('modelo_inversor_id', 'Modelo de inversor', false, 'smallint', 'modelos_inversor_id', { ayuda: 'si el ámbito es MODELO' }),
-      lista('inversor_id', 'Inversor', false, 'guid', 'inversores_id', { ayuda: 'si el ámbito es INVERSOR' }),
+      lista('inversor_num', 'Inversor', false, 'smallint', 'inversores_num', { ayuda: 'si el ámbito es INVERSOR' }),
       num('umbral_min', 'Umbral mínimo', false, 18, 6),
       num('umbral_max', 'Umbral máximo', false, 18, 6),
       { nombre: 'habilitado', etiqueta: 'Habilitado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'true' },
@@ -428,174 +458,156 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   Sondas: {
-    tabla: 'Sondas', edicion: 'VAE', sp: 'dbo.sp_vx_sonda_registrar', porFila: true,
+    tabla: 'Sondas', edicion: 'VAE', sp: 'dbo.sp_vx_sonda_registrar_v2', porFila: true,
     campos: [
-      txt('rom', 'ROM', true, 'varchar:16', { clave: true, ayuda: '16 caracteres hexadecimales' }),
+      txt('rom', 'ROM (huella)', true, 'varchar:16', { clave: true, ayuda: '16 caracteres hexadecimales' }),
       txt('alias', 'Alias', false, 'nvarchar:100'),
       { nombre: 'dar_de_baja', etiqueta: 'Dar de baja', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'en una sonda existente: dar de baja en vez de editar el alias' },
     ],
     // POST: registrar (sin dar_de_baja; el SP no recibe ese campo)
     spSegun: (params) => {
       if (params.find((p) => p[0] === 'dar_de_baja')?.[2] === true) throw new ReglaError(400, 'Una sonda nueva no puede registrarse dada de baja.');
-      return { sp: 'dbo.sp_vx_sonda_registrar', params: params.filter((p) => p[0] !== 'dar_de_baja') };
+      return { sp: 'dbo.sp_vx_sonda_registrar_v2', params: params.filter((p) => p[0] !== 'dar_de_baja') };
     },
-    // PUT: dar_de_baja → sp_vx_sonda_baja (solo rom); si no → sp_vx_sonda_editar (rom, alias). La fila nunca se borra
+    // PUT: dar_de_baja → sp_vx_sonda_baja_v2 (solo rom); si no → sp_vx_sonda_editar_v2 (rom, alias). La fila nunca se borra
     spEditarSegun: (params) => {
-      if (params.find((p) => p[0] === 'dar_de_baja')?.[2] === true) return { sp: 'dbo.sp_vx_sonda_baja', params: params.filter((p) => p[0] === 'rom') };
-      return { sp: 'dbo.sp_vx_sonda_editar', params: params.filter((p) => p[0] === 'rom' || p[0] === 'alias') };
+      if (params.find((p) => p[0] === 'dar_de_baja')?.[2] === true) return { sp: 'dbo.sp_vx_sonda_baja_v2', params: params.filter((p) => p[0] === 'rom') };
+      return { sp: 'dbo.sp_vx_sonda_editar_v2', params: params.filter((p) => p[0] === 'rom' || p[0] === 'alias') };
     },
   },
-  TomaInversorHistorial: {
-    tabla: 'TomaInversorHistorial', edicion: 'H', sp: 'dbo.sp_vx_inversor_asignar_toma',
+  // AsignacionSondaCero + EquipoMotorHistorial + EquipoComponenteHistorial + EquipoRolHistorial + AsignacionBalizaEquipo
+  // → AsignacionesEquipo: «objeto» elige el SP.
+  //   SONDA: sp_vx_sonda_asignar_v2 / sp_vx_sonda_desasignar_v2 (equipo vacío) · MOTOR: sp_vx_motor_guardar_v2 (codigo = motor, equipo_codigo)
+  //   COMPONENTE: sp_vx_componente_guardar_v2 · BALIZA: sp_vx_baliza_asignar_v2 · ROL: sp_vx_equipo_rol_cambiar_v2 (sin AUXILIAR)
+  AsignacionesEquipo: {
+    tabla: 'AsignacionesEquipo', edicion: 'H', sp: 'dbo.sp_vx_sonda_asignar_v2', plantaUnica: true,
     campos: [
-      lista('serie', 'Inversor', true, 'varchar:50', 'inversores'),
-      lista('caja_codigo', 'Caja', true, 'varchar:8', 'cajas_activas'),
-      ent('toma_numero', 'Número de toma', true, 'tinyint'),
-      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'vacío = toma sin CERO' }),
-      lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores'),
-      ent('numero_en_caja', 'Número en la caja', false, 'tinyint'),
-      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false' },
-    ],
-  },
-  AsignacionSondaCero: {
-    tabla: 'AsignacionSondaCero', edicion: 'H', sp: 'dbo.sp_vx_sonda_asignar',
-    campos: [
-      lista('rom', 'Sonda', true, 'varchar:16', 'sondas_activas'),
-      lista('equipo_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'vacío = desasignar la sonda' }),
-      lista('funcion_codigo', 'Función', false, 'varchar:20', 'funciones_motor_activas'),
-      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false' },
+      { nombre: 'objeto', etiqueta: 'Objeto', tipo: 'lista', obligatorio: true, sql: 'varchar:10', opciones: LISTA_FIJA(['SONDA', 'MOTOR', 'COMPONENTE', 'BALIZA', 'ROL']) },
+      lista('rom', 'Sonda', false, 'varchar:16', 'sondas_activas', { ayuda: 'objeto SONDA' }),
+      lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores', { ayuda: 'objeto MOTOR' }),
+      lista('componente_id', 'Pieza', false, 'smallint', 'componentes_activos', { ayuda: 'objeto COMPONENTE' }),
+      lista('mac', 'Baliza', false, 'varchar:17', 'balizas_asignables', { ayuda: 'objeto BALIZA' }),
+      lista('equipo_codigo', 'Equipo', false, 'varchar:30', 'equipos', { ayuda: 'vacío = desasignar / retirar (SONDA, MOTOR, COMPONENTE, BALIZA); obligatorio en ROL', vacioDesliga: true, nuloDesliga: true }),
+      lista('funcion_codigo', 'Función', false, 'varchar:20', 'funciones_motor_activas', { ayuda: 'objeto SONDA' }),
+      { nombre: 'rol', etiqueta: 'Rol', tipo: 'lista', obligatorio: false, sql: 'varchar:9', opciones: LISTA_FIJA(['PRINCIPAL', 'RESERVA']), ayuda: 'objeto ROL (el rol AUXILIAR ya no existe)' },
+      lista('linea_codigo', 'Sistema', false, 'varchar:30', 'sistemas_cod', { ayuda: 'objeto ROL: vacío = sin sistema' }),
+      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'objeto SONDA' },
+      { nombre: 'confirmar_reemplazo', etiqueta: 'Confirmar reemplazo', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'objeto BALIZA' },
     ],
     spSegun: (params) => {
-      const equipo = params.find((p) => p[0] === 'equipo_codigo')?.[2];
-      if (equipo == null || equipo === '') return { sp: 'dbo.sp_vx_sonda_desasignar', params: params.filter((p) => p[0] === 'rom') };
-      return { sp: 'dbo.sp_vx_sonda_asignar', params };
+      const objeto = valorDe(params, 'objeto');
+      const equipo = valorDe(params, 'equipo_codigo');
+      if (objeto === 'SONDA') {
+        exigir(params, 'rom', 'Sonda');
+        if (!hay(equipo)) return { sp: 'dbo.sp_vx_sonda_desasignar_v2', params: pick(params, ['rom']) };
+        return { sp: 'dbo.sp_vx_sonda_asignar_v2', params: pick(params, ['rom', 'equipo_codigo', 'funcion_codigo', 'confirmar_traslado']) };
+      }
+      if (objeto === 'MOTOR') {
+        exigir(params, 'motor_codigo', 'Motor');
+        return { sp: 'dbo.sp_vx_motor_guardar_v2', params: [...ren(params, 'motor_codigo', 'codigo'), ...pick(params, ['equipo_codigo'])] };
+      }
+      if (objeto === 'COMPONENTE') {
+        exigir(params, 'componente_id', 'Pieza');
+        return { sp: 'dbo.sp_vx_componente_guardar_v2', params: pick(params, ['componente_id', 'equipo_codigo']) };
+      }
+      if (objeto === 'BALIZA') {
+        exigir(params, 'mac', 'Baliza');
+        return { sp: 'dbo.sp_vx_baliza_asignar_v2', params: pick(params, ['mac', 'equipo_codigo', 'confirmar_reemplazo']) };
+      }
+      if (objeto === 'ROL') {
+        exigir(params, 'equipo_codigo', 'Equipo');
+        exigir(params, 'rol', 'Rol');
+        return { sp: 'dbo.sp_vx_equipo_rol_cambiar_v2', params: pick(params, ['equipo_codigo', 'rol', 'linea_codigo', 'planta_codigo']) };
+      }
+      throw new ReglaError(400, 'Objeto: opción no válida.');
     },
   },
-  EquipoMotorHistorial: {
-    tabla: 'EquipoMotorHistorial', edicion: 'H', sp: 'dbo.sp_vx_motor_guardar',
-    campos: [
-      lista('codigo', 'Motor', true, 'varchar:30', 'motores'),
-      lista('equipo_codigo', 'Equipo', false, 'varchar:30', 'equipos', { ayuda: 'vacío = retirar el motor de su equipo', vacioDesliga: true, nuloDesliga: true }),
-    ],
-  },
-  // ───── Tanda 2c-6 (Mecánico y mantenimiento) ─────
+  // ───── Mecánico y mantenimiento ─────
+  // «tipo_equipo_codigo» = grupo (CERO, MOTOR_TRAMO_CORREA) y «perfil_codigo» = código de TiposEquipo (CERO_SIMPLE…)
   Equipos: {
-    tabla: 'Equipos', edicion: 'VAE', sp: 'dbo.sp_vx_equipo_guardar', porFila: true,
+    tabla: 'Equipos', edicion: 'VAE', sp: 'dbo.sp_vx_equipo_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', false, 'varchar:30', { clave: true, ayuda: 'vacío al agregar = el SP lo genera con el prefijo del tipo' }),
-      lista('tipo_equipo_codigo', 'Tipo de equipo', true, 'varchar:30', 'tipos_equipo', { clave: true }),
+      lista('tipo_equipo_codigo', 'Grupo de equipo', true, 'varchar:30', 'tipos_equipo_grupo', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
       lista('perfil_codigo', 'Perfil', false, 'varchar:30', 'perfiles_tipo', { ayuda: 'vacío al agregar = el del SP' }),
       lista('planta_codigo', 'Planta', false, 'varchar:20', 'plantas_cod'),
-      lista('area_codigo', 'Área', false, 'varchar:30', 'areas_cod'),
-      lista('linea_codigo', 'Línea', false, 'varchar:30', 'lineas_cod', { ayuda: 'solo equipos móviles' }),
+      lista('sistema_codigo', 'Sistema', false, 'varchar:30', 'sistemas_cod'),
       lista('tramo_codigo', 'Tramo', false, 'varchar:20', 'tramos_cod', { ayuda: 'equipos fijos: obligatorio al crear' }),
-      txt('descripcion', 'Descripción', false, 'nvarchar:300'),
-      txt('num_serie', 'Serie', false, 'varchar:50'),
+      txt('serie', 'Serie', false, 'varchar:50'),
       txt('fabricante', 'Fabricante', false, 'nvarchar:100'),
       txt('modelo', 'Modelo', false, 'nvarchar:100'),
       ent('anio_fabricacion', 'Año de fabricación', false, 'smallint', { min: 1950, max: 2100 }),
       { nombre: 'tiene_postdata', etiqueta: 'Tiene POSTDATA', tipo: 'booleano', obligatorio: false, sql: 'bit' },
       bool('activo', 'Activo'),
-      { nombre: 'rol', etiqueta: 'Rol', tipo: 'lista', obligatorio: false, sql: 'varchar:9', opciones: LISTA_FIJA(['PRINCIPAL', 'AUXILIAR', 'RESERVA']), soloAlAgregar: true, ayuda: 'solo al agregar; después se cambia en EquipoRolHistorial' },
-      lista('principal_codigo', 'Principal', false, 'varchar:30', 'equipos', { soloAlAgregar: true, ayuda: 'solo para AUXILIAR' }),
-    ],
-  },
-  TiposComponente: {
-    tabla: 'TiposComponente', edicion: 'VAE', sp: 'dbo.sp_vx_tipo_componente_guardar', porFila: true,
-    campos: [
-      txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
-      txt('nombre', 'Nombre', true, 'nvarchar:100'),
-      { nombre: 'es_serializado', etiqueta: 'Serializado', tipo: 'booleano', obligatorio: false, sql: 'bit' },
-      lista('tipo_equipo_codigo', 'Tipo de equipo', false, 'varchar:30', 'tipos_equipo', { ayuda: 'vacío = aplica a todos', vacioDesliga: true, nuloDesliga: true }),
-      lista('perfil_codigo', 'Perfil', false, 'varchar:30', 'perfiles_tipo', { ayuda: 'vacío = aplica a todos', vacioDesliga: true, nuloDesliga: true }),
+      { nombre: 'rol', etiqueta: 'Rol', tipo: 'lista', obligatorio: false, sql: 'varchar:9', opciones: LISTA_FIJA(['PRINCIPAL', 'RESERVA']), soloAlAgregar: true, ayuda: 'solo al agregar; después se cambia en AsignacionesEquipo (objeto ROL)' },
     ],
   },
   Componentes: {
-    tabla: 'Componentes', edicion: 'VAE', sp: 'dbo.sp_vx_componente_guardar', idParam: 'componente_id', porFila: true,
+    tabla: 'Componentes', edicion: 'VAE', sp: 'dbo.sp_vx_componente_guardar_v2', idParam: 'componente_id', porFila: true,
     campos: [
-      lista('tipo_componente_codigo', 'Tipo de componente', true, 'varchar:30', 'tipos_componente', { clave: true }),
+      lista('tipo_componente_codigo', 'Tipo de componente (repuesto)', true, 'varchar:30', 'repuestos_cod', { clave: true }),
       txt('serie', 'Serie', false, 'varchar:50', { clave: true, ayuda: 'obligatoria si el tipo es serializado' }),
       txt('descripcion', 'Descripción', false, 'nvarchar:200'),
       { nombre: 'estado', etiqueta: 'Estado', tipo: 'lista', obligatorio: false, sql: 'varchar:6', opciones: LISTA_FIJA(['ACTIVO', 'BAJA']), ayuda: 'BAJA retira la pieza de su equipo' },
     ],
   },
-  EquipoComponenteHistorial: {
-    tabla: 'EquipoComponenteHistorial', edicion: 'H', sp: 'dbo.sp_vx_componente_guardar',
+  CapacidadFormato: {
+    tabla: 'CapacidadFormato', edicion: 'H', sp: 'dbo.sp_vx_capacidad_linea_formato_guardar_v2',
     campos: [
-      lista('componente_id', 'Pieza', true, 'int', 'componentes_activos'),
-      lista('equipo_codigo', 'Equipo', false, 'varchar:30', 'equipos', { ayuda: 'vacío = retirar la pieza', vacioDesliga: true, nuloDesliga: true }),
-    ],
-  },
-  EquipoRolHistorial: {
-    tabla: 'EquipoRolHistorial', edicion: 'H', sp: 'dbo.sp_vx_equipo_rol_cambiar', plantaUnica: true,
-    campos: [
-      lista('equipo_codigo', 'Equipo', true, 'varchar:30', 'equipos_roles'),
-      { nombre: 'rol', etiqueta: 'Rol', tipo: 'lista', obligatorio: true, sql: 'varchar:9', opciones: LISTA_FIJA(['PRINCIPAL', 'AUXILIAR', 'RESERVA']) },
-      lista('principal_codigo', 'Principal', false, 'varchar:30', 'equipos_roles', { ayuda: 'solo para AUXILIAR' }),
-      lista('linea_codigo', 'Línea', false, 'varchar:30', 'lineas_cod', { ayuda: 'vacío = sin línea' }),
-    ],
-  },
-  CapacidadLineaFormato: {
-    tabla: 'CapacidadLineaFormato', edicion: 'H', sp: 'dbo.sp_vx_capacidad_linea_formato_guardar',
-    campos: [
-      lista('linea_id', 'Línea', true, 'guid', 'lineas_activas'),
+      lista('sistema_id', 'Sistema', true, 'smallint', 'sistemas_activos'),
       lista('formato_id', 'Formato', true, 'int', 'formatos'),
       { ...num('piezas_min', 'Piezas por minuto', true, 7, 2, 'mayor que 0'), min: 0 },
       fecha('vigente_desde', 'Vigente desde', false, 'vacío = hoy'),
     ],
   },
-  CalendarioLineas: {
-    tabla: 'CalendarioLineas', edicion: 'H', sp: 'dbo.sp_vx_calendario_lineas_guardar', fijos: [['origen', sql.VarChar(10), 'MANUAL']],
+  CalendarioSistemas: {
+    tabla: 'CalendarioSistemas', edicion: 'H', sp: 'dbo.sp_vx_calendario_lineas_guardar_v2', fijos: [['origen', sql.VarChar(10), 'MANUAL']],
     campos: [
-      lista('linea_id', 'Línea', true, 'guid', 'lineas_activas'),
+      lista('sistema_id', 'Sistema', true, 'smallint', 'sistemas_activos'),
       { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: true, sql: 'datetime2', fechaColombia: true },
       { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha', obligatorio: false, sql: 'datetime2', fechaColombia: true, ayuda: 'vacío = sin fin; excluido' },
       { nombre: 'estado', etiqueta: 'Estado', tipo: 'lista', obligatorio: true, sql: 'varchar:16', opciones: LISTA_FIJA(['ACTIVA', 'APAGADA_PROGRAMA', 'PARO_PROGRAMADO']) },
     ],
   },
-  Personal: {
-    tabla: 'Personal', edicion: 'VAE', sp: 'dbo.sp_vx_personal_guardar', idParam: 'personal_id', porFila: true,
-    campos: [
-      txt('codigo', 'Código', true, 'varchar:20', { clave: true, ayuda: 'TEC-nn' }),
-      lista('rol', 'Rol', false, 'varchar:30', 'cat:ROL_PERSONAL', { ayuda: 'obligatorio al crear' }),
-      lista('especialidad', 'Especialidad', false, 'varchar:30', 'cat:ESPECIALIDAD'),
-      lista('usuario_id', 'Usuario', false, 'guid', 'usuarios_activos'),
-      bool('activo', 'Activo'),
-    ],
-  },
+  // Repuestos absorbe TiposComponente y los tipos/perfiles de equipo: generico = código del repuesto genérico, grupo_equipo = grupo de TiposEquipo
   Repuestos: {
-    tabla: 'Repuestos', edicion: 'VAE', sp: 'dbo.sp_vx_repuesto_guardar', idParam: 'repuesto_id', porFila: true,
+    tabla: 'Repuestos', edicion: 'VAE', sp: 'dbo.sp_vx_repuesto_guardar_v2', idParam: 'repuesto_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:150'),
-      lista('tipo_componente', 'Tipo de componente', false, 'varchar:30', 'tipos_componente'),
+      lista('generico', 'Repuesto genérico', false, 'varchar:30', 'repuestos_cod'),
       txt('unidad', 'Unidad', false, 'varchar:6', { ayuda: 'UND, M, KG…' }),
-      lista('tipo_equipo_id', 'Tipo de equipo', false, 'smallint', 'tipos_equipo_num'),
-      lista('perfil_id', 'Perfil', false, 'guid', 'perfiles_id'),
+      lista('grupo_equipo', 'Grupo de equipo', false, 'varchar:30', 'tipos_equipo_grupo'),
+      lista('tipo_equipo_num', 'Tipo (perfil) de equipo', false, 'smallint', 'tipos_equipo_num'),
+      { nombre: 'es_serializado', etiqueta: 'Serializado', tipo: 'booleano', obligatorio: false, sql: 'bit' },
       txt('codigo_sap', 'Código SAP', false, 'varchar:20'),
       bool('activo', 'Activo'),
     ],
   },
   PlanesMantenimiento: {
-    tabla: 'PlanesMantenimiento', edicion: 'VAE', sp: 'dbo.sp_vx_plan_mantenimiento_guardar', idParam: 'plan_id', porFila: true,
+    tabla: 'PlanesMantenimiento', edicion: 'VAE', sp: 'dbo.sp_vx_plan_mantenimiento_guardar_v2', idParam: 'plan_id', porFila: true,
     campos: [
-      lista('perfil_id', 'Perfil', false, 'guid', 'perfiles_id', { soloAlAgregar: true, ayuda: 'exactamente uno: perfil o equipo' }),
-      lista('equipo_id', 'Equipo', false, 'guid', 'equipos_guid', { soloAlAgregar: true, ayuda: 'exactamente uno: perfil o equipo' }),
-      { nombre: 'base', etiqueta: 'Base', tipo: 'lista', obligatorio: false, sql: 'varchar:10', opciones: LISTA_FIJA(['CALENDARIO', 'HORAS']), soloAlAgregar: true },
+      lista('tipo_equipo_num', 'Tipo (perfil) de equipo', false, 'smallint', 'tipos_equipo_num', { soloAlAgregar: true, ayuda: 'exactamente uno: tipo o equipo' }),
+      lista('equipo_num', 'Equipo', false, 'smallint', 'equipos_num', { soloAlAgregar: true, ayuda: 'exactamente uno: tipo o equipo' }),
+      { nombre: 'base', etiqueta: 'Base', tipo: 'lista', obligatorio: false, sql: 'varchar:10', opciones: LISTA_FIJA(['CALENDARIO', 'HORAS', 'CONDICION']), soloAlAgregar: true },
       ent('cada_dias', 'Cada (días)', false, 'smallint', { ayuda: 'base CALENDARIO' }),
       ent('cada_horas', 'Cada (horas)', false, 'int', { ayuda: 'base HORAS' }),
+      lista('variable_num', 'Variable', false, 'smallint', 'variables_num', { ayuda: 'base CONDICION' }),
+      num('limite', 'Límite', false, 12, 3, 'base CONDICION'),
+      { nombre: 'sentido', etiqueta: 'Sentido', tipo: 'lista', obligatorio: false, sql: 'varchar:5', opciones: LISTA_FIJA(['MAYOR', 'MENOR']), ayuda: 'base CONDICION' },
+      ent('duracion_min', 'Duración (min)', false, 'int', { ayuda: 'base CONDICION' }),
       { ...fecha('vigente_desde', 'Vigente desde', false, 'vacío = hoy'), soloAlAgregar: true },
       fecha('vigente_hasta', 'Vigente hasta', false, 'solo al editar'),
     ],
     spSegun: (params) => {
-      const dueños = ['perfil_id', 'equipo_id'].filter((n) => params.find((p) => p[0] === n)?.[2] != null).length;
-      if (dueños !== 1) throw new ReglaError(400, 'Indica exactamente uno: perfil o equipo.');
-      return { sp: 'dbo.sp_vx_plan_mantenimiento_guardar', params: params.filter((p) => p[0] !== 'vigente_hasta') };
+      const dueños = ['tipo_equipo_num', 'equipo_num'].filter((n) => params.find((p) => p[0] === n)?.[2] != null).length;
+      if (dueños !== 1) throw new ReglaError(400, 'Indica exactamente uno: tipo de equipo o equipo.');
+      return { sp: 'dbo.sp_vx_plan_mantenimiento_guardar_v2', params: params.filter((p) => p[0] !== 'vigente_hasta') };
     },
   },
   CausasParo: {
-    tabla: 'CausasParo', edicion: 'VAE', sp: 'dbo.sp_vx_causa_paro_guardar', idParam: 'causa_id', porFila: true,
+    tabla: 'CausasParo', edicion: 'VAE', sp: 'dbo.sp_vx_causa_paro_guardar_v2', idParam: 'causa_id', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:30', { clave: true }),
       txt('nombre', 'Nombre', true, 'nvarchar:100'),
@@ -607,21 +619,22 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   Balizas: {
-    tabla: 'Balizas', edicion: 'VAE', sp: 'dbo.sp_vx_baliza_guardar', porFila: true,
+    tabla: 'Balizas', edicion: 'VAE', sp: 'dbo.sp_vx_baliza_guardar_v2', porFila: true,
     campos: [
       txt('mac', 'MAC', true, 'varchar:17', { clave: true, ayuda: '12 hexadecimales, con o sin separadores' }),
-      txt('modelo', 'Modelo', false, 'nvarchar:60', { ayuda: 'obligatorio al crear' }),
+      txt('modelo', 'Modelo', false, 'nvarchar:120', { ayuda: 'obligatorio al crear' }),
       txt('pila_tipo', 'Tipo de pila', false, 'varchar:10'),
-      fecha('pila_instalada_en', 'Pila instalada en', false),
+      fecha('pila_fecha', 'Pila instalada en', false),
       { nombre: 'estado', etiqueta: 'Estado', tipo: 'lista', obligatorio: false, sql: 'varchar:6', opciones: LISTA_FIJA(['ACTIVA', 'BAJA']) },
       ent('pila_pct', 'Pila (%)', false, 'tinyint', { min: 0, max: 100 }),
-      { nombre: 'es_referencia', etiqueta: 'Es referencia', tipo: 'booleano', obligatorio: false, sql: 'bit', ayuda: 'exige un lugar' },
-      lista('lugar_id', 'Lugar', false, 'int', 'lugares_id'),
+      { nombre: 'es_referencia', etiqueta: 'Es referencia', tipo: 'booleano', obligatorio: false, sql: 'bit', ayuda: 'exige una ubicación' },
+      lista('ubicacion_id', 'Ubicación', false, 'smallint', 'ubicaciones_id'),
     ],
   },
-  // ───── Tanda 2c-7 (Usuarios y roles): Roles por código (sin @rol_id); el PUT toma el código de la fila (porFila) ─────
+  // ───── Usuarios y roles ─────
+  // Roles: sp_vx_rol_guardar_v2 NO EXISTE todavía (pedir a database). Usuarios: sp_vx_usuario_guardar_v2 NO EXISTE todavía.
   Roles: {
-    tabla: 'Roles', edicion: 'VAE', sp: 'dbo.sp_vx_rol_guardar', porFila: true,
+    tabla: 'Roles', edicion: 'VAE', sp: 'dbo.sp_vx_rol_guardar_v2', porFila: true,
     campos: [
       txt('codigo', 'Código', true, 'varchar:50', { clave: true, ayuda: '3–50: A–Z, 0–9 y _' }),
       txt('nombre', 'Nombre', false, 'nvarchar:100', { ayuda: 'obligatorio al crear' }),
@@ -629,40 +642,47 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       bool('activo', 'Activo'),
     ],
   },
-  // ───── F07: Usuarios (solo editar; el alta sigue en Administración › Usuarios), Productos y Formatos de producción ─────
+  // Usuarios absorbe Personal: «ficha» USUARIO edita la cuenta (sp_vx_usuario_guardar_v2, solo editar) y TECNICO
+  // edita/agrega al técnico (sp_vx_personal_guardar_v2: personal_codigo, rol_personal, especialidad).
   Usuarios: {
-    tabla: 'Usuarios', edicion: 'VAE', sp: 'dbo.sp_vx_usuario_guardar', porFila: true, sinAlta: true,
+    tabla: 'Usuarios', edicion: 'VAE', sp: 'dbo.sp_vx_usuario_guardar_v2', porFila: true,
     campos: [
-      txt('username', 'Usuario', true, 'varchar:50', { clave: true, ayuda: 'no se cambia' }),
+      { nombre: 'ficha', etiqueta: 'Ficha', tipo: 'lista', obligatorio: true, sql: 'varchar:8', opciones: LISTA_FIJA(['USUARIO', 'TECNICO']), porDefecto: 'USUARIO', ayuda: 'USUARIO: datos de la cuenta (solo editar) · TECNICO: técnico de mantenimiento (agregar o editar)' },
+      txt('username', 'Usuario', false, 'varchar:50', { clave: true, ayuda: 'no se cambia' }),
       txt('nombre', 'Nombre', false, 'nvarchar:100'),
       txt('email', 'Correo', false, 'nvarchar:150', { vacioDesliga: true, ayuda: 'vacío = quitar el correo' }),
       lista('rol_codigo', 'Rol', false, 'varchar:50', 'roles_activos', { ayuda: 'el usuario queda con este único rol' }),
+      txt('personal_codigo', 'Código de técnico', false, 'varchar:20', { clave: true, ayuda: 'TEC-nn (ficha TECNICO)' }),
+      lista('rol_personal', 'Rol de técnico', false, 'varchar:30', 'cat:ROL_PERSONAL', { ayuda: 'ficha TECNICO; obligatorio al crear' }),
+      lista('especialidad', 'Especialidad', false, 'varchar:30', 'cat:ESPECIALIDAD', { ayuda: 'ficha TECNICO' }),
       { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, sql: 'bit' },
     ],
+    spSegun: (params) => {
+      if (valorDe(params, 'ficha') !== 'TECNICO') throw new ReglaError(405, 'Los usuarios se crean en Administración › Usuarios; aquí solo se agregan técnicos (ficha TECNICO).');
+      exigir(params, 'personal_codigo', 'Código de técnico');
+      return { sp: 'dbo.sp_vx_personal_guardar_v2', params: [...ren(params, 'personal_codigo', 'codigo'), ...ren(params, 'rol_personal', 'rol'), ...pick(params, ['especialidad', 'activo'])] };
+    },
+    spEditarSegun: (params) => {
+      if (valorDe(params, 'ficha') === 'TECNICO') {
+        exigir(params, 'personal_codigo', 'Código de técnico');
+        return { sp: 'dbo.sp_vx_personal_guardar_v2', params: [...ren(params, 'personal_codigo', 'codigo'), ...ren(params, 'rol_personal', 'rol'), ...pick(params, ['especialidad', 'activo'])] };
+      }
+      return { sp: 'dbo.sp_vx_usuario_guardar_v2', params: pick(params, ['username', 'nombre', 'email', 'rol_codigo', 'activo']) };
+    },
   },
+  // ───── Producción: sp_vx_producto_guardar_v2 NO EXISTE todavía (v2.ProduccionProductos solo guarda nombre y activo) ─────
   ProduccionProductos: {
-    tabla: 'ProduccionProductos', edicion: 'VAE', sp: 'dbo.sp_vx_producto_guardar', idParam: 'producto_id', porFila: true,
+    tabla: 'ProduccionProductos', edicion: 'VAE', sp: 'dbo.sp_vx_producto_guardar_v2', idParam: 'producto_id', porFila: true,
     campos: [
       txt('nombre', 'Nombre', false, 'nvarchar:100', { ayuda: 'obligatorio al crear; único' }),
-      { ...num('espesor_mm', 'Espesor (mm)', false, 4, 1, 'mayor que 0'), min: 0 },
-      { ...num('esmalte_g_m2', 'Esmalte (g/m²)', false, 6, 1, 'mayor que 0'), min: 0 },
-      txt('absorcion', 'Absorción', false, 'varchar:20'),
       { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, sql: 'bit' },
     ],
   },
   ProduccionFormatos: {
-    tabla: 'ProduccionFormatos', edicion: 'VAE', sp: 'dbo.sp_vx_formato_guardar', idParam: 'formato_id', porFila: true,
+    tabla: 'ProduccionFormatos', edicion: 'VAE', sp: 'dbo.sp_vx_formato_guardar_v2', idParam: 'formato_id', porFila: true,
     campos: [
       ent('ancho_cm', 'Ancho (cm)', false, 'smallint', { min: 1, max: 999, ayuda: '1–999; obligatorio al crear' }),
       ent('largo_cm', 'Largo (cm)', false, 'smallint', { min: 1, max: 999, ayuda: '1–999; obligatorio al crear' }),
-    ],
-  },
-  AsignacionBalizaEquipo: {
-    tabla: 'AsignacionBalizaEquipo', edicion: 'H', sp: 'dbo.sp_vx_baliza_asignar',
-    campos: [
-      lista('mac', 'Baliza', true, 'varchar:17', 'balizas_asignables'),
-      lista('equipo_codigo', 'Equipo (CERO)', false, 'varchar:30', 'ceros_activos', { ayuda: 'vacío = retirar la baliza', vacioDesliga: true, nuloDesliga: true }),
-      { nombre: 'confirmar_reemplazo', etiqueta: 'Confirmar reemplazo', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false' },
     ],
   },
 };

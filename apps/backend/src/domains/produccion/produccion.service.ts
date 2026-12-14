@@ -4,7 +4,7 @@ import type { FilaPegada } from './programa';
 
 /*
  * Programa de producción (F04, diseño E6, V015). Las reglas viven en los
- * procedimientos sp_vx_produccion_*; aquí solo se llaman y se arma la respuesta.
+ * procedimientos sp_vx_produccion_*_v2; aquí solo se llaman y se arma la respuesta.
  */
 
 type Fila = Record<string, unknown>;
@@ -25,7 +25,7 @@ export type ClaveConfig = (typeof CLAVES_CONFIG)[number];
 
 /** Confirma las horas reales pendientes y sella los tramos cerrados (idempotente) */
 export async function confirmarHoras(): Promise<Fila | undefined> {
-  return (await ejecutarSp('dbo.sp_vx_produccion_horas_confirmar', [])).recordset[0];
+  return (await ejecutarSp('dbo.sp_vx_produccion_horas_confirmar_v2', [])).recordset[0];
 }
 
 /** Igual que confirmarHoras, pero un fallo no impide responder (la siguiente vuelta lo reintenta) */
@@ -41,7 +41,7 @@ export async function confirmarHorasSinFallar(): Promise<void> {
 const primerDia = (mes: string | null) => (mes ? `${mes}-01` : null);
 
 export async function listar(linea: number | null, estado: Estado | null, mes: string | null = null) {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lotes_listar', [
+  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lotes_listar_v2', [
     ['linea', sql.TinyInt, linea],
     ['estado', sql.VarChar(12), estado],
     ['mes', sql.VarChar(10), primerDia(mes)],
@@ -51,7 +51,7 @@ export async function listar(linea: number | null, estado: Estado | null, mes: s
 }
 
 export async function detalle(loteId: number, mes: string | null = null) {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lote_detalle', [
+  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_lote_detalle_v2', [
     ['lote_id', sql.Int, loteId],
     ['mes', sql.VarChar(10), primerDia(mes)],
   ]);
@@ -69,7 +69,7 @@ export async function detalle(loteId: number, mes: string | null = null) {
 }
 
 export async function cargarPrograma(actorId: string, filas: FilaPegada[], confirmar: boolean, ip: string | null) {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_programa_cargar', [
+  const { recordsets } = await ejecutarSp('dbo.sp_vx_produccion_programa_cargar_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['filas', sql.NVarChar(sql.MAX), JSON.stringify(filas)],
     ['confirmar', sql.Bit, confirmar],
@@ -81,7 +81,7 @@ export async function cargarPrograma(actorId: string, filas: FilaPegada[], confi
 
 /** Cambio de estado; con DETENER o FINALIZAR puede llevar los m² del tramo (misma transacción) */
 export async function accion(actorId: string, loteId: number, a: Accion, nota: string, ip: string | null, m2: M2 | null = null) {
-  const r = await ejecutarSp('dbo.sp_vx_produccion_lote_accion', [
+  const r = await ejecutarSp('dbo.sp_vx_produccion_lote_accion_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['lote_id', sql.Int, loteId],
     ['accion', sql.VarChar(10), a],
@@ -101,7 +101,7 @@ export interface M2 {
 }
 
 export async function guardarM2(actorId: string, tramoId: number, m2: M2, nota: string, ip: string | null) {
-  const r = await ejecutarSp('dbo.sp_vx_produccion_m2_guardar', [
+  const r = await ejecutarSp('dbo.sp_vx_produccion_m2_guardar_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['tramo_id', sql.Int, tramoId],
     ['m2_primera', sql.Decimal(12, 2), m2.m2_primera],
@@ -114,11 +114,11 @@ export async function guardarM2(actorId: string, tramoId: number, m2: M2, nota: 
 }
 
 export async function leerConfig() {
-  return (await ejecutarSp('dbo.sp_vx_produccion_config_leer', [])).recordset;
+  return (await ejecutarSp('dbo.sp_vx_produccion_config_leer_v2', [])).recordset;
 }
 
 export async function cambiarConfig(actorId: string, clave: ClaveConfig, valor: string, ip: string | null) {
-  const r = await ejecutarSp('dbo.sp_vx_produccion_config_cambiar', [
+  const r = await ejecutarSp('dbo.sp_vx_produccion_config_cambiar_v2', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['clave', sql.VarChar(80), clave],
     ['valor', sql.NVarChar(20), valor],
