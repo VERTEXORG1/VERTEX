@@ -2141,8 +2141,13 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
     `programa_modificar_v2` sin probar.
   - Día 5 frontend: encargos 00–05 hechos; tsc 0 errores, vitest 259/259; 9 pestañas cargan en `localhost:5173`
     contra v2 (`vx-frontend-v2` en launch.json). Pendientes del día 5 en `PENDIENTES_MEJORA.md`.
-- Siguiente: commit (con «aprobado») de V082, V083, los 2 procedimientos y el frontend; probar `programa_modificar_v2`;
-  decidir los pendientes del día 5 (faltan `sp_vx_rol/usuario/producto_guardar_v2`).
+- Commits hechos (02e36ed…3c67ee6). Después:
+  - Formularios Roles, Productos (crear/editar) y Usuarios (editar) probados por la API: 200; crear usuario desde Tablas = 405
+    (a propósito). Los `sp_vx_rol/usuario/producto_guardar_v2` sí existen en VERTEX_V2.
+  - `programa_modificar_v2` probado en SQL como app_demo_user (agregar lote: OK, revertido). Ninguna ruta del backend lo usa aún.
+  - V084: `v2.ProduccionLotes.m2_esperados` vuelve a ser calculada PERSISTED (V058 la dejó normal y los lotes nuevos
+    salían con NULL). Aplicada; 71 lotes sin NULL.
+- Siguiente: decidir los pendientes del día 5 (`PENDIENTES_MEJORA.md`); ruta del backend para modificar programa.
 - Norma retirada (13/12): ya no se frena por límite semanal; el usuario avisa.
 
 ## (Hecha 13/12) Siguiente (32.ª) · corregir F1 y lanzar el día 5

@@ -40,7 +40,7 @@ al terminar el avance se toman uno por uno.
 
 ## Día 5 frontend v2 (13/12/2026, 32.ª) — decidir al final
 - Usuarios: «+ Agregar» visible pero POST responde 405 (¿ocultar?).
-- Faltan en base `sp_vx_rol_guardar_v2`, `sp_vx_usuario_guardar_v2`, `sp_vx_producto_guardar_v2` (formularios Roles/Usuarios/Productos fallan).
+- `sp_vx_programa_modificar_v2` no tiene ruta en el backend (probado solo en SQL).
 - Red: plano «receptor de banco» siempre vacío (v2 devuelve `receptores = []`); títulos de `redSvg.ts` nombran tablas viejas.
 - Consola: «Dirección Modbus» con valor por defecto 1 al crear inversor (¿sin valor inicial?); pestaña «Interrupciones» en Cambios de estado (tipo listo, sin UI); `POST …/inversor` puede dar 400 `MOTOR_REQUERIDO` (backend aún no recibe `motor_codigo`).
 - Equipos: `sistema` se muestra «Línea n» si es numérico; confirmar formato real del código.

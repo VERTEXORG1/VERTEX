@@ -632,7 +632,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
     ],
   },
   // ───── Usuarios y roles ─────
-  // Roles: sp_vx_rol_guardar_v2 NO EXISTE todavía (pedir a database). Usuarios: sp_vx_usuario_guardar_v2 NO EXISTE todavía.
+  // Roles: sp_vx_rol_guardar_v2; Usuarios: sp_vx_usuario_guardar_v2 (probados 13/12/2026).
   Roles: {
     tabla: 'Roles', edicion: 'VAE', sp: 'dbo.sp_vx_rol_guardar_v2', porFila: true,
     campos: [
@@ -670,7 +670,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       return { sp: 'dbo.sp_vx_usuario_guardar_v2', params: pick(params, ['username', 'nombre', 'email', 'rol_codigo', 'activo']) };
     },
   },
-  // ───── Producción: sp_vx_producto_guardar_v2 NO EXISTE todavía (v2.ProduccionProductos solo guarda nombre y activo) ─────
+  // ───── Producción: sp_vx_producto_guardar_v2 (v2.ProduccionProductos solo guarda nombre y activo) ─────
   ProduccionProductos: {
     tabla: 'ProduccionProductos', edicion: 'VAE', sp: 'dbo.sp_vx_producto_guardar_v2', idParam: 'producto_id', porFila: true,
     campos: [
