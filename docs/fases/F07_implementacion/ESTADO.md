@@ -2131,7 +2131,9 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - Tiempos (caliente): mantenimiento 21→2,7 s; cambios-estado 18→1,3 s; lotes 14→1,9 s; árbol 8→1,3 s; energía 3→0,9 s;
   bandeja 1,6 s; bloques 1,4 s; distribución 0,05 s. Todas < 3 s.
 
-## Siguiente (33.ª) · commit y pendientes del día 5
+## Siguiente (33.ª) · mejoras pendientes del día 5
+- Leer solo: esta sección y `PENDIENTES_MEJORA.md` (sección «Día 5 frontend v2»). Decidir con el usuario punto por punto;
+  luego agente por carpeta → revisión Opus → «sí». Frontend contra v2: `vx-backend-v2` + `vx-frontend-v2` (launch.json).
 - Hecho 13/12 (32.ª):
   - F1 resuelto: `app_demo_user` tiene DENY INSERT/UPDATE/DELETE de esquema (v2 y dbo); el GRANT de V082 no sirve.
     `programa_cargar_v2` y `programa_modificar_v2` pasan de `sp_sequence_get_range` a `NEXT VALUE FOR` por lote.
