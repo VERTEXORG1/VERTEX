@@ -39,8 +39,8 @@ al terminar el avance se toman uno por uno.
 | 32 | 13/12 | cambios_estado_listar v2 | Con @limite=5 la vieja devuelve 96 líneas y la v2 160 (probable historial con LECT_SIN_IDENT y EventosRed); confirmar al pasar el backend el día 4. | Verificador v2 13/12 |
 
 ## Día 5 frontend v2 (13/12/2026, 32.ª) — decidir al final
-- Usuarios: «+ Agregar» visible pero POST responde 405 (¿ocultar?).
-- `sp_vx_programa_modificar_v2` no tiene ruta en el backend (probado solo en SQL).
-- Red: plano «receptor de banco» siempre vacío (v2 devuelve `receptores = []`); títulos de `redSvg.ts` nombran tablas viejas.
-- Consola: «Dirección Modbus» con valor por defecto 1 al crear inversor (¿sin valor inicial?); pestaña «Interrupciones» en Cambios de estado (tipo listo, sin UI); `POST …/inversor` puede dar 400 `MOTOR_REQUERIDO` (backend aún no recibe `motor_codigo`).
-- Equipos: `sistema` se muestra «Línea n» si es numérico; confirmar formato real del código.
+- ~~Usuarios: «+ Agregar» con 405~~ — resuelto 13/12 (33.ª): el botón ya no se muestra en Usuarios (`Tablas.tsx`).
+- ~~`sp_vx_programa_modificar_v2` sin ruta~~ — resuelto 13/12 (33.ª): `PUT /api/produccion/programa/:id` (reautenticada; ADMINISTRADOR o DIRECTOR_PRODUCCION). Probada contra v2: 404 programa inexistente, 400 sin cambios. Botón en el frontend: pendiente de decidir.
+- ~~Red: plano receptor vacío y títulos viejos~~ — resuelto 13/12 (33.ª): sin receptores sale solo «Sin receptores»; títulos con tablas v2 (`ResumenDiarioCaja`, `LecturasNodo5min`). El receptor de banco sigue sin migrar a v2.
+- ~~Consola: Modbus, Interrupciones, `motor_codigo`~~ — resuelto 13/12 (33.ª): Modbus empieza vacío y es obligatorio (1–247); «Interrupciones» no tenía pestaña en la UI (solo el tipo), nada que ocultar; `motor_codigo` opcional en el POST de inversor (backend y frontend) con aviso ante `MOTOR_REQUERIDO`. Sin probar en vivo el caso de un CERO con varios motores.
+- ~~Equipos: `sistema` «Línea n»~~ — resuelto 13/12 (33.ª): en `v2.Sistemas` el código es `L1`…`L6` y `jerarquiaDemo.ts` ya lo convierte; sin cambios.

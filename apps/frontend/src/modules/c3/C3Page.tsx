@@ -178,7 +178,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
 
   let contenido: React.ReactNode;
   if (enAdmin) {
-    contenido = <AdminC3 onUsuarios={onUsuarios} />;
+    contenido = <AdminC3 onUsuarios={onUsuarios} onLogout={onLogout} />;
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (pestana === 'prod') {

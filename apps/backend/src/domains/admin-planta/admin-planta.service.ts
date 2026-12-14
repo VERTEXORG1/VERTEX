@@ -222,12 +222,14 @@ export const asignarInversor = (
   m: string,
   confirmar: boolean,
   ip: string | null,
+  motor: string | null = null,
 ) =>
   escribir('dbo.sp_vx_inversor_asignar_toma_v2', a, ip, [
     ['serie', sql.VarChar(50), serie],
     caja(c),
     ['toma_numero', sql.TinyInt, toma],
     ['cero_codigo', sql.VarChar(30), cero],
+    ['motor_codigo', sql.VarChar(30), motor],
     motivo(m),
     ['confirmar_traslado', sql.Bit, confirmar],
   ]);

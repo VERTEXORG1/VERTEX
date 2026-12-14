@@ -2132,6 +2132,18 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   bandeja 1,6 s; bloques 1,4 s; distribución 0,05 s. Todas < 3 s.
 
 ## Siguiente (33.ª) · mejoras pendientes del día 5
+- Hecho 13/12 (33.ª, sin commit): los 5 pendientes del día 5 resueltos (detalle en `PENDIENTES_MEJORA.md`).
+  Backend (08): `PUT /api/produccion/programa/:id` → `sp_vx_programa_modificar_v2` (probada en v2: 404/400) y
+  `motor_codigo` en `POST /api/admin/cajas/:codigo/tomas/:numero/inversor`; tsc 0, vitest 385/385.
+  Frontend (07): sin «+ Agregar» en Usuarios; Red «Sin receptores» y títulos v2; Modbus vacío y obligatorio;
+  campo «Código del motor»; `vitest.setup.ts` con `asyncUtilTimeout` 3000 (dos pruebas fallaban a veces con toda la
+  batería); tsc 0, vitest 261/261 cuatro veces. Revisado en `localhost:5173`: Red («Sin receptores», RSSI v2) y
+  Administración › Usuarios (sin «+ Agregar»). La Consola de planta había quedado sin montar desde 5f7db44; decidido
+  montarla: Administración › «Planta y equipos» (solo ADMINISTRADOR) con `ConsolaPage embebida` (Distribución, Cambios
+  de estado, Producción; sin Registro ni Minado, que ya están en Administración). Vista en 5173: Distribución con
+  datos, caja L1-C01 y diálogo de inversor (Modbus vacío, «Código del motor», botón desactivado). vitest 262/262.
+  Commit de lo anterior hecho. En curso (decidido 13/12): botón «Modificar programa» en Producción → `PUT /api/produccion/programa/:id`.
+  Si no aparece un commit «botón Modificar programa» después, ese botón quedó sin hacer.
 - Leer solo: esta sección y `PENDIENTES_MEJORA.md` (sección «Día 5 frontend v2»). Decidir con el usuario punto por punto;
   luego agente por carpeta → revisión Opus → «sí». Frontend contra v2: `vx-backend-v2` + `vx-frontend-v2` (launch.json).
 - Hecho 13/12 (32.ª):

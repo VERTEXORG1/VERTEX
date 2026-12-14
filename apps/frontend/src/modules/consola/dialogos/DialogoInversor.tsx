@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { asignarInversor, registrarInversor } from '../planta.service';
 import type { Caja } from '../planta.types';
+import { ErrorAdmin } from '../adminApi';
 import { Modal } from './Modal';
 import { OperacionCancelada } from './OperacionCancelada';
 import { useConfirmarTraslado } from './useConfirmarTraslado';
@@ -21,8 +22,9 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
   const inicial = caja.tomas.find((t) => t.toma === tomaInicial) ?? caja.tomas[0];
   const [toma, setToma] = useState(String(inicial?.toma ?? 1));
   const [modelo, setModelo] = useState(inicial?.inversor?.modelo ?? 'GA500');
-  const [modbus, setModbus] = useState('1');
+  const [modbus, setModbus] = useState('');
   const [serie, setSerie] = useState(inicial?.inversor?.serie ?? '');
+  const [motor, setMotor] = useState('');
   const [cero, setCero] = useState(inicial?.cero ?? '');
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
@@ -38,10 +40,10 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
     const m = motivo.trim();
     try {
       await registrarInversor(caja.caja, Number(toma), Number(modbus), modelo.trim(), serie.trim(), m);
-      await ejecutar((c) => asignarInversor(caja.caja, Number(toma), serie.trim(), cero.trim() || null, m, c));
+      await ejecutar((c) => asignarInversor(caja.caja, Number(toma), serie.trim(), cero.trim() || null, m, c, motor.trim() || null));
       onHecho();
     } catch (err) {
-      if (!(err instanceof OperacionCancelada)) setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      if (!(err instanceof OperacionCancelada)) setError(err instanceof ErrorAdmin && err.status === 400 && err.codigo === 'MOTOR_REQUERIDO' ? 'Ese CERO tiene varios motores: indica el código del motor' : err instanceof Error ? err.message : 'No se pudo guardar.');
       setEnviando(false);
     }
   }
@@ -85,11 +87,15 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
         <label htmlFor={`${id}-mb`} className={styles.etiqueta}>
           Dirección Modbus (1-247)
         </label>
-        <input id={`${id}-mb`} type="number" min={1} max={247} className={styles.campo} value={modbus} onChange={(e) => setModbus(e.target.value)} />
+        <input id={`${id}-mb`} required type="number" min={1} max={247} className={styles.campo} value={modbus} onChange={(e) => setModbus(e.target.value)} />
         <label htmlFor={`${id}-ce`} className={styles.etiqueta}>
           CERO que mueve
         </label>
         <input id={`${id}-ce`} className={styles.campo} value={cero} onChange={(e) => setCero(e.target.value)} placeholder="CERO-010" />
+        <label htmlFor={`${id}-mm`} className={styles.etiqueta}>
+          Código del motor (opcional)
+        </label>
+        <input id={`${id}-mm`} className={styles.campo} value={motor} onChange={(e) => setMotor(e.target.value)} />
         <label htmlFor={`${id}-mt`} className={styles.etiqueta}>
           Motivo (obligatorio)
         </label>

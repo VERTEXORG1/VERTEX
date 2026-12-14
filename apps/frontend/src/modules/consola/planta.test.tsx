@@ -554,13 +554,33 @@ describe('Diálogos', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Editar motor' }));
     const dialogo = screen.getByRole('dialog', { name: 'Asignar inversor en L1-C01' });
+    expect((within(dialogo).getByLabelText(/Dirección Modbus/) as HTMLInputElement).value).toBe('');
+    expect((within(dialogo).getByRole('button', { name: 'Asignar inversor' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(dialogo).getByLabelText(/Dirección Modbus/), { target: { value: '5' } });
     fireEvent.change(within(dialogo).getByLabelText('Motivo (obligatorio)'), { target: { value: 'Cambio de motor' } });
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Asignar inversor' }));
     await screen.findByLabelText('Tu contraseña');
-    expect(screen.getAllByRole('dialog')).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
     expect(screen.queryByLabelText('Tu contraseña')).toBeNull();
+  });
+});
+
+describe('Asignar inversor · motor', () => {
+  it('envía motor_codigo y muestra el aviso si el backend responde MOTOR_REQUERIDO', async () => {
+    const mock = await simularApi(respuesta({ ok: true }), respuesta({ error: 'x', codigo: 'MOTOR_REQUERIDO' }, 400));
+    await pintarConsola();
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar motor' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Asignar inversor en L1-C01' });
+    fireEvent.change(within(dialogo).getByLabelText(/Dirección Modbus/), { target: { value: '5' } });
+    fireEvent.change(within(dialogo).getByLabelText('Código del motor (opcional)'), { target: { value: 'M-2' } });
+    fireEvent.change(within(dialogo).getByLabelText('Motivo (obligatorio)'), { target: { value: 'x' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Asignar inversor' }));
+    expect(await within(dialogo).findByText('Ese CERO tiene varios motores: indica el código del motor')).toBeTruthy();
+    const cuerpos = mock.mock.calls.map((c: unknown[]) => String((c[1] as { body?: string } | undefined)?.body ?? ''));
+    expect(cuerpos.some((b: string) => b.includes('"motor_codigo":"M-2"'))).toBe(true);
   });
 });
 

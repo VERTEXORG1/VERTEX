@@ -24,6 +24,7 @@ produccionRouter.get('/lotes/:id', ...produccion, c.getLote);
 produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma);
 // Clave en cada cambio: se valida primero el pedido para no gastar un intento de clave
 produccionRouter.post('/programa', ...produccion, c.validarPrograma, reauthenticate, c.postPrograma);
+produccionRouter.put('/programa/:id', ...produccion, c.validarModificarPrograma, reauthenticate, c.putPrograma);
 produccionRouter.post('/lotes/:id/accion', ...produccion, c.validarAccion, reauthenticate, c.postAccion);
 produccionRouter.put('/tramos/:id/m2', ...produccion, c.validarM2, reauthenticate, c.putM2);
 produccionRouter.get('/config', ...admin, c.getConfig);

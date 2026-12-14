@@ -209,7 +209,8 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
             esParam ? null : <span className={a.chip}>solo lectura · edita el ADMINISTRADOR</span>
           ) : esParam ? null : editor ? (
             <>
-              {datosForm && !datosForm.sinAlta && <button type="button" className={`${a.btn} ${modo === 'agregar' ? a.pri : ''}`} onClick={() => activar('agregar')}>{`+ Agregar${h ? ' vigencia' : ''}`}</button>}
+              {/* Usuarios: el backend responde 405 al POST a propósito, solo se edita */}
+              {datosForm && !datosForm.sinAlta && info.tabla !== 'Usuarios' && <button type="button" className={`${a.btn} ${modo === 'agregar' ? a.pri : ''}`} onClick={() => activar('agregar')}>{`+ Agregar${h ? ' vigencia' : ''}`}</button>}
               {h ? (
                 <button type="button" className={a.btn} disabled title="Historial inmutable: solo se agrega; la fila nueva cierra la vigente">Editar</button>
               ) : (

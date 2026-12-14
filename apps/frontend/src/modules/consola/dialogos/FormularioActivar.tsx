@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ErrorAdmin } from '../adminApi';
 import { OperacionCancelada } from './OperacionCancelada';
 import { useConfirmarTraslado } from './useConfirmarTraslado';
 import { activarCaja, asignarInversor, asignarNodo, editarCaja, registrarInversor, registrarNodo } from '../planta.service';
@@ -24,6 +25,8 @@ interface TomaForm {
   cero: string;
   /** Dirección Modbus del inversor (1-247), obligatoria al crearlo en v2 */
   modbus: string;
+  /** Código del motor (opcional); obligatorio si el CERO tiene varios */
+  motor: string;
 }
 
 const MAC = /^[0-9A-Fa-f]{12}$/;
@@ -43,7 +46,7 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
   const [mac, setMac] = useState('');
   const [fecha, setFecha] = useState('');
   const [intervalo, setIntervalo] = useState('5');
-  const [tomas, setTomas] = useState<TomaForm[]>(() => numeros.map((n) => ({ toma: n, modelo: 'GA500', serie: '', cero: '', modbus: '1' })));
+  const [tomas, setTomas] = useState<TomaForm[]>(() => numeros.map((n) => ({ toma: n, modelo: 'GA500', serie: '', cero: '', motor: '', modbus: '' })));
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const yaActivada = useRef(caja.activa);
@@ -81,11 +84,11 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
         const serie = t.serie.trim();
         if (!serie) continue;
         await registrarInversor(caja.caja, t.toma, Number(t.modbus), t.modelo.trim(), serie, m);
-        await ejecutar((c) => asignarInversor(caja.caja, t.toma, serie, t.cero.trim() || null, m, c));
+        await ejecutar((c) => asignarInversor(caja.caja, t.toma, serie, t.cero.trim() || null, m, c, t.motor.trim() || null));
       }
       onHecho();
     } catch (err) {
-      if (!(err instanceof OperacionCancelada)) setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      if (!(err instanceof OperacionCancelada)) setError(err instanceof ErrorAdmin && err.status === 400 && err.codigo === 'MOTOR_REQUERIDO' ? 'Ese CERO tiene varios motores: indica el código del motor' : err instanceof Error ? err.message : 'No se pudo guardar.');
       setEnviando(false);
     }
   }
@@ -181,7 +184,13 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
                 <label htmlFor={`${id}-mb${t.toma}`} className={styles.etiqueta}>
                   Dirección Modbus (1-247)
                 </label>
-                <input id={`${id}-mb${t.toma}`} type="number" min={1} max={247} className={styles.campo} value={t.modbus} onChange={(e) => cambiarToma(t.toma, 'modbus', e.target.value)} />
+                <input id={`${id}-mb${t.toma}`} required={!!t.serie.trim()} type="number" min={1} max={247} className={styles.campo} value={t.modbus} onChange={(e) => cambiarToma(t.toma, 'modbus', e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-mot${t.toma}`} className={styles.etiqueta}>
+                  Código del motor (opcional)
+                </label>
+                <input id={`${id}-mot${t.toma}`} className={styles.campo} value={t.motor} onChange={(e) => cambiarToma(t.toma, 'motor', e.target.value)} />
               </div>
               <div>
                 <label htmlFor={`${id}-cer${t.toma}`} className={styles.etiqueta}>

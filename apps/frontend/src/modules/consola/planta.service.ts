@@ -44,8 +44,8 @@ export const accionToma = (caja: string, accion: 'AGREGAR' | 'QUITAR', motivo: s
 /** v2: el inversor vive en una caja: caja_codigo, posicion_en_caja (1-8) y direccion_modbus (1-247) son obligatorios */
 export const registrarInversor = (caja: string, posicion: number, direccionModbus: number, modelo: string, serie: string, motivo: string) =>
   post('/inversores', { caja_codigo: caja, posicion_en_caja: posicion, direccion_modbus: direccionModbus, modelo, serie, motivo });
-export const asignarInversor = (caja: string, toma: number, serie: string, cero: string | null, motivo: string, c?: Confirmacion) =>
-  post(`/cajas/${caja}/tomas/${toma}/inversor`, { serie, cero_codigo: cero, motivo, ...conConfirmacion(c) });
+export const asignarInversor = (caja: string, toma: number, serie: string, cero: string | null, motivo: string, c?: Confirmacion, motor?: string | null) =>
+  post(`/cajas/${caja}/tomas/${toma}/inversor`, { serie, cero_codigo: cero, ...(motor ? { motor_codigo: motor } : {}), motivo, ...conConfirmacion(c) });
 
 /** Traslado de una sonda a otro CERO (Etapa 1): el campo de confirmación es `confirmarTraslado` */
 export const asignarSonda = (cero: string, rom: string, motivo: string, c?: Confirmacion) =>

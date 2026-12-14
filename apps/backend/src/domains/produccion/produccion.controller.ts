@@ -56,6 +56,31 @@ export function validarPrograma(req: Request, res: Response, next: NextFunction)
   if (filasDe(req, res)) next();
 }
 
+/** Edición de un programa confirmado: motivo y al menos un cambio; todo se valida antes de pedir la clave */
+export function validarModificarPrograma(req: Request, res: Response, next: NextFunction) {
+  const b = req.body ?? {};
+  if (idDe(req) == null) return rechazar(res, 'El programa no es válido.');
+  const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
+  if (motivo.length < 10 || motivo.length > 300) return rechazar(res, 'El motivo es obligatorio (de 10 a 300 caracteres).');
+  const json = (v: unknown) => v === undefined || v === null || (typeof v === 'object');
+  if (!json(b.cambios)) return rechazar(res, 'Los cambios no tienen el formato esperado.');
+  if (!json(b.agregar)) return rechazar(res, 'Los lotes a agregar no tienen el formato esperado.');
+  const vacio = (v: unknown) => v == null || (Array.isArray(v) ? v.length === 0 : Object.keys(v as object).length === 0);
+  const f = b.fecha_lanzamiento;
+  if (f != null && f !== '' && !(typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f)))
+    return rechazar(res, 'La fecha de lanzamiento debe tener el formato AAAA-MM-DD.');
+  const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
+  const turnos = num(b.turnos_dia);
+  const horas = num(b.horas_turno);
+  const rend = num(b.rendimiento_pct);
+  if (turnos !== null && !(Number.isInteger(turnos) && turnos >= 1 && turnos <= 255)) return rechazar(res, 'Los turnos por día no son válidos.');
+  if (horas !== null && !(Number.isInteger(horas) && horas >= 1 && horas <= 24)) return rechazar(res, 'Las horas por turno no son válidas.');
+  if (rend !== null && !(Number.isFinite(rend) && rend > 0 && rend <= 100)) return rechazar(res, 'El rendimiento esperado debe estar entre 0 y 100 %.');
+  if (vacio(b.cambios) && vacio(b.agregar) && !(f != null && f !== '') && turnos === null && horas === null && rend === null)
+    return rechazar(res, 'No llegó ningún cambio.');
+  next();
+}
+
 export function validarAccion(req: Request, res: Response, next: NextFunction) {
   const accion = typeof req.body?.accion === 'string' ? req.body.accion.trim().toUpperCase() : '';
   if (idDe(req) == null) return rechazar(res, 'El lote no es válido.');
@@ -168,6 +193,27 @@ export async function postPrograma(req: Request, res: Response) {
     res.json(await svc.cargarPrograma(req.usuario!.userId, filas, true, ipDe(req)));
   } catch (err) {
     responder(res, err, 'carga del programa');
+  }
+}
+
+export async function putPrograma(req: Request, res: Response) {
+  try {
+    const b = req.body;
+    const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
+    const json = (v: unknown) => (v == null ? null : JSON.stringify(v));
+    res.json(
+      await svc.modificarPrograma(req.usuario!.userId, idDe(req)!, {
+        motivo: String(b.motivo).trim(),
+        cambios: json(b.cambios),
+        agregar: json(b.agregar),
+        fecha_lanzamiento: typeof b.fecha_lanzamiento === 'string' && b.fecha_lanzamiento ? b.fecha_lanzamiento : null,
+        turnos_dia: num(b.turnos_dia),
+        horas_turno: num(b.horas_turno),
+        rendimiento_pct: num(b.rendimiento_pct),
+      }, ipDe(req)),
+    );
+  } catch (err) {
+    responder(res, err, 'modificación del programa');
   }
 }
 

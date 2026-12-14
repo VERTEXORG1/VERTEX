@@ -218,6 +218,21 @@ describe('escrituras: validación (400)', () => {
 });
 
 describe('escrituras: llamada al procedimiento y errores', () => {
+  it('asignar inversor: motor_codigo opcional, recortado; vacío = null', async () => {
+    const llamar = async (extra: object) => {
+      ejecutarSp.mockClear();
+      const r = await request(app).post('/api/admin/cajas/L1-C01/tomas/1/inversor').set(admin).send({ serie: 's1', motivo: 'm', ...extra });
+      return [r.status, Object.fromEntries(ejecutarSp.mock.calls[0]?.[1].map(([n, , v]: [string, unknown, unknown]) => [n, v]) ?? [])] as const;
+    };
+    const [s1, p1] = await llamar({ motor_codigo: '  M-01 ' });
+    expect(s1).toBe(200);
+    expect(ejecutarSp.mock.calls[0][0]).toBe('dbo.sp_vx_inversor_asignar_toma_v2');
+    expect(p1.motor_codigo).toBe('M-01');
+    expect((await llamar({ motor_codigo: '   ' }))[1].motor_codigo).toBeNull();
+    expect((await llamar({}))[1].motor_codigo).toBeNull();
+    expect((await llamar({ motor_codigo: 'x'.repeat(31) }))[0]).toBe(400);
+  });
+
   it('activa y apaga una caja con actor, motivo e IP', async () => {
     impl = async () => res([{ caja: 'L1-C01', activa: true, cambio: true }]);
     const r = await request(app).post('/api/admin/cajas/l1-c01/activar').set(admin).send({ motivo: 'arranque' });

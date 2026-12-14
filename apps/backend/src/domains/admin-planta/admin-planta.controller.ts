@@ -247,5 +247,7 @@ export const postAsignarInversor = manejar('asignación de inversor', async (req
   if (toma === null) return rechazar(res, 'El número de toma debe estar entre 1 y 8.');
   if (!serie || serie.length > 50) return rechazar(res, 'La serie del inversor es obligatoria (hasta 50 caracteres).');
   if (cero && cero.length > 30) return rechazar(res, 'El código del CERO admite hasta 30 caracteres.');
-  res.json(await svc.asignarInversor(actor(req), serie, d.caja, toma, cero, d.motivo, confirma(req.body), ipDe(req)));
+  const motor = texto(req.body?.motor_codigo) || null;
+  if (motor && motor.length > 30) return rechazar(res, 'El código del motor admite hasta 30 caracteres.');
+  res.json(await svc.asignarInversor(actor(req), serie, d.caja, toma, cero, d.motivo, confirma(req.body), ipDe(req), motor));
 });

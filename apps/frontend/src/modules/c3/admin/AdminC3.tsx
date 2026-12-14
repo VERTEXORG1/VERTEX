@@ -2,6 +2,7 @@ import { BotonReintentar } from '../../dashboard/BotonReintentar';
 import { useBackend } from '../../dashboard/useBackend';
 import type { BackendState } from '../../dashboard/useBackend';
 import { ErroresMinadoPage } from '../../admin/ErroresMinadoPage';
+import { ConsolaPage } from '../../consola/ConsolaPage';
 import { RegistroCambiosPage } from '../../consola/registro/RegistroCambiosPage';
 import { fetchCierres, fetchCompilaciones, fetchEspacioAdmin, fetchModelos, fetchRoles, fetchUsuarios } from './adminC3.service';
 import { Cierres } from './Cierres';
@@ -66,7 +67,7 @@ function VistaEspacio() {
 }
 
 /** Pestaña ⚙ Administración del C3 (solo ADMINISTRADOR): la subvista elegida en el árbol */
-export function AdminC3({ onUsuarios }: { onUsuarios?: () => void }) {
+export function AdminC3({ onUsuarios, onLogout }: { onUsuarios?: () => void; onLogout?: () => void }) {
   const { sub, registro } = useAdmin();
   const modelos = useBackend(sub === 'modelos' ? 'adm|modelos' : null, () => fetchModelos());
   const usuarios = useBackend(sub === 'usuarios' ? 'adm|usuarios' : null, () => fetchUsuarios());
@@ -79,6 +80,7 @@ export function AdminC3({ onUsuarios }: { onUsuarios?: () => void }) {
     case 'usuarios': cuerpo = <Carga estado={usuarios} hijos={(u) => <Usuarios usuarios={u} onUsuarios={onUsuarios} />} />; break;
     case 'roles': cuerpo = <Carga estado={roles} hijos={(r) => <Roles datos={r} />} />; break;
     case 'tablas': cuerpo = <Tablas />; break;
+    case 'planta': cuerpo = <ConsolaPage embebida onVolver={() => undefined} onLogout={onLogout ?? (() => undefined)} />; break;
     case 'registro': cuerpo = <div className={a.hoja}><RegistroCambiosPage marco={soloContenido} registro={registro} /></div>; break;
     case 'minado': cuerpo = <div className={a.hoja}><ErroresMinadoPage marco={soloContenido} /></div>; break;
   }

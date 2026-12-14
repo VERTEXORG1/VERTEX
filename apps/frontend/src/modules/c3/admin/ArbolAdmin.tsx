@@ -1,4 +1,5 @@
 import { AREAS, NOMBRE_AREA } from '../../consola/registro/textos';
+import { puedeVerConsola } from '../../consola/puedeVerConsola';
 import { useBackend } from '../../dashboard/useBackend';
 import { useAdmin, SUBVISTAS } from './adminContext';
 import { fetchCatalogoTablas } from './adminC3.service';
@@ -17,7 +18,7 @@ export function ArbolAdmin() {
         <span>Administración</span>
       </div>
       <div className={styles.tree} role="tree" aria-label="Administración">
-        {SUBVISTAS.map(({ clave, texto }) => {
+        {SUBVISTAS.filter((v) => v.clave !== 'planta' || puedeVerConsola()).map(({ clave, texto }) => {
           const on = sub === clave;
           return (
             <div key={clave}>

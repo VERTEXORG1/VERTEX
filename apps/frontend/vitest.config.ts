@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/vitest.setup.ts'],
     // Normal mode unless a test turns the demo on (vi.stubEnv)
     env: { VITE_DEMO_MODE: 'false', VITE_API_URL: 'http://localhost:3000' },
   },

@@ -8,6 +8,7 @@ import { TEXTO_TIPO, textoMotivo } from './cambiosEstado.service';
 import type { CambioEstado, ListaCambios } from './cambiosEstado.service';
 import styles from '../d4.module.css';
 
+/* La pestaña «Interrupciones» (lista.interrupciones, tipo Interrupcion) no se muestra: se conserva el tipo y el dato, sin UI. */
 type Pestana = 'pendientes' | 'historial' | 'cortes';
 
 interface Props {

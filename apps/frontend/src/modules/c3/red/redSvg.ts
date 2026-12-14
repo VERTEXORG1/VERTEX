@@ -49,10 +49,9 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
     const W = 1500;
     const rs = R.receptores.slice(0, MAX_RECEPTORES);
     const ap = R.aps[0]?.nombre ?? null;
-    const cabeza = `<div class="plt"><span>Receptor de banco · escucha balizas BLE y las compara con la baliza fija</span><span>Nodos.tipo = RECEPTOR_BANCO · Nodos.lugar_id · Balizas.es_referencia</span></div>`;
-    if (!rs.length) {
-      return `<section class="plano" data-pend="sin receptores de banco en la base"><div class="plt"><span>Receptor de banco · escucha balizas BLE y las compara con la baliza fija</span><span>Nodos.tipo = RECEPTOR_BANCO · Nodos.lugar_id · Balizas.es_referencia</span></div><svg class="sheet" viewBox="0 0 ${W} 150" role="img" aria-label="Receptor de banco"><rect x="20" y="20" width="${W - 360}" height="110" class="zona"/><text x="32" y="40" class="lbl">BANCO · MANTENIMIENTO</text><text x="${(W - 360) / 2 + 20}" y="82" text-anchor="middle" class="lblm">Sin receptores de banco en la base</text></svg></section>`;
-    }
+    const cabeza = `<div class="plt"><span>Receptor de banco · escucha balizas BLE y las compara con la baliza fija</span><span>Cajas (receptor de banco sin migrar) · Ubicaciones · Balizas.es_referencia</span></div>`;
+    // v2 devuelve receptores = []: sin receptores no se dibuja el plano, solo un aviso
+    if (!rs.length) return `<p class="lblm" data-pend="sin receptores de banco en la base">Sin receptores</p>`;
     let svgs = '';
     rs.forEach((r) => {
       svgs += `<svg class="sheet" viewBox="0 0 ${W} 150" role="img" aria-label="Receptor de banco"><rect x="20" y="20" width="${W - 360}" height="110" class="zona"/><text x="32" y="40" class="lbl">${esc(r.lugar ?? '—')} · MANTENIMIENTO</text>`;
@@ -155,7 +154,7 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
     const carga = E.cargando ? '<p class="nota">Cargando…</p>' : '';
     return `${carga}<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Topología · nodo → punto de acceso → servidor${selN ? ' · resaltado: ' + esc(selN) : ''}</span>${topologia()}</div>${receptorPlano()}
     <div class="sec">Interrupciones · últimos 7 días (energía separada de red)</div><div class="marco" style="padding:8px">${interrupciones()}</div>
-    <div class="sec">RSSI por nodo · tabla para medir dónde repotenciar (ResumenMensualNodo.rssi_prom · rssi_min · ventanas &lt; −75 dBm)</div>
+    <div class="sec">RSSI por nodo · tabla para medir dónde repotenciar (LecturasNodo5min.rssi_prom_dbm · ResumenDiarioCaja.rssi_min · ventanas &lt; −75 dBm)</div>
     <div class="lista" style="padding:4px 8px;max-height:340px;overflow:auto">${tabla()}</div>`;
   }
 

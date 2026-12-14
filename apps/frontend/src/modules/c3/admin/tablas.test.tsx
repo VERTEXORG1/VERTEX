@@ -307,6 +307,13 @@ describe('Administración › Tablas · rol, sinAlta y campos solo de edición (
     expect(screen.queryByRole('button', { name: '+ Agregar' })).toBeNull();
   });
 
+  it('Usuarios nunca muestra Agregar (el backend responde 405), aunque no llegue sinAlta', async () => {
+    simular('Usuarios');
+    montar('Usuarios');
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '+ Agregar' })).toBeNull();
+  });
+
   it('sin rol ADMINISTRADOR no hay Agregar, Editar ni Guardar', async () => {
     sesion.rol = ['CONSULTA'];
     simular('PlanesMantenimiento');

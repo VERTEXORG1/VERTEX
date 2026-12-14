@@ -5,6 +5,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 const llamar = vi.hoisted(() => vi.fn());
 vi.mock('../../consola/adminApi', async (orig) => ({ ...(await orig<object>()), llamarAdmin: llamar }));
 
+vi.mock('../../consola/ConsolaPage', () => ({
+  ConsolaPage: ({ embebida }: { embebida?: boolean }) => <div data-testid="consola-stub">{embebida ? 'Distribución' : 'sin embeber'}</div>,
+}));
+
 import { AdminC3 } from './AdminC3';
 import { ArbolAdmin } from './ArbolAdmin';
 import { AdminProvider, useAdmin } from './adminContext';
@@ -219,5 +223,20 @@ describe('utilidades', () => {
       expect((await screen.findByRole('alert')).textContent).toContain('rechazado');
       await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('NO'));
     });
+  });
+
+  it('Planta y equipos: solo para el administrador; al pulsarla se ve la Distribución embebida', () => {
+    montar();
+    expect(screen.queryByText('Planta y equipos')).toBeNull();
+    cleanup();
+    const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+    sessionStorage.setItem('vx_token', `${b64({ alg: 'none' })}.${b64({ userId: '1', username: 'u', rol: ['ADMINISTRADOR'], exp: Math.floor(Date.now() / 1000) + 3600 })}.x`);
+    try {
+      montar();
+      fireEvent.click(screen.getByText('Planta y equipos'));
+      expect(screen.getByTestId('consola-stub').textContent).toBe('Distribución');
+    } finally {
+      sessionStorage.clear();
+    }
   });
 });

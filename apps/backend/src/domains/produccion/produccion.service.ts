@@ -79,6 +79,33 @@ export async function cargarPrograma(actorId: string, filas: FilaPegada[], confi
   return { resumen: resumen?.[0] ?? {}, filas: detalleFilas ?? [] };
 }
 
+export interface CambiosPrograma {
+  motivo: string;
+  cambios: string | null;
+  agregar: string | null;
+  fecha_lanzamiento: string | null;
+  turnos_dia: number | null;
+  horas_turno: number | null;
+  rendimiento_pct: number | null;
+}
+
+/** Edición reautenticada de un programa confirmado; devuelve lo que devuelve el procedimiento */
+export async function modificarPrograma(actorId: string, programaId: number, d: CambiosPrograma, ip: string | null) {
+  const r = await ejecutarSp('dbo.sp_vx_programa_modificar_v2', [
+    ['actor_id', sql.UniqueIdentifier, actorId],
+    ['programa_id', sql.Int, programaId],
+    ['motivo', sql.NVarChar(300), d.motivo],
+    ['cambios', sql.NVarChar(sql.MAX), d.cambios],
+    ['ip_origen', sql.VarChar(45), ip],
+    ['fecha_lanzamiento', sql.Date, d.fecha_lanzamiento],
+    ['turnos_dia', sql.TinyInt, d.turnos_dia],
+    ['horas_turno', sql.TinyInt, d.horas_turno],
+    ['rendimiento_pct', sql.Decimal(5, 2), d.rendimiento_pct],
+    ['agregar', sql.NVarChar(sql.MAX), d.agregar],
+  ]);
+  return r.recordsets.length > 1 ? r.recordsets : r.recordset;
+}
+
 /** Cambio de estado; con DETENER o FINALIZAR puede llevar los m² del tramo (misma transacción) */
 export async function accion(actorId: string, loteId: number, a: Accion, nota: string, ip: string | null, m2: M2 | null = null) {
   const r = await ejecutarSp('dbo.sp_vx_produccion_lote_accion_v2', [

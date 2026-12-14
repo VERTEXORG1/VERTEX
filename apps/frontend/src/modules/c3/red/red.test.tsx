@@ -88,8 +88,8 @@ describe('Red y nodos (boceto con datos reales)', () => {
 
   it('sin receptores: plano con el texto y sin CEROS; con receptor, lo dibuja', () => {
     const { container, rerender } = vista();
-    expect(container.querySelector('svg[aria-label="Receptor de banco"]')!.textContent).toContain('Sin receptores de banco en la base');
-    expect(container.querySelector('svg[aria-label="Receptor de banco"] circle')).toBeNull();
+    expect(container.querySelector('svg[aria-label="Receptor de banco"]')).toBeNull();
+    expect(container.textContent).toContain('Sin receptores');
     rerender(conFranja(<RedVista datos={{ ...BASE, receptores: [{ nodo: 'ND-RXB1', lugar: 'BANCO 1', balizaReferencia: null }] }} />));
     const t = container.querySelector('svg[aria-label="Receptor de banco"]')!.textContent!;
     expect(t).toContain('ND-RXB1');

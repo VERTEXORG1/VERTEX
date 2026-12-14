@@ -206,6 +206,55 @@ describe('POST /lotes/:id/accion', () => {
   });
 });
 
+describe('PUT /programa/:id', () => {
+  const ruta = '/api/produccion/programa/5';
+  const ok = { motivo: 'Se adelanta el lanzamiento', fecha_lanzamiento: '2026-12-20', turnos_dia: 2, password_actual: 'x' };
+
+  it('valida antes de pedir la clave', async () => {
+    for (const b of [
+      { ...ok, motivo: 'corto' },
+      { motivo: 'Motivo suficiente', password_actual: 'x' },
+      { ...ok, fecha_lanzamiento: '20/12/2026' },
+      { ...ok, rendimiento_pct: 120 },
+      { ...ok, cambios: 'texto' },
+    ])
+      expect((await request(app).put(ruta).set(director).send(b)).status).toBe(400);
+    expect((await request(app).put('/api/produccion/programa/abc').set(director).send(ok)).status).toBe(400);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+    expect(ejecutarSp).not.toHaveBeenCalled();
+  });
+
+  it('403 sin rol de producción', async () => {
+    expect((await request(app).put(ruta).set(auth(['OPERADOR'])).send(ok)).status).toBe(403);
+  });
+
+  it('pide la clave y llama al procedimiento con los parámetros', async () => {
+    const cambios = [{ lote_id: 3, linea: 2 }];
+    const r = await request(app).put(ruta).set(director).send({ ...ok, cambios, agregar: [{ producto: 'X' }], horas_turno: 8, rendimiento_pct: 85.5 });
+    expect(r.status).toBe(200);
+    expect(verificarPasswordPropia).toHaveBeenCalled();
+    expect(llamadas()[0]).toBe('dbo.sp_vx_programa_modificar_v2');
+    expect(parametro(0, 'actor_id')).toBe(ACTOR);
+    expect(parametro(0, 'programa_id')).toBe(5);
+    expect(parametro(0, 'motivo')).toBe('Se adelanta el lanzamiento');
+    expect(parametro(0, 'cambios')).toBe(JSON.stringify(cambios));
+    expect(parametro(0, 'agregar')).toBe(JSON.stringify([{ producto: 'X' }]));
+    expect(parametro(0, 'fecha_lanzamiento')).toBe('2026-12-20');
+    expect(parametro(0, 'turnos_dia')).toBe(2);
+    expect(parametro(0, 'horas_turno')).toBe(8);
+    expect(parametro(0, 'rendimiento_pct')).toBe(85.5);
+  });
+
+  it('sin cambios por lote, van en NULL; los THROW pasan como HTTP', async () => {
+    await request(app).put(ruta).set(director).send(ok);
+    expect(parametro(0, 'cambios')).toBeNull();
+    expect(parametro(0, 'agregar')).toBeNull();
+    expect(parametro(0, 'rendimiento_pct')).toBeNull();
+    ejecutarSp.mockRejectedValueOnce(new PlantaError(404, 'El programa no existe', null));
+    expect((await request(app).put(ruta).set(director).send(ok)).status).toBe(404);
+  });
+});
+
 describe('PUT /tramos/:id/m2', () => {
   const ruta = '/api/produccion/tramos/7/m2';
 

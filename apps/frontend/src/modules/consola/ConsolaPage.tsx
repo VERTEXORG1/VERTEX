@@ -158,9 +158,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     const secciones: { texto: string; activa: boolean; ir: () => void }[] = [
       { texto: 'Distribución', activa: !enCambios && !enRegistro && !enProduccion && !enMinado, ir: () => aDistribucion() },
       { texto: 'Cambios de estado', activa: enCambios, ir: aCambios },
-      { texto: 'Registro de cambios', activa: enRegistro, ir: aRegistro },
       { texto: 'Producción', activa: enProduccion, ir: aProduccion },
-      { texto: 'Errores del minado', activa: enMinado, ir: aMinado },
     ];
     return (
       <RequiereAdmin>
