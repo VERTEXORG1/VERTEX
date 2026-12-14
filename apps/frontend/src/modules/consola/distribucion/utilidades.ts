@@ -10,7 +10,7 @@ export function exportarDistribucion(lineas: LineaPlanta[]) {
         (c.tomas.length ? c.tomas : [null]).map((t) => [
           `L${l.linea}`,
           c.caja,
-          c.nodo?.nombre ?? 'Sin nodo',
+          c.nodo ? (c.nodo.nombre ?? `NODO ${c.caja}`) : 'Sin nodo',
           t ? `T${t.toma}` : '',
           t?.inversor ? `${t.inversor.modelo} ${t.inversor.serie}` : '',
           t?.cero ?? '',

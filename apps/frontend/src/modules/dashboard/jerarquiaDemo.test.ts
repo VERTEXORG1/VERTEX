@@ -6,7 +6,7 @@ import type { EquipoArbol } from './equipos.service';
 const cero = (codigo: string, linea: number | null): EquipoArbol => ({
   codigo,
   nombre: codigo,
-  linea,
+  sistema: linea ? String(linea) : null,
   caja: linea ? `L${linea}-C01` : null,
   toma: linea ? 1 : null,
 });

@@ -48,7 +48,7 @@ function loteDe(f: ErrorMinado): number | null {
   const v = f.loteId ?? (f.tabla === 'ProduccionLotes' ? f.clave : null);
   return v != null && /^\d+$/.test(String(v)) ? Number(v) : null;
 }
-const esDeLote = (f: ErrorMinado) => f.tabla === 'ProduccionLotes' || f.tabla === 'ProduccionTramos';
+const esDeLote = (f: ErrorMinado) => f.tabla === 'ProduccionLotes' || f.tabla === 'CorridasLote';
 
 /** Lee el lote (con su estado mostrado) del mes del minado */
 function useLote(loteId: number | null, mes: string, version = 0) {

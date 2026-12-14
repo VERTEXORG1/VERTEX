@@ -118,7 +118,7 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
   const bw = (W - 8 - 20) / 3;
   const banco = (clave: 'BANCO_1' | 'BANCO_2' | 'DISPONIBLES', nom: string, k: number) => {
     const x = 4 + k * (bw + 10), y = 312, b = arbol?.fuera.find((f) => f.clave === clave);
-    const mia = !!u && !u.linea && u.lugar_nombre?.toUpperCase() === nom.toUpperCase();
+    const mia = !!u && !u.linea && u.ubicacion_nombre?.toUpperCase() === nom.toUpperCase();
     const cs = b?.ceros ?? [];
     const pos = rejilla(cs.length, x + 100, y + 17, bw - 100 - 8, RH - 2, 4);
     return (
@@ -130,7 +130,7 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
     );
   };
   const extra = arbol ? arbol.lineas.map((l) => l.numero).filter((n) => ![...ORDEN_ARRIBA, ...ORDEN_ABAJO].includes(n)) : [];
-  const ubicTxt = !u ? '' : u.caja_codigo ? `${cero} en ${u.caja_codigo}${u.linea ? ` · Línea ${u.linea}` : ''}` : `${cero} en ${u.lugar_nombre ?? '—'}`;
+  const ubicTxt = !u ? '' : u.caja_codigo ? `${cero} en ${u.caja_codigo}${u.linea ? ` · Línea ${u.linea}` : ''}` : `${cero} en ${u.ubicacion_nombre ?? '—'}`;
   return (
     <div className={`${styles.pl} ${styles.dbcard}`}>
       <div className={styles.dbh}>

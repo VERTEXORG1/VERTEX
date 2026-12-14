@@ -18,7 +18,7 @@ function construirCaja(linea: number, posicion: number): Caja {
   const codigo = `L${linea}-C${dos(posicion)}`;
   const activa = posicion <= ACTIVAS_POR_LINEA[linea];
   if (!activa) {
-    return { linea, posicion, caja: codigo, estado: 'APAGADA', activa: false, ubicacion: null, observaciones: null, nodo: null, tomas_activas: 0, tomas: [] };
+    return { linea, posicion, caja: codigo, estado: 'APAGADA', activa: false, observaciones: null, nodo: null, tomas_activas: 0, tomas: [] };
   }
   const sinNodo = linea === 2 && posicion === 7;
   const tomas: Toma[] = [1, 2].map((t) => {
@@ -43,7 +43,6 @@ function construirCaja(linea: number, posicion: number): Caja {
     caja: codigo,
     estado: sinNodo ? 'ACTIVA_SIN_NODO' : 'ACTIVA_CON_NODO',
     activa: true,
-    ubicacion: `Línea ${linea}, tablero ${posicion}`,
     observaciones: posicion === 1 ? 'Caja de ejemplo con datos ficticios' : null,
     nodo: sinNodo ? null : { mac: `246F280${linea}${dos(posicion)}A1`, nombre: `ESP32-${codigo}`, desde: '2026-10-05T14:00:00Z', firmware_version: '0.4.2', intervalo_envio_min: 5 },
     tomas_activas: 2,
@@ -80,7 +79,6 @@ export function detalleDemo(codigo: string): DetalleCaja | null {
       caja: c.caja,
       estado: c.estado,
       activa: c.activa,
-      ubicacion: c.ubicacion,
       observaciones: c.observaciones,
       creada_en: '2026-09-01T15:00:00Z',
       activada_en: c.activa ? '2026-10-05T14:00:00Z' : null,
@@ -92,10 +90,9 @@ export function detalleDemo(codigo: string): DetalleCaja | null {
       fecha_instalacion: '2026-10-05',
       intervalo_envio_min: c.nodo.intervalo_envio_min,
       firmware_version: c.nodo.firmware_version,
-      dispositivo: null,
       desde: c.nodo.desde,
     },
     tomas: c.tomas,
-    historial: c.nodo ? [{ mac: c.nodo.mac, nombre: c.nodo.nombre, desde: c.nodo.desde, hasta: null, motivo: 'Instalación inicial', usuario: 'demo' }] : [],
+    historial: c.nodo ? [{ mac: c.nodo.mac, caja: c.caja, desde: c.nodo.desde, hasta: null, motivo: 'Instalación inicial', usuario: 'demo' }] : [],
   };
 }

@@ -9,5 +9,5 @@ export const mismaSeleccion = (a: Seleccion, b: Seleccion) => a.tipo === b.tipo 
 
 /** Diálogo abierto desde las acciones de la caja o desde la ficha */
 export type DialogoCaja =
-  | { tipo: 'activar' | 'anexar' | 'cambiar' | 'editar' | 'apagar' | 'retirar' | 'agregarToma' | 'quitarToma' }
+  | { tipo: 'activar' | 'anexar' | 'cambiar' | 'editar' | 'apagar' | 'agregarToma' | 'quitarToma' }
   | { tipo: 'inversor'; toma?: number };

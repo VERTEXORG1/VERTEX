@@ -16,8 +16,8 @@ export type EstadoNodo = 'ok' | 'debil' | 'sin';
 
 export interface NodoRed {
   nodoNum: number;
-  nombre: string; // Nodos.nombre ?? 'ND-' + nodo_num
-  tipo: string | null; // Nodos.tipo (p. ej. CAJA, RECEPTOR_BANCO)
+  nombre: string; // v2: 'NODO <código de caja>' (p. ej. NODO L2-C03); nodoNum = caja_num
+  tipo: string | null; // v2: siempre 'CAJA' (ya no hay RECEPTOR_BANCO)
   linea: number | null; // por AsignacionNodoCaja vigente al `hasta`
   caja: string | null; // CajasInversores código (p. ej. L2-C03)
   cajaPosicion: number | null; // 1–10 en la línea (para el orden del dibujo)
@@ -46,12 +46,13 @@ export interface PuntoAcceso {
 }
 
 export interface Interrupcion {
-  clase: 'CORTE_ENERGIA' | 'FALTA_RED' | 'BAJON_TENSION' | string;
+  /** EventosRed.clase v2: SIN_DATOS, FALLA_NODO, ENERGIA_PLANTA, ENERGIA_CAJA, RED_TOTAL, RED_LOCAL (los viejos ya no salen) */
+  clase: 'SIN_DATOS' | 'FALLA_NODO' | 'ENERGIA_PLANTA' | 'ENERGIA_CAJA' | 'RED_TOTAL' | 'RED_LOCAL' | string;
   inicio: string;
   fin: string | null;
   duracionMin: number | null;
   linea: number | null;
-  nodosAfectados: number | null;
+  cajasAfectadas: number | null;
 }
 
 export interface RespuestaRedC3 {
@@ -68,6 +69,7 @@ export interface RespuestaRedC3 {
   aps: PuntoAcceso[];
   nodos: NodoRed[]; // ordenados por línea y posición de caja
   /** Receptores de banco (Nodos.tipo = RECEPTOR_BANCO) y baliza fija (Balizas.es_referencia = 1); [] si no hay */
+  /** v2: siempre [] (el receptor de banco no se migró) */
   receptores: { nodo: string; lugar: string | null; balizaReferencia: string | null }[];
   /** Interrupciones de los últimos 7 días hasta `hasta` (InterrupcionesEnergiaRed); [] si vacía */
   interrupciones: Interrupcion[];

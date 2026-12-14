@@ -13,17 +13,17 @@ const H = { ENCENDIDO: 100, APAGADO: 50, EVENTO: 10, MANTENIMIENTO: 4 };
 const RESUMEN: ResumenRespuesta = {
   cero: 'CERO-011', desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', primer_dato: '2026-07-02T10:00:00Z', horas: H,
   ciclos: [{ numero: 1, romano: 'I', inicio: '2026-07-02T10:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H }],
-  info: { estado: 'ENCENDIDO', producto: 'Esmalte blanco', lote: 'L-1', linea: 1, caja_codigo: 'L1-C01', doble: true, tomas: [], sondas: [{ alias: 'S1', estado: 'OK', funcion: 'MOTOR', desde: '2026-07-01T00:00:00Z' }] },
+  info: { estado: 'ENCENDIDO', producto: 'Esmalte blanco', lote: 'L-1', linea: 1, caja_codigo: 'L1-C01', doble: true, inversores: [], caja_num: 1, sondas: [{ alias: 'S1', estado: 'OK', funcion: 'MOTOR', desde: '2026-07-01T00:00:00Z' }] },
   bloques: [
     { n: 1, estado: 'APAGADO', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-02T12:30:00Z', minutos: 150 },
     { n: 2, estado: 'ENCENDIDO', inicio: '2026-07-02T12:30:00Z', fin: '2026-07-02T20:30:00Z', minutos: 480 },
   ],
   bloques_total: 2,
-  ubicacion: { lugar_codigo: null, lugar_nombre: null, linea: 1, caja_codigo: 'L1-C01', caja_posicion: 1 },
+  ubicacion: { ubicacion_codigo: null, ubicacion_nombre: null, linea: 1, caja_codigo: 'L1-C01', caja_posicion: 1 },
 };
 const SERIE: SeriesRespuesta = {
-  cero: 'CERO-011', variable: 'corr', nombre: 'Corriente', unidad: 'A', desde: RESUMEN.desde, hasta: RESUMEN.hasta, paso_min: 60, agregacion: 'max', fuente: 'inversor', toma: 1,
-  tomas: [{ numero: 1, inversor_serie: 'GA-1', funcion: 'IMPELLER', nodo_num: 1 }, { numero: 2, inversor_serie: 'GA-2', funcion: 'ASPAS', nodo_num: 1 }],
+  cero: 'CERO-011', variable: 'corr', nombre: 'Corriente', unidad: 'A', desde: RESUMEN.desde, hasta: RESUMEN.hasta, paso_min: 60, agregacion: 'max', fuente: 'inversor', inversor_num: 11,
+  inversores: [{ inversor_num: 11, posicion_en_caja: 1, inversor_serie: 'GA-1', funcion: 'IMPELLER', caja_num: 1 }, { inversor_num: 12, posicion_en_caja: 2, inversor_serie: 'GA-2', funcion: 'ASPAS', caja_num: 1 }],
   aviso: 'Aviso del backend', nominal: 4.5, umbral_min: null, umbral_max: 5, 
   puntos: [{ t: '2026-07-02T12:00:00Z', v: 3.2 }, { t: '2026-07-02T13:00:00Z', v: 4.1 }],
   eventos: [{ instante: '2026-07-02T14:00:00Z', fin: null, tipo: 'FALLA', codigo_falla_id: 3 }],
@@ -218,11 +218,11 @@ describe('pestaña Dashboard', () => {
     expect(celdas.some((t) => t!.includes('07:30') && t!.includes('15:30'))).toBe(true);
   });
 
-  it('selector de toma si hay dos tomas; elegir T2 vuelve a consultar con toma=2', async () => {
+  it('selector de toma si hay dos tomas; elegir T2 vuelve a consultar con inversor_num=12', async () => {
     render(<Montaje inicial="CERO-011" />);
     const grupo = await screen.findByRole('group', { name: 'Toma' });
     fireEvent.click(within(grupo).getByText(/^T2/));
-    await waitFor(() => expect(llamadas.some((u) => u.includes('toma=2'))).toBe(true));
+    await waitFor(() => expect(llamadas.some((u) => u.includes('inversor_num=12'))).toBe(true));
   });
 
   it('cambiar de variable consulta la nueva variable', async () => {

@@ -13,18 +13,18 @@ import { AdminProvider, useAdmin } from './adminContext';
 
 const CATALOGO = {
   sectores: [
-    { codigo: 'ele', nombre: 'Eléctrico', tablas: [{ tabla: 'Inversores', queGuarda: 'equipos', edicion: 'VAE', vaciaPermitida: false, filas: 12 }, { tabla: 'Vacia', queGuarda: 'nada', edicion: 'VAE', vaciaPermitida: true, filas: 0 }] },
-    { codigo: 'par', nombre: 'Parámetros', tablas: [{ tabla: 'ParametrosHistorial', queGuarda: 'valor con vigencia', edicion: 'H', vaciaPermitida: false, filas: 3 }] },
+    { codigo: 'ele', nombre: 'Eléctrico', tablas: [{ tabla: 'Cajas', queGuarda: 'equipos', edicion: 'VAE', vaciaPermitida: false, filas: 12 }, { tabla: 'Vacia', queGuarda: 'nada', edicion: 'VAE', vaciaPermitida: true, filas: 0 }] },
+    { codigo: 'par', nombre: 'Parámetros', tablas: [{ tabla: 'Parametros', queGuarda: 'valor con vigencia', edicion: 'H', vaciaPermitida: false, filas: 3 }] },
   ],
 };
-const GRILLA = { tabla: 'Inversores', columnas: [{ nombre: 'codigo', tipo: 'varchar', nula: false, esClave: true }, { nombre: 'creado', tipo: 'datetime2', nula: true, esClave: false }], filas: [['INV-1', '2026-12-10T05:00:00Z']], total: 12, limite: 200 };
+const GRILLA = { tabla: 'Cajas', columnas: [{ nombre: 'codigo', tipo: 'varchar', nula: false, esClave: true }, { nombre: 'creado', tipo: 'datetime2', nula: true, esClave: false }], filas: [['INV-1', '2026-12-10T05:00:00Z']], total: 12, limite: 200 };
 const PARAM = { filas: [{ id: 1, clave: 'IVA_PCT', valor: '19', ambito: 'GLOBAL', ambitoId: null, vigenteDesde: '2026-12-04T05:00:00Z', vigenteHasta: null, motivo: 'Colombia', cambiadoPor: null }] };
 
 function Ir({ t }: { t: string }) {
   const { setSub, setTabla, abrir } = useAdmin();
   return <button onClick={() => { abrir(); setSub('tablas'); setTabla(t); }}>ir-{t}</button>;
 }
-function montar(t = 'Inversores') {
+function montar(t = 'Cajas') {
   render(
     <AdminProvider>
       <ArbolAdmin />
@@ -39,7 +39,7 @@ beforeEach(() => {
   sesion.rol = ['ADMINISTRADOR'];
   llamar.mockImplementation(async (path: string, init?: { method?: string }) => {
     if (path === '/api/admin/tablas') return CATALOGO;
-    if (path === '/api/admin/tablas/Inversores') return GRILLA;
+    if (path === '/api/admin/tablas/Cajas') return GRILLA;
     if (path === '/api/admin/tablas/Vacia') return { ...GRILLA, tabla: 'Vacia', filas: [], total: 0 };
     if (path.startsWith('/api/admin/parametros')) return PARAM;
     throw new Error(`ruta sin simular ${path} ${init?.method ?? ''}`);
@@ -64,7 +64,7 @@ describe('Administración › Tablas', () => {
     expect(await screen.findByText('Sin filas · vacía permitida')).toBeTruthy();
   });
 
-  it('fuera de ParametrosHistorial Editar y Agregar están deshabilitados', async () => {
+  it('fuera de Parametros Editar y Agregar están deshabilitados', async () => {
     montar();
     await screen.findByText('INV-1');
     for (const n of ['+ Agregar', 'Editar', 'Guardar']) {
@@ -74,8 +74,8 @@ describe('Administración › Tablas', () => {
     }
   });
 
-  it('ParametrosHistorial: vigentes, historial y POST de la vigencia', async () => {
-    montar('ParametrosHistorial');
+  it('Parametros: vigentes, historial y POST de la vigencia', async () => {
+    montar('Parametros');
     expect(await screen.findByText('IVA_PCT')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('ver historial'));
     await waitFor(() => expect(llamar).toHaveBeenCalledWith(expect.stringContaining('todos=1')));
@@ -99,7 +99,7 @@ describe('Administración › Tablas', () => {
       if (path.startsWith('/api/admin/parametros')) return PARAM;
       throw new Error(`ruta sin simular ${path}`);
     });
-    montar('ParametrosHistorial');
+    montar('Parametros');
     await screen.findByText('IVA_PCT');
     fireEvent.click(screen.getByRole('button', { name: '+ Agregar vigencia' }));
     fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'X' } });
@@ -113,27 +113,27 @@ const CAT_ENE = {
   sectores: [{
     codigo: 'ene', nombre: 'Energía',
     tablas: [
-      { tabla: 'MedidoresEnergia', queGuarda: 'medidores', edicion: 'VAE', vaciaPermitida: false, filas: 2, conEditor: true },
-      { tabla: 'TarifasEnergia', queGuarda: 'tarifas', edicion: 'H', vaciaPermitida: false, filas: 1, conEditor: true },
+      { tabla: 'Secciones', queGuarda: 'medidores', edicion: 'VAE', vaciaPermitida: false, filas: 2, conEditor: true },
+      { tabla: 'CostosUnitarios', queGuarda: 'tarifas', edicion: 'H', vaciaPermitida: false, filas: 1, conEditor: true },
       { tabla: 'PreciosProducto', queGuarda: 'precios', edicion: 'H', vaciaPermitida: true, filas: 0, conEditor: true },
-      { tabla: 'Lineas', queGuarda: 'líneas', edicion: 'VAE', vaciaPermitida: false, filas: 1, conEditor: true },
+      { tabla: 'Sistemas', queGuarda: 'líneas', edicion: 'VAE', vaciaPermitida: false, filas: 1, conEditor: true },
     ],
   }],
 };
 const FORM_MED = {
-  tabla: 'MedidoresEnergia', edicion: 'VAE',
+  tabla: 'Secciones', edicion: 'VAE',
   campos: [
     { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true },
     { nombre: 'kw', etiqueta: 'Potencia kW', tipo: 'numero', obligatorio: false, ayuda: 'vacío = sin dato' },
-    { nombre: 'linea_id', etiqueta: 'Línea', tipo: 'lista', obligatorio: false, opciones: [{ valor: '1', etiqueta: 'L1' }] },
+    { nombre: 'sistema_id', etiqueta: 'Línea', tipo: 'lista', obligatorio: false, opciones: [{ valor: '1', etiqueta: 'L1' }] },
     { nombre: 'activo', etiqueta: 'Activo', tipo: 'booleano', obligatorio: false, porDefecto: 'true' },
   ],
   filasEditables: [
-    { id: 1, valores: { codigo: 'M-1', kw: 5, linea_id: '1', activo: true } },
-    { id: 2, valores: { codigo: 'M-2', kw: null, linea_id: null, activo: true } },
+    { id: 1, valores: { codigo: 'M-1', kw: 5, sistema_id: '1', activo: true } },
+    { id: 2, valores: { codigo: 'M-2', kw: null, sistema_id: null, activo: true } },
   ],
 };
-const FORM_TAR = { tabla: 'TarifasEnergia', edicion: 'H', campos: [{ nombre: 'valor', etiqueta: 'Valor kWh', tipo: 'numero', obligatorio: true }, { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: false }] };
+const FORM_TAR = { tabla: 'CostosUnitarios', edicion: 'H', campos: [{ nombre: 'valor', etiqueta: 'Valor kWh', tipo: 'numero', obligatorio: true }, { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: false }] };
 const FORM_PRE = {
   tabla: 'PreciosProducto', edicion: 'H', campos: [], ivaPct: 19,
   precios: [
@@ -147,7 +147,7 @@ describe('Administración › Tablas · edición 2c-1', () => {
   beforeEach(() => {
     llamar.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => {
       if (path === '/api/admin/tablas') return CAT_ENE;
-      if (path.endsWith('/formulario')) return path.includes('Medidores') ? FORM_MED : path.includes('Tarifas') ? FORM_TAR : FORM_PRE;
+      if (path.endsWith('/formulario')) return path.includes('Secciones') ? FORM_MED : path.includes('CostosUnitarios') ? FORM_TAR : FORM_PRE;
       if (init?.method) return { guardadas: 1 };
       if (path.startsWith('/api/admin/tablas/')) return { ...GRILLA, tabla: 'X' };
       throw new Error(`ruta sin simular ${path}`);
@@ -155,18 +155,18 @@ describe('Administración › Tablas · edición 2c-1', () => {
   });
 
   it('botones según edición: H con Editar deshabilitado y title, VAE activo', async () => {
-    montar('TarifasEnergia');
+    montar('CostosUnitarios');
     const ed = await screen.findByRole('button', { name: 'Editar' });
     expect((ed as HTMLButtonElement).disabled).toBe(true);
     expect(ed.getAttribute('title')).toBe('Historial inmutable: solo se agrega; la fila nueva cierra la vigente');
     expect(await screen.findByRole('button', { name: '+ Agregar vigencia' })).toBeTruthy();
     cleanup();
-    montar('MedidoresEnergia');
+    montar('Secciones');
     expect((await screen.findByRole('button', { name: 'Editar' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('Agregar pinta los campos, motivo corto bloquea y el POST lleva los valores', async () => {
-    montar('MedidoresEnergia');
+    montar('Secciones');
     fireEvent.click(await screen.findByRole('button', { name: '+ Agregar' }));
     const cod = await screen.findByLabelText('Código');
     expect(screen.getByLabelText('Potencia kW').getAttribute('title')).toBe('vacío = sin dato');
@@ -179,16 +179,16 @@ describe('Administración › Tablas · edición 2c-1', () => {
     expect(llamar.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
     fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'alta del medidor nuevo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/MedidoresEnergia/filas', {
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/Secciones/filas', {
       method: 'POST',
-      body: { filas: [{ codigo: 'M-9', kw: 7.5, linea_id: null, activo: true }], motivo: 'alta del medidor nuevo' },
+      body: { filas: [{ codigo: 'M-9', kw: 7.5, sistema_id: null, activo: true }], motivo: 'alta del medidor nuevo' },
     }));
-    expect(await screen.findByText('Guardado: 1 fila(s) en MedidoresEnergia. Queda en Registros › Tablas.')).toBeTruthy();
+    expect(await screen.findByText('Guardado: 1 fila(s) en Secciones. Queda en Registros › Tablas.')).toBeTruthy();
     expect(screen.queryByLabelText('Código')).toBeNull();
   });
 
   it('campo obligatorio vacío y error del backend visibles', async () => {
-    montar('TarifasEnergia');
+    montar('CostosUnitarios');
     fireEvent.click(await screen.findByRole('button', { name: '+ Agregar vigencia' }));
     await screen.findByLabelText('Valor kWh');
     fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'tarifa nueva de diciembre' } });
@@ -206,25 +206,25 @@ describe('Administración › Tablas · edición 2c-1', () => {
     expect(await screen.findByText('Fila 1: valor fuera de rango')).toBeTruthy();
   });
 
-  it('Editar de MedidoresEnergia manda PUT solo de la fila cambiada', async () => {
-    montar('MedidoresEnergia');
+  it('Editar de Secciones manda PUT solo de la fila cambiada', async () => {
+    montar('Secciones');
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
     const kw = await screen.findByLabelText('Potencia kW · 2');
     expect(screen.queryByLabelText('Código · 1')).toBeNull(); // 1.ª columna solo lectura
     fireEvent.change(kw, { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: 'potencia de placa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/MedidoresEnergia/filas/2', {
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/tablas/Secciones/filas/2', {
       method: 'PUT',
-      body: { valores: { codigo: 'M-2', kw: 12, linea_id: null, activo: true }, motivo: 'potencia de placa' },
+      body: { valores: { codigo: 'M-2', kw: 12, sistema_id: null, activo: true }, motivo: 'potencia de placa' },
     }));
     expect(llamar.mock.calls.filter((c) => c[1]?.method === 'PUT')).toHaveLength(1);
   });
 
   it('campos clave: varios en solo lectura en Editar y el PUT solo sale si cambia un campo no clave', async () => {
-    const GUID = '3F2504E0-4F89-11D3-9A0C-0305E82C3301';
+    const GUID = 7; // v2: id numérico
     const FORM_K = {
-      tabla: 'Lineas', edicion: 'VAE',
+      tabla: 'Sistemas', edicion: 'VAE',
       campos: [
         { nombre: 'planta', etiqueta: 'Planta', tipo: 'texto', obligatorio: true, clave: true },
         { nombre: 'codigo', etiqueta: 'Código', tipo: 'texto', obligatorio: true, clave: true },
@@ -233,8 +233,8 @@ describe('Administración › Tablas · edición 2c-1', () => {
       filasEditables: [{ id: GUID, valores: { planta: 'P1', codigo: 'L1', nombre: 'Línea 1' } }],
     };
     const base = llamar.getMockImplementation()!;
-    llamar.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => path.endsWith('/Lineas/formulario') ? FORM_K : base(path, init));
-    montar('Lineas');
+    llamar.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => path.endsWith('/Sistemas/formulario') ? FORM_K : base(path, init));
+    montar('Sistemas');
     fireEvent.click(await screen.findByRole('button', { name: '+ Agregar' }));
     expect(await screen.findByLabelText('Planta')).toBeTruthy(); // en Agregar son editables
     expect(screen.getByLabelText('Código')).toBeTruthy();
@@ -248,7 +248,7 @@ describe('Administración › Tablas · edición 2c-1', () => {
     expect(llamar.mock.calls.some((c) => c[1]?.method === 'PUT')).toBe(false);
     fireEvent.change(nombre, { target: { value: 'Línea uno' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(llamar).toHaveBeenCalledWith(`/api/admin/tablas/Lineas/filas/${GUID}`, {
+    await waitFor(() => expect(llamar).toHaveBeenCalledWith(`/api/admin/tablas/Sistemas/filas/${GUID}`, {
       method: 'PUT',
       body: { valores: { planta: 'P1', codigo: 'L1', nombre: 'Línea uno' }, motivo: 'sin cambios reales' },
     }));

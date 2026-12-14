@@ -21,13 +21,14 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
   const inicial = caja.tomas.find((t) => t.toma === tomaInicial) ?? caja.tomas[0];
   const [toma, setToma] = useState(String(inicial?.toma ?? 1));
   const [modelo, setModelo] = useState(inicial?.inversor?.modelo ?? 'GA500');
+  const [modbus, setModbus] = useState('1');
   const [serie, setSerie] = useState(inicial?.inversor?.serie ?? '');
   const [cero, setCero] = useState(inicial?.cero ?? '');
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const { ejecutar, dialogo } = useConfirmarTraslado();
-  const listo = !!serie.trim() && !!modelo.trim() && !!motivo.trim();
+  const listo = !!serie.trim() && !!modelo.trim() && !!motivo.trim() && Number.isInteger(Number(modbus)) && Number(modbus) >= 1 && Number(modbus) <= 247;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -36,7 +37,7 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
     setError('');
     const m = motivo.trim();
     try {
-      await registrarInversor(modelo.trim(), serie.trim(), m);
+      await registrarInversor(caja.caja, Number(toma), Number(modbus), modelo.trim(), serie.trim(), m);
       await ejecutar((c) => asignarInversor(caja.caja, Number(toma), serie.trim(), cero.trim() || null, m, c));
       onHecho();
     } catch (err) {
@@ -81,6 +82,10 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
           Serie del inversor
         </label>
         <input id={`${id}-se`} className={styles.campo} value={serie} onChange={(e) => setSerie(e.target.value)} autoFocus />
+        <label htmlFor={`${id}-mb`} className={styles.etiqueta}>
+          Dirección Modbus (1-247)
+        </label>
+        <input id={`${id}-mb`} type="number" min={1} max={247} className={styles.campo} value={modbus} onChange={(e) => setModbus(e.target.value)} />
         <label htmlFor={`${id}-ce`} className={styles.etiqueta}>
           CERO que mueve
         </label>

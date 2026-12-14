@@ -64,6 +64,7 @@ export interface ParametroFila {
   clave: string;
   valor: string;
   ambito: string;
+  /** v2: número del ámbito en texto (planta_num, sistema_id, equipo_num, inversor_num, modelo_inversor_id, variable_num, caja_num) */
   ambitoId: string | null;
   vigenteDesde: string;  // ISO UTC
   vigenteHasta: string | null;
@@ -258,7 +259,7 @@ export interface CampoFormulario {
 export type ValorCampo = string | number | boolean | null;
 export type ValoresFila = Record<string, ValorCampo>; // clave = CampoFormulario.nombre
 
-export interface FilaEditable { id: number | string; valores: ValoresFila; } // string = PK GUID (Areas)
+export interface FilaEditable { id: number | string; valores: ValoresFila; } // v2: number en todas salvo Roles y Usuarios (string GUID)
 
 export interface PrecioCelda {
   productoId: number | null;   // null = precio general
@@ -278,7 +279,8 @@ export interface FormularioTabla {
   filasEditables?: FilaEditable[]; // solo VAE
   precios?: PrecioCelda[];         // solo PreciosProducto: combinaciones de ProgramasMensuales ∪ PreciosProducto vigentes
   ivaPct?: number | null;          // solo PreciosProducto
-  sinAlta?: boolean;               // F07 Usuarios: VAE solo para editar (sin botón Agregar; el POST responde 405)
+  /** @deprecated v2: el backend ya no lo envía (la ficha USUARIO del formulario no admite POST: 405). Se conserva opcional para no romper. */
+  sinAlta?: boolean;
 }
 
 export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }

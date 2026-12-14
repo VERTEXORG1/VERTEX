@@ -11,7 +11,7 @@ export function useDisponibles(version: number): string[] {
   useEffect(() => {
     const control = new AbortController();
     fetchEquipos(control.signal).then(
-      (equipos) => setCodigos(equipos.filter((e) => e.disponible ?? e.linea === null).map((e) => e.codigo).sort()),
+      (equipos) => setCodigos(equipos.filter((e) => e.disponible ?? e.sistema === null).map((e) => e.codigo).sort()),
       () => {},
     );
     return () => control.abort();

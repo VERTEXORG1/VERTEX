@@ -22,27 +22,28 @@ interface TomaForm {
   modelo: string;
   serie: string;
   cero: string;
+  /** Dirección Modbus del inversor (1-247), obligatoria al crearlo en v2 */
+  modbus: string;
 }
 
 const MAC = /^[0-9A-Fa-f]{12}$/;
+const modbusValido = (v: string) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 247;
 const limpiarMac = (v: string) => v.replace(/[:-]/g, '').toUpperCase();
 
 /**
  * Activa una caja apagada, o anexa un nodo a una caja activa sin nodo. Llama a la API en este orden:
- * activar (si estaba apagada), PATCH caja, POST nodos, POST cajas/:c/nodo y, por cada toma con serie,
- * POST inversores y POST tomas/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
+ * activar (si estaba apagada), PATCH caja, POST cajas/:c/nodo (reemplaza el ESP32 de la caja), POST nodos (fecha e
+ * intervalo del ESP32 ya asignado) y, por cada toma con serie, POST inversores y POST tomas/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
  */
 export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }: FormularioActivarProps) {
   const id = useId();
   const numeros = caja.tomas.length ? caja.tomas.map((t) => t.toma) : [1, 2];
   const [motivo, setMotivo] = useState('');
-  const [ubicacion, setUbicacion] = useState(caja.ubicacion ?? '');
   const [observaciones, setObservaciones] = useState(caja.observaciones ?? '');
   const [mac, setMac] = useState('');
-  const [nombre, setNombre] = useState('');
   const [fecha, setFecha] = useState('');
   const [intervalo, setIntervalo] = useState('5');
-  const [tomas, setTomas] = useState<TomaForm[]>(() => numeros.map((n) => ({ toma: n, modelo: 'GA500', serie: '', cero: '' })));
+  const [tomas, setTomas] = useState<TomaForm[]>(() => numeros.map((n) => ({ toma: n, modelo: 'GA500', serie: '', cero: '', modbus: '1' })));
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const yaActivada = useRef(caja.activa);
@@ -51,7 +52,7 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
   const macValida = MAC.test(limpiarMac(mac));
   const intervaloNum = Number(intervalo);
   const intervaloValido = Number.isInteger(intervaloNum) && intervaloNum >= 1 && intervaloNum <= 1440;
-  const listo = !!motivo.trim() && macValida && !!nombre.trim() && intervaloValido && tomas.every((t) => !t.serie.trim() || !!t.modelo.trim());
+  const listo = !!motivo.trim() && macValida && intervaloValido && tomas.every((t) => !t.serie.trim() || (!!t.modelo.trim() && modbusValido(t.modbus)));
 
   const cambiarToma = (n: number, campo: keyof TomaForm, valor: string) =>
     setTomas((actual) => actual.map((t) => (t.toma === n ? { ...t, [campo]: valor } : t)));
@@ -68,19 +69,18 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
         await activarCaja(caja.caja, m);
         yaActivada.current = true;
       }
-      if (!cambiar) await editarCaja(caja.caja, { ubicacion: ubicacion.trim(), observaciones: observaciones.trim(), motivo: m });
+      if (!cambiar) await editarCaja(caja.caja, { observaciones: observaciones.trim(), motivo: m });
+      await ejecutar((c) => asignarNodo(caja.caja, macLimpia, m, c));
       await registrarNodo({
         mac: macLimpia,
-        nombre: nombre.trim(),
         ...(fecha ? { fecha_instalacion: fecha } : {}),
         intervalo_envio_min: intervaloNum,
         motivo: m,
       });
-      await ejecutar((c) => asignarNodo(caja.caja, macLimpia, m, c));
       for (const t of cambiar ? [] : tomas) {
         const serie = t.serie.trim();
         if (!serie) continue;
-        await registrarInversor(t.modelo.trim(), serie, m);
+        await registrarInversor(caja.caja, t.toma, Number(t.modbus), t.modelo.trim(), serie, m);
         await ejecutar((c) => asignarInversor(caja.caja, t.toma, serie, t.cero.trim() || null, m, c));
       }
       onHecho();
@@ -116,7 +116,7 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
         <p className={styles.lead}>
           {cambiar && caja.nodo ? (
             <>
-              El nodo actual es <b className={styles.mono}>{caja.nodo.nombre}</b>. Escribe los datos del nodo nuevo.
+              El nodo actual es <b className={styles.mono}>{caja.nodo.mac}</b>. Escribe los datos del nodo nuevo.
             </>
           ) : (
             'Todo queda registrado en la auditoría con el motivo.'
@@ -126,10 +126,6 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
         {!cambiar && (
         <fieldset className={styles.grupo}>
           <legend>CAJA</legend>
-          <label htmlFor={`${id}-u`} className={styles.etiqueta}>
-            Ubicación en planta
-          </label>
-          <input id={`${id}-u`} className={styles.campo} value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} />
           <label htmlFor={`${id}-o`} className={styles.etiqueta}>
             Observaciones
           </label>
@@ -145,12 +141,6 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
                 {cambiar ? 'MAC del nodo nuevo' : 'MAC (12 caracteres hexadecimales)'}
               </label>
               <input id={`${id}-mac`} className={`${styles.campo} ${styles.mono}`} value={mac} onChange={(e) => setMac(e.target.value)} placeholder="24:6F:28:01:01:A1" />
-            </div>
-            <div>
-              <label htmlFor={`${id}-nom`} className={styles.etiqueta}>
-                Nombre del nodo
-              </label>
-              <input id={`${id}-nom`} className={styles.campo} value={nombre} onChange={(e) => setNombre(e.target.value)} />
             </div>
             {!cambiar && (
               <>
@@ -186,6 +176,12 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
                   Serie del inversor
                 </label>
                 <input id={`${id}-ser${t.toma}`} className={styles.campo} value={t.serie} onChange={(e) => cambiarToma(t.toma, 'serie', e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-mb${t.toma}`} className={styles.etiqueta}>
+                  Dirección Modbus (1-247)
+                </label>
+                <input id={`${id}-mb${t.toma}`} type="number" min={1} max={247} className={styles.campo} value={t.modbus} onChange={(e) => cambiarToma(t.toma, 'modbus', e.target.value)} />
               </div>
               <div>
                 <label htmlFor={`${id}-cer${t.toma}`} className={styles.etiqueta}>

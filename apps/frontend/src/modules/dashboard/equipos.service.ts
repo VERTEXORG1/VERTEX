@@ -39,7 +39,8 @@ export interface EquipoArbol {
   codigo: string;
   nombre: string;
   /** Plant line 1..6 (null: in no outlet → "Disponibles") */
-  linea: number | null;
+  /** v2: código del sistema (antes `linea` número); null = sin conectar */
+  sistema: string | null;
   caja: string | null;
   toma: number | null;
   /** true: in no outlet ("Disponibles", the mechanics' bench) */

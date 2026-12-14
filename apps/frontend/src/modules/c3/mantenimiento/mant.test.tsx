@@ -17,9 +17,9 @@ const DATOS: RespuestaMantenimiento = {
   corte: '2026-07-31T15:00:00Z', mesCerrado: true,
   ceros: [cc('CERO-001', 1, 'L1'), cc('CERO-002', 2, 'L1', { diasCiclo: 60, horasCiclo: 700 }), cc('CERO-021', 21, 'L2', { horasCiclo: null, cadaHoras: null, fechaHoras: null }), cc('CERO-050', 50, 'B1', { linea: null }), cc('CERO-060', 60, 'DISP', { linea: null })],
   ordenes: [
-    { id: 'O1', numeroSap: '41902', cero: 'CERO-002', tipo: 'CORRECTIVO', columna: 'ABIERTA', lugar: 'En línea L1', horas: null, inicio: '2026-07-20T10:00:00Z', fin: null,
+    { intervencion_num: 1, numeroSap: '41902', cero: 'CERO-002', tipo: 'CORRECTIVO', columna: 'ABIERTA', lugar: 'En línea L1', horas: null, inicio: '2026-07-20T10:00:00Z', fin: null,
       hitos: { retiradoEn: '2026-07-20T12:10:00Z', llegadaLugarEn: '2026-07-20T12:40:00Z', lugar: 'Banco 1', esperaRepuestoMin: 1560, trabajoMin: 200, regresoEn: '2026-07-22T15:00:00Z', prioridad: 'ALTA' } },
-    { id: 'O2', numeroSap: null, cero: 'CERO-001', tipo: 'PREVENTIVO', columna: 'CERRADA', lugar: 'Banco 2', horas: 2.5, inicio: null, fin: null,
+    { intervencion_num: 2, numeroSap: null, cero: 'CERO-001', tipo: 'PREVENTIVO', columna: 'CERRADA', lugar: 'Banco 2', horas: 2.5, inicio: null, fin: null,
       hitos: { retiradoEn: null, llegadaLugarEn: null, lugar: null, esperaRepuestoMin: null, trabajoMin: null, regresoEn: null, prioridad: null } },
   ],
   repuestos: [{ codigo: 'SM-01', nombre: 'Sello mecánico', tipoComponente: null, usadosMes: 4, vecesSinExistencia: null }],
@@ -105,7 +105,7 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     fireEvent.click(screen.getByText('Órdenes'));
     expect(container.querySelectorAll('.sec')).toHaveLength(4);
     expect(container.textContent).toContain('41902 · CORRECTIVO');
-    expect(container.textContent).toContain('O2 · PREVENTIVO');
+    expect(container.textContent).toContain('2 · PREVENTIVO');
     expect(container.textContent).not.toContain('Sin órdenes de mantenimiento minadas');
     rerender(conFranja(<MantenimientoVista datos={{ ...DATOS, ordenes: [] }} />));
     expect(container.textContent).toContain('Sin órdenes de mantenimiento minadas');

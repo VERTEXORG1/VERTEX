@@ -119,9 +119,9 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
     const nodo = caja.nodo;
     return (
       <aside className={styles.ficha2} aria-label="Ficha técnica">
-        <Cabecera icono="chip" rotulo="FICHA TÉCNICA · NODO ESP32" titulo={nodo?.nombre ?? 'Sin nodo'} />
+        <Cabecera icono="chip" rotulo="FICHA TÉCNICA · NODO ESP32" titulo={nodo?.nombre ?? (nodo ? `NODO ${caja.caja}` : 'Sin nodo')} />
         <dl>
-          <Dato etiqueta="Nombre">{nodo?.nombre}</Dato>
+          <Dato etiqueta="Nombre">{nodo ? (nodo.nombre ?? `NODO ${caja.caja}`) : null}</Dato>
           <Dato etiqueta="MAC">{nodo ? <span className={styles.mono}>{nodo.mac}</span> : null}</Dato>
           <Dato etiqueta="Caja">{caja.caja}</Dato>
           <Dato etiqueta="En la caja desde">{nodo ? fechaHoraColombia(nodo.desde) : null}</Dato>
@@ -152,7 +152,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
               <tbody>
                 {detalle.historial.map((h) => (
                   <tr key={`${h.mac}-${h.desde}`}>
-                    <td title={h.mac}>{h.nombre}</td>
+                    <td title={h.mac}>{h.caja}</td>
                     <td>{fechaColombia(h.desde).slice(0, 5)}</td>
                     <td>{h.hasta ? fechaColombia(h.hasta).slice(0, 5) : '—'}</td>
                     <td>{h.usuario}</td>
@@ -164,11 +164,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
           ))}
         <Vivo />
         <div className={styles.fb}>
-          {nodo ? (
-            <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'retirar' })} {...propsEscritura()}>
-              Retirar nodo
-            </button>
-          ) : (
+          {!nodo && (
             <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'anexar' })} {...propsEscritura()}>
               Asignar nodo
             </button>
@@ -284,7 +280,6 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
       <dl>
         <Dato etiqueta="Línea">{`Línea L${caja.linea} · posición ${caja.posicion}`}</Dato>
         <Dato etiqueta="Estado">{e.texto}</Dato>
-        <Dato etiqueta="Ubicación">{detalle?.caja.ubicacion ?? caja.ubicacion}</Dato>
         <Dato etiqueta="Observaciones">{detalle?.caja.observaciones ?? caja.observaciones}</Dato>
         <Dato etiqueta="Tomas">{`${caja.tomas_activas} activas de ${caja.tomas.length}`}</Dato>
         <Dato etiqueta="Activada">{detalle?.caja.activada_en ? fechaHoraColombia(detalle.caja.activada_en) : null}</Dato>

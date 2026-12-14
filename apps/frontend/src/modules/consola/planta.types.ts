@@ -2,7 +2,8 @@ export type EstadoCaja = 'ACTIVA_CON_NODO' | 'ACTIVA_SIN_NODO' | 'APAGADA';
 
 export interface NodoCaja {
   mac: string;
-  nombre: string;
+  /** v2: el nodo es el ESP32 de la caja y el backend ya no lo nombra (llega null) */
+  nombre: string | null;
   desde: string;
   firmware_version: string | null;
   intervalo_envio_min: number;
@@ -10,6 +11,8 @@ export interface NodoCaja {
 
 export interface Toma {
   toma: number;
+  /** v2: id numérico del inversor de la toma */
+  inversor_num?: number | null;
   conectada: boolean;
   inversor: { serie: string; modelo: string; perfil: string | null; desde: string } | null;
   cero: string | null;
@@ -24,7 +27,7 @@ export interface Caja {
   caja: string;
   estado: EstadoCaja;
   activa: boolean;
-  ubicacion: string | null;
+  caja_num?: number;
   observaciones: string | null;
   nodo: NodoCaja | null;
   tomas_activas: number;
@@ -44,6 +47,8 @@ export interface AsignacionSonda {
   hasta: string | null;
   motivo: string | null;
   usuario: string | null;
+  /** v2: código de la función del motor */
+  funcion?: string | null;
 }
 
 export interface DetalleCaja {
@@ -53,21 +58,21 @@ export interface DetalleCaja {
     caja: string;
     estado: EstadoCaja;
     activa: boolean;
-    ubicacion: string | null;
+    caja_num?: number;
     observaciones: string | null;
+    /** v2: llegan null (la caja v2 no los guarda) */
     creada_en: string | null;
     activada_en: string | null;
     actualizada_en: string | null;
   };
   nodo: {
     mac: string;
-    nombre: string;
+    nombre: string | null;
     fecha_instalacion: string | null;
     intervalo_envio_min: number;
     firmware_version: string | null;
-    dispositivo: string | null;
     desde: string;
   } | null;
   tomas: Toma[];
-  historial: { mac: string; nombre: string; desde: string; hasta: string | null; motivo: string; usuario: string }[];
+  historial: { mac: string; caja: string; desde: string; hasta: string | null; motivo: string; usuario: string }[];
 }

@@ -190,7 +190,7 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
     ? sondas.map((x) => `Sonda ${x.alias ?? '—'}${x.funcion ? ` · ${x.funcion}` : ''}${x.estado ? ` · ${x.estado}` : ''}`).join('\n')
     : 'Sin sonda asignada';
   const colSonda = !estado ? 'var(--mute)' : estado === 'ENCENDIDO' ? DEST.ENCENDIDO[1] : estado === 'APAGADO' ? DEST.APAGADO[1] : DEST.EVENTO[1];
-  const linea = info?.caja_codigo ? `${info.caja_codigo}${info.doble ? ' · T1 + T2' : ''}` : r?.ubicacion.lugar_nombre ?? null;
+  const linea = info?.caja_codigo ? `${info.caja_codigo}${info.doble ? ' · T1 + T2' : ''}` : r?.ubicacion.ubicacion_nombre ?? null;
   const loteP = mc ? mc.lote : null;
   const prod = mc ? loteP?.producto ?? 'Sin asignación' : info ? info.producto ?? 'Sin asignación' : null;
   const codLote = mc ? loteP?.codigo : info?.lote;

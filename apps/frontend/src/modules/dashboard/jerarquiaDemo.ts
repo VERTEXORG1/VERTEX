@@ -70,7 +70,7 @@ function seccionesEsmaltado(equipos: EquipoArbol[] | null): Definicion[] {
   if (!equipos) return [BUSCADOR, seccion('Línea 1', ceros([...CERO_OPTIONS]))];
   const porLinea = new Map<number | null, string[]>();
   for (const e of [...equipos].sort((a, b) => a.codigo.localeCompare(b.codigo))) {
-    const linea = e.linea ?? null;
+    const linea = e.sistema ? Number(e.sistema.replace(/\D/g, '')) || null : null;
     porLinea.set(linea, [...(porLinea.get(linea) ?? []), e.codigo]);
   }
   const lineas = [...porLinea.keys()].filter((l): l is number => l !== null).sort((a, b) => a - b);

@@ -7,9 +7,11 @@ export interface LoteMomento {
 }
 
 export interface CeroMomento {
-  ceroId: string;
+  /** Equipos.equipo_num (antes `ceroId` uuid) */
+  equipo_num: number;
   codigo: string;
-  cajaId: string | null;
+  /** Cajas.caja_num (antes `cajaId` uuid) */
+  caja_num: number | null;
   cajaCodigo: string | null;
   /** El CERO estuvo encendido en el período (o en los últimos 15 min si es «ahora») */
   activoEnPeriodo: boolean;
@@ -20,7 +22,8 @@ export interface CeroMomento {
 }
 
 export interface CajaMomento {
-  cajaId: string;
+  /** Cajas.caja_num (antes `cajaId` uuid) */
+  caja_num: number;
   codigo: string;
   orden: number | null;
   esSensorPiezas: boolean;
@@ -31,7 +34,7 @@ export interface CajaMomento {
 
 export interface Momento {
   periodo: { desde: string; hasta: string; esAhora: boolean };
-  linea: { id: string; codigo: string; activaPorCalendario: boolean };
+  linea: { sistema_id: number; codigo: string; activaPorCalendario: boolean };
   lote: LoteMomento | null;
   lotes: LoteMomento[];
   ceros: CeroMomento[];

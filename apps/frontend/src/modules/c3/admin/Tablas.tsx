@@ -60,7 +60,7 @@ function Cuerpo({ info, version }: { info: TablaCatalogo; version: number }) {
   return <Aviso estado={datos} hijos={(t) => <Grilla t={t} info={info} />} />;
 }
 
-/** Administración › Tablas: lista por sectores y la tabla elegida (solo lectura; ParametrosHistorial permite agregar vigencia) */
+/** Administración › Tablas: lista por sectores y la tabla elegida (solo lectura; Parametros permite agregar vigencia) */
 export function Tablas() {
   const { tabla, setTabla } = useAdmin();
   const [version, setVersion] = useState(0);
@@ -106,7 +106,7 @@ const errTxt = (e: unknown, def: string) => (e instanceof Error ? e.message : de
 
 /** Cabecera de la tabla (botones del boceto) + cuerpo: grilla, fila nueva, edición o plano de precios */
 function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector: string; onGuardado: () => void }) {
-  const esParam = info.tabla === 'ParametrosHistorial';
+  const esParam = info.tabla === 'Parametros';
   const admin = esAdministrador();
   const editor = info.conEditor && !esParam && info.edicion !== 'V' && admin;
   const esPrecios = editor && info.tabla === 'PreciosProducto';

@@ -38,10 +38,10 @@ const CAMBIOS = {
   referencia: '2026-11-30T15:15:00.000Z',
   clave_min: 30,
   pendientes: [
-    { cambio_id: 'a1', cero: 'CERO-020', caja: 'L3-C02', toma: 2, tipo: 'SIN_DATOS', prioridad: 'ALTA', estado: 'PENDIENTE', detectado_en: '2026-11-30T15:15:00.000Z', ultima_lectura: '2026-11-27T15:15:00.000Z', motivo: null, nota: null, detalle: 'Dejo de enviar', clasificado_por: null, clasificado_usuario: null, clasificado_en: null, cerrado_por: null, cerrado_en: null },
+    { cambio_num: 11, cero: 'CERO-020', caja: 'L3-C02', inversor_num: 2, tipo: 'SIN_DATOS', prioridad: 'ALTA', estado: 'PENDIENTE', detectado_en: '2026-11-30T15:15:00.000Z', ultima_lectura: '2026-11-27T15:15:00.000Z', motivo: null, nota: null, detalle: 'Dejo de enviar', clasificado_por: null, clasificado_usuario: null, clasificado_en: null, cerrado_por: null, cerrado_en: null },
   ],
   historial: [
-    { cambio_id: 'b2', cero: 'CERO-003', caja: 'L3-C03', toma: 2, tipo: 'REEMPLAZADO', prioridad: 'NORMAL', estado: 'CERRADO', detectado_en: '2026-11-29T10:00:00.000Z', ultima_lectura: '2026-11-29T09:55:00.000Z', motivo: 'RETIRADO', nota: null, detalle: 'Reemplazado por CERO-001', clasificado_por: 'SISTEMA', clasificado_usuario: null, clasificado_en: '2026-11-29T10:00:00.000Z', cerrado_por: 'SISTEMA', cerrado_en: '2026-11-29T10:00:00.000Z' },
+    { cambio_num: 12, cero: 'CERO-003', caja: 'L3-C03', inversor_num: 2, tipo: 'REEMPLAZADO', prioridad: 'NORMAL', estado: 'CERRADO', detectado_en: '2026-11-29T10:00:00.000Z', ultima_lectura: '2026-11-29T09:55:00.000Z', motivo: 'RETIRADO', nota: null, detalle: 'Reemplazado por CERO-001', clasificado_por: 'SISTEMA', clasificado_usuario: null, clasificado_en: '2026-11-29T10:00:00.000Z', cerrado_por: 'SISTEMA', cerrado_en: '2026-11-29T10:00:00.000Z' },
   ],
   cortes: [],
 };
@@ -300,7 +300,7 @@ describe('Cambios de estado (punto 2)', () => {
     fireEvent.click(boton);
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(true));
     const post = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST')!;
-    expect(post[0]).toContain('/api/admin/cambios-estado/a1/clasificar');
+    expect(post[0]).toContain('/api/admin/cambios-estado/11/clasificar');
     expect(JSON.parse((post[1] as { body: string }).body)).toEqual({ motivo: 'SONDA_DANADA', nota: 'cable suelto' });
   });
 
@@ -561,17 +561,6 @@ describe('Diálogos', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.queryByLabelText('Tu contraseña')).toBeNull();
-  });
-
-  it('un 409 de caja con nodo se traduce en "Primero retira el nodo"', async () => {
-    await simularApi(respuesta({ error: 'x', mensaje: 'La caja tiene nodo.', codigo: 'CAJA_CON_NODO' }, 409));
-    await pintarConsola();
-    fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Apagar caja' }));
-    const dialogo = within(screen.getByRole('dialog'));
-    fireEvent.change(dialogo.getByLabelText('Motivo'), { target: { value: 'Prueba' } });
-    fireEvent.click(dialogo.getByRole('button', { name: 'Apagar caja' }));
-    expect(await screen.findByText('Primero retira el nodo')).toBeTruthy();
   });
 });
 

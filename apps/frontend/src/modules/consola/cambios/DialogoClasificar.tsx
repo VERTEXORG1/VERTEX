@@ -26,7 +26,7 @@ export function DialogoClasificar({ cambio, onListo, onCancelar }: Props) {
     setEnviando(true);
     setError('');
     try {
-      await clasificarCambio(cambio.cambio_id, motivo, nota);
+      await clasificarCambio(cambio.cambio_num, motivo, nota);
       onListo();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo clasificar.');
@@ -34,7 +34,7 @@ export function DialogoClasificar({ cambio, onListo, onCancelar }: Props) {
     }
   }
 
-  const donde = cambio.caja ? `${cambio.caja} · TOMA ${cambio.toma}` : 'SIN TOMA';
+  const donde = cambio.caja ? `${cambio.caja} · TOMA ${cambio.inversor_num}` : 'SIN TOMA';
   return (
     <Modal
       rotulo={`${cambio.cero} · ${donde}`}

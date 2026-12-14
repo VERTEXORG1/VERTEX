@@ -11,10 +11,9 @@ interface DialogoEditarCajaProps {
   onCancelar: () => void;
 }
 
-/** Cambia la ubicación y las observaciones de una caja, con motivo */
+/** Cambia las observaciones de una caja, con motivo */
 export function DialogoEditarCaja({ caja, onHecho, onCancelar }: DialogoEditarCajaProps) {
   const id = useId();
-  const [ubicacion, setUbicacion] = useState(caja.ubicacion ?? '');
   const [observaciones, setObservaciones] = useState(caja.observaciones ?? '');
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
@@ -26,7 +25,7 @@ export function DialogoEditarCaja({ caja, onHecho, onCancelar }: DialogoEditarCa
     setEnviando(true);
     setError('');
     try {
-      await editarCaja(caja.caja, { ubicacion: ubicacion.trim(), observaciones: observaciones.trim(), motivo: motivo.trim() });
+      await editarCaja(caja.caja, { observaciones: observaciones.trim(), motivo: motivo.trim() });
       onHecho();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -51,14 +50,10 @@ export function DialogoEditarCaja({ caja, onHecho, onCancelar }: DialogoEditarCa
         </>
       }
     >
-      <label htmlFor={`${id}-u`} className={styles.etiqueta}>
-        Ubicación en planta
-      </label>
-      <input id={`${id}-u`} className={styles.campo} value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} autoFocus />
       <label htmlFor={`${id}-o`} className={styles.etiqueta}>
         Observaciones
       </label>
-      <textarea id={`${id}-o`} className={styles.campo} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+      <textarea id={`${id}-o`} className={styles.campo} rows={2} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} autoFocus />
       <label htmlFor={`${id}-m`} className={styles.etiqueta}>
         Motivo (obligatorio)
       </label>

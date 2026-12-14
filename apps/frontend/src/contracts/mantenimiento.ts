@@ -53,9 +53,11 @@ export interface HitoOrden {
 export type ColumnaOrden = 'ABIERTA' | 'EN BANCO' | 'ESPERANDO REPUESTO' | 'CERRADA';
 
 export interface OrdenMant {
-  id: string;
+  /** Intervenciones.intervencion_num (v2; antes `id` uuid) */
+  intervencion_num: number;
   numeroSap: string | null;
   cero: string;
+  /** Intervenciones.clase: PREVENTIVO / CORRECTIVO / INSPECCION */
   tipo: string;
   columna: ColumnaOrden;
   lugar: string | null;
@@ -76,7 +78,7 @@ export interface FilaRepuesto {
 
 export interface RespuestaMantenimiento {
   corte: string;
-  /** El mes del corte está cerrado (horas de ResumenMensualEquipo) */
+  /** El mes del corte está cerrado (fila COMPILACION en v2.ArchivosDetalle) */
   mesCerrado: boolean;
   ceros: CicloCero[];
   ordenes: OrdenMant[];

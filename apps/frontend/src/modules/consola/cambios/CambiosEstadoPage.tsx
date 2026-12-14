@@ -25,7 +25,7 @@ const horaLocal = (f: Date) => formatearHora(f);
 
 const TITULO: Record<Pestana, string> = { pendientes: 'Cambios de estado · Pendientes', historial: 'Cambios de estado · Historial', cortes: 'Cambios de estado · Cortes de energía' };
 
-const donde = (c: CambioEstado) => (c.caja ? `${c.caja} · toma ${c.toma}` : '—');
+const donde = (c: CambioEstado) => (c.caja ? `${c.caja} · toma ${c.inversor_num}` : '—');
 
 function quien(c: CambioEstado) {
   if (c.clasificado_por === 'USUARIO') return `Usuario${c.clasificado_usuario ? ` (${c.clasificado_usuario})` : ''}`;
@@ -118,7 +118,7 @@ export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null
               </thead>
               <tbody>
                 {lista.pendientes.map((c) => (
-                  <tr key={c.cambio_id}>
+                  <tr key={c.cambio_num}>
                     <td>
                       <span className={c.prioridad === 'ALTA' ? styles.prioAlta : styles.prioNormal}>{c.prioridad === 'ALTA' ? 'Alta' : 'Normal'}</span>
                     </td>
@@ -159,7 +159,7 @@ export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null
               </thead>
               <tbody>
                 {lista.historial.map((c) => (
-                  <tr key={c.cambio_id}>
+                  <tr key={c.cambio_num}>
                     <td className={styles.mono}>{c.cero}</td>
                     <td>{donde(c)}</td>
                     <td title={c.detalle ?? undefined}>{TEXTO_TIPO[c.tipo]}</td>

@@ -1,5 +1,6 @@
 /** GET /api/series y GET /api/dashboard/resumen (pestaña Dashboard de C3). Todos los instantes son ISO UTC. */
-export type Tomas = { numero: number; inversor_serie: string; funcion: string | null; nodo_num: number | null }[];
+export interface InversorSerie { inversor_num: number; posicion_en_caja: number; inversor_serie: string; funcion: string | null; caja_num: number | null }
+export type Inversores = InversorSerie[];
 export type VariableSerie = 'corr' | 'frec' | 'pot' | 'volt' | 'temp' | 'sobre' | 'rssi';
 
 export interface SeriesRespuesta {
@@ -12,8 +13,9 @@ export interface SeriesRespuesta {
   paso_min: 5 | 15 | 60 | 240;
   agregacion: 'max' | 'min';
   fuente: 'inversor' | 'nodo';
-  toma: number | null;
-  tomas: Tomas;
+  /** Inversores.inversor_num elegido (antes `toma`) */
+  inversor_num: number | null;
+  inversores: Inversores;
   aviso: string | null;
   nominal: number | null;
   umbral_min: number | null;
@@ -38,7 +40,8 @@ export interface ResumenRespuesta {
     linea: number | null;
     caja_codigo: string | null;
     doble: boolean;
-    tomas: Tomas;
+    inversores: Inversores;
+    caja_num: number | null;
     sondas: { alias: string | null; estado: string | null; funcion: string | null; desde: string }[];
     /** Última lectura de NIVEL_BATERIA del ESP32 de la caja (solo el prototipo de L1-C01); null = no aplica. Opcional mientras el backend no la envíe. */
     bateria?: { pct: number | null; instante: string | null } | null;
@@ -47,5 +50,5 @@ export interface ResumenRespuesta {
   bloques_total: number;
   /** Línea de tiempo del período: [estado, a, b] con a y b en minutos enteros desde `desde` (todos los bloques). Opcional mientras el backend no la envíe. */
   linea_tiempo?: Array<[Estado, number, number]>;
-  ubicacion: { lugar_codigo: string | null; lugar_nombre: string | null; linea: number | null; caja_codigo: string | null; caja_posicion: number | null };
+  ubicacion: { ubicacion_codigo: string | null; ubicacion_nombre: string | null; linea: number | null; caja_codigo: string | null; caja_posicion: number | null };
 }

@@ -13,7 +13,7 @@ const hoyColombia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/
 interface Borrador { clave: string; valor: string; ambito: Ambito; ambitoId: string; desde: string; motivo: string }
 const vacio = (): Borrador => ({ clave: '', valor: '', ambito: 'GLOBAL', ambitoId: '', desde: hoyColombia(), motivo: '' });
 
-/** ParametrosHistorial del boceto: «Ámbito» (filtro) y «Parámetros vigentes» con «+ Agregar vigencia» */
+/** Parametros del boceto: «Ámbito» (filtro) y «Parámetros vigentes» con «+ Agregar vigencia» */
 export function Parametros({ soloLectura = false }: { soloLectura?: boolean } = {}) {
   const [ambito, setAmbito] = useState('');
   const [elemento, setElemento] = useState('');
@@ -57,7 +57,7 @@ export function Parametros({ soloLectura = false }: { soloLectura?: boolean } = 
             <option value="">Todos los ámbitos</option>
             {AMBITOS.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
-          <input className={a.inp} aria-label="Filtro de elemento" placeholder="Elemento (id)" value={elemento} disabled={!ambito || ambito === 'GLOBAL'} onChange={(e) => setElemento(e.target.value)} />
+          <input className={a.inp} aria-label="Filtro de elemento" placeholder="Elemento (número)" value={elemento} disabled={!ambito || ambito === 'GLOBAL'} onChange={(e) => setElemento(e.target.value)} />
           <label className={a.nota} style={{ margin: 0 }}>
             <input type="checkbox" checked={historial} onChange={(e) => setHistorial(e.target.checked)} /> ver historial
           </label>

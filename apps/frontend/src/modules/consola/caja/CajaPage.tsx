@@ -6,7 +6,7 @@ import { DialogoMotivo } from '../dialogos/DialogoMotivo';
 import { FormularioActivar } from '../dialogos/FormularioActivar';
 import { Ico } from '../Iconos';
 import { propsEscritura } from '../lectura';
-import { accionToma, desactivarCaja, retirarNodo } from '../planta.service';
+import { accionToma, desactivarCaja } from '../planta.service';
 import type { Caja } from '../planta.types';
 import type { Planta } from '../usePlanta';
 import { Arbol } from './Arbol';
@@ -45,6 +45,8 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
   const sel: Seleccion = elegida.toma !== undefined && !caja.tomas.some((t) => t.toma === elegida.toma) ? { tipo: 'caja' } : elegida;
   const n = caja.tomas.length;
   const ultimaToma = n ? Math.max(...caja.tomas.map((t) => t.toma)) : null;
+  // v2: no hay «primera toma libre»; se agrega la posición siguiente a la última (1-8)
+  const proximaToma = (ultimaToma ?? 0) + 1;
 
   const cerrar = () => setDialogo(null);
   const hecho = () => {
@@ -94,28 +96,10 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
           titulo={`Apagar ${caja.caja}`}
-          texto={caja.nodo ? 'La caja tiene nodo: primero hay que retirarlo.' : 'La caja queda apagada. El historial no se borra.'}
+          texto="La caja queda apagada. El historial no se borra."
           confirmar="Apagar caja"
           onConfirmar={async (motivo) => {
-            try {
-              await desactivarCaja(caja.caja, motivo);
-            } catch (err) {
-              if (err instanceof ErrorAdmin && err.codigo === 'CAJA_CON_NODO') throw new Error('Primero retira el nodo');
-              throw err;
-            }
-            hecho();
-          }}
-          onCancelar={cerrar}
-        />
-      )}
-      {dialogo.tipo === 'retirar' && caja.nodo && (
-        <DialogoMotivo
-          rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
-          titulo={`Retirar el nodo de ${caja.caja}`}
-          texto={`El nodo ${caja.nodo.nombre} queda sin caja. El historial se conserva.`}
-          confirmar="Retirar nodo"
-          onConfirmar={async (motivo) => {
-            await retirarNodo(caja.nodo!.mac, motivo);
+            await desactivarCaja(caja.caja, motivo);
             hecho();
           }}
           onCancelar={cerrar}
@@ -127,7 +111,7 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
           titulo={`Agregar una toma a ${caja.caja}`}
           confirmar="Agregar toma"
           onConfirmar={async (motivo) => {
-            await accionToma(caja.caja, 'AGREGAR', motivo);
+            await accionToma(caja.caja, 'AGREGAR', motivo, proximaToma);
             hecho();
           }}
           onCancelar={cerrar}
@@ -137,13 +121,13 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
           titulo={`Quitar la toma ${ultimaToma} de ${caja.caja}`}
-          texto="Solo se puede quitar una toma sin inversor asignado."
+          texto="Solo se puede quitar una toma sin CERO asignado."
           confirmar="Quitar toma"
           onConfirmar={async (motivo) => {
             try {
               await accionToma(caja.caja, 'QUITAR', motivo, ultimaToma);
             } catch (err) {
-              if (err instanceof ErrorAdmin && err.codigo === 'TOMA_CON_INVERSOR') throw new Error('La toma tiene un inversor asignado.');
+              if (err instanceof ErrorAdmin && err.codigo === 'TOMA_CON_CERO') throw new Error('La toma tiene un CERO asignado.');
               throw err;
             }
             hecho();

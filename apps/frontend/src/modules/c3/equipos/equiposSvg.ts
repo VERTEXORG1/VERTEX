@@ -106,7 +106,7 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     }
     if (sub === 'toma') {
       const lv = F?.lugar.vigente;
-      const lugar = lv ? [lv.linea != null ? 'Línea ' + lv.linea : null, lv.cajaCodigo, lv.lugar].filter(Boolean).join(' · ') || '—' : (c.linea ? 'Línea ' + c.linea + ' · ' + c.caja : 'Fuera de línea · ' + c.lugar);
+      const lugar = lv ? [lv.sistema ? (/^\d+$/.test(lv.sistema) ? 'Línea ' + lv.sistema : lv.sistema) : null, lv.cajaCodigo, lv.lugar].filter(Boolean).join(' · ') || '—' : (c.linea ? 'Línea ' + c.linea + ' · ' + c.caja : 'Fuera de línea · ' + c.lugar);
       const tm0 = F?.motores.find((m) => m.toma)?.toma;
       const tomaTxt = tm0 ? tm0.cajaCodigo + ' · T' + tm0.toma : (c.caja ? c.caja + ' · T' + (c.tomas.length ? c.tomas.join(' + T') : '—') : 'sin toma');
       const rol = (F?.cero.rol || c.rol || '—').toUpperCase();

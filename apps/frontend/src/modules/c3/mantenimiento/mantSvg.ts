@@ -144,7 +144,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     cols.forEach(([n, col]) => {
       h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}</div>`;
       R.ordenes.filter((o) => o.columna === n).slice(0, 200).forEach((o) => {
-        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.id)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
+        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.intervencion_num)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
       });
       h += '</div>';
     });

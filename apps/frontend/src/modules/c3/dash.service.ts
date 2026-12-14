@@ -58,12 +58,12 @@ async function pedir<T>(ruta: string, params: Record<string, string | undefined>
 }
 
 export function fetchSeries(
-  p: { cero: string; desde: string; hasta: string; variable: VariableSerie; toma?: number | null },
+  p: { cero: string; desde: string; hasta: string; variable: VariableSerie; toma?: number | null /* = inversor_num */ },
   signal?: AbortSignal,
 ): Promise<SeriesRespuesta> {
   return pedir<SeriesRespuesta>(
     '/api/series',
-    { cero: p.cero, desde: inicioDiaUtc(p.desde), hasta: finExclusivoUtc(p.hasta), var: p.variable, toma: p.toma ? String(p.toma) : undefined },
+    { cero: p.cero, desde: inicioDiaUtc(p.desde), hasta: finExclusivoUtc(p.hasta), var: p.variable, inversor_num: p.toma ? String(p.toma) : undefined },
     signal,
   );
 }

@@ -27,22 +27,23 @@ const post = <T>(path: string, body: object) => (DEMO_MODE ? sinEscritura<T>() :
 export const activarCaja = (caja: string, motivo: string) => post(`/cajas/${caja}/activar`, { motivo });
 export const desactivarCaja = (caja: string, motivo: string) => post(`/cajas/${caja}/desactivar`, { motivo });
 
-export const editarCaja = (caja: string, datos: { ubicacion: string; observaciones: string; motivo: string }) =>
+export const editarCaja = (caja: string, datos: { observaciones: string; motivo: string }) =>
   DEMO_MODE ? sinEscritura() : llamarAdmin(`/api/admin/cajas/${caja}`, { method: 'PATCH', body: datos });
 
 export interface DatosNodo {
   mac: string;
-  nombre: string;
   fecha_instalacion?: string;
   intervalo_envio_min?: number;
   motivo: string;
 }
 export const registrarNodo = (datos: DatosNodo) => post('/nodos', datos);
 export const asignarNodo = (caja: string, mac: string, motivo: string, c?: Confirmacion) => post(`/cajas/${caja}/nodo`, { mac, motivo, ...conConfirmacion(c) });
-export const retirarNodo = (mac: string, motivo: string) => post(`/nodos/${mac}/retirar`, { motivo });
-export const accionToma = (caja: string, accion: 'AGREGAR' | 'QUITAR', motivo: string, numero?: number) =>
-  post(`/cajas/${caja}/tomas`, { accion, motivo, ...(numero ? { numero } : {}) });
-export const registrarInversor = (modelo: string, serie: string, motivo: string) => post('/inversores', { modelo, serie, motivo });
+/** v2: `numero` es obligatorio también al AGREGAR (posición 1-8 de la caja) */
+export const accionToma = (caja: string, accion: 'AGREGAR' | 'QUITAR', motivo: string, numero: number) =>
+  post(`/cajas/${caja}/tomas`, { accion, motivo, numero });
+/** v2: el inversor vive en una caja: caja_codigo, posicion_en_caja (1-8) y direccion_modbus (1-247) son obligatorios */
+export const registrarInversor = (caja: string, posicion: number, direccionModbus: number, modelo: string, serie: string, motivo: string) =>
+  post('/inversores', { caja_codigo: caja, posicion_en_caja: posicion, direccion_modbus: direccionModbus, modelo, serie, motivo });
 export const asignarInversor = (caja: string, toma: number, serie: string, cero: string | null, motivo: string, c?: Confirmacion) =>
   post(`/cajas/${caja}/tomas/${toma}/inversor`, { serie, cero_codigo: cero, motivo, ...conConfirmacion(c) });
 

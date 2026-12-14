@@ -166,7 +166,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
           NODO ESP32
         </text>
         <text x={cx - 52} y="163" className={styles.mono13} fill="#fff">
-          {caja.nodo?.nombre ?? '—'}
+          {caja.nodo ? (caja.nodo.nombre ?? `NODO ${caja.caja}`) : '—'}
         </text>
         <circle cx={cx - 79} cy="176" r="3.5" fill="#9FB2BF" />
         <text x={cx - 70} y="180" fontSize="11" fontWeight="700" fill="#BFD3DB">

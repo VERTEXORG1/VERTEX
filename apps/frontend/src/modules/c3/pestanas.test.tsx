@@ -22,11 +22,11 @@ const ARBOL: ArbolData = {
 };
 
 describe('Equipos (reproducción del boceto con datos reales)', () => {
-  const eqs = [{ codigo: 'CERO-015', nombre: 'x', linea: 2, caja: 'L2-C01', toma: 1 }];
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
   const mom: Momento = {
     periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-07-02T05:00:00Z', esAhora: false },
-    linea: { id: 'g2', codigo: 'L2', activaPorCalendario: true }, lote: null, lotes: [],
-    ceros: [{ ceroId: 'a', codigo: 'CERO-015', cajaId: null, cajaCodigo: 'L2-C01', activoEnPeriodo: true, lote: null, horasEnMarcha: 12.5, ultimaLectura: null }],
+    linea: { sistema_id: 2, codigo: 'L2', activaPorCalendario: true }, lote: null, lotes: [],
+    ceros: [{ equipo_num: 15, codigo: 'CERO-015', caja_num: null, cajaCodigo: 'L2-C01', activoEnPeriodo: true, lote: null, horasEnMarcha: 12.5, ultimaLectura: null }],
     cajas: [],
   };
   it('sin CERO elegido muestra el aviso del boceto', () => {
@@ -53,11 +53,11 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
 });
 
 describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
-  const eqs = [{ codigo: 'CERO-015', nombre: 'x', linea: 2, caja: 'L2-C01', toma: 1 }];
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
   const ficha = (ver: boolean | null, comps: FichaEquipo['componentes'] = []): FichaEquipo => ({
-    cero: { equipoId: 'e1', codigo: 'CERO-015', num: 15, tienePostdata: false, rol: 'PRODUCCION' },
-    motores: [{ funcion: 'BOMBA', motorId: 'm1', serie: 'S1', modelo: 'ZX-90', marca: 'MARCAX', placa: 'P-480', placaVerificada: ver, desde: null, sonda: { codigo: 'SONDA-77', desde: null }, toma: { cajaCodigo: 'L2-C01', toma: 1, inversor: { modelo: 'GA500', serie: 'GA5-1' }, desde: null } }],
-    baliza: null, lugar: { vigente: { lugar: 'Cúcuta', linea: 2, cajaCodigo: 'L2-C01', desde: null }, historial: [] }, tomaHistorial: [],
+    cero: { equipoNum: 15, codigo: 'CERO-015', tienePostdata: false, rol: 'PRODUCCION' },
+    motores: [{ funcion: 'BOMBA', motorId: 1, serie: 'S1', modelo: 'ZX-90', marca: 'MARCAX', placa: 'P-480', placaVerificada: ver, desde: null, sonda: { codigo: 'SONDA-77', desde: null }, toma: { cajaCodigo: 'L2-C01', toma: 1, inversorNum: 11, inversor: { modelo: 'GA500', serie: 'GA5-1' }, desde: null } }],
+    baliza: null, lugar: { vigente: { lugar: 'Cúcuta', sistema: '2', cajaCodigo: 'L2-C01', desde: null }, historial: [] }, tomaHistorial: [],
     senales: { frecuenciaHz: 41.5, corrienteA: 2.3, potenciaKw: 0.9, temperaturaC: 55, busDcV: null, energiaKwh: null, horasMarcha: null, ultimaLectura: null },
     serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: comps,
   });
@@ -89,7 +89,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
   const planta: LineaPlanta[] = [{
     linea: 2,
     cajas: [{
-      linea: 2, posicion: 1, caja: 'L2-C01', estado: 'ACTIVA_CON_NODO', activa: true, ubicacion: null, observaciones: null,
+      linea: 2, posicion: 1, caja: 'L2-C01', estado: 'ACTIVA_CON_NODO', activa: true, observaciones: null,
       nodo: { mac: 'm', nombre: 'L2-C01', desde: '', firmware_version: '1.4.2', intervalo_envio_min: 5 }, tomas_activas: 2,
       tomas: [
         { toma: 1, conectada: true, inversor: { serie: 'GA5-2007', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-015', sonda: { rom: 'r', alias: 'S1' } },
@@ -108,9 +108,9 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
   /** Momento de una línea: calendario, CEROS activos y cajas que envían (GET /api/periodo/momento) */
   const mom = (linea: number, activaPorCalendario: boolean, activos: string[], cajasEnviando: string[], lote: { codigo: string; producto: string } | null = null): Momento => ({
     periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', esAhora: false },
-    linea: { id: `g${linea}`, codigo: `L${linea}`, activaPorCalendario }, lote, lotes: [],
-    ceros: ['CERO-015', 'CERO-017'].map((codigo) => ({ ceroId: codigo, codigo, cajaId: null, cajaCodigo: null, activoEnPeriodo: activos.includes(codigo), lote: null, horasEnMarcha: null, ultimaLectura: null })),
-    cajas: ['L2-C01', 'L2-C02'].map((codigo, i) => ({ cajaId: codigo, codigo, orden: i + 1, esSensorPiezas: false, activaEnPeriodo: cajasEnviando.includes(codigo), cerosActivos: cajasEnviando.includes(codigo) ? 1 : 0 })),
+    linea: { sistema_id: linea, codigo: `L${linea}`, activaPorCalendario }, lote, lotes: [],
+    ceros: ['CERO-015', 'CERO-017'].map((codigo) => ({ equipo_num: Number(codigo.slice(5)), codigo, caja_num: null, cajaCodigo: null, activoEnPeriodo: activos.includes(codigo), lote: null, horasEnMarcha: null, ultimaLectura: null })),
+    cajas: ['L2-C01', 'L2-C02'].map((codigo, i) => ({ caja_num: i + 1, codigo, orden: i + 1, esSensorPiezas: false, activaEnPeriodo: cajasEnviando.includes(codigo), cerosActivos: cajasEnviando.includes(codigo) ? 1 : 0 })),
   });
   const MOMS = { 2: mom(2, true, ['CERO-015'], ['L2-C01'], { codigo: 'L2-2607-01', producto: 'Porcelanato' }) };
   const ver = (sel = SIN_SELECCION, p: LineaPlanta[] | null = planta, momentos: Record<number, Momento> | null = MOMS) =>

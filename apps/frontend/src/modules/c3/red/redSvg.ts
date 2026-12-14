@@ -122,16 +122,17 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
       const d = dias[i];
       t += `${d ? `<text x="${x0 + i * dd + 4}" y="14" class="lblm">${esc(d.slice(8, 10))}/${esc(d.slice(5, 7))}</text>` : ''}<path d="M${x0 + i * dd} 20V130" stroke="#1F3038"/>`;
     }
-    const clases: [string, string, string][] = [['CORTE DE ENERGÍA', '#FF8A4C', 'CORTE_ENERGIA'], ['FALTA DE RED', '#A98BFF', 'FALTA_RED'], ['BAJÓN DE TENSIÓN', '#F6B83C', 'BAJON_TENSION']];
-    clases.forEach(([nom, c, clave], i) => {
+    // v2: 6 clases de EventosRed agrupadas en las 3 filas del boceto
+    const clases: [string, string, string[]][] = [['ENERGÍA (PLANTA / CAJA)', '#FF8A4C', ['ENERGIA_PLANTA', 'ENERGIA_CAJA']], ['RED (TOTAL / LOCAL)', '#A98BFF', ['RED_TOTAL', 'RED_LOCAL']], ['NODO (FALLA / SIN DATOS)', '#F6B83C', ['FALLA_NODO', 'SIN_DATOS']]];
+    clases.forEach(([nom, c, claves], i) => {
       const y = 34 + i * 34;
       t += `<text x="8" y="${y + 12}" class="lbl">${nom}</text>`;
-      rows.filter((r: Interrupcion) => r.clase === clave).forEach((r) => {
+      rows.filter((r: Interrupcion) => claves.includes(r.clase)).forEach((r) => {
         const a = (Date.parse(r.inicio) - ini0) / 86400000;
         if (Number.isNaN(a)) return;
         const w = (r.duracionMin ?? 0) / 1440;
         const ac = Math.max(0, Math.min(7, a));
-        t += `<rect x="${(x0 + ac * dd).toFixed(1)}" y="${y}" width="${Math.max(4, w * dd).toFixed(1)}" height="16" fill="${c}"><title>${esc(r.inicio)} · ${r.duracionMin == null ? '—' : fx(r.duracionMin) + ' min'}${r.linea != null ? ' · L' + r.linea : ''}</title></rect>`;
+        t += `<rect x="${(x0 + ac * dd).toFixed(1)}" y="${y}" width="${Math.max(4, w * dd).toFixed(1)}" height="16" fill="${c}"><title>${esc(r.inicio)} · ${r.duracionMin == null ? '—' : fx(r.duracionMin) + ' min'}${r.linea != null ? ' · L' + r.linea : ''}${r.cajasAfectadas != null ? ' · ' + r.cajasAfectadas + ' cajas' : ''} · ${esc(r.clase)}</title></rect>`;
       });
     });
     t += '</svg>';

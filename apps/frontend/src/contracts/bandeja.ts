@@ -47,7 +47,7 @@ export interface CostoCaso {
 }
 
 export interface CasoBandeja {
-  /** Prefijo + clave: «CE:<cambio_id>», «EV:<evento_id>», «AV:<aviso_id>», «PA:<paro_id>» */
+  /** Prefijo + entero (v2): «CE:<cambio_num>», «EV:<evento_id>», «AV:<cambio_num> (LECT_SIN_IDENT)», «PA:<paro_id>». Un uuid responde 400 */
   id: string;
   origen: OrigenCaso;
   tipo: TipoCaso;
@@ -67,7 +67,10 @@ export interface CasoBandeja {
   caja: string | null;
   /** Código del CERO; null si no hay equipo asignado (sesión huérfana) */
   cero: string | null;
-  toma: number | null;
+  /** Posición del inversor en la caja (antes `toma`) */
+  posicion_en_caja: number | null;
+  /** Inversores.inversor_num (v2, nuevo) */
+  inversor_num: number | null;
   /** Rol del CERO en ese momento (BOMBA, AGITADOR…) o null */
   rol: string | null;
   /** Resuelto/cerrado → subpestaña Historial; si no → Pendientes */

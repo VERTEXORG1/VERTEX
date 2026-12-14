@@ -76,9 +76,9 @@ describe('Red y nodos (boceto con datos reales)', () => {
     const vacio = container.querySelector('svg[aria-label="Interrupciones de 7 días"]')!;
     expect(vacio.querySelectorAll('rect')).toHaveLength(0);
     expect(vacio.textContent).toContain('28/11');
-    expect(vacio.textContent).toContain('CORTE DE ENERGÍA');
-    expect(vacio.textContent).toContain('BAJÓN DE TENSIÓN');
-    const d = { ...BASE, interrupciones: [{ clase: 'CORTE_ENERGIA', inicio: '2026-12-01T10:00:00Z', fin: null, duracionMin: 30, linea: null, nodosAfectados: 4 }] };
+    expect(vacio.textContent).toContain('ENERGÍA (PLANTA / CAJA)');
+    expect(vacio.textContent).toContain('NODO (FALLA / SIN DATOS)');
+    const d = { ...BASE, interrupciones: [{ clase: 'ENERGIA_PLANTA', inicio: '2026-12-01T10:00:00Z', fin: null, duracionMin: 30, linea: null, cajasAfectadas: 4 }] };
     rerender(conFranja(<RedVista datos={d} />));
     const s = container.querySelector('svg[aria-label="Interrupciones de 7 días"]')!;
     expect(s.querySelectorAll('rect')).toHaveLength(1);
