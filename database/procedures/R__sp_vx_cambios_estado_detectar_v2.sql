@@ -2,6 +2,7 @@ SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
 
+-- CAMBIOS 14/12 rendimiento: el corte por sistema (modo demo) busca la ultima lectura por inversor y por caja con TOP (1) sobre los indices (antes MAX sobre todo el rango, ~1 s); mismo valor.
 -- ============================================================
 -- R__sp_vx_cambios_estado_detectar_v2.sql   (F07, esquema nuevo v2; requiere V051, V052, V053, v2.Parametros)
 -- ESCRITA, SIN APLICAR. Version v2 de dbo.sp_vx_cambios_estado_detectar. Misma logica: revisa cada CERO por su SONDA (ultima lectura atribuida,
@@ -63,15 +64,17 @@ BEGIN
     IF @demo = 1
         INSERT INTO @corte (sistema_id, corte)
         SELECT s.sistema_id,
-               ISNULL((SELECT MAX(z.i) FROM (SELECT MAX(li.instante) AS i
-                                             FROM v2.LecturasInversor5min li
-                                             JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+               ISNULL((SELECT MAX(z.i) FROM (SELECT MAX(m.i) AS i      -- ultima lectura por inversor / por caja con busqueda en IX_LectInv5_toma / IX_LectNodo5_caja_instante
+                                             FROM v2.Inversores iv
                                              JOIN v2.Cajas c ON c.caja_num = iv.caja_num
+                                             CROSS APPLY (SELECT TOP (1) li.instante AS i FROM v2.LecturasInversor5min li
+                                                          WHERE li.inversor_num = iv.inversor_num ORDER BY li.instante DESC) m
                                              WHERE c.sistema_id = s.sistema_id
                                              UNION ALL
-                                             SELECT MAX(n.instante)
-                                             FROM v2.LecturasNodo5min n
-                                             JOIN v2.Cajas c ON c.caja_num = n.caja_num
+                                             SELECT MAX(m.i)
+                                             FROM v2.Cajas c
+                                             CROSS APPLY (SELECT TOP (1) n.instante AS i FROM v2.LecturasNodo5min n
+                                                          WHERE n.caja_num = c.caja_num ORDER BY n.instante DESC) m
                                              WHERE c.sistema_id = s.sistema_id) z), '0001-01-01')
         FROM v2.Sistemas s;
 

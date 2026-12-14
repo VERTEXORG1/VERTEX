@@ -14,7 +14,7 @@ GO
 -- (50400/50403/50404/50409), parametros y resultado (lote_id, codigo, cambiados, hist_id). Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita PROD_PROGRAMA_MODIFICAR.
 -- CAMBIOS: ProgramaMensualHistorial -> v2.HistorialPlanes tipo PROGRAMA (hist_id BIGINT IDENTITY; el hash sigue siendo el mismo texto); ProduccionLoteFechas -> HistorialPlanes tipo LOTE
 --   (INICIO_VIGENTE / FIN_VIGENTE al reprogramar); Lineas -> v2.Sistemas (linea del cambio = codigo o numero, dentro de las secciones de la planta); planta_id guid -> planta_num (se toma del programa);
---   ArchivosMensuales (mes archivado) -> v2.ArchivosDetalle (tipo distinto de COMPILACION); numero de lote nuevo = rango de la SEQUENCE v2.ProduccionLoteConsecutivo (sp_sequence_get_range, bajo
+--   ArchivosMensuales (mes archivado) -> v2.ArchivosDetalle (tipo distinto de COMPILACION); numero de lote nuevo = SEQUENCE v2.ProduccionLoteConsecutivo (NEXT VALUE FOR por lote (ya no sp_sequence_get_range, 13/12/2026: rompia el encadenamiento de propiedad con app_demo_user), bajo
 --   sp_getapplock; DUDA DE DISENO: la SEQUENCE no revierte en ROLLBACK, puede dejar huecos en `numero`); carga_id ya no existe; origen_lote = DEFAULT 'PROGRAMA'; fn_vx_produccion_duracion_h_v2.
 --   La firma no cambia. Mantiene SESSION_CONTEXT 'vx_programa_modificar' = 1 durante la edicion: el trigger v2 de plan inmutable (TR_ProdLotes_plan_inmutable_v2, otro agente) debe leer la misma llave.
 -- HUECOS DE LA SEQUENCE: aceptados por el orquestador (12/12/2026); el codigo visible L{linea}-{aamm}-{nn} no tiene huecos.
@@ -273,15 +273,17 @@ BEGIN
         IF EXISTS (SELECT 1 FROM #nv a JOIN v2.ProduccionLotes l ON l.sistema_id = a.sistema_id AND l.estado IN ('PROGRAMADO', 'EN_PROCESO', 'DETENIDO')
                    AND ISNULL(l.fin_vigente, l.fin_prog) > a.inicio AND ISNULL(l.inicio_vigente, l.inicio_prog) < a.fin)
             THROW 50409, N'Un lote nuevo se solapa con otro lote vivo de la misma linea.', 1;
-        -- Numero (rango de la SEQUENCE, serializado) y codigo L{linea}-{aamm}-{nn} (consecutivo por linea y mes, a continuacion de los existentes)
-        DECLARE @lk INT, @primero_seq SQL_VARIANT, @base INT, @cant INT = (SELECT COUNT(*) FROM #nv);
+        -- Numero (NEXT VALUE FOR por lote, serializado) y codigo L{linea}-{aamm}-{nn} (consecutivo por linea y mes, a continuacion de los existentes)
+        DECLARE @lk INT, @n_seq INT = (SELECT MIN(n) FROM #nv), @num_seq INT;
         EXEC @lk = sp_getapplock @Resource = 'vx_produccion_consecutivo', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
         IF @lk < 0
             THROW 50409, N'Hay otra carga de lotes en curso: intenta de nuevo en un momento.', 1;
-        EXEC sys.sp_sequence_get_range @sequence_name = N'v2.ProduccionLoteConsecutivo', @range_size = @cant, @range_first_value = @primero_seq OUTPUT;
-        SET @base = CAST(@primero_seq AS INT) - 1;
-        UPDATE v SET numero = @base + r.rn
-        FROM #nv v JOIN (SELECT n, ROW_NUMBER() OVER (ORDER BY n) AS rn FROM #nv) r ON r.n = v.n;
+        WHILE @n_seq IS NOT NULL   -- un NEXT VALUE FOR por lote nuevo, en orden de n (sin suponer numeros contiguos)
+        BEGIN
+            SELECT @num_seq = NEXT VALUE FOR v2.ProduccionLoteConsecutivo;
+            UPDATE #nv SET numero = @num_seq WHERE n = @n_seq;
+            SET @n_seq = (SELECT MIN(n) FROM #nv WHERE n > @n_seq);
+        END;
         UPDATE v SET codigo = pf.prefijo + CASE WHEN r.rn + ISNULL(b.ult, 0) < 10 THEN '0' ELSE '' END + CAST(r.rn + ISNULL(b.ult, 0) AS VARCHAR(6))
         FROM #nv v
         CROSS APPLY (SELECT 'L' + CAST(v.linea_num AS VARCHAR(3)) + '-' + RIGHT(CAST(YEAR(@mes_prog) AS VARCHAR(4)), 2) + RIGHT('0' + CAST(MONTH(@mes_prog) AS VARCHAR(2)), 2) + '-' AS prefijo) pf

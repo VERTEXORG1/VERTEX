@@ -14,6 +14,8 @@ GO
 -- carga atomica (@confirmar = 1); codigo L{linea}-{aamm}-{nn}; mismos 2 resultados. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Audita PROD_PROGRAMA_CARGAR.
 -- CAMBIOS DE FIRMA: @planta_id UNIQUEIDENTIFIER -> @planta_num TINYINT. Resultado 1: planta_id -> planta_num. Resultado 2: linea_id -> sistema_id (linea = Sistemas.numero; linea_codigo = codigo).
 --   * Linea = v2.Sistemas de las secciones de la planta (por codigo o numero). Duracion: dbo.fn_vx_produccion_duracion_h_v2.
+-- 13/12/2026: la carga ya no usa sys.sp_sequence_get_range (daba "UPDATE permission was denied" con app_demo_user: no hereda permisos por encadenamiento de propiedad y el DENY de esquema gana al GRANT de V082).
+--   Ahora obtiene cada numero con NEXT VALUE FOR v2.ProduccionLoteConsecutivo, uno por lote valido en orden de fila (no se supone contiguidad). Firma y resultados sin cambio.
 --   * Consecutivo: la tabla ProduccionLoteConsecutivo es ahora la SEQUENCE v2.ProduccionLoteConsecutivo. La vista previa lee el siguiente valor sin consumirlo; la carga reserva el rango
 --     con sys.sp_sequence_get_range, serializada con sp_getapplock (antes lo hacia el UPDLOCK de la fila). DUDA DE DISENO: una SEQUENCE no revierte en ROLLBACK, asi que una carga que
 --     falle despues de reservar deja un hueco en `numero` (antes no habia huecos). Los codigos por linea y mes se calculan de los lotes existentes: no tienen huecos.
@@ -265,13 +267,14 @@ BEGIN
         FROM #f f JOIN v2.ProduccionFormatos x ON x.ancho_cm = f.ancho AND x.largo_cm = f.largo
         WHERE f.rechazo IS NULL AND f.formato_id IS NULL;
 
-        -- Reserva de numeros en la SEQUENCE
-        DECLARE @primero_seq SQL_VARIANT, @base INT;
-        EXEC sys.sp_sequence_get_range @sequence_name = N'v2.ProduccionLoteConsecutivo', @range_size = @validas, @range_first_value = @primero_seq OUTPUT;
-        SET @base = CAST(@primero_seq AS INT) - 1;
-        UPDATE f SET codigo_num = @base + r.n
-        FROM #f f
-        JOIN (SELECT fila, ROW_NUMBER() OVER (ORDER BY fila) AS n FROM #f WHERE rechazo IS NULL) r ON r.fila = f.fila;
+        -- Numeros de la SEQUENCE: uno por lote valido, en orden de fila, con NEXT VALUE FOR (sp_sequence_get_range rompe el encadenamiento de propiedad con app_demo_user). No se supone contiguidad.
+        DECLARE @fila_seq INT = (SELECT MIN(fila) FROM #f WHERE rechazo IS NULL), @num_seq INT;
+        WHILE @fila_seq IS NOT NULL
+        BEGIN
+            SELECT @num_seq = NEXT VALUE FOR v2.ProduccionLoteConsecutivo;
+            UPDATE #f SET codigo_num = @num_seq WHERE fila = @fila_seq;
+            SET @fila_seq = (SELECT MIN(fila) FROM #f WHERE rechazo IS NULL AND fila > @fila_seq);
+        END;
 
         -- Codigo L{linea}-{aamm}-{nn}: consecutivo por linea y mes, a continuacion de los que ya existan
         UPDATE f
