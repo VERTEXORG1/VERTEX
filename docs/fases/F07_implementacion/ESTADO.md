@@ -2131,6 +2131,62 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - Tiempos (caliente): mantenimiento 21→2,7 s; cambios-estado 18→1,3 s; lotes 14→1,9 s; árbol 8→1,3 s; energía 3→0,9 s;
   bandeja 1,6 s; bloques 1,4 s; distribución 0,05 s. Todas < 3 s.
 
+## Siguiente (34.ª, 14/12/2026) · arreglos de 3 pantallas, auditoría guiada y después el corte
+- **Orden (usuario, 14/12):** arreglos → guía L2 → las otras 4 líneas y los 5 CEROS → pruebas manuales del usuario → corte con retiro del
+  minado → botón «Editar programa…» (existe en Producción › Programa del mes, desactivado) → push → servidor.
+- **Arreglos (imagen y «sí» antes de código):**
+  - Red y nodos: `red/redSvg.ts` `topologia()` dibuja dos líneas por fila (10 cajas × 104 px desde cada AP) y se pisan. Seis filas, una por
+    línea, siempre completas; línea sin producción en gris «apagada», no en rojo.
+  - Árbol, `Senales.tsx`: ESP32/Wi-Fi comparan `rssi_ts` con `Date.now()`; los datos acaban el 12/12 05:00 UTC. En modo demo comparar
+    con el último dato cargado; con datos reales sigue la hora actual (para no ocultar una caída total).
+  - Mantenimiento, `mantSvg.ts` `mapa()`: el 12.º CERO de L6 cae fuera del dibujo (viewBox 640, paso 57). Todos los CEROS visibles y los 120
+    motores de tramo en bloque compacto por línea; parpadean en rojo suave los que tengan casos pendientes en la Bandeja; el equipo elegido en
+    el árbol (CERO o tramo) queda siempre resaltado, aunque otros parpadeen.
+- **Auditoría (carpeta `auditoria/`):** guía paso a paso por las 9 pestañas y todas sus vistas, con cada dato visible y su valor calculado
+  desde `v2.Paquetes` (crudo), sin procedimientos. Modalidades: línea, producto, mes, CERO y tramo. Líneas y meses: L6 ago, L2 sep, L3 oct, L5 nov,
+  L4 dic (hasta el 12); L1 solo «completa y apagada». CEROS: 069 (11–15 jul), 036 (16–20 ago), 060 (17–21 sep), 059 (5–9 oct), 017 (30 nov–4 dic), en
+  corte corto, producto y mes. Primero L2 completa; el usuario valida el formato.
+  Cuadres: productos + entre productos = mes; tramos + CEROS = línea. Tolerancia ±5 min y ±0,1 kWh. Aclarar: tramos con ~1 lectura cada 20 min desde
+  agosto y medidor de L2 (125.567 kWh contra 91.650 de sus motores).
+- **Corte (plan aceptado en lo general; cada paso con «sí»):** respaldo y prueba de los 5 procedimientos sin caso real → guion V085 (pasa
+  `schema_migrations` a `v2`, retira 123 tablas, 39 triggers y 198 objetos viejos, y las 4 tablas de minado con sus procedimientos y pestaña) → ensayo en
+  copia → corte. Base final **`VERTEX_DEMO`** (67 tablas); la vieja queda como `VERTEX_PRUEBA_124`. Cambiar la regla 5 del `CLAUDE.md` del marco.
+- Lecturas del ESP32 del CERO-011: no importan, eran una prueba. El formato piloto `@registros` da 50400 en v2: resolver antes de capturar datos reales.
+- Sitio local: `vx-backend-v2` (3100) y `vx-frontend-v2` (5173) del `launch.json` del marco.
+
+**Avance de la auditoría (14/12/2026, L2 septiembre):**
+- Guía para el usuario: `auditoria/GUIA_PRUEBAS_L2_SEPTIEMBRE.xlsx` (236 pruebas, 97 de prioridad 1). Se genera con
+  `auditoria/L2_sep/scripts/armar_guia.py 2176.94 650`; crudo en `auditoria/L2_sep/`. Falta que el usuario la recorra.
+- Crudo = base: 16.934,2 kWh = tramos 12.308,8 + CEROS 4.625,4; productos + cambios = mes (diferencia 0).
+- 16 diferencias entre pantalla y crudo, D-01 a D-16, en la hoja «Diferencias halladas». Ninguna corregida.
+- Decisión abierta: MTTR de un correctivo cuyo CERO no regresa a línea (D-08).
+- El diseño de Red, árbol y Mantenimiento espera el «sí» del usuario antes de programar.
+- Siguen las otras 4 líneas (L6 ago, L3 oct, L5 nov, L4 dic) y los 5 CEROS, cuando el usuario valide el formato.
+
+**Cronograma de la auditoría (14/12/2026).** El usuario salió y autorizó decidir en su nombre solo para estas dos tareas
+(mejorar tiempos y hacer la auditoría), sin crear tablas ni cambiar las aprobadas. Commit y push siguen esperando su permiso.
+
+| Paso | Qué se hace | Entrega |
+|---|---|---|
+| 0 | Tiempos: Producción, Energía y revisión de sesiones cada 5 min | Tabla antes/después |
+| 1 | Crudo de L6 agosto, L3 octubre, L5 noviembre y L4 diciembre (1 a 12/12): mes, cada producto y cambios | `auditoria/<línea_mes>/` |
+| 2 | Crudo de 5 CEROS: 069 (11–15/07), 036 (16–20/08), 060 (17–21/09), 059 (5–9/10), 017 (30/11–4/12) | `auditoria/CEROS/` |
+| 3 | Valores que entrega VERTEX en cada pestaña para los mismos cortes, contra el crudo | `auditoria/comparacion/` |
+| 4 | Excel único: pruebas por pestaña, valor crudo, valor de VERTEX, diferencias halladas | `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx` |
+| 5 | El usuario recorre la guía y da el veredicto | Columna «Lo que viste» |
+| 6 | Corregir las diferencias aprobadas, repetir las pruebas no conformes y hacer el corte de base | Plan del corte |
+
+**Avance (14/12/2026, 12:00 Colombia; sin commit). La autorización para decidir en nombre del usuario quedó retirada.**
+- Pasos 0 a 4 hechos. Guía: `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx` (`comun/scripts/armar_guia_5.py`): 1.058 pruebas, 938 conformes,
+  120 no conformes, 0 sin dato. Compara el crudo con lo que entrega el servicio; la pantalla la confirma el usuario (paso 5).
+- Diferencias D-01 a D-18 en la hoja «Diferencias halladas». D-10 y D-16 corregidas. D-01 explica 77 de las 120. Nuevas: D-17 (señales de L5 en
+  noviembre, 0 de 10) y D-18 (lote en curso: m² con piezas del producto anterior; `ResumenDiarioCaja` agrupa por día UTC).
+- Tiempos del servicio: Producción 2,5–3,5 s → 0,35–0,96 s; Energía ~1,5 → 1,0–1,2 s (meta 0,8 s, falta). Falta medir en pantalla con el equipo libre.
+- `sp_vx_sesiones_revisar_v2` aplicada en `VERTEX_V2` local el 14/12 con «sí»: 12 s → 4,2 s; 78 corridas viejo/nuevo iguales (18 con el mismo error).
+- **Fallos previos de ese procedimiento, sin corregir (el primero, antes del corte de base):** 1) al borrar el detalle de meses viejos falla con
+  las sesiones abiertas desde entonces (2601); 2) lectura tardía al comienzo de un encendido (2601); 3) encendido con una sola lectura (515,
+  solo visto en simulación, causa sin buscar).
+
 ## Siguiente (33.ª) · mejoras pendientes del día 5
 - Hecho 13/12 (33.ª, sin commit): los 5 pendientes del día 5 resueltos (detalle en `PENDIENTES_MEJORA.md`).
   Backend (08): `PUT /api/produccion/programa/:id` → `sp_vx_programa_modificar_v2` (probada en v2: 404/400) y

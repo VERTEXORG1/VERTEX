@@ -1,0 +1,449 @@
+{
+ "filas_crudo_bruto": 232660,
+ "filas_crudo_vigente": 232660,
+ "filas_descartadas_por_paquete_superado": 0,
+ "paquetes_extraidos": 880,
+ "filas_sin_equipo": 0,
+ "sonda_no_respaldada_por_Asignaciones": 0,
+ "sonda_no_respaldada_lista": [],
+ "crudo_vs_LecInv_filas": {
+  "solo_crudo": 0,
+  "solo_LecInv": 0,
+  "ambos": 232660
+ },
+ "crudo_vs_LecInv_dif": {
+  "seg_marcha": 0,
+  "energia_wh": 0,
+  "arranques": 0,
+  "frec": 0,
+  "corr": 0,
+  "equipo_num": 0,
+  "sonda_id": 0
+ },
+ "filas_sin_equipo_detalle": {},
+ "mes_LecInv_kwh": {
+  "total": 16918.055
+ },
+ "cadencia_MT_dias_distintos_de_20": {},
+ "cadencia_CERO_modo": 5.0,
+ "MT_energia_vs_potencia": 4.0,
+ "CERO_energia_vs_potencia": 1.0,
+ "seg_marcha_MT_valores": {
+  "300.0": 61240
+ },
+ "cortes": [
+  {
+   "corte": "L5-2610-04 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3240.985,
+   "kwh_ceros": 885.592,
+   "kwh_total": 4126.577,
+   "piezas": 377612.0,
+   "m2": 67970.16,
+   "paros_linea_min": 75.0
+  },
+  {
+   "corte": "L5-2611-01 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3304.148,
+   "kwh_ceros": 1188.784,
+   "kwh_total": 4492.932,
+   "piezas": 377612.0,
+   "m2": 67970.16,
+   "paros_linea_min": 100.0
+  },
+  {
+   "corte": "L5-2611-02 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3284.218,
+   "kwh_ceros": 1598.512,
+   "kwh_total": 4882.73,
+   "piezas": 148082.0,
+   "m2": 59973.21,
+   "paros_linea_min": 145.0
+  },
+  {
+   "corte": "L5-2611-03 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 190.0,
+   "horas_linea_marcha": 190.0,
+   "kwh_tramos": 3196.762,
+   "kwh_ceros": 1127.8,
+   "kwh_total": 4324.562,
+   "piezas": 199910.0,
+   "m2": 71967.6,
+   "paros_linea_min": 250.0
+  },
+  {
+   "corte": "L5-2611-04 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3247.105,
+   "kwh_ceros": 1009.79,
+   "kwh_total": 4256.895,
+   "piezas": 377442.0,
+   "m2": 67939.56,
+   "paros_linea_min": 250.0
+  },
+  {
+   "corte": "L5-2610-04 en noviembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 80.75,
+   "horas_linea_marcha": 81.0,
+   "kwh_tramos": 1375.859,
+   "kwh_ceros": 365.306,
+   "kwh_total": 1741.165,
+   "piezas": 159924.0,
+   "m2": 28786.32,
+   "paros_linea_min": 0.0
+  },
+  {
+   "corte": "L5-2611-01 en noviembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3304.148,
+   "kwh_ceros": 1188.784,
+   "kwh_total": 4492.932,
+   "piezas": 377612.0,
+   "m2": 67970.16,
+   "paros_linea_min": 100.0
+  },
+  {
+   "corte": "L5-2611-02 en noviembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 192.0,
+   "horas_linea_marcha": 192.0,
+   "kwh_tramos": 3284.218,
+   "kwh_ceros": 1598.512,
+   "kwh_total": 4882.73,
+   "piezas": 148082.0,
+   "m2": 59973.21,
+   "paros_linea_min": 145.0
+  },
+  {
+   "corte": "L5-2611-03 en noviembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 190.0,
+   "horas_linea_marcha": 190.0,
+   "kwh_tramos": 3196.762,
+   "kwh_ceros": 1127.8,
+   "kwh_total": 4324.562,
+   "piezas": 199910.0,
+   "m2": 71967.6,
+   "paros_linea_min": 250.0
+  },
+  {
+   "corte": "L5-2611-04 en noviembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 40.5,
+   "horas_linea_marcha": 40.333,
+   "kwh_tramos": 681.175,
+   "kwh_ceros": 210.694,
+   "kwh_total": 891.869,
+   "piezas": 81287.0,
+   "m2": 14631.66,
+   "paros_linea_min": 0.0
+  },
+  {
+   "corte": "entre L5-2610-03 y L5-2610-04",
+   "tipo": "ENTRE_LOTES_FUERA_MES",
+   "duracion_h": 8.0,
+   "horas_linea_marcha": 8.0,
+   "kwh_tramos": 135.169,
+   "kwh_ceros": 38.735,
+   "kwh_total": 173.904,
+   "piezas": 90.0,
+   "m2": null,
+   "paros_linea_min": 480.0
+  },
+  {
+   "corte": "entre L5-2610-04 y L5-2611-01",
+   "tipo": "ENTRE_LOTES",
+   "duracion_h": 0.75,
+   "horas_linea_marcha": 0.667,
+   "kwh_tramos": 11.394,
+   "kwh_ceros": 3.868,
+   "kwh_total": 15.262,
+   "piezas": 166.0,
+   "m2": null,
+   "paros_linea_min": 45.0
+  },
+  {
+   "corte": "entre L5-2611-01 y L5-2611-02",
+   "tipo": "ENTRE_LOTES",
+   "duracion_h": 8.0,
+   "horas_linea_marcha": 8.0,
+   "kwh_tramos": 138.599,
+   "kwh_ceros": 66.666,
+   "kwh_total": 205.265,
+   "piezas": 166.0,
+   "m2": null,
+   "paros_linea_min": 480.0
+  },
+  {
+   "corte": "entre L5-2611-02 y L5-2611-03",
+   "tipo": "ENTRE_LOTES",
+   "duracion_h": 8.0,
+   "horas_linea_marcha": 8.0,
+   "kwh_tramos": 136.223,
+   "kwh_ceros": 50.164,
+   "kwh_total": 186.387,
+   "piezas": 66.0,
+   "m2": null,
+   "paros_linea_min": 480.0
+  },
+  {
+   "corte": "entre L5-2611-03 y L5-2611-04",
+   "tipo": "ENTRE_LOTES",
+   "duracion_h": 8.0,
+   "horas_linea_marcha": 8.0,
+   "kwh_tramos": 135.078,
+   "kwh_ceros": 42.805,
+   "kwh_total": 177.883,
+   "piezas": 90.0,
+   "m2": null,
+   "paros_linea_min": 480.0
+  },
+  {
+   "corte": "Mes noviembre 2026",
+   "tipo": "MES",
+   "duracion_h": 720.0,
+   "horas_linea_marcha": 720.0,
+   "kwh_tramos": 12263.456,
+   "kwh_ceros": 4654.599,
+   "kwh_total": 16918.055,
+   "piezas": 967303.0,
+   "m2": 243328.95,
+   "paros_linea_min": 1980.0
+  }
+ ],
+ "ventanas_esperadas_nodo": 8640,
+ "linea_encendida_desde_utc": "2026-11-01 05:00:00",
+ "cobertura_resumen": {
+  "CERO": {
+   "min_pct288": 96.53,
+   "media_pct288": 99.99,
+   "min_pct72": 386.11,
+   "dias_caja": 300
+  },
+  "MT": {
+   "min_pct288": 25.0,
+   "media_pct288": 25.0,
+   "min_pct72": 100.0,
+   "dias_caja": 300
+  }
+ },
+ "dias_caja_CERO_incompletos": [
+  {
+   "dia_col": "2026-11-20",
+   "caja": "L5-C03",
+   "ventanas_con_datos": 278
+  }
+ ],
+ "dias_caja_MT_incompletos_72": [],
+ "hechos_por_tipo": {
+  "EVENTO_ALARMA": 151,
+  "PARO_EQUIPO": 91,
+  "PARO_LINEA": 12,
+  "BANDEJA_SIN_DATOS": 9,
+  "INTERVENCION": 2,
+  "CAMBIO_CONEXION_CERO": 2,
+  "BANDEJA_ADVERTENCIA": 1,
+  "EVENTO_FALLA": 1,
+  "CORTE_SENAL": 1
+ },
+ "mes": {
+  "mt": 12263.456,
+  "cero": 4654.599,
+  "tot": 16918.055
+ },
+ "mes_ingenuo_todos_los_paquetes": 16918.055,
+ "paros_sistema_solapados_entre_si": 0,
+ "ventanas_sin_toma_cero_mes": [
+  [
+   43,
+   "2026-11-20 15:10:00",
+   "2026-11-20 16:00:00"
+  ]
+ ],
+ "huecos_nodo": [],
+ "por_tipo": {
+  "LOTE_COMPLETO|L5-2610-04 completo": {
+   "mt": 3240.985,
+   "cero": 885.592,
+   "tot": 4126.577
+  },
+  "LOTE_COMPLETO|L5-2611-01 completo": {
+   "mt": 3304.148,
+   "cero": 1188.784,
+   "tot": 4492.932
+  },
+  "LOTE_COMPLETO|L5-2611-02 completo": {
+   "mt": 3284.218,
+   "cero": 1598.512,
+   "tot": 4882.73
+  },
+  "LOTE_COMPLETO|L5-2611-03 completo": {
+   "mt": 3196.762,
+   "cero": 1127.8,
+   "tot": 4324.562
+  },
+  "LOTE_COMPLETO|L5-2611-04 completo": {
+   "mt": 3247.105,
+   "cero": 1009.79,
+   "tot": 4256.895
+  },
+  "LOTE_EN_MES|L5-2610-04 en noviembre": {
+   "mt": 1375.859,
+   "cero": 365.306,
+   "tot": 1741.165
+  },
+  "LOTE_EN_MES|L5-2611-01 en noviembre": {
+   "mt": 3304.148,
+   "cero": 1188.784,
+   "tot": 4492.932
+  },
+  "LOTE_EN_MES|L5-2611-02 en noviembre": {
+   "mt": 3284.218,
+   "cero": 1598.512,
+   "tot": 4882.73
+  },
+  "LOTE_EN_MES|L5-2611-03 en noviembre": {
+   "mt": 3196.762,
+   "cero": 1127.8,
+   "tot": 4324.562
+  },
+  "LOTE_EN_MES|L5-2611-04 en noviembre": {
+   "mt": 681.175,
+   "cero": 210.694,
+   "tot": 891.869
+  },
+  "ENTRE_LOTES_FUERA_MES|entre L5-2610-03 y L5-2610-04": {
+   "mt": 135.169,
+   "cero": 38.735,
+   "tot": 173.904
+  },
+  "ENTRE_LOTES|entre L5-2610-04 y L5-2611-01": {
+   "mt": 11.394,
+   "cero": 3.868,
+   "tot": 15.262
+  },
+  "ENTRE_LOTES|entre L5-2611-01 y L5-2611-02": {
+   "mt": 138.599,
+   "cero": 66.666,
+   "tot": 205.265
+  },
+  "ENTRE_LOTES|entre L5-2611-02 y L5-2611-03": {
+   "mt": 136.223,
+   "cero": 50.164,
+   "tot": 186.387
+  },
+  "ENTRE_LOTES|entre L5-2611-03 y L5-2611-04": {
+   "mt": 135.078,
+   "cero": 42.805,
+   "tot": 177.883
+  },
+  "MES|Mes noviembre 2026": {
+   "mt": 12263.456,
+   "cero": 4654.599,
+   "tot": 16918.055
+  }
+ },
+ "suma_lotes_en_mes": {
+  "kwh_tramos": 11842.162,
+  "kwh_ceros": 4491.096,
+  "kwh_total": 16333.258
+ },
+ "suma_entre_lotes_en_mes": {
+  "kwh_tramos": 421.294,
+  "kwh_ceros": 163.503,
+  "kwh_total": 584.797
+ },
+ "suma_horas_lotes_entre": 720.0,
+ "horas_mes": 720.0,
+ "suma_por_cero_mes": 4654.599,
+ "suma_por_mt_mes": 12263.456,
+ "suma_cero_por_dia": 4654.599,
+ "dias": 30,
+ "lecinv_mes_por_tipo": {
+  "CERO": 4654.599,
+  "MT": 12263.456
+ },
+ "lecinv_entre_lotes": 584.797,
+ "medidor_filas_septiembre": [
+  {
+   "desde": "2026-10-29",
+   "hasta": "2026-11-01",
+   "medidor_kwh": 2334.7,
+   "crudo_kwh": 1540.809,
+   "ratio": 1.515,
+   "solape": false,
+   "dias": 3
+  },
+  {
+   "desde": "2026-11-01",
+   "hasta": "2026-11-08",
+   "medidor_kwh": 6004.0,
+   "crudo_kwh": 3722.189,
+   "ratio": 1.613,
+   "solape": false,
+   "dias": 7
+  },
+  {
+   "desde": "2026-11-08",
+   "hasta": "2026-11-15",
+   "medidor_kwh": 6432.6,
+   "crudo_kwh": 4123.218,
+   "ratio": 1.56,
+   "solape": false,
+   "dias": 7
+  },
+  {
+   "desde": "2026-11-15",
+   "hasta": "2026-11-22",
+   "medidor_kwh": 6457.5,
+   "crudo_kwh": 4191.244,
+   "ratio": 1.541,
+   "solape": false,
+   "dias": 7
+  },
+  {
+   "desde": "2026-11-22",
+   "hasta": "2026-11-29",
+   "medidor_kwh": 6053.9,
+   "crudo_kwh": 3820.065,
+   "ratio": 1.585,
+   "solape": false,
+   "dias": 7
+  },
+  {
+   "desde": "2026-11-29",
+   "hasta": "2026-12-01",
+   "medidor_kwh": 1618.0,
+   "crudo_kwh": 1061.339,
+   "ratio": 1.524,
+   "solape": false,
+   "dias": 2
+  },
+  {
+   "desde": "2026-12-01",
+   "hasta": "2026-12-08",
+   "medidor_kwh": 5384.6,
+   "crudo_kwh": null,
+   "ratio": null,
+   "solape": false,
+   "dias": 7
+  }
+ ],
+ "medidor_sept_filas_completas": 26566.0,
+ "medidor_sept_dias": 30,
+ "medidor_sept_prorrata": 26566.0
+}

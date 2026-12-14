@@ -22,6 +22,11 @@ export interface LineaArbol {
   nombre: string;
   ceros: CeroArbol[];
   tramos: TramoArbol[];
+  /** La línea está apagada: no cuenta como falla (opcional: el backend puede no enviarlo) */
+  apagada?: boolean;
+  /** Nodos (cajas) de la línea y los que tienen señal al `datosHasta` (opcionales) */
+  nodos?: number;
+  nodosConSenal?: number;
 }
 
 export type ClaveBanco = 'BANCO_1' | 'BANCO_2' | 'DISPONIBLES';
@@ -37,4 +42,6 @@ export interface ArbolData {
   actualizado: string;
   lineas: LineaArbol[];
   fuera: FueraArbol[];
+  /** Instante UTC (ISO) del último dato recibido; con él se mide la señal (opcional) */
+  datosHasta?: string | null;
 }

@@ -17,6 +17,9 @@ const cero = (codigo: string, lugar: string, extra: object = {}) => ({
 beforeEach(() => {
   leerFilas.mockReset();
   leerFilas.mockResolvedValue({
+    datosHasta: new Date('2026-12-12T05:00:00Z'),
+    apagadas: [2],
+    nodos: [{ linea: 1, nodos: 10, con_senal: 9 }, { linea: 2, nodos: 10, con_senal: 0 }],
     lineas: [{ numero: 1, nombre: 'Línea 1' }],
     tramos: [
       { linea: 1, numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: 'A4CF12000027' },
@@ -52,6 +55,11 @@ describe('GET /api/arbol', () => {
     expect(l1.tramos[1].activo).toBe(true);
     expect(l1.tramos[2]).toEqual({ numero: 3, activo: false, caja_codigo: null, nodo_mac: null });
     expect(r.body.lineas[1].nombre).toBe('Línea 2');
+    expect(r.body.datosHasta).toBe('2026-12-12T05:00:00.000Z');
+    expect(r.body.lineas.map((l: { apagada: boolean }) => l.apagada)).toEqual([false, true, false, false, false, false]);
+    expect(r.body.lineas[0]).toMatchObject({ nodos: 10, nodosConSenal: 9 });
+    expect(r.body.lineas[1]).toMatchObject({ nodos: 10, nodosConSenal: 0 });
+    expect(r.body.lineas[2]).toMatchObject({ nodos: 0, nodosConSenal: 0 });
     expect(l1.ceros).toEqual([
       {
         codigo: 'CERO-011', caja_codigo: 'L1-C07', nodo_mac: 'A4CF12000007', estado: 'MARCHA',

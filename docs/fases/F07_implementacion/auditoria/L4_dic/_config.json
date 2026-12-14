@@ -1,0 +1,20 @@
+{
+ "linea": 4,
+ "sistema_id": 4,
+ "caja_min": 31,
+ "caja_max": 40,
+ "mes0": "2026-12-01T05:00:00",
+ "mes1": "2026-12-12T05:00:00",
+ "mes_nombre": "diciembre",
+ "anio": 2026,
+ "data_end": "2026-12-12T05:00:00",
+ "ext_a": "2026-11-30T00:00:00",
+ "ext_b": "2026-12-12T05:05:00",
+ "medidor": "MED-L4",
+ "lotes_toca": [
+  "L4-2612-01",
+  "L4-2612-02"
+ ],
+ "lote_previo": null,
+ "lote_siguiente": null
+}

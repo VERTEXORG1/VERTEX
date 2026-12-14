@@ -116,29 +116,50 @@ ORDER BY COALESCE(inicio_real, inicio_prog) DESC`;
 const SQL_LOTE = `${COLUMNAS_LOTE}
 WHERE l.lote_id = @lote_id`;
 
-// CEROS por lote en los meses del período (solo es_cero = 1), sumando los meses
-const SQL_CEROS_LOTES = `
-SELECT l.lote_id, f.equipo_codigo AS cero, SUM(f.kwh) AS kwh, SUM(CAST(f.seg_marcha AS BIGINT)) AS seg_marcha
+// CEROS de UN lote en UN mes (es_cero = 1): la funcion es lo caro (~0,3 s por lote-mes, un hilo), asi que se llama por lote y mes en
+// paralelo desde Node y se suma alli. Mismos filtros de lote que antes (no cancelado y que toque la ventana [ini, fin)).
+const SQL_CEROS_LOTE_MES = `
+SELECT l.lote_id, f.equipo_codigo AS cero, f.kwh, CAST(f.seg_marcha AS BIGINT) AS seg_marcha
 FROM v2.ProduccionLotes l
 CROSS APPLY dbo.fn_vx_lote_equipo_mes_v2(l.lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) f
-WHERE f.es_cero = 1 AND l.cancelado_en IS NULL
+WHERE l.lote_id = @lote_id AND f.es_cero = 1 AND l.cancelado_en IS NULL
   AND COALESCE(l.inicio_real, l.inicio_prog) < @fin
-  AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini)
-GROUP BY l.lote_id, f.equipo_codigo`;
+  AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini)`;
 
 const SQL_TRAMOS_LOTE = `
 SELECT t.numero, f.codigo AS formato, t.inicio_real, t.fin_real
 FROM v2.CorridasLote t LEFT JOIN v2.ProduccionFormatos f ON f.formato_id = t.formato_id
 WHERE t.lote_id = @lote_id ORDER BY t.numero`;
 
-// Lecturas de los CEROS del lote dentro de la ventana; caja = conexión vigente al fin de la ventana
-const SQL_CEROS_PERIODO = `
+// Detalle de CEROS del lote en UN lote de SQL: fn_vx_lote_equipo_mes_v2 y fn_vx_conexion_en_v2(@hasta) se evaluan una sola vez (#f, #cx) y de ahi salen
+// los tres resultados: [0] CEROS del lote por mes sumados (con los filtros de la lista), [1] lecturas por CERO en la ventana con su caja, [2] kWh por dia.
+// @hay = 0: sin ventana efectiva, [1] y [2] salen vacios.
+const SQL_DETALLE_CEROS = `
+SET NOCOUNT ON;
+SELECT f.equipo_num, f.equipo_codigo, f.kwh, f.seg_marcha INTO #f
+FROM dbo.fn_vx_lote_equipo_mes_v2(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) f WHERE f.es_cero = 1;
+SELECT x.equipo_num, x.caja_codigo INTO #cx FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE @hay = 1;
+
+SELECT @lote_id AS lote_id, f.equipo_codigo AS cero, SUM(f.kwh) AS kwh, SUM(CAST(f.seg_marcha AS BIGINT)) AS seg_marcha
+FROM #f f
+WHERE EXISTS (SELECT 1 FROM v2.ProduccionLotes l WHERE l.lote_id = @lote_id AND l.cancelado_en IS NULL
+              AND COALESCE(l.inicio_real, l.inicio_prog) < @fin
+              AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini))
+GROUP BY f.equipo_codigo;
+
 SELECT c.equipo_codigo AS cero, cx.caja_codigo AS caja,
        SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh, SUM(CAST(l.seg_marcha AS BIGINT)) AS seg_marcha, SUM(CAST(l.arranques AS INT)) AS arranques
-FROM (SELECT DISTINCT equipo_num, equipo_codigo FROM dbo.fn_vx_lote_equipo_mes_v2(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
+FROM (SELECT DISTINCT equipo_num, equipo_codigo FROM #f) c
 LEFT JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
-OUTER APPLY (SELECT TOP 1 x.caja_codigo FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.equipo_num = c.equipo_num) cx
-GROUP BY c.equipo_codigo, cx.caja_codigo`;
+OUTER APPLY (SELECT TOP 1 x.caja_codigo FROM #cx x WHERE x.equipo_num = c.equipo_num) cx
+WHERE @hay = 1
+GROUP BY c.equipo_codigo, cx.caja_codigo;
+
+SELECT CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23) AS dia, SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh
+FROM (SELECT DISTINCT equipo_num FROM #f) c
+JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
+WHERE @hay = 1
+GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23)`;
 
 // Día Colombia (UTC-5). m² = piezas × área del tramo vigente en la lectura (si no hay tramo, área del formato del lote)
 const SQL_DIAS_PIEZAS = `
@@ -155,12 +176,6 @@ OUTER APPLY (SELECT TOP 1 tr.area_m2 FROM v2.CorridasLote tr
 OUTER APPLY (SELECT f.area_m2 FROM v2.ProduccionLotes l JOIN v2.ProduccionFormatos f ON f.formato_id = l.formato_id WHERE l.lote_id = @lote_id) fl
 WHERE lp.instante >= @desde AND lp.instante < @hasta
 GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, lp.instante), 23)`;
-
-const SQL_DIAS_KWH = `
-SELECT CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23) AS dia, SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh
-FROM (SELECT DISTINCT equipo_num FROM dbo.fn_vx_lote_equipo_mes_v2(@lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) WHERE es_cero = 1) c
-JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
-GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, l.instante), 23)`;
 
 type Entradas = Record<string, Date | number>;
 const TIPO_MES = new Set(['mes', 'mes_desde', 'mes_hasta']);
@@ -184,15 +199,55 @@ export async function leerInicioUltimoLote(ahora: Date): Promise<Date | null> {
 export async function leerLote(lote_id: number): Promise<FilaLoteC3 | null> {
   return (await consulta<FilaLoteC3>(SQL_LOTE, { lote_id }))[0] ?? null;
 }
-export const leerCerosLotes = (mes_desde: Date, mes_hasta: Date, ini: Date, fin: Date) =>
-  consulta<FilaCeroLote>(SQL_CEROS_LOTES, { mes_desde, mes_hasta, ini, fin });
+const mesesEntre = (desde: Date, hasta: Date): Date[] => {
+  const r: Date[] = [];
+  for (let m = new Date(Date.UTC(desde.getUTCFullYear(), desde.getUTCMonth(), 1)); m.getTime() <= hasta.getTime(); m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1))) r.push(m);
+  return r;
+};
+
+/**
+ * CEROS por lote (solo los de `loteIds`) sumando los meses [mes_desde, mes_hasta]. Una consulta por lote y mes en paralelo; la suma se hace en
+ * milesimas enteras (kwh es DECIMAL(12,3)) para dar exactamente el valor que daba SUM en SQL.
+ */
+export async function leerCerosLotes(mes_desde: Date, mes_hasta: Date, ini: Date, fin: Date, loteIds: number[]): Promise<FilaCeroLote[]> {
+  const meses = mesesEntre(mes_desde, mes_hasta);
+  const partes = await Promise.all(
+    [...new Set(loteIds)].flatMap((lote_id) => meses.map((m) => consulta<FilaCeroLote>(SQL_CEROS_LOTE_MES, { lote_id, mes_desde: m, mes_hasta: m, ini, fin }))),
+  );
+  const acc = new Map<string, { lote_id: number; cero: string; milesimas: number | null; seg: number | null }>();
+  for (const f of partes.flat()) {
+    const k = `${f.lote_id}|${f.cero}`;
+    const x = acc.get(k) ?? { lote_id: f.lote_id, cero: f.cero, milesimas: null, seg: null };
+    if (f.kwh !== null && f.kwh !== undefined) x.milesimas = (x.milesimas ?? 0) + Math.round(Number(f.kwh) * 1000);
+    if (f.seg_marcha !== null && f.seg_marcha !== undefined) x.seg = (x.seg ?? 0) + Number(f.seg_marcha);
+    acc.set(k, x);
+  }
+  return [...acc.values()].map((x) => ({ lote_id: x.lote_id, cero: x.cero, kwh: x.milesimas === null ? null : x.milesimas / 1000, seg_marcha: x.seg }));
+}
+export interface DetalleCeros { cerosLote: FilaCeroLote[]; ceros: FilaCeroPeriodo[]; diasKwh: FilaDiaKwh[] }
+export async function leerDetalleCeros(
+  lote_id: number, mes_desde: Date, mes_hasta: Date, ini: Date, fin: Date, ventana: { desde: Date; hasta: Date } | null,
+): Promise<DetalleCeros> {
+  try {
+    const rq = new sql.Request();
+    rq.input('lote_id', sql.Int, lote_id);
+    rq.input('mes_desde', sql.Date, mes_desde);
+    rq.input('mes_hasta', sql.Date, mes_hasta);
+    rq.input('ini', sql.DateTime2(3), ini);
+    rq.input('fin', sql.DateTime2(3), fin);
+    rq.input('desde', sql.DateTime2(3), ventana?.desde ?? new Date(0));
+    rq.input('hasta', sql.DateTime2(3), ventana?.hasta ?? new Date(0));
+    rq.input('hay', sql.Int, ventana ? 1 : 0);
+    const r = await rq.query(SQL_DETALLE_CEROS);
+    const rs = r.recordsets as unknown as unknown[][];
+    return { cerosLote: rs[0] as FilaCeroLote[], ceros: rs[1] as FilaCeroPeriodo[], diasKwh: rs[2] as FilaDiaKwh[] };
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
 export const leerTramosLote = (lote_id: number) => consulta<FilaTramoLote>(SQL_TRAMOS_LOTE, { lote_id });
-export const leerCerosPeriodo = (lote_id: number, mes_desde: Date, mes_hasta: Date, desde: Date, hasta: Date) =>
-  consulta<FilaCeroPeriodo>(SQL_CEROS_PERIODO, { lote_id, mes_desde, mes_hasta, desde, hasta });
 export const leerDiasPiezas = (lote_id: number, linea: number, desde: Date, hasta: Date) =>
   consulta<FilaDiaPiezas>(SQL_DIAS_PIEZAS, { lote_id, linea, desde, hasta });
-export const leerDiasKwh = (lote_id: number, mes_desde: Date, mes_hasta: Date, desde: Date, hasta: Date) =>
-  consulta<FilaDiaKwh>(SQL_DIAS_KWH, { lote_id, mes_desde, mes_hasta, desde, hasta });
 export const leerLotes = (ini: Date, fin: Date) => consulta<FilaLoteC3>(SQL_LOTES, { ini, fin });
 export const leerLotesPrograma = (programa_id: number) => consulta<FilaLoteC3>(SQL_LOTES_PROGRAMA, { programa_id });
 export const leerLoteMes = (mes_desde: Date, mes_hasta: Date) => consulta<FilaLoteMes>(SQL_LOTE_MES, { mes_desde, mes_hasta });

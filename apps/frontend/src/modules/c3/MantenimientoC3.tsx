@@ -75,7 +75,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     }
   };
   const raiz = useRef<HTMLDivElement>(null);
-  // Ancho de las 3 cajas de la franja = ancho de la primera columna del cuerpo (mapa de CEROS); sin ella, 1,45/2,45 del ancho útil menos el espacio entre columnas
+  // Ancho de las 3 cajas de la franja = ancho de la primera columna del cuerpo (mapa de CEROS); sin ella, 1,8/2,8 del ancho útil menos el espacio entre columnas
   const [anchoCajas, setAnchoCajas] = useState<number | null>(null);
   const medir = useCallback(() => {
     const el = raiz.current;
@@ -85,7 +85,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     if (!w) {
       const cs = getComputedStyle(el);
       const util = el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
-      w = util > 0 ? ((util - 16) * 1.45) / 2.45 : 0;
+      w = util > 0 ? ((util - 16) * 1.8) / 2.8 : 0;
     }
     setAnchoCajas(w > 0 ? Math.round(w) : null);
   }, []);

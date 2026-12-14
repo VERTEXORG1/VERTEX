@@ -1,0 +1,83 @@
+{
+ "filas_crudo_bruto": 20862,
+ "filas_vigentes": 13670,
+ "CERO-069": {
+  "filas": 1440,
+  "sin_fila_LecInv": 0,
+  "dif_seg": 0,
+  "dif_wh": 0,
+  "dif_arr": 0,
+  "kwh_crudo": 140.395,
+  "kwh_LecInv": 140.395
+ },
+ "CERO-036": {
+  "filas": 1440,
+  "sin_fila_LecInv": 0,
+  "dif_seg": 0,
+  "dif_wh": 0,
+  "dif_arr": 0,
+  "kwh_crudo": 120.91399999999999,
+  "kwh_LecInv": 120.914
+ },
+ "CERO-060": {
+  "filas": 698,
+  "sin_fila_LecInv": 0,
+  "dif_seg": 0,
+  "dif_wh": 0,
+  "dif_arr": 0,
+  "kwh_crudo": 60.943999999999996,
+  "kwh_LecInv": 60.944
+ },
+ "CERO-059": {
+  "filas": 2880,
+  "sin_fila_LecInv": 0,
+  "dif_seg": 0,
+  "dif_wh": 0,
+  "dif_arr": 0,
+  "kwh_crudo": 146.757,
+  "kwh_LecInv": 146.757
+ },
+ "CERO-017": {
+  "filas": 2880,
+  "sin_fila_LecInv": 0,
+  "dif_seg": 0,
+  "dif_wh": 0,
+  "dif_arr": 0,
+  "kwh_crudo": 135.73800000000003,
+  "kwh_LecInv": 135.738
+ },
+ "dias_vs_resumen": {
+  "CERO-017": {
+   "dif_horas": 0.0,
+   "dif_kwh": -5.684341886080802e-14,
+   "dif_arr": 0.0
+  },
+  "CERO-036": {
+   "dif_horas": 1.4210854715202004e-14,
+   "dif_kwh": 0.0,
+   "dif_arr": 0.0
+  },
+  "CERO-059": {
+   "dif_horas": 0.0,
+   "dif_kwh": 0.0,
+   "dif_arr": 0.0
+  },
+  "CERO-060": {
+   "dif_horas": 0.0,
+   "dif_kwh": 7.105427357601002e-15,
+   "dif_arr": 0.0
+  },
+  "CERO-069": {
+   "dif_horas": 0.0,
+   "dif_kwh": -2.842170943040401e-14,
+   "dif_arr": 0.0
+  }
+ },
+ "kwh_motores_vs_total": {
+  "CERO-017": 0.0,
+  "CERO-036": 0.0,
+  "CERO-059": 0.0,
+  "CERO-060": 0.0,
+  "CERO-069": -2.842170943040401e-14
+ }
+}

@@ -1,5 +1,6 @@
 import { inicioMes, sumarMeses, MAX_DIAS } from '../energia/energia.service';
 import * as repo from './red.repository';
+import { activaPorCalendario } from '../periodo/periodo.service';
 import { RSSI_DEBIL, type EstadoNodo, type Interrupcion, type NodoRed, type PuntoAcceso, type RespuestaRedC3 } from './red.types';
 
 const H = 3_600_000;
@@ -67,10 +68,13 @@ export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): 
   const hoyDesde = new Date(Math.max(desde.getTime(), fin.getTime() - DIA_MS));
   const sem = new Date(fin.getTime() - 7 * DIA_MS);
 
-  const [nodosDb, asigs, aggs, bssids, apsDb, recDb, interDb] = await Promise.all([
+  const [nodosDb, asigs, aggs, bssids, apsDb, recDb, interDb, calDb] = await Promise.all([
     repo.leerNodos(hasta), repo.leerAsignaciones(desde, hasta), repo.leerAgregados(desde, hasta, hoyDesde, RSSI_DEBIL),
     repo.leerBssid(desde, hasta), repo.leerAps(), repo.leerReceptores(), repo.leerInterrupciones(sem, fin),
+    repo.leerCalendarioLineas(desde, hasta),
   ]);
+  // Linea apagada = filas no ACTIVA del calendario cubren todo [desde, hasta) (misma regla que /api/periodo).
+  const lineasApagadas = [1, 2, 3, 4, 5, 6].filter((n) => !activaPorCalendario((calDb ?? []).filter((c) => Number(c.linea) === n), desde, hasta));
 
   const apPorBssid = new Map<string, string>();
   for (const a of apsDb) { const b = normBssid(a.bssid); if (b) apPorBssid.set(b, a.nombre); }
@@ -156,5 +160,6 @@ export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): 
     receptores: recDb.map((r) => ({ nodo: r.nodo, lugar: r.lugar ?? null, balizaReferencia: r.baliza ?? null })),
     interrupciones,
     dias7,
+    lineasApagadas,
   };
 }

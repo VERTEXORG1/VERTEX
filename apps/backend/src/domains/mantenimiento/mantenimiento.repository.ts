@@ -26,6 +26,8 @@ export interface FilaCiclo {
   seg_ciclo: number | null;
   seg_7d: number | null;
   n_7d: number | null;
+  /** Casos PENDIENTES (CambiosEstado) del equipo detectados antes del corte. */
+  pendientes: number;
 }
 export interface FilaUbicacion {
   equipo_num: number;
@@ -88,7 +90,29 @@ export interface FilaPreventivo {
   plan_desde: Date | null;
 }
 
+// Dos pasos en un mismo lote: #lim (limites por CERO, 70 filas) y despues una sola pasada por las lecturas. Con #lim materializado el optimizador
+// abre un plan paralelo y una sola agregacion por (equipo, instante) sirve al ciclo y a los ultimos 7 dias; encadenado en un CTE el plan sale 5-10 veces peor.
 const SQL_CICLOS = `
+SET NOCOUNT ON;
+-- #p0: primera lectura y ultima con atraso 0 (dos busquedas por indice por CERO). #p1: ultima llegada de las lecturas con atraso <> 0, que solo importan
+-- si su llegada supera a u0, o sea instante >= u0 - 32768 min (atraso_min es smallint); en un solo grupo para que el plan sea paralelo.
+SELECT e.equipo_num,
+       (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte ORDER BY l.instante) AS primera,
+       (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
+INTO #p0
+FROM v2.Equipos e
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+OPTION (RECOMPILE);
+
+SELECT p0.equipo_num, MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
+INTO #p1
+FROM #p0 p0
+JOIN v2.LecturasInversor5min l ON l.equipo_num = p0.equipo_num AND l.instante < @corte AND l.atraso_min <> 0
+ AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
+ AND DATEADD(MINUTE, l.atraso_min, l.instante) < @corte
+GROUP BY p0.equipo_num
+OPTION (RECOMPILE);
+
 WITH eq AS (
   SELECT e.equipo_num, e.codigo, e.tipo_equipo_num
   FROM v2.Equipos e
@@ -108,15 +132,8 @@ WITH eq AS (
   -- las de atraso_min <> 0 solo importan si su llegada supera a u0, o sea instante >= u0 - 32768 min (atraso_min es smallint).
   OUTER APPLY (SELECT p0.primera,
                       CASE WHEN p0.u0 IS NULL THEN p1.u1 WHEN p1.u1 IS NULL THEN p0.u0 WHEN p1.u1 > p0.u0 THEN p1.u1 ELSE p0.u0 END AS ultima
-               FROM (SELECT (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
-                             WHERE l.equipo_num = eq.equipo_num AND l.instante < @corte ORDER BY l.instante) AS primera,
-                            (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
-                             WHERE l.equipo_num = eq.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0) p0
-               OUTER APPLY (SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
-                            FROM v2.LecturasInversor5min l
-                            WHERE l.equipo_num = eq.equipo_num AND l.instante < @corte AND l.atraso_min <> 0
-                              AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
-                              AND DATEADD(MINUTE, l.atraso_min, l.instante) < @corte) p1) pr
+               FROM #p0 p0 LEFT JOIN #p1 p1 ON p1.equipo_num = p0.equipo_num
+               WHERE p0.equipo_num = eq.equipo_num) pr
   OUTER APPLY (SELECT TOP 1 p.cada_dias, p.vigente_desde FROM v2.PlanesMantenimiento p
                WHERE p.base = 'CALENDARIO' AND (p.equipo_num = eq.equipo_num OR (p.equipo_num IS NULL AND p.tipo_equipo_num = eq.tipo_equipo_num))
                  AND p.vigente_desde <= CAST(@corte AS DATE) AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= CAST(@corte AS DATE))
@@ -140,54 +157,38 @@ WITH eq AS (
          CAST(DATEADD(MINUTE, -32768, @corte) AS DATETIME2(7)) AS in_fin,
          CAST(CASE WHEN i.ciclo_inicio IS NULL THEN DATEADD(MINUTE, -32768, @corte) ELSE DATEADD(MINUTE, 32768, i.ciclo_inicio) END AS DATETIME2(7)) AS in_ini
   FROM ini i
+) SELECT * INTO #lim FROM lim OPTION (RECOMPILE);
+
+WITH g AS (
+  -- Un CERO cuenta una vez por instante (MAX de seg_marcha, MIN de atraso_min). atraso_min es smallint (|atraso| < 32768 min):
+  -- los instantes en [ciclo_inicio+32768 min, corte-32768 min) llegan seguro dentro del ciclo y se cuentan sin comparar; solo los extremos comparan.
+  SELECT i.equipo_num, l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr
+  FROM #lim i
+  JOIN v2.LecturasInversor5min l ON l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect
+  GROUP BY i.equipo_num, l.instante
+), f AS (
+  SELECT g.equipo_num, g.seg,
+         CASE WHEN i.ci7 IS NULL THEN 0
+              WHEN g.instante >= i.in_ini AND g.instante < i.in_fin AND i.in_ini < i.in_fin THEN 1
+              WHEN g.atr = 0 THEN CASE WHEN g.instante >= i.ci7 AND g.instante < i.corte7 THEN 1 ELSE 0 END
+              WHEN DATEADD(MINUTE, g.atr, g.instante) >= i.ci7 AND DATEADD(MINUTE, g.atr, g.instante) < i.corte7 THEN 1 ELSE 0 END AS fc,
+         -- Ultimos 7 dias con datos: mismo colchon de atraso, por llegada.
+         CASE WHEN g.instante >= i.desde_7d AND DATEADD(MINUTE, g.atr, g.instante) > i.ult7_ini AND DATEADD(MINUTE, g.atr, g.instante) <= i.ult7_fin THEN 1 ELSE 0 END AS f7
+  FROM g JOIN #lim i ON i.equipo_num = g.equipo_num
+), a AS (
+  SELECT equipo_num, SUM(CASE WHEN fc = 1 THEN seg END) AS seg_ciclo, COUNT(*) AS n_grupos,
+         SUM(CASE WHEN f7 = 1 THEN seg END) AS seg_7d, SUM(f7) AS n_7d
+  FROM f GROUP BY equipo_num
 )
 SELECT i.equipo_num, i.codigo, i.prev_ultimo, i.n_reinicios, i.primera, i.ultima, i.plan_cada_dias, i.plan_cada_horas, i.plan_desde,
-       c.seg_ciclo, h.seg_7d, CASE WHEN c.n_grupos > 0 THEN ISNULL(h.n_7d, 0) END AS n_7d
-FROM lim i
-OUTER APPLY (
-  -- Ciclo: un CERO cuenta una vez por instante (MAX de seg_marcha, MIN de atraso_min). atraso_min es smallint (|atraso| < 32768 min):
-  -- los instantes en [ciclo_inicio+32768 min, corte-32768 min) llegan seguro dentro del ciclo y se suman sin comparar; solo los extremos comparan.
-  SELECT SUM(CASE WHEN q.f = 1 THEN q.seg END) AS seg_ciclo, COUNT(*) AS n_grupos
-  FROM (
-    SELECT z.seg, CASE WHEN i.ci7 IS NULL THEN 0 WHEN z.atr = 0 THEN CASE WHEN z.instante >= i.ci7 AND z.instante < i.corte7 THEN 1 ELSE 0 END WHEN DATEADD(MINUTE, z.atr, z.instante) >= i.ci7 AND DATEADD(MINUTE, z.atr, z.instante) < i.corte7 THEN 1 ELSE 0 END AS f
-    FROM (
-      SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr, l.instante
-      FROM v2.LecturasInversor5min l
-      WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect AND l.instante < CASE WHEN i.in_ini < i.in_fin THEN i.in_ini ELSE i.in_fin END
-      GROUP BY l.instante
-    ) z
-    UNION ALL
-    SELECT y.seg, 1
-    FROM (
-      SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-      FROM v2.LecturasInversor5min l
-      WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect
-        AND l.instante >= i.in_ini AND l.instante < i.in_fin AND i.in_ini < i.in_fin
-      GROUP BY l.instante
-    ) y
-    UNION ALL
-    SELECT z.seg, CASE WHEN i.ci7 IS NULL THEN 0 WHEN z.atr = 0 THEN CASE WHEN z.instante >= i.ci7 AND z.instante < i.corte7 THEN 1 ELSE 0 END WHEN DATEADD(MINUTE, z.atr, z.instante) >= i.ci7 AND DATEADD(MINUTE, z.atr, z.instante) < i.corte7 THEN 1 ELSE 0 END
-    FROM (
-      SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr, l.instante
-      FROM v2.LecturasInversor5min l
-      WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect AND l.instante >= i.in_fin
-      GROUP BY l.instante
-    ) z
-  ) q
-) c
-OUTER APPLY (
-  -- Ultimos 7 dias con datos: rango estrecho (solo los ultimos ~8 dias), con el mismo colchon de atraso.
-  SELECT SUM(CASE WHEN q.f = 1 THEN q.seg END) AS seg_7d, SUM(q.f) AS n_7d
-  FROM (
-   SELECT z.seg, CASE WHEN z.llegada > i.ult7_ini AND z.llegada <= i.ult7_fin THEN 1 ELSE 0 END AS f
-   FROM (
-    SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, DATEADD(MINUTE, MIN(l.atraso_min), l.instante) AS llegada
-    FROM v2.LecturasInversor5min l
-    WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_7d
-    GROUP BY l.instante
-   ) z
-  ) q
-) h
+       a.seg_ciclo, a.seg_7d, CASE WHEN ISNULL(a.n_grupos, 0) > 0 THEN ISNULL(a.n_7d, 0) END AS n_7d,
+       ISNULL(pd.n, 0) AS pendientes
+FROM #lim i
+LEFT JOIN a ON a.equipo_num = i.equipo_num
+-- Casos PENDIENTES de la bandeja (CambiosEstado sin cerrar, mismo criterio que domains/bandeja) detectados antes del corte.
+OUTER APPLY (SELECT COUNT(*) AS n FROM v2.CambiosEstado ce
+             WHERE ce.equipo_num = i.equipo_num AND ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL
+               AND ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ce.detectado_en < @corte) pd
 ORDER BY i.codigo
 OPTION (RECOMPILE)`;
 
@@ -266,11 +267,17 @@ GROUP BY t.equipo_num, t.codigo`;
 
 /** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
 const SQL_ULTIMA_LLEGADA = `
-SELECT MAX(x.llegada) AS ultima
-FROM v2.LecturasInversor5min l
-CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
-WHERE l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
-  AND x.llegada >= @mes_desde AND x.llegada < @mes_hasta`;
+-- Las lecturas con atraso_min = 0 (llegada = instante) dan u0 con una sola busqueda por indice; las de atraso_min <> 0 solo pueden superarla
+-- si su instante >= u0 - 32768 min (atraso_min es smallint). Sin lecturas atraso 0 en el mes se revisan todas.
+SELECT CASE WHEN p0.u0 IS NULL THEN p1.u1 WHEN p1.u1 IS NULL THEN p0.u0 WHEN p1.u1 > p0.u0 THEN p1.u1 ELSE p0.u0 END AS ultima
+FROM (SELECT (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
+              WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0) p0
+OUTER APPLY (SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
+             FROM v2.LecturasInversor5min l
+             WHERE l.atraso_min <> 0 AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
+               AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
+               AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) p1
+OPTION (RECOMPILE)`;
 
 // Mes sin lecturas (purgado): v2.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
 const SQL_HORAS_RESUMEN = `

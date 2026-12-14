@@ -23,12 +23,17 @@ function cero(f: FilaCero) {
 }
 
 export async function leerArbol() {
-  const { lineas, tramos, ceros } = await leerFilas();
+  const ahora = new Date();
+  const { lineas, tramos, ceros, datosHasta, apagadas, nodos } = await leerFilas(ahora);
   return {
-    actualizado: new Date().toISOString(),
+    actualizado: ahora.toISOString(),
+    datosHasta: iso(datosHasta ?? null),
     lineas: [1, 2, 3, 4, 5, 6].map((n) => ({
       numero: n,
       nombre: lineas.find((l) => l.numero === n)?.nombre ?? `Línea ${n}`,
+      apagada: (apagadas ?? []).includes(n),
+      nodos: Number(nodos?.find((x) => x.linea === n)?.nodos ?? 0),
+      nodosConSenal: Number(nodos?.find((x) => x.linea === n)?.con_senal ?? 0),
       ceros: ceros.filter((c) => c.lugar === `LINEA_${n}`).map(cero),
       tramos: Array.from({ length: 20 }, (_, i) => {
         const t = tramos.find((x) => x.linea === n && x.numero === i + 1);

@@ -5,7 +5,7 @@ import { RSSI_META } from '../../contracts/red';
 import { fechaHoraColombia } from '../consola/fechaColombia';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { VACIA } from './red/datosRed';
+import { VACIA, lineaApagada, nodosEncendidos } from './red/datosRed';
 import { cajasRed, crearRed } from './red/redSvg';
 import { fetchRed } from './red/red.service';
 import { EnFranja } from './franja';
@@ -20,6 +20,8 @@ interface Props {
   linea?: number | null;
   /** Caja donde está el CERO elegido (null si no hay CERO o no se sabe) */
   cajaCero?: string | null;
+  /** Caja del TRAMO elegido en el árbol */
+  cajaTramo?: string | null;
   /** Nodo resaltado (nodoNum). Si no se pasa, la vista lo guarda ella misma */
   sel?: number | null;
   onSel?: (n: number | null) => void;
@@ -28,10 +30,10 @@ interface Props {
 const dato = (v: number | string | null | undefined, u = ''): string => (v == null || v === '' ? '—' : `${typeof v === 'number' ? v.toLocaleString('es-CO') : v}${u}`);
 
 /** Ficha lateral «Ficha · nodo ESP32» (boceto fichaNodo); lo que el contrato no trae sale «—» */
-function FichaNodo({ k, onCerrar }: { k: NodoRed; onCerrar: () => void }) {
+function FichaNodo({ k, apagada = false, onCerrar }: { k: NodoRed; apagada?: boolean; onCerrar: () => void }) {
   const sin = k.estado === 'sin';
-  const color = sin ? 'var(--err)' : k.estado === 'debil' ? 'var(--warn)' : 'var(--ok)';
-  const texto = sin ? 'sin señal' : k.estado === 'debil' ? 'señal débil' : 'con señal';
+  const color = apagada ? 'var(--mute)' : sin ? 'var(--err)' : k.estado === 'debil' ? 'var(--warn)' : 'var(--ok)';
+  const texto = apagada ? 'línea apagada' : sin ? 'sin señal' : k.estado === 'debil' ? 'señal débil' : 'con señal';
   return (
     <aside className="rdDrawer" aria-label="Ficha del nodo" data-testid="ficha-nodo">
       <div className="fh">
@@ -78,15 +80,15 @@ function FichaNodo({ k, onCerrar }: { k: NodoRed; onCerrar: () => void }) {
 }
 
 /** Red y nodos: reproducción fiel de la pestaña «07 · RED Y NODOS» del boceto C3 con datos de la API. */
-export function RedVista({ datos, cargando = false, linea = null, cajaCero = null, sel: selProp, onSel }: Props) {
+export function RedVista({ datos, cargando = false, linea = null, cajaCero = null, cajaTramo = null, sel: selProp, onSel }: Props) {
   const [selLocal, setSelLocal] = useState<number | null>(null);
   const sel = selProp !== undefined ? selProp : selLocal;
   const fijar = (n: number | null) => (onSel ? onSel(n) : setSelLocal(n));
   const [ficha, setFicha] = useState<number | null>(null);
   const R = datos ?? VACIA;
   const html = useMemo(
-    () => crearRed(R, { linea, cajaCero, sel, cargando: cargando && !datos }).vista(),
-    [R, datos, linea, cajaCero, sel, cargando],
+    () => crearRed(R, { linea, cajaCero, cajaTramo, sel, cargando: cargando && !datos }).vista(),
+    [R, datos, linea, cajaCero, cajaTramo, sel, cargando],
   );
   const cajas = useMemo(() => cajasRed(R), [R]);
   const raiz = useRef<HTMLDivElement>(null);
@@ -135,7 +137,7 @@ export function RedVista({ datos, cargando = false, linea = null, cajaCero = nul
       <div dangerouslySetInnerHTML={{ __html: html }} />
       {nodoFicha && (
         <div className="rdDrawerHost">
-          <FichaNodo k={nodoFicha} onCerrar={() => setFicha(null)} />
+          <FichaNodo k={nodoFicha} apagada={lineaApagada(R, nodoFicha.linea)} onCerrar={() => setFicha(null)} />
         </div>
       )}
     </div>
@@ -143,14 +145,15 @@ export function RedVista({ datos, cargando = false, linea = null, cajaCero = nul
 }
 
 export function RedC3() {
-  const { seleccion, periodo, momento, redSel, setRedSel, setRedNodos } = useSeleccion();
+  const { seleccion, periodo, momento, redSel, setRedSel, setRedNodos, cajaTramo } = useSeleccion();
   const est = useBackend(`red|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchRed(periodo, s));
   const datos = est.status === 'data' ? est.data : null;
   // Caja del CERO elegido: del momento de la línea elegida (si no hay CERO o no está en el momento, no se resalta caja)
   const cajaCero = seleccion.cero ? (momento?.ceros.find((c) => c.codigo === seleccion.cero)?.cajaCodigo ?? null) : null;
 
   // El árbol (panel «Atención») ve los nodos solo mientras esta pestaña está abierta; al salir se limpia
-  const nodos = datos?.nodos ?? null;
+  // (sin los de líneas apagadas: no cuentan como atención)
+  const nodos = useMemo(() => (datos ? nodosEncendidos(datos) : null), [datos]);
   useEffect(() => {
     setRedNodos(nodos ?? []);
   }, [nodos, setRedNodos]);
@@ -164,7 +167,7 @@ export function RedC3() {
 
   return (
     <>
-      <RedVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} linea={seleccion.linea} cajaCero={cajaCero} sel={redSel} onSel={setRedSel} />
+      <RedVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} linea={seleccion.linea} cajaCero={cajaCero} cajaTramo={cajaTramo} sel={redSel} onSel={setRedSel} />
       {est.status === 'error' && (
         <p className="nota" role="alert" style={{ margin: '4px 12px' }}>
           {est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}

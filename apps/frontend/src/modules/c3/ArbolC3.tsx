@@ -167,9 +167,18 @@ function AtencionRed() {
 
 /** Árbol único: Todas las líneas · Línea 1…6 · Fuera de línea. Cambiar de línea con selección pide confirmación. */
 export function ArbolC3({ arbol }: { arbol: ArbolData }) {
-  const { seleccion, plegada, irA, alternarPlegado, plegar, limpiar } = useSeleccion();
+  const { seleccion, plegada, irA, alternarPlegado, plegar, limpiar, setCajaTramo } = useSeleccion();
   const [pendiente, setPendiente] = useState<Destino | null>(null);
 
+  // La caja del tramo elegido se publica para que la pestaña Red resalte su nodo
+  const cajaDelTramo = (() => {
+    const t = seleccion.linea && seleccion.tramo ? arbol.lineas.find((l) => l.numero === seleccion.linea)?.tramos.find((x) => x.numero === seleccion.tramo) : null;
+    return t ? nodoDe(t) : null;
+  })();
+  useEffect(() => {
+    setCajaTramo(cajaDelTramo);
+    return () => setCajaTramo(null);
+  }, [cajaDelTramo, setCajaTramo]);
   const hayDetalle = !!seleccion.cero || !!seleccion.tramo;
   const lineaSel = seleccion.linea;
   const bancoSel = seleccion.banco;

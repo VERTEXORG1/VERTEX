@@ -111,7 +111,7 @@ export function cerosDe(filas: FilaCeroLote[], loteId: number): { cero: string; 
   return filas
     .filter((c) => c.lote_id === loteId)
     .map((c) => ({ cero: c.cero, kwh: num(c.kwh), horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600 }))
-    .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity));
+    .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity) || a.cero.localeCompare(b.cero));
 }
 
 const censado = (c: FilaCierre): M2Calidades => [num(c.m2_censado_primera), num(c.m2_censado_segunda), num(c.m2_censado_rotura)];
@@ -140,8 +140,19 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
   const mesDesde = fechaMes(iniPrimero);
   const mesHasta = fechaMes(iniUltimo);
 
+  // Lote elegido por línea (mayor solape). Solo esos lotes necesitan sus CEROS: la consulta pesada va después de leer los lotes, en paralelo con el resto.
+  const elegidoDeLinea = (lotes: FilaLoteC3[], linea: number) => lotes
+    .filter((l) => l.linea === linea)
+    .map((l) => ({ l, s: solape(l, desde, hasta) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)[0]?.l;
+  const pLotes = repo.leerLotes(iniPrimero, finUltimo);
+  const pCeros = pLotes.then((ls) => {
+    const ids = [1, 2, 3, 4, 5, 6].map((n) => elegidoDeLinea(ls, n)?.lote_id).filter((x): x is number => x !== undefined);
+    return repo.leerCerosLotes(mesDesde, mesHasta, iniPrimero, finUltimo, ids);
+  });
   const [lotes, loteMes, cierres, tramos, calendario, piezas, programaFila, cerrados, cerosLotes] = await Promise.all([
-    repo.leerLotes(iniPrimero, finUltimo),
+    pLotes,
     repo.leerLoteMes(mesDesde, mesHasta),
     repo.leerCierres(),
     repo.leerTramosM2(iniPrimero, finUltimo),
@@ -149,7 +160,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     repo.leerPiezas(desde, hasta),
     repo.leerPrograma(mesHasta),
     Promise.all(inicios.map((m) => repo.mesCerrado(fechaMes(m)))),
-    repo.leerCerosLotes(mesDesde, mesHasta, iniPrimero, finUltimo),
+    pCeros,
   ]);
 
   const cierreDe = new Map(cierres.map((c) => [c.lote_id, c]));
@@ -162,11 +173,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
   const filas: FilaFlujo[] = [];
   for (let linea = 1; linea <= 6; linea++) {
     const estadoCalendario = estadoDominante(calendario, linea, desde, hasta);
-    const elegido = lotes
-      .filter((l) => l.linea === linea)
-      .map((l) => ({ l, s: solape(l, desde, hasta) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)[0]?.l;
+    const elegido = elegidoDeLinea(lotes, linea);
     const p: FilaPiezas | undefined = piezas.find((x) => x.linea === linea);
     const ppm = p && p.lecturas_con_piezas > 0 && p.piezas !== null ? Number(p.piezas) / (p.lecturas_con_piezas * 5) : null;
     let lote: LoteFlujo | null = null;
@@ -260,13 +267,13 @@ export async function leerDetalleLoteC3(loteIdEntrada: unknown, entrada: { desde
   const b = Math.min(lf ? lf.getTime() : hasta.getTime(), hasta.getTime());
   const hayVentana = b > a;
 
-  const [cierres, loteMes, tramosM2, tramos, ceros, diasP, diasK, cerosLote] = await Promise.all([
+  const [cierres, loteMes, tramosM2, tramos, diasP, det] = await Promise.all([
     repo.leerCierres(), repo.leerLoteMes(mesDesde, mesHasta), repo.leerTramosM2(iniPrimero, sumarMes(iniUltimo)), repo.leerTramosLote(loteId),
-    hayVentana ? repo.leerCerosPeriodo(loteId, mesDesde, mesHasta, new Date(a), new Date(b)) : Promise.resolve([]),
     hayVentana ? repo.leerDiasPiezas(loteId, l.linea, new Date(a), new Date(b)) : Promise.resolve([]),
-    hayVentana ? repo.leerDiasKwh(loteId, mesDesde, mesHasta, new Date(a), new Date(b)) : Promise.resolve([]),
-    repo.leerCerosLotes(mesDesde, mesHasta, iniPrimero, sumarMes(iniUltimo)),
+    // CEROS del lote, lecturas del periodo y kWh por día: una sola evaluación de las funciones de SQL
+    repo.leerDetalleCeros(loteId, mesDesde, mesHasta, iniPrimero, sumarMes(iniUltimo), hayVentana ? { desde: new Date(a), hasta: new Date(b) } : null),
   ]);
+  const { ceros, diasKwh: diasK, cerosLote } = det;
 
   const m2 = m2DelLote(cierres.find((c) => c.lote_id === loteId), tramosM2.find((t) => t.lote_id === loteId), loteMes.filter((m) => m.lote_id === loteId));
   const m2Total = suma(m2);
@@ -288,7 +295,7 @@ export async function leerDetalleLoteC3(loteIdEntrada: unknown, entrada: { desde
         cero: c.cero, caja: c.caja, kwh: c.energia_wh === null ? null : Number(c.energia_wh) / 1000,
         horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600, arranques: num(c.arranques),
       }))
-      .sort((x, y) => (y.kwh ?? -Infinity) - (x.kwh ?? -Infinity)),
+      .sort((x, y) => (y.kwh ?? -Infinity) - (x.kwh ?? -Infinity) || x.cero.localeCompare(y.cero)),
     dias: claves.map((dia) => {
       const p = piezasDia.get(dia);
       const piezas = p ? num(p.piezas) : null;

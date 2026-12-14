@@ -10,7 +10,7 @@ GO
 
 -- ============================================================
 -- R__sp_vx_sesiones_revisar_v2.sql  (F07, esquema v2; version de R__sp_vx_sesiones_revisar.sql)
--- ESCRITA, SIN APLICAR. Abre, actualiza, cierra y asigna las sesiones de marcha (v2.SesionesMarcha) desde v2.LecturasInversor5min. Misma logica
+-- Aplicada en VERTEX_V2 local el 14/12/2026. Abre, actualiza, cierra y asigna las sesiones de marcha (v2.SesionesMarcha) desde v2.LecturasInversor5min. Misma logica
 -- (rachas con seg_marcha > 0, corte por ventana sin marcha, hueco > TOLERANCIA_HUECO_MIN o cambio de CERO; cierres PARADA/FALLA/SIN_SENAL/CORTE/DESCONEXION;
 -- dueno = equipo_num de las ventanas, que viene de la sonda; cerrada con equipo = ASIGNADA, sin equipo = HUERFANA). Incremental e idempotente.
 -- CAMBIOS: llave toma_num -> inversor_num (el inversor_num FISICO viejo ya no existe; v2.LecturasInversor5min y v2.SesionesMarcha usan inversor_num);
@@ -19,6 +19,12 @@ GO
 --   REGLA DEL USUARIO (V055): motor_id = el del movimiento vigente del inversor al inicio (v2.MovimientosEquipo.motor_id; sirve tambien en CERO doble);
 --   rol_cero = codigo de la funcion de ese motor (BOMBA / AGITADOR, v2.Motores -> v2.FuncionesMotor); sonda_id = sonda del MISMO equipo y de ESA funcion en
 --   v2.AsignacionesEquipo (objeto = 'sonda') vigente al inicio, o la sonda_id de las ventanas si no se pudo resolver. Sin motor en el movimiento: NULL.
+-- 14/12/2026 RENDIMIENTO (mismo resultado, 12 s -> 4,2 s): una sesion ABIERTA ya confirmada [inicio, ultima_lectura] es UNA racha continua; antes se releia
+--   desde su inicio (1,4 M ventanas por #w -> LAG / SUM OVER / ROW_NUMBER). Ahora ese tramo se agrega directo (#agg: un GROUP BY por inversor, sin LAG) y por
+--   las ventanas (#w) solo van las lecturas desde la ultima_lectura (inclusive, ancla del LAG); la racha que contiene el ancla se combina con #agg.
+--   Camino completo (el de siempre, lim = inicio - 300 s) SOLO para el inversor cuyo tramo ya no es una racha continua: sin ventana con marcha en el inicio
+--   del tramo, @hasta < ultima_lectura, ventana con seg_marcha = 0 dentro del tramo (lectura tardia), mas de un equipo_num, hueco > tolerancia, o mas de una
+--   vigencia de TOLERANCIA_HUECO_MIN que toque el tramo. Sin columnas, tablas ni indices nuevos; MAXDOP 2 en las sentencias pesadas.
 -- Devuelve una fila: nuevas, actualizadas, cerradas, abiertas, huerfanas_nuevas, asignadas_por_historial (siempre 0). Re-ejecutable.
 -- REVERSA: DROP PROCEDURE dbo.sp_vx_sesiones_revisar_v2;
 -- ============================================================
@@ -74,6 +80,86 @@ BEGIN
     UPDATE #lim SET lim = ISNULL(@desde, '0001-01-01')
     WHERE NOT EXISTS (SELECT 1 FROM v2.SesionesMarcha s WHERE s.inversor_num = #lim.inversor_num);
 
+    -- Camino rapido: tramo ya confirmado de cada sesion abierta (f = primera ventana con marcha desde inicio - 300 s, la que abre la racha)
+    CREATE TABLE #conf (inversor_num SMALLINT NOT NULL PRIMARY KEY, inicio DATETIME2(0) NOT NULL, ult DATETIME2(0) NOT NULL,
+                        f DATETIME2(0) NULL, tol_seg INT NULL, ok BIT NOT NULL DEFAULT 0);
+    INSERT INTO #conf (inversor_num, inicio, ult, f)
+    SELECT s.inversor_num, s.inicio, s.ultima_lectura, fp.f
+    FROM v2.SesionesMarcha s
+    JOIN #lim m ON m.inversor_num = s.inversor_num
+    OUTER APPLY (SELECT TOP (1) l.instante AS f FROM v2.LecturasInversor5min l
+                 WHERE l.inversor_num = s.inversor_num AND l.instante > DATEADD(SECOND, -300, s.inicio) AND l.seg_marcha > 0
+                 ORDER BY l.instante) fp
+    WHERE s.fin IS NULL AND s.ultima_lectura IS NOT NULL AND s.ultima_lectura <= @hasta;
+
+    -- Candidatos: f abre la racha de esa sesion (misma regla de enlace de mas abajo) y una sola vigencia de tolerancia toca el tramo
+    UPDATE c SET tol_seg = (SELECT TOP (1) p.tol_seg FROM #pb p WHERE p.desde <= c.ult AND (p.hasta IS NULL OR p.hasta > c.f))
+    FROM #conf c
+    WHERE c.f IS NOT NULL AND c.f <= c.ult AND c.f >= c.inicio AND DATEADD(SECOND, -300, c.f) <= c.inicio
+      AND (SELECT COUNT(*) FROM #pb p WHERE p.desde <= c.ult AND (p.hasta IS NULL OR p.hasta > c.f)) = 1;
+
+    -- Agregado del tramo [f, ult]. Lo aditivo excluye la ultima ventana (ancla): esa entra por #w. Los MAX la repiten sin dano.
+    CREATE TABLE #agg (inversor_num SMALLINT NOT NULL PRIMARY KEY, n_all INT NOT NULL, n_pos INT NOT NULL, ult_visto DATETIME2(0) NOT NULL,
+                       n_ex INT NOT NULL, seg_ex BIGINT NOT NULL, arr_ex BIGINT NOT NULL, num_ex BIGINT NULL, den_ex BIGINT NULL,
+                       fcamb_ex BIGINT NOT NULL, wh_ex BIGINT NOT NULL, pico SMALLINT NULL, tmax SMALLINT NULL, eq_min SMALLINT NULL,
+                       eq_max SMALLINT NULL, sonda_id SMALLINT NULL, origen TINYINT NOT NULL, seg_f SMALLINT NULL);
+    -- Con muchos inversores una pasada por la PK (hash) gana a miles de busquedas por la clave; con pocos, la busqueda
+    IF (SELECT COUNT(*) FROM #conf WHERE tol_seg IS NOT NULL) >= 12
+        INSERT INTO #agg
+        SELECT c.inversor_num, COUNT(*), SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END), MAX(l.instante),
+               SUM(CASE WHEN l.instante < c.ult THEN 1 ELSE 0 END), SUM(CASE WHEN l.instante < c.ult THEN CAST(l.seg_marcha AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.arranques AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_prom_chz AS BIGINT) * l.seg_marcha END),
+               SUM(CASE WHEN l.instante < c.ult AND l.frec_prom_chz IS NOT NULL THEN CAST(l.seg_marcha AS BIGINT) END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END),
+               MAX(l.corr_pico_arranque_ca), MAX(l.temp_motor_max_dc), MIN(l.equipo_num), MAX(l.equipo_num), MAX(l.sonda_id), MAX(l.origen),
+               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END)
+        FROM #conf c
+        JOIN v2.LecturasInversor5min l ON l.inversor_num = c.inversor_num AND l.instante >= c.f AND l.instante <= c.ult
+        WHERE c.tol_seg IS NOT NULL
+        GROUP BY c.inversor_num
+        OPTION (HASH JOIN, MAXDOP 2);
+    ELSE
+        INSERT INTO #agg
+        SELECT c.inversor_num, COUNT(*), SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END), MAX(l.instante),
+               SUM(CASE WHEN l.instante < c.ult THEN 1 ELSE 0 END), SUM(CASE WHEN l.instante < c.ult THEN CAST(l.seg_marcha AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.arranques AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_prom_chz AS BIGINT) * l.seg_marcha END),
+               SUM(CASE WHEN l.instante < c.ult AND l.frec_prom_chz IS NOT NULL THEN CAST(l.seg_marcha AS BIGINT) END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.instante < c.ult THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END),
+               MAX(l.corr_pico_arranque_ca), MAX(l.temp_motor_max_dc), MIN(l.equipo_num), MAX(l.equipo_num), MAX(l.sonda_id), MAX(l.origen),
+               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END)
+        FROM #conf c
+        JOIN v2.LecturasInversor5min l ON l.inversor_num = c.inversor_num AND l.instante >= c.f AND l.instante <= c.ult
+        WHERE c.tol_seg IS NOT NULL
+        GROUP BY c.inversor_num
+        OPTION (MAXDOP 2);
+
+    -- Mayor hueco entre ventanas del tramo (solo la columna instante, por el indice de la toma; el unico LAG que queda)
+    CREATE TABLE #gap (inversor_num SMALLINT NOT NULL PRIMARY KEY, maxgap INT NULL);
+    INSERT INTO #gap (inversor_num, maxgap)
+    SELECT q.inversor_num, MAX(DATEDIFF(SECOND, q.prev_i, q.instante))
+    FROM (SELECT c.inversor_num, l.instante, LAG(l.instante) OVER (PARTITION BY c.inversor_num ORDER BY l.instante) AS prev_i
+          FROM #conf c
+          JOIN v2.LecturasInversor5min l ON l.inversor_num = c.inversor_num AND l.instante >= c.f AND l.instante <= c.ult
+          WHERE c.tol_seg IS NOT NULL) q
+    GROUP BY q.inversor_num
+    OPTION (MAXDOP 2);
+
+    -- Racha continua: todas con marcha, la ultima existe, un solo equipo, sin hueco mayor que la tolerancia (si no, camino completo)
+    UPDATE c SET ok = 1
+    FROM #conf c
+    JOIN #agg a ON a.inversor_num = c.inversor_num
+    JOIN #gap g ON g.inversor_num = c.inversor_num
+    WHERE a.n_all = a.n_pos AND a.ult_visto = c.ult AND a.seg_f IS NOT NULL
+      AND ISNULL(a.eq_min, 0) = ISNULL(a.eq_max, 0)
+      AND (g.maxgap IS NULL OR g.maxgap <= c.tol_seg);
+    -- Por las ventanas solo van las lecturas desde la ultima (inclusive: ancla del LAG)
+    UPDATE m SET lim = DATEADD(SECOND, -1, c.ult)
+    FROM #lim m JOIN #conf c ON c.inversor_num = m.inversor_num AND c.ok = 1;
+
     -- Ventanas a revisar
     CREATE TABLE #w (inversor_num SMALLINT NOT NULL, instante DATETIME2(0) NOT NULL, equipo_num SMALLINT NULL, sonda_id SMALLINT NULL,
                      seg SMALLINT NOT NULL, arranques TINYINT NOT NULL, falla_bits SMALLINT NULL, falla_codigo SMALLINT NULL,
@@ -85,7 +171,8 @@ BEGIN
            l.frec_prom_chz, l.frec_cambios, l.corr_pico_arranque_ca, l.energia_wh, l.temp_motor_max_dc, l.origen, p.tol_seg
     FROM #lim m
     JOIN v2.LecturasInversor5min l ON l.inversor_num = m.inversor_num AND l.instante > m.lim AND l.instante <= @hasta
-    JOIN #pb p ON p.desde <= l.instante AND (p.hasta IS NULL OR l.instante < p.hasta);
+    JOIN #pb p ON p.desde <= l.instante AND (p.hasta IS NULL OR l.instante < p.hasta)
+    OPTION (MAXDOP 2);
 
     -- Ventanas con marcha y donde empieza cada racha
     CREATE TABLE #m (inversor_num SMALLINT NOT NULL, instante DATETIME2(0) NOT NULL, run INT NOT NULL, rn_asc INT NOT NULL, rn_desc INT NOT NULL,
@@ -115,7 +202,8 @@ BEGIN
            ROW_NUMBER() OVER (PARTITION BY inversor_num, run ORDER BY instante),
            ROW_NUMBER() OVER (PARTITION BY inversor_num, run ORDER BY instante DESC),
            equipo_num, sonda_id, seg, arranques, falla_codigo, falla_bits, frec_prom, frec_cambios, pico, energia_wh, tmax, origen
-    FROM z;
+    FROM z
+    OPTION (MAXDOP 2);
 
     -- Rachas
     CREATE TABLE #rr (inversor_num SMALLINT NOT NULL, run INT NOT NULL, first_i DATETIME2(0) NOT NULL,
@@ -124,18 +212,43 @@ BEGIN
                       kwh DECIMAL(10, 3) NOT NULL, tmax SMALLINT NULL, equipo_num SMALLINT NULL, sonda_id SMALLINT NULL,
                       origen TINYINT NOT NULL, falla_ult BIT NOT NULL,
                       inicio DATETIME2(0) NULL, fin DATETIME2(0) NULL, cierre VARCHAR(12) NULL, sig_i DATETIME2(0) NULL,
-                      sesion_abierta BIGINT NULL, PRIMARY KEY (inversor_num, run));
+                      sesion_abierta BIGINT NULL, num BIGINT NULL, den BIGINT NULL, wh BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (inversor_num, run));
     INSERT INTO #rr (inversor_num, run, first_i, last_i, n, seg_first, seg_last, seg_total, arranques, pico, frec_prom,
-                     frec_cambios, kwh, tmax, equipo_num, sonda_id, origen, falla_ult)
+                     frec_cambios, kwh, tmax, equipo_num, sonda_id, origen, falla_ult, num, den, wh)
     SELECT m.inversor_num, m.run, MIN(m.instante), MAX(m.instante), COUNT(*),
            MAX(CASE WHEN m.rn_asc = 1 THEN m.seg END), MAX(CASE WHEN m.rn_desc = 1 THEN m.seg END),
            SUM(CAST(m.seg AS INT)), SUM(CAST(m.arranques AS INT)), MAX(m.pico),
            CAST(SUM(CAST(m.frec_prom AS BIGINT) * m.seg) / NULLIF(SUM(CASE WHEN m.frec_prom IS NOT NULL THEN CAST(m.seg AS BIGINT) END), 0) AS SMALLINT),
            SUM(CAST(m.frec_cambios AS INT)), CAST(SUM(CAST(ISNULL(m.energia_wh, 0) AS DECIMAL(18, 3))) / 1000.0 AS DECIMAL(10, 3)),
            MAX(m.tmax), MAX(m.equipo_num), MAX(m.sonda_id), MAX(m.origen),
-           MAX(CASE WHEN m.rn_desc = 1 AND (ISNULL(m.falla_codigo, 0) > 0 OR ISNULL(m.falla_bits, 0) > 0) THEN 1 ELSE 0 END)
+           MAX(CASE WHEN m.rn_desc = 1 AND (ISNULL(m.falla_codigo, 0) > 0 OR ISNULL(m.falla_bits, 0) > 0) THEN 1 ELSE 0 END),
+           SUM(CAST(m.frec_prom AS BIGINT) * m.seg), SUM(CASE WHEN m.frec_prom IS NOT NULL THEN CAST(m.seg AS BIGINT) END),
+           SUM(CAST(ISNULL(m.energia_wh, 0) AS BIGINT))
     FROM #m m
-    GROUP BY m.inversor_num, m.run;
+    GROUP BY m.inversor_num, m.run
+    OPTION (MAXDOP 2);
+
+    -- Racha que contiene el ancla (su primera ventana = ultima_lectura confirmada) + tramo confirmado agregado: n, primera ventana y su seg son los
+    -- de la racha completa (la regla n = 1 depende de eso); ultima ventana y falla_ult salen de la ultima lectura real
+    UPDATE r SET first_i = c.f, n = r.n + a.n_ex, seg_first = a.seg_f, seg_total = r.seg_total + CAST(a.seg_ex AS INT),
+                 arranques = r.arranques + CAST(a.arr_ex AS INT), frec_cambios = r.frec_cambios + CAST(a.fcamb_ex AS INT),
+                 num = CASE WHEN r.num IS NULL AND a.num_ex IS NULL THEN NULL ELSE ISNULL(r.num, 0) + ISNULL(a.num_ex, 0) END,
+                 den = CASE WHEN r.den IS NULL AND a.den_ex IS NULL THEN NULL ELSE ISNULL(r.den, 0) + ISNULL(a.den_ex, 0) END,
+                 wh = r.wh + a.wh_ex,
+                 pico = (SELECT MAX(v) FROM (VALUES (r.pico), (a.pico)) t(v)),
+                 tmax = (SELECT MAX(v) FROM (VALUES (r.tmax), (a.tmax)) t(v)),
+                 equipo_num = (SELECT MAX(v) FROM (VALUES (r.equipo_num), (a.eq_max)) t(v)),
+                 sonda_id = (SELECT MAX(v) FROM (VALUES (r.sonda_id), (a.sonda_id)) t(v)),
+                 origen = CASE WHEN a.origen > r.origen THEN a.origen ELSE r.origen END
+    FROM #rr r
+    JOIN #conf c ON c.inversor_num = r.inversor_num AND c.ok = 1
+    JOIN #agg a ON a.inversor_num = r.inversor_num
+    WHERE r.run = 1 AND r.first_i = c.ult;
+    UPDATE r SET frec_prom = CAST(r.num / NULLIF(r.den, 0) AS SMALLINT),
+                 kwh = CAST(CAST(r.wh AS DECIMAL(18, 3)) / 1000.0 AS DECIMAL(10, 3))
+    FROM #rr r
+    JOIN #conf c ON c.inversor_num = r.inversor_num AND c.ok = 1
+    WHERE r.run = 1 AND r.first_i = c.f;
 
     UPDATE r SET inicio = CASE WHEN r.n = 1 THEN DATEADD(SECOND, -300, r.first_i) ELSE DATEADD(SECOND, -r.seg_first, r.first_i) END
     FROM #rr r;

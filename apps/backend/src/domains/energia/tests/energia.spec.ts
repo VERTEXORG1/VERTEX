@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 
 const repo = vi.hoisted(() => ({
-  leerEnergia: vi.fn(), leerEnergiaOtros: vi.fn(), leerEquipos: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
+  leerEnergia: vi.fn(), leerEquipos: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
   leerLotes: vi.fn(), leerLote: vi.fn(), leerUltimoLote: vi.fn(), leerTarifas: vi.fn(), leerPrecios: vi.fn(), leerMedidores: vi.fn(),
   leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(),
 }));
@@ -20,8 +20,7 @@ const lote = { lote_id: 158, codigo: 'L2-2607-01', linea: 2, producto: 'Gris', f
 
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
-  repo.leerEnergia.mockResolvedValue([e(1, 11, 'CERO-011', 100, 3600 * 10), e(2, 10, 'CERO-010', 300, 3600 * 20)]);
-  repo.leerEnergiaOtros.mockResolvedValue([{ equipo_num: 200, kwh: 12.5 }]);
+  repo.leerEnergia.mockResolvedValue({ ceros: [e(1, 11, 'CERO-011', 100, 3600 * 10), e(2, 10, 'CERO-010', 300, 3600 * 20)], otros: [{ equipo_num: 200, kwh: 12.5 }] });
   repo.leerEquipos.mockResolvedValue([
     { equipo_num: 10, codigo: 'CERO-010', nombre: 'CERO 10', tipo: 'CERO', linea: null },
     { equipo_num: 11, codigo: 'CERO-011', nombre: 'CERO 11', tipo: 'CERO', linea: null },
@@ -116,7 +115,7 @@ describe('leerEnergiaC3 (mes)', () => {
       { desde: D('2026-07-01T00:00:00Z'), hasta: D('2026-07-31T00:00:00Z'), cop_kwh: 650, es_estimado: 0, fuente: null },
       { desde: D('2026-08-01T00:00:00Z'), hasta: null, cop_kwh: 700, es_estimado: 0, fuente: null },
     ]);
-    repo.leerEnergia.mockResolvedValue([e(2, 10, 'CERO-010', 100, 3600)]);
+    repo.leerEnergia.mockResolvedValue({ ceros: [e(2, 10, 'CERO-010', 100, 3600)], otros: [] });
     const r = await leerEnergiaC3({ desde: '2026-07-15T05:00:00Z', hasta: '2026-08-15T05:00:00Z' }, true, AHORA);
     expect(repo.leerEnergia).toHaveBeenCalledTimes(2);
     expect(r.informe[1].kwh).toBe(200);

@@ -56,10 +56,21 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     expect(cap).toContain('el calendario llega antes que el desgaste');
   });
 
-  it('título del mapa: cuenta los dibujados y avisa los recortados (más de 24 por grupo)', () => {
-    const muchos = Array.from({ length: 26 }, (_, i) => cc(`CERO-${100 + i}`, 100 + i, 'L3'));
-    const { container } = render(<MantenimientoVista datos={{ ...DATOS, ceros: [...DATOS.ceros, ...muchos] }} />);
-    expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).toContain('29 CEROS (2 sin dibujar)');
+  it('dibuja TODOS los CEROS (28 en DISP, 12 por renglón), con el número de 3 cifras del CERO y pendientes titilando salvo el elegido', () => {
+    const disp = Array.from({ length: 28 }, (_, i) => cc(`CERO-${100 + i}`, 7 + i, 'DISP', { linea: null, pendientes: i === 0 || i === 1 ? 2 : 0 }));
+    const { container } = render(<MantenimientoVista datos={{ ...DATOS, ceros: [...DATOS.ceros.filter((c) => c.grupo !== 'DISP'), ...disp] }} ceroGlobal="CERO-101" />);
+    const svg = container.querySelector('svg[aria-label="Mapa de desgaste"]')!;
+    expect(svg.querySelectorAll('[data-mant]')).toHaveLength(4 + 28);
+    expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).not.toContain('sin dibujar');
+    const gs = [...svg.querySelectorAll('[data-mant]')].filter((g) => /^CERO-1\d\d$/.test(g.getAttribute('data-mant')!));
+    const cxs = gs.map((g) => Number(g.querySelector('circle')!.getAttribute('cx')));
+    const ys = new Set(gs.map((g) => g.querySelector('circle')!.getAttribute('cy')));
+    expect(Math.max(...cxs) + 27).toBeLessThanOrEqual(Number(svg.getAttribute('viewBox')!.split(' ')[2]));
+    expect(ys.size).toBe(3);
+    expect(svg.querySelector('[data-mant="CERO-100"] .tmv text')!.textContent).toBe('100');
+    expect(svg.querySelector('[data-mant="CERO-100"] .vxm-pend')).not.toBeNull();
+    expect(svg.querySelector('[data-mant="CERO-101"] .vxm-pend')).toBeNull(); // elegido: aro cian, sin titilar
+    expect(svg.querySelectorAll('.vxm-pend')).toHaveLength(1);
   });
 
   it('franja: tres cajas con las horas del CERO elegido y subpestañas con su propio clic; sin CERO, «—»', () => {

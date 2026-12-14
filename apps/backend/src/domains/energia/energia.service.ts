@@ -1,5 +1,5 @@
 import * as repo from './energia.repository';
-import type { FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
+import type { FilaCajaCero, FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
 import type {
   EnergiaCero, EnergiaLinea, EquipoEnergia, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergiaC3, Tarifa,
 } from './energia.types';
@@ -121,6 +121,18 @@ async function resolverPeriodo(entrada: EntradaEnergia, ahora: Date) {
   return { desde: d, hasta: h, modo: 'mes' as const, loteId: null, soloLinea: null };
 }
 
+/** Suma las ventanas de la misma (línea, caja, equipo) entre segmentos. */
+function unirCajas(filas: FilaCajaCero[]): FilaCajaCero[] {
+  const m = new Map<string, FilaCajaCero>();
+  for (const f of filas) {
+    const k = `${f.linea}|${f.caja}|${f.equipo_num}`;
+    const x = m.get(k);
+    if (x) x.ventanas = Number(x.ventanas) + Number(f.ventanas);
+    else m.set(k, { ...f, ventanas: Number(f.ventanas) });
+  }
+  return [...m.values()];
+}
+
 export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean, ahora: Date = new Date()): Promise<RespuestaEnergiaC3> {
   const { desde, hasta, modo, loteId, soloLinea } = await resolverPeriodo(entrada, ahora);
   const segs = segmentosPorMes(desde, hasta);
@@ -128,12 +140,12 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   const mesHasta = inicioMes(new Date(hasta.getTime() - 1));
   const fechaMes = (i: Date) => new Date(`${claveMes(i)}-01T00:00:00Z`);
 
-  const [energiaSegs, otrosSegs, equiposRaw, cajas, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
+  const [segmentos, equiposRaw, cajasSegs, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
     await Promise.all([
       Promise.all(segs.map((s) => repo.leerEnergia(s.ini, s.fin, soloLinea))),
-      Promise.all(segs.map((s) => repo.leerEnergiaOtros(s.ini, s.fin, soloLinea))),
       repo.leerEquipos(),
-      repo.leerCajas(desde, hasta, soloLinea),
+      // Cajas por segmento de mes (en paralelo); Σ ventanas de los segmentos = ventanas del periodo
+      Promise.all(segs.map((s) => repo.leerCajas(s.ini, s.fin, soloLinea))),
       repo.leerUltimasLecturas(desde, hasta),
       repo.leerConectados(hasta, soloLinea),
       repo.leerCalendario(desde, hasta),
@@ -148,6 +160,9 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
       verCostos ? repo.leerPrecioHora(diaColombia(new Date(hasta.getTime() - 1))) : Promise.resolve(null),
     ]);
 
+  const cajas = unirCajas(cajasSegs.flat());
+  const energiaSegs = segmentos.map((s) => s.ceros);
+  const otrosSegs = segmentos.map((s) => s.otros);
   // --- CEROS: kWh y horas por equipo (todas las líneas/segmentos), línea y caja de la mayor parte del período
   const energiaPlana = energiaSegs.flat();
   const porCero = new Map<number, { codigo: string; kwh: number; seg: number; conDato: boolean; ventLinea: Map<number, number> }>();

@@ -5,7 +5,7 @@ import { createApp } from '../../../app';
 
 const repo = vi.hoisted(() => ({
   leerNodos: vi.fn(), leerAsignaciones: vi.fn(), leerAgregados: vi.fn(), leerUltimas: vi.fn(), leerBssid: vi.fn(),
-  leerAps: vi.fn(), leerReceptores: vi.fn(), leerInterrupciones: vi.fn(), leerUltimaLectura: vi.fn(),
+  leerAps: vi.fn(), leerReceptores: vi.fn(), leerInterrupciones: vi.fn(), leerUltimaLectura: vi.fn(), leerCalendarioLineas: vi.fn(),
 }));
 vi.mock('../red.repository', () => repo);
 
@@ -38,11 +38,29 @@ beforeEach(() => {
     { ap_id: 2, nombre: 'AP-2', bssid: '02A0B1000002', lado: null },
   ]);
   repo.leerReceptores.mockResolvedValue([]);
+  repo.leerCalendarioLineas.mockResolvedValue([]);
   repo.leerInterrupciones.mockResolvedValue([{ clase: 'CORTE_ENERGIA', inicio: D('2026-07-09T10:00:00Z'), fin: null, duracion_min: null, linea: 2, cajas_afectadas: 3 }]);
   repo.leerUltimaLectura.mockResolvedValue(D('2026-07-21T13:00:00Z'));
 });
 
 describe('leerRedC3', () => {
+  it('lineasApagadas: solo las que el calendario no-ACTIVA cubre entero', async () => {
+    repo.leerCalendarioLineas.mockResolvedValue([
+      { linea: 1, desde: D('2026-06-01T00:00:00Z'), hasta: null, estado: 'APAGADA_PROGRAMA' },
+      { linea: 2, desde: D('2026-07-05T00:00:00Z'), hasta: null, estado: 'APAGADA_PROGRAMA' },
+      { linea: 3, desde: D('2026-06-01T00:00:00Z'), hasta: D('2026-07-20T00:00:00Z'), estado: 'PARO_PROGRAMADO' },
+      { linea: 3, desde: D('2026-07-20T00:00:00Z'), hasta: null, estado: 'PARO_PROGRAMADO' },
+      { linea: 4, desde: D('2026-06-01T00:00:00Z'), hasta: null, estado: 'ACTIVA' },
+    ]);
+    const r = await leerRedC3(P, AHORA);
+    expect(r.lineasApagadas).toEqual([1, 3]);
+    expect(repo.leerCalendarioLineas).toHaveBeenCalledWith(D(P.desde), D(P.hasta));
+  });
+
+  it('lineasApagadas vacio sin calendario', async () => {
+    expect((await leerRedC3(P, AHORA)).lineasApagadas).toEqual([]);
+  });
+
   it('estado sin/debil/ok, orden y resumen', async () => {
     const r = await leerRedC3(P, AHORA);
     expect(r.nodos.map((n) => n.nodoNum)).toEqual([2, 3, 5, 4]); // línea, posición

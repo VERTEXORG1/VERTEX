@@ -75,4 +75,6 @@ export interface RespuestaRedC3 {
   interrupciones: Interrupcion[];
   /** Días (AAAA-MM-DD Colombia) de la franja de 7 días, para el eje del dibujo */
   dias7: string[];
+  /** Líneas apagadas (sus nodos se dibujan en gris, sin alarma); opcional */
+  lineasApagadas?: number[];
 }

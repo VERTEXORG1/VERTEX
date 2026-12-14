@@ -5,7 +5,7 @@ import { RedC3, RedVista } from '../RedC3';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { ArbolC3 } from '../ArbolC3';
 import { SeleccionProvider } from '../seleccion';
-import { nodosAtencion } from './datosRed';
+import { nodosAtencion, nodosEncendidos } from './datosRed';
 
 vi.mock('./red.service', () => ({ fetchRed: vi.fn() }));
 import { fetchRed } from './red.service';
@@ -184,5 +184,62 @@ describe('Panel «Atención» del árbol con la pestaña Red', () => {
     expect((p.querySelector('button[disabled]') as HTMLButtonElement).title).toBe('Pendiente: sin ruta en el backend');
     fireEvent.click(p.querySelector('[data-atencion="3"]')!);
     expect(container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('3');
+  });
+});
+
+describe('Topología con 6 líneas (3 filas por lado, 10 nodos por fila)', () => {
+  const seis: NodoRed[] = [1, 2, 3, 4, 5, 6].flatMap((l) => Array.from({ length: 10 }, (_, p) => nodo(l * 100 + p + 1, l, p + 1, { caja: `L${l}-C${String(p + 1).padStart(2, '0')}`, ap: null })));
+  // L1 y L4 no están en la base de ningún AP: igual se dibujan en el lado que les toca
+  const R6: RespuestaRedC3 = { ...BASE, aps: [{ nombre: 'AP-1', bssid: 'aa', lado: null, lineas: [2, 6] }, { nombre: 'AP-2', bssid: 'bb', lado: null, lineas: [3, 5] }], nodos: seis };
+  const topo = (R: RespuestaRedC3, o = {}) => vista(o, R).container.querySelector('svg[aria-label="Topología de la red"]')!;
+
+  it('lienzo de 2040, sin solapes ni salidas del lienzo, filas de 110, cada línea en su lado', () => {
+    const t = topo(R6);
+    expect(t.getAttribute('viewBox')!.startsWith('0 0 2040 ')).toBe(true);
+    const cajas = [...t.querySelectorAll('g.tm > rect')].map((r) => ({ x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), w: Number(r.getAttribute('width')), h: Number(r.getAttribute('height')) }));
+    expect(cajas).toHaveLength(60);
+    cajas.forEach((a, i) => {
+      expect(a.w).toBe(86); expect(a.h).toBe(38);
+      expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.w).toBeLessThanOrEqual(2040);
+      cajas.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false));
+    });
+    const lado = (l: number) => [...t.querySelectorAll(`g[data-linea-red="${l}"] g.tm > rect`)].map((r) => Number(r.getAttribute('x')) + 43);
+    expect(lado(1)[0]).toBe(112); expect(lado(1)[9]).toBe(112 + 9 * 94);
+    expect(lado(6)[0]).toBe(112); expect(lado(4)[0]).toBe(1020 + 112); expect(lado(3)[0]).toBe(1020 + 112);
+    const ys = [1, 2, 6].map((l) => Number(t.querySelector(`g[data-linea-red="${l}"] g.tm > rect`)!.getAttribute('y')) + 19);
+    expect(ys).toEqual([240, 350, 460]);
+    expect(t.querySelector('g[data-linea-red="1"] g.tm text')!.textContent).toBe('L1-C01');
+  });
+
+  it('línea apagada: 10 nodos en gris con «apagada», sin «sin señal», sin parpadeo, sin memoria ni paquetes; fuera de «Atención»', () => {
+    const R = { ...R6, lineasApagadas: [2], nodos: R6.nodos.map((k) => (k.linea === 2 ? { ...k, estado: 'sin' as const, rssiAhora: null, cola: 100 } : k)) };
+    const t = topo(R);
+    const g = t.querySelector('g[data-linea-red="2"]')!;
+    expect(g.querySelectorAll('g.tm')).toHaveLength(10);
+    expect(g.textContent).toContain('apagada');
+    expect(g.textContent).not.toContain('sin señal');
+    expect(g.textContent).not.toContain('en memoria');
+    expect(g.querySelector('.blink')).toBeNull();
+    expect(g.querySelectorAll('animateMotion')).toHaveLength(0);
+    expect(g.querySelector('g.tm rect')!.getAttribute('stroke')).toBe('#5B6B70');
+    expect(nodosEncendidos(R).some((k) => k.linea === 2)).toBe(false);
+  });
+
+  it('el nodo de la caja del tramo elegido queda resaltado', () => {
+    const t = topo(R6, { cajaTramo: 'L4-C03' });
+    expect(t.querySelectorAll('rect[data-foco]')).toHaveLength(1);
+  });
+});
+
+describe('fetchRed', () => {
+  it('conserva lineasApagadas de la respuesta', async () => {
+    const { fetchRed } = await vi.importActual<typeof import('./red.service')>('./red.service');
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ lineasApagadas: [1, 4] }), { status: 200 })) as typeof fetch;
+    try {
+      expect((await fetchRed(null)).lineasApagadas).toEqual([1, 4]);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

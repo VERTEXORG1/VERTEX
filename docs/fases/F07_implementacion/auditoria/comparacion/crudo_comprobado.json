@@ -1,0 +1,162 @@
+{
+ "pareto": {
+  "6": {
+   "Stand-by de producción": 205700,
+   "Sin clasificar": 1415,
+   "Cambio de formato": 915,
+   "Falla mecánica": 315,
+   "Falla eléctrica": 140,
+   "Falta de esmalte": 60,
+   "Vibración, objeto o esfuerzo": 60,
+   "Cambio de referencia": 45
+  },
+  "2": {
+   "Stand-by de producción": 95090,
+   "Sin clasificar": 85620,
+   "Sin señal Wi-Fi": 48600,
+   "Falla eléctrica": 10390,
+   "Cambio de formato": 720,
+   "Falta de esmalte": 155,
+   "Falla mecánica": 85,
+   "Cambio de referencia": 45
+  },
+  "3": {
+   "Stand-by de producción": 131315,
+   "Sin clasificar": 77085,
+   "Sin señal Wi-Fi": 44640,
+   "Cambio de formato": 720,
+   "Cambio de referencia": 360,
+   "Falta de esmalte": 145,
+   "Falla eléctrica": 125,
+   "Falla mecánica": 110
+  },
+  "5": {
+   "Stand-by de producción": 155345,
+   "Sin clasificar": 67355,
+   "Falla eléctrica": 11610,
+   "Cambio de formato": 1440,
+   "Falta de esmalte": 280,
+   "Vibración, objeto o esfuerzo": 250,
+   "Falla mecánica": 145,
+   "Cambio de referencia": 45
+  },
+  "4": {
+   "Stand-by de producción": 8645,
+   "Cambio de formato": 360,
+   "Sin clasificar": 290,
+   "Falla mecánica": 180
+  }
+ },
+ "medidor": {
+  "6": 21038.5,
+  "2": 23413.6,
+  "3": 23530.1,
+  "5": 26566.0,
+  "4": 9379.6
+ },
+ "m2_planta": {
+  "6": 1010898.72,
+  "2": 982546.56,
+  "3": 1010321.64,
+  "5": 977737.27,
+  "4": 420578.37
+ },
+ "ceros_mes": {
+  "CERO-017|2026-07": [
+   178.474,
+   111.072222
+  ],
+  "CERO-017|2026-08": [
+   962.917,
+   735.885555
+  ],
+  "CERO-017|2026-09": [
+   938.249,
+   710.451666
+  ],
+  "CERO-017|2026-10": [
+   1000.439,
+   735.803055
+  ],
+  "CERO-017|2026-11": [
+   961.964,
+   711.714722
+  ],
+  "CERO-017|2026-12": [
+   185.957,
+   147.4075
+  ],
+  "CERO-036|2026-07": [
+   694.144,
+   734.728333
+  ],
+  "CERO-036|2026-08": [
+   661.656,
+   735.374166
+  ],
+  "CERO-036|2026-09": [
+   748.689,
+   708.530833
+  ],
+  "CERO-036|2026-10": [
+   860.605,
+   734.019166
+  ],
+  "CERO-036|2026-11": [
+   761.655,
+   714.276666
+  ],
+  "CERO-036|2026-12": [
+   263.695,
+   260.313055
+  ],
+  "CERO-059|2026-07": [
+   995.935,
+   735.913888
+  ],
+  "CERO-059|2026-08": [
+   717.038,
+   546.645277
+  ],
+  "CERO-059|2026-09": [
+   385.78,
+   290.143333
+  ],
+  "CERO-059|2026-10": [
+   238.902,
+   196.734722
+  ],
+  "CERO-059|2026-11": [
+   288.514,
+   196.152222
+  ],
+  "CERO-059|2026-12": [
+   0.0,
+   0.0
+  ],
+  "CERO-060|2026-07": [
+   712.201,
+   729.737222
+  ],
+  "CERO-060|2026-08": [
+   704.226,
+   735.984722
+  ],
+  "CERO-060|2026-09": [
+   423.845,
+   438.07
+  ],
+  "CERO-069|2026-08": [
+   686.201,
+   625.868611
+  ],
+  "CERO-069|2026-09": [
+   847.756,
+   711.095277
+  ],
+  "CERO-069|2026-10": [
+   13.704,
+   9.916666
+  ]
+ }
+}

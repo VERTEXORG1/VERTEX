@@ -3,7 +3,7 @@ import { errorDeBase } from '../equipos/equipos.service';
 
 /*
  * Pestaña Energía y costos del C3: solo SELECT, todo parametrizado.
- * - kWh y horas por CERO: dbo.fn_vx_energia_linea_v2 (la misma de ProduccionLoteEquipo y de la pantalla): Σ energia_wh/1000 y
+ * - kWh y horas por equipo: misma regla de dbo.fn_vx_energia_linea_v2 (la de ProduccionLoteEquipo): Σ energia_wh/1000 y
  *   seg_marcha de v2.LecturasInversor5min, atribuidas por sonda al sistema (línea). Ventana [desde, hasta).
  * - Caja: misma ruta de la función (lectura -> inversor -> caja), agrupada por caja; manda la que más ventanas tuvo.
  * - «línea» = v2.Sistemas.numero de los sistemas tipo 'transporte'; «tipo» de equipo = v2.TiposEquipo.grupo.
@@ -34,18 +34,27 @@ export interface FilaOportunidad {
 export interface FilaHorasTecnico { linea: number; horas: number | null }
 export interface FilaRepuestos { linea: number; und: number | null; cop: number | null }
 
+// Misma regla de dbo.fn_vx_energia_linea_v2 (Σ energia_wh; seg_marcha una vez por instante aunque el CERO tenga dos motores), pero todas las líneas y
+// todos los equipos en UNA pasada por las lecturas. #iv va en tabla temporal: unida directamente, el plan recorre las lecturas una vez por línea.
 const SQL_ENERGIA = `
-SELECT ln.numero AS linea, e.equipo_num, e.equipo_codigo AS codigo, e.kwh, e.seg_marcha, e.ventanas
-FROM v2.Sistemas ln
-CROSS APPLY dbo.fn_vx_energia_linea_v2(ln.sistema_id, @desde, @hasta) e
-WHERE ln.tipo = 'transporte' AND e.es_cero = 1 AND (@linea IS NULL OR ln.numero = @linea)
-ORDER BY ln.numero, e.equipo_codigo`;
-
-const SQL_ENERGIA_OTROS = `
-SELECT e.equipo_num, e.kwh
-FROM v2.Sistemas ln
-CROSS APPLY dbo.fn_vx_energia_linea_v2(ln.sistema_id, @desde, @hasta) e
-WHERE ln.tipo = 'transporte' AND e.es_cero = 0 AND (@linea IS NULL OR ln.numero = @linea)`;
+SET NOCOUNT ON;
+SELECT iv.inversor_num, ln.numero AS linea INTO #iv
+FROM v2.Inversores iv
+JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte'
+WHERE @linea IS NULL OR ln.numero = @linea;
+SELECT x.linea, x.equipo_num, eq.codigo, CAST(CASE WHEN te.grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas
+FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, COUNT(*) AS ventanas
+      FROM (SELECT i.linea, li.equipo_num, li.instante, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg
+            FROM v2.LecturasInversor5min li
+            JOIN #iv i ON i.inversor_num = li.inversor_num
+            WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
+            GROUP BY i.linea, li.equipo_num, li.instante) g
+      GROUP BY g.linea, g.equipo_num) x
+JOIN v2.Equipos eq ON eq.equipo_num = x.equipo_num
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
+ORDER BY x.linea, eq.codigo
+OPTION (RECOMPILE);`;
 
 const SQL_EQUIPOS = `
 SELECT eq.equipo_num, eq.codigo, eq.nombre, te.grupo AS tipo, ln.numero AS linea
@@ -55,25 +64,29 @@ LEFT JOIN v2.Sistemas ln ON ln.sistema_id = eq.sistema_id
 WHERE eq.activo = 1
 ORDER BY eq.codigo`;
 
+// Se cuenta por inversor y equipo antes de unir los nombres: una sola pasada por las lecturas
 const SQL_CAJAS = `
-SELECT ln.numero AS linea, cj.codigo AS caja, li.equipo_num, COUNT(*) AS ventanas
-FROM v2.LecturasInversor5min li
-JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+SELECT ln.numero AS linea, cj.codigo AS caja, g.equipo_num, SUM(g.n) AS ventanas
+FROM (SELECT li.inversor_num, li.equipo_num, COUNT(*) AS n
+      FROM v2.LecturasInversor5min li
+      WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
+      GROUP BY li.inversor_num, li.equipo_num) g
+JOIN v2.Inversores iv ON iv.inversor_num = g.inversor_num
 JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
 JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id
-JOIN v2.Equipos eq ON eq.equipo_num = li.equipo_num
+JOIN v2.Equipos eq ON eq.equipo_num = g.equipo_num
 JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
-WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta AND (@linea IS NULL OR ln.numero = @linea)
-GROUP BY ln.numero, cj.codigo, li.equipo_num`;
+WHERE @linea IS NULL OR ln.numero = @linea
+GROUP BY ln.numero, cj.codigo, g.equipo_num`;
 
+// Ultima lectura del periodo por CERO: una busqueda por indice por equipo (IX_LectInv5_equipo). Empate de instante (CEROS de dos motores): inversor_num mayor.
 const SQL_ULTIMA = `
-SELECT x.equipo_num, x.seg_marcha
-FROM (SELECT li.equipo_num, li.seg_marcha, ROW_NUMBER() OVER (PARTITION BY li.equipo_num ORDER BY li.instante DESC) AS rn
-      FROM v2.LecturasInversor5min li
-      JOIN v2.Equipos eq ON eq.equipo_num = li.equipo_num
-      JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
-      WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta) x
-WHERE x.rn = 1`;
+SELECT eq.equipo_num, u.seg_marcha
+FROM v2.Equipos eq
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
+CROSS APPLY (SELECT TOP 1 li.seg_marcha FROM v2.LecturasInversor5min li
+             WHERE li.equipo_num = eq.equipo_num AND li.instante >= @desde AND li.instante < @hasta
+             ORDER BY li.instante DESC, li.inversor_num DESC) u`;
 
 const SQL_CONECTADOS = `
 SELECT c.equipo_num, c.equipo_codigo AS codigo, ln.numero AS linea, c.caja_codigo AS caja
@@ -175,8 +188,11 @@ async function consulta<T>(texto: string, entradas: Entradas = {}): Promise<T[]>
   }
 }
 
-export const leerEnergia = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaEnergiaCero>(SQL_ENERGIA, { desde, hasta, linea });
-export const leerEnergiaOtros = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaEnergiaOtro>(SQL_ENERGIA_OTROS, { desde, hasta, linea });
+/** kWh y horas de cada equipo del período, separados en CEROS y otros (tramos) */
+export async function leerEnergia(desde: Date, hasta: Date, linea: number | null): Promise<{ ceros: FilaEnergiaCero[]; otros: FilaEnergiaOtro[] }> {
+  const filas = await consulta<FilaEnergiaCero & { es_cero: boolean }>(SQL_ENERGIA, { desde, hasta, linea });
+  return { ceros: filas.filter((f) => f.es_cero), otros: filas.filter((f) => !f.es_cero) };
+}
 export const leerEquipos = () => consulta<FilaEquipoActivo>(SQL_EQUIPOS);
 export const leerCajas = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaCajaCero>(SQL_CAJAS, { desde, hasta, linea });
 export const leerUltimasLecturas = (desde: Date, hasta: Date) => consulta<FilaUltimaLectura>(SQL_ULTIMA, { desde, hasta });

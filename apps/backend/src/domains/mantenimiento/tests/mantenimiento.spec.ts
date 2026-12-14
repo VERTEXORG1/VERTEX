@@ -14,7 +14,7 @@ const CORTE = D('2026-08-01T05:00:00Z');
 const ciclo = (extra: object = {}) => ({
   equipo_num: 153, codigo: 'CERO-001', prev_ultimo: null, n_reinicios: 0, primera: D('2026-07-01T19:05:00Z'),
   plan_cada_dias: 90, plan_cada_horas: null, plan_desde: D('2026-07-01T00:00:00Z'),
-  seg_ciclo: 360 * 3600, seg_7d: 70 * 3600, n_7d: 2016, ...extra,
+  seg_ciclo: 360 * 3600, seg_7d: 70 * 3600, n_7d: 2016, pendientes: 0, ...extra,
 });
 const ubic = { equipo_num: 153, codigo: 'CERO-001', lugar_nombre: 'Línea 2', lugar_linea: 2, conn_linea_codigo: 'L2', caja_codigo: 'L2-C03', rol: 'BOMBA' };
 
@@ -100,6 +100,11 @@ describe('corte efectivo y horasCalendario', () => {
     expect(calcularCero(ciclo({ primera: null, plan_desde: null }), ubic, CORTE).horasCalendario).toBeNull();
   });
 
+  it('pendientes del equipo llegan a la fila del CERO', () => {
+    expect(calcularCero(ciclo({ pendientes: 3 }), ubic, CORTE).pendientes).toBe(3);
+    expect(calcularCero(ciclo({ pendientes: null }), ubic, CORTE).pendientes).toBe(0);
+  });
+
   it('leerMantenimiento usa el corte efectivo en SQL, en el calculo y en la respuesta', async () => {
     repo.leerUltimaLlegada.mockResolvedValue(D('2026-07-21T18:00:00Z'));
     repo.leerCiclos.mockResolvedValue([ciclo({ prev_ultimo: D('2026-07-01T00:00:00Z') })]);
@@ -108,14 +113,14 @@ describe('corte efectivo y horasCalendario', () => {
     expect(repo.leerUltimaLlegada).toHaveBeenCalledWith(D('2026-07-01T05:00:00Z'), D('2026-08-01T05:00:00Z'));
     expect(repo.leerCiclos).toHaveBeenCalledWith(D('2026-07-21T18:00:00.001Z'));
     expect(r.corte).toBe('2026-07-21T18:00:00.001Z');
-    expect(r.ceros[0]).toMatchObject({ diasCiclo: 20, horasCalendario: 498 });
+    expect(r.ceros[0]).toMatchObject({ diasCiclo: 20, horasCalendario: 498, pendientes: 0 });
   });
 });
 
 describe('SQL: un CERO cuenta una vez por instante (dos inversores)', () => {
   it('SQL_CICLOS y SQL_HORAS_MES agrupan por instante con MAX(seg_marcha)', async () => {
     const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../mantenimiento.repository.ts', import.meta.url), 'utf8'));
-    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, DATEADD\(MINUTE, MIN\(l\.atraso_min\), l\.instante\)[\s\S]*?GROUP BY l\.instante/);
+    expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, MIN\(l\.atraso_min\) AS atr[\s\S]*?GROUP BY i\.equipo_num, l\.instante/);
     expect(src).toMatch(/MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM v2\.LecturasInversor5min[\s\S]*?GROUP BY e\.equipo_num, e\.codigo, l\.instante/);
   });
 });

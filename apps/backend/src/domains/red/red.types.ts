@@ -47,6 +47,8 @@ export interface Interrupcion {
 }
 
 export interface RespuestaRedC3 {
+  /** Líneas (1-6) con calendario no ACTIVA cubriendo todo el período */
+  lineasApagadas: number[];
   desde: string;
   hasta: string;
   resumen: {

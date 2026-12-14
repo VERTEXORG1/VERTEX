@@ -23,19 +23,34 @@ export const nodosDeLinea = (R: RespuestaRedC3, n: number): NodoRed[] =>
 export const lineasConNodos = (R: RespuestaRedC3): number[] =>
   [1, 2, 3, 4, 5, 6].filter((n) => R.nodos.some((k) => k.linea === n));
 
-/** Líneas de cada AP: las de la base; si ningún AP las trae, como el boceto (1,2,6 al primero; 3,4,5 al segundo; un solo AP: todas) */
+/** Orden de las líneas en el dibujo: lado del AP-1 (1, 2, 6) y lado del AP-2 (3, 4, 5), como el boceto */
+export const LADO_AP1 = [1, 2, 6];
+export const LADO_AP2 = [3, 4, 5];
+const ORDEN_BOCETO = [...LADO_AP1, ...LADO_AP2];
+
+/**
+ * Líneas de cada AP: las de la base; una línea con nodos que ningún AP trae (p. ej. L1 y L4) va al lado que le toca en el boceto
+ * (1,2,6 al primero; 3,4,5 al segundo; un solo AP: todas). Nunca se pierde una línea con nodos. Orden del boceto: 1,2,6 y 3,4,5.
+ */
 export function lineasPorAp(R: RespuestaRedC3): { ap: PuntoAcceso; lineas: number[] }[] {
   const aps = R.aps.slice(0, MAX_APS);
   const con = lineasConNodos(R);
-  const conBase = aps.some((a) => a.lineas.length > 0);
-  return aps.map((ap, i) => {
-    let ls: number[];
-    if (conBase) ls = ap.lineas.filter((n) => con.includes(n));
-    else if (aps.length === 1) ls = con;
-    else ls = con.filter((n) => ((i === 0 ? [1, 2, 6] : [3, 4, 5]) as number[]).includes(n));
-    return { ap, lineas: ls };
+  if (!aps.length) return [];
+  const lado = (n: number): number => (aps.length === 1 ? 0 : Math.min(aps.length - 1, LADO_AP2.includes(n) ? 1 : 0));
+  const grupos: number[][] = aps.map(() => []);
+  con.forEach((n) => {
+    const i = aps.findIndex((a) => a.lineas.includes(n));
+    grupos[i >= 0 ? i : lado(n)].push(n);
   });
+  const pos = (n: number) => ORDEN_BOCETO.indexOf(n);
+  return aps.map((ap, i) => ({ ap, lineas: grupos[i].sort((a, b) => pos(a) - pos(b)) }));
 }
+
+/** Línea apagada según la respuesta (campo opcional) */
+export const lineaApagada = (R: RespuestaRedC3, n: number | null | undefined): boolean => n != null && (R.lineasApagadas ?? []).includes(n);
+
+/** Nodos que cuentan para el panel «Atención»: sin los de líneas apagadas */
+export const nodosEncendidos = (R: RespuestaRedC3): NodoRed[] => R.nodos.filter((k) => !lineaApagada(R, k.linea));
 
 /** Tabla RSSI: por rssiProm ascendente (sin dato al final) */
 export const ordenRssi = (ns: NodoRed[]): NodoRed[] =>

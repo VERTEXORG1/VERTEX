@@ -31,5 +31,6 @@ export async function fetchRed(periodo: PeriodoUtc | null, signal?: AbortSignal)
     receptores: b.receptores ?? [],
     interrupciones: b.interrupciones ?? [],
     dias7: b.dias7 ?? [],
+    lineasApagadas: b.lineasApagadas ?? [],
   };
 }

@@ -1,0 +1,23 @@
+{
+ "linea": 5,
+ "sistema_id": 5,
+ "caja_min": 41,
+ "caja_max": 50,
+ "mes0": "2026-11-01T05:00:00",
+ "mes1": "2026-12-01T05:00:00",
+ "mes_nombre": "noviembre",
+ "anio": 2026,
+ "data_end": "2026-12-07T12:20:00",
+ "ext_a": "2026-10-26T00:00:00",
+ "ext_b": "2026-12-07T12:25:00",
+ "medidor": "MED-L5",
+ "lotes_toca": [
+  "L5-2610-04",
+  "L5-2611-01",
+  "L5-2611-02",
+  "L5-2611-03",
+  "L5-2611-04"
+ ],
+ "lote_previo": "L5-2610-03",
+ "lote_siguiente": null
+}

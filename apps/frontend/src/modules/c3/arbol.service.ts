@@ -17,5 +17,5 @@ export async function fetchArbol(signal?: AbortSignal): Promise<ArbolData> {
   const body = (await res.json().catch(() => null)) as (Partial<ArbolData> & { mensaje?: string; error?: string }) | null;
   if (!res.ok || !body) throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
   if (!Array.isArray(body.lineas) || !Array.isArray(body.fuera)) throw new Error(GENERIC_ERROR);
-  return { actualizado: typeof body.actualizado === 'string' ? body.actualizado : '', lineas: body.lineas, fuera: body.fuera };
+  return { actualizado: typeof body.actualizado === 'string' ? body.actualizado : '', lineas: body.lineas, fuera: body.fuera, datosHasta: body.datosHasta ?? null };
 }

@@ -4,6 +4,8 @@ export type GrupoMapa = 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'B1' | 'B2' | 
 
 export interface CicloCero {
   cero: string;
+  /** Casos PENDIENTES (sin cerrar) del equipo en la bandeja, detectados antes del corte */
+  pendientes: number;
   equipoNum: number;
   grupo: GrupoMapa;
   linea: number | null;

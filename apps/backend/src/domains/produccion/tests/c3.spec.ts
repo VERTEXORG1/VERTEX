@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repo = vi.hoisted(() => ({
   leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(),
-  leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerCerosLotes: vi.fn(), leerTramosLote: vi.fn(), leerCerosPeriodo: vi.fn(),
-  leerDiasPiezas: vi.fn(), leerDiasKwh: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
+  leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerCerosLotes: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
+  leerDiasPiezas: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
 }));
 vi.mock('../c3.repository', () => repo);
 
@@ -53,11 +53,17 @@ beforeEach(() => {
   ]);
   repo.leerLote.mockResolvedValue(lote());
   repo.leerTramosLote.mockResolvedValue([{ numero: 1, formato: '60×60', inicio_real: D('2026-07-01T19:05:00Z'), fin_real: null }]);
-  repo.leerCerosPeriodo.mockResolvedValue([
-    { cero: 'CERO-A', caja: 'L2-C01', energia_wh: 1000, seg_marcha: 7200, arranques: 2 }, { cero: 'CERO-B', caja: null, energia_wh: 5000, seg_marcha: null, arranques: null },
-  ]);
+  repo.leerDetalleCeros.mockResolvedValue({
+    cerosLote: [
+      { lote_id: 158, cero: 'CERO-033', kwh: 395.369, seg_marcha: 7200 }, { lote_id: 158, cero: 'CERO-010', kwh: 442.591, seg_marcha: 3600 },
+      { lote_id: 158, cero: 'CERO-099', kwh: null, seg_marcha: null },
+    ],
+    ceros: [
+      { cero: 'CERO-A', caja: 'L2-C01', energia_wh: 1000, seg_marcha: 7200, arranques: 2 }, { cero: 'CERO-B', caja: null, energia_wh: 5000, seg_marcha: null, arranques: null },
+    ],
+    diasKwh: [{ dia: '2026-07-01', energia_wh: 2000 }, { dia: '2026-07-02', energia_wh: 500 }],
+  });
   repo.leerDiasPiezas.mockResolvedValue([{ dia: '2026-07-01', piezas: 100, lecturas_con_piezas: 10, m2: 36 }, { dia: '2026-07-03', piezas: 50, lecturas_con_piezas: 0, m2: 18 }]);
-  repo.leerDiasKwh.mockResolvedValue([{ dia: '2026-07-01', energia_wh: 2000 }, { dia: '2026-07-02', energia_wh: 500 }]);
 });
 
 describe('validación del período', () => {
@@ -185,6 +191,12 @@ describe('período por defecto y ceros', () => {
     const l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
     expect(l2.lote?.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033', 'CERO-099']);
   });
+  it('la lista pide los CEROS solo de los lotes elegidos por línea', async () => {
+    await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(repo.leerCerosLotes).toHaveBeenCalledTimes(1);
+    const ids = repo.leerCerosLotes.mock.calls[0][4] as number[];
+    expect(ids).toEqual([158]);
+  });
 });
 
 describe('detalle de lote', () => {
@@ -201,6 +213,10 @@ describe('detalle de lote', () => {
     ]);
     // ventana = período ∩ lote
     expect(repo.leerDiasPiezas).toHaveBeenCalledWith(158, 2, D('2026-07-01T19:05:00Z'), D('2026-07-21T13:00:00Z'));
+    // una sola evaluación de las funciones de SQL para los tres resultados de CEROS
+    expect(repo.leerDetalleCeros).toHaveBeenCalledTimes(1);
+    expect(repo.leerDetalleCeros.mock.calls[0][5]).toEqual({ desde: D('2026-07-01T19:05:00Z'), hasta: D('2026-07-21T13:00:00Z') });
+    expect(d.lote.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033', 'CERO-099']);
   });
   it('404 sin lote; 400 con id o período inválido; lote fuera del período sin días', async () => {
     repo.leerLote.mockResolvedValue(null);
@@ -208,9 +224,11 @@ describe('detalle de lote', () => {
     await expect(leerDetalleLoteC3('abc', {}, AHORA)).rejects.toMatchObject({ status: 400 });
     await expect(leerDetalleLoteC3('158', { desde: HASTA, hasta: DESDE }, AHORA)).rejects.toMatchObject({ status: 400 });
     repo.leerLote.mockResolvedValue(lote());
+    repo.leerDetalleCeros.mockResolvedValue({ cerosLote: [], ceros: [], diasKwh: [] }); // sin ventana el SQL (@hay = 0) devuelve vacío
     const d = await leerDetalleLoteC3('158', { desde: '2026-09-01T05:00:00Z', hasta: '2026-10-01T05:00:00Z' }, AHORA);
     expect(d.dias).toEqual([]);
     expect(repo.leerDiasPiezas).not.toHaveBeenCalled();
+    expect(repo.leerDetalleCeros.mock.calls[0][5]).toBeNull();
   });
   it('HTTP: 200 y 404', async () => {
     const app = createApp();

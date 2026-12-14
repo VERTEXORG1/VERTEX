@@ -6,7 +6,7 @@
  */
 import type { Interrupcion, NodoRed, RespuestaRedC3 } from '../../../contracts/red';
 import { RSSI_DEBIL, RSSI_META } from '../../../contracts/red';
-import { LCOLV, MAX_INTERRUP, MAX_RECEPTORES, lineasPorAp, nodosDeLinea, ordenRssi } from './datosRed';
+import { LCOLV, MAX_INTERRUP, MAX_RECEPTORES, lineaApagada, lineasPorAp, nodosDeLinea, ordenRssi } from './datosRed';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 const fx = (n: number | null | undefined, d = 0): string => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -17,6 +17,8 @@ export interface EstadoRed {
   linea: number | null;
   /** Caja donde está el CERO elegido (de /api/periodo/momento); null si no hay CERO o no se sabe */
   cajaCero: string | null;
+  /** Caja del TRAMO elegido en el árbol (el árbol la da); null si no hay tramo */
+  cajaTramo?: string | null;
   /** Nodo resaltado por clic (S.redSel del boceto): nodoNum */
   sel: number | null;
   cargando?: boolean;
@@ -64,44 +66,45 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
   function topologia(): string {
     const grupos = lineasPorAp(R);
     const n = grupos.length;
-    // Geometría del boceto: 2 AP en x = 380 y 1120; con otro número se reparten parejo
-    const xs = n === 2 ? [380, 1120] : grupos.map((_, i) => Math.round((1500 * (2 * i + 1)) / (2 * n)));
-    const srv = [750, 40];
-    let W = 1500, H = 520;
-    // Ancho/alto ampliados si caben más nodos o líneas que en el boceto (misma geometría, más lienzo)
-    grupos.forEach((g, i) => {
-      const mx = Math.max(0, ...g.lineas.map((l) => nodosDeLinea(R, l).length));
-      W = Math.max(W, xs[i] - 300 + Math.max(0, mx - 1) * 104 + 70);
-      H = Math.max(H, 240 + g.lineas.length * 92 + 20);
-    });
+    // Geometría (boceto, ampliada): cada lado de AP ocupa LADO px; con 2 AP el lienzo mide 2040 y el servidor va en x = 1020
+    const LADO = 1020, PASO_X = 94, ANCHO = 86, ALTO = 38, PASO_Y = 110, Y0 = 240;
+    const W = Math.max(1, n) * LADO;
+    const filas = Math.max(3, ...grupos.map((g) => g.lineas.length));
+    const H = Y0 + (filas - 1) * PASO_Y + 70;
+    const srv = [W / 2, 40];
     let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" role="img" aria-label="Topología de la red">`;
-    s += `<rect x="${srv[0] - 90}" y="${srv[1] - 24}" width="180" height="48" class="hb"/><text x="${srv[0]}" y="${srv[1] - 2}" text-anchor="middle" font-size="12.5" fill="#DCE6E2">Servidor VERTEX</text><text x="${srv[0]}" y="${srv[1] + 14}" text-anchor="middle" class="lblm">recibe ventanas de 5 min</text>`;
+    s += `<rect x="${srv[0] - 120}" y="${srv[1] - 28}" width="240" height="56" class="hb"/><text x="${srv[0]}" y="${srv[1] - 3}" text-anchor="middle" font-size="16" fill="#DCE6E2">Servidor VERTEX</text><text x="${srv[0]}" y="${srv[1] + 17}" text-anchor="middle" class="lblm" style="font-size:13px">recibe ventanas de 5 min</text>`;
     if (!n) s += `<text x="${srv[0]}" y="${srv[1] + 70}" text-anchor="middle" class="lblm">Sin puntos de acceso en la base</text>`;
     let beg = 0;
     grupos.forEach(({ ap, lineas }, gi) => {
-      const ax = xs[gi], ay = 140;
+      const lado = gi * LADO;
+      const mx = Math.max(1, ...lineas.map((l) => nodosDeLinea(R, l).length));
+      // AP centrado sobre sus nodos (los de la fila más larga)
+      const ax = lado + 112 + ((mx - 1) * PASO_X) / 2, ay = 140;
       const an = `${ap.nombre}${ap.lado ? ' · ' + ap.lado : ''}`;
-      const pa = `M${ax} ${ay - 20}C${ax} 80 ${srv[0]} 110 ${srv[0]} ${srv[1] + 24}`;
+      const pa = `M${ax} ${ay - 20}C${ax} 80 ${srv[0]} 110 ${srv[0]} ${srv[1] + 28}`;
       s += `<path d="${pa}" class="netl"/>` + paquete(pa, 2.2, beg) + paquete(pa, 2.2, beg + 1.1);
-      const aw = Math.max(180, Math.ceil(an.length * 7.4) + 24);
-      s += `<g><title>${esc(an)}</title><rect x="${ax - aw / 2}" y="${ay - 20}" width="${aw}" height="40" class="hb"/><text x="${ax}" y="${ay + 5}" text-anchor="middle" font-size="12" fill="#A98BFF">${esc(an)}</text></g>`;
+      const aw = Math.max(220, Math.ceil(an.length * 9.6) + 28);
+      s += `<g><title>${esc(an)}</title><rect x="${ax - aw / 2}" y="${ay - 22}" width="${aw}" height="44" class="hb"/><text x="${ax}" y="${ay + 6}" text-anchor="middle" font-size="16" fill="#A98BFF">${esc(an)}</text></g>`;
       lineas.forEach((ln, li) => {
-        const y = 240 + li * 92;
+        const y = Y0 + li * PASO_Y;
         const op = E.linea != null && E.linea !== ln ? '0.3' : '1';
-        s += `<g data-linea-red="${ln}" opacity="${op}"><text x="${ax - 350}" y="${y + 5}" font-family="Consolas,monospace" font-weight="700" font-size="15" fill="${LCOLV[ln] ?? '#5B6B70'}">L${ln}</text>`;
+        const apag = lineaApagada(R, ln);
+        s += `<g data-linea-red="${ln}"${apag ? ' data-apagada="1"' : ''} opacity="${op}"><text x="${lado + 20}" y="${y + 7}" font-family="Consolas,monospace" font-weight="700" font-size="20" fill="${apag ? '#5B6B70' : LCOLV[ln] ?? '#5B6B70'}">L${ln}</text>`;
         nodosDeLinea(R, ln).forEach((k, j) => {
-          const nx = ax - 300 + j * 104, ny = y, sin = k.estado === 'sin';
-          const foco = E.sel === k.nodoNum || (E.cajaCero != null && k.caja === E.cajaCero);
-          const col = colorNodo(k);
-          const pth = `M${nx} ${ny - 14}L${ax} ${ay + 20}`;
-          s += `<path d="${pth}" stroke="${sin ? '#4A2028' : '#2A2F4A'}" stroke-width="1.2" ${sin ? 'stroke-dasharray="3 5"' : ''}/>`;
-          if (!sin) s += paquete(pth, 3 + (j % 3) * 0.4, (beg += 0.37) % 5, '#A98BFF', 2.6);
-          if (foco) s += `<rect x="${nx - 45}" y="${ny - 19}" width="90" height="40" rx="4" fill="rgba(43,224,240,.08)" stroke="#2BE0F0" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #2BE0F0)" data-foco="${k.nodoNum}"/>`;
-          s += `<g class="tm" data-red="${k.nodoNum}" role="button" tabindex="0" aria-label="${esc(k.nombre)}"><rect x="${nx - 40}" y="${ny - 14}" width="80" height="30" rx="2" fill="#0F1C22" stroke="${col}" stroke-width="1.4" ${sin ? 'class="blink"' : ''}/>
-          <text x="${nx}" y="${ny + 1}" text-anchor="middle" font-family="Consolas,monospace" font-size="10.5" fill="#DCE6E2">${esc(k.nombre)}</text><text x="${nx}" y="${ny + 12}" text-anchor="middle" class="lblm" fill="${col}">${sin ? 'sin señal' : dbm(k.rssiAhora)}</text></g>`;
+          const nx = lado + 112 + j * PASO_X, ny = y;
+          const sin = !apag && k.estado === 'sin';
+          const foco = E.sel === k.nodoNum || (k.caja != null && (k.caja === E.cajaCero || k.caja === E.cajaTramo));
+          const col = apag ? '#5B6B70' : colorNodo(k);
+          const pth = `M${nx} ${ny - ALTO / 2}L${ax} ${ay + 22}`;
+          s += `<path d="${pth}" stroke="${apag ? '#26343A' : sin ? '#4A2028' : '#2A2F4A'}" stroke-width="${apag ? 1 : 1.2}"${apag ? ' opacity=".5"' : ''} ${sin ? 'stroke-dasharray="3 5"' : ''}/>`;
+          if (!sin && !apag) s += paquete(pth, 3 + (j % 3) * 0.4, (beg += 0.37) % 5, '#A98BFF', 2.6);
+          if (foco) s += `<rect x="${nx - ANCHO / 2 - 5}" y="${ny - ALTO / 2 - 5}" width="${ANCHO + 10}" height="${ALTO + 10}" rx="4" fill="rgba(43,224,240,.08)" stroke="#2BE0F0" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #2BE0F0)" data-foco="${k.nodoNum}"/>`;
+          s += `<g class="tm" data-red="${k.nodoNum}" role="button" tabindex="0" aria-label="${esc(k.nombre)}"><rect x="${nx - ANCHO / 2}" y="${ny - ALTO / 2}" width="${ANCHO}" height="${ALTO}" rx="2" fill="#0F1C22" stroke="${col}" stroke-width="1.4" ${sin ? 'class="blink"' : ''}/>
+          <text x="${nx}" y="${ny - 2}" text-anchor="middle" font-family="Consolas,monospace" font-size="14" style="font-size:14px" fill="${apag ? '#86999A' : '#DCE6E2'}">${esc(k.caja ?? k.nombre)}</text><text x="${nx}" y="${ny + 14}" text-anchor="middle" class="lblm" style="font-size:13px" fill="${col}">${apag ? 'apagada' : sin ? 'sin señal' : dbm(k.rssiAhora)}</text></g>`;
           if (sin) {
-            const w = k.cola == null ? 0 : Math.max(0, Math.min(80, (k.cola / 864) * 80 * 6));
-            s += `<rect x="${nx - 40}" y="${ny + 20}" width="80" height="6" fill="#1F3038"/><rect x="${nx - 40}" y="${ny + 20}" width="${w}" height="6" fill="#F6B83C"/><text x="${nx}" y="${ny + 38}" text-anchor="middle" class="lblm" fill="#F6B83C">${fx(k.cola)} en memoria</text>`;
+            const w = k.cola == null ? 0 : Math.max(0, Math.min(ANCHO, (k.cola / 864) * ANCHO * 6));
+            s += `<rect x="${nx - ANCHO / 2}" y="${ny + ALTO / 2 + 6}" width="${ANCHO}" height="6" fill="#1F3038"/><rect x="${nx - ANCHO / 2}" y="${ny + ALTO / 2 + 6}" width="${w}" height="6" fill="#F6B83C"/><text x="${nx}" y="${ny + ALTO / 2 + 28}" text-anchor="middle" class="lblm" style="font-size:12px" fill="#F6B83C">${fx(k.cola)} en memoria</text>`;
           }
         });
         s += '</g>';
@@ -142,8 +145,9 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
     const apDe = (k: NodoRed): string => k.ap ?? '—';
     const filas = ordenRssi(R.nodos).map((k) => {
       const mal = k.rssiProm != null && k.rssiProm < RSSI_DEBIL;
-      const ahora = k.estado === 'sin' ? 'sin señal' : dbm(k.rssiAhora);
-      const cAhora = k.estado === 'sin' ? 'var(--err)' : k.rssiAhora != null && k.rssiAhora < RSSI_DEBIL ? 'var(--warn)' : 'inherit';
+      const apag = lineaApagada(R, k.linea);
+      const ahora = apag ? 'apagada' : k.estado === 'sin' ? 'sin señal' : dbm(k.rssiAhora);
+      const cAhora = apag ? 'var(--mute)' : k.estado === 'sin' ? 'var(--err)' : k.rssiAhora != null && k.rssiAhora < RSSI_DEBIL ? 'var(--warn)' : 'inherit';
       return `<tr class="ck${E.sel === k.nodoNum ? ' sel' : ''}" data-red="${k.nodoNum}"><td>${esc(k.nombre)}</td><td>${k.linea == null ? '—' : 'L' + k.linea} · ${esc(apDe(k))}</td><td class="r" style="color:${cAhora}">${ahora}</td><td class="r">${dbm(k.rssiProm)}</td><td class="r">${dbm(k.rssiMin)}</td><td class="r">${fx(k.ventanasBajo)}</td><td class="f" style="color:${mal ? 'var(--warn)' : 'var(--mute)'}">${k.rssiProm == null ? '—' : mal ? 'Repotenciar: repetidor o mover el AP' : 'ok'}</td></tr>`;
     });
     return `<table class="tabla"><thead><tr><th>Nodo</th><th>Línea · AP</th><th class="r">RSSI ahora</th><th class="r">RSSI promedio (mes)</th><th class="r">RSSI mínimo</th><th class="r">Ventanas &lt; −75 dBm</th><th>Sugerencia</th></tr></thead><tbody>${filas.join('')}</tbody></table>`;

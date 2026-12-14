@@ -1,0 +1,335 @@
+{
+ "filas_crudo_bruto": 58368,
+ "filas_crudo_vigente": 58368,
+ "filas_descartadas_por_paquete_superado": 0,
+ "paquetes_extraidos": 220,
+ "filas_sin_equipo": 0,
+ "sonda_no_respaldada_por_Asignaciones": 0,
+ "sonda_no_respaldada_lista": [],
+ "crudo_vs_LecInv_filas": {
+  "solo_crudo": 0,
+  "solo_LecInv": 0,
+  "ambos": 58368
+ },
+ "crudo_vs_LecInv_dif": {
+  "seg_marcha": 0,
+  "energia_wh": 0,
+  "arranques": 0,
+  "frec": 0,
+  "corr": 0,
+  "equipo_num": 0,
+  "sonda_id": 0
+ },
+ "filas_sin_equipo_detalle": {},
+ "mes_LecInv_kwh": {
+  "total": 5560.344
+ },
+ "cadencia_MT_dias_distintos_de_20": {},
+ "cadencia_CERO_modo": 5.0,
+ "MT_energia_vs_potencia": 4.0,
+ "CERO_energia_vs_potencia": 1.0,
+ "seg_marcha_MT_valores": {
+  "300": 15360
+ },
+ "cortes": [
+  {
+   "corte": "L4-2612-01 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 189.917,
+   "horas_linea_marcha": 189.667,
+   "kwh_tramos": 3194.788,
+   "kwh_ceros": 970.271,
+   "kwh_total": 4165.059,
+   "piezas": 199910.0,
+   "m2": 71967.6,
+   "paros_linea_min": 180.0
+  },
+  {
+   "corte": "L4-2612-02 completo",
+   "tipo": "LOTE_COMPLETO",
+   "duracion_h": 60.083,
+   "horas_linea_marcha": 60.333,
+   "kwh_tramos": 1004.979,
+   "kwh_ceros": 268.987,
+   "kwh_total": 1273.966,
+   "piezas": 118363.0,
+   "m2": 21305.34,
+   "paros_linea_min": 0.0
+  },
+  {
+   "corte": "L4-2612-01 en diciembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 189.917,
+   "horas_linea_marcha": 189.667,
+   "kwh_tramos": 3194.788,
+   "kwh_ceros": 970.271,
+   "kwh_total": 4165.059,
+   "piezas": 199910.0,
+   "m2": 71967.6,
+   "paros_linea_min": 180.0
+  },
+  {
+   "corte": "L4-2612-02 en diciembre",
+   "tipo": "LOTE_EN_MES",
+   "duracion_h": 60.0,
+   "horas_linea_marcha": 60.0,
+   "kwh_tramos": 999.442,
+   "kwh_ceros": 268.62,
+   "kwh_total": 1268.062,
+   "piezas": 118199.0,
+   "m2": 21275.82,
+   "paros_linea_min": 0.0
+  },
+  {
+   "corte": "antes de L4-2612-01 (linea sin lote)",
+   "tipo": "ENTRE_LOTES_PARTE_EN_MES",
+   "duracion_h": 8.083,
+   "horas_linea_marcha": 0.0,
+   "kwh_tramos": 0.0,
+   "kwh_ceros": 0.0,
+   "kwh_total": 0.0,
+   "piezas": 0.0,
+   "m2": null,
+   "paros_linea_min": 0.0
+  },
+  {
+   "corte": "entre L4-2612-01 y L4-2612-02",
+   "tipo": "ENTRE_LOTES",
+   "duracion_h": 6.0,
+   "horas_linea_marcha": 6.0,
+   "kwh_tramos": 99.863,
+   "kwh_ceros": 27.36,
+   "kwh_total": 127.223,
+   "piezas": 90.0,
+   "m2": null,
+   "paros_linea_min": 360.0
+  },
+  {
+   "corte": "Mes diciembre 2026",
+   "tipo": "MES",
+   "duracion_h": 264.0,
+   "horas_linea_marcha": 255.667,
+   "kwh_tramos": 4294.093,
+   "kwh_ceros": 1266.251,
+   "kwh_total": 5560.344,
+   "piezas": 318199.0,
+   "m2": 93243.42,
+   "paros_linea_min": 540.0
+  }
+ ],
+ "ventanas_esperadas_nodo": 3071,
+ "linea_encendida_desde_utc": "2026-12-01 13:05:00",
+ "cobertura_resumen": {
+  "CERO": {
+   "min_pct288": 66.32,
+   "media_pct288": 96.94,
+   "min_pct72": 265.28,
+   "dias_caja": 110
+  },
+  "MT": {
+   "min_pct288": 16.32,
+   "media_pct288": 24.21,
+   "min_pct72": 65.28,
+   "dias_caja": 110
+  }
+ },
+ "dias_caja_CERO_incompletos": [
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C01",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C02",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C03",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C04",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C05",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C06",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C07",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C08",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C09",
+   "ventanas_con_datos": 191
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C10",
+   "ventanas_con_datos": 191
+  }
+ ],
+ "dias_caja_MT_incompletos_72": [
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C01",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C02",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C03",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C04",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C05",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C06",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C07",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C08",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C09",
+   "ventanas_con_datos": 47
+  },
+  {
+   "dia_col": "2026-12-01",
+   "caja": "L4-C10",
+   "ventanas_con_datos": 47
+  }
+ ],
+ "hechos_por_tipo": {
+  "PARO_EQUIPO": 16,
+  "BANDEJA_ADVERTENCIA": 4,
+  "PARO_LINEA": 3
+ },
+ "mes": {
+  "mt": 4294.093,
+  "cero": 1266.251,
+  "tot": 5560.344
+ },
+ "mes_ingenuo_todos_los_paquetes": 5560.344,
+ "paros_sistema_solapados_entre_si": 0,
+ "ventanas_sin_toma_cero_mes": [],
+ "huecos_nodo": [],
+ "por_tipo": {
+  "LOTE_COMPLETO|L4-2612-01 completo": {
+   "mt": 3194.788,
+   "cero": 970.271,
+   "tot": 4165.059
+  },
+  "LOTE_COMPLETO|L4-2612-02 completo": {
+   "mt": 1004.979,
+   "cero": 268.987,
+   "tot": 1273.966
+  },
+  "LOTE_EN_MES|L4-2612-01 en diciembre": {
+   "mt": 3194.788,
+   "cero": 970.271,
+   "tot": 4165.059
+  },
+  "LOTE_EN_MES|L4-2612-02 en diciembre": {
+   "mt": 999.442,
+   "cero": 268.62,
+   "tot": 1268.062
+  },
+  "ENTRE_LOTES_PARTE_EN_MES|antes de L4-2612-01 (linea sin lote)": {
+   "mt": 0.0,
+   "cero": 0.0,
+   "tot": 0.0
+  },
+  "ENTRE_LOTES|entre L4-2612-01 y L4-2612-02": {
+   "mt": 99.863,
+   "cero": 27.36,
+   "tot": 127.223
+  },
+  "MES|Mes diciembre 2026": {
+   "mt": 4294.093,
+   "cero": 1266.251,
+   "tot": 5560.344
+  }
+ },
+ "suma_lotes_en_mes": {
+  "kwh_tramos": 4194.23,
+  "kwh_ceros": 1238.891,
+  "kwh_total": 5433.121
+ },
+ "suma_entre_lotes_en_mes": {
+  "kwh_tramos": 99.863,
+  "kwh_ceros": 27.36,
+  "kwh_total": 127.223
+ },
+ "suma_horas_lotes_entre": 255.667,
+ "horas_mes": 255.667,
+ "suma_por_cero_mes": 1266.251,
+ "suma_por_mt_mes": 4294.093,
+ "suma_cero_por_dia": 1266.251,
+ "dias": 11,
+ "lecinv_mes_por_tipo": {
+  "CERO": 1266.251,
+  "MT": 4294.093
+ },
+ "lecinv_entre_lotes": 127.223,
+ "medidor_filas_septiembre": [
+  {
+   "desde": "2026-12-01",
+   "hasta": "2026-12-08",
+   "medidor_kwh": 6046.0,
+   "crudo_kwh": null,
+   "ratio": null,
+   "solape": false,
+   "dias": 7
+  },
+  {
+   "desde": "2026-12-08",
+   "hasta": "2026-12-12",
+   "medidor_kwh": 3333.6,
+   "crudo_kwh": 2053.561,
+   "ratio": 1.623,
+   "solape": false,
+   "dias": 4
+  }
+ ],
+ "medidor_sept_filas_completas": 9379.6,
+ "medidor_sept_dias": 11,
+ "medidor_sept_prorrata": 9379.6
+}

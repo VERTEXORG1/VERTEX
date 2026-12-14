@@ -59,6 +59,15 @@ SELECT i.clase, i.inicio, i.fin, i.duracion_min, s.numero AS linea, i.cajas_afec
 FROM v2.EventosRed i LEFT JOIN v2.Sistemas s ON s.sistema_id = i.sistema_id
 WHERE i.tipo = 'ENERGIA' AND i.inicio >= @desde AND i.inicio < @hasta ORDER BY i.inicio`;
 
+export interface FilaCalendarioLinea { linea: number; desde: Date; hasta: Date | null; estado: string }
+
+/* Calendario por linea que toca el periodo; activaPorCalendario (periodo.service) decide si lo cubre entero. */
+const SQL_CALENDARIO_LINEAS = `
+SELECT s.numero AS linea, c.desde, c.hasta, c.estado
+FROM v2.CalendarioSistemas c JOIN v2.Sistemas s ON s.sistema_id = c.sistema_id AND s.tipo = 'transporte'
+WHERE s.numero BETWEEN 1 AND 6 AND c.desde <= @hasta AND (c.hasta IS NULL OR c.hasta > @desde)
+ORDER BY s.numero, c.desde`;
+
 const SQL_ULTIMA_LECTURA = `SELECT MAX(instante) AS instante FROM v2.LecturasNodo5min`;
 
 type Entradas = Record<string, Date | number | null>;
@@ -85,6 +94,7 @@ export const leerAps = () => consulta<FilaAp>(SQL_APS);
 /* El receptor de banco no se migró a v2 (V050, decisión 1): no hay tabla de nodos distinta de las cajas. */
 export const leerReceptores = async (): Promise<FilaReceptor[]> => [];
 export const leerInterrupciones = (desde: Date, hasta: Date) => consulta<FilaInterrupcion>(SQL_INTERRUPCIONES, { desde, hasta });
+export const leerCalendarioLineas = (desde: Date, hasta: Date) => consulta<FilaCalendarioLinea>(SQL_CALENDARIO_LINEAS, { desde, hasta });
 export async function leerUltimaLectura(): Promise<Date | null> {
   return (await consulta<{ instante: Date | null }>(SQL_ULTIMA_LECTURA))[0]?.instante ?? null;
 }

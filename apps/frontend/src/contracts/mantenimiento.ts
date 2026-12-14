@@ -38,6 +38,8 @@ export interface CicloCero {
   fechaHoras: string | null;
   /** Horas reales que tendrá el día que SAP pide el preventivo */
   horasAlSap: number | null;
+  /** Pendientes de mantenimiento del CERO (opcional): con más de 0 el mapa lo hace titilar en rojo suave */
+  pendientes?: number;
 }
 
 export interface HitoOrden {

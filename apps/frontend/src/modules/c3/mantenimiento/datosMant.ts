@@ -10,7 +10,10 @@ export const COLOR_GRUPO: Record<GrupoMapa, string> = {
 export const MESES = ['Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 export const claveMes = (i: number, anio = 2026): string => `${anio}-${String(i + 7).padStart(2, '0')}`;
 export const BANCO_DE_GRUPO: Partial<Record<GrupoMapa, ClaveBanco>> = { B1: 'BANCO_1', B2: 'BANCO_2', DISP: 'DISPONIBLES' };
-export const MAX_POR_GRUPO = 24;
+/** Tope de seguridad por grupo (el mapa dibuja todos los CEROS, 12 por renglón) */
+export const MAX_POR_GRUPO = 200;
+/** CEROS por renglón del mapa de desgaste */
+export const POR_RENGLON = 12;
 
 export const frac = (a: number | null, b: number | null): number | null => (a == null || b == null || !(b > 0) ? null : a / b);
 

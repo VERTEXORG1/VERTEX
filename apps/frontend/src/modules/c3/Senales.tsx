@@ -1,6 +1,7 @@
 import type { ArbolData, CeroArbol } from '../../contracts/arbol';
 import { puedeVerConsola } from '../consola/puedeVerConsola';
 import { useEspacio } from '../consola/espacio/useEspacio';
+import { formatearFechaHora } from '../../shared/hora/horaColombia';
 import { fx } from './dashComun';
 import { NOMBRE_BANCO, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
@@ -9,9 +10,8 @@ const enMarcha = (c: CeroArbol) => /MARCHA|OPERA/i.test(c.estado ?? '');
 /** Un nodo sin señal en los últimos 12 min (UMBRAL_ACTUALIDAD_MIN) se cuenta como «sin señal» */
 const UMBRAL_MS = 12 * 60 * 1000;
 
-type Nivel = '' | 'med' | 'mal';
-/** Amarillo: falta hasta 1 de cada 4; rojo: faltan muchos o todos */
-const nivel = (falta: number, tot: number): Nivel => (!tot || falta >= tot ? 'mal' : !falta ? '' : falta / tot > 0.25 ? 'mal' : 'med');
+/** '' verde · med amarillo · mal: solo el NÚMERO de la derecha va en rojo (el nombre y el ícono nunca) · neu: neutro (apagada, banco) */
+type Nivel = '' | 'med' | 'mal' | 'neu';
 
 const ICONOS = {
   energia: <path className={styles.ray} d="M12.5 2L5 12.5h5.2L8.8 20 17 9h-5.4z" />,
@@ -74,7 +74,10 @@ function FilaEspacio() {
   );
 }
 
-/** Señales al pie del árbol, según la selección global (línea, banco o toda la planta) */
+/** «dd/mm hh:mm» (Colombia) de un instante UTC */
+const ddmmhhmm = (ms: number): string => { const t = formatearFechaHora(new Date(ms).toISOString()); return t === '—' ? t : `${t.slice(0, 5)} ${t.slice(11)}`; };
+
+/** Señales al pie del árbol, según la selección global (línea, banco o toda la planta). La señal se mide contra `datosHasta`, no contra el reloj del navegador. */
 export function Senales({ arbol, ahora = Date.now() }: { arbol: ArbolData; ahora?: number }) {
   const { seleccion } = useSeleccion();
   const fuera = !!seleccion.banco;
@@ -84,30 +87,65 @@ export function Senales({ arbol, ahora = Date.now() }: { arbol: ArbolData; ahora
     : lineas.flatMap((l) => l.ceros);
   const contexto = seleccion.cero ?? (seleccion.linea ? `Línea ${seleccion.linea}` : seleccion.banco ? NOMBRE_BANCO[seleccion.banco] : 'Planta');
 
-  const nodos = new Map<string, boolean>();
-  for (const c of ceros) {
-    const clave = c.caja_codigo ?? c.nodo_mac;
-    if (!clave) continue;
-    const t = c.rssi_ts ? new Date(c.rssi_ts).getTime() : NaN;
-    const vivo = Number.isFinite(t) && ahora - t <= UMBRAL_MS;
-    nodos.set(clave, (nodos.get(clave) ?? false) || vivo);
+  const hasta = arbol.datosHasta ? Date.parse(arbol.datosHasta) : NaN;
+  const ref = Number.isFinite(hasta) ? hasta : ahora;
+  const viejo = Number.isFinite(hasta) && ahora - hasta > UMBRAL_MS;
+  const vivoCero = (c: CeroArbol) => { const t = c.rssi_ts ? Date.parse(c.rssi_ts) : NaN; return Number.isFinite(t) && ref - t <= UMBRAL_MS && ref - t >= -UMBRAL_MS; };
+  /** Nodos (cajas) de un grupo de CEROS: total y con señal */
+  const contar = (cs: CeroArbol[]) => {
+    const m = new Map<string, boolean>();
+    for (const c of cs) {
+      const clave = c.caja_codigo ?? c.nodo_mac;
+      if (clave) m.set(clave, (m.get(clave) ?? false) || vivoCero(c));
+    }
+    return { tot: m.size, con: [...m.values()].filter(Boolean).length };
+  };
+
+  // Líneas encendidas (las apagadas no cuentan como falla). Con un CERO elegido, solo la caja de ese CERO.
+  const encendidas = lineas.filter((l) => !l.apagada);
+  const apagadaSel = lineas.length > 0 && !encendidas.length;
+  let tot = 0, con = 0, sinEnergia = 0;
+  if (seleccion.cero) {
+    const r = contar(ceros);
+    tot = r.tot; con = r.con;
+  } else {
+    for (const l of encendidas) {
+      const r = l.nodos != null ? { tot: l.nodos, con: l.nodosConSenal ?? 0 } : contar(l.ceros);
+      tot += r.tot; con += r.con;
+      if (r.tot > 0 && r.con === 0) sinEnergia++;
+    }
   }
-  const totNodos = nodos.size;
-  const conSenal = [...nodos.values()].filter(Boolean).length;
-  const sin = totNodos - conSenal;
-  const lAct = lineas.filter((l) => l.ceros.some(enMarcha)).length;
+  if (seleccion.cero && encendidas.length && tot > 0 && con === 0) sinEnergia = 1;
+  const sin = tot - con;
   const marcha = ceros.filter(enMarcha).length;
+  const apagadoTxt = 'apagada';
+
+  let energia: [string, Nivel], esp: [string, Nivel], wifi: [string, Nivel], cero: [string, Nivel];
+  if (fuera) {
+    energia = ['sin energía', 'neu']; esp = ['sin nodo', 'neu']; wifi = ['sin comunicación', 'neu']; cero = ['fuera de línea', 'neu'];
+  } else if (apagadaSel) {
+    energia = lineas.length > 1 ? [`0/${lineas.length} líneas`, 'neu'] : [apagadoTxt, 'neu']; esp = [apagadoTxt, 'neu']; wifi = [apagadoTxt, 'neu'];
+    cero = [`${marcha}/${ceros.length}`, 'neu'];
+  } else {
+    energia = sinEnergia ? [`${sinEnergia} sin energía`, 'mal'] : [lineas.length > 1 ? `${encendidas.length}/${lineas.length} líneas` : 'con energía', lineas.length > 1 ? 'neu' : ''];
+    esp = sin ? [`${sin} con falla`, 'mal'] : [`${con}/${tot} nodos`, ''];
+    wifi = sin ? [`${sin} sin señal`, 'mal'] : ['en línea', ''];
+    cero = [`${marcha}/${ceros.length}`, !marcha && encendidas.length ? 'mal' : ''];
+  }
 
   return (
     <div className={styles.ley} data-testid="senales">
       <div className={styles.lt}>
-        <span>SEÑALES</span>
+        <span>
+          SEÑALES
+          {viejo && <small className={styles.hasta} data-testid="datos-hasta"> datos hasta {ddmmhhmm(hasta)}</small>}
+        </span>
         <span>{contexto}</span>
       </div>
-      <Fila icono="energia" nombre="Energía" estado={fuera ? 'sin energía' : `${lAct}/${lineas.length}${lineas.length > 1 ? ' líneas' : ' con energía'}`} nv={fuera || !lAct ? 'mal' : ''} />
-      {puedeVerConsola() ? <FilaEspacio /> : <Fila icono="marcha" nombre="CERO en marcha" estado={fuera ? 'fuera de línea' : `${marcha}/${ceros.length}`} nv={fuera || !marcha ? 'mal' : ''} />}
-      <Fila icono="esp" nombre="ESP32" estado={fuera ? 'sin nodo' : `${conSenal}/${totNodos} nodos`} nv={fuera ? 'mal' : nivel(sin, totNodos)} />
-      <Fila icono="wifi" nombre="Wi-Fi" estado={fuera ? 'sin comunicación' : sin ? `${sin} sin señal` : 'en línea'} nv={fuera ? 'mal' : nivel(sin, totNodos)} />
+      <Fila icono="energia" nombre="Energía" estado={energia[0]} nv={energia[1]} />
+      {puedeVerConsola() ? <FilaEspacio /> : <Fila icono="marcha" nombre="CERO en marcha" estado={cero[0]} nv={cero[1]} />}
+      <Fila icono="esp" nombre="ESP32" estado={esp[0]} nv={esp[1]} />
+      <Fila icono="wifi" nombre="Wi-Fi" estado={wifi[0]} nv={wifi[1]} />
     </div>
   );
 }

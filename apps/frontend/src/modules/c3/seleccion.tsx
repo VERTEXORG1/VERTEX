@@ -38,6 +38,9 @@ interface SeleccionCtx {
   setRedSel: (n: number | null) => void;
   redNodos: NodoRed[] | null;
   setRedNodos: (n: NodoRed[] | null) => void;
+  /** Caja del tramo elegido (la publica el árbol; la usa la pestaña Red para resaltar su nodo) */
+  cajaTramo: string | null;
+  setCajaTramo: (c: string | null) => void;
 }
 
 const Ctx = createContext<SeleccionCtx | null>(null);
@@ -49,6 +52,7 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { child
   const setPeriodo = useCallback((p: PeriodoUtc | null) => setPeriodoE((a) => (a?.desde === p?.desde && a?.hasta === p?.hasta ? a : p)), []);
   const [redSel, setRedSel] = useState<number | null>(null);
   const [redNodos, setRedNodos] = useState<NodoRed[] | null>(null);
+  const [cajaTramo, setCajaTramo] = useState<string | null>(null);
   const lineaMom = seleccion.linea;
   const est = useBackend(lineaMom ? `mom|${lineaMom}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}` : null, (s) => fetchMomento(lineaMom!, periodo, s));
   const momento = est.status === 'data' ? est.data : null;
@@ -79,8 +83,8 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION }: { child
   }, []);
 
   const valor = useMemo(
-    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos }),
-    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, redNodos],
+    () => ({ seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos, cajaTramo, setCajaTramo }),
+    [seleccion, plegada, irA, elegirCero, elegirTramo, alternarPlegado, plegar, limpiar, periodo, setPeriodo, momento, redSel, redNodos, cajaTramo],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

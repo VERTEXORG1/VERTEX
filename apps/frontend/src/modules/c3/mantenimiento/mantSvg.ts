@@ -6,7 +6,7 @@
  */
 import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
 import { formatearDiaMes, formatearFechaHora } from '../../../shared/hora/horaColombia';
-import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, duracionMin, filasPorCero, frac, ultimaOrden } from './datosMant';
+import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, POR_RENGLON, duracionMin, filasPorCero, frac, ultimaOrden } from './datosMant';
 
 export const SUBS_MANT: [string, string][] = [['ciclo', 'Ciclo: SAP y horas'], ['ordenes', 'Órdenes'], ['rep', 'Repuestos']];
 
@@ -52,15 +52,26 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
   const dibujados = grupos.reduce((a, g) => a + g[1].length, 0);
   const sinDibujar = R.ceros.length - dibujados;
 
+  /** Número de 3 cifras del CERO («CERO-010» → «010»); sin dígitos en el código, el equipoNum */
+  const numCero = (x: CicloCero): string => { const d = /(\d+)\D*$/.exec(x.cero); return d ? d[1].slice(-3).padStart(3, '0') : pad(x.equipoNum); };
+
   function mapa(): string {
-    let m = `<svg class="sheet" viewBox="0 0 640 ${grupos.length * 50 + 10}" role="img" aria-label="Mapa de desgaste">`;
+    // 12 CEROS por renglón; si un grupo tiene más, sigue en los renglones siguientes bajo el mismo rótulo
+    const renglones = grupos.map(([, cs]) => Math.max(1, Math.ceil(cs.length / POR_RENGLON)));
+    const total = renglones.reduce((a, n) => a + n, 0);
+    const ancho = 66 + (POR_RENGLON - 1) * 57 + 27 + 10;
+    let m = `<svg class="sheet" viewBox="0 0 ${ancho} ${total * 50 + 10}" role="img" aria-label="Mapa de desgaste">`;
+    let fila = 0;
     grupos.forEach(([n, cs, col], gi) => {
-      const y = 30 + gi * 50;
-      m += `<text x="4" y="${y + 5}" font-family="Consolas,monospace" font-weight="700" font-size="13" fill="${col}">${n}</text>`;
+      m += `<text x="4" y="${30 + fila * 50 + 5}" font-family="Consolas,monospace" font-weight="700" font-size="13" fill="${col}">${n}</text>`;
       cs.forEach((x, j) => {
-        const cx = 66 + j * 57, fd = fCal(x), fhh = frac(x.horasCiclo, x.cadaHoras), sel = x.cero === E.sel;
-        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/><g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${pad(x.equipoNum)}</text>${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)} · SAP ${fx(hCal(x))} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales</title></g>`;
+        const y = 30 + (fila + Math.floor(j / POR_RENGLON)) * 50;
+        const cx = 66 + (j % POR_RENGLON) * 57, fd = fCal(x), fhh = frac(x.horasCiclo, x.cadaHoras), sel = x.cero === E.sel;
+        // Pendientes: titila en rojo suave; el CERO elegido lleva su aro cian y no titila
+        const pend = !sel && (x.pendientes ?? 0) > 0 ? `<circle class="vxm-pend" cx="${cx}" cy="${y}" r="25" fill="rgba(255,84,104,.22)" stroke="#FF5468" stroke-width="1.5"/>` : '';
+        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/>${pend}<g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${numCero(x)}</text>${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)} · SAP ${fx(hCal(x))} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales${(x.pendientes ?? 0) > 0 ? ` · ${x.pendientes} pendientes` : ''}</title></g>`;
       });
+      fila += renglones[gi];
     });
     return m + '</svg>';
   }

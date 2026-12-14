@@ -78,7 +78,7 @@
 .nota { font-size: 12px; color: var(--mute); }
 
 /* columna del árbol */
-.col { grid-column: 1; grid-row: 3; background: var(--pan); border-right: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.col { color: var(--ink); grid-column: 1; grid-row: 3; background: var(--pan); border-right: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .colsc { flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent; }
 .estado { padding: 14px; color: var(--mute); font-size: 12px; }
 .th { font-size: 10px; letter-spacing: 0.2em; color: var(--mute); text-transform: uppercase; padding: 8px 14px 3px; font-weight: 600; display: flex; justify-content: space-between; }
@@ -115,8 +115,9 @@
 .li2 b { font: 11px var(--m); color: var(--ok); font-weight: 400; }
 .med { --c: var(--warn); }
 .med b { color: var(--warn); }
-.mal { --c: var(--err); color: var(--err); }
 .mal b { color: var(--err); }
+.neu b { color: var(--mute); }
+.hasta { font-size: 9px; letter-spacing: 0; color: var(--mute); font-weight: 400; text-transform: none; }
 .ic { width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
 .ic svg { width: 20px; height: 20px; overflow: visible; }
 .ray { fill: var(--pow); stroke: none; filter: drop-shadow(0 0 3px var(--pow)); animation: chispa 1.6s ease-in-out infinite; }
@@ -131,9 +132,6 @@
 .a2 { animation-delay: 0.25s; }
 .a3 { animation-delay: 0.5s; }
 .pt { fill: var(--c); }
-.mal .ray { fill: var(--err); filter: none; animation: titila 0.9s steps(2) infinite; }
-.mal .gira { animation: none; }
-.mal .a1, .mal .a2, .mal .a3 { animation: titila 0.9s steps(2) infinite; }
 @keyframes chispa { 0%, 100% { opacity: 1; } 45% { opacity: 0.55; } 50% { opacity: 1; } 55% { opacity: 0.6; } }
 @keyframes giro { to { transform: rotate(360deg); } }
 @keyframes titila { 50% { opacity: 0.25; } }

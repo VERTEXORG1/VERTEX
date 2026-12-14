@@ -21,6 +21,8 @@
 .vxMant .tm:hover .tmv{animation:vxm-tmPop .9s cubic-bezier(.3,1.4,.5,1) forwards}
 .vxMant .tm:hover .sweep{animation:vxm-tmRecoge .9s ease-in-out}
 .vxMant .tm:hover text{fill:#2BE0F0}
+@keyframes vxm-pend{0%,100%{opacity:.35}50%{opacity:1}}
+.vxMant .vxm-pend{animation:vxm-pend 2s ease-in-out infinite;pointer-events:none}
 @keyframes vxm-tmRecoge{40%{stroke-dasharray:0 999}}
 @keyframes vxm-tmPop{40%{transform:scale(.85) rotate(-25deg)}75%{transform:scale(1.18)}100%{transform:scale(1.08)}}
 .vxMant .sweep{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)}
@@ -52,16 +54,16 @@
 .vxMant .eslabon{border:1px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);font-size:11.5px;position:relative;margin:4px 18px 4px 0}
 .vxMant .eslabon small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
 .vxMant .eslabon:not(:last-child)::after{content:"";position:absolute;right:-18px;top:50%;width:18px;height:2px;background:var(--qry)}
-.vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .vxMant .mes + .grid2{margin-top:0}
 @media (max-width:1440px){.vxMant .grid2{gap:10px}}
 @media (prefers-reduced-motion:reduce){.vxMant *,.vxMant *::before,.vxMant *::after{animation:none!important;transition:none!important}}
 
 /* ---- Franja fija de arriba (portal fuera de .vxMant): 3 cajas informativas + subpestañas, en una fila sin salto ---- */
 .mtFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
-  display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f)}
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;flex:1;min-width:0;font-family:var(--f)}
 .mtFranja *{box-sizing:border-box}
-.mtCajas{display:flex;flex:0 1 auto;min-width:0;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:none}
+.mtCajas{display:flex;flex:0 0 auto;min-width:0;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:none}
 .mtCajas>div{flex:1 1 0;min-width:0;padding:4px 12px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
 .mtCajas>div:last-child{border-right:0}
 .mtCajas small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

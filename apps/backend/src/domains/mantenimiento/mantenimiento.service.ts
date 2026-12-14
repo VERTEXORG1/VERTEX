@@ -112,6 +112,7 @@ export function calcularCero(f: FilaCiclo, u: FilaUbicacion | undefined, corte: 
   const { grupo, linea } = grupoDe(u);
   return {
     cero: f.codigo,
+    pendientes: num(f.pendientes) ?? 0,
     equipoNum: Number(f.equipo_num),
     grupo,
     linea,
