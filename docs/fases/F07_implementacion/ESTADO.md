@@ -2097,7 +2097,82 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   ~95 objetos dbo con gemelo `_v2` aún llamados por `apps/backend/src` (grep -rlw del nombre viejo).
 - Tokens: ~4,5 M en agentes en la noche; retrabajo ~8–10 %. Desde ahora máximo 2 agentes a la vez. Límite semanal ~80 %.
 
-## Siguiente (28.ª) · día 4 del plan (cuenta A frontend, cuenta B backend)
+## Día 4 · backend a `_v2` (13/12/2026, 28.ª; «sí»; sin commit)
+- Norma nueva del usuario: sin tope de 2 agentes ni freno del 80 %; se elige lo más eficiente.
+- `FIRMAS_V2.md` (guion: firmas de los 192 `_v2`). 7 agentes Sonnet por grupos de dominios + revisor Opus: 22 dominios
+  pasados (llaves numéricas, JSON nuevo; usuario y rol siguen guid). `tsc` 0 errores; 380/380 pruebas. Cambios de API
+  para el frontend en `CAMBIOS_API_V2_*.md` (7). ~1,6 M tokens procesados, ~25 min.
+- Decisiones (recomendación del revisor, «sí» del usuario): batería de la ficha CERO = `Balizas.pila_pct` (hecho);
+  CONTROL_RESUMEN fuera de la Bandeja; `ver_costos` solo lectura hasta `sp_vx_rol_guardar_v2`; FuncionesMotor id =
+  tipo×1000+función; Red sin receptores del banco, cajas «asignadas» por `Cajas.instalada_en`, clases de EventosRed v2.
+- Agente 09 escribiendo (sin aplicar): 5 `_v2` de login/password/usuario_crear, `sp_vx_rol/usuario/producto_guardar_v2`,
+  m2 en `vw_ProduccionLoteMes`, `fn_vx_tomas_equipo_en_v2` (CERO doble). Tras su revisión y «sí»: aplicar en VERTEX_V2,
+  pasar identity a los `_v2`, ficha SQL_TOMAS a la función nueva, c3 m2, y probar rutas contra VERTEX_V2.
+- Hecho («sí»): 10 objetos aplicados en VERTEX_V2 (V080 + 9 R__, revisión Opus, PARSEONLY ok); backend: identity a
+  `_v2`, ficha con `fn_vx_tomas_equipo_en_v2`, c3 con m2 de la vista. tsc 0; 380/380 (identity.spec a veces tumba
+  el worker de vitest en paralelo; solo pasa 11/11). `GRANT SELECT` + `DENY INSERT/UPDATE/DELETE` en esquema v2 a
+  `app_demo_user` (igual que dbo). `launch.json`: `vx-backend-v2` (puerto 3100, DB_NAME=VERTEX_V2).
+- Usuario de prueba `prueba_v2` (ADMINISTRADOR) en VERTEX_V2; clave en el scratchpad de la sesión (no versionada).
+- Prueba de rutas contra VERTEX_V2: login, cambio de clave y ~35 rutas GET responden 200.
+- **Lentitud (siguiente):** /api/mantenimiento > 30 s (503), /api/admin/cambios-estado 30 s (503),
+  /api/produccion/lotes 30 s, /api/bandeja 26 s, /api/arbol 24 s, /api/equipos/:c/bloques 24 s, /api/energia/c3 21 s,
+  /api/admin/distribucion 10 s. Diagnosticar planes (índices v2 / fn_vx_conexion_en_v2) con EVAL_B_RENDIMIENTO.md.
+  Sin probar: escrituras (POST/PUT), /api/series (revisar nombre del parámetro), tablas del administrador una por una.
+
+## Lentitud de rutas en VERTEX_V2 (13/12/2026, 29.ª; «sí»; sin commit)
+- Causas: índices de LecturasInversor5min sin columnas incluidas (key lookups), LecturasNodo5min sin índice por caja,
+  AUTO_CLOSE activo (vacía la caché), y cálculo por corrida sin sellar (modo demo = 1 apaga el sellado a propósito; no se toca).
+- Aplicado: `scripts/53_auto_close_off.sql` (V2 y PRUEBA), V081 (índices con INCLUDE + 2 de nodo, ~60–90 MB), R__ reescritos
+  por rendimiento: `fn_vx_produccion_tramo_ceros_v2`, `sp_vx_produccion_lotes_listar_v2` (replica a mano tramo_ceros/resumen
+  para las sin sellar: si cambia la función, cambiar el listado), `@corte` en `cambios_estado_detectar_v2` e
+  `interrupciones_revisar_v2`; backend `mantenimiento.repository.ts` SQL_CICLOS reescrita + OPTION (RECOMPILE) (sin él, 35 s).
+- Equivalencia (Opus): tramo_ceros 806 filas/71 corridas 0 dif.; lotes_listar salida idéntica; ciclos 6 cortes 0 dif. y con
+  atrasos sintéticos ≤ 1 día 0 dif. (atrasos > 1440 min cambian seg_7d/n_7d; fuera del margen del diseño). tsc 0; vitest mant. 16/16.
+- Tiempos (caliente): mantenimiento 21→2,7 s; cambios-estado 18→1,3 s; lotes 14→1,9 s; árbol 8→1,3 s; energía 3→0,9 s;
+  bandeja 1,6 s; bloques 1,4 s; distribución 0,05 s. Todas < 3 s.
+
+## Siguiente (33.ª) · commit y pendientes del día 5
+- Hecho 13/12 (32.ª):
+  - F1 resuelto: `app_demo_user` tiene DENY INSERT/UPDATE/DELETE de esquema (v2 y dbo); el GRANT de V082 no sirve.
+    `programa_cargar_v2` y `programa_modificar_v2` pasan de `sp_sequence_get_range` a `NEXT VALUE FOR` por lote.
+    V083 revoca V082 y da VIEW DEFINITION sobre `v2.ProduccionLotes` y la secuencia (el umbral por defecto se lee del
+    DEFAULT de la columna). Aplicado en VERTEX_V2.
+  - Prueba API: carga, INICIAR, FINALIZAR, PUT m² y CANCELAR en 200; datos de prueba borrados.
+    `programa_modificar_v2` sin probar.
+  - Día 5 frontend: encargos 00–05 hechos; tsc 0 errores, vitest 259/259; 9 pestañas cargan en `localhost:5173`
+    contra v2 (`vx-frontend-v2` en launch.json). Pendientes del día 5 en `PENDIENTES_MEJORA.md`.
+- Siguiente: commit (con «aprobado») de V082, V083, los 2 procedimientos y el frontend; probar `programa_modificar_v2`;
+  decidir los pendientes del día 5 (faltan `sp_vx_rol/usuario/producto_guardar_v2`).
+- Norma retirada (13/12): ya no se frena por límite semanal; el usuario avisa.
+
+## (Hecha 13/12) Siguiente (32.ª) · corregir F1 y lanzar el día 5
+- Hecho 13/12 (31.ª): pruebas de escrituras y `/api/series` → `PRUEBAS_ESCRITURAS_V2.md`. ~29 escrituras OK con fila
+  correcta en base; `/api/series` 0,3–0,5 s; base limpia (solo quedan 40 filas de `v2.Auditoria`).
+- **F1 (500):** `POST /api/produccion/programa` → `app_demo_user` sin UPDATE sobre la SEQUENCE `v2.ProduccionLoteConsecutivo`
+  (`R__sp_vx_lote_siguiente_elegir_v2.sql:117`, V058; `R__sp_vx_programa_modificar_v2.sql` probablemente igual). Agente 09
+  escribe migración `GRANT UPDATE ON SEQUENCE…`, Opus revisa, «sí», aplicar; luego probar lote nuevo: INICIAR, FINALIZAR,
+  CANCELAR y camino feliz de `PUT tramos/:id/m2`.
+- Observaciones (decidir con el usuario): POST Secciones con código repetido sobrescribe (upsert, sin 409); `/api/series`
+  ignora `toma` (solo `inversor_num`); el `.env` del backend dice VERTEX_PRUEBA (v2 entra por variable de launch.json).
+- Día 5: encargos cerrados en `encargos_dia5/` (`00_REGLAS_COMUNES.md` + 00…05). Lanzar 00 solo; con su tabla viejo→nuevo,
+  01–05 en paralelo (agente 07, Sonnet); Opus revisa, tsc + vitest de todo, mostrar en `localhost:5173`. Sin commit.
+- Credenciales de `prueba_v2`: `usuario_prueba_v2.txt` en el scratchpad de la sesión 742812112454 (no versionado).
+
+## (Reemplazada por la 31.ª) Siguiente (30.ª) · escrituras y frontend
+- Probar escrituras (POST/PUT de admin-tablas, sondas, planta, producción) y `/api/series` contra `vx-backend-v2`; luego día 5,
+  frontend contra `CAMBIOS_API_V2_*.md` (8 pestañas, 13 pantallas del administrador). Todo sin commit todavía.
+- Credenciales de `prueba_v2`: copiar `usuario_prueba_v2.txt` del scratchpad anterior (no versionado). En bash, `unset SQLCMDUSER SQLCMDPASSWORD` antes de `sqlcmd -E`.
+
+## (Hecha 13/12) Siguiente (29.ª) · lentitud de rutas en VERTEX_V2, luego escrituras y frontend
+- Leer solo: la sección «Día 4 · backend a `_v2`» (arriba), `EVAL_B_RENDIMIENTO.md` (grep por tabla) y los
+  repositorios de las rutas lentas que se vayan atacando.
+- Arrancar `vx-backend-v2` (launch.json, puerto 3100). Por ruta lenta: plan de ejecución (SET STATISTICS IO/TIME o
+  plan real) en VERTEX_V2 → índice que falta / consulta → agente 09 escribe migración, Opus revisa, «sí», aplicar.
+  Meta: todas < 3 s. Agentes según eficiencia (sin tope de 2).
+- Después: probar escrituras (POST/PUT de admin-tablas, sondas, planta, producción) y `/api/series`; luego día 5,
+  frontend contra `CAMBIOS_API_V2_*.md` (8 pestañas, 13 pantallas del administrador). Todo sin commit todavía.
+
+## (Hecha 13/12) Siguiente (28.ª) · día 4 del plan (cuenta A frontend, cuenta B backend)
 - Backend: ~70 rutas a los `_v2` (llaves numéricas, 38 `sql.UniqueIdentifier`, 9 regex uuid, `admin-tablas`); luego
   frontend (8 pestañas, 13 pantallas del administrador). Firmas nuevas en la cabecera de cada `R__*_v2.sql`.
 - Plan corto y «sí» antes de lanzar agentes; revisar el límite semanal.

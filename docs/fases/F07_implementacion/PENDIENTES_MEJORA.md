@@ -37,3 +37,10 @@ al terminar el avance se toman uno por uno.
 | 30 | 12/12 | Verificador mensual | Ajustar `verificar_minado_mes.sql` a lo aceptado: CEROS giran en paros de línea, STANDBY abierto legítimo, cruce y correctivo en meses distintos. |
 | 31 | 13/12 | Cálculo de estados › tramos T al recalcular | Al recalcular con @completo=1 cambia el número de tramos T (equipo 154: 35 → 1; 155: 43 → 59), igual en el viejo y en v2: la clasificación de tramos no es estable entre el cálculo incremental y el completo. Revisar la regla. | Verificador v2 13/12 |
 | 32 | 13/12 | cambios_estado_listar v2 | Con @limite=5 la vieja devuelve 96 líneas y la v2 160 (probable historial con LECT_SIN_IDENT y EventosRed); confirmar al pasar el backend el día 4. | Verificador v2 13/12 |
+
+## Día 5 frontend v2 (13/12/2026, 32.ª) — decidir al final
+- Usuarios: «+ Agregar» visible pero POST responde 405 (¿ocultar?).
+- Faltan en base `sp_vx_rol_guardar_v2`, `sp_vx_usuario_guardar_v2`, `sp_vx_producto_guardar_v2` (formularios Roles/Usuarios/Productos fallan).
+- Red: plano «receptor de banco» siempre vacío (v2 devuelve `receptores = []`); títulos de `redSvg.ts` nombran tablas viejas.
+- Consola: «Dirección Modbus» con valor por defecto 1 al crear inversor (¿sin valor inicial?); pestaña «Interrupciones» en Cambios de estado (tipo listo, sin UI); `POST …/inversor` puede dar 400 `MOTOR_REQUERIDO` (backend aún no recibe `motor_codigo`).
+- Equipos: `sistema` se muestra «Línea n» si es numérico; confirmar formato real del código.
