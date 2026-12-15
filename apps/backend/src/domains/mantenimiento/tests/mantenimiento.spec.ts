@@ -198,6 +198,20 @@ describe('leerKpi', () => {
     expect(r.porCero.find((f) => f.etiqueta === 'CERO-015')).toBeDefined();
   });
 
+  it('D-07: horas y fallas van a la linea donde estaba el CERO, aunque al cierre este en otra', async () => {
+    repo.leerUbicaciones.mockResolvedValue([{ ...ubic, lugar_linea: 3 }]);
+    repo.leerHorasMes.mockResolvedValue([
+      { equipo_num: 153, codigo: 'CERO-001', linea: 2, seg: 80 * 3600 },
+      { equipo_num: 153, codigo: 'CERO-001', linea: 3, seg: 20 * 3600 },
+    ]);
+    repo.leerFallasMes.mockResolvedValue([{ equipo_num: 153, linea: 2, fallas: 1 }]);
+    const r = await leerKpi({ mes: '2026-09' });
+    expect(r.porLinea[1]).toMatchObject({ horasMarcha: 80, fallas: 1 });
+    expect(r.porLinea[2]).toMatchObject({ horasMarcha: 20, fallas: 0 });
+    expect(r.porCero).toHaveLength(1);
+    expect(r.porCero[0]).toMatchObject({ horasMarcha: 100, fallas: 1 });
+  });
+
   it('400 con mes invalido', async () => {
     for (const mes of [undefined, '2026-13', '2026-7', 'julio']) await expect(leerKpi({ mes })).rejects.toMatchObject({ status: 400 });
   });

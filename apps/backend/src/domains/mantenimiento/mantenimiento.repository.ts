@@ -71,10 +71,14 @@ export interface FilaHorasMes {
   equipo_num: number;
   codigo: string;
   seg: number;
+  /** Linea donde estaba el CERO al leerse (D-07): una fila por CERO y linea; null = fuera de linea */
+  linea?: number | null;
 }
 export interface FilaFallaMes {
   equipo_num: number | null;
   fallas: number;
+  /** Linea donde estaba el CERO al empezar el paro (D-07) */
+  linea?: number | null;
 }
 export interface FilaMttr {
   equipo_num: number | null;
@@ -251,19 +255,22 @@ WHERE p.personal_codigo IS NOT NULL AND p.activo = 1
 ORDER BY p.personal_codigo`;
 
 const SQL_HORAS_MES = `
-SELECT t.equipo_num, t.codigo, SUM(t.seg) AS seg
+SELECT t.equipo_num, t.codigo, t.linea, SUM(t.seg) AS seg
 FROM (
   -- Una vez por instante: si dos inversores reportan el mismo CERO a la vez, MAX(seg_marcha).
-  SELECT e.equipo_num, e.codigo, l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
+  SELECT e.equipo_num, e.codigo, l.instante, MAX(s.numero) AS linea, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
   FROM v2.LecturasInversor5min l
   JOIN v2.Equipos e ON e.equipo_num = l.equipo_num
   JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+  LEFT JOIN v2.Inversores iv ON iv.inversor_num = l.inversor_num
+  LEFT JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+  LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
   CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
   WHERE l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
     AND x.llegada >= @mes_desde AND x.llegada < @mes_hasta
   GROUP BY e.equipo_num, e.codigo, l.instante
 ) t
-GROUP BY t.equipo_num, t.codigo`;
+GROUP BY t.equipo_num, t.codigo, t.linea`;
 
 /** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
 const SQL_ULTIMA_LLEGADA = `
@@ -281,19 +288,30 @@ OPTION (RECOMPILE)`;
 
 // Mes sin lecturas (purgado): v2.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
 const SQL_HORAS_RESUMEN = `
-SELECT e.equipo_num, e.codigo, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
+SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
 FROM v2.ResumenDiarioEquipo r
 JOIN v2.Equipos e ON e.equipo_num = r.equipo_num
 JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+LEFT JOIN v2.Inversores iv ON iv.inversor_num = r.inversor_num
+LEFT JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE r.fecha >= @mes AND r.fecha < DATEADD(MONTH, 1, @mes)
-GROUP BY e.equipo_num, e.codigo`;
+GROUP BY e.equipo_num, e.codigo, s.numero`;
 
+// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que dbo.fn_vx_conexion_en_v2).
 const SQL_FALLAS = `
-SELECT p.equipo_num, COUNT(*) AS fallas
+SELECT p.equipo_num, z.numero AS linea, COUNT(*) AS fallas
 FROM v2.Paros p
 JOIN v2.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
+OUTER APPLY (SELECT TOP 1 s.numero
+             FROM v2.LecturasInversor5min li
+             JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+             JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+             LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+             WHERE li.equipo_num = p.equipo_num AND li.instante <= p.inicio
+             ORDER BY li.instante DESC) z
 WHERE p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta
-GROUP BY p.equipo_num`;
+GROUP BY p.equipo_num, z.numero`;
 
 const SQL_MTTR = `
 SELECT i.equipo_num, DATEDIFF(MINUTE, i.retirado_en, i.regreso_en) / 60.0 AS horas

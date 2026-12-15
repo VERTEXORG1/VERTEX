@@ -227,6 +227,8 @@ export async function leerKpi(entrada: { mes?: unknown }): Promise<RespuestaKpi>
   ]);
   const tolerancia = tol ?? 0;
   const lineaDe = (n: number | null) => (n === null ? null : grupoDe(ubic.find((u) => Number(u.equipo_num) === Number(n))).linea);
+  // D-07: horas y fallas van a la linea donde estaba el CERO en ese momento; sin ese dato, la del cierre del mes.
+  const lineaFila = (f: { equipo_num: number | null; linea?: number | null }) => (f.linea == null ? lineaDe(f.equipo_num) : Number(f.linea));
   const aTiempo = (p: (typeof preventivos)[number]): boolean => {
     const limite = p.fecha_programada
       ? p.fecha_programada.getTime()
@@ -245,15 +247,16 @@ export async function leerKpi(entrada: { mes?: unknown }): Promise<RespuestaKpi>
 
   const porLinea: KpiFila[] = [];
   for (let l = 1; l <= 6; l++) {
-    const hs = horas.filter((h) => lineaDe(Number(h.equipo_num)) === l);
+    const hs = horas.filter((h) => lineaFila(h) === l);
     const pv = prevValidos.filter((p) => lineaDe(p.equipo_num) === l);
     porLinea.push(filaKpi(`L${l}`, horas.length ? hs.reduce((a, h) => a + Number(h.seg), 0) / 3600 : null,
-      fallas.filter((f) => lineaDe(f.equipo_num) === l).reduce((a, f) => a + Number(f.fallas), 0),
+      fallas.filter((f) => lineaFila(f) === l).reduce((a, f) => a + Number(f.fallas), 0),
       mttr.filter((x) => lineaDe(x.equipo_num) === l).map((x) => Number(x.horas)), pv.length ? pv.map(aTiempo) : null));
   }
 
   // Todos los CEROS (ubicaciones) mas los que solo aparezcan en las horas; sin horas en el mes = 0 h (con datos del mes) o null (mes sin datos).
-  const segPorNum = new Map(horas.map((h) => [Number(h.equipo_num), Number(h.seg)]));
+  const segPorNum = new Map<number, number>();
+  for (const h of horas) segPorNum.set(Number(h.equipo_num), (segPorNum.get(Number(h.equipo_num)) ?? 0) + Number(h.seg));
   const ceros = new Map<number, string>(ubic.map((u) => [Number(u.equipo_num), u.codigo]));
   for (const h of horas) if (!ceros.has(Number(h.equipo_num))) ceros.set(Number(h.equipo_num), h.codigo);
   const porCero = [...ceros]

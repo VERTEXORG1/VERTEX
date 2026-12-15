@@ -48,7 +48,27 @@ ORDER BY l.numero, t.orden`;
 
 // estado: sesion de marcha abierta = MARCHA; con sesiones pero ninguna abierta = PARO; sin sesiones = NULL.
 // lote: lote EN_PROCESO de la linea del CERO (ubicacion LINEA_n). CERO = TiposEquipo.grupo 'CERO'.
-const SQL_CEROS = `
+// Lugar y caja vigentes ahora (vistas) o, con periodo pasado, los de ese instante (@en; misma regla de vw_EquipoLugarVigente_v2).
+const LUGAR_HOY = 'LEFT JOIN dbo.vw_EquipoLugarVigente_v2 lv ON lv.equipo_num = e.equipo_num';
+const LUGAR_EN = `
+OUTER APPLY (SELECT TOP 1 cj2.sistema_id
+             FROM v2.MovimientosEquipo mv
+             JOIN v2.Inversores iv ON iv.inversor_num = mv.inversor_num
+             JOIN v2.Cajas cj2 ON cj2.caja_num = iv.caja_num
+             WHERE mv.equipo_num = e.equipo_num AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
+             ORDER BY mv.desde DESC, mv.inversor_num) tm
+OUTER APPLY (SELECT TOP 1 mv.ubicacion_id
+             FROM v2.MovimientosEquipo mv
+             WHERE mv.equipo_num = e.equipo_num AND mv.ubicacion_id IS NOT NULL AND mv.fuente IN ('MANUAL', 'BALIZA')
+               AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
+             ORDER BY mv.desde DESC) ub
+OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM v2.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
+    (SELECT TOP 1 x.ubicacion_id FROM v2.Ubicaciones x
+     WHERE x.sistema_id = tm.sistema_id AND x.activa = 1
+     ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
+    ub.ubicacion_id,
+    (SELECT TOP 1 d.ubicacion_id FROM v2.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
+const sqlCeros = (pasado: boolean) => `
 SELECT e.codigo, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_mac,
        CASE WHEN ses.sesion_id IS NULL THEN NULL
             WHEN ses.fin IS NULL THEN 'MARCHA' ELSE 'PARO' END AS estado,
@@ -56,9 +76,9 @@ SELECT e.codigo, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_ma
        r.rssi_prom_dbm AS rssi, r.instante AS rssi_ts
 FROM v2.Equipos e
 JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-LEFT JOIN dbo.vw_EquipoLugarVigente_v2 lv ON lv.equipo_num = e.equipo_num
+${pasado ? LUGAR_EN : LUGAR_HOY}
 OUTER APPLY (SELECT TOP 1 x.caja_num, x.caja_codigo
-             FROM dbo.vw_NodoEquiposVigente_v2 x
+             FROM ${pasado ? 'dbo.fn_vx_conexion_en_v2(@en)' : 'dbo.vw_NodoEquiposVigente_v2'} x
              WHERE x.equipo_num = e.equipo_num
              ORDER BY x.conectado_desde DESC) nv
 LEFT JOIN v2.Cajas cj ON cj.caja_num = nv.caja_num
@@ -116,10 +136,14 @@ export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = n
     };
     const ult = (await consulta<{ instante: Date | null }>(SQL_DATOS_HASTA, (rq) => rq.input('tope', sql.DateTime2(3), hasta ?? new Date('9999-12-31T00:00:00Z'))))[0]?.instante ?? null;
     const ref = ult && ult.getTime() < ahora.getTime() ? ult : ahora;
+    const pasado = hasta !== null && hasta.getTime() < ahora.getTime(); // D-09: la ubicacion es la del cierre del periodo
     const [lineas, tramos, ceros, apagadas, nodos] = await Promise.all([
       consulta<FilaLinea>(SQL_LINEAS),
       consulta<FilaTramo>(SQL_TRAMOS),
-      consulta<FilaCero>(SQL_CEROS, (rq) => rq.input('datos', sql.DateTime2(3), ult ?? new Date(0))),
+      consulta<FilaCero>(sqlCeros(pasado), (rq) => {
+        rq.input('datos', sql.DateTime2(3), ult ?? new Date(0));
+        if (pasado) rq.input('en', sql.DateTime2(3), hasta);
+      }),
       consulta<{ linea: number }>(SQL_APAGADAS, (rq) => rq.input('ref', sql.DateTime2(3), ref)),
       consulta<FilaNodosLinea>(SQL_NODOS_SENAL, (rq) => rq.input('datos', sql.DateTime2(3), ult ?? new Date(0))),
     ]);
