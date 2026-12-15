@@ -298,9 +298,10 @@ LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte
 WHERE r.fecha >= @mes AND r.fecha < DATEADD(MONTH, 1, @mes)
 GROUP BY e.equipo_num, e.codigo, s.numero`;
 
-// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que dbo.fn_vx_conexion_en_v2).
+// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que dbo.fn_vx_conexion_en_v2);
+// paro sin equipo (para la linea completa): la linea del propio paro.
 const SQL_FALLAS = `
-SELECT p.equipo_num, z.numero AS linea, COUNT(*) AS fallas
+SELECT p.equipo_num, COALESCE(z.numero, sp.numero) AS linea, COUNT(*) AS fallas
 FROM v2.Paros p
 JOIN v2.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
 OUTER APPLY (SELECT TOP 1 s.numero
@@ -310,8 +311,9 @@ OUTER APPLY (SELECT TOP 1 s.numero
              LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
              WHERE li.equipo_num = p.equipo_num AND li.instante <= p.inicio
              ORDER BY li.instante DESC) z
+LEFT JOIN v2.Sistemas sp ON p.equipo_num IS NULL AND sp.sistema_id = p.sistema_id AND sp.tipo = 'transporte'
 WHERE p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta
-GROUP BY p.equipo_num, z.numero`;
+GROUP BY p.equipo_num, COALESCE(z.numero, sp.numero)`;
 
 const SQL_MTTR = `
 SELECT i.equipo_num, DATEDIFF(MINUTE, i.retirado_en, i.regreso_en) / 60.0 AS horas

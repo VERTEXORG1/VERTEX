@@ -73,10 +73,13 @@
 - **Bloque 3 (15/12), commit `5a4b36d`, sin push:** solo errores de cálculo, por decisión del usuario. D-07: horas y fallas por línea según dónde estaba el CERO en
   ese momento (septiembre L2: 4.162,8 h y 1 falla). D-09: con período pasado, el árbol usa la ubicación del cierre (L2-C09: CERO-069 en septiembre,
   CERO-055 hoy). 424 pruebas del backend pasan. Falta verlo en pantalla.
+- **Fallas de línea completa (15/12), sin commit:** Mantenimiento por línea también cuenta los paros con falla sin equipo, en la línea del paro. Planta y suma
+  de líneas coinciden de julio a diciembre (septiembre 19 = 19; L2: 5 fallas, MTBF 832,6 h).
 - **Descartado:** los 7 correctivos sin regreso son del minado y se dejan así; el MTTR calcula bien (retiro a regreso) y solo cuenta los que lo tienen.
 - **Siguiente:** bloque 4: push y despliegue, con permiso expreso (llevar V085).
 - **Mejoras anotadas:** «Anotar causa» de la Bandeja solo avisa, no guarda (al programarla, guardar en los paros de los dos motores); la gráfica de un caso
   en un CERO doble mezcla las lecturas de los dos motores.
-- **Por decidir:** si Mantenimiento por línea suma las fallas que paran la línea completa (`v2.Paros.alcance = SISTEMA`); hoy solo suma las
-  de CEROS: en septiembre la planta cuenta 19 y las líneas 4. También, qué mide el contador general de cada línea.
+- **Mejoras (paros de línea):** mostrar las horas paradas por línea en Mantenimiento; comprobar que el registro real de un paro pida el equipo o tramo
+  que lo causó (en los 60 paros demo está vacío, es del minado y se deja).
+- **Por decidir:** qué mide el contador general de cada línea.
 - **Archivos a leer:** solo esta sección. D-07 y D-09: hoja «Diferencias halladas» de `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx` (solo esas dos filas).

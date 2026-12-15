@@ -212,6 +212,16 @@ describe('leerKpi', () => {
     expect(r.porCero[0]).toMatchObject({ horasMarcha: 100, fallas: 1 });
   });
 
+  it('las fallas que paran la linea completa (sin equipo) suman a su linea y no a un CERO', async () => {
+    repo.leerUbicaciones.mockResolvedValue([ubic]);
+    repo.leerHorasMes.mockResolvedValue([{ equipo_num: 153, codigo: 'CERO-001', linea: 2, seg: 100 * 3600 }]);
+    repo.leerFallasMes.mockResolvedValue([{ equipo_num: 153, linea: 2, fallas: 1 }, { equipo_num: null, linea: 2, fallas: 3 }]);
+    const r = await leerKpi({ mes: '2026-09' });
+    expect(r.planta.fallas).toBe(4);
+    expect(r.porLinea[1]).toMatchObject({ fallas: 4, mtbf: 25 });
+    expect(r.porCero[0]).toMatchObject({ fallas: 1, mtbf: 100 });
+  });
+
   it('400 con mes invalido', async () => {
     for (const mes of [undefined, '2026-13', '2026-7', 'julio']) await expect(leerKpi({ mes })).rejects.toMatchObject({ status: 400 });
   });
