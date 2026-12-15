@@ -97,7 +97,8 @@ export function segmentosPorMes(desde: Date, hasta: Date): { ini: Date; fin: Dat
 }
 
 async function resolverPeriodo(entrada: EntradaEnergia, ahora: Date) {
-  if (entrada.lote !== undefined && entrada.lote !== '') {
+  const conLote = entrada.lote !== undefined && entrada.lote !== '';
+  if (conLote) {
     const s = String(entrada.lote);
     if (!/^\d{1,9}$/.test(s) || Number(s) < 1) throw new ErrorEnergia(400, '«lote» debe ser un número de lote.');
     const l = await repo.leerLote(Number(s));
@@ -106,6 +107,16 @@ async function resolverPeriodo(entrada: EntradaEnergia, ahora: Date) {
     if (!d) throw new ErrorEnergia(400, 'El lote aún no tiene fecha de inicio.');
     let h = l.fin_real ?? ahora;
     if (h.getTime() <= d.getTime()) h = new Date(d.getTime() + 60_000);
+    // Con «desde»+«hasta» el lote cuenta solo lo que cae dentro de ese período (p. ej. un mes)
+    const pd = fechaIso(entrada.desde, 'desde');
+    const ph = fechaIso(entrada.hasta, 'hasta');
+    if (pd || ph) {
+      if (!pd || !ph) throw new ErrorEnergia(400, 'Indique «desde» y «hasta» juntos.');
+      const ini = new Date(Math.max(d.getTime(), pd.getTime()));
+      const fin = new Date(Math.min(h.getTime(), ph.getTime()));
+      if (fin.getTime() <= ini.getTime()) throw new ErrorEnergia(400, 'El lote no tiene consumo dentro del período pedido.');
+      return { desde: ini, hasta: fin, modo: 'lote' as const, loteId: l.lote_id, soloLinea: l.linea };
+    }
     return { desde: d, hasta: h, modo: 'lote' as const, loteId: l.lote_id, soloLinea: l.linea };
   }
   const d = fechaIso(entrada.desde, 'desde');
@@ -140,7 +151,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   const mesHasta = inicioMes(new Date(hasta.getTime() - 1));
   const fechaMes = (i: Date) => new Date(`${claveMes(i)}-01T00:00:00Z`);
 
-  const [segmentos, equiposRaw, cajasSegs, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora, ultimoInstante] =
+  const [segmentos, equiposRaw, cajasSegs, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora, ultimoInstante, kwhLotesRaw] =
     await Promise.all([
       Promise.all(segs.map((s) => repo.leerEnergia(s.ini, s.fin, soloLinea))),
       repo.leerEquipos(),
@@ -159,6 +170,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
       repo.leerRepuestos(desde, hasta, soloLinea),
       verCostos ? repo.leerPrecioHora(diaColombia(new Date(hasta.getTime() - 1))) : Promise.resolve(null),
       repo.leerUltimoInstante(),
+      modo === 'mes' ? repo.leerEnergiaLotes(desde, hasta, ahora) : Promise.resolve([]),
     ]);
 
   const cajas = unirCajas(cajasSegs.flat());
@@ -259,10 +271,25 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   }));
 
   // --- Lotes y selector
+  // kWh por línea (CEROS + tramos + otros: mismo criterio que equipos[].porLinea) y por lote recortado al período
+  const kwhLineaTotal = new Map<number, number>();
+  for (const f of [...energiaPlana, ...otrosSegs.flat()]) {
+    const l = f.linea ?? 0;
+    if (l > 0) kwhLineaTotal.set(l, (kwhLineaTotal.get(l) ?? 0) + Number(f.kwh ?? 0));
+  }
+  const kwhLote = new Map((kwhLotesRaw ?? []).map((x) => [Number(x.lote_id), redondeo(Number(x.kwh ?? 0))]));
   const lotes: LoteOpcion[] = lotesRaw.map((l: FilaLote) => ({
     loteId: l.lote_id, codigo: l.codigo, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
     desde: iso(l.inicio_real ?? l.inicio_prog), hasta: iso(l.fin_real),
+    ...(modo === 'mes' ? { kwhPeriodo: kwhLote.get(l.lote_id) ?? null } : {}),
   }));
+  const sinLote = modo === 'mes'
+    ? [...kwhLineaTotal.entries()].sort((a, b) => a[0] - b[0]).map(([linea, total]) => {
+        const enLotes = lotes.filter((l) => l.linea === linea).reduce((a, l) => a + (l.kwhPeriodo ?? 0), 0);
+        const x = redondeo(total - enLotes);
+        return { linea, kwh: Math.abs(x) < 0.05 ? 0 : x };
+      })
+    : undefined;
   const loteDeLinea = (linea: number): string | null => {
     let mejor: FilaLote | null = null;
     let max = 0;
@@ -339,6 +366,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     desde: desde.toISOString(), hasta: hasta.toISOString(), modo, loteId, soloLinea, verCostos,
     tarifaVigente: verCostos && tarifaFin ? num(tarifaFin.cop_kwh) : null,
     flujo: { totalKwh: totalKwh === null ? null : redondeo(totalKwh), lineas, ceros, horasPeriodo },
+    ...(sinLote ? { sinLote } : {}),
     lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe, equipos: equiposOut,
   };
 }

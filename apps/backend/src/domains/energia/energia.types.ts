@@ -40,6 +40,8 @@ export interface LoteOpcion {
   formato: string;
   desde: string | null; // inicio_real ?? inicio_prog
   hasta: string | null; // fin_real; null = en curso
+  /** Solo modo 'mes': kWh de la línea del lote (CEROS + tramos + otros) dentro de [max(inicio lote, desde), min(fin lote, hasta)]; null si no se cruza con el período */
+  kwhPeriodo?: number | null;
 }
 
 export interface Medidor {
@@ -110,6 +112,8 @@ export interface RespuestaEnergiaC3 {
     /** Horas del período con datos (hasta min(hasta, ahora, última lectura + 5 min)); null si ≤ 0 */
     horasPeriodo: number | null;
   };
+  /** Solo modo 'mes': kWh de cada línea con consumo fuera de todo lote (cambios de producto) = kWh de la línea − Σ kwhPeriodo de sus lotes */
+  sinLote?: { linea: number; kwh: number | null }[];
   lotes: LoteOpcion[]; // lotes que tocan los meses del período (selector «Por lote»)
   medidores: Medidor[]; // [] si la base no tiene medidores
   precios: { tarifas: Tarifa[]; productos: PrecioProducto[] }; // productos [] (PreciosProducto vacía hoy)

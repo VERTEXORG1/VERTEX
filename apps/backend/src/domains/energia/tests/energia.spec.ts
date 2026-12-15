@@ -6,7 +6,7 @@ import { createApp } from '../../../app';
 const repo = vi.hoisted(() => ({
   leerEnergia: vi.fn(), leerEquipos: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
   leerLotes: vi.fn(), leerLote: vi.fn(), leerUltimoLote: vi.fn(), leerTarifas: vi.fn(), leerPrecios: vi.fn(), leerMedidores: vi.fn(),
-  leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(), leerUltimoInstante: vi.fn(),
+  leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(), leerUltimoInstante: vi.fn(), leerEnergiaLotes: vi.fn(),
 }));
 vi.mock('../energia.repository', () => repo);
 
@@ -45,6 +45,7 @@ beforeEach(() => {
   repo.leerRepuestos.mockResolvedValue([]);
   repo.leerPrecioHora.mockResolvedValue(null);
   repo.leerUltimoInstante.mockResolvedValue(D('2026-08-01T04:58:00Z'));
+  repo.leerEnergiaLotes.mockResolvedValue([]);
 });
 
 describe('leerEnergiaC3 (mes)', () => {
@@ -178,6 +179,44 @@ describe('modo lote', () => {
   it('lote inexistente 404 y no numérico 400', async () => {
     await expect(leerEnergiaC3({ lote: '999' }, true, AHORA)).rejects.toMatchObject({ status: 404 });
     await expect(leerEnergiaC3({ lote: 'abc' }, true, AHORA)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('lote recortado por período y sinLote', () => {
+  it('lote con desde/hasta: [max(inicio,desde), min(fin,hasta)], modo lote y su línea', async () => {
+    repo.leerLote.mockResolvedValue({ ...lote, inicio_real: D('2026-07-25T10:00:00Z'), fin_real: D('2026-08-10T10:00:00Z') });
+    const r = await leerEnergiaC3({ lote: '158', desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' }, true, AHORA);
+    expect(r).toMatchObject({ modo: 'lote', loteId: 158, soloLinea: 2, desde: '2026-08-01T05:00:00.000Z', hasta: '2026-08-10T10:00:00.000Z' });
+    expect(r.sinLote).toBeUndefined();
+    expect(repo.leerEnergiaLotes).not.toHaveBeenCalled();
+    // el lote entero cabe dentro del período: no se recorta
+    repo.leerLote.mockResolvedValue(lote);
+    const r2 = await leerEnergiaC3({ lote: '158', desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' }, true, AHORA);
+    expect(r2).toMatchObject({ desde: '2026-07-01T19:05:00.000Z', hasta: '2026-07-21T13:00:00.000Z' });
+  });
+  it('intersección vacía 400 y desde sin hasta 400', async () => {
+    repo.leerLote.mockResolvedValue(lote);
+    await expect(leerEnergiaC3({ lote: '158', desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' }, true, AHORA)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/dentro del período/) });
+    await expect(leerEnergiaC3({ lote: '158', desde: '2026-07-01T05:00:00Z' }, true, AHORA)).rejects.toMatchObject({ status: 400 });
+  });
+  it('kwhPeriodo por lote y sinLote: Σ lotes + sinLote = total de la línea', async () => {
+    repo.leerEnergia.mockResolvedValue({ ceros: [e(2, 10, 'CERO-010', 300, 3600), e(1, 11, 'CERO-011', 100, 3600)], otros: [{ linea: 2, equipo_num: 200, kwh: 12.5 }] });
+    repo.leerLotes.mockResolvedValue([lote, { ...lote, lote_id: 159, codigo: 'L2-2607-02', inicio_real: D('2026-07-22T00:00:00Z'), fin_real: D('2026-07-30T00:00:00Z') }]);
+    repo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 200.123 }, { lote_id: 159, kwh: 100 }]);
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    expect(repo.leerEnergiaLotes).toHaveBeenCalledTimes(1);
+    expect(r.lotes.map((l) => l.kwhPeriodo)).toEqual([200.123, 100]);
+    expect(r.sinLote).toEqual([{ linea: 1, kwh: 100 }, { linea: 2, kwh: 12.377 }]);
+    const total2 = r.equipos!.flatMap((q) => q.porLinea.filter((p) => p.linea === 2)).reduce((a, p) => a + p.kwh, 0);
+    expect(200.123 + 100 + r.sinLote![1].kwh!).toBeCloseTo(total2, 3);
+  });
+  it('lote sin cruce con el período: kwhPeriodo null; diferencia de redondeo < 0,05 = 0', async () => {
+    repo.leerEnergia.mockResolvedValue({ ceros: [e(2, 10, 'CERO-010', 300, 3600)], otros: [] });
+    repo.leerLotes.mockResolvedValue([lote, { ...lote, lote_id: 160, linea: 2 }]);
+    repo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 299.98 }]);
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    expect(r.lotes.map((l) => l.kwhPeriodo)).toEqual([299.98, null]);
+    expect(r.sinLote).toEqual([{ linea: 2, kwh: 0 }]);
   });
 });
 

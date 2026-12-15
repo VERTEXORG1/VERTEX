@@ -116,7 +116,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
       const kT = suma(its.filter((x) => enOn(k, x.id)).flatMap((x) => (hayEq ? (lsel ? [lsel] : [1, 2, 3, 4, 5, 6]).map((n) => ap(x, n)) : [x.kwh])));
       if (on && kT != null) tot += kT;
       return `<div class="entipo"><label><input type="checkbox" data-etipo="${k}" ${on ? 'checked' : ''}> ${esc(nom)} <small>${its.length}</small></label><b>${kT == null ? '—' : fk(kT) + ' kWh'}</b><button type="button" class="enx" data-eopen="${k}" aria-label="Ver uno por uno" title="Ver uno por uno" aria-expanded="${ab}">${ab ? '▾' : '▸'}</button></div>` +
-        (ab ? `<div class="enits">${its.map((x) => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${k}:${esc(x.id)}" ${enOn(k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${esc(x.n)}<b>${kx(x) == null ? '—' : fk(kx(x))}</b></label>`).join('')}</div>` : '');
+        (ab ? `<div class="enits">${its.length > 1 ? `<label class="todos${on ? '' : ' off'}"><input type="checkbox" data-etodos="${its.map((x) => `${k}:${esc(x.id)}`).join('|')}" ${its.every((x) => enOn(k, x.id)) ? 'checked' : ''} ${on ? '' : 'disabled'}> Todos<b>${its.filter((x) => enOn(k, x.id)).length} de ${its.length}</b></label>` : ''}${its.map((x) => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${k}:${esc(x.id)}" ${enOn(k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${esc(x.n)}<b>${kx(x) == null ? '—' : fk(kx(x))}</b></label>`).join('')}</div>` : '');
     }).join('');
     const sop = '<div class="entipo" title="Aún no hay soportes en el modelo de datos"><label style="opacity:.45;cursor:default"><input type="checkbox" disabled title="Aún no hay soportes en el modelo de datos"> Soportes <small>0</small></label><b>sin dato</b></div>';
     return `${filas}${sop}<div class="entot"><span>Total marcado</span><b>${fk(tot)} kWh</b></div>`;
@@ -142,7 +142,6 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     const conCero = new Set<number>([...(ITEMS.get('CERO') ?? []).map((x) => x.linea), ...R.flujo.ceros.map((c) => c.linea)].filter((x): x is number => x != null));
     const pesoLinea = (n: number, soloMarcados: boolean): number =>
       TIPOS_EQ.reduce((a, [k]) => a + (ITEMS.get(k) ?? []).filter((x) => x.linea === n && (!soloMarcados || enOn(k, x.id))).length * pesoEq(k), 0);
-    const pesoTotal = LS.filter((l) => conCero.has(l.linea)).reduce((a, l) => a + pesoLinea(l.linea, false), 0);
     const tot = suma(ls.map(kLinea));
     const dias = hP != null ? (Math.abs(hP / 24 - Math.round(hP / 24)) < 0.05 ? String(Math.round(hP / 24)) : fx(hP / 24, 1)) : null;
     let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" role="img" data-fit="energia" aria-label="Flujo de energía">`;
@@ -173,12 +172,24 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
       const n = L.linea, cy = 7 + RH * i + RH / 2 - 8, k = kL[i], a = k != null && k > 0;
       const enUso = (!R.soloLinea || R.soloLinea === n) && (!lsel || lsel === n);
       const col = a ? LCOLV[n] : '#3D4E54', pc = k != null && totAll != null && totAll > 0 ? (k / totAll) * 100 : null;
-      const pm = conCero.has(n) ? pesoLinea(n, true) : 0, cable = pm > 0, pw = pesoTotal > 0 ? (pm / pesoTotal) * 100 : 0, wd = 3.1 + pw * 0.072;
+      const pm = conCero.has(n) ? pesoLinea(n, true) : 0, cable = pm > 0, pl = pesoLinea(n, false), wd = 3.1 + 1.8 * (pl > 0 ? pm / pl : 0); // 14/12: grosor por lo marcado de la propia línea; no engorda al ver una sola línea o un lote
       const kT = kLineaTodos(L), op = (kT != null && kT > 0 && k != null ? 0.4 + 0.6 * Math.min(1, k / kT) : 0.4).toFixed(2);
       const p = `M495 ${my}C555 ${my} 545 ${cy} 605 ${cy}`;
-      const vh = xh(k, hP) === '—' ? '—' : xh(k, hP) + ' kWh por hora';
       s += `<g opacity="${enUso ? 1 : 0.3}" data-fila="${n}"><path d="${p}" stroke="#7A4A2A" stroke-width="${wd.toFixed(1)}" fill="none" opacity="0.4"/>${cable ? `<path d="${p}" class="powl" style="stroke-width:${wd.toFixed(1)};opacity:${op}"/>` : ''}`;
-      s += `<rect x="605" y="${cy - 31}" width="235" height="62" class="hb" ${lsel === n ? 'style="stroke:#2BE0F0;stroke-width:3"' : ''}/><text x="620" y="${cy + 7}" style="${MONO}" font-weight="700" font-size="21" fill="${col}">L${n}</text><text x="827" y="${vh === '—' ? cy + 6 : cy - 2}" text-anchor="end" style="${MONO}" font-size="${fit(vh, 17.5, 172, true)}" fill="#DCE6E2">${vh}</text>${vh === '—' ? '' : `<text x="827" y="${cy + 19}" text-anchor="end" font-size="13.5" fill="${G}">${k === kT ? 'promedio de toda la línea' : 'promedio de lo marcado'}</text>`}`;
+      /* Caja de la línea: clic = elegir la línea (total); la flecha ▾ abre la lista de lotes (EnergiaC3 atiende [data-lflecha]) */
+      const lotL = E.modo === 'lote' && E.loteSel != null ? (E.lotes.find((l) => l.loteId === E.loteSel) ?? R.lotes.find((l) => l.loteId === E.loteSel)) : undefined;
+      const delLote = lotL != null && lotL.linea === n;
+      // Sin lote elegido (opción A, 14/12): se nombra el lote que corría al empezar el período, pero las cifras siguen siendo del mes
+      const delMesL = delLote ? [] : E.lotes.filter((l) => l.linea === n).sort((a, b) => (a.desde ?? '').localeCompare(b.desde ?? ''));
+      const primero = delMesL[0];
+      const nomFull = delLote ? `${lotL.codigo} · ${lotL.producto} ${lotL.formato}` : primero ? `${primero.codigo} · ${primero.producto} ${primero.formato}${delMesL.length > 1 ? ` · y ${delMesL.length - 1} más` : ''}` : 'Sin lotes';
+      const fs = Math.max(12, Math.min(17, 190 / (nomFull.length * 0.55))), maxCh = Math.floor(190 / (fs * 0.55));
+      const nomVer = nomFull.length > maxCh ? nomFull.slice(0, Math.max(1, maxCh - 1)) + '…' : nomFull;
+      const cual = k !== kT ? 'promedio de lo marcado' : delLote ? 'promedio del lote' : 'promedio de la línea';
+      const xv = xh(k, hP);
+      const marca = xv === '—' ? '—' : `${xv} kWh ${cual}`;
+      const tit = delLote ? nomFull : primero ? `Todos (mes completo) · lotes: ${delMesL.map((l) => `${l.codigo} · ${l.producto} ${l.formato}`).join(' | ')}` : 'Todos (mes completo)';
+      s += `<g data-lcaja="${n}" role="button" tabindex="0" aria-label="Línea ${n}: ${esc(delLote ? nomFull : 'Todos')}" style="cursor:pointer"><title>${esc(tit)}</title><rect x="605" y="${cy - 31}" width="235" height="62" class="hb" ${lsel === n ? 'style="stroke:#2BE0F0;stroke-width:3"' : ''}/><text x="617" y="${cy - 12}" style="${MONO}" font-weight="700" font-size="14" fill="${col}">L${n}</text><text class="enMarca" x="645" y="${cy - 12}" font-size="${fit(marca, 11.5, 188)}" fill="#B4C7C3">${esc(marca)}</text><text class="enNomL" x="617" y="${cy + 17}" font-size="${fs.toFixed(1)}" font-weight="600" fill="#F0F6F4">${esc(nomVer)}</text><g data-lflecha="${n}" role="button" tabindex="0" aria-haspopup="true" aria-label="Línea ${n}: abrir lista de lotes" style="cursor:pointer"><title>Lotes de la línea ${n}</title><rect x="808" y="${cy - 2}" width="30" height="31" fill="transparent"/><text class="enFl" x="823" y="${cy + 19}" text-anchor="middle" font-size="17" fill="#2BE0F0">▾</text></g></g>`;
       s += `<text x="852" y="${cy + 8}" style="${MONO}" font-size="21" font-weight="700" fill="${a ? '#F2C94C' : '#506468'}">${pc != null ? fx(pc, 1) + ' %' : '—'}</text>`;
       if (enOn('TRAMO') && (conCero.has(n) || cerosDeLinea(R, n).length > 0)) {
         (ITEMS.get('TRAMO') ?? []).filter((x) => enLin(x, n)).sort((u, v) => u.id.localeCompare(v.id)).slice(0, TR_MAX).forEach((x, t) => {

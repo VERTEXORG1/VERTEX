@@ -2,8 +2,8 @@
  * Contrato de la pestaña Energía y costos del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
  * GET /api/energia/c3?desde=<ISO>&hasta=<ISO>[&lote=<loteId>]
  *   - Sin período: igual que Producción (mes Colombia del último lote ≤ ahora; si no hay, mes en curso). Período ≤ 62 días.
- *   - Con `lote` («Por lote / producto» del boceto): el período pasa a ser [inicio_real, fin_real ?? ahora] del lote y solo
- *     cuenta su línea (soloLinea).
+ *   - Con `lote` (+ `desde`/`hasta` del período global): el lote se recorta a ese período (su intersección con el mes) y solo
+ *     cuenta su línea (soloLinea). Se elige desde la caja de cada línea del dibujo (lista: Todos · lotes · «Sin lote»).
  * Solo lectura. Horas UTC ISO. Lo que la base no tiene va en null → «—». Pesos solo con VER_COSTOS (mismo criterio que
  * Bandeja); sin permiso: verCostos = false y TODOS los campos en COP van en null (pantalla: candado del boceto).
  * Selección global (como las demás pestañas): línea elegida → su fila resaltada, las demás al 30 %; CERO elegido → aro cian.
@@ -50,6 +50,8 @@ export interface LoteOpcion {
   formato: string;
   desde: string | null; // inicio_real ?? inicio_prog
   hasta: string | null; // fin_real; null = en curso
+  /** kWh del lote dentro del período (modo mes); null/ausente → «—». Opcional: lo añade el backend */
+  kwhPeriodo?: number | null;
 }
 
 export interface Medidor {
@@ -125,6 +127,8 @@ export interface RespuestaEnergiaC3 {
   precios: { tarifas: Tarifa[]; productos: PrecioProducto[] }; // productos [] (PreciosProducto vacía hoy)
   oportunidad: FilaOportunidad[]; // siempre 1–6; vw_CostoOportunidad vacía → campos null
   informe: FilaInforme[]; // siempre 1–6
+  /** Modo mes: kWh de cada línea en el período fuera de todo lote (cambio de producto); null/ausente → «—». Opcional */
+  sinLote?: { linea: number; kwh: number | null }[];
   /** Selector de equipos por tipo: todos los equipos activos (CERO, TRAMO, OTRO), kWh del período o null sin corriente minada */
   equipos?: EquipoEnergia[];
 }

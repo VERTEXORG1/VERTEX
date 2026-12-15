@@ -59,6 +59,25 @@ JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
 ORDER BY x.linea, eq.codigo
 OPTION (RECOMPILE);`;
 
+// kWh por lote (CEROS + tramos + otros de su línea) dentro de [max(inicio lote, @desde), min(fin_real ?? @ahora, @hasta)): una sola pasada por las lecturas.
+const SQL_ENERGIA_LOTES = `
+SET NOCOUNT ON;
+SELECT iv.inversor_num, ln.numero AS linea INTO #iv
+FROM v2.Inversores iv
+JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte';
+SELECT w.lote_id, CAST(SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) / 1000.0 AS DECIMAL(14, 3)) AS kwh
+FROM (SELECT l.lote_id, ln.numero AS linea,
+             CASE WHEN COALESCE(l.inicio_real, l.inicio_prog) > @desde THEN COALESCE(l.inicio_real, l.inicio_prog) ELSE @desde END AS ini,
+             CASE WHEN COALESCE(l.fin_real, @ahora) < @hasta THEN COALESCE(l.fin_real, @ahora) ELSE @hasta END AS fin
+      FROM v2.ProduccionLotes l JOIN v2.Sistemas ln ON ln.sistema_id = l.sistema_id
+      WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) IS NOT NULL) w
+JOIN #iv i ON i.linea = w.linea
+JOIN v2.LecturasInversor5min li ON li.inversor_num = i.inversor_num AND li.equipo_num IS NOT NULL AND li.instante >= w.ini AND li.instante < w.fin
+WHERE w.ini < w.fin
+GROUP BY w.lote_id
+OPTION (RECOMPILE);`;
+
 // Último instante con lectura (va por la PK: inmediata)
 const SQL_ULTIMO_INSTANTE = `SELECT MAX(instante) AS instante FROM v2.LecturasInversor5min`;
 
@@ -199,6 +218,8 @@ export async function leerEnergia(desde: Date, hasta: Date, linea: number | null
   const filas = await consulta<FilaEnergiaCero & { es_cero: boolean }>(SQL_ENERGIA, { desde, hasta, linea });
   return { ceros: filas.filter((f) => f.es_cero), otros: filas.filter((f) => !f.es_cero) };
 }
+export interface FilaEnergiaLote { lote_id: number; kwh: number | null }
+export const leerEnergiaLotes = (desde: Date, hasta: Date, ahora: Date) => consulta<FilaEnergiaLote>(SQL_ENERGIA_LOTES, { desde, hasta, ahora });
 export async function leerUltimoInstante(): Promise<Date | null> {
   return (await consulta<{ instante: Date | null }>(SQL_ULTIMO_INSTANTE))[0]?.instante ?? null;
 }

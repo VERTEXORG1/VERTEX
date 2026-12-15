@@ -100,9 +100,10 @@ describe('Energía y costos (boceto con datos reales)', () => {
   });
 
   it('escapa textos de la base', () => {
-    vista({ modo: 'lote', loteSel: 7 });
-    expect(screen.getByRole('button', { name: /^Lote/ }).textContent).toBe('L2-2612-01 · Travertino <b> 45×90 ▾');
-    expect(document.querySelector('.enSel b')).toBeNull();
+    const { container } = vista({ modo: 'lote', loteSel: 7 });
+    expect(container.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toBe('L2-2612-01 · Travertino <b>…');
+    expect(container.querySelector('[data-lcaja="2"] > title')!.textContent).toBe('L2-2612-01 · Travertino <b> 45×90');
+    expect(container.querySelector('[data-lcaja="2"] b')).toBeNull();
   });
 });
 
@@ -125,6 +126,126 @@ describe('Menú «Agregar equipos»', () => {
     expect(container.querySelector('[data-cero="CERO-021"] .fan.on')).toBeNull();
     fireEvent.click(document.querySelector('[data-etipo="CERO"]')!);
     expect(container.querySelector('svg')!.textContent).toContain('— kWh');
+  });
+});
+
+describe('Botón «Todas las líneas» en la franja', () => {
+  it('es un solo botón (sin lista): llama onLinea(null) y se marca activo solo sin línea elegida', () => {
+    const onLinea = vi.fn();
+    const { unmount } = vista({ onLinea });
+    const b = screen.getByRole('button', { name: /^Todas las líneas/ });
+    expect(b.className).toContain('on');
+    fireEvent.click(b);
+    expect(onLinea).toHaveBeenCalledWith(null);
+    expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
+    unmount();
+    vista({ linea: 3 });
+    expect(screen.getByRole('button', { name: /^Todas las líneas/ }).className).not.toContain('on');
+  });
+});
+
+describe('Caja de línea: clic = elegir línea; flecha ▾ = lista', () => {
+  it('clic en la caja elige la línea y muestra «Todos» sin abrir la lista', () => {
+    const onLinea = vi.fn(), onLote = vi.fn();
+    const { container } = vista({ onLinea, onLote });
+    fireEvent.click(container.querySelector('[data-lcaja="3"] rect.hb')!);
+    expect(onLinea).toHaveBeenCalledWith(3);
+    expect(onLote).toHaveBeenCalledWith(null);
+    expect(document.querySelector('[data-encaja]')).toBeNull();
+  });
+
+  it('clic en la flecha abre la lista; elige la línea solo si no estaba elegida', () => {
+    const onLinea = vi.fn();
+    const { container, unmount } = vista({ onLinea });
+    fireEvent.click(container.querySelector('[data-lflecha="3"]')!);
+    expect(onLinea).toHaveBeenCalledWith(3);
+    expect(document.querySelector('[data-encaja]')).not.toBeNull();
+    unmount();
+    const onL2 = vi.fn();
+    const r = vista({ onLinea: onL2, linea: 3 });
+    fireEvent.click(r.container.querySelector('[data-lflecha="3"]')!);
+    expect(onL2).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-encaja]')).not.toBeNull();
+  });
+
+  it('textos de la caja: L2 y promedio arriba; «Todos» y ▾ abajo', () => {
+    const { container } = vista({ datos: { ...BASE, flujo: { ...BASE.flujo, horasPeriodo: 96 } } });
+    const g = container.querySelector('[data-lcaja="2"]')!;
+    expect(g.textContent).toContain('L2');
+    expect(g.querySelector('.enMarca')!.textContent).toBe('25,4 kWh promedio de la línea');
+    expect(g.querySelector('.enMarca')!.textContent).not.toContain('por hora');
+    expect(g.querySelector('title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect(g.querySelector('.enFl')!.textContent).toBe('▾');
+  });
+
+  it('la lista se abre hacia arriba cuando abajo no cabe', () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.hasAttribute('data-lcaja') ? { top: 700, bottom: 762, left: 100, right: 335, width: 235, height: 62, x: 100, y: 700, toJSON: () => ({}) } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    });
+    const alto = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 200 });
+    try {
+      const { container } = vista();
+      fireEvent.click(container.querySelector('[data-lflecha="6"]')!);
+      const pan = document.querySelector('[data-encaja]') as HTMLElement;
+      expect(pan.style.top).toBe('494px');
+      expect(pan.style.visibility).toBe('');
+    } finally {
+      rect.mockRestore();
+      if (alto) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', alto); else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight;
+    }
+  });
+});
+
+describe('Opción A y clic vacío', () => {
+  it('sin lote elegido la caja nombra el primer lote del mes; clic en vacío vuelve a todas las líneas', async () => {
+    const lt = [{ ...BASE.lotes[0], kwhPeriodo: 1200 }];
+    vi.mocked(fetchEnergia).mockImplementation(async () => ({ ...BASE, lotes: lt }));
+    const Linea = () => { const { seleccion } = useSeleccion(); return <output data-testid="lin">{String(seleccion.linea)}</output>; };
+    render(<FranjaProvider><RanuraFranja /><SeleccionProvider><EnergiaC3 /><Linea /></SeleccionProvider></FranjaProvider>);
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toMatch(/^L2-2612-01/));
+    fireEvent.click(document.querySelector('[data-lcaja="2"] rect')!);
+    await waitFor(() => expect(screen.getByTestId('lin').textContent).toBe('2'));
+    fireEvent.click(document.querySelector('svg')!);
+    await waitFor(() => expect(screen.getByTestId('lin').textContent).toBe('null'));
+  });
+});
+
+describe('«Todas las líneas» con un lote elegido', () => {
+  it('deja el modo lote y todas las líneas quedan seleccionadas en el dibujo', async () => {
+    const lt = [{ ...BASE.lotes[0], kwhPeriodo: 1200 }];
+    vi.mocked(fetchEnergia).mockImplementation(async (_p, lote) => (lote == null ? { ...BASE, lotes: lt } : { ...BASE, modo: 'lote', loteId: lote, soloLinea: 2, lotes: [] }));
+    const Linea = () => { const { seleccion } = useSeleccion(); return <output data-testid="lin">{String(seleccion.linea)}</output>; };
+    render(<FranjaProvider><RanuraFranja /><SeleccionProvider><EnergiaC3 /><Linea /></SeleccionProvider></FranjaProvider>);
+    await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2612-01/ }));
+    await waitFor(() => expect(document.querySelector('[data-fila="1"]')!.getAttribute('opacity')).toBe('0.3'));
+    fireEvent.click(screen.getByRole('button', { name: /^Todas las líneas/ }));
+    await waitFor(() => expect(document.querySelector('[data-fila="1"]')!.getAttribute('opacity')).toBe('1'));
+    expect(screen.getByTestId('lin').textContent).toBe('null');
+    expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect([1, 2, 3, 4, 5, 6].every((n) => document.querySelector(`[data-fila="${n}"]`)!.getAttribute('opacity') === '1')).toBe(true);
+  });
+});
+
+describe('«Todos» en la lista uno por uno', () => {
+  it('es la primera opción: desmarca todos y vuelve a marcarlos; con uno suelto, los marca todos', () => {
+    const { container } = vista();
+    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(document.querySelector('[data-eopen="CERO"]')!);
+    const todos = () => document.querySelector<HTMLInputElement>('[data-etodos]')!;
+    expect(document.querySelector('.enits label')!.textContent).toMatch(/^ Todos/);
+    expect(todos().checked).toBe(true);
+    const total = document.querySelector('.entot')!.textContent;
+    fireEvent.click(todos());
+    expect(todos().checked).toBe(false);
+    expect(document.querySelectorAll('[data-eeq^="CERO:"]:checked').length).toBe(0);
+    expect(container.querySelector('svg')!.textContent).toContain('— kWh');
+    fireEvent.click(document.querySelector('[data-eeq="CERO:CERO-021"]')!);
+    fireEvent.click(todos());
+    expect(todos().checked).toBe(true);
+    expect(document.querySelector('.entot')!.textContent).toBe(total);
   });
 });
 
@@ -155,23 +276,23 @@ describe('Cable y correa de tramos', () => {
     ...tramos20.map((t) => ({ tipo: 'TRAMO' as const, codigo: t, nombre: t, linea: 2, kwh: null })),
   ] } as RespuestaEnergiaC3;
 
-  it('grosor por peso: todo marcado 10,3; solo CEROS 6,2; un CERO 3,7 (aunque los tramos no tengan kWh)', () => {
+  it('grosor por lo marcado de la propia línea: todo 4,9; solo CEROS 3,9; un CERO 3,3 (aunque los tramos no tengan kWh)', () => {
     const { container } = vista({ datos: completo });
-    expect(ancho(container)).toBeCloseTo(10.3, 1);
+    expect(ancho(container)).toBeCloseTo(4.9, 1);
     desmarcar('TRAMO', []);
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
-    expect(ancho(container)).toBeCloseTo(6.2, 1);
+    expect(ancho(container)).toBeCloseTo(3.87, 1);
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
-    expect(ancho(container)).toBeCloseTo(10.3, 1);
+    expect(ancho(container)).toBeCloseTo(4.9, 1);
   });
 
-  it('un CERO de 25 equipos pesa 3,7; marcar tramos engruesa con kWh null; sin marcados no hay cable activo', () => {
+  it('un CERO de 25 equipos pesa 3,3; marcar tramos engruesa con kWh null; sin marcados no hay cable activo', () => {
     const { container } = vista({ datos: completo });
     desmarcar('CERO', ['CERO-022', 'CERO-023', 'CERO-024', 'CERO-025']);
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
-    expect(ancho(container)).toBeCloseTo(3.7, 1);
+    expect(ancho(container)).toBeCloseTo(3.25, 1);
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
-    expect(ancho(container)).toBeGreaterThan(3.7);
+    expect(ancho(container)).toBeGreaterThan(3.3);
     fireEvent.click(document.querySelector('[data-etipo="CERO"]')!);
     expect(container.querySelector('[data-fila="2"] path.powl')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
@@ -203,15 +324,21 @@ describe('Cable y correa de tramos', () => {
 });
 
 describe('EnergiaC3 (con servicio simulado)', () => {
-  it('«Por lote» manda lote=<id> al elegir un lote de la lista', async () => {
-    vi.mocked(fetchEnergia).mockResolvedValue(BASE);
+  it('elegir un lote en la caja de su línea manda lote + desde + hasta; clic en la caja vuelve a modo mes', async () => {
+    const lt = [{ ...BASE.lotes[0], kwhPeriodo: 1200 }];
+    vi.mocked(fetchEnergia).mockResolvedValue({ ...BASE, flujo: { ...BASE.flujo, horasPeriodo: 96 }, lotes: lt });
     render(<FranjaProvider><RanuraFranja /><SeleccionProvider><EnergiaC3 /></SeleccionProvider></FranjaProvider>);
     await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
     expect(vi.mocked(fetchEnergia).mock.calls[0][1]).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Lote \/ producto/ }));
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2612-01/ }));
     await waitFor(() => expect(vi.mocked(fetchEnergia).mock.calls.some((c) => c[1] === 7)).toBe(true));
-    expect(screen.getByRole('button', { name: /^Lote \/ producto: L2-2612-01/ })).toBeTruthy();
+    const c = vi.mocked(fetchEnergia).mock.calls.find((x) => x[1] === 7)!;
+    expect(c[0] === null || (typeof c[0]!.desde === 'string' && typeof c[0]!.hasta === 'string')).toBe(true);
+    expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toContain('L2-2612-01');
+    expect(document.querySelector('[data-lcaja="2"] .enMarca')!.textContent).toContain('promedio del lote');
+    fireEvent.click(document.querySelector('[data-lcaja="2"] rect')!);
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/));
   });
 });
 
@@ -221,7 +348,7 @@ describe('Franja: menús de Energía', () => {
     { loteId: 8, codigo: 'L2-2612-02', linea: 2, producto: 'Solera', formato: '30×60', desde: '2026-12-07T05:00:00Z', hasta: null },
     { loteId: 9, codigo: 'L3-2612-01', linea: 3, producto: 'Itria', formato: '60×60', desde: '2026-12-02T05:00:00Z', hasta: null },
   ];
-  const D = { ...BASE, lotes };
+  const D = { ...BASE, flujo: { ...BASE.flujo, horasPeriodo: 96 }, lotes };
   const v = (o: Partial<React.ComponentProps<typeof EnergiaVista>> = {}) => render(envol(<EnergiaVista datos={D} modo="mes" loteSel={null} lotes={lotes} {...o} />));
 
   it('flujo sin cajetines, sin pie ni barra; los tres botones existen', () => {
@@ -229,7 +356,9 @@ describe('Franja: menús de Energía', () => {
     expect(document.querySelector('.enCajas')).toBeNull();
     expect(container.querySelector('.enpie, .enbar, select')).toBeNull();
     expect(container.querySelector('svg')!.textContent).not.toContain('CADA VENTILADOR');
-    [/Agregar equipos/, /Mes: Diciembre 2026/, /^Lote \/ producto/].forEach((n) => expect(screen.getByRole('button', { name: n }).getAttribute('aria-haspopup')).toBe('true'));
+    expect(screen.queryByRole('button', { name: /^Lote/ })).toBeNull();
+    expect(document.querySelector('.enLoteW')).toBeNull();
+    [/Agregar equipos/, /Mes: Diciembre 2026/].forEach((n) => expect(screen.getByRole('button', { name: n }).getAttribute('aria-haspopup')).toBe('true'));
     fireEvent.click(screen.getByText('Medidores'));
     expect(screen.queryByText(/Agregar equipos/)).toBeNull();
     expect(document.querySelector('.enCajas')).not.toBeNull();
@@ -237,7 +366,7 @@ describe('Franja: menús de Energía', () => {
 
   it('abre cada menú, uno a la vez; Escape y clic fuera cierran y el Escape no sube a la ventana', () => {
     v();
-    const bE = screen.getByRole('button', { name: /Agregar equipos/ }), bM = screen.getByRole('button', { name: /^Mes/ }), bL = screen.getByRole('button', { name: /^Lote/ });
+    const bE = screen.getByRole('button', { name: /Agregar equipos/ }), bM = screen.getByRole('button', { name: /^Mes/ });
     fireEvent.click(bE);
     expect(bE.getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('.enDrop .entot')).not.toBeNull();
@@ -246,13 +375,14 @@ describe('Franja: menús de Energía', () => {
     fireEvent.click(bM);
     expect(bE.getAttribute('aria-expanded')).toBe('false');
     expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toContain('Julio 2026');
-    fireEvent.click(bL);
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     expect(bM.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[data-encaja]')).not.toBeNull();
     const alta = vi.fn();
     window.addEventListener('keydown', alta);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     window.removeEventListener('keydown', alta);
-    expect(bL.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[data-encaja]')).toBeNull();
     expect(alta).not.toHaveBeenCalled();
     fireEvent.click(bM);
     fireEvent.click(document.body);
@@ -289,28 +419,45 @@ describe('Franja: menús de Energía', () => {
     vi.useRealTimers();
   });
 
-  it('lotes: de la línea del árbol con encabezado y fechas; sin línea, agrupados; sin lotes, aviso', () => {
-    const { unmount } = v({ linea: 2 });
-    fireEvent.click(screen.getByRole('button', { name: /^Lote/ }));
-    expect(document.querySelector('.enCab')!.textContent).toBe('Línea 2 · lotes de diciembre 2026');
-    const it = screen.getAllByRole('menuitem').map((x) => x.textContent);
-    expect(it).toEqual(['L2-2612-01 · Travertino 45×9018/11 a 07/12', 'L2-2612-02 · Solera 30×6007/12 · en curso']);
-    unmount();
-    v();
-    fireEvent.click(screen.getByRole('button', { name: /^Lote/ }));
-    expect(Array.from(document.querySelectorAll('.enCab')).map((x) => x.textContent)).toEqual(['Línea 2', 'Línea 3']);
-    cleanup();
-    v({ lotes: [] });
-    fireEvent.click(screen.getByRole('button', { name: /^Lote/ }));
-    expect(screen.getByText('Sin lotes en este período')).toBeTruthy();
+  const lk = lotes.map((l, i) => ({ ...l, kwhPeriodo: [900.5, 410.25, 77][i] }));
+  const Dk = { ...D, lotes: lk, sinLote: [{ linea: 2, kwh: 33.3 }] };
+
+  it('clic en la caja L2: lista sin «Todos»: lotes con kWh y «Sin lote» no elegible; con ✓ en el activo', () => {
+    const { container } = v({ datos: Dk, lotes: lk });
+    fireEvent.click(container.querySelector('[data-lflecha="2"]')!);
+    const it = screen.getAllByRole('menuitem');
+    expect(it.map((x) => x.textContent)).toEqual(['L2-2612-01 · Travertino 45×90900,5 kWh', 'L2-2612-02 · Solera 30×60410,3 kWh', 'Sin lote · cambio de producto33,3 kWh']);
+    const sin = it[2];
+    expect(sin.tagName).not.toBe('BUTTON');
+    expect(sin.getAttribute('aria-disabled')).toBe('true');
+    expect(sin.className).toContain('enSin');
+    expect(document.querySelectorAll('[data-encaja] .enCab')).toHaveLength(0);
   });
 
-  it('el botón de lote muestra el nombre completo y queda activo; el de mes deja de estarlo', () => {
-    v({ modo: 'lote', loteSel: 9 });
-    const b = screen.getByRole('button', { name: /^Lote/ });
-    expect(b.textContent).toBe('L3-2612-01 · Itria 60×60 ▾');
-    expect(b.className).toContain('on');
-    expect(screen.getByRole('button', { name: /^Mes/ }).className).not.toContain('on');
+  it('sin kwhPeriodo ni sinLote salen «—»; cada caja abre su propia lista', () => {
+    const { container } = v();
+    fireEvent.click(container.querySelector('[data-lflecha="3"]')!);
+    expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toEqual(['L3-2612-01 · Itria 60×60—', 'Sin lote · cambio de producto—']);
+    fireEvent.click(container.querySelector('[data-lflecha="2"]')!);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+  });
+
+  it('con lote elegido: ✓ en él, marca «promedio del lote»; nombre largo recortado con title completo', () => {
+    const largo = [{ ...lotes[0], producto: 'Travertino Romano Extra Largo Pulido Brillante Premium' }];
+    const { container } = render(envol(<EnergiaVista datos={{ ...D, modo: 'lote', loteId: 7, lotes: largo }} modo="lote" loteSel={7} lotes={largo} />));
+    const nom = container.querySelector('[data-lcaja="2"] .enNomL')!;
+    expect(nom.textContent).toContain('…');
+    expect(nom.textContent!.length).toBeLessThan('L2-2612-01 · Travertino Romano Extra Largo Pulido Brillante Premium 45×90'.length);
+    expect(container.querySelector('[data-lcaja="2"] > title')!.textContent).toBe('L2-2612-01 · Travertino Romano Extra Largo Pulido Brillante Premium 45×90');
+    expect(container.querySelector('[data-lcaja="2"] .enMarca')!.textContent).toContain('promedio del lote');
+    fireEvent.click(container.querySelector('[data-lflecha="2"]')!);
+    expect(screen.getAllByRole('menuitem')[0].textContent).toContain('✓ L2-2612-01');
+  });
+
+  it('en modo mes la caja dice «Todos» y la marca «promedio de la línea»', () => {
+    const { container } = v();
+    expect(container.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect(container.querySelector('[data-lcaja="2"] .enMarca')!.textContent).toContain('promedio de la línea');
   });
 
   it('cambiar de línea en el árbol vuelve a modo mes', async () => {
@@ -318,11 +465,11 @@ describe('Franja: menús de Energía', () => {
     const Irse = () => { const { irA } = useSeleccion(); return <button type="button" onClick={() => irA({ linea: 3 })}>irL3</button>; };
     render(<FranjaProvider><RanuraFranja /><SeleccionProvider inicial={{ linea: 2, banco: null, cero: null, tramo: null }}><EnergiaC3 /><Irse /></SeleccionProvider></FranjaProvider>);
     await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
-    fireEvent.click(screen.getByRole('button', { name: /^Lote/ }));
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2612-01/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Lote/ }).textContent).toContain('L2-2612-01'));
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toContain('L2-2612-01'));
     fireEvent.click(screen.getByText('irL3'));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Lote/ }).textContent).toBe('Lote / producto ▾'));
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/));
   });
 });
 
@@ -342,7 +489,7 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
     expect(t).toContain('Consumo total2.198,6 kWh');
     expect(t).toContain('Todas · total en 31 días');
     expect(t).toContain('desde 01/08 hasta 31/08');
-    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('2,9 kWh por hora');
+    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('2,9 kWh promedio de la línea');
     expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('97,7 %');
     expect(container.querySelector('[data-fila="3"]')!.textContent).toContain('2,3 %');
     expect(container.querySelector('[data-fila="1"]')!.textContent).toContain('—');
@@ -354,7 +501,7 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
     expect(document.querySelector('.entot')!.textContent).toContain('2.198,6');
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
     expect(svg(container).textContent).toContain('Consumo total1.998,6 kWh');
-    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('2,6 kWh por hora');
+    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('2,6 kWh promedio de lo marcado');
     expect(document.querySelector('.entot')!.textContent).toContain('1.998,6');
   });
 
@@ -374,7 +521,7 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
     const t = svg(container).textContent!;
     expect(t).toContain('Línea 1sin consumo');
     expect(t).toContain('Línea 3');
-    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('promedio de toda la línea');
+    expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('promedio de la línea');
     expect(container.querySelector('.ene-tr title')!.textContent).toContain('5,0 kWh por hora encendido');
   });
 

@@ -5,7 +5,7 @@ import type { RespuestaEnergiaC3 } from '../../../contracts/energia';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
-/** GET /api/energia/c3?desde&hasta[&lote]; sin período, sin fechas (el backend usa el mes del último lote) */
+/** GET /api/energia/c3?desde&hasta[&lote] (con lote lleva también desde/hasta: el backend recorta el lote al período); sin período, sin fechas (el backend usa el mes del último lote) */
 export async function fetchEnergia(periodo: PeriodoUtc | null, lote: number | null, signal?: AbortSignal): Promise<RespuestaEnergiaC3> {
   const q = new URLSearchParams();
   if (periodo) {
@@ -32,7 +32,8 @@ export async function fetchEnergia(periodo: PeriodoUtc | null, lote: number | nu
     verCostos: !!b.verCostos,
     tarifaVigente: b.tarifaVigente ?? null,
     flujo: { totalKwh: b.flujo?.totalKwh ?? null, horasPeriodo: b.flujo?.horasPeriodo ?? null, lineas: b.flujo?.lineas ?? [], ceros: b.flujo?.ceros ?? [] },
-    lotes: b.lotes ?? [],
+    lotes: (b.lotes ?? []).map((l) => ({ ...l, kwhPeriodo: l.kwhPeriodo ?? null })),
+    sinLote: (b.sinLote ?? []).map((x) => ({ linea: x.linea, kwh: x.kwh ?? null })),
     medidores: (b.medidores ?? []).map((m) => ({ ...m, lecturas: m.lecturas ?? [] })),
     precios: { tarifas: b.precios?.tarifas ?? [], productos: b.precios?.productos ?? [] },
     oportunidad: b.oportunidad ?? [],
