@@ -95,3 +95,8 @@
 .c3claro .prdCajas b{color:#0d2b38}
 .c3claro .prdSeg button.on{background:#D6E4F0;color:#1F3864}
 .c3claro .prdSeg button{color:#3d4f5c}
+
+/* ---- Caja del lote con flecha ▾ (lista de lotes de la línea) ---- */
+.prd-raiz [data-lcaja]:focus,.prd-raiz [data-lflecha]:focus{outline:none}
+.prd-raiz [data-lcaja]:hover .prd-hb,.prd-raiz [data-lcaja]:focus-visible .prd-hb{stroke:var(--dat,#2BE0F0)}
+.prd-raiz [data-lflecha]:hover .prd-fl,.prd-raiz [data-lflecha]:focus-visible .prd-fl{fill:#fff}

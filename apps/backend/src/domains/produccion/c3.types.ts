@@ -12,6 +12,8 @@ export interface LoteFlujo {
   estado: string; // ProduccionLotes.estado
   /** m² del lote en los meses del período ÷ m2_programados × 100, entero 0–100; null si m2_programados es 0/null */
   avancePct: number | null;
+  /** Parte de `avancePct` hecha antes de empezar el período (gris en la dona) */
+  avancePrevioPct?: number | null;
   /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes_v2, solo es_cero = 1), por kWh desc.
    *  Sirve para: resaltar el lote del CERO elegido en el árbol y la lista clicable del detalle */
   ceros: { cero: string; kwh: number | null; horas: number | null }[];
@@ -56,6 +58,30 @@ export interface FilaFlujo {
   kwh: number | null;
   /** kwh / m2Total; null si alguno es null o m2Total = 0 */
   kwhPorM2: number | null;
+  /** Lotes de la línea que se cruzan con el período, por inicio, todo recortado al período */
+  lotesMes: LoteMes[];
+  /** kWh de la línea en el período (CEROS + tramos + otros) − Σ kwh de lotesMes; |x| < 0,05 → 0; null si la línea no tiene energía */
+  sinLoteKwh: number | null;
+  /** Eco de `lote` si es de esta línea; null en otro caso */
+  loteElegidoId: number | null;
+}
+
+/** Un lote de la línea recortado al período: m² = m² del lote × (piezas dentro ÷ piezas del lote); kWh en la ventana exacta */
+export interface LoteMes {
+  loteId: number;
+  codigo: string;
+  producto: string;
+  formato: string;
+  desde: string; // ISO: max(inicio del lote, desde)
+  hasta: string; // ISO: min(fin del lote, hasta)
+  m2: M2Calidades;
+  m2Total: number | null;
+  kwh: number | null;
+  kwhPorM2: number | null;
+  /** m² recortados ÷ m2_programados × 100, entero 0–100; null si no hay programados */
+  avance: number | null;
+  /** Parte de `avance` hecha antes de empezar el período */
+  avancePrevio?: number | null;
 }
 
 export interface Flujo {

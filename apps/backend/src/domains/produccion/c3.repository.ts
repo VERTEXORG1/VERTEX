@@ -39,6 +39,7 @@ export interface FilaCeroLote { lote_id: number; cero: string; kwh: number | nul
 export interface FilaTramoLote { numero: number; formato: string | null; inicio_real: Date | null; fin_real: Date | null }
 export interface FilaCeroPeriodo { cero: string; caja: string | null; energia_wh: number | null; seg_marcha: number | null; arranques: number | null }
 export interface FilaDiaPiezas { dia: string; piezas: number | null; lecturas_con_piezas: number; m2: number | null }
+export interface FilaPiezasLote { piezas_lote: number | null; piezas_ventana: number | null; piezas_hasta?: number | null; lecturas_ventana: number | null }
 export interface FilaDiaKwh { dia: string; energia_wh: number | null }
 export interface FilaPrograma {
   programa_id: number; mes: Date; estado: string; confirmado_en: Date | null; fecha_lanzamiento: Date | null;
@@ -177,6 +178,19 @@ OUTER APPLY (SELECT f.area_m2 FROM v2.ProduccionLotes l JOIN v2.ProduccionFormat
 WHERE lp.instante >= @desde AND lp.instante < @hasta
 GROUP BY CONVERT(CHAR(10), DATEADD(HOUR, -5, lp.instante), 23)`;
 
+// Piezas del lote entero ([@ini, @fin)) y las de la ventana [@desde, @hasta): misma fuente (LecturasNodo5min de las cajas con sensor de la línea del lote)
+// que SQL_DIAS_PIEZAS. Sirve para repartir los m² del cierre entre períodos.
+const SQL_PIEZAS_LOTE = `
+SELECT SUM(CAST(lp.piezas AS FLOAT)) AS piezas_lote,
+       SUM(CASE WHEN lp.instante >= @desde AND lp.instante < @hasta THEN CAST(lp.piezas AS FLOAT) END) AS piezas_ventana,
+       SUM(CASE WHEN lp.instante < @hasta THEN CAST(lp.piezas AS FLOAT) END) AS piezas_hasta,
+       SUM(CASE WHEN lp.instante >= @desde AND lp.instante < @hasta AND lp.piezas > 0 THEN 1 ELSE 0 END) AS lecturas_ventana
+FROM v2.LecturasNodo5min lp
+JOIN v2.ProduccionLotes lo ON lo.lote_id = @lote_id
+JOIN v2.Sistemas s ON s.sistema_id = lo.sistema_id AND s.numero = @linea
+JOIN v2.Cajas ci ON ci.caja_num = lp.caja_num AND ci.sistema_id = s.sistema_id AND ci.sensor_piezas = 1
+WHERE lp.instante >= @ini AND lp.instante < @fin`;
+
 type Entradas = Record<string, Date | number>;
 const TIPO_MES = new Set(['mes', 'mes_desde', 'mes_hasta']);
 
@@ -248,6 +262,9 @@ export async function leerDetalleCeros(
 export const leerTramosLote = (lote_id: number) => consulta<FilaTramoLote>(SQL_TRAMOS_LOTE, { lote_id });
 export const leerDiasPiezas = (lote_id: number, linea: number, desde: Date, hasta: Date) =>
   consulta<FilaDiaPiezas>(SQL_DIAS_PIEZAS, { lote_id, linea, desde, hasta });
+export async function leerPiezasLote(lote_id: number, linea: number, ini: Date, fin: Date, desde: Date, hasta: Date): Promise<FilaPiezasLote> {
+  return (await consulta<FilaPiezasLote>(SQL_PIEZAS_LOTE, { lote_id, linea, ini, fin, desde, hasta }))[0] ?? { piezas_lote: null, piezas_ventana: null, piezas_hasta: null, lecturas_ventana: null };
+}
 export const leerLotes = (ini: Date, fin: Date) => consulta<FilaLoteC3>(SQL_LOTES, { ini, fin });
 export const leerLotesPrograma = (programa_id: number) => consulta<FilaLoteC3>(SQL_LOTES_PROGRAMA, { programa_id });
 export const leerLoteMes = (mes_desde: Date, mes_hasta: Date) => consulta<FilaLoteMes>(SQL_LOTE_MES, { mes_desde, mes_hasta });

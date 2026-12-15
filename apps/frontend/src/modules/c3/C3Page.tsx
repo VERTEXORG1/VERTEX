@@ -183,7 +183,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (pestana === 'prod') {
-    contenido = <ProduccionC3 />;
+    contenido = <ProduccionC3 onRango={dash.setRango} />;
   } else if (pestana === 'planta' && arbol.status === 'data') {
     contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} />;
   } else if (pestana === 'equipos' && arbol.status === 'data') {

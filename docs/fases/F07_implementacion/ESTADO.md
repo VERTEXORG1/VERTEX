@@ -2287,3 +2287,25 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   comparación por dominio contra la foto. Patrón: agente 09 Sonnet escribe → Opus ensaya en `VERTEX_V2` con transacción
   deshecha → «sí» del usuario → aplicar.
 - Cuenta B (desde lun 14/12 03:00): procedimientos de Planta y Equipos (91 objetos) en su worktree `06_PROYECTO_B`.
+
+## Siguiente conversación (14/12/2026, noche) · seguir las pruebas de la guía y los ajustes por pestaña
+- **Hecho y en commit (local, sin push):** tarea de fondo `sp_vx_sesiones_revisar_v2`; Energía (lotes en la caja de cada línea,
+  recortados al mes, «Sin lote»); Producción · Flujo (flecha de lotes, mes en la franja, clic en la línea = elegirla como en el
+  árbol, clic en vacío = todas; barra del 100 % de la línea partida por lotes; dona con gris = hecho en meses anteriores).
+- **Reglas acordadas:** un lote que cruza de mes cuenta solo lo del mes; m² del cierre repartidos por piezas de 5 min; sin lote
+  elegido, la línea muestra su mes completo; la caja nombra el primer lote del mes («· y N más»).
+- **Cifras de control, agosto 2026:** kWh L2 17.191,7 · L3 17.211,1 · L5 17.383,6 · L6 17.030,3 (total 68.816,7);
+  m² L2 253.714 · L3 254.081 · L5 249.604 · L6 253.874 (total 1.011.273). Julio: 1.032.235 m².
+- **Del usuario:** ver Producción en pantalla (también en modo claro) y seguir la guía `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx`.
+  - L6-ENE-01: repetir, 17.030,3 kWh. Energía por lote en agosto: L6-2607-02 da 3.323,7 (no 10.575).
+  - L6-PRO-03/04/05: fechas 18/07 a 07/08 y elegir L6-2607-02 con la flecha: 10.575 kWh, 180.000 m², 0,059.
+- **Por decidir (no tocar sin «sí»):**
+  1. Detalle del lote (debajo del Flujo): sus m² y su avance son del lote completo; la fila cuenta solo el mes.
+  2. Ese detalle podría dar horas dobles en un CERO con dos motores (CERO-003: 304 contra 152). Sin confirmar.
+  3. Diferencias de la auditoría (recomendada D-01) y D-08.
+  4. Push a GitHub y despliegue al servidor.
+- **Arranque local:** `INICIAR_VERTEX.cmd` (carpeta del marco): servidor 3100, página 5173, base `VERTEX_V2`.
+- **Archivos a leer:** esta sección; los del punto que se trabaje: `apps/frontend/src/modules/c3/{ProduccionC3.tsx,produccion/prodSvg.ts}`,
+  `apps/backend/src/domains/produccion/c3.service.ts`.
+- **Forma de trabajo:** cambios pequeños de pantalla los hace Opus directo; los grandes, agentes Sonnet 07 y 08 con revisión.
+  Avisar y cerrar la conversación al 45–50 % de contexto.

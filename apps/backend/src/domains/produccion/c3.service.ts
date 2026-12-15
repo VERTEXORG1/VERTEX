@@ -1,7 +1,8 @@
 import * as repo from './c3.repository';
+import * as energia from '../energia/energia.repository';
 import type { FilaCalendario, FilaCeroLote, FilaCierre, FilaLoteC3, FilaLoteMes, FilaPiezas, FilaTramoM2 } from './c3.repository';
 import type {
-  Calendario, DetalleLoteC3, EstadoCalendario, FilaFlujo, FilaLote, FilaPrograma, Flujo, LoteFlujo, M2Calidades, Programa,
+  Calendario, DetalleLoteC3, EstadoCalendario, FilaFlujo, FilaLote, FilaPrograma, Flujo, LoteFlujo, LoteMes, M2Calidades, Programa,
   RespuestaProduccionC3, TramoCalendario,
 } from './c3.types';
 
@@ -127,9 +128,79 @@ export function m2DelLote(cierre: FilaCierre | undefined, tramos: FilaTramoM2 | 
   return [suma(meses.map((m) => num(m.m2))), null, null];
 }
 
-export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unknown }, ahora: Date = new Date()): Promise<RespuestaProduccionC3> {
+/** Ventana del lote dentro del período: [max(inicio, desde), min(fin real o programado, hasta)); null si no se cruzan. */
+export function ventanaDe(l: FilaLoteC3, desde: Date, hasta: Date): { a: Date; b: Date } | null {
+  const i = ini(l);
+  if (!i) return null;
+  const f = fin(l);
+  const a = Math.max(i.getTime(), desde.getTime());
+  const b = Math.min(f ? f.getTime() : hasta.getTime(), hasta.getTime());
+  return b > a ? { a: new Date(a), b: new Date(b) } : null;
+}
+
+/** Reparte los m² del lote entero con el factor del período (null se queda null; factor 1 devuelve los mismos valores). */
+export function repartirM2(m2: M2Calidades, factor: number): M2Calidades {
+  if (factor === 1) return m2;
+  return m2.map((x) => (x === null ? null : x * factor)) as M2Calidades;
+}
+
+const sumaCalidades = (xs: M2Calidades[]): M2Calidades =>
+  [0, 1, 2].map((k) => suma(xs.map((m) => m[k]))) as M2Calidades;
+
+type CeroSimple = { cero: string; kwh: number | null; horas: number | null };
+/** Une CEROS de varios lotes: suma kWh y horas por CERO (null solo si todos son null); por kWh desc. */
+export function unirCeros(listas: CeroSimple[][]): CeroSimple[] {
+  const m = new Map<string, { kwh: (number | null)[]; horas: (number | null)[] }>();
+  for (const c of listas.flat()) {
+    const x = m.get(c.cero) ?? { kwh: [], horas: [] };
+    x.kwh.push(c.kwh);
+    x.horas.push(c.horas);
+    m.set(c.cero, x);
+  }
+  return [...m.entries()]
+    .map(([cero, x]) => ({ cero, kwh: suma(x.kwh), horas: suma(x.horas) }))
+    .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity) || a.cero.localeCompare(b.cero));
+}
+
+/** Trozos del período por mes de Colombia (energía por línea en paralelo). */
+function segmentosMes(desde: Date, hasta: Date): { ini: Date; fin: Date }[] {
+  const r: { ini: Date; fin: Date }[] = [];
+  for (let m = inicioMes(desde); m.getTime() < hasta.getTime(); m = sumarMes(m)) {
+    r.push({ ini: new Date(Math.max(m.getTime(), desde.getTime())), fin: new Date(Math.min(sumarMes(m).getTime(), hasta.getTime())) });
+  }
+  return r;
+}
+
+/** CEROS del lote dentro de su ventana exacta (lecturas del período); los que no tienen lecturas ahí se omiten. */
+async function cerosVentana(l: FilaLoteC3, w: { a: Date; b: Date }): Promise<CeroSimple[]> {
+  const iniM = inicioMes(w.a);
+  const ultimo = inicioMes(new Date(w.b.getTime() - 1));
+  const det = await repo.leerDetalleCeros(l.lote_id, fechaMes(iniM), fechaMes(ultimo), iniM, sumarMes(ultimo), { desde: w.a, hasta: w.b });
+  return det.ceros
+    .map((c) => ({ cero: c.cero, kwh: c.energia_wh === null ? null : Number(c.energia_wh) / 1000, horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600 }))
+    .filter((c) => c.kwh !== null || c.horas !== null)
+    .sort((x, y) => (y.kwh ?? -Infinity) - (x.kwh ?? -Infinity) || x.cero.localeCompare(y.cero));
+}
+
+const redondeo3 = (x: number): number => Math.round(x * 1000) / 1000;
+const idLote = (v: unknown): number | null => {
+  if (v === undefined || v === null || v === '') return null;
+  const t = String(v);
+  if (!/^\d{1,9}$/.test(t)) throw new ErrorProduccionC3(400, 'El identificador del lote no es válido.');
+  return Number(t);
+};
+
+export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unknown; lote?: unknown }, ahora: Date = new Date()): Promise<RespuestaProduccionC3> {
   const sinPeriodo = (entrada.desde === undefined || entrada.desde === '') && (entrada.hasta === undefined || entrada.hasta === '');
+  const loteElegidoId = idLote(entrada.lote);
   const { desde, hasta } = resolverPeriodo(entrada, ahora, sinPeriodo ? await repo.leerInicioUltimoLote(ahora) : null);
+  // Lote elegido: debe existir (404) y cruzarse con el período (400)
+  let elegidoFila: FilaLoteC3 | null = null;
+  if (loteElegidoId !== null) {
+    elegidoFila = await repo.leerLote(loteElegidoId);
+    if (!elegidoFila) throw new ErrorProduccionC3(404, 'El lote no existe.');
+    if (!ventanaDe(elegidoFila, desde, hasta)) throw new ErrorProduccionC3(400, 'El lote no se cruza con el período.');
+  }
   // El período es [desde, hasta): el último mes es el de `hasta` menos 1 ms
   const iniPrimero = inicioMes(desde);
   const iniUltimo = inicioMes(new Date(hasta.getTime() - 1));
@@ -139,66 +210,173 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
   const meses = inicios.map(claveMes);
   const mesDesde = fechaMes(iniPrimero);
   const mesHasta = fechaMes(iniUltimo);
+  const alineado = desde.getTime() === iniPrimero.getTime() && hasta.getTime() === finUltimo.getTime();
 
-  // Lote elegido por línea (mayor solape). Solo esos lotes necesitan sus CEROS: la consulta pesada va después de leer los lotes, en paralelo con el resto.
-  const elegidoDeLinea = (lotes: FilaLoteC3[], linea: number) => lotes
-    .filter((l) => l.linea === linea)
-    .map((l) => ({ l, s: solape(l, desde, hasta) }))
-    .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s)[0]?.l;
+  // Lotes de la planta que se cruzan con el período, por línea y por inicio
+  const activosDe = (ls: FilaLoteC3[]) => ls
+    .filter((l) => l.linea >= 1 && l.linea <= 6)
+    .map((l) => ({ l, w: ventanaDe(l, desde, hasta) }))
+    .filter((x): x is { l: FilaLoteC3; w: { a: Date; b: Date } } => x.w !== null)
+    .sort((x, y) => (ini(x.l)!.getTime() - ini(y.l)!.getTime()) || x.l.lote_id - y.l.lote_id);
+  // ¿El lote cabe entero en el período? (abierto: todo lo que lleva hecho está antes de `hasta` si `ahora` ≤ hasta)
+  const esEntero = (l: FilaLoteC3): boolean => {
+    const i = ini(l)!;
+    return i.getTime() >= desde.getTime() && (l.fin_real ? l.fin_real.getTime() <= hasta.getTime() : ahora.getTime() <= hasta.getTime());
+  };
+
   const pLotes = repo.leerLotes(iniPrimero, finUltimo);
-  const pCeros = pLotes.then((ls) => {
-    const ids = [1, 2, 3, 4, 5, 6].map((n) => elegidoDeLinea(ls, n)?.lote_id).filter((x): x is number => x !== undefined);
-    return repo.leerCerosLotes(mesDesde, mesHasta, iniPrimero, finUltimo, ids);
+  // Lo que depende de los lotes: m² del lote entero (meses y tramos sin recortar), piezas para repartir y CEROS
+  const pDeLotes = pLotes.then(async (ls) => {
+    const activos = activosDe(ls);
+    // CEROS: solo del lote que nombra cada fila (los de todos alargaban la respuesta ~0,5 s)
+    const paraCeros = [1, 2, 3, 4, 5, 6].map((n) => activos.find((x) => x.l.linea === n && (x.l.lote_id === loteElegidoId || !activos.some((y) => y.l.linea === n && y.l.lote_id === loteElegidoId)))).filter((x) => x !== undefined);
+    const iniMin = new Date(Math.min(iniPrimero.getTime(), ...ls.map((l) => (ini(l) ?? iniPrimero).getTime())));
+    const finMax = new Date(Math.max(finUltimo.getTime(), ...ls.map((l) => (fin(l) ?? ahora).getTime())));
+    const mesIniAncho = fechaMes(inicioMes(iniMin));
+    const mesFinAncho = fechaMes(inicioMes(new Date(finMax.getTime() - 1)));
+    const piezasLote = new Map<number, Awaited<ReturnType<typeof repo.leerPiezasLote>>>();
+    const cerosLote = new Map<number, CeroSimple[]>();
+    const [loteMesAncho, tramosAncho] = await Promise.all([
+      repo.leerLoteMes(mesIniAncho, mesFinAncho),
+      repo.leerTramosM2(iniMin, finMax),
+      // Piezas: solo de los lotes que no caben enteros (y del elegido, para su ppm)
+      Promise.all(activos.filter((x) => !esEntero(x.l) || x.l.lote_id === loteElegidoId).map(async ({ l, w }) => {
+        const i = ini(l)!;
+        const f = fin(l) ?? finMax;
+        piezasLote.set(l.lote_id, await repo.leerPiezasLote(l.lote_id, l.linea, i, new Date(Math.max(f.getTime(), w.b.getTime())), w.a, w.b));
+      })),
+      // CEROS: período alineado a meses = por lote y mes (rápido, ya recortado a los meses); si no, ventana exacta de lecturas.
+      alineado
+        ? repo.leerCerosLotes(mesDesde, mesHasta, iniPrimero, finUltimo, paraCeros.map((x) => x.l.lote_id)).then((filas) => {
+          for (const x of paraCeros) cerosLote.set(x.l.lote_id, cerosDe(filas, x.l.lote_id));
+        })
+        : Promise.all(paraCeros.map(async ({ l, w }) => cerosLote.set(l.lote_id, await cerosVentana(l, w)))),
+    ]);
+    return { loteMesAncho, tramosAncho, piezasLote, cerosLote };
   });
-  const [lotes, loteMes, cierres, tramos, calendario, piezas, programaFila, cerrados, cerosLotes] = await Promise.all([
+  const [lotes, deLotes, cierres, calendario, piezas, programaFila, cerrados, energiaSegs, kwhLotesRaw] = await Promise.all([
     pLotes,
-    repo.leerLoteMes(mesDesde, mesHasta),
+    pDeLotes,
     repo.leerCierres(),
-    repo.leerTramosM2(iniPrimero, finUltimo),
     repo.leerCalendario(iniUltimo, finUltimo),
     repo.leerPiezas(desde, hasta),
     repo.leerPrograma(mesHasta),
     Promise.all(inicios.map((m) => repo.mesCerrado(fechaMes(m)))),
-    pCeros,
+    Promise.all(segmentosMes(desde, hasta).map((s) => energia.leerEnergia(s.ini, s.fin, null))),
+    energia.leerEnergiaLotes(desde, hasta, ahora),
   ]);
+  const { loteMesAncho, tramosAncho, piezasLote, cerosLote } = deLotes;
 
   const cierreDe = new Map(cierres.map((c) => [c.lote_id, c]));
-  const tramoDe = new Map(tramos.map((t) => [t.lote_id, t]));
-  const mesesDe = (id: number) => loteMes.filter((m) => m.lote_id === id);
-  const kwhDe = (id: number): number | null => suma(mesesDe(id).map((m) => num(m.kwh)));
-  const m2Lote = (l: FilaLoteC3) => m2DelLote(cierreDe.get(l.lote_id), tramoDe.get(l.lote_id), mesesDe(l.lote_id));
+  const tramoDe = new Map(tramosAncho.map((t) => [t.lote_id, t]));
+  const mesesAnchoDe = (id: number) => loteMesAncho.filter((m) => m.lote_id === id);
+  // Meses del período (para «Lotes y cierre», que sigue mostrando los meses del período)
+  const enPeriodo = (m: FilaLoteMes) => m.mes.getTime() >= mesDesde.getTime() && m.mes.getTime() <= mesHasta.getTime();
+  const mesesDe = (id: number) => mesesAnchoDe(id).filter(enPeriodo);
+  const m2Entero = (l: FilaLoteC3): M2Calidades => m2DelLote(cierreDe.get(l.lote_id), tramoDe.get(l.lote_id), mesesAnchoDe(l.lote_id));
 
-  // Flujo: las 6 líneas
+  // kWh: línea (CEROS + tramos + otros, igual que la pestaña Energía) y por lote en su ventana exacta
+  const kwhLinea = new Map<number, number>();
+  for (const f of energiaSegs.flatMap((s) => [...s.ceros, ...s.otros])) {
+    const n = f.linea ?? 0;
+    if (n > 0) kwhLinea.set(n, (kwhLinea.get(n) ?? 0) + Number(f.kwh ?? 0));
+  }
+  const kwhLote = new Map((kwhLotesRaw ?? []).map((x) => [Number(x.lote_id), x.kwh === null || x.kwh === undefined ? null : redondeo3(Number(x.kwh))]));
+
+  /** Factor del período: piezas dentro ÷ piezas del lote (1 exacto si cabe entero; sin piezas, por tiempo). */
+  const factorDe = (l: FilaLoteC3, w: { a: Date; b: Date }): number => {
+    if (esEntero(l)) return 1;
+    const p = piezasLote.get(l.lote_id);
+    const tot = p?.piezas_lote === null || p?.piezas_lote === undefined ? 0 : Number(p.piezas_lote);
+    if (p && tot > 0) return Math.min(1, Number(p.piezas_ventana ?? 0) / tot);
+    const i = ini(l)!.getTime();
+    const f = (fin(l) ?? w.b).getTime();
+    return f > i ? Math.min(1, (w.b.getTime() - w.a.getTime()) / (f - i)) : 1;
+  };
+  const avanceDe = (m2Total: number | null, prog: number | null): number | null =>
+    m2Total !== null && prog ? Math.max(0, Math.min(100, Math.round((m2Total / prog) * 100))) : null;
+
+  /** Dona: avance del lote al terminar el período. Terminado = 100; si sigue, lo hecho desde su inicio hasta ahí ÷ lo programado. */
+  const avanceAlCierre = (l: FilaLoteC3, w: { a: Date; b: Date }): number | null => {
+    if (l.fin_real && l.fin_real.getTime() <= hasta.getTime()) return 100;
+    const entero = suma(m2Entero(l));
+    if (entero === null || esEntero(l)) return avanceDe(entero, num(l.m2_programados));
+    const p = piezasLote.get(l.lote_id);
+    const tot = Number(p?.piezas_lote ?? 0);
+    const i = ini(l)!.getTime();
+    const f = (fin(l) ?? w.b).getTime();
+    const hecho = tot > 0 ? Number(p?.piezas_hasta ?? 0) / tot : f > i ? (w.b.getTime() - i) / (f - i) : 1;
+    return avanceDe(entero * Math.min(1, hecho), num(l.m2_programados));
+  };
+
+  /** Parte del avance hecha antes de que empiece el período (lotes que vienen de meses anteriores), en los mismos puntos que el avance. */
+  const avancePrevioDe = (l: FilaLoteC3, w: { a: Date; b: Date }, avance: number | null): number | null => {
+    if (avance === null) return null;
+    const i = ini(l)!.getTime();
+    if (i >= desde.getTime()) return 0;
+    const p = piezasLote.get(l.lote_id);
+    const hasta_ = Number(p?.piezas_hasta ?? 0);
+    const frac = hasta_ > 0 ? (hasta_ - Number(p?.piezas_ventana ?? 0)) / hasta_ : (w.a.getTime() - i) / (w.b.getTime() - i);
+    return Math.round(avance * Math.max(0, Math.min(1, frac)));
+  };
+
+  const activos = activosDe(lotes);
   const filas: FilaFlujo[] = [];
+  const m2Lineas: (number | null)[] = [];
   for (let linea = 1; linea <= 6; linea++) {
     const estadoCalendario = estadoDominante(calendario, linea, desde, hasta);
-    const elegido = elegidoDeLinea(lotes, linea);
+    const delaLinea = activos.filter((x) => x.l.linea === linea);
     const p: FilaPiezas | undefined = piezas.find((x) => x.linea === linea);
-    const ppm = p && p.lecturas_con_piezas > 0 && p.piezas !== null ? Number(p.piezas) / (p.lecturas_con_piezas * 5) : null;
-    let lote: LoteFlujo | null = null;
-    let m2: M2Calidades | null = null;
-    let m2Total: number | null = null;
-    let kwh: number | null = null;
-    if (elegido) {
-      m2 = m2Lote(elegido);
-      m2Total = suma(m2);
-      kwh = kwhDe(elegido.lote_id);
-      const prog = num(elegido.m2_programados);
-      const avance = m2Total !== null && prog ? Math.max(0, Math.min(100, Math.round((m2Total / prog) * 100))) : null;
-      lote = {
-        loteId: elegido.lote_id, codigo: elegido.codigo, producto: elegido.producto ?? '', formato: elegido.formato ?? '',
-        estado: elegido.estado, avancePct: avance, ceros: cerosDe(cerosLotes, elegido.lote_id),
+    const ppmLinea = p && p.lecturas_con_piezas > 0 && p.piezas !== null ? Number(p.piezas) / (p.lecturas_con_piezas * 5) : null;
+    const lotesMes: LoteMes[] = delaLinea.map(({ l, w }) => {
+      const m2 = repartirM2(m2Entero(l), factorDe(l, w));
+      const m2Total = suma(m2);
+      const kwh = kwhLote.get(l.lote_id) ?? null;
+      const avance = avanceAlCierre(l, w);
+      return {
+        loteId: l.lote_id, codigo: l.codigo, producto: l.producto ?? '', formato: l.formato ?? '', desde: w.a.toISOString(), hasta: w.b.toISOString(),
+        m2, m2Total, kwh, kwhPorM2: razon(kwh, m2Total), avance, avancePrevio: avancePrevioDe(l, w, avance),
       };
+    });
+    const m2Mes = lotesMes.length ? sumaCalidades(lotesMes.map((x) => x.m2)) : null;
+    const m2TotalMes = m2Mes ? suma(m2Mes) : null;
+    const kwhTotalLinea = kwhLinea.has(linea) ? redondeo3(kwhLinea.get(linea)!) : null;
+    m2Lineas.push(estadoCalendario === 'ACTIVA' ? m2TotalMes : null);
+    const enLotes = lotesMes.reduce((a, x) => a + (x.kwh ?? 0), 0);
+    const sinLote = kwhTotalLinea === null ? null : (Math.abs(redondeo3(kwhTotalLinea - enLotes)) < 0.05 ? 0 : redondeo3(kwhTotalLinea - enLotes));
+    const elegidoAqui = loteElegidoId !== null && delaLinea.some((x) => x.l.lote_id === loteElegidoId);
+    const nombrado = elegidoAqui ? delaLinea.find((x) => x.l.lote_id === loteElegidoId)! : delaLinea[0];
+    const nombradoMes = nombrado ? lotesMes[delaLinea.indexOf(nombrado)] : undefined;
+
+    let lote: LoteFlujo | null = null;
+    let m2: M2Calidades | null = m2Mes;
+    let m2Total: number | null = m2TotalMes;
+    let kwh: number | null = kwhTotalLinea;
+    let ppm = ppmLinea;
+    let formato: string | null = nombrado?.l.formato ?? null;
+    if (nombrado && nombradoMes) {
+      const ceros = elegidoAqui ? cerosLote.get(nombrado.l.lote_id) ?? [] : unirCeros(delaLinea.map((x) => cerosLote.get(x.l.lote_id) ?? []));
+      lote = {
+        loteId: nombrado.l.lote_id, codigo: nombrado.l.codigo, producto: nombrado.l.producto ?? '', formato: nombrado.l.formato ?? '',
+        estado: nombrado.l.estado, avancePct: nombradoMes.avance, avancePrevioPct: nombradoMes.avancePrevio, ceros,
+      };
+      if (elegidoAqui) {
+        m2 = nombradoMes.m2;
+        m2Total = nombradoMes.m2Total;
+        kwh = nombradoMes.kwh;
+        const pz = piezasLote.get(nombrado.l.lote_id);
+        ppm = pz && Number(pz.lecturas_ventana) > 0 && pz.piezas_ventana !== null ? Number(pz.piezas_ventana) / (Number(pz.lecturas_ventana) * 5) : null;
+        formato = nombrado.l.formato ?? null;
+      }
     }
     filas.push({
-      linea, estadoCalendario, activa: estadoCalendario === 'ACTIVA', ppm, formato: elegido?.formato ?? null, lote, m2, m2Total, kwh,
-      kwhPorM2: razon(kwh, m2Total),
+      linea, estadoCalendario, activa: estadoCalendario === 'ACTIVA', ppm, formato, lote, m2, m2Total, kwh, kwhPorM2: razon(kwh, m2Total),
+      lotesMes, sinLoteKwh: sinLote, loteElegidoId: elegidoAqui ? loteElegidoId : null,
     });
   }
-  const activas = filas.filter((f) => f.activa);
-  const m2Tot = suma(activas.map((f) => f.m2Total));
-  const kwhTot = suma(activas.map((f) => f.kwh));
+  // Totales de planta: siempre en mes completo (todos los lotes), no cambian al elegir un lote
+  const m2Tot = suma(m2Lineas);
+  const kwhTot = suma(filas.filter((f) => f.activa).map((f) => (kwhLinea.has(f.linea) ? redondeo3(kwhLinea.get(f.linea)!) : null)));
   const flujo: Flujo = { filas, m2Total: m2Tot, kwhTotal: kwhTot, kwhPorM2Prom: razon(kwhTot, m2Tot), mesCerrado: cerrados.every(Boolean) };
 
   const diasMes = Math.round((finUltimo.getTime() - iniUltimo.getTime()) / DIA_MS);

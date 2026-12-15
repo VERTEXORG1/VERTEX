@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import type { LoteOpcion, RespuestaEnergiaC3 } from '../../contracts/energia';
 import type { PeriodoUtc } from '../../contracts/momento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
@@ -8,6 +8,8 @@ import { SUBS_ENERGIA, VACIA, diaCol, mesDePeriodo, mesesLista, nombreYm, rangoM
 import { crearEnergia } from './energia/energiaSvg';
 import { fetchEnergia } from './energia/energia.service';
 import { EnFranja } from './franja';
+import { Desplegable, ListaFlotante } from './desplegable';
+import type { CajaAbierta } from './desplegable';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import './energia/energia.css';
@@ -16,42 +18,7 @@ import './energia/energia.css';
 const alternar = (c: ReadonlySet<string>, k: string): Set<string> => { const n = new Set(c); if (!n.delete(k)) n.add(k); return n; };
 
 type Menu = 'e' | 'm' | null;
-/** Lista abierta bajo la caja de una línea del dibujo (posición en pantalla de la caja) */
-interface CajaAbierta { n: number; left: number; minW: number; /** borde de arriba y de abajo de la caja en pantalla */ t: number; b: number }
 const fkw = (n: number | null | undefined): string => (n == null ? '—' : `${n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`);
-
-/**
- * Botón de la franja con panel desplegable. `.hd` recorta lo que se sale (overflow:hidden), así que el panel va
- * en position:fixed calculada desde el botón: se queda dentro de la ventana y se recoloca al cambiar su tamaño.
- */
-function Desplegable({ abierto, onAbrir, etiqueta, rotulo, children }: { abierto: boolean; onAbrir: () => void; etiqueta: string; rotulo?: string; children: ReactNode }) {
-  const btn = useRef<HTMLButtonElement>(null);
-  const pan = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; maxH: number; minW: number } | null>(null);
-  const colocar = useCallback(() => {
-    const b = btn.current?.getBoundingClientRect();
-    if (!b) return;
-    const w = pan.current?.offsetWidth ?? 0;
-    const n = { left: Math.max(8, Math.min(b.left, window.innerWidth - w - 8)), top: b.bottom + 4, maxH: Math.max(120, window.innerHeight - b.bottom - 16), minW: b.width };
-    setPos((a) => (a && a.left === n.left && a.top === n.top && a.maxH === n.maxH && a.minW === n.minW ? a : n));
-  }, []);
-  useLayoutEffect(() => { if (abierto) colocar(); });
-  useEffect(() => {
-    if (!abierto) return;
-    window.addEventListener('resize', colocar);
-    return () => window.removeEventListener('resize', colocar);
-  }, [abierto, colocar]);
-  return (
-    <span className="enDd" data-endrop="1">
-      <button ref={btn} type="button" className="enBtn" aria-haspopup="true" aria-expanded={abierto} aria-label={rotulo ? `${rotulo}: ${etiqueta}` : undefined} onClick={onAbrir}>{etiqueta} ▾</button>
-      {abierto && (
-        <div ref={pan} className="enDrop" role="menu" aria-label={etiqueta} style={pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxH, minWidth: pos.minW } : { left: 0, top: 0, visibility: 'hidden' }}>
-          {children}
-        </div>
-      )}
-    </span>
-  );
-}
 
 interface Props {
   datos: RespuestaEnergiaC3 | null;
@@ -82,8 +49,6 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
   const [dd, setDd] = useState<Menu>(null);
   const [caja, setCaja] = useState<CajaAbierta | null>(null);
-  const [cpos, setCpos] = useState<{ top: number; maxH: number } | null>(null);
-  const panCaja = useRef<HTMLDivElement>(null);
   const [rh, setRh] = useState(124);
   const raiz = useRef<HTMLDivElement>(null);
   const r = useMemo(
@@ -181,17 +146,6 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   const lineaCaja = caja?.n ?? 0;
   const lotesCaja = lotes.filter((l) => l.linea === lineaCaja);
   const kwhSin = mes?.sinLote?.find((x) => x.linea === lineaCaja)?.kwh ?? null;
-  useLayoutEffect(() => {
-    const el = panCaja.current;
-    if (!caja || !el) { setCpos(null); return; }
-    const H = el.scrollHeight + 2, aba = window.innerHeight - caja.b - 12, arr = caja.t - 12;
-    let top: number, maxH: number;
-    if (H <= aba) { top = caja.b + 4; maxH = aba - 4; }
-    else if (H <= arr) { top = caja.t - H - 4; maxH = arr - 4; }
-    else if (aba >= arr) { maxH = Math.max(120, aba - 4); top = caja.b + 4; }
-    else { maxH = Math.max(120, arr - 4); top = caja.t - 4 - maxH; }
-    setCpos((a) => (a && a.top === top && a.maxH === maxH ? a : { top, maxH }));
-  }, [caja, lotesCaja.length]);
   const elegido = (id: number) => loteAct === id && (lotes.find((l) => l.loteId === id)?.linea === lineaCaja);
 
   return (
@@ -236,7 +190,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
         <div dangerouslySetInnerHTML={{ __html: r.cuerpo }} />
       </div>
       {caja && (
-        <div ref={panCaja} className="enDrop" data-encaja="1" role="menu" aria-label={`Lotes de la línea ${caja.n}`} style={{ left: caja.left, top: cpos?.top ?? 0, maxHeight: cpos?.maxH, minWidth: Math.max(caja.minW, 300), visibility: cpos ? undefined : 'hidden' }}>
+        <ListaFlotante caja={caja} etiqueta={`Lotes de la línea ${caja.n}`} dep={lotesCaja.length}>
           {lotesCaja.map((l) => (
             <button key={l.loteId} type="button" role="menuitem" className={`enIt${elegido(l.loteId) ? ' x' : ''}`} onClick={() => { onLote?.(l.loteId); setCaja(null); }}>
               <span>{elegido(l.loteId) ? '✓ ' : ''}{l.codigo} · {l.producto} {l.formato}</span>
@@ -247,7 +201,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
             <span>Sin lote · cambio de producto</span>
             <b>{fkw(kwhSin)}</b>
           </div>
-        </div>
+        </ListaFlotante>
       )}
     </>
   );

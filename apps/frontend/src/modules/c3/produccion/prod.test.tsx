@@ -138,7 +138,7 @@ describe('Producción (boceto con datos reales)', () => {
     expect(f(2).querySelector('rect')!.getAttribute('stroke')).toBe('#2BE0F0');
     expect(f(3).getAttribute('opacity')).toBe('0.3');
   });
-  it('clic en la fila abre el proceso del lote y clic en un CERO llama a elegirCero', async () => {
+  it('clic en la fila elige la línea, que abre el proceso de su lote, y clic en un CERO llama a elegirCero', async () => {
     vi.mocked(fetchLoteC3).mockResolvedValue({
       lote: { ...DATOS.flujo.filas[1].lote!, linea: 2, inicio: '2026-07-01T05:00:00Z', fin: null, m2Programados: 1000 },
       tramos: [{ numero: 1, formato: '60×60', inicio: '2026-07-01T05:00:00Z', fin: null }],
@@ -146,8 +146,11 @@ describe('Producción (boceto con datos reales)', () => {
       dias: [{ dia: '2026-07-01', piezas: 10, m2: 3600, kwh: 40, ppm: 17 }, { dia: '2026-07-02', piezas: null, m2: null, kwh: null, ppm: null }],
     });
     const onCero = vi.fn();
-    const { container } = render(<ProduccionVista datos={DATOS} onCero={onCero} />);
+    const onLinea = vi.fn();
+    const { container, rerender } = render(<ProduccionVista datos={DATOS} onCero={onCero} onLinea={onLinea} />);
     fireEvent.click(container.querySelector('[data-lote="7"] rect')!);
+    expect(onLinea).toHaveBeenCalledWith(2);
+    rerender(<ProduccionVista datos={DATOS} onCero={onCero} onLinea={onLinea} linea={2} />);
     await waitFor(() => expect(screen.getAllByLabelText('Proceso del lote').length).toBeGreaterThan(0));
     expect(fetchLoteC3).toHaveBeenCalledWith(7, null, expect.anything());
     expect(container.querySelector('svg[aria-label="Proceso del lote"] title')!.textContent).toContain('Tramo 1');

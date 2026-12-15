@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { FilaLote, RespuestaProduccionC3 } from '../../contracts/produccion';
 import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../shared/hora/horaColombia';
@@ -7,12 +8,16 @@ import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
 import { accionLote, cargarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
 import type { Carga } from '../consola/produccion/produccion.service';
+import { Desplegable, ListaFlotante } from './desplegable';
+import type { CajaAbierta } from './desplegable';
+import { diaCol, mesDePeriodo, mesesLista, nombreYm, rangoMes } from './energia/datosEnergia';
 import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
 import { useSeleccion } from './seleccion';
+import { useCierraAfuera } from './useCierraAfuera';
 import './produccion/prod.css';
 
 const VACIA: RespuestaProduccionC3 = {
@@ -294,23 +299,80 @@ interface Props {
   /** El momento de la línea elegida dice que estuvo activa en el período */
   momentoActiva?: boolean;
   onCero?: (cero: string, linea: number) => void;
+  /** Lote elegido desde la flecha ▾ de la caja de su línea (la fila de esa línea es de ese lote); null = mes completo */
+  loteSel?: number | null;
+  /** Última respuesta sin lote elegido: de ella salen las listas de lotes (por defecto, `datos` si no hay lote elegido) */
+  base?: RespuestaProduccionC3 | null;
+  /** Elegir un lote (null = salir del lote) */
+  onLote?: (id: number | null) => void;
+  /** Elegir línea desde la franja o el dibujo (null: todas, es la misma selección del árbol) */
+  onLinea?: (linea: number | null) => void;
+  /** Mes elegido en el desplegable (cambia el período global) */
+  onMes?: (ym: string) => void;
 }
 
 /** Producción: reproducción fiel de la pestaña «05 · PRODUCCIÓN» del boceto C3 con datos de la API */
-export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero }: Props) {
+export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero, loteSel = null, base = null, onLote, onLinea, onMes }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('flujo');
-  const [clic, setClic] = useState<number | null>(null);
+  // Fila pulsada para el detalle; vale solo mientras no cambie el lote elegido (al elegir otro, manda el elegido)
+  const [clicE, setClicE] = useState<{ id: number; sel: number | null } | null>(null);
+  const clic = clicE && clicE.sel === loteSel ? clicE.id : null;
+  const setClic = (id: number | null) => setClicE(id == null ? null : { id, sel: loteSel });
+  const [mesAbierto, setMesAbierto] = useState(false);
+  const [cajaAb, setCajaAb] = useState<CajaAbierta | null>(null);
   const [rh, setRh] = useState(98.5);
   const raiz = useRef<HTMLDivElement>(null);
   const res = lineaResaltada(R, linea, cero);
   const loteDeRes = res ? R.flujo.filas.find((f) => f.linea === res)?.lote?.loteId ?? null : null;
-  const loteId = clic ?? loteDeRes;
+  const loteId = clic ?? loteSel ?? loteDeRes;
   const flujo = useMemo(() => flujoHtml(R, { linea, cero, loteId, momentoActiva, rh }), [R, linea, cero, loteId, momentoActiva, rh]);
   const hecho = onHecho ?? (() => undefined);
-  const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
-    const g = (ev.target as Element).closest?.('[data-lote]') as HTMLElement | null;
-    if (g?.dataset.lote) setClic(Number(g.dataset.lote));
+  // La lista de la flecha y el menú de mes se cierran con clic fuera y Escape (el Escape no llega a «limpiar» de C3Page)
+  useCierraAfuera(mesAbierto, () => setMesAbierto(false), '[data-endrop]');
+  useCierraAfuera(cajaAb != null, () => setCajaAb(null), '[data-encaja],[data-lcaja]');
+  useEffect(() => {
+    if (!cajaAb) return;
+    const c = () => setCajaAb(null);
+    window.addEventListener('resize', c);
+    return () => window.removeEventListener('resize', c);
+  }, [cajaAb]);
+  const cambiarSub = (k: string) => { setSub(k); setMesAbierto(false); setCajaAb(null); };
+  const salirDelLote = () => { setCajaAb(null); setClic(null); onLote?.(null); };
+  const alClic = (ev: MouseEvent<HTMLDivElement>) => {
+    const t = ev.target as Element;
+    const fl = t.closest?.('[data-lflecha]') as Element | null;
+    const lc = t.closest?.('[data-lcaja]') as Element | null;
+    if (lc && fl) {
+      // Flecha ▾: abre (o cierra) la lista de lotes de la línea
+      const n = Number(lc.getAttribute('data-lcaja'));
+      const b = lc.getBoundingClientRect();
+      setMesAbierto(false);
+      setCajaAb((a) => (a?.n === n ? null : { n, left: Math.max(8, Math.min(b.left, window.innerWidth - 328)), minW: b.width, t: b.top, b: b.bottom }));
+      return;
+    }
+    if (lc) {
+      // Resto de la caja: con un lote elegido, vuelve al mes completo de la línea
+      setCajaAb(null);
+      if (loteSel != null) salirDelLote();
+    }
+    // Clic en una línea: queda elegida igual que en el árbol (y abajo su detalle). Con una línea ya elegida, el fondo de las filas cuenta como vacío
+    const g = t.closest?.('[data-linea]') as HTMLElement | null;
+    if (g?.dataset.linea && !(linea != null && t.closest('.prd-fondo'))) {
+      const n = Number(g.dataset.linea);
+      setClic(null);
+      if (n !== linea) onLinea?.(n);
+      return;
+    }
+    // Clic en una parte vacía del dibujo: vuelve a todas las líneas y sale del lote
+    if (linea != null || loteSel != null || clic != null) { salirDelLote(); onLinea?.(null); }
+  };
+  const alTecla = (ev: KeyboardEvent<HTMLDivElement>) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const el = (ev.target as Element).closest('[data-lflecha],[data-lcaja]');
+    if (!el) return;
+    ev.preventDefault();
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   };
   /* ajustarRH del boceto: el alto de cada fila del Flujo llena el espacio libre (sin scroll), 72–150, holgura 25 px */
   const ajustar = useCallback(() => {
@@ -336,13 +398,20 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     return () => ro.disconnect();
   }, [sub, ajustar]);
   const F = R.flujo, P = R.programa;
+  const hoy = diaCol(Date.now());
+  // Sin período global (pruebas aisladas) se toma el mes de la respuesta
+  const mp = periodo ? mesDePeriodo(periodo, hoy) : { ym: datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : hoy.slice(0, 7), texto: '' };
+  const meses = mesesLista(hoy);
+  const fuente = base ?? (loteSel == null ? datos : null) ?? datos;
+  const filaCaja = cajaAb ? (fuente?.flujo.filas.find((f) => f.linea === cajaAb.n) ?? null) : null;
+  const lotesCaja = filaCaja?.lotesMes ?? [];
   const caja = (t: string, b: React.ReactNode, i?: string, color?: string) => (
     <div key={t} title={`${t}: ${typeof b === 'string' || typeof b === 'number' ? b : ''}${i ? ` · ${i}` : ''}`}>
       <small>{t}</small><b style={color ? { color } : undefined}>{b}</b>{i != null && <i>{i}</i>}
     </div>
   );
   const cajas: React.ReactNode[] =
-    sub === 'flujo' ? [caja('m² del mes (líneas activas)', fx(F.m2Total)), caja('kWh de CEROS', fx(F.kwhTotal)), caja('kWh de CEROS por m²', fx(F.kwhPorM2Prom, 3))]
+    sub === 'flujo' ? [caja('m² del mes (líneas activas)', fx(F.m2Total))]
       : sub === 'lotes' ? [
         caja(P ? mesNombre(P.mes) : 'Programa', P ? P.estado : '—', P?.confirmadoEn ? `programa 🔒 desde ${formatearDiaMes(P.confirmadoEn)}` : 'sin programa', 'var(--ok)'),
         caja(R.meses.map(mesNombre).join(' · ') || 'Período', F.mesCerrado ? 'Cerrado' : 'Abierto', F.mesCerrado ? 'archivo del mes' : 'mes en curso'),
@@ -355,34 +424,85 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
       <EnFranja>
         <div className="prdFranja">
           {cajas.length > 0 && <div className="prdCajas">{cajas}</div>}
+          {sub === 'flujo' && (
+            <div className="enSel">
+              <Desplegable abierto={mesAbierto} onAbrir={() => { setCajaAb(null); setMesAbierto((a) => !a); }} rotulo="Mes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
+                {meses.map((ym) => (
+                  <button key={ym} type="button" role="menuitem" className={`enIt${ym === mp.ym ? ' x' : ''}`} onClick={() => { salirDelLote(); onMes?.(ym); setMesAbierto(false); }}>
+                    <span>{ym === mp.ym ? '✓ ' : ''}{nombreYm(ym)}</span>
+                    {ym === hoy.slice(0, 7) && <small>en curso</small>}
+                  </button>
+                ))}
+              </Desplegable>
+            </div>
+          )}
           <div className="prdSeg">
-            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}
+            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={sub === k ? 'on' : ''} onClick={() => cambiarSub(k)}>{n}</button>)}
           </div>
         </div>
       </EnFranja>
       <div ref={raiz} className="prd-raiz" data-testid="pestana-contenido">
         <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
         {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
-        {sub === 'flujo' && <div onClick={alClic} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
+        {sub === 'flujo' && <div onClick={alClic} onKeyDown={alTecla} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
         {sub === 'flujo' && loteId != null && <Proceso id={loteId} periodo={periodo} cero={cero} onCero={onCero} />}
         {sub === 'cal' && <Calendario R={R} />}
         {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
         {sub === 'pegar' && <Pegar onHecho={hecho} />}
         {sub === 'editar' && <ProgramaMes R={R} />}
       </div>
+      {sub === 'flujo' && cajaAb && (
+        <ListaFlotante caja={cajaAb} etiqueta={`Lotes de la línea ${cajaAb.n}`} dep={lotesCaja.length}>
+          {lotesCaja.map((l) => {
+            const x = loteSel === l.loteId;
+            return (
+              <button key={l.loteId} type="button" role="menuitem" className={`enIt${x ? ' x' : ''}`} onClick={() => { setClic(null); onLote?.(l.loteId); setCajaAb(null); }}>
+                <span>{x ? '✓ ' : ''}{l.codigo} · {l.producto} {l.formato}</span>
+                <b>{fx(l.m2Total)} m² · {fx(l.kwh)} kWh</b>
+              </button>
+            );
+          })}
+          <div className="enIt enSin" role="menuitem" aria-disabled="true">
+            <span>Sin lote · cambio de producto</span>
+            <b>{fx(filaCaja?.sinLoteKwh)} kWh</b>
+          </div>
+        </ListaFlotante>
+      )}
     </>
   );
 }
 
-export function ProduccionC3() {
-  const { seleccion, periodo, momento, elegirCero } = useSeleccion();
+export function ProduccionC3({ onRango }: { onRango?: (desde: string, hasta: string) => void } = {}) {
+  const { seleccion, periodo, momento, elegirCero, irA } = useSeleccion();
   const [n, setN] = useState(0);
-  const est = useBackend(`prodc3|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}|${n}`, (s) => fetchProduccionC3(periodo, s));
+  // El lote elegido vale solo para el período en que se eligió: al cambiar de mes se sale del lote
+  const clave = `${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`;
+  const [elegido, setElegido] = useState<{ id: number; clave: string } | null>(null);
+  const loteEf = elegido && elegido.clave === clave ? elegido.id : null;
+  const baseRef = useRef<RespuestaProduccionC3 | null>(null);
+  const est = useBackend(`prodc3|${clave}|${loteEf ?? ''}|${n}`, (s) => fetchProduccionC3(periodo, loteEf, s));
+  const datos = est.status === 'data' ? est.data : null;
+  // Las listas de lotes salen de la última respuesta sin lote elegido (del mismo período)
+  if (datos && loteEf == null) baseRef.current = datos;
+  const base = baseRef.current && baseRef.current.desde === (datos?.desde ?? baseRef.current.desde) ? baseRef.current : null;
+  const lineaLote = loteEf != null ? (base ?? datos)?.flujo.filas.find((f) => f.lotesMes?.some((l) => l.loteId === loteEf))?.linea ?? null : null;
+  const salir = useCallback(() => setElegido(null), []);
+  // Si en el árbol se elige otra línea distinta a la del lote, se sale del lote
+  useEffect(() => { if (loteEf != null && seleccion.linea != null && lineaLote != null && lineaLote !== seleccion.linea) salir(); }, [loteEf, seleccion.linea, lineaLote, salir]);
   return (
     <>
-      <ProduccionVista datos={est.status === 'data' ? est.data : null} cargando={est.status === 'loading' || est.status === 'idle'} onHecho={() => setN((x) => x + 1)}
+      <ProduccionVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} onHecho={() => setN((x) => x + 1)}
         linea={seleccion.linea} cero={seleccion.cero} periodo={periodo} momentoActiva={!!momento && momento.ceros.length > 0}
-        onCero={(c, l) => elegirCero(c, { linea: l })} />
+        onCero={(c, l) => elegirCero(c, { linea: l })}
+        loteSel={loteEf} base={base}
+        onLote={(id) => {
+          if (id == null) { salir(); return; }
+          setElegido({ id, clave });
+          const l = (base ?? datos)?.flujo.filas.find((f) => f.lotesMes?.some((m) => m.loteId === id));
+          if (l && seleccion.linea !== l.linea) irA({ linea: l.linea });
+        }}
+        onLinea={(l) => { if (l == null || l !== lineaLote) salir(); irA({ linea: l }); }}
+        onMes={(ym) => { salir(); const g = rangoMes(ym, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }} />
       {est.status === 'error' && (
         <p className="prd-aviso" role="alert" style={{ margin: '4px 12px' }}>
           {est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}

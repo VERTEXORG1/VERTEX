@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const repo = vi.hoisted(() => ({
   leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(),
   leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerCerosLotes: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
-  leerDiasPiezas: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
+  leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
 }));
 vi.mock('../c3.repository', () => repo);
+const energiaRepo = vi.hoisted(() => ({ leerEnergia: vi.fn(), leerEnergiaLotes: vi.fn() }));
+vi.mock('../../energia/energia.repository', async (importOriginal) => ({ ...(await importOriginal<object>()), ...energiaRepo }));
 
 import { createApp } from '../../../app';
-import { cerosDe, estadoDominante, leerDetalleLoteC3, leerProduccionC3, recortarCalendario, resolverPeriodo } from '../c3.service';
+import { cerosDe, estadoDominante, leerDetalleLoteC3, leerProduccionC3, recortarCalendario, repartirM2, resolverPeriodo, unirCeros, ventanaDe } from '../c3.service';
 
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-07-15T12:00:00Z');
@@ -52,6 +54,12 @@ beforeEach(() => {
     { lote_id: 158, cero: 'CERO-099', kwh: null, seg_marcha: null },
   ]);
   repo.leerLote.mockResolvedValue(lote());
+  repo.leerPiezasLote.mockResolvedValue({ piezas_lote: 1000, piezas_ventana: 400, lecturas_ventana: 10 });
+  // Línea 2 en julio: CEROS 2400 + tramos 100 = 2500 kWh; el lote 158 tiene 2435,803 dentro
+  energiaRepo.leerEnergia.mockReset();
+  energiaRepo.leerEnergia.mockResolvedValue({ ceros: [{ linea: 2, equipo_num: 1, codigo: 'CERO-010', kwh: 2400, seg_marcha: 1, ventanas: 1 }], otros: [{ linea: 2, equipo_num: 2, kwh: 100 }] });
+  energiaRepo.leerEnergiaLotes.mockReset();
+  energiaRepo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 2435.803 }]);
   repo.leerTramosLote.mockResolvedValue([{ numero: 1, formato: '60×60', inicio_real: D('2026-07-01T19:05:00Z'), fin_real: null }]);
   repo.leerDetalleCeros.mockResolvedValue({
     cerosLote: [
@@ -88,14 +96,14 @@ describe('cálculos', () => {
     const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
     expect(r.meses).toEqual(['2026-07']);
     const l2 = r.flujo.filas[1];
-    expect(l2).toMatchObject({ linea: 2, activa: true, estadoCalendario: 'ACTIVA', formato: '60×60', m2: [162000, 16200, 1800], m2Total: 180000, kwh: 2435.803, ppm: 2 });
-    expect(l2.kwhPorM2).toBeCloseTo(2435.803 / 180000, 8);
+    expect(l2).toMatchObject({ linea: 2, activa: true, estadoCalendario: 'ACTIVA', formato: '60×60', m2: [162000, 16200, 1800], m2Total: 180000, kwh: 2500, ppm: 2 });
+    expect(l2.kwhPorM2).toBeCloseTo(2500 / 180000, 8);
     expect(l2.lote).toMatchObject({ loteId: 158, avancePct: 100, producto: 'Itria gris' });
     expect(r.flujo.filas).toHaveLength(6);
     expect(r.flujo.filas[0]).toMatchObject({ estadoCalendario: 'APAGADA_PROGRAMA', activa: false, lote: null, m2: null, m2Total: null, kwh: null, kwhPorM2: null, ppm: null });
     expect(r.flujo.filas[2]).toMatchObject({ estadoCalendario: 'ACTIVA', lote: null });
     expect(r.flujo.m2Total).toBe(180000);
-    expect(r.flujo.kwhPorM2Prom).toBeCloseTo(2435.803 / 180000, 8);
+    expect(r.flujo.kwhPorM2Prom).toBeCloseTo(2500 / 180000, 8);
     expect(r.flujo.mesCerrado).toBe(false);
     expect(r.modificaciones).toEqual([]);
   });
@@ -109,12 +117,16 @@ describe('cálculos', () => {
     repo.leerTramosM2.mockResolvedValue([]);
     l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
     expect(l2.m2).toEqual([180000, null, null]);
+    // Terminado dentro del período = 100 aunque no tenga m² programados; si sigue, sin programados no hay avance
     repo.leerLotes.mockResolvedValue([lote({ m2_programados: 0 })]);
+    l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
+    expect(l2.lote?.avancePct).toBe(100);
+    repo.leerLotes.mockResolvedValue([lote({ m2_programados: 0, fin_real: null })]);
     l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
     expect(l2.lote?.avancePct).toBeNull();
     repo.leerLoteMes.mockResolvedValue([]);
     l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
-    expect(l2).toMatchObject({ m2: [null, null, null], m2Total: null, kwh: null, kwhPorM2: null });
+    expect(l2).toMatchObject({ m2: [null, null, null], m2Total: null, kwhPorM2: null });
   });
 
   it('kwhPorM2 null si m2Total = 0; ppm null sin lecturas', async () => {
@@ -236,5 +248,116 @@ describe('detalle de lote', () => {
     expect((await request(app).get('/api/produccion/c3/lote/158').query({ desde: DESDE, hasta: HASTA }).set('Authorization', tk)).status).toBe(200);
     repo.leerLote.mockResolvedValue(null);
     expect((await request(app).get('/api/produccion/c3/lote/158').set('Authorization', tk)).status).toBe(404);
+  });
+});
+
+describe('lotes del período, m² repartidos y kWh de la línea', () => {
+  const AHORA2 = D('2026-07-25T12:00:00Z');
+  const lote159 = lote({
+    lote_id: 159, codigo: 'L2-2607-02', producto: 'Itria beige', inicio_prog: D('2026-07-21T13:00:00Z'), inicio_real: D('2026-07-21T13:00:00Z'),
+    fin_prog: D('2026-08-10T00:00:00Z'), fin_real: null, estado: 'EN_CURSO', m2_programados: 100000,
+  });
+  const mes159 = { lote_id: 159, mes: D('2026-07-01T00:00:00Z'), m2: 40000, kwh: 500 };
+  beforeEach(() => {
+    repo.leerLotes.mockResolvedValue([lote(), lote159]);
+    repo.leerLoteMes.mockResolvedValue([mes, mes159]);
+    repo.leerLote.mockImplementation(async (id: number) => ([lote(), lote159].find((l) => l.lote_id === id) ?? null));
+    energiaRepo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 2435.803 }, { lote_id: 159, kwh: 400 }]);
+  });
+
+  it('lote entero: factor 1 exacto y sin consultar piezas; suma de la línea, sinLoteKwh y lote nombrado = el primero', async () => {
+    const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA2);
+    const l2 = r.flujo.filas[1];
+    expect(l2.lotesMes.map((x) => x.loteId)).toEqual([158, 159]);
+    expect(l2.lotesMes[0]).toMatchObject({ m2: [162000, 16200, 1800], m2Total: 180000, kwh: 2435.803, avance: 100, desde: '2026-07-01T19:05:00.000Z', hasta: '2026-07-21T13:00:00.000Z' });
+    expect(l2.lotesMes[1]).toMatchObject({ m2: [40000, null, null], m2Total: 40000, kwh: 400, avance: 40, hasta: '2026-08-01T05:00:00.000Z' });
+    expect(repo.leerPiezasLote).not.toHaveBeenCalled();
+    expect(l2.lote).toMatchObject({ loteId: 158, avancePct: 100 });
+    expect(l2).toMatchObject({ m2Total: 220000, kwh: 2500, loteElegidoId: null });
+    expect(l2.m2).toEqual([202000, 16200, 1800]);
+    expect(l2.kwhPorM2).toBeCloseTo(2500 / 220000, 8);
+    expect(l2.sinLoteKwh).toBeCloseTo(2500 - 2435.803 - 400, 6); // -335,803: la línea es menor que la suma de sus lotes
+    expect(r.flujo.m2Total).toBe(220000);
+    expect(r.flujo.kwhTotal).toBe(2500);
+  });
+
+  it('sinLoteKwh: |x| < 0,05 → 0; sin energía de la línea → null', async () => {
+    energiaRepo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 2000 }, { lote_id: 159, kwh: 499.98 }]);
+    expect((await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA2)).flujo.filas[1].sinLoteKwh).toBe(0);
+    expect((await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA2)).flujo.filas[0].sinLoteKwh).toBeNull();
+  });
+
+  it('lote cruzado: m² del cierre × piezas dentro ÷ piezas del lote (igual en primera, segunda y rotura)', async () => {
+    // Período 1–11 de julio: el lote 158 tiene el 40 % de sus piezas ahí
+    const r = await leerProduccionC3({ desde: DESDE, hasta: '2026-07-11T05:00:00Z' }, AHORA2);
+    const x = r.flujo.filas[1].lotesMes.find((l) => l.loteId === 158)!;
+    expect(x.m2[0]).toBeCloseTo(64800, 6);
+    expect(x.m2[1]).toBeCloseTo(6480, 6);
+    expect(x.m2[2]).toBeCloseTo(720, 6);
+    expect(x.m2Total).toBeCloseTo(72000, 6);
+    expect(x).toMatchObject({ desde: '2026-07-01T19:05:00.000Z', hasta: '2026-07-11T05:00:00.000Z' });
+    const [lid, linea, ini, , desde, hasta] = repo.leerPiezasLote.mock.calls[0];
+    expect([lid, linea, ini, desde, hasta]).toEqual([158, 2, D('2026-07-01T19:05:00Z'), D('2026-07-01T19:05:00Z'), D('2026-07-11T05:00:00Z')]);
+  });
+
+  it('el reparto cierra: lo de dos períodos seguidos suma el cierre', async () => {
+    repo.leerPiezasLote.mockImplementation(async (_i: number, _l: number, _a: Date, _b: Date, _d: Date, hasta: Date) =>
+      hasta.getTime() === D('2026-07-11T05:00:00Z').getTime() ? { piezas_lote: 1000, piezas_ventana: 300, lecturas_ventana: 5 } : { piezas_lote: 1000, piezas_ventana: 700, lecturas_ventana: 5 });
+    const corte = '2026-07-11T05:00:00Z';
+    const a = await leerProduccionC3({ desde: DESDE, hasta: corte }, AHORA2);
+    const b = await leerProduccionC3({ desde: corte, hasta: HASTA }, AHORA2);
+    const t = (r: typeof a) => r.flujo.filas[1].lotesMes.find((l) => l.loteId === 158)!.m2Total!;
+    expect(t(a) + t(b)).toBeCloseTo(180000, 6);
+  });
+
+  it('sin piezas con qué repartir: por tiempo', async () => {
+    repo.leerPiezasLote.mockResolvedValue({ piezas_lote: null, piezas_ventana: null, lecturas_ventana: null });
+    const r = await leerProduccionC3({ desde: DESDE, hasta: '2026-07-11T05:00:00Z' }, AHORA2);
+    const x = r.flujo.filas[1].lotesMes.find((l) => l.loteId === 158)!;
+    const f = (D('2026-07-11T05:00:00Z').getTime() - D('2026-07-01T19:05:00Z').getTime()) / (D('2026-07-21T13:00:00Z').getTime() - D('2026-07-01T19:05:00Z').getTime());
+    expect(x.m2Total).toBeCloseTo(180000 * f, 4);
+  });
+
+  it('lote elegido: la fila es de ese lote recortado; las demás filas y flujo.m2Total no cambian', async () => {
+    const sin = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA2);
+    const con = await leerProduccionC3({ desde: DESDE, hasta: HASTA, lote: '159' }, AHORA2);
+    const l2 = con.flujo.filas[1];
+    expect(l2).toMatchObject({ loteElegidoId: 159, m2: [40000, null, null], m2Total: 40000, kwh: 400, formato: '60×60' });
+    expect(l2.lote).toMatchObject({ loteId: 159, codigo: 'L2-2607-02', avancePct: 40 });
+    expect(l2.kwhPorM2).toBeCloseTo(400 / 40000, 8);
+    expect(l2.lotesMes).toHaveLength(2);
+    expect(l2.sinLoteKwh).toBe(sin.flujo.filas[1].sinLoteKwh);
+    expect(con.flujo.m2Total).toBe(sin.flujo.m2Total);
+    expect(con.flujo.kwhTotal).toBe(sin.flujo.kwhTotal);
+    expect(con.flujo.filas.filter((f) => f.linea !== 2)).toEqual(sin.flujo.filas.filter((f) => f.linea !== 2));
+    expect(con.flujo.filas.filter((f) => f.loteElegidoId !== null)).toHaveLength(1);
+    // Período alineado a meses: CEROS por lote y mes (los del lote elegido); si no, ventana exacta de lecturas
+    expect(repo.leerCerosLotes.mock.calls.at(-1)?.[4]).toContain(159);
+    expect(repo.leerDetalleCeros).not.toHaveBeenCalled();
+    const parcial = await leerProduccionC3({ desde: '2026-07-22T05:00:00Z', hasta: '2026-07-30T05:00:00Z', lote: '159' }, AHORA2);
+    expect(repo.leerDetalleCeros).toHaveBeenCalledWith(159, expect.anything(), expect.anything(), expect.anything(), expect.anything(), { desde: D('2026-07-22T05:00:00Z'), hasta: D('2026-07-30T05:00:00Z') });
+    expect(parcial.flujo.filas[1].lote?.ceros.map((c) => c.cero)).toEqual(['CERO-B', 'CERO-A']);
+  });
+
+  it('lote: 400 si no es entero válido o no se cruza con el período; 404 si no existe', async () => {
+    await expect(leerProduccionC3({ desde: DESDE, hasta: HASTA, lote: 'abc' }, AHORA2)).rejects.toMatchObject({ status: 400 });
+    await expect(leerProduccionC3({ desde: DESDE, hasta: HASTA, lote: '1.5' }, AHORA2)).rejects.toMatchObject({ status: 400 });
+    await expect(leerProduccionC3({ desde: DESDE, hasta: HASTA, lote: '999' }, AHORA2)).rejects.toMatchObject({ status: 404 });
+    await expect(leerProduccionC3({ desde: '2026-09-01T05:00:00Z', hasta: '2026-10-01T05:00:00Z', lote: '158' }, AHORA2)).rejects.toMatchObject({ status: 400 });
+    const app = createApp();
+    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['OPERADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+    const r = await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA, lote: '999' }).set('Authorization', tk);
+    expect(r.status).toBe(404);
+    expect((await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA, lote: 'x' }).set('Authorization', tk)).status).toBe(400);
+  });
+
+  it('auxiliares: ventanaDe, repartirM2 y unirCeros', () => {
+    expect(ventanaDe(lote() as never, D('2026-07-10T00:00:00Z'), D('2026-07-12T00:00:00Z'))).toEqual({ a: D('2026-07-10T00:00:00Z'), b: D('2026-07-12T00:00:00Z') });
+    expect(ventanaDe(lote() as never, D('2026-08-01T00:00:00Z'), D('2026-08-02T00:00:00Z'))).toBeNull();
+    const m: [number | null, number | null, number | null] = [100, null, 10];
+    expect(repartirM2(m, 1)).toBe(m);
+    expect(repartirM2(m, 0.5)).toEqual([50, null, 5]);
+    expect(unirCeros([[{ cero: 'A', kwh: 1, horas: 1 }, { cero: 'B', kwh: null, horas: null }], [{ cero: 'A', kwh: 2, horas: null }, { cero: 'C', kwh: 5, horas: 2 }]]))
+      .toEqual([{ cero: 'C', kwh: 5, horas: 2 }, { cero: 'A', kwh: 3, horas: 1 }, { cero: 'B', kwh: null, horas: null }]);
   });
 });

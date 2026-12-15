@@ -5,13 +5,14 @@ import type { DetalleLoteC3, RespuestaProduccionC3 } from '../../../contracts/pr
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
-/** GET /api/produccion/c3?desde&hasta; sin período, sin parámetros (mes en curso) */
-export async function fetchProduccionC3(periodo: PeriodoUtc | null, signal?: AbortSignal): Promise<RespuestaProduccionC3> {
+/** GET /api/produccion/c3?desde&hasta[&lote]; sin período, sin fechas (mes del último lote); `lote` va junto con desde y hasta */
+export async function fetchProduccionC3(periodo: PeriodoUtc | null, lote: number | null = null, signal?: AbortSignal): Promise<RespuestaProduccionC3> {
   const q = new URLSearchParams();
   if (periodo) {
     q.set('desde', periodo.desde);
     q.set('hasta', periodo.hasta);
   }
+  if (lote != null) q.set('lote', String(lote));
   const qs = q.toString();
   let res: Response;
   try {

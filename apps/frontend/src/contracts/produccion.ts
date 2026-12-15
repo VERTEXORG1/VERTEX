@@ -1,6 +1,6 @@
 /**
  * Contrato de la pestaña Producción del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
- * GET /api/produccion/c3?desde=<ISO>&hasta=<ISO>   (período ≤ 62 días)
+ * GET /api/produccion/c3?desde=<ISO>&hasta=<ISO>[&lote=<id>]   (período ≤ 62 días; `lote` solo cambia la fila de la línea de ese lote)
  * Sin período (corrección 12/12): el mes Colombia del último lote con inicio_real (o inicio_prog) ≤ ahora; si no hay lotes,
  * el mes en curso. Así la pestaña nunca abre vacía cuando hay datos minados (julio 2026).
  * El frontend aplica la selección global (línea, CERO, período) igual que las pestañas anteriores: línea elegida → solo
@@ -25,6 +25,8 @@ export interface LoteFlujo {
   estado: string; // ProduccionLotes.estado
   /** m² del lote en los meses del período ÷ m2_programados × 100, entero 0–100; null si m2_programados es 0/null */
   avancePct: number | null;
+  /** Parte de `avancePct` hecha antes de empezar el período (gris en la dona) */
+  avancePrevioPct?: number | null;
   /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes, solo es_cero = 1), por kWh desc.
    *  Sirve para: resaltar el lote del CERO elegido en el árbol y la lista clicable del detalle */
   ceros: { cero: string; kwh: number | null; horas: number | null }[];
@@ -43,6 +45,23 @@ export interface DetalleLoteC3 {
   /** Serie por día Colombia dentro del período ∩ lote: piezas (LecturasPiezasNodo de la línea), m² = piezas × area_m2
    *  del formato del tramo, kWh de los CEROS del lote; ppm = piezas ÷ (lecturas con piezas > 0 × 5) */
   dias: { dia: string; piezas: number | null; m2: number | null; kwh: number | null; ppm: number | null }[];
+}
+
+/** Lote de la línea en el período, para la lista de la flecha ▾ de la caja del Flujo (14/12/2026) */
+export interface LoteMesFlujo {
+  loteId: number;
+  codigo: string;
+  producto: string;
+  formato: string;
+  desde: string | null;
+  hasta: string | null;
+  m2: M2Calidades;
+  m2Total: number | null;
+  kwh: number | null;
+  kwhPorM2: number | null;
+  avance: number | null;
+  /** Parte de `avance` hecha antes de empezar el período */
+  avancePrevio?: number | null;
 }
 
 /** Una fila del «Flujo · línea → lote → m² → kWh» (una por cada línea 1–6, siempre las 6) */
@@ -69,6 +88,13 @@ export interface FilaFlujo {
   kwh: number | null;
   /** kwh / m2Total; null si alguno es null o m2Total = 0 */
   kwhPorM2: number | null;
+  /** (14/12/2026, opcionales: sin ellos la pantalla muestra «—» y no hay flecha ▾) Lotes de la línea en el período, por fecha */
+  lotesMes?: LoteMesFlujo[];
+  /** kWh de la línea fuera de todo lote («Sin lote · cambio de producto») */
+  sinLoteKwh?: number | null;
+  /** Lote elegido con `lote=<id>` en la petición, si es de esta línea; null = la fila es el mes completo de la línea
+   *  (entonces `lote` es el primero de lotesMes y m2/kwh/kwhPorM2 están sumados) */
+  loteElegidoId?: number | null;
 }
 
 export interface Flujo {
