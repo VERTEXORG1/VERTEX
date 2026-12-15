@@ -70,12 +70,13 @@
   - D-18: el lote en curso cuenta piezas desde su hora de inicio (L4-2612-02: 21.305 m², antes 23.439) y el detalle dice «en curso».
   - D-02 y D-12 comprobadas: resueltas.
 - **Documentos (15/12):** historial separado en `ESTADO_HISTORICO.md` y `CAMBIOS.md` por carpeta; normas del marco unificadas.
-- **Bloque 3 (15/12), sin commit:** solo errores de cálculo, por decisión del usuario. D-07: horas y fallas por línea según dónde estaba el CERO en
+- **Bloque 3 (15/12), commit `5a4b36d`, sin push:** solo errores de cálculo, por decisión del usuario. D-07: horas y fallas por línea según dónde estaba el CERO en
   ese momento (septiembre L2: 4.162,8 h y 1 falla). D-09: con período pasado, el árbol usa la ubicación del cierre (L2-C09: CERO-069 en septiembre,
   CERO-055 hoy). 424 pruebas del backend pasan. Falta verlo en pantalla.
 - **Descartado:** los 7 correctivos sin regreso son del minado y se dejan así; el MTTR calcula bien (retiro a regreso) y solo cuenta los que lo tienen.
-- **Siguiente:** con «aprobado», commits de documentos y del bloque 3. Después, bloque 4: push y despliegue, con permiso expreso (llevar V085).
+- **Siguiente:** bloque 4: push y despliegue, con permiso expreso (llevar V085).
 - **Mejoras anotadas:** «Anotar causa» de la Bandeja solo avisa, no guarda (al programarla, guardar en los paros de los dos motores); la gráfica de un caso
   en un CERO doble mezcla las lecturas de los dos motores.
-- **Por decidir:** qué mide el contador general de cada línea.
+- **Por decidir:** si Mantenimiento por línea suma las fallas que paran la línea completa (`v2.Paros.alcance = SISTEMA`); hoy solo suma las
+  de CEROS: en septiembre la planta cuenta 19 y las líneas 4. También, qué mide el contador general de cada línea.
 - **Archivos a leer:** solo esta sección. D-07 y D-09: hoja «Diferencias halladas» de `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx` (solo esas dos filas).
