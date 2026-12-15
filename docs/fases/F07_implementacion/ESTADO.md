@@ -2310,7 +2310,7 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - **Forma de trabajo:** cambios pequeños de pantalla los hace Opus directo; los grandes, agentes Sonnet 07 y 08 con revisión.
   Avisar y cerrar la conversación al 45–50 % de contexto.
 
-**Avance (15/12/2026) · bloque 1 hecho, sin commit.** Plan por bloques acordado: 1 rápido, 2 medio, 3 complejo, 4 push y despliegue.
+**Avance (15/12/2026) · bloque 1 hecho, en commit `aac2ca2` (local, sin push).** Plan por bloques acordado: 1 rápido, 2 medio, 3 complejo, 4 push y despliegue.
 - Barra de m² por lote continua, línea tenue entre lotes, porcentajes sin negrita. «Proceso del lote»: avance al cierre del período y parte de meses anteriores.
 - CERO de doble motor: kWh, corriente y lecturas quedan por motor; las **horas de la máquina** se cuentan una vez por instante (Equipos y detalle del
   lote; CERO-003 en agosto: 735,5 h, antes 1.470). Equipos muestra la última lectura de cada motor. Las mini-gráficas de Equipos aún promedian los dos motores.
@@ -2320,3 +2320,23 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   sin registro de baliza ni regreso; qué mide el contador general. D-04, D-05 y D-06 cerradas.
 - La auditoría la lleva el usuario; la guía de Excel ya no se usa. Falta ver el bloque 1 en pantalla con sesión iniciada.
 - Colores (15/12): Línea 2 en amarillo `#FFEB3B` en todas las pestañas; en la dona, lo de meses anteriores en azul `#2BE0F0` (es también el color de la Línea 1: cambiarlo cuando arranque).
+
+## Siguiente conversación (15/12/2026) · bloque 2: Bandeja, Equipos por motor y comprobaciones
+- **Hecho:** bloque 1 (ver «Avance (15/12/2026)», justo arriba), en commit `aac2ca2`, sin push. El cambio de la Línea 2 a amarillo no pasó por las pruebas
+  automáticas: correrlas una vez junto con el bloque 2. El usuario no ha dicho si ya vio Equipos y Medidores en pantalla.
+- **Bloque 2, aprobado por el usuario; nada programado todavía:**
+  1. **Pareto de la Bandeja (D-13).** `calcularPareto` (`bandeja.service.ts`) solo cuenta paros que empiezan dentro del período y ya terminaron. Arreglo: contar
+     los minutos dentro del período, también de los que vienen de antes o siguen abiertos (tope: la hora actual).
+     Hallado en la base: el CERO de doble motor guarda **un paro por motor** con las mismas horas (CERO-039: paros 1920 y 1921), a veces uno confirmado y
+     otro propuesto; por eso sus minutos salen dobles y además en «Sin clasificar». Contar una vez por CERO y, si uno está clasificado, manda esa causa.
+  2. **Sobrecargas (D-14).** Cada lectura de 5 min es un evento sin fin en `v2.Eventos` (8.217 en septiembre, toda la planta). Agrupar las seguidas del mismo
+     inversor en un caso con inicio y fin. Con cortes de 15 min el CERO-069 pasa de 2.060 a 129 y el CERO-060 de 278 a 22. Los tramos (MT) reportan cada
+     20 min: con 15 min no se agrupan. Los «8 casos» de la auditoría eran la lista esperada del minado, no salen de agrupar.
+     **Por decidir con el usuario:** el corte (propuesta: 60 min).
+  3. **Mini-gráficas de Equipos:** una línea por motor en los CEROS dobles (hoy promedian los dos). `equipos/ficha.repository.ts` (SERIE_SELECT) y `equiposSvg.ts`.
+  4. **Comprobar si siguen:** D-02 (lista de lotes en Energía), D-12 (piezas/min), D-18 (lote en curso, L4 en diciembre).
+- **Después:** bloque 3 (D-09, D-07, MTTR con la baliza y los 7 correctivos sin registro) y bloque 4 (push y despliegue, con permiso expreso).
+- **Por decidir:** el paro doble de un CERO de doble motor, ¿se ve como un solo caso en «Pendientes»?; qué mide el contador general de cada línea.
+- **Normas nuevas:** color, grosor o texto: sin pruebas ni capturas. No cancelar lecturas de ningún motor: solo las horas de la máquina van una vez.
+- **Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3100, página 5173, base `VERTEX_V2`). El sitio pide la contraseña del usuario.
+- **Archivos a leer:** esta sección y «Avance (15/12/2026)»; para 1 y 2, `apps/backend/src/domains/bandeja/{bandeja.service.ts,bandeja.repository.ts}`.
