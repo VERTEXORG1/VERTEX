@@ -41,7 +41,7 @@ Express y base de datos SQL Server.
 - Misma codificación en todo el proyecto (E0, F00, F01, F02…). El código **no** se divide en carpetas por fase: hay una sola versión de cada archivo y git guarda las anteriores.
   - Cada commit empieza por el código de la fase: `F02: consola de administrador, rutas de umbrales`.
   - Al aprobar una fase se crea la marca de git `fase-<código>` (p. ej. `fase-F02`), una foto exacta del proyecto en ese momento.
-  - Cada `CLAUDE.md` de carpeta (`apps/frontend`, `apps/backend`, `database`, `firmware`) tiene la tabla **Cambios por fase**: una línea por fase con los archivos que tocó en esa carpeta.
+  - Cada `CLAUDE.md` de carpeta (`apps/frontend`, `apps/backend`, `database`, `firmware`) tiene al lado un `CAMBIOS.md` con la tabla **Cambios por fase** (firmware la conserva en su `CLAUDE.md`): una línea por fase con los archivos que tocó en esa carpeta.
   - El `ESTADO.md` de la fase resume lo que tocó en todas las capas.
 - Arquitectura: **monolito modular** (decisión del 28/11/2026). Cada módulo nuevo va en su carpeta (`apps/frontend/src/modules/<módulo>`, `apps/backend/src/domains/<dominio>`) y sus cambios de esquema en migraciones nuevas. No se pasa a microservicios: un servidor, una base y poca carga no lo justifican.
 
