@@ -29,6 +29,10 @@ export interface EquipoEnergia {
   linea: number | null;
   /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea); null si no hay corriente minada */
   kwh: number | null;
+  /** Horas encendido en el período (Σ seg_marcha / 3600); null sin dato. Opcional: el backend lo añade */
+  horas?: number | null;
+  /** Aporte por línea (un tramo/CERO puede haber pasado por varias); vacío o ausente → se usa `linea`/`kwh` */
+  porLinea?: { linea: number; kwh: number | null; horas: number | null }[];
 }
 
 export interface EnergiaLinea {
@@ -111,6 +115,8 @@ export interface RespuestaEnergiaC3 {
   tarifaVigente: number | null;
   flujo: {
     totalKwh: number | null;
+    /** Horas del período (hasta − desde, o hasta el último dato si sigue en curso); null sin dato. Opcional */
+    horasPeriodo?: number | null;
     lineas: EnergiaLinea[]; // siempre 1–6
     ceros: EnergiaCero[]; // todos los CEROS con toma en alguna línea en el período, ordenados por línea y caja
   };

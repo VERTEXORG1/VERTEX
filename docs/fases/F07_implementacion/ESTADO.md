@@ -2183,9 +2183,15 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   noviembre, 0 de 10) y D-18 (lote en curso: m² con piezas del producto anterior; `ResumenDiarioCaja` agrupa por día UTC).
 - Tiempos del servicio: Producción 2,5–3,5 s → 0,35–0,96 s; Energía ~1,5 → 1,0–1,2 s (meta 0,8 s, falta). Falta medir en pantalla con el equipo libre.
 - `sp_vx_sesiones_revisar_v2` aplicada en `VERTEX_V2` local el 14/12 con «sí»: 12 s → 4,2 s; 78 corridas viejo/nuevo iguales (18 con el mismo error).
-- **Fallos previos de ese procedimiento, sin corregir (el primero, antes del corte de base):** 1) al borrar el detalle de meses viejos falla con
-  las sesiones abiertas desde entonces (2601); 2) lectura tardía al comienzo de un encendido (2601); 3) encendido con una sola lectura (515,
-  solo visto en simulación, causa sin buscar).
+- **Fallos previos de ese procedimiento, corregidos y aplicados el 14/12 con «sí» (sin commit):** 1) al borrar el detalle de meses viejos, la
+  sesión abierta conserva inicio, horas, kWh y arranques (frecuencia promedio solo del detalle que queda); 2) lectura tardía al comienzo de un
+  encendido: ajusta el inicio. El tercero (una sola lectura) era un error del guion de prueba. Pruebas: 22/22 casos nuevos, 59 situaciones iguales.
+  Límite: si la tarea no corre más de un mes y ese mes se borra, cierra el encendido en la última lectura revisada y abre otro.
+- Norma del usuario: antes de una prueba de más de 5 minutos, decir cuánto tarda y esperar el «sí».
+- **Prueba del usuario L6-ENE-01 (Línea 6, agosto), corregida el 14/12 (sin commit):** el dibujo de Energía sumaba solo CEROS con todo marcado; ahora
+  17.030,3 kWh (9 CEROS 4.283,4 + 20 tramos 12.746,9). Reglas: kWh siempre con cuántos equipos y período; «cada uno» = kWh ÷ horas encendido;
+  línea = kWh ÷ horas del período. Comprobado contra la base, julio a diciembre, todas las líneas.
+- Arranque del sitio sin ayuda: `INICIAR_VERTEX.cmd` en la raíz del marco (3100 + 5173).
 
 ## Siguiente (33.ª) · mejoras pendientes del día 5
 - Hecho 13/12 (33.ª, sin commit): los 5 pendientes del día 5 resueltos (detalle en `PENDIENTES_MEJORA.md`).

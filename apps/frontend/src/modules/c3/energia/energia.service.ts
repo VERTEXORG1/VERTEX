@@ -31,12 +31,12 @@ export async function fetchEnergia(periodo: PeriodoUtc | null, lote: number | nu
     soloLinea: b.soloLinea ?? null,
     verCostos: !!b.verCostos,
     tarifaVigente: b.tarifaVigente ?? null,
-    flujo: { totalKwh: b.flujo?.totalKwh ?? null, lineas: b.flujo?.lineas ?? [], ceros: b.flujo?.ceros ?? [] },
+    flujo: { totalKwh: b.flujo?.totalKwh ?? null, horasPeriodo: b.flujo?.horasPeriodo ?? null, lineas: b.flujo?.lineas ?? [], ceros: b.flujo?.ceros ?? [] },
     lotes: b.lotes ?? [],
     medidores: (b.medidores ?? []).map((m) => ({ ...m, lecturas: m.lecturas ?? [] })),
     precios: { tarifas: b.precios?.tarifas ?? [], productos: b.precios?.productos ?? [] },
     oportunidad: b.oportunidad ?? [],
     informe: b.informe ?? [],
-    equipos: b.equipos ?? [],
+    equipos: (b.equipos ?? []).map((q) => ({ ...q, horas: q.horas ?? null, porLinea: q.porLinea ?? [] })),
   };
 }

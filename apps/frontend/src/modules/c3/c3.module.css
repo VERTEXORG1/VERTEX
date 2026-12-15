@@ -48,16 +48,17 @@
 @media (max-width: 2100px) { .tabs .tab { font-size: 12px; } }
 @media (max-width: 1700px) { .tabs .tab { font-size: 11.5px; } }
 @media (max-width: 1440px) { .tabs .tab { font-size: 11px; gap: 3px; } .tab i { font-size: 9px; } }
-.dere { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 0 6px; }
+.dere { flex: none; display: flex; align-items: center; gap: 10px; padding: 0; } /* 14/12: botón de perfil más ancho y pegado a la última pestaña */
 .usr { font-size: 12px; color: var(--ink); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tgl { background: var(--pan); border: 1px solid var(--ln2); border-radius: 3px; padding: 3px 7px; font-size: 11px; cursor: pointer; color: var(--mute); }
 .tgl:hover { color: var(--dat); border-color: var(--dat); }
 .menuU { position: relative; }
-.menuBtn { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 9px 0 6px; border: 1px solid var(--ln2); border-radius: 18px; background: var(--pan2); color: var(--ink); cursor: pointer; }
+.menuBtn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 78px; height: 36px; padding: 0 9px; border: 1px solid var(--ln2); border-radius: 18px; background: var(--pan2); color: var(--ink); cursor: pointer; }
 .menuBtn:hover, .menuBtn[aria-expanded='true'] { color: var(--dat); border-color: var(--dat); }
 .menuPop { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; z-index: 20; display: flex; flex-direction: column; background: var(--pan); border: 1px solid var(--ln2); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); padding: 4px; }
 .menuCab { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px 8px; border-bottom: 1px solid var(--ln); margin-bottom: 4px; }
 .menuNom { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menuAct { margin-top: 3px; font-size: 10.5px; color: var(--mute); opacity: 0.85; white-space: nowrap; }
 .menuCorreo { font-size: 11px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menuIt { text-align: left; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 12.5px; cursor: pointer; }
 .menuIt:hover, .menuIt:focus-visible { background: var(--pan2); color: var(--dat); }
@@ -67,7 +68,6 @@
 .hdPestana { padding-top: 12px; }
 .hd h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
 .ruta { color: var(--mute); font-size: 12px; }
-.actualizado { position: absolute; top: 2px; right: 8px; z-index: 0; color: var(--tx, #d6e2e8); font-size: 9px; opacity: 0.6; pointer-events: none; white-space: nowrap; }
 
 /* área principal */
 .main { grid-column: 2; grid-row: 3; min-width: 0; min-height: 0; overflow: auto; position: relative; background-color: var(--bg); }
@@ -174,5 +174,5 @@
 .claro .tr.on, .claro .tr.on:hover { background: rgba(255, 255, 255, 0.14); box-shadow: inset 2px 0 0 #35e0d2; }
 .claro .main { background-color: #e8eef3; background-image: linear-gradient(rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(rgba(13, 43, 56, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.15) 1px, transparent 1px); background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px; }
 .claro .hd { background: rgba(255, 255, 255, 0.88); border-bottom-color: #d3dde6; }
-.claro .actualizado { color: #3d4f5c; }
+.claro .menuAct { color: #4a5b69; opacity: 1; }
 .claro .eje, .claro .chip { fill: #ffffff; }

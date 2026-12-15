@@ -140,7 +140,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   const mesHasta = inicioMes(new Date(hasta.getTime() - 1));
   const fechaMes = (i: Date) => new Date(`${claveMes(i)}-01T00:00:00Z`);
 
-  const [segmentos, equiposRaw, cajasSegs, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora] =
+  const [segmentos, equiposRaw, cajasSegs, ultimas, conectados, calendario, lotesRaw, tarifas, productos, medidoresRaw, lecturasMed, oport, horas, repuestos, precioHora, ultimoInstante] =
     await Promise.all([
       Promise.all(segs.map((s) => repo.leerEnergia(s.ini, s.fin, soloLinea))),
       repo.leerEquipos(),
@@ -158,6 +158,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
       repo.leerHorasTecnico(desde, hasta, soloLinea),
       repo.leerRepuestos(desde, hasta, soloLinea),
       verCostos ? repo.leerPrecioHora(diaColombia(new Date(hasta.getTime() - 1))) : Promise.resolve(null),
+      repo.leerUltimoInstante(),
     ]);
 
   const cajas = unirCajas(cajasSegs.flat());
@@ -197,6 +198,22 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (fn_vx_energia_linea_v2 es_cero = 0)
   const kwhOtros = new Map<number, number>();
   for (const f of otrosSegs.flat()) kwhOtros.set(f.equipo_num, (kwhOtros.get(f.equipo_num) ?? 0) + Number(f.kwh ?? 0));
+  // Horas por equipo y línea (por fila: línea × segmento de mes). TRAMO/OTRO reportan cada 20 min con energía de 20 min aunque seg_marcha diga 300:
+  // factor = kWh / (wh_ventana/1000), nunca menor a 1 (1 si no hay wh_ventana). CERO: sin factor.
+  const detalle = new Map<number, Map<number, { kwh: number; horas: number }>>();
+  const acumular = (f: { linea?: number; equipo_num: number; kwh: number | null; seg_marcha?: number | null; wh_ventana?: number | null }, cero: boolean) => {
+    const kwh = Number(f.kwh ?? 0);
+    const wh = Number(f.wh_ventana ?? 0);
+    const factor = cero || !(wh > 0) ? 1 : Math.max(1, (kwh * 1000) / wh);
+    const m = detalle.get(f.equipo_num) ?? new Map<number, { kwh: number; horas: number }>();
+    const x = m.get(f.linea ?? 0) ?? { kwh: 0, horas: 0 };
+    x.kwh += kwh;
+    x.horas += (Number(f.seg_marcha ?? 0) / 3600) * factor;
+    m.set(f.linea ?? 0, x);
+    detalle.set(f.equipo_num, m);
+  };
+  for (const f of energiaPlana) acumular(f, true);
+  for (const f of otrosSegs.flat()) acumular(f, false);
   const lineaCero = new Map(ceros.map((c) => [c.cero, c.linea || null]));
   const equiposOut: EquipoEnergia[] = [];
   for (const q of equiposRaw) {
@@ -204,7 +221,10 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     const linea = tipo === 'CERO' ? (lineaCero.get(q.codigo) ?? null) : q.linea;
     if (soloLinea !== null && linea !== soloLinea) continue;
     const k = tipo === 'CERO' ? porCero.get(q.equipo_num)?.kwh : kwhOtros.get(q.equipo_num);
-    equiposOut.push({ tipo, codigo: q.codigo, nombre: q.nombre ?? q.codigo, linea, kwh: k === undefined ? null : redondeo(k) });
+    const d = detalle.get(q.equipo_num);
+    const porLinea = d ? [...d.entries()].sort((a, b) => a[0] - b[0]).map(([l, v]) => ({ linea: l, kwh: redondeo(v.kwh), horas: redondeo(v.horas, 2) })) : [];
+    const horasEq = d ? redondeo([...d.values()].reduce((a, v) => a + v.horas, 0), 2) : null;
+    equiposOut.push({ tipo, codigo: q.codigo, nombre: q.nombre ?? q.codigo, linea, kwh: k === undefined ? null : redondeo(k), horas: horasEq, porLinea });
   }
   const ordenTipo = { CERO: 0, TRAMO: 1, OTRO: 2 };
   equiposOut.sort((a, b) => ordenTipo[a.tipo] - ordenTipo[b.tipo] || a.codigo.localeCompare(b.codigo));
@@ -306,10 +326,19 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     };
   });
 
+  // --- Horas del período con datos: hasta la última lectura + 5 min (los tramos envían cada 20 min: si queda a < 30 min de `hasta`, se usa `hasta`)
+  let fin = Math.min(hasta.getTime(), ahora.getTime());
+  if (ultimoInstante) {
+    let corte = ultimoInstante.getTime() + 5 * 60_000;
+    if (hasta.getTime() - corte < 30 * 60_000) corte = hasta.getTime();
+    fin = Math.min(fin, corte);
+  }
+  const horasPeriodo = ultimoInstante && fin > desde.getTime() ? redondeo((fin - desde.getTime()) / H, 2) : null;
+
   return {
     desde: desde.toISOString(), hasta: hasta.toISOString(), modo, loteId, soloLinea, verCostos,
     tarifaVigente: verCostos && tarifaFin ? num(tarifaFin.cop_kwh) : null,
-    flujo: { totalKwh: totalKwh === null ? null : redondeo(totalKwh), lineas, ceros },
+    flujo: { totalKwh: totalKwh === null ? null : redondeo(totalKwh), lineas, ceros, horasPeriodo },
     lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe, equipos: equiposOut,
   };
 }

@@ -6,7 +6,7 @@ import { createApp } from '../../../app';
 const repo = vi.hoisted(() => ({
   leerEnergia: vi.fn(), leerEquipos: vi.fn(), leerCajas: vi.fn(), leerUltimasLecturas: vi.fn(), leerConectados: vi.fn(), leerCalendario: vi.fn(),
   leerLotes: vi.fn(), leerLote: vi.fn(), leerUltimoLote: vi.fn(), leerTarifas: vi.fn(), leerPrecios: vi.fn(), leerMedidores: vi.fn(),
-  leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(),
+  leerLecturasMedidor: vi.fn(), leerOportunidad: vi.fn(), leerHorasTecnico: vi.fn(), leerRepuestos: vi.fn(), leerPrecioHora: vi.fn(), leerUltimoInstante: vi.fn(),
 }));
 vi.mock('../energia.repository', () => repo);
 
@@ -44,6 +44,7 @@ beforeEach(() => {
   repo.leerHorasTecnico.mockResolvedValue([]);
   repo.leerRepuestos.mockResolvedValue([]);
   repo.leerPrecioHora.mockResolvedValue(null);
+  repo.leerUltimoInstante.mockResolvedValue(D('2026-08-01T04:58:00Z'));
 });
 
 describe('leerEnergiaC3 (mes)', () => {
@@ -72,12 +73,12 @@ describe('leerEnergiaC3 (mes)', () => {
   it('equipos: todos los activos por tipo; sin corriente minada kwh null y no se excluye', async () => {
     const r = await leerEnergiaC3(JUL, true, AHORA);
     expect(r.equipos).toEqual([
-      { tipo: 'CERO', codigo: 'CERO-010', nombre: 'CERO 10', linea: 2, kwh: 300 },
-      { tipo: 'CERO', codigo: 'CERO-011', nombre: 'CERO 11', linea: 1, kwh: 100 },
-      { tipo: 'CERO', codigo: 'CERO-099', nombre: 'CERO 99', linea: null, kwh: null },
-      { tipo: 'TRAMO', codigo: 'MT-001', nombre: 'Motor tramo 1', linea: 1, kwh: 12.5 },
-      { tipo: 'TRAMO', codigo: 'MT-002', nombre: 'Motor tramo 2', linea: 1, kwh: null },
-      { tipo: 'OTRO', codigo: 'BOMBA-1', nombre: 'Bomba', linea: null, kwh: null },
+      { tipo: 'CERO', codigo: 'CERO-010', nombre: 'CERO 10', linea: 2, kwh: 300, horas: 20, porLinea: [{ linea: 2, kwh: 300, horas: 20 }] },
+      { tipo: 'CERO', codigo: 'CERO-011', nombre: 'CERO 11', linea: 1, kwh: 100, horas: 10, porLinea: [{ linea: 1, kwh: 100, horas: 10 }] },
+      { tipo: 'CERO', codigo: 'CERO-099', nombre: 'CERO 99', linea: null, kwh: null, horas: null, porLinea: [] },
+      { tipo: 'TRAMO', codigo: 'MT-001', nombre: 'Motor tramo 1', linea: 1, kwh: 12.5, horas: 0, porLinea: [{ linea: 0, kwh: 12.5, horas: 0 }] },
+      { tipo: 'TRAMO', codigo: 'MT-002', nombre: 'Motor tramo 2', linea: 1, kwh: null, horas: null, porLinea: [] },
+      { tipo: 'OTRO', codigo: 'BOMBA-1', nombre: 'Bomba', linea: null, kwh: null, horas: null, porLinea: [] },
     ]);
   });
 
@@ -121,6 +122,45 @@ describe('leerEnergiaC3 (mes)', () => {
     expect(r.informe[1].kwh).toBe(200);
     expect(r.informe[1].energiaCop).toBe(100 * 650 + 100 * 700);
     expect(r.tarifaVigente).toBe(700);
+  });
+});
+
+describe('horas, porLinea y horasPeriodo', () => {
+  it('tramo con seg 300 y energía de 20 min: horas ×4; CERO sin factor', async () => {
+    // 100 lecturas × 300 s = 8,33 h; potencia 1000 W en 300 s = 83,33 Wh por lectura (wh_ventana 8333); energía real 4× (20 min) = 33,33 kWh
+    repo.leerEnergia.mockResolvedValue({
+      ceros: [{ ...e(2, 10, 'CERO-010', 100, 3600), wh_ventana: 25000 }], // CERO con wh_ventana menor: no se corrige
+      otros: [{ linea: 1, equipo_num: 200, kwh: 33.3333, seg_marcha: 30000, wh_ventana: 8333.3333 }],
+    });
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    const mt = r.equipos!.find((q) => q.codigo === 'MT-001')!;
+    expect(mt.horas).toBe(33.33);
+    expect(mt.porLinea).toEqual([{ linea: 1, kwh: 33.333, horas: 33.33 }]);
+    expect(r.equipos!.find((q) => q.codigo === 'CERO-010')).toMatchObject({ horas: 1, kwh: 100 });
+  });
+  it('factor nunca baja de 1 y wh_ventana 0 = factor 1', async () => {
+    repo.leerEnergia.mockResolvedValue({ ceros: [], otros: [
+      { linea: 1, equipo_num: 200, kwh: 1, seg_marcha: 3600, wh_ventana: 5000 },
+      { linea: 1, equipo_num: 201, kwh: 50, seg_marcha: 3600, wh_ventana: 0 },
+    ] });
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    expect(r.equipos!.find((q) => q.codigo === 'MT-001')!.horas).toBe(1);
+    expect(r.equipos!.find((q) => q.codigo === 'MT-002')!.horas).toBe(1);
+  });
+  it('porLinea: un CERO en dos líneas', async () => {
+    repo.leerEnergia.mockResolvedValue({ ceros: [e(1, 10, 'CERO-010', 40, 3600 * 5), e(2, 10, 'CERO-010', 60, 3600 * 7)], otros: [] });
+    const r = await leerEnergiaC3(JUL, true, AHORA);
+    const c = r.equipos!.find((q) => q.codigo === 'CERO-010')!;
+    expect(c).toMatchObject({ kwh: 100, horas: 12 });
+    expect(c.porLinea).toEqual([{ linea: 1, kwh: 40, horas: 5 }, { linea: 2, kwh: 60, horas: 7 }]);
+  });
+  it('horasPeriodo: mes cerrado completo y mes en curso recortado', async () => {
+    expect((await leerEnergiaC3(JUL, true, AHORA)).flujo.horasPeriodo).toBe(744);
+    repo.leerUltimoInstante.mockResolvedValue(D('2026-12-10T11:00:00Z'));
+    const r = await leerEnergiaC3({ desde: '2026-12-01T05:00:00Z', hasta: '2027-01-01T05:00:00Z' }, true, AHORA);
+    expect(r.flujo.horasPeriodo).toBe(222.08);
+    repo.leerUltimoInstante.mockResolvedValue(null);
+    expect((await leerEnergiaC3(JUL, true, AHORA)).flujo.horasPeriodo).toBeNull();
   });
 });
 

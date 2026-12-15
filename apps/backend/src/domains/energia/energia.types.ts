@@ -19,6 +19,10 @@ export interface EquipoEnergia {
   linea: number | null;
   /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea_v2); null si no hay corriente minada */
   kwh: number | null;
+  /** Horas encendido en el período (2 decimales). TRAMO/OTRO corrigen los 20 min de cada lectura; null si no hay lecturas */
+  horas: number | null;
+  /** La misma energía repartida por la línea donde ocurrió; [] si no hay lecturas */
+  porLinea: { linea: number; kwh: number; horas: number }[];
 }
 
 export interface EnergiaLinea {
@@ -103,6 +107,8 @@ export interface RespuestaEnergiaC3 {
     totalKwh: number | null;
     lineas: EnergiaLinea[]; // siempre 1–6
     ceros: EnergiaCero[]; // todos los CEROS con toma en alguna línea en el período, ordenados por línea y caja
+    /** Horas del período con datos (hasta min(hasta, ahora, última lectura + 5 min)); null si ≤ 0 */
+    horasPeriodo: number | null;
   };
   lotes: LoteOpcion[]; // lotes que tocan los meses del período (selector «Por lote»)
   medidores: Medidor[]; // [] si la base no tiene medidores

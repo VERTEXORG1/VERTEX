@@ -85,8 +85,8 @@ function C3Admin(props: C3Props) {
   );
 }
 
-/** Menú de usuario: botón redondo con silueta; abre nombre, modo claro/oscuro y cierre de sesión */
-function MenuUsuario({ nombre, correo, claro, onTema, onLogout }: { nombre: string; correo?: string; claro: boolean; onTema: () => void; onLogout: () => void }) {
+/** Menú de usuario: botón con silueta; abre nombre, fecha de los datos («Actualizado»), modo claro/oscuro y cierre de sesión */
+function MenuUsuario({ nombre, correo, actualizado, claro, onTema, onLogout }: { nombre: string; correo?: string; actualizado?: string | null; claro: boolean; onTema: () => void; onLogout: () => void }) {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -123,6 +123,7 @@ function MenuUsuario({ nombre, correo, claro, onTema, onLogout }: { nombre: stri
           <div className={styles.menuCab}>
             <span className={styles.menuNom} data-testid="usuario-sesion">{nombre}</span>
             {correo && <span className={styles.menuCorreo}>{correo}</span>}
+            {actualizado && <span className={styles.menuAct} data-testid="actualizado">Actualizado {fechaHoraColombia(actualizado)}</span>}
           </div>
           <button type="button" role="menuitem" className={styles.menuIt} onClick={() => { onTema(); setAbierto(false); }}>
             {claro ? 'Modo oscuro' : 'Modo claro'}
@@ -190,7 +191,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   } else if (pestana === 'bandeja' && arbol.status === 'data') {
     contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} />;
   } else if (pestana === 'energia') {
-    contenido = <EnergiaC3 />;
+    contenido = <EnergiaC3 onRango={dash.setRango} />;
   } else if (pestana === 'red') {
     contenido = <RedC3 />;
   } else if (pestana === 'graf' && esAdmin) {
@@ -247,6 +248,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
           <MenuUsuario
             nombre={sesion?.nombre || sesion?.username || ''}
             correo={(sesion as { email?: string } | null)?.email}
+            actualizado={arbol.status === 'data' ? arbol.data.actualizado : null}
             claro={claro}
             onTema={() => guardarTema(claro ? 'oscuro' : 'claro')}
             onLogout={onLogout}
@@ -265,9 +267,6 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
           )
         )}
         <RanuraFranja />
-        {pestana !== 'dash' && arbol.status === 'data' && arbol.data.actualizado && (
-          <span className={styles.actualizado}>Actualizado {fechaHoraColombia(arbol.data.actualizado)}</span>
-        )}
       </div>
       <GraficasProvider activo={enGraf}>
       {enAdmin ? (

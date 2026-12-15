@@ -1,5 +1,5 @@
 import type { EnergiaCero, EnergiaLinea, FilaInforme, FilaOportunidad, Medidor, RespuestaEnergiaC3 } from '../../../contracts/energia';
-import { formatearDiaMes } from '../../../shared/hora/horaColombia';
+import { OFFSET_COLOMBIA_MS, formatearDiaMes } from '../../../shared/hora/horaColombia';
 
 /** Colores de línea del boceto (LCOLV, línea 837); el índice 0 no se usa */
 export const LCOLV = ['', '#2BE0F0', '#5FE29A', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
@@ -68,4 +68,39 @@ export function posMes(f: string | null, porDefecto: number): number {
   if (!m) return porDefecto;
   const v = (Number(m[1]) - 2026) * 12 + (Number(m[2]) - 7) + (Number(m[3]) - 1) / 30;
   return Math.max(0, Math.min(6, v));
+}
+
+/** Primer mes con datos del sistema (julio 2026): el menú «Mes» arranca aquí */
+export const MES_INICIAL = '2026-07';
+
+/** Día 'AAAA-MM-DD' de Colombia de un instante (ms) */
+export const diaCol = (ms: number): string => new Date(ms - OFFSET_COLOMBIA_MS).toISOString().slice(0, 10);
+const ddmm = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** 'AAAA-MM' → «Agosto 2026» */
+export const nombreYm = (ym: string): string => `${MES_LARGO[Number(ym.slice(5, 7)) - 1] ?? '—'} ${ym.slice(0, 4)}`;
+
+/** Meses 'AAAA-MM' desde MES_INICIAL hasta el mes de `hoy` (día de Colombia) */
+export function mesesLista(hoy: string): string[] {
+  const r: string[] = [];
+  let [a, m] = MES_INICIAL.split('-').map(Number);
+  const fin = hoy.slice(0, 7);
+  for (let i = 0; i < 120; i++) {
+    const ym = `${a}-${String(m).padStart(2, '0')}`;
+    if (ym > fin) break;
+    r.push(ym);
+    if (++m > 12) { m = 1; a++; }
+  }
+  return r;
+}
+
+/** Del día 1 al último día del mes, o a hoy si es el mes actual (días 'AAAA-MM-DD') */
+export function rangoMes(ym: string, hoy: string): { desde: string; hasta: string } {
+  const ult = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  return { desde: `${ym}-01`, hasta: hoy.slice(0, 7) === ym ? hoy : ult };
+}
+
+/** Mes que representa el período global (null si no es un mes completo, ni día 1 → hoy en el mes actual) y su texto «dd/mm a dd/mm» */
+export function mesDePeriodo(p: { desde: string; hasta: string }, hoy: string): { ym: string | null; texto: string } {
+  const d0 = diaCol(Date.parse(p.desde)), d1 = diaCol(Date.parse(p.hasta) - 60_000), ym = d0.slice(0, 7), r = rangoMes(ym, hoy);
+  return { ym: d0 === r.desde && d1 === r.hasta ? ym : null, texto: `${ddmm(d0)} a ${ddmm(d1)}` };
 }

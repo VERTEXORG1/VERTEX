@@ -32,18 +32,18 @@ export interface EstadoEnergia {
   off?: ReadonlySet<string>;
   /** Tipos con la lista abierta (▾) */
   abiertos?: ReadonlySet<string>;
-  /** Menú «Agregar equipos» desplegado */
-  menu?: boolean;
+  /** Alto de cada fila del flujo (viewBox); por defecto 124 */
+  rh?: number;
 }
 
 /** Caja informativa de la franja */
 export interface CajaEnergia { t: string; b: string; i?: string; color?: string }
 
 type TipoEq = 'CERO' | 'TRAMO' | 'OTRO';
-interface ItemEq { id: string; n: string; linea: number | null; kwh: number | null }
+interface ItemEq { id: string; n: string; linea: number | null; kwh: number | null; h: number | null; por: { linea: number; kwh: number | null; horas: number | null }[] }
 /** Campo opcional del contrato (lo añade el backend): se lee sin depender de que el tipo ya exista */
-interface EquipoResp { tipo: TipoEq; codigo: string; nombre: string; linea: number | null; kwh: number | null }
-const TIPOS_EQ: [TipoEq, string][] = [['CERO', 'CEROS'], ['TRAMO', 'Tramos de correa'], ['OTRO', 'Otros equipos']];
+interface EquipoResp { tipo: TipoEq; codigo: string; nombre: string; linea: number | null; kwh: number | null; horas?: number | null; porLinea?: ItemEq['por'] }
+const TIPOS_EQ: [TipoEq, string, string, string][] = [['CERO', 'CEROS', 'CERO', 'CEROS'], ['TRAMO', 'Tramos de correa', 'tramo', 'tramos'], ['OTRO', 'Otros equipos', 'otro', 'otros']];
 const VACIO: ReadonlySet<string> = new Set();
 
 const TIP_PEND = 'Pendiente: sin ruta en el backend';
@@ -53,20 +53,20 @@ export function candado(): string {
   return '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">🔒 Tu rol no ve pesos. Los hechos —kWh, horas, m²— están en las otras vistas. Los pesos solo con el permiso VER_COSTOS.</div>';
 }
 
-export function enFan(x: number, y: number, on: boolean, col: string): string {
+export function enFan(x: number, y: number, on: boolean, col: string, k = 1): string {
   const hoja = (a: number) => `<path d="M0 0C-2.5 -3 -2 -8 0 -9C2 -8 2.5 -3 0 0Z" fill="${col}" transform="rotate(${a})"/>`;
-  return `<circle cx="${x}" cy="${y}" r="11" fill="#0F1C22" stroke="${col}" stroke-width="1.2" opacity=".9"/><g transform="translate(${x} ${y})"><g class="fan${on ? ' on' : ''}">${hoja(0)}${hoja(120)}${hoja(240)}<circle r="2" fill="#0A1013" stroke="${col}"/></g></g>`;
+  return `<circle cx="${x}" cy="${y}" r="${(11 * k).toFixed(1)}" fill="#0F1C22" stroke="${col}" stroke-width="1.2" opacity=".9"/><g transform="translate(${x} ${y})${k === 1 ? '' : ` scale(${k.toFixed(3)})`}"><g class="fan${on ? ' on' : ''}">${hoja(0)}${hoja(120)}${hoja(240)}<circle r="2" fill="#0A1013" stroke="${col}"/></g></g>`;
 }
 
 export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
   const LS = lineasDe(R);
   const mesTxt = nombreMes(R.desde);
 
-  /** Texto del período: mes → «Diciembre 2026»; lote → «Lote … · producto formato» */
+  /** Fechas del período (dd/mm) */
   function periodo() {
-    const lote = R.modo === 'lote' ? R.lotes.find((l) => l.loteId === R.loteId) ?? E.lotes.find((l) => l.loteId === R.loteId) ?? null : null;
-    const tit = lote ? `Lote ${lote.codigo} · ${lote.producto} ${lote.formato}` : mesTxt;
-    return { tit, desde: diaMes(R.desde), hasta: diaMes(R.hasta) };
+    /* Último día incluido: R.hasta es exclusivo → −1 min; en curso: desde + horasPeriodo − 1 min */
+    const t0 = Date.parse(R.desde), hp = R.flujo.horasPeriodo, fin = enCurso() && hp != null && !Number.isNaN(t0) ? t0 + hp * 3600_000 : Date.parse(R.hasta);
+    return { desde: diaMes(R.desde), hasta: Number.isNaN(fin) ? '—' : diaMes(new Date(fin - 60_000).toISOString()) };
   }
 
   /* ¿El período sigue en curso? Lote sin fecha de fin, o mes de Colombia igual al actual */
@@ -85,97 +85,118 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
   const off = E.off ?? VACIO;
   const equipos = (R as RespuestaEnergiaC3 & { equipos?: EquipoResp[] }).equipos ?? [];
   const itemsDe = (tipo: TipoEq): ItemEq[] => {
-    const de = equipos.filter((q) => q.tipo === tipo).slice(0, 400).map((q): ItemEq => ({ id: q.codigo, n: q.nombre || q.codigo, linea: q.linea ?? null, kwh: q.kwh ?? null }));
-    if (tipo === 'CERO' && !de.length) return R.flujo.ceros.slice(0, 400).map((c): ItemEq => ({ id: c.cero, n: c.cero, linea: c.linea, kwh: c.kwh }));
+    const de = equipos.filter((q) => q.tipo === tipo).slice(0, 400).map((q): ItemEq => ({ id: q.codigo, n: q.nombre || q.codigo, linea: q.linea ?? null, kwh: q.kwh ?? null, h: q.horas ?? null, por: q.porLinea ?? [] }));
+    if (tipo === 'CERO' && !de.length) return R.flujo.ceros.slice(0, 400).map((c): ItemEq => ({ id: c.cero, n: c.cero, linea: c.linea, kwh: c.kwh, h: c.horas, por: [] }));
     return de;
   };
   const ITEMS = new Map<TipoEq, ItemEq[]>(TIPOS_EQ.map(([k]) => [k, itemsDe(k)]));
   const enOn = (k: TipoEq, id?: string): boolean => !off.has('t:' + k) && (id == null || !off.has(`${k}:${id}`));
-  /** kWh de una línea con lo marcado (enLinea); sin nada desmarcado, el valor de la respuesta */
+  /* Aporte de un equipo a la línea n: porLinea[n] si trae porLinea; si no, su kwh/horas cuando x.linea === n */
+  const hayEq = equipos.length > 0;
+  const pl = (x: ItemEq, n: number) => x.por.find((p) => p.linea === n);
+  const enLin = (x: ItemEq, n: number): boolean => (x.por.length ? !!pl(x, n) : x.linea === n);
+  const ap = (x: ItemEq, n: number): number | null => (x.por.length ? pl(x, n)?.kwh ?? null : x.linea === n ? x.kwh : null);
+  const hr = (x: ItemEq, n: number): number | null => (x.por.length ? pl(x, n)?.horas ?? null : x.linea === n ? x.h : null);
+  const todosEq = (): [TipoEq, ItemEq][] => TIPOS_EQ.flatMap(([k]) => (ITEMS.get(k) ?? []).map((x): [TipoEq, ItemEq] => [k, x]));
+  /** kWh de una línea = CEROS + tramos + otros marcados; sin `equipos` en la respuesta y nada desmarcado, el valor de la línea */
   const kLinea = (L: { linea: number; kwh: number | null }): number | null =>
-    off.size === 0 ? L.kwh : suma(TIPOS_EQ.flatMap(([k]) => (ITEMS.get(k) ?? []).filter((x) => x.linea === L.linea && enOn(k, x.id)).map((x) => x.kwh)));
+    !hayEq && off.size === 0 ? L.kwh : suma(todosEq().filter(([k, x]) => enOn(k, x.id)).map(([, x]) => ap(x, L.linea)));
   /** kWh de una línea con TODOS los equipos (marcados o no): base del % y del grosor del cable (boceto: pc = k / totAll) */
   const kLineaTodos = (L: { linea: number; kwh: number | null }): number | null =>
-    off.size === 0 ? L.kwh : suma(TIPOS_EQ.flatMap(([k]) => (ITEMS.get(k) ?? []).filter((x) => x.linea === L.linea).map((x) => x.kwh)));
+    !hayEq && off.size === 0 ? L.kwh : suma(todosEq().map(([, x]) => ap(x, L.linea)));
 
-  /* Menú «Agregar equipos» dentro del marco del dibujo; respeta la línea elegida */
+  /* Contenido del menú «Agregar equipos» (lo pinta la franja); respeta la línea elegida */
   function panelEquipos(lsel: number | null): string {
     let tot = 0;
+    const kx = (x: ItemEq): number | null => (lsel ? ap(x, lsel) : x.kwh);
     const abiertos = E.abiertos ?? VACIO;
     const filas = TIPOS_EQ.map(([k, nom]) => {
-      const its = (ITEMS.get(k) ?? []).filter((x) => !lsel || x.linea === lsel), on = enOn(k), ab = abiertos.has(k);
-      const kT = suma(its.filter((x) => enOn(k, x.id)).map((x) => x.kwh));
+      const its = (ITEMS.get(k) ?? []).filter((x) => !lsel || enLin(x, lsel)), on = enOn(k), ab = abiertos.has(k);
+      /* Misma regla por línea que el dibujo: Σ del aporte a cada línea mostrada (sin `equipos`, el kwh del equipo) */
+      const kT = suma(its.filter((x) => enOn(k, x.id)).flatMap((x) => (hayEq ? (lsel ? [lsel] : [1, 2, 3, 4, 5, 6]).map((n) => ap(x, n)) : [x.kwh])));
       if (on && kT != null) tot += kT;
       return `<div class="entipo"><label><input type="checkbox" data-etipo="${k}" ${on ? 'checked' : ''}> ${esc(nom)} <small>${its.length}</small></label><b>${kT == null ? '—' : fk(kT) + ' kWh'}</b><button type="button" class="enx" data-eopen="${k}" aria-label="Ver uno por uno" title="Ver uno por uno" aria-expanded="${ab}">${ab ? '▾' : '▸'}</button></div>` +
-        (ab ? `<div class="enits">${its.map((x) => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${k}:${esc(x.id)}" ${enOn(k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${esc(x.n)}<b>${x.kwh == null ? '—' : fk(x.kwh)}</b></label>`).join('')}</div>` : '');
+        (ab ? `<div class="enits">${its.map((x) => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${k}:${esc(x.id)}" ${enOn(k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${esc(x.n)}<b>${kx(x) == null ? '—' : fk(kx(x))}</b></label>`).join('')}</div>` : '');
     }).join('');
     const sop = '<div class="entipo" title="Aún no hay soportes en el modelo de datos"><label style="opacity:.45;cursor:default"><input type="checkbox" disabled title="Aún no hay soportes en el modelo de datos"> Soportes <small>0</small></label><b>sin dato</b></div>';
-    const abierto = !!E.menu;
-    return `<div class="enmenu${abierto ? ' on' : ''}"><button type="button" class="btn" data-emenu="1" aria-expanded="${abierto}">Agregar equipos ${abierto ? '▴' : '▾'}</button>${abierto ? `<div class="enpanel">${filas}${sop}<div class="entot"><span>Total marcado</span><b>${fk(tot)} kWh</b></div></div>` : ''}</div>`;
+    return `${filas}${sop}<div class="entot"><span>Total marcado</span><b>${fk(tot)} kWh</b></div>`;
   }
 
-  function cuerpoFlujo(): { cajas: CajaEnergia[]; html: string } {
-    const P = periodo(), lsel = E.linea, c0 = E.cero;
-    const hasta = P.hasta + (enCurso() ? ' (hoy)' : '');
-    const ls = lsel ? LS.filter((l) => l.linea === lsel) : LS;
-    const W = 1500, RH = 78.5, H = LS.length * RH + 60;
+  function cuerpoFlujo(): { cajas: CajaEnergia[]; html: string; panelEq: string } {
+    const P = periodo(), lsel = E.linea, c0 = E.cero, linSel = lsel ?? R.soloLinea ?? null, hP = R.flujo.horasPeriodo ?? null;
+    const hasta = P.hasta + (enCurso() ? ' (último dato)' : '');
+    const ls = linSel ? LS.filter((l) => l.linea === linSel) : LS;
+    const xh = (kwh: number | null, h: number | null): string => (kwh != null && kwh > 0 && h != null && h > 0 ? fk(kwh / h) : '—');
+    /* Tamaño que cabe en `ancho` px: monoespaciada ≈ 0,6 em por letra, proporcional ≈ 0,52 em */
+    const fit = (t: string, max: number, ancho: number, mono = false): string => Math.min(max, ancho / (t.length * (mono ? 0.6 : 0.52))).toFixed(1);
+    const MONO = 'font-family:var(--m)';
+    const W = 1500, RH = E.rh ?? 124, H = LS.length * RH + 14;
     const kL = LS.map(kLinea);
     const totAll = suma(LS.map(kLineaTodos));
-    /* Correa de tramos (boceto): hasta TR_MAX por línea, ordenados por código */
+    /* Correa de tramos (boceto): hasta TR_MAX por línea, ordenados por código; ocupa x 948–1492 */
     const TR_MAX = Math.min(40, Math.max(20, ...LS.map((l) => (ITEMS.get('TRAMO') ?? []).filter((x) => x.linea === l.linea).length)));
-    const trX = (t: number) => 820 + (t - 1) * ((W - 40 - 820) / TR_MAX);
-    const tw = (W - 40 - 820) / TR_MAX - 6;
+    const paso = (1492 - 948) / TR_MAX, tw = paso - 5.2;
+    const trX = (t: number) => 948 + (t - 1) * paso;
     /* Grosor por equipos marcados (no por kWh: los tramos no tienen kWh): CERO 1, TRAMO y OTRO 0,25; base = todos los equipos de las líneas con algún CERO */
     const pesoEq = (k: TipoEq): number => (k === 'CERO' ? 1 : 1 / 3);
     const conCero = new Set<number>([...(ITEMS.get('CERO') ?? []).map((x) => x.linea), ...R.flujo.ceros.map((c) => c.linea)].filter((x): x is number => x != null));
     const pesoLinea = (n: number, soloMarcados: boolean): number =>
       TIPOS_EQ.reduce((a, [k]) => a + (ITEMS.get(k) ?? []).filter((x) => x.linea === n && (!soloMarcados || enOn(k, x.id))).length * pesoEq(k), 0);
     const pesoTotal = LS.filter((l) => conCero.has(l.linea)).reduce((a, l) => a + pesoLinea(l.linea, false), 0);
-    const tot = off.size === 0 ? (lsel ? suma(ls.map((l) => l.kwh)) : (R.flujo.totalKwh ?? totAll)) : suma(ls.map(kLinea));
+    const tot = suma(ls.map(kLinea));
+    const dias = hP != null ? (Math.abs(hP / 24 - Math.round(hP / 24)) < 0.05 ? String(Math.round(hP / 24)) : fx(hP / 24, 1)) : null;
     let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" role="img" data-fit="energia" aria-label="Flujo de energía">`;
-    const my = H / 2 - 20;
-    s += `<rect x="20" y="${my - 35}" width="140" height="70" class="hb"/><text x="90" y="${my - 7}" text-anchor="middle" font-size="12" fill="#DCE6E2">Red del operador</text><text x="90" y="${my + 11}" text-anchor="middle" class="lblm">13,2 kV</text>`;
-    s += `<path d="M160 ${my}H230" stroke="#FF8A4C" stroke-width="10" class="powl"/>`;
-    s += `<rect x="230" y="${my - 50}" width="170" height="100" class="hb" style="stroke:#F2C94C"/><text x="315" y="${my - 22}" text-anchor="middle" font-size="12.5" fill="#DCE6E2">Consumo de equipos</text><text x="315" y="${my + 2}" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="#F2C94C">${fk(tot)} kWh</text><text x="315" y="${my + 20}" text-anchor="middle" class="lblm">desde ${esc(P.desde)} hasta ${esc(hasta)}</text><text x="315" y="${my + 36}" text-anchor="middle" class="lblm">${lsel ? 'Línea ' + lsel + ' · ' : ''}equipos marcados</text>`;
+    const my = H / 2;
+    const G = '#8FA6A3';
+    const l3 = `${linSel ? 'Línea ' + linSel : 'Todas'}${dias ? ' · total en ' + dias + ' días' : ''}`, l4 = `desde ${P.desde} hasta ${hasta}`;
+    s += `<path d="M205 ${my}H245" stroke="#FF8A4C" class="powl" style="stroke-width:6;stroke-dasharray:8 7"/>`;
+    s += `<rect x="15" y="${my - 58}" width="190" height="116" class="hb"/><text x="110" y="${my - 32}" text-anchor="middle" font-size="17" fill="#DCE6E2">Consumo total</text><text x="110" y="${my - 2}" text-anchor="middle" style="${MONO}" font-size="${fit(fk(tot) + ' kWh', 23, 170, true)}" fill="#F2C94C">${fk(tot)} kWh</text><text x="110" y="${my + 23}" text-anchor="middle" font-size="${fit(l3, 13.5, 172)}" fill="${G}">${esc(l3)}</text><text x="110" y="${my + 43}" text-anchor="middle" font-size="${fit(l4, 13.5, 172)}" fill="${G}">${esc(l4)}</text>`;
+    s += `<rect x="245" y="${my - 84}" width="250" height="168" class="hb" style="stroke:#F2C94C"/><text x="370" y="${my - 56}" text-anchor="middle" font-size="18" fill="#DCE6E2">Consumo de equipos</text>`;
+    if (linSel) {
+      /* Por tipo con equipos marcados en la línea: cuántos consumieron y su total; debajo, kWh por hora encendido */
+      const filas = TIPOS_EQ.map(([k, , sg, pl2]) => ({ k, sg, pl2, its: (ITEMS.get(k) ?? []).filter((x) => enLin(x, linSel) && enOn(k, x.id)) })).filter((f) => f.its.length > 0);
+      const tres = filas.length >= 3, sp = tres ? 44 : 54, y0 = my - (tres ? 28 : 17);
+      filas.forEach((f, q) => {
+        const y = y0 + q * sp, kt = suma(f.its.map((x) => ap(x, linSel))), nc = f.its.filter((x) => (ap(x, linSel) ?? 0) > 0).length;
+        const con = f.its.filter((x) => ap(x, linSel) != null && (hr(x, linSel) ?? 0) > 0), hs = suma(con.map((x) => hr(x, linSel))), kh = suma(con.map((x) => ap(x, linSel)));
+        const vt = kt != null && kt > 0 ? fk(kt) + ' kWh' : '—';
+        s += `<text x="260" y="${y}" font-size="16.5" fill="#DCE6E2">${nc} ${nc === 1 ? f.sg : f.pl2}</text><text x="481" y="${y}" text-anchor="end" style="${MONO}" font-size="${fit(vt, 18, 130, true)}" fill="${kt != null && kt > 0 ? '#F2C94C' : '#506468'}">${vt}</text>`;
+        if (hs != null && hs > 0 && kh != null) s += `<text x="481" y="${y + 19}" text-anchor="end" font-size="13.5" fill="${G}"><title>Promedio por equipo mientras está encendido</title>cada uno: ${fk(kh / hs)} kWh por hora</text>`;
+      });
+    } else {
+      LS.forEach((L, i) => {
+        const k = kL[i], y = my - 30 + i * 19, v = k != null && k > 0 ? fk(k) + ' kWh' : 'sin consumo';
+        s += `<text x="260" y="${y}" font-size="14.5" fill="#DCE6E2">Línea ${L.linea}</text><text x="481" y="${y}" text-anchor="end" style="${MONO}" font-size="14.5" fill="${k != null && k > 0 ? '#F2C94C' : '#506468'}">${v}</text>`;
+      });
+    }
     LS.forEach((L, i) => {
-      const n = L.linea, y = 30 + i * RH, cy = y + 22, k = kL[i], a = k != null && k > 0;
+      const n = L.linea, cy = 7 + RH * i + RH / 2 - 8, k = kL[i], a = k != null && k > 0;
       const enUso = (!R.soloLinea || R.soloLinea === n) && (!lsel || lsel === n);
-      const col = a ? LCOLV[n] : '#3D4E54', pc = off.size === 0 ? L.pct : (k != null && totAll != null && totAll > 0 ? (k / totAll) * 100 : null);
+      const col = a ? LCOLV[n] : '#3D4E54', pc = k != null && totAll != null && totAll > 0 ? (k / totAll) * 100 : null;
       const pm = conCero.has(n) ? pesoLinea(n, true) : 0, cable = pm > 0, pw = pesoTotal > 0 ? (pm / pesoTotal) * 100 : 0, wd = 3.1 + pw * 0.072;
       const kT = kLineaTodos(L), op = (kT != null && kT > 0 && k != null ? 0.4 + 0.6 * Math.min(1, k / kT) : 0.4).toFixed(2);
-      const p = `M400 ${my}C460 ${my} 460 ${cy} 520 ${cy}`;
+      const p = `M495 ${my}C555 ${my} 545 ${cy} 605 ${cy}`;
+      const vh = xh(k, hP) === '—' ? '—' : xh(k, hP) + ' kWh por hora';
       s += `<g opacity="${enUso ? 1 : 0.3}" data-fila="${n}"><path d="${p}" stroke="#7A4A2A" stroke-width="${wd.toFixed(1)}" fill="none" opacity="0.4"/>${cable ? `<path d="${p}" class="powl" style="stroke-width:${wd.toFixed(1)};opacity:${op}"/>` : ''}`;
-      s += `<rect x="520" y="${y + 4}" width="190" height="36" class="hb" ${lsel === n ? 'style="stroke:#2BE0F0;stroke-width:2.5"' : ''}/><text x="532" y="${y + 27}" font-family="Consolas,monospace" font-weight="700" font-size="14" fill="${col}">L${n}</text><text x="698" y="${y + 27}" text-anchor="end" font-family="Consolas,monospace" font-size="12" fill="#DCE6E2">${k != null ? fk(k) + ' kWh' : '—'}</text>`;
-      s += `<text x="724" y="${y + 28}" font-family="Consolas,monospace" font-size="16" font-weight="700" fill="${a ? '#F2C94C' : '#506468'}">${pc != null ? fx(pc, 1) + ' %' : '—'}</text>`;
-      s += `<path d="M800 ${cy + 26}H820" stroke="${a ? '#F2C94C' : '#3A4A50'}" stroke-width="3" opacity="${a ? 0.85 : 0.6}"/>`;
-      if (a) s += `<text x="${(800 + W - 20) / 2}" y="${cy - 8}" text-anchor="middle" font-family="Consolas,monospace" font-size="24" font-weight="700" fill="#F2C94C" opacity=".13" pointer-events="none">${fk(k)} kWh · L${n}</text>`;
+      s += `<rect x="605" y="${cy - 31}" width="235" height="62" class="hb" ${lsel === n ? 'style="stroke:#2BE0F0;stroke-width:3"' : ''}/><text x="620" y="${cy + 7}" style="${MONO}" font-weight="700" font-size="21" fill="${col}">L${n}</text><text x="827" y="${vh === '—' ? cy + 6 : cy - 2}" text-anchor="end" style="${MONO}" font-size="${fit(vh, 17.5, 172, true)}" fill="#DCE6E2">${vh}</text>${vh === '—' ? '' : `<text x="827" y="${cy + 19}" text-anchor="end" font-size="13.5" fill="${G}">${k === kT ? 'promedio de toda la línea' : 'promedio de lo marcado'}</text>`}`;
+      s += `<text x="852" y="${cy + 8}" style="${MONO}" font-size="21" font-weight="700" fill="${a ? '#F2C94C' : '#506468'}">${pc != null ? fx(pc, 1) + ' %' : '—'}</text>`;
       if (enOn('TRAMO') && (conCero.has(n) || cerosDeLinea(R, n).length > 0)) {
-        (ITEMS.get('TRAMO') ?? []).filter((x) => x.linea === n).sort((u, v) => u.id.localeCompare(v.id)).slice(0, TR_MAX).forEach((x, t) => {
+        (ITEMS.get('TRAMO') ?? []).filter((x) => enLin(x, n)).sort((u, v) => u.id.localeCompare(v.id)).slice(0, TR_MAX).forEach((x, t) => {
           const on = enOn('TRAMO', x.id);
-          const tip = x.kwh == null ? `${x.id} · tramo · sin lecturas (su inversor aún no se captura)` : `${x.id} · tramo · ${fk(x.kwh)} kWh`;
-          s += `<g class="ene-tr" data-tramo="${esc(x.id)}" style="cursor:help"><title>${esc(tip)}</title><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 16}" width="${tw.toFixed(1)}" height="20" fill="transparent"/><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 21}" width="${tw.toFixed(1)}" height="10" rx="2" fill="${on ? 'rgba(242,201,76,.18)' : 'none'}" stroke="${on ? '#F2C94C' : '#3D4E54'}" stroke-width="1"/></g>`;
+          const kt = ap(x, n), xt = xh(kt, hr(x, n)), tip = (kt == null ? `${x.id} · tramo · sin lecturas (su inversor aún no se captura)` : `${x.id} · tramo · ${fk(kt)} kWh`) + (xt === '—' ? '' : `\n${xt} kWh por hora encendido`);
+          s += `<g class="ene-tr" data-tramo="${esc(x.id)}" style="cursor:help"><title>${esc(tip)}</title><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 17}" width="${tw.toFixed(1)}" height="26" fill="transparent"/><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 23}" width="${tw.toFixed(1)}" height="14" rx="3" fill="${on ? 'rgba(242,201,76,.18)' : 'none'}" stroke="${on ? '#F2C94C' : '#3D4E54'}" stroke-width="1"/></g>`;
         });
       }
       cerosDeLinea(R, n).forEach((c: EnergiaCero, j: number) => {
-        const x = 839 + j * 64, kc = c.kwh, gira = L.activa && c.enMarcha, fc = kc != null && kc > 0 ? '#F2C94C' : '#35505A', marcado = enOn('CERO', c.cero);
-        const tip = `${c.cero} · ${fk(kc)} kWh\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
-        s += `<g class="ene-ven" data-cero="${esc(c.cero)}" data-linea="${n}" role="button" tabindex="0" aria-label="${esc(c.cero)}" style="cursor:pointer" opacity="${marcado ? 1 : 0.25}"><title>${esc(tip)}</title>${enFan(x, cy, gira && marcado, fc)}${c0 && c0 === c.cero ? `<circle cx="${x}" cy="${cy}" r="15" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
+        const x = 970 + j * 55, y = cy - 8, kc = c.kwh, gira = L.activa && c.enMarcha, fc = kc != null && kc > 0 ? '#F2C94C' : '#35505A', marcado = enOn('CERO', c.cero);
+        const tip = `${c.cero} · ${fk(kc)} kWh${xh(kc, c.horas) === '—' ? '' : '\n' + xh(kc, c.horas) + ' kWh por hora encendido'}\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
+        s += `<g class="ene-ven" data-cero="${esc(c.cero)}" data-linea="${n}" role="button" tabindex="0" aria-label="${esc(c.cero)}" style="cursor:pointer" opacity="${marcado ? 1 : 0.25}"><title>${esc(tip)}</title>${enFan(x, y, gira && marcado, fc, 17 / 11)}${c0 && c0 === c.cero ? `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
       });
       s += '</g>';
     });
-    s += `<text x="800" y="${H - 8}" class="lbl">CADA VENTILADOR ES UN CERO · LA CORREA DE ABAJO SON LOS TRAMOS · PASA EL MOUSE PARA VER SU KWH Y EL PERIODO</text></svg>`;
-    const sel = E.modo === 'lote'
-      ? `<select class="sel" data-enlote="1" aria-label="Lote o producto">${E.lotes.slice(0, 200).map((l) => `<option value="${l.loteId}" ${l.loteId === E.loteSel ? 'selected' : ''}>${esc(l.codigo)} · ${esc(l.producto)} ${esc(l.formato)} · ${l.hasta ? 'terminó ' + diaMes(l.hasta) : 'en curso'}</option>`).join('')}</select>`
-      : `<select class="sel" aria-label="Mes" disabled><option>${esc(P.tit)}</option></select>`;
-    const conConsumo = ls.filter((l) => { const k = kLinea(l); return k != null && k > 0; }).length;
-    const cajas: CajaEnergia[] = [
-      { t: 'Consumo de equipos', b: fk(tot), i: `kWh · ${lsel ? 'Línea ' + lsel : 'todas las líneas'} · ${P.desde}–${hasta}` },
-      { t: 'Líneas que consumen', b: String(conConsumo), i: `de ${ls.length}` },
-      { t: 'Valor del kWh vigente', b: R.verCostos ? peso(R.tarifaVigente) : '🔒' },
-    ];
-    const html = `<div class="enbar"><span class="enseg" title="${E.modo === 'lote' ? 'Solo los equipos de la línea del lote, desde que empezó hasta hoy o hasta que terminó.' : 'Cuánto gastó cada equipo en el mes, aunque la línea haya tenido varios lotes.'}"><button type="button" class="${E.modo !== 'lote' ? 'on' : ''}" data-enmodo="mes">Por mes</button><button type="button" class="${E.modo === 'lote' ? 'on' : ''}" data-enmodo="lote">Por lote / producto</button></span>${sel}</div>
-    <div class="engrid"><div class="marco" style="padding:10px;margin:0">${panelEquipos(lsel)}${s}<div class="enpie">Flujo de energía · ${esc(P.tit)} · red → consumo de equipos → línea → equipos</div></div></div>`;
-    return { cajas, html };
+    s += '</svg>';
+    const html = `<div class="engrid"><div class="marco" style="padding:6px 4px;margin:0">${s}</div></div>`;
+    return { cajas: [], html, panelEq: panelEquipos(linSel) };
   }
 
   /* Precio por producto × formato × calidad (preciosCalidadPlano) con los PreciosProducto reales */
@@ -293,12 +314,12 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     return h + '</svg></div>' + informe();
   }
 
-  function armar(): { cajas: CajaEnergia[]; cuerpo: string } {
+  function armar(): { cajas: CajaEnergia[]; cuerpo: string; panelEq?: string } {
     const carga = E.cargando ? '<p class="nota">Cargando…</p>' : '';
     if (E.sub === 'precios') return { cajas: [], cuerpo: carga + (R.verCostos ? precios() : candado()) };
     if (E.sub === 'oport') return { cajas: [], cuerpo: carga + (R.verCostos ? oportunidad() : candado()) };
-    const r = E.sub === 'medidores' ? medidores() : cuerpoFlujo();
-    return { cajas: r.cajas, cuerpo: carga + r.html };
+    const r = E.sub === 'medidores' ? { ...medidores(), panelEq: undefined } : cuerpoFlujo();
+    return { cajas: r.cajas, cuerpo: carga + r.html, panelEq: r.panelEq };
   }
 
   return armar();

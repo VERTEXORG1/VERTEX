@@ -25,6 +25,11 @@ GO
 --   Camino completo (el de siempre, lim = inicio - 300 s) SOLO para el inversor cuyo tramo ya no es una racha continua: sin ventana con marcha en el inicio
 --   del tramo, @hasta < ultima_lectura, ventana con seg_marcha = 0 dentro del tramo (lectura tardia), mas de un equipo_num, hueco > tolerancia, o mas de una
 --   vigencia de TOLERANCIA_HUECO_MIN que toque el tramo. Sin columnas, tablas ni indices nuevos; MAXDOP 2 en las sentencias pesadas.
+-- 14/12/2026 CORRECCION (aplicada en VERTEX_V2 local): (1) PURGA: la sesion abierta cuyo inicio es anterior a la primera lectura que queda (sp_vx_purga_ejecutar_v2 borra
+--   detalle viejo) se enlaza con la racha que empieza en esa primera lectura, conserva su inicio y suma la parte borrada P = guardado - detalle disponible (exacto,
+--   idempotente; frec_prom solo del detalle disponible, para no congelarlo; la regla n = 1 no se aplica). (2) Enlace de respaldo: si ninguna racha cumple la regla
+--   de inicio (lectura tardia al comienzo del tramo), se enlaza la primera racha que se solape con la sesion y esta toma su inicio. (3) La abierta sin racha
+--   se cierra tambien si hay una racha posterior a su ultima_lectura (antes chocaba con UX_v2_SesMar_inversor_abierta, 2601).
 -- Devuelve una fila: nuevas, actualizadas, cerradas, abiertas, huerfanas_nuevas, asignadas_por_historial (siempre 0). Re-ejecutable.
 -- REVERSA: DROP PROCEDURE dbo.sp_vx_sesiones_revisar_v2;
 -- ============================================================
@@ -82,9 +87,13 @@ BEGIN
 
     -- Camino rapido: tramo ya confirmado de cada sesion abierta (f = primera ventana con marcha desde inicio - 300 s, la que abre la racha)
     CREATE TABLE #conf (inversor_num SMALLINT NOT NULL PRIMARY KEY, inicio DATETIME2(0) NOT NULL, ult DATETIME2(0) NOT NULL,
-                        f DATETIME2(0) NULL, tol_seg INT NULL, ok BIT NOT NULL DEFAULT 0);
-    INSERT INTO #conf (inversor_num, inicio, ult, f)
-    SELECT s.inversor_num, s.inicio, s.ultima_lectura, fp.f
+                        f DATETIME2(0) NULL, tol_seg INT NULL, ok BIT NOT NULL DEFAULT 0,
+                        sesion_id BIGINT NOT NULL, purgado BIT NOT NULL DEFAULT 0,
+                        s_seg BIGINT NULL, s_kwh DECIMAL(10, 3) NULL, s_arr BIGINT NULL, s_pico SMALLINT NULL, s_fcamb BIGINT NULL, s_tmax SMALLINT NULL,
+                        pseg BIGINT NOT NULL DEFAULT 0, parr BIGINT NOT NULL DEFAULT 0, pfcamb BIGINT NOT NULL DEFAULT 0, pwh BIGINT NOT NULL DEFAULT 0);
+    INSERT INTO #conf (inversor_num, inicio, ult, f, sesion_id, s_seg, s_kwh, s_arr, s_pico, s_fcamb, s_tmax)
+    SELECT s.inversor_num, s.inicio, s.ultima_lectura, fp.f, s.sesion_id, s.seg_marcha, s.kwh, s.arranques, s.arranque_pico_ca, s.frec_cambios,
+           s.temp_motor_max_dc
     FROM v2.SesionesMarcha s
     JOIN #lim m ON m.inversor_num = s.inversor_num
     OUTER APPLY (SELECT TOP (1) l.instante AS f FROM v2.LecturasInversor5min l
@@ -92,19 +101,27 @@ BEGIN
                  ORDER BY l.instante) fp
     WHERE s.fin IS NULL AND s.ultima_lectura IS NOT NULL AND s.ultima_lectura <= @hasta;
 
-    -- Candidatos: f abre la racha de esa sesion (misma regla de enlace de mas abajo) y una sola vigencia de tolerancia toca el tramo
+    -- Sesion purgada: su inicio es anterior a la primera lectura que existe (la purga borro el detalle viejo); solo se mira donde las fechas lo permiten
+    UPDATE c SET purgado = 1
+    FROM #conf c
+    WHERE c.f IS NOT NULL AND c.f <= c.ult AND DATEADD(SECOND, -300, c.f) > c.inicio
+      AND NOT EXISTS (SELECT 1 FROM v2.LecturasInversor5min l WHERE l.inversor_num = c.inversor_num AND l.instante < c.f);
+
+    -- Candidatos: f abre la racha de esa sesion (misma regla de enlace de mas abajo) o la sesion esta purgada, y una sola vigencia de tolerancia toca el tramo
     UPDATE c SET tol_seg = (SELECT TOP (1) p.tol_seg FROM #pb p WHERE p.desde <= c.ult AND (p.hasta IS NULL OR p.hasta > c.f))
     FROM #conf c
-    WHERE c.f IS NOT NULL AND c.f <= c.ult AND c.f >= c.inicio AND DATEADD(SECOND, -300, c.f) <= c.inicio
+    WHERE c.f IS NOT NULL AND c.f <= c.ult
+      AND ((c.f >= c.inicio AND DATEADD(SECOND, -300, c.f) <= c.inicio) OR c.purgado = 1)
       AND (SELECT COUNT(*) FROM #pb p WHERE p.desde <= c.ult AND (p.hasta IS NULL OR p.hasta > c.f)) = 1;
 
     -- Agregado del tramo [f, ult]. Lo aditivo excluye la ultima ventana (ancla): esa entra por #w. Los MAX la repiten sin dano.
     CREATE TABLE #agg (inversor_num SMALLINT NOT NULL PRIMARY KEY, n_all INT NOT NULL, n_pos INT NOT NULL, ult_visto DATETIME2(0) NOT NULL,
                        n_ex INT NOT NULL, seg_ex BIGINT NOT NULL, arr_ex BIGINT NOT NULL, num_ex BIGINT NULL, den_ex BIGINT NULL,
                        fcamb_ex BIGINT NOT NULL, wh_ex BIGINT NOT NULL, pico SMALLINT NULL, tmax SMALLINT NULL, eq_min SMALLINT NULL,
-                       eq_max SMALLINT NULL, sonda_id SMALLINT NULL, origen TINYINT NOT NULL, seg_f SMALLINT NULL);
+                       eq_max SMALLINT NULL, sonda_id SMALLINT NULL, origen TINYINT NOT NULL, seg_f SMALLINT NULL,
+                       seg_all BIGINT NOT NULL, arr_all BIGINT NOT NULL, fcamb_all BIGINT NOT NULL, wh_all BIGINT NOT NULL);
     -- Con muchos inversores una pasada por la PK (hash) gana a miles de busquedas por la clave; con pocos, la busqueda
-    IF (SELECT COUNT(*) FROM #conf WHERE tol_seg IS NOT NULL) >= 12
+    IF (SELECT COUNT(*) FROM #conf WHERE tol_seg IS NOT NULL OR purgado = 1) >= 12
         INSERT INTO #agg
         SELECT c.inversor_num, COUNT(*), SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END), MAX(l.instante),
                SUM(CASE WHEN l.instante < c.ult THEN 1 ELSE 0 END), SUM(CASE WHEN l.instante < c.ult THEN CAST(l.seg_marcha AS BIGINT) ELSE 0 END),
@@ -114,10 +131,13 @@ BEGIN
                SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END),
                SUM(CASE WHEN l.instante < c.ult THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END),
                MAX(l.corr_pico_arranque_ca), MAX(l.temp_motor_max_dc), MIN(l.equipo_num), MAX(l.equipo_num), MAX(l.sonda_id), MAX(l.origen),
-               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END)
+               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END),
+               -- tramo completo (ancla incluida), solo ventanas con marcha: base de la parte purgada P
+               SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.seg_marcha AS BIGINT) ELSE 0 END), SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.arranques AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END), SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END)
         FROM #conf c
         JOIN v2.LecturasInversor5min l ON l.inversor_num = c.inversor_num AND l.instante >= c.f AND l.instante <= c.ult
-        WHERE c.tol_seg IS NOT NULL
+        WHERE c.tol_seg IS NOT NULL OR c.purgado = 1
         GROUP BY c.inversor_num
         OPTION (HASH JOIN, MAXDOP 2);
     ELSE
@@ -130,12 +150,23 @@ BEGIN
                SUM(CASE WHEN l.instante < c.ult THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END),
                SUM(CASE WHEN l.instante < c.ult THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END),
                MAX(l.corr_pico_arranque_ca), MAX(l.temp_motor_max_dc), MIN(l.equipo_num), MAX(l.equipo_num), MAX(l.sonda_id), MAX(l.origen),
-               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END)
+               MAX(CASE WHEN l.instante = c.f THEN l.seg_marcha END),
+               -- tramo completo (ancla incluida), solo ventanas con marcha: base de la parte purgada P
+               SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.seg_marcha AS BIGINT) ELSE 0 END), SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.arranques AS BIGINT) ELSE 0 END),
+               SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_cambios AS BIGINT) ELSE 0 END), SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(ISNULL(l.energia_wh, 0) AS BIGINT) ELSE 0 END)
         FROM #conf c
         JOIN v2.LecturasInversor5min l ON l.inversor_num = c.inversor_num AND l.instante >= c.f AND l.instante <= c.ult
-        WHERE c.tol_seg IS NOT NULL
+        WHERE c.tol_seg IS NOT NULL OR c.purgado = 1
         GROUP BY c.inversor_num
         OPTION (MAXDOP 2);
+
+    -- Parte borrada P de la sesion purgada = acumulado guardado - detalle disponible del tramo (nunca negativo). Guardado = P + disponible en cada corrida.
+    UPDATE c SET pseg = CASE WHEN ISNULL(c.s_seg, 0) > a.seg_all THEN ISNULL(c.s_seg, 0) - a.seg_all ELSE 0 END,
+                 parr = CASE WHEN ISNULL(c.s_arr, 0) > a.arr_all THEN ISNULL(c.s_arr, 0) - a.arr_all ELSE 0 END,
+                 pfcamb = CASE WHEN ISNULL(c.s_fcamb, 0) > a.fcamb_all THEN ISNULL(c.s_fcamb, 0) - a.fcamb_all ELSE 0 END,
+                 pwh = CASE WHEN CAST(ISNULL(c.s_kwh, 0) * 1000 AS BIGINT) > a.wh_all THEN CAST(ISNULL(c.s_kwh, 0) * 1000 AS BIGINT) - a.wh_all ELSE 0 END
+    FROM #conf c JOIN #agg a ON a.inversor_num = c.inversor_num
+    WHERE c.purgado = 1;
 
     -- Mayor hueco entre ventanas del tramo (solo la columna instante, por el indice de la toma; el unico LAG que queda)
     CREATE TABLE #gap (inversor_num SMALLINT NOT NULL PRIMARY KEY, maxgap INT NULL);
@@ -153,7 +184,7 @@ BEGIN
     FROM #conf c
     JOIN #agg a ON a.inversor_num = c.inversor_num
     JOIN #gap g ON g.inversor_num = c.inversor_num
-    WHERE a.n_all = a.n_pos AND a.ult_visto = c.ult AND a.seg_f IS NOT NULL
+    WHERE c.tol_seg IS NOT NULL AND a.n_all = a.n_pos AND a.ult_visto = c.ult AND a.seg_f IS NOT NULL
       AND ISNULL(a.eq_min, 0) = ISNULL(a.eq_max, 0)
       AND (g.maxgap IS NULL OR g.maxgap <= c.tol_seg);
     -- Por las ventanas solo van las lecturas desde la ultima (inclusive: ancla del LAG)
@@ -212,7 +243,8 @@ BEGIN
                       kwh DECIMAL(10, 3) NOT NULL, tmax SMALLINT NULL, equipo_num SMALLINT NULL, sonda_id SMALLINT NULL,
                       origen TINYINT NOT NULL, falla_ult BIT NOT NULL,
                       inicio DATETIME2(0) NULL, fin DATETIME2(0) NULL, cierre VARCHAR(12) NULL, sig_i DATETIME2(0) NULL,
-                      sesion_abierta BIGINT NULL, num BIGINT NULL, den BIGINT NULL, wh BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (inversor_num, run));
+                      sesion_abierta BIGINT NULL, num BIGINT NULL, den BIGINT NULL, wh BIGINT NOT NULL DEFAULT 0,
+                      purg BIT NOT NULL DEFAULT 0, ini_ses DATETIME2(0) NULL, reinicio BIT NOT NULL DEFAULT 0, PRIMARY KEY (inversor_num, run));
     INSERT INTO #rr (inversor_num, run, first_i, last_i, n, seg_first, seg_last, seg_total, arranques, pico, frec_prom,
                      frec_cambios, kwh, tmax, equipo_num, sonda_id, origen, falla_ult, num, den, wh)
     SELECT m.inversor_num, m.run, MIN(m.instante), MAX(m.instante), COUNT(*),
@@ -250,9 +282,23 @@ BEGIN
     JOIN #conf c ON c.inversor_num = r.inversor_num AND c.ok = 1
     WHERE r.run = 1 AND r.first_i = c.f;
 
-    UPDATE r SET inicio = CASE WHEN r.n = 1 THEN DATEADD(SECOND, -300, r.first_i) ELSE DATEADD(SECOND, -r.seg_first, r.first_i) END
+    -- Sesion purgada (camino rapido o completo): la racha que empieza en la primera lectura que queda suma la parte borrada P y conserva el inicio de la sesion.
+    -- frec_prom sale solo del detalle disponible (num/den): mezclar lo guardado lo dejaria congelado al truncar.
+    UPDATE r SET purg = 1, ini_ses = c.inicio, seg_total = r.seg_total + CAST(c.pseg AS INT), arranques = r.arranques + CAST(c.parr AS INT),
+                 frec_cambios = r.frec_cambios + CAST(c.pfcamb AS INT), wh = r.wh + c.pwh,
+                 kwh = CAST(CAST(r.wh + c.pwh AS DECIMAL(18, 3)) / 1000.0 AS DECIMAL(10, 3)),
+                 pico = (SELECT MAX(v) FROM (VALUES (r.pico), (c.s_pico)) t(v)),
+                 tmax = (SELECT MAX(v) FROM (VALUES (r.tmax), (c.s_tmax)) t(v))
+    FROM #rr r
+    JOIN #conf c ON c.inversor_num = r.inversor_num AND c.purgado = 1
+    WHERE r.first_i = c.f AND r.run = (SELECT MIN(r2.run) FROM #rr r2 WHERE r2.inversor_num = r.inversor_num);
+
+    -- La regla n = 1 no vale para la sesion purgada: n = 1 en lo disponible no es un encendido de una ventana
+    UPDATE r SET inicio = CASE WHEN r.purg = 1 THEN r.ini_ses
+                               WHEN r.n = 1 THEN DATEADD(SECOND, -300, r.first_i) ELSE DATEADD(SECOND, -r.seg_first, r.first_i) END
     FROM #rr r;
-    UPDATE r SET fin = CASE WHEN r.n = 1 THEN DATEADD(SECOND, r.seg_first, r.inicio) ELSE DATEADD(SECOND, r.seg_last - 300, r.last_i) END
+    UPDATE r SET fin = CASE WHEN r.purg = 1 THEN DATEADD(SECOND, r.seg_last - 300, r.last_i)
+                            WHEN r.n = 1 THEN DATEADD(SECOND, r.seg_first, r.inicio) ELSE DATEADD(SECOND, r.seg_last - 300, r.last_i) END
     FROM #rr r;
 
     -- Como termina cada racha (la ventana siguiente del inversor decide)
@@ -287,17 +333,35 @@ BEGIN
     WHERE r.first_i >= s.inicio AND DATEADD(SECOND, -300, r.first_i) <= s.inicio
       AND r.run = (SELECT MIN(r2.run) FROM #rr r2 WHERE r2.inversor_num = r.inversor_num);
 
+    -- Sesion purgada: la continua la racha que empieza en la primera lectura que queda
+    UPDATE r SET sesion_abierta = c.sesion_id
+    FROM #rr r
+    JOIN #conf c ON c.inversor_num = r.inversor_num AND c.purgado = 1 AND r.first_i = c.f
+    WHERE r.sesion_abierta IS NULL AND NOT EXISTS (SELECT 1 FROM #rr q WHERE q.sesion_abierta = c.sesion_id);
+
+    -- Respaldo (p. ej. lectura tardia al comienzo del tramo): la primera racha que se solape con la sesion la continua y la sesion toma su inicio
+    UPDATE r SET sesion_abierta = s.sesion_id, reinicio = 1
+    FROM #rr r
+    JOIN v2.SesionesMarcha s ON s.inversor_num = r.inversor_num AND s.fin IS NULL
+    WHERE r.sesion_abierta IS NULL AND NOT EXISTS (SELECT 1 FROM #rr q WHERE q.sesion_abierta = s.sesion_id)
+      AND r.first_i <= s.ultima_lectura AND r.last_i >= s.inicio
+      AND NOT EXISTS (SELECT 1 FROM v2.SesionesMarcha x WHERE x.inversor_num = s.inversor_num AND x.sesion_id <> s.sesion_id AND x.inicio = r.inicio)
+      AND r.run = (SELECT MIN(r2.run) FROM #rr r2 WHERE r2.inversor_num = r.inversor_num AND r2.sesion_abierta IS NULL
+                   AND r2.first_i <= s.ultima_lectura AND r2.last_i >= s.inicio);
+
     -- Sesiones abiertas que ninguna racha continua: se cierran por falta de senal
     UPDATE s SET fin = DATEADD(SECOND, 0, s.ultima_lectura), fin_motivo = 'SIN_SENAL',
                  estado = CASE WHEN s.equipo_num IS NOT NULL THEN 'ASIGNADA' ELSE 'HUERFANA' END
     FROM v2.SesionesMarcha s
     WHERE s.fin IS NULL AND s.inversor_num IN (SELECT inversor_num FROM #lim)
       AND NOT EXISTS (SELECT 1 FROM #rr r WHERE r.sesion_abierta = s.sesion_id)
-      AND NOT EXISTS (SELECT 1 FROM v2.LecturasInversor5min l WHERE l.inversor_num = s.inversor_num AND l.instante > s.ultima_lectura AND l.instante <= @hasta AND l.seg_marcha > 0);
+      AND (NOT EXISTS (SELECT 1 FROM v2.LecturasInversor5min l WHERE l.inversor_num = s.inversor_num AND l.instante > s.ultima_lectura AND l.instante <= @hasta AND l.seg_marcha > 0)
+           OR EXISTS (SELECT 1 FROM #rr r WHERE r.inversor_num = s.inversor_num AND r.first_i > s.ultima_lectura));
     SET @cerradas += @@ROWCOUNT;
 
     -- Actualizar las sesiones abiertas que continuan
-    UPDATE s SET ultima_lectura = r.last_i, seg_marcha = r.seg_total, kwh = r.kwh, arranques = CAST(CASE WHEN r.arranques > 32767 THEN 32767 ELSE r.arranques END AS SMALLINT),
+    UPDATE s SET inicio = CASE WHEN r.reinicio = 1 THEN r.inicio ELSE s.inicio END,
+                 ultima_lectura = r.last_i, seg_marcha = r.seg_total, kwh = r.kwh, arranques = CAST(CASE WHEN r.arranques > 32767 THEN 32767 ELSE r.arranques END AS SMALLINT),
                  arranque_pico_ca = r.pico, frec_prom_chz = r.frec_prom, frec_cambios = CAST(CASE WHEN r.frec_cambios > 32767 THEN 32767 ELSE r.frec_cambios END AS SMALLINT),
                  temp_motor_max_dc = r.tmax,
                  equipo_num = ISNULL(s.equipo_num, r.equipo_num),

@@ -47,6 +47,15 @@ describe('barra superior de C3', () => {
     expect(nav.style.gridTemplateColumns).toBe('repeat(10, minmax(0, 1fr))');
   });
 
+  it('«Actualizado» y su fecha van dentro del menú de usuario, no sueltos en la cabecera', async () => {
+    admin.valor = false;
+    montar();
+    await waitFor(() => expect(screen.queryByText(/Cargando/)).toBeNull());
+    expect(screen.queryByTestId('actualizado')).toBeNull();
+    abrirMenu();
+    expect((await screen.findByTestId('actualizado')).textContent).toMatch(/^Actualizado \S/);
+  });
+
   it('el menú abre, se cierra con clic afuera y con Esc, con roles accesibles', () => {
     admin.valor = false;
     montar();

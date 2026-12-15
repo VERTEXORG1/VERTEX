@@ -9,8 +9,9 @@ import { errorDeBase } from '../equipos/equipos.service';
  * - «línea» = v2.Sistemas.numero de los sistemas tipo 'transporte'; «tipo» de equipo = v2.TiposEquipo.grupo.
  */
 
-export interface FilaEnergiaCero { linea: number; equipo_num: number; codigo: string; kwh: number | null; seg_marcha: number | null; ventanas: number | null }
-export interface FilaEnergiaOtro { equipo_num: number; kwh: number | null }
+// wh_ventana = Σ(pot_prom_w × seg_marcha)/3600: energía que explican los segundos en marcha (sirve para corregir las horas de tramos que reportan cada 20 min)
+export interface FilaEnergiaCero { linea: number; equipo_num: number; codigo: string; kwh: number | null; seg_marcha: number | null; ventanas: number | null; wh_ventana?: number | null }
+export interface FilaEnergiaOtro { linea?: number; equipo_num: number; kwh: number | null; seg_marcha?: number | null; wh_ventana?: number | null }
 export interface FilaEquipoActivo { equipo_num: number; codigo: string; nombre: string; tipo: string; linea: number | null }
 export interface FilaCajaCero { linea: number; caja: string; equipo_num: number; ventanas: number }
 export interface FilaUltimaLectura { equipo_num: number; seg_marcha: number | null }
@@ -43,9 +44,11 @@ FROM v2.Inversores iv
 JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
 JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte'
 WHERE @linea IS NULL OR ln.numero = @linea;
-SELECT x.linea, x.equipo_num, eq.codigo, CAST(CASE WHEN te.grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas
-FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, COUNT(*) AS ventanas
-      FROM (SELECT i.linea, li.equipo_num, li.instante, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg
+SELECT x.linea, x.equipo_num, eq.codigo, CAST(CASE WHEN te.grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas, x.wh_ventana
+FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, COUNT(*) AS ventanas,
+             CAST(SUM(g.ws) / 3600.0 AS FLOAT) AS wh_ventana
+      FROM (SELECT i.linea, li.equipo_num, li.instante, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg,
+                   SUM(CAST(ISNULL(li.pot_prom_w, 0) AS BIGINT) * ISNULL(li.seg_marcha, 0)) AS ws
             FROM v2.LecturasInversor5min li
             JOIN #iv i ON i.inversor_num = li.inversor_num
             WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
@@ -55,6 +58,9 @@ JOIN v2.Equipos eq ON eq.equipo_num = x.equipo_num
 JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
 ORDER BY x.linea, eq.codigo
 OPTION (RECOMPILE);`;
+
+// Último instante con lectura (va por la PK: inmediata)
+const SQL_ULTIMO_INSTANTE = `SELECT MAX(instante) AS instante FROM v2.LecturasInversor5min`;
 
 const SQL_EQUIPOS = `
 SELECT eq.equipo_num, eq.codigo, eq.nombre, te.grupo AS tipo, ln.numero AS linea
@@ -192,6 +198,9 @@ async function consulta<T>(texto: string, entradas: Entradas = {}): Promise<T[]>
 export async function leerEnergia(desde: Date, hasta: Date, linea: number | null): Promise<{ ceros: FilaEnergiaCero[]; otros: FilaEnergiaOtro[] }> {
   const filas = await consulta<FilaEnergiaCero & { es_cero: boolean }>(SQL_ENERGIA, { desde, hasta, linea });
   return { ceros: filas.filter((f) => f.es_cero), otros: filas.filter((f) => !f.es_cero) };
+}
+export async function leerUltimoInstante(): Promise<Date | null> {
+  return (await consulta<{ instante: Date | null }>(SQL_ULTIMO_INSTANTE))[0]?.instante ?? null;
 }
 export const leerEquipos = () => consulta<FilaEquipoActivo>(SQL_EQUIPOS);
 export const leerCajas = (desde: Date, hasta: Date, linea: number | null) => consulta<FilaCajaCero>(SQL_CAJAS, { desde, hasta, linea });
