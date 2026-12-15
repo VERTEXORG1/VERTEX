@@ -100,19 +100,44 @@ OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM v2.PreciosProducto pr
              ORDER BY pr.desde DESC) pc`;
 
 /**
- * Conexion vigente en el instante X para el alias `f`. Con equipo (eq.equipo_num no nulo) usa fn_vx_conexion_en_equipo_v2
- * (una sola fila, ~1 ms); solo sin equipo, o si esa no devuelve fila con la condicion, cae a fn_vx_conexion_en_v2 (foto de todos los equipos, ~1,6 s).
- * `cond` = filtro propio de cada fuente sobre c; `orden` = ORDER BY opcional del TOP 1; `aplicaEquipo` = condicion extra
- * para que la ruta del equipo solo aplique cuando devuelve lo mismo que la original (se evalua sobre la fila base).
+ * Conexion (caja, linea, posicion) de cada fila de una fuente, resuelta ANTES de la consulta principal en #f (una fila por clave `k`).
+ * Con equipo se usa fn_vx_conexion_en_equipo_v2 (~1 ms). Si la fila se ubica por inversor, basta saber que habia un equipo conectado a ese
+ * inversor (la caja, la linea y la posicion son del inversor): se prueba el ultimo que leyo ahi y, si ya no estaba, los equipos cuya ultima lectura a esa hora era de ese inversor.
+ * Antes se armaba la foto de toda la planta (fn_vx_conexion_en_v2) por cada fila: ~40 ms por paro.
  */
-function conexion(x: string, cond: string, orden = '', aplicaEquipo = 'eq.equipo_num IS NOT NULL'): string {
-  const enEquipo = `dbo.fn_vx_conexion_en_equipo_v2(${x}, eq.equipo_num)`;
-  return `OUTER APPLY (SELECT TOP 1 u.* FROM (
-               SELECT c.* FROM ${enEquipo} c WHERE (${aplicaEquipo}) AND (${cond})
-               UNION ALL
-               SELECT c.* FROM dbo.fn_vx_conexion_en_v2(${x}) c
-               WHERE (NOT (${aplicaEquipo}) OR NOT EXISTS (SELECT 1 FROM ${enEquipo} c WHERE ${cond})) AND (${cond})
-             ) u${orden ? ' ORDER BY ' + orden : ''}) f`;
+interface BaseConexion { tabla: string; alias: string; clave: string; x: string; modo: 'equipo' | 'inversor' }
+const COLS_F = 'c.caja_num, c.caja_codigo, c.sistema_id, c.posicion_en_caja';
+function previaConexion(b: BaseConexion, donde: string): string {
+  // Cuando manda el equipo, el inversor solo decide si la fila no trae equipo; cuando manda el inversor, siempre que lo traiga
+  const porInversor = b.modo === 'equipo' ? 'k.e IS NULL AND k.i IS NOT NULL' : 'k.i IS NOT NULL';
+  const coincide = b.modo === 'equipo' ? '1 = 1' : '(k.i IS NULL OR c.inversor_num = k.i)';
+  return `
+SET NOCOUNT ON;
+SELECT ${b.alias}.${b.clave} AS k, CAST(${b.x} AS DATETIME2(3)) AS t, ${b.alias}.equipo_num AS e, ${b.alias}.inversor_num AS i INTO #k
+FROM ${b.tabla} ${b.alias} LEFT JOIN v2.Equipos eq ON eq.equipo_num = ${b.alias}.equipo_num
+WHERE ${donde};
+SELECT k.k, ${COLS_F} INTO #f
+FROM #k k CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, k.e) c WHERE k.e IS NOT NULL AND ${coincide};
+INSERT #f SELECT k.k, ${COLS_F}
+FROM #k k
+CROSS APPLY (SELECT TOP 1 li.equipo_num FROM v2.LecturasInversor5min li
+             WHERE li.inversor_num = k.i AND li.instante <= k.t AND li.equipo_num IS NOT NULL ORDER BY li.instante DESC) u
+CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, u.equipo_num) c
+WHERE ${porInversor} AND c.inversor_num = k.i AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
+IF EXISTS (SELECT 1 FROM #k k WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k))
+BEGIN
+  SELECT m.t, a.inversor_num AS i, eq.equipo_num AS e INTO #c
+  FROM (SELECT DISTINCT k.t FROM #k k WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k)) m
+  CROSS JOIN v2.Equipos eq
+  CROSS APPLY (SELECT TOP 1 li.inversor_num FROM v2.LecturasInversor5min li
+               WHERE li.equipo_num = eq.equipo_num AND li.instante <= m.t ORDER BY li.instante DESC) a
+  WHERE eq.activo = 1;
+  INSERT #f SELECT k.k, ${COLS_F}
+  FROM #k k
+  CROSS APPLY (SELECT TOP 1 x.* FROM #c q CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, q.e) x WHERE q.t = k.t AND q.i = k.i AND x.inversor_num = k.i) c
+  WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
+END;
+`;
 }
 
 /** Columnas comunes que salen del apply y de eq / f / ln (cada fuente completa las suyas). */
@@ -134,7 +159,7 @@ FROM ${base} e
 LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num
 LEFT JOIN v2.CodigosFalla cf ON cf.codigo_falla_id = e.codigo_falla_id
 LEFT JOIN v2.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
-${conexion('e.instante', 'c.equipo_num = e.equipo_num OR (e.equipo_num IS NULL AND c.inversor_num = e.inversor_num)', 'CASE WHEN u.inversor_num = e.inversor_num THEN 0 ELSE 1 END')}
+LEFT JOIN #f f ON f.k = e.evento_id
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('e.instante')}
 WHERE e.tipo <> 'POSTURA' AND ${donde}`;
@@ -152,7 +177,7 @@ SELECT 'CAMBIO_ESTADO' AS origen, CONVERT(VARCHAR(36), ce.cambio_num) AS clave, 
        eq.equipo_num, CAST(NULL AS SMALLINT) AS inversor_num, ${COMUNES}
 FROM v2.CambiosEstado ce
 LEFT JOIN v2.Equipos eq ON eq.equipo_num = ce.equipo_num
-${conexion('ce.detectado_en', 'c.inversor_num = ce.inversor_num OR (ce.inversor_num IS NULL AND c.equipo_num = ce.equipo_num)')}
+LEFT JOIN #f f ON f.k = ce.cambio_num
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('ce.detectado_en')}
 WHERE ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ${donde}`,
@@ -197,12 +222,21 @@ SELECT 'PARO' AS origen, CONVERT(VARCHAR(36), p.paro_id) AS clave, p.inicio AS i
 FROM v2.Paros p
 LEFT JOIN v2.Equipos eq ON eq.equipo_num = p.equipo_num
 LEFT JOIN v2.CausasParo cz ON cz.causa_id = COALESCE(p.causa_id, p.causa_sugerida_id)
-${conexion('p.inicio', 'c.inversor_num = p.inversor_num OR (p.inversor_num IS NULL AND c.equipo_num = p.equipo_num)', '', 'eq.equipo_num IS NOT NULL AND p.inversor_num IS NULL')}
+LEFT JOIN #f f ON f.k = p.paro_id
 LEFT JOIN v2.Cajas cj ON cj.caja_num = p.caja_num
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = COALESCE(f.sistema_id, p.sistema_id, cj.sistema_id)
 ${apply('p.inicio')}
 WHERE ${donde}`,
 };
+
+/** Tabla y reglas de conexion de cada fuente; AVISO_SIN_IDENTIFICAR trae su propia caja y no la necesita. */
+const BASES: Record<OrigenCaso, BaseConexion | null> = {
+  CAMBIO_ESTADO: { tabla: 'v2.CambiosEstado', alias: 'ce', clave: 'cambio_num', x: 'ce.detectado_en', modo: 'inversor' },
+  EVENTO_INVERSOR: { tabla: 'v2.Eventos', alias: 'e', clave: 'evento_id', x: 'e.instante', modo: 'equipo' },
+  AVISO_SIN_IDENTIFICAR: null,
+  PARO: { tabla: 'v2.Paros', alias: 'p', clave: 'paro_id', x: 'p.inicio', modo: 'inversor' },
+};
+const previa = (o: OrigenCaso, donde: string): string => (BASES[o] ? previaConexion(BASES[o]!, donde) : '');
 
 // Casos del periodo: instante en [desde, hasta) o que siguen abiertos (sin cerrar) y empezaron antes del fin del periodo.
 const PERIODO: Record<OrigenCaso, string> = {
@@ -274,8 +308,9 @@ export async function listarCasos(
 ): Promise<FilaCaso[]> {
   try {
     const consultas = [
-      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o] })),
-      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, SOBRECARGAS_AGRUPADAS, EXTRA_SOBRECARGA), agrupada: true },
+      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o], antes: (d: string) => previa(o, d) })),
+      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, '#s', EXTRA_SOBRECARGA), agrupada: true,
+        antes: (d: string) => `SET NOCOUNT ON;\nSELECT q.* INTO #s FROM ${SOBRECARGAS_AGRUPADAS} q;${previaConexion({ ...BASES.EVENTO_INVERSOR!, tabla: '#s' }, d)}` },
     ];
     const resultados = await Promise.all(
       consultas.map(async (c) => {
@@ -286,7 +321,7 @@ export async function listarCasos(
         if (linea !== null) rq.input('linea', sql.Int, linea);
         if (cero !== null) rq.input('cero', sql.VarChar(20), cero);
         const donde = cero !== null ? `(${c.donde}) AND eq.codigo = @cero` : c.donde;
-        return (await rq.query(filtroLinea(c.texto(donde), linea !== null))).recordset as unknown as FilaCaso[];
+        return (await rq.query(c.antes(donde) + filtroLinea(c.texto(donde), linea !== null))).recordset as unknown as FilaCaso[];
       }),
     );
     return resultados.flat();
@@ -315,7 +350,7 @@ export async function buscarCaso(origen: OrigenCaso, clave: string): Promise<Fil
   try {
     const rq = new sql.Request();
     rq.input('clave', sql.VarChar(40), clave);
-    const filas = (await rq.query(FUENTES[origen](POR_CLAVE[origen]))).recordset as unknown as FilaCaso[];
+    const filas = (await rq.query(previa(origen, POR_CLAVE[origen]) + FUENTES[origen](POR_CLAVE[origen]))).recordset as unknown as FilaCaso[];
     return filas[0] ?? null;
   } catch (err) {
     throw errorDeBase(err) ?? err;

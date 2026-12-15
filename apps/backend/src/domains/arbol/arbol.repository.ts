@@ -33,14 +33,23 @@ export interface FilaCero {
 const SQL_LINEAS = `SELECT numero, nombre FROM v2.Sistemas WHERE tipo = 'transporte' AND numero BETWEEN 1 AND 6 ORDER BY numero`;
 
 // Un motor de tramo de correa (equipo MT-xxx) cuelga de un inversor de una caja; la caja lleva su ESP32 (Cajas.mac).
+// La vista se lee UNA vez (#v) y sin `conectado_desde`, que recorre todo el historial de cada equipo (~1,5 s). Esa fecha solo sirve para
+// desempatar si un tramo tuviera mas de un motor conectado: se calcula unicamente en ese caso.
 const SQL_TRAMOS = `
+SET NOCOUNT ON;
+SELECT x.tramo_id, x.equipo_num, x.caja_num, x.caja_codigo, CAST(NULL AS DATETIME2(3)) AS conectado_desde INTO #v
+FROM dbo.vw_NodoEquiposVigente_v2 x WHERE x.tipo_equipo = 'MOTOR_TRAMO_CORREA';
+IF EXISTS (SELECT 1 FROM #v WHERE tramo_id IS NOT NULL GROUP BY tramo_id HAVING COUNT(*) > 1)
+  UPDATE v SET conectado_desde = c.conectado_desde
+  FROM #v v CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(CAST(SYSUTCDATETIME() AS DATETIME2(3)), v.equipo_num) c
+  WHERE v.tramo_id IN (SELECT tramo_id FROM #v GROUP BY tramo_id HAVING COUNT(*) > 1);
 SELECT l.numero AS linea, t.orden AS numero, t.activo,
        v.caja_codigo, cj.mac AS nodo_mac
 FROM v2.Tramos t
 JOIN v2.Sistemas l ON l.sistema_id = t.sistema_id AND l.tipo = 'transporte'
 OUTER APPLY (SELECT TOP 1 x.caja_num, x.caja_codigo
-             FROM dbo.vw_NodoEquiposVigente_v2 x
-             WHERE x.tramo_id = t.tramo_id AND x.tipo_equipo = 'MOTOR_TRAMO_CORREA'
+             FROM #v x
+             WHERE x.tramo_id = t.tramo_id
              ORDER BY x.conectado_desde DESC) v
 LEFT JOIN v2.Cajas cj ON cj.caja_num = v.caja_num
 WHERE l.numero BETWEEN 1 AND 6 AND t.orden BETWEEN 1 AND 20
@@ -68,7 +77,11 @@ OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM v2.Ubicaciones u WHERE u.u
      ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
     ub.ubicacion_id,
     (SELECT TOP 1 d.ubicacion_id FROM v2.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
+// Igual que en los tramos: las conexiones se leen una sola vez (#nv, una fila por equipo) y cada CERO busca la suya ahí.
 const sqlCeros = (pasado: boolean) => `
+SET NOCOUNT ON;
+SELECT x.equipo_num, x.caja_num, x.caja_codigo INTO #nv
+FROM ${pasado ? 'dbo.fn_vx_conexion_en_v2(@en)' : 'dbo.vw_NodoEquiposVigente_v2'} x WHERE x.es_cero = 1;
 SELECT e.codigo, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_mac,
        CASE WHEN ses.sesion_id IS NULL THEN NULL
             WHEN ses.fin IS NULL THEN 'MARCHA' ELSE 'PARO' END AS estado,
@@ -78,9 +91,8 @@ FROM v2.Equipos e
 JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
 ${pasado ? LUGAR_EN : LUGAR_HOY}
 OUTER APPLY (SELECT TOP 1 x.caja_num, x.caja_codigo
-             FROM ${pasado ? 'dbo.fn_vx_conexion_en_v2(@en)' : 'dbo.vw_NodoEquiposVigente_v2'} x
-             WHERE x.equipo_num = e.equipo_num
-             ORDER BY x.conectado_desde DESC) nv
+             FROM #nv x
+             WHERE x.equipo_num = e.equipo_num) nv
 LEFT JOIN v2.Cajas cj ON cj.caja_num = nv.caja_num
 OUTER APPLY (SELECT TOP 1 s.sesion_id, s.fin
              FROM v2.SesionesMarcha s

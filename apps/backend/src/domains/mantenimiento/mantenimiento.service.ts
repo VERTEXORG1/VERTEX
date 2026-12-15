@@ -167,16 +167,20 @@ export function armarOrden(o: FilaOrden): OrdenMant {
 export async function leerMantenimiento(entrada: EntradaMantenimiento, ahora: Date = new Date()): Promise<RespuestaMantenimiento> {
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
   const m = mesDelCorte(hasta);
-  const ultima = await repo.leerUltimaLlegada(m.desde, hasta < m.hasta ? hasta : m.hasta);
-  const corte = corteEfectivo(hasta, ultima);
-  const [ciclos, ubic, cerrado, ordenes, repuestos, personal] = await Promise.all([
-    repo.leerCiclos(corte),
-    repo.leerUbicaciones(corte),
+  const finMes = hasta < m.hasta ? hasta : m.hasta;
+  // Los ciclos arrancan con el ultimo instante sin atraso (inmediato) mientras se revisa si una lectura atrasada llego despues; si llego, se repiten
+  const tentativo = corteEfectivo(hasta, await repo.leerUltimaSinAtraso(m.desde, finMes));
+  const [ultima, ciclosTent, ubicTent, cerrado, ordenes, repuestos, personal] = await Promise.all([
+    repo.leerUltimaLlegada(m.desde, finMes),
+    repo.leerCiclos(tentativo),
+    repo.leerUbicaciones(tentativo),
     repo.mesCerrado(`${m.mes}-01`),
     repo.leerOrdenes(desde, hasta),
     repo.leerRepuestos(m.desde, m.hasta),
     repo.leerPersonal(),
   ]);
+  const corte = corteEfectivo(hasta, ultima);
+  const [ciclos, ubic] = corte.getTime() === tentativo.getTime() ? [ciclosTent, ubicTent] : await Promise.all([repo.leerCiclos(corte), repo.leerUbicaciones(corte)]);
   const porNum = new Map(ubic.map((u) => [Number(u.equipo_num), u]));
   return {
     corte: corte.toISOString(),

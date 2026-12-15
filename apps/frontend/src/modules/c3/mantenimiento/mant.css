@@ -69,7 +69,18 @@
 .mtCajas small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mtCajas b{display:block;font:600 16px var(--m);white-space:nowrap}
 .mtCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mtSubs{display:flex;gap:6px;flex-wrap:nowrap;flex:none;margin-left:auto}
-.mtSubs .subc{padding:7px 11px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:11.5px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}
+.mtSubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:none;margin-left:auto}
+.mtSubs .subc{overflow:hidden;text-overflow:ellipsis}
+.mtSubs .subc{padding:7px 11px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:11.5px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}
 .mtSubs .subc:hover{color:var(--ink,#DCE6E2)}
 .mtSubs .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+
+/* Recuadro único: título arriba; a la izquierda SAP y VERTEX; a la derecha el selector de mes */
+.mtCajas>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:26px;align-items:center;overflow:visible;padding:3px 16px}
+.mtCajas>div>small{grid-column:1 / -1;letter-spacing:.08em}
+.mtCajas b{font-size:15px;line-height:1.2}
+.mtCajas .mtSin{font-size:14px;color:var(--mute)}
+.mtCajas .mtMes{grid-column:2;grid-row:3;align-self:baseline}
+.mtCajas .mtMes .enDd{align-items:baseline}
+.mtCajas b:nth-of-type(2){grid-row:3;align-self:baseline}
+.mtCajas .mtSin+.mtMes{grid-row:2}

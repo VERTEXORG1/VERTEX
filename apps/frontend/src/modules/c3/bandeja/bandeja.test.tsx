@@ -94,7 +94,10 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
   });
   it('franja: pasos y subpestañas arriba; filtro por CERO con contadores solo de lo visible y texto vacío', () => {
     montar(DATOS);
-    expect(screen.getByTestId('franja-ranura').textContent).toContain('Lectura cada segundo');
+    expect(screen.getByTestId('franja-ranura').textContent).toMatch(/\d+ ?anomalías?/);
+    expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Lectura cada segundo');
+    // total de todos los tipos (pendientes e historial), sin importar el filtro de tipo
+    expect(screen.getByTestId('franja-ranura').querySelector('.bjAnom b')?.textContent).toContain(String(DATOS.casos.length));
     cleanup();
     const { container } = montar(DATOS, { cero: 'CERO-015' });
     expect(container.querySelectorAll('.li')).toHaveLength(3);

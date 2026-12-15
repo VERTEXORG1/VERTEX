@@ -76,16 +76,15 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
   it('franja: tres cajas con las horas del CERO elegido y subpestañas con su propio clic; sin CERO, «—»', () => {
     const { container, rerender } = render(conFranja(<MantenimientoVista datos={DATOS} />));
     const franja = container.querySelector('.mtFranja')!;
-    expect(franja.querySelectorAll('.mtCajas > div')).toHaveLength(3);
-    expect(franja.querySelectorAll('.mtCajas b')[1].textContent).toBe('—');
+    expect(franja.querySelectorAll('.mtCajas > div')).toHaveLength(1);
+    expect(franja.textContent).toContain('Horas calendario al corte');
+    expect(franja.textContent).toContain('Selecciona un equipo');
+    expect(franja.querySelector('.mtCajas [aria-label^="Mes:"]')).toBeTruthy();
     rerender(conFranja(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />));
-    expect(container.querySelectorAll('.mtCajas b')[1].textContent).toBe('700 h');
-    const cajas = container.querySelectorAll('.mtCajas > div');
-    expect(cajas[0].textContent).toContain('SAP · horas calendario al corte · al 31/07 10:00');
-    expect(cajas[0].textContent).toContain('1.440 h');
-    expect(cajas[0].textContent).toContain('de 2.160 h (90 d × 24 h)');
-    expect(cajas[1].textContent).toContain('VERTEX · horas reales al corte');
-    expect(cajas[1].textContent).toContain('de marcha, de 2.160 h del plan');
+    const caja = container.querySelector('.mtCajas > div')!;
+    expect(caja.textContent).toContain('1.440 h SAP');
+    expect(caja.textContent).toContain('700 h VERTEX');
+    expect(caja.textContent).not.toContain('Lo que llegue primero');
     expect(container.querySelector('.vxMant .strip')).toBeNull();
     fireEvent.click(screen.getByText('Órdenes'));
     expect(container.textContent).toContain('41902 · CORRECTIVO');

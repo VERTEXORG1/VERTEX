@@ -164,18 +164,18 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
   }
   function encabezado() {
     const c = CEROS[S.eq];
-    if (!c) return '<div class="plHd"><h2>Equipos</h2><span class="ruta">Elige un CERO en el árbol</span></div>';
-    return `<div class="plHd"><h2>${esc(c.code)}</h2>${hilo(HILO_EQ, 4, true)}<div class="subs">${SUBS_EQ.map(([k, n]) => `<span class="subc ${!S.pieza && S.sub === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0" title="${n}">${n}</span>`).join('')}</div></div>`;
+    if (!c) return '';
+    return `<div class="plHd"><div class="subs">${SUBS_EQ.map(([k, n]) => `<span class="subc ${!S.pieza && S.sub === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0" title="${n}">${n}</span>`).join('')}</div></div>`;
   }
   function vistaEquipos() {
     const c = CEROS[S.eq];
-    if (!c) return '<div class="marco eqvacio"><p class="nota" style="margin:0">Elige un CERO en el árbol.</p></div>';
+    if (!c) return '<div class="marco eqvacio"><p class="nota" style="margin:0">Selecciona un equipo.</p></div>';
     let h = '';
     if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" disabled title="Pendiente: sin ruta en el backend">Confirmar revisión</button></div>`;
     const fit = S.pieza || S.sub !== 'resumen';   /* fuera de Resumen la pantalla no se desplaza */
     h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
       ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), datosTit: F?.ultimas?.[0]?.instante ? `LECTURA ${fechaHoraCorta(F.ultimas[0].instante)}` : 'SIN LECTURAS', maxh: '' })}
-      <div class="eqclic">Clic en una pieza para ver su serie y su historia.</div></div></div>
+      <div class="eqclic">Clic en una pieza para ver su serie y su historial.</div></div></div>
     <div class="eqder">
       <div id="eqcard">${tarjetaEqCaja(c)}</div>
     </div></div>`;

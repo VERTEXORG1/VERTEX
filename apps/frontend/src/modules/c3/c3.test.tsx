@@ -181,7 +181,7 @@ describe('C3Page: teclado y carga', () => {
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Planta');
     fireEvent.keyDown(window, { key: '3' });
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
-    expect(screen.getByText('Elige un CERO en el árbol.')).toBeTruthy();
+    expect(screen.getByText('Selecciona un equipo.')).toBeTruthy();
     fireEvent.click(screen.getByText('Línea 1'));
     fireEvent.change(screen.getByLabelText('CERO'), { target: { value: 'CERO-011' } });
     // Con el foco en un campo se ignoran las teclas
@@ -189,9 +189,29 @@ describe('C3Page: teclado y carga', () => {
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     expect(screen.getByTestId('pestana-contenido').textContent).toContain('CERO-011');
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.getAllByText('Elige un CERO en el árbol.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Selecciona un equipo.').length).toBeGreaterThan(0);
     expect(screen.getByTestId('selchip').textContent).toBe('Sin selección');
     vi.unstubAllGlobals();
     vi.doUnmock('../consola/ConsolaPage');
+  });
+});
+
+describe('C3Page: mes propio por pestaña', () => {
+  it('cambiar el mes en Producción no mueve el de Energía ni se pide con el período de la pestaña anterior', async () => {
+    vi.resetModules();
+    vi.doMock('../consola/ConsolaPage', () => ({ ConsolaPage: () => <div>consola</div> }));
+    const { C3Page } = await import('./C3Page');
+    const f = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ARBOL });
+    vi.stubGlobal('fetch', f);
+    render(<C3Page onLogout={() => {}} />);
+    await screen.findAllByText('Línea 2');
+    fireEvent.keyDown(window, { key: '6' });
+    fireEvent.click(await screen.findByRole('button', { name: /^Mes: / }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
+    await waitFor(() => expect(f.mock.calls.some((c) => /produccion\/c3\?.*desde=2026-08-01T05/.test(String((c as unknown[])[0])))).toBe(true));
+    fireEvent.keyDown(window, { key: '7' });
+    await waitFor(() => expect(f.mock.calls.some((c) => /energia.*desde=2026-07-01T05/.test(String((c as unknown[])[0])))).toBe(true));
+    expect(f.mock.calls.some((c) => /energia.*desde=2026-08/.test(String((c as unknown[])[0])))).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

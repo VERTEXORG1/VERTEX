@@ -25,7 +25,7 @@ import { ProduccionC3 } from './ProduccionC3';
 import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
 import type { ArbolData } from '../../contracts/arbol';
-import { finExclusivoUtc, inicioDiaUtc } from './dash.service';
+import { DESDE_INICIAL, HASTA_INICIAL, finExclusivoUtc, inicioDiaUtc } from './dash.service';
 import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
 import './claro.css';
@@ -52,6 +52,11 @@ export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
  * Batería: pendiente de que el usuario confirme si hace falta (el nodo hoy se alimenta de 110 V).
  */
 const MOSTRAR_EN_BARRA = false;
+
+/** Pestañas con mes propio (cada una guarda su rango; el Dashboard, Red, Gráficas y Administración siguen el del Dashboard) */
+const PROPIAS = ['prod', 'energia', 'mant', 'bandeja', 'equipos', 'planta'] as const;
+type Propia = (typeof PROPIAS)[number];
+type Rango = { desde: string; hasta: string };
 
 /** Pestañas que necesitan un CERO elegido */
 const NECESITAN_CERO: ClavePestana[] = [];
@@ -141,18 +146,26 @@ function MenuUsuario({ nombre, correo, actualizado, claro, onTema, onLogout }: {
 function C3Interior({ onLogout, onUsuarios }: C3Props) {
   // Entrada siempre en Planta; nada se recuerda entre sesiones
   const [pestana, setPestana] = useState<ClavePestana>('planta');
-  const { seleccion, limpiar, setPeriodo, periodo } = useSeleccion();
-  // El árbol mide la señal al cierre del período elegido; mientras carga otro período se conserva el árbol anterior
-  const hastaArbol = periodo?.hasta ?? null;
-  const arbolNuevo = useBackend(hastaArbol && `arbol|${hastaArbol}`, (s) => fetchArbol(s, hastaArbol));
+  const { seleccion, limpiar, setPeriodo } = useSeleccion();
+  const dash = useDashEstado();
+  // Rango por pestaña: arranca en el rango inicial del Dashboard y luego es independiente
+  const [rangos, setRangos] = useState<Record<Propia, Rango>>(() => Object.fromEntries(PROPIAS.map((k) => [k, { desde: DESDE_INICIAL, hasta: HASTA_INICIAL }])) as Record<Propia, Rango>);
+  const propia = (PROPIAS as readonly string[]).includes(pestana) ? (pestana as Propia) : null;
+  const rango: Rango = propia ? rangos[propia] : { desde: dash.desde, hasta: dash.hasta };
+  const onRangoDe = (k: Propia) => (desde: string, hasta: string) => setRangos((r) => (r[k].desde === desde && r[k].hasta === hasta ? r : { ...r, [k]: { desde, hasta } }));
+  const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
+  // El árbol mide la señal al cierre del período de la pestaña activa; mientras carga otro período se conserva el árbol anterior
+  const arbolNuevo = useBackend(`arbol|${perHasta}`, (s) => fetchArbol(s, perHasta));
   const [arbolPrevio, setArbolPrevio] = useState<ArbolData | null>(null);
   if (arbolNuevo.status === 'data' && arbolNuevo.data !== arbolPrevio) setArbolPrevio(arbolNuevo.data);
   const arbol: typeof arbolNuevo = arbolNuevo.status === 'loading' && arbolPrevio ? { status: 'data', data: arbolPrevio } : arbolNuevo;
-  const dash = useDashEstado();
-  // El período del Dashboard es el período global: árbol, Dashboard y Planta lo comparten
+  // El período compartido es el de la pestaña activa; al cambiar de pestaña el contenido espera a que el período esté puesto
+  const [sincronizada, setSincronizada] = useState<ClavePestana | null>(null);
   useEffect(() => {
-    setPeriodo({ desde: inicioDiaUtc(dash.desde), hasta: finExclusivoUtc(dash.hasta) });
-  }, [dash.desde, dash.hasta, setPeriodo]);
+    setPeriodo({ desde: perDesde, hasta: perHasta });
+    setSincronizada(pestana);
+  }, [perDesde, perHasta, pestana, setPeriodo]);
+  const esperando = sincronizada !== pestana;
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
   // Movimiento: arranca apagado si el sistema pide menos animación; no se recuerda entre sesiones
@@ -186,24 +199,26 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   let contenido: React.ReactNode;
   if (enAdmin) {
     contenido = <AdminC3 onUsuarios={onUsuarios} onLogout={onLogout} />;
+  } else if (esperando && pestana !== 'graf') {
+    contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (pestana === 'prod') {
-    contenido = <ProduccionC3 onRango={dash.setRango} />;
+    contenido = <ProduccionC3 onRango={onRangoDe('prod')} />;
   } else if (pestana === 'planta' && arbol.status === 'data') {
-    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} />;
+    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={onRangoDe('planta')} />;
   } else if (pestana === 'equipos' && arbol.status === 'data') {
-    contenido = <EquiposC3 arbol={arbol.data} />;
+    contenido = <EquiposC3 arbol={arbol.data} onRango={onRangoDe('equipos')} />;
   } else if (pestana === 'bandeja' && arbol.status === 'data') {
-    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} />;
+    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={onRangoDe('bandeja')} />;
   } else if (pestana === 'energia') {
-    contenido = <EnergiaC3 onRango={dash.setRango} />;
+    contenido = <EnergiaC3 onRango={onRangoDe('energia')} />;
   } else if (pestana === 'red') {
     contenido = <RedC3 />;
   } else if (pestana === 'graf' && esAdmin) {
     contenido = <GraficasC3 />;
   } else if (pestana === 'mant') {
-    contenido = <MantenimientoC3 onIrPestana={setPestana} />;
+    contenido = <MantenimientoC3 onIrPestana={setPestana} onRango={onRangoDe('mant')} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {

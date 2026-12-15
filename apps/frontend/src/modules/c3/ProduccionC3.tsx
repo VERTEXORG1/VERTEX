@@ -12,6 +12,7 @@ import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
 import { diaCol, mesDePeriodo, mesesLista, nombreYm, rangoMes } from './energia/datosEnergia';
 import { EnFranja } from './franja';
+import { SelectorMes } from './recorrido';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
@@ -412,8 +413,25 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
       <small>{t}</small><b style={color ? { color } : undefined}>{b}</b>{i != null && <i>{i}</i>}
     </div>
   );
+  // Recuadro de m²: todas las líneas; con línea elegida, esa línea; con lote elegido, ese lote (siempre del mes de la pestaña)
+  const loteElegido = clic ?? loteSel;
+  const loteMes = loteElegido != null ? (fuente?.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteElegido) ?? null) : null;
+  const filaLinea = linea != null ? (datos?.flujo.filas.find((f) => f.linea === linea) ?? null) : null;
+  let tituloM2 = 'm² del mes (líneas activas)', valorM2: number | null | undefined = (base ?? datos)?.flujo.m2Total ?? F.m2Total;
+  if (loteElegido != null) {
+    tituloM2 = loteMes ? `${loteMes.producto} · ${loteMes.codigo}` : `Lote ${loteElegido}`;
+    valorM2 = loteMes?.m2Total ?? (datos?.flujo.filas.find((f) => f.loteElegidoId === loteElegido)?.m2Total ?? null);
+  } else if (linea != null) {
+    tituloM2 = `Línea ${linea}`;
+    valorM2 = filaLinea?.m2Total ?? null;
+  }
   const cajas: React.ReactNode[] =
-    sub === 'flujo' ? [caja('m² del mes (líneas activas)', fx(F.m2Total))]
+    sub === 'flujo' ? [(
+      <div key="m2" className="prdM2" title={`${tituloM2}: ${fx(valorM2)} m² en ${mp.ym ? nombreYm(mp.ym) : mp.texto}`}>
+        <small>{tituloM2}</small>
+        <b className="prdFrase"><span>{fx(valorM2)} m²</span><SelectorMes ym={mp.ym} texto={mp.texto} onMes={(ym) => { salirDelLote(); onMes?.(ym); }} /></b>
+      </div>
+    )]
       : sub === 'lotes' ? [
         caja(P ? mesNombre(P.mes) : 'Programa', P ? P.estado : '—', P?.confirmadoEn ? `programa 🔒 desde ${formatearDiaMes(P.confirmadoEn)}` : 'sin programa', 'var(--ok)'),
         caja(R.meses.map(mesNombre).join(' · ') || 'Período', F.mesCerrado ? 'Cerrado' : 'Abierto', F.mesCerrado ? 'archivo del mes' : 'mes en curso'),
@@ -426,9 +444,9 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
       <EnFranja>
         <div className="prdFranja">
           {cajas.length > 0 && <div className="prdCajas">{cajas}</div>}
-          {sub === 'flujo' && (
+          {sub !== 'flujo' && (
             <div className="enSel">
-              <Desplegable abierto={mesAbierto} onAbrir={() => { setCajaAb(null); setMesAbierto((a) => !a); }} rotulo="Mes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
+              <Desplegable abierto={mesAbierto} onAbrir={() => { setCajaAb(null); setMesAbierto((a) => !a); }} rotulo="Mes" clase="enMes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
                 {meses.map((ym) => (
                   <button key={ym} type="button" role="menuitem" className={`enIt${ym === mp.ym ? ' x' : ''}`} onClick={() => { salirDelLote(); onMes?.(ym); setMesAbierto(false); }}>
                     <span>{ym === mp.ym ? '✓ ' : ''}{nombreYm(ym)}</span>

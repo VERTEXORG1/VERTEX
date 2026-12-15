@@ -138,7 +138,7 @@
 .vxEquipos .hilo.ajusta{margin:0}.vxEquipos .hilo.ajusta span{flex:1 1 auto;text-align:center;padding:4px 6px;overflow:hidden;text-overflow:ellipsis}.vxEquipos .hilo.ajusta i{width:auto;flex:0 1 14px;min-width:6px}
 @keyframes vxe-hglow6{0%,16.67%{color:var(--honT);background:var(--hon);border-color:var(--hon);box-shadow:0 0 0 3px rgba(246,184,60,.18)}18.17%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}
 .vxEquipos .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:none}
-.vxEquipos .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vxEquipos .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .vxEquipos .subc:hover{color:var(--ink,#DCE6E2)}
 .vxEquipos .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
 .vxEquipos .tnw td,.vxEquipos .tnw th{white-space:nowrap}
@@ -152,7 +152,7 @@
 .vxEquipos .eqgrid.fit #eqcard .tabla th,.vxEquipos .eqgrid.fit #eqcard .tabla td{padding:3px 6px}
 .vxEquipos .eqgrid.fit #eqcard .plano{margin-top:6px}
 .vxEquipos .eqgrid.fit #eqcard>.pl{flex:1;min-height:0;margin:0;box-sizing:border-box}
-.vxEquipos .eqclic{position:absolute;right:12px;top:100px;max-width:180px;color:#fff;font-size:10.5px;line-height:1.35;background:rgba(10,16,19,.82);padding:3px 9px;border-radius:3px;pointer-events:none;text-shadow:0 1px 2px #000}
+.vxEquipos .eqclic{position:static;align-self:flex-start;margin:4px 0 0 8px;max-width:none;flex:none;color:var(--mute);font-size:10.5px;line-height:1.35;pointer-events:none}
 .vxEquipos .eqsen .mini svg{flex:1;height:auto!important;min-height:44px}
 .vxEquipos .eqsen .mini{flex:1;grid-auto-rows:1fr}.vxEquipos .eqsen .mini>div{display:flex;flex-direction:column;min-height:0}
 .vxEquipos .eqdona{display:flex;flex-direction:column;align-items:center}.vxEquipos .eqdona .plt{align-self:stretch}
@@ -173,3 +173,6 @@
 .vxEquipos.eqFranja{padding:0;flex:1;min-width:0;font-size:13px}
 .vxEquipos.eqFranja .plHd{margin:0;flex-wrap:nowrap}
 .vxEquipos.eqFranja .hilo{margin:0}
+
+.vxEquipos.eqFranja{display:flex;align-items:center;gap:12px}
+.vxEquipos.eqFranja .eqSubsHost{display:contents}

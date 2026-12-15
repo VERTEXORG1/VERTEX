@@ -5,8 +5,10 @@ import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, claveMes } from './mantenimiento/datosMant';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { EnFranja } from './franja';
+import { SelectorMes, mesDeTab } from './recorrido';
 import { fetchKpi, fetchMantenimiento } from './mantenimiento/mant.service';
 import { useSeleccion } from './seleccion';
+import { diaCol, rangoMes } from './energia/datosEnergia';
 import './mantenimiento/mant.css';
 
 const VACIA: RespuestaMantenimiento = { corte: '', mesCerrado: false, ceros: [], ordenes: [], repuestos: [], personal: [] };
@@ -34,6 +36,10 @@ interface Props {
   /** Pide la fiabilidad del mes (AAAA-MM); null mientras no hay que pedirla */
   kpi?: RespuestaKpi | 'cargando' | 'error' | null;
   onMes?: (mes: string) => void;
+  /** Mes (AAAA-MM) de la pestaña; sin él se toma el del corte */
+  ym?: string | null;
+  /** Elegir mes en el recuadro de la franja (cambia el rango propio de la pestaña) */
+  onElegirMes?: (ym: string) => void;
   onIr?: (d: { cero: string; linea: number | null; banco: ReturnType<typeof bancoDe> }) => void;
 }
 const bancoDe = (g: string) => BANCO_DE_GRUPO[g as keyof typeof BANCO_DE_GRUPO] ?? null;
@@ -42,7 +48,7 @@ const bancoDe = (g: string) => BANCO_DE_GRUPO[g as keyof typeof BANCO_DE_GRUPO] 
  * Mantenimiento: reproducción fiel de la pestaña «04 · MANTENIMIENTO» del boceto C3 con datos de la API.
  * El HTML se genera en un useMemo con dependencias estables.
  */
-export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, onMes, onIr }: Props) {
+export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, onMes, onIr, ym = null, onElegirMes }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('ciclo');
   const [manual, setManual] = useState<string | null>(null);
@@ -54,6 +60,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   useEffect(() => { setManual(null); }, [ceroGlobal]);
   useEffect(() => { if (datos) onMes?.(claveMes(kmes, anio)); }, [kmes, anio, !!datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = useMemo(() => (manual && R.ceros.some((c) => c.cero === manual) ? manual : ceroPorDefecto(R.ceros, ceroGlobal)), [manual, R.ceros, ceroGlobal]);
+  const ymSel = ym ?? (mesCorte >= 0 ? claveMes(mesCorte, anio) : null);
   const { html, cajas } = useMemo(() => {
     const M = crearMant(R, { sub, sel, kmes, mesCorte, kpi, cargando: cargando && !datos });
     return { html: M.vistaMant(), cajas: M.cajasFranja() };
@@ -77,6 +84,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const raiz = useRef<HTMLDivElement>(null);
   // Ancho de las 3 cajas de la franja = ancho de la primera columna del cuerpo (mapa de CEROS); sin ella, 1,8/2,8 del ancho útil menos el espacio entre columnas
   const [anchoCajas, setAnchoCajas] = useState<number | null>(null);
+  const franjaSubs = useRef<HTMLDivElement>(null);
   const medir = useCallback(() => {
     const el = raiz.current;
     if (!el) return;
@@ -87,7 +95,16 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
       const util = el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
       w = util > 0 ? ((util - 16) * 1.8) / 2.8 : 0;
     }
+    // El recuadro toma el ancho de su contenido, sin pasar de la primera columna (mapa de CEROS)
     setAnchoCajas(w > 0 ? Math.round(w) : null);
+    // Los tres botones se reparten exactamente el ancho del contenedor «calendario SAP contra horas reales» (segunda columna)
+    const sb = franjaSubs.current, der = el.querySelector('.grid2 > :nth-child(2)') as HTMLElement | null;
+    if (sb && der) {
+      sb.style.marginLeft = '0';
+      const r = der.getBoundingClientRect();
+      sb.style.marginLeft = Math.max(0, r.left - sb.getBoundingClientRect().left) + 'px';
+      sb.style.width = r.width + 'px';
+    }
   }, []);
   useLayoutEffect(() => { medir(); }, [medir, html]);
   useEffect(() => {
@@ -101,16 +118,14 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     <div ref={raiz} className="vxMant" data-testid="pestana-contenido" onClick={alClic} role="presentation">
       <EnFranja>
         <div className="mtFranja">
-          <div className="mtCajas" style={anchoCajas ? { width: anchoCajas } : undefined}>
-            {cajas.map((x) => (
-              <div key={x.t} title={`${x.t}: ${x.b} · ${x.i}`}>
-                <small>{x.t}</small>
-                <b style={x.color ? { color: x.color } : undefined}>{x.b}</b>
-                <i>{x.i}</i>
-              </div>
-            ))}
+          <div className="mtCajas" style={anchoCajas ? { maxWidth: anchoCajas } : undefined}>
+            <div title={`${cajas.t}${cajas.sap ? `: ${cajas.sap} · ${cajas.vertex}` : ''}`}>
+              <small>{cajas.t}</small>
+              {cajas.sap ? <><b>{cajas.sap}</b><b>{cajas.vertex}</b></> : <i className="mtSin">Selecciona un equipo</i>}
+              <div className="mtMes"><SelectorMes ym={ymSel} onMes={(m) => { setKmesSel(null); onElegirMes?.(m); }} /></div>
+            </div>
           </div>
-          <div className="mtSubs">
+          <div className="mtSubs" ref={franjaSubs}>
             {SUBS_MANT.map(([k, n]) => (
               <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
@@ -123,7 +138,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   );
 }
 
-export function MantenimientoC3({ onIrPestana }: { onIrPestana?: (p: 'equipos') => void }) {
+export function MantenimientoC3({ onIrPestana, onRango }: { onIrPestana?: (p: 'equipos') => void; onRango?: (desde: string, hasta: string) => void }) {
   const { seleccion, periodo, elegirCero } = useSeleccion();
   const man = useBackend(`mant|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchMantenimiento(periodo, s));
   const [mes, setMes] = useState<string | null>(null);
@@ -141,6 +156,8 @@ export function MantenimientoC3({ onIrPestana }: { onIrPestana?: (p: 'equipos') 
         ceroGlobal={seleccion.cero}
         kpi={kpi}
         onMes={setMes}
+        ym={mesDeTab(periodo).ym}
+        onElegirMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
         onIr={ir}
       />
       {man.status === 'error' && (

@@ -13,6 +13,8 @@ import { construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
 import { EnFranja } from './franja';
+import { SelectorMes, mesDeTab } from './recorrido';
+import { diaCol, rangoMes } from './energia/datosEnergia';
 import { filtrarCasos } from './bandeja/datosBandeja';
 import { fetchBandeja, fetchSerieCaso } from './bandeja/bandeja.service';
 import { useSeleccion } from './seleccion';
@@ -37,6 +39,9 @@ interface Props {
   onCaso?: (id: string | null) => void;
   /** «Ver equipo →» / «Ver caja →» */
   onIr?: (destino: Destino, d: { cero?: string | null; linea?: number | null }) => void;
+  /** Mes (AAAA-MM) de la pestaña y su cambio */
+  ym?: string | null;
+  onMes?: (ym: string) => void;
 }
 
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [] };
@@ -46,7 +51,7 @@ const CLAVES = '[data-toast],[data-band],[data-bjf],[data-eq],[data-caja]';
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr }: Props) {
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, onMes }: Props) {
   const [sub, setSub] = useState('rev');
   const [bfil, setBfil] = useState<string | null>(null);
   const [band, setBand] = useState<string | null>(null);
@@ -62,6 +67,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   useEffect(() => { onCaso?.(efectivo); }, [efectivo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Al cambiar de CERO el filtro de tipo vuelve a «Todos los tipos»
   useEffect(() => { setBfil(null); }, [cero]);
+  // Total del mes: todos los tipos (pendientes e historial) de la línea y el CERO elegidos; no cambia con el filtro de tipo
+  const totalMes = R.casos.filter((c) => (!linea || c.linea === linea) && (!cero || c.cero === cero)).length;
+  const franja = useRef<HTMLDivElement>(null);
   const mes = useMemo(() => {
     const ms = R.periodo.desde ? new Date(R.periodo.desde).getTime() : ahora;
     return new Date(Number.isFinite(ms) ? ms : ahora).toLocaleDateString('es-CO', { month: 'long', timeZone: 'America/Bogota' });
@@ -112,6 +120,24 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     return () => { clearTimeout(t); window.removeEventListener('resize', alRedim); };
   }, [ajustar]);
 
+  // El recuadro no pasa del ancho de los tres botones de tipo; Pendientes/Historial/Pareto terminan en el borde derecho de la columna derecha
+  const alinear = useCallback(() => {
+    const f = franja.current, r = raiz.current;
+    if (!f || !r) return;
+    const seg = r.querySelector('.seg') as HTMLElement | null, an = f.querySelector('.bjAnom') as HTMLElement | null;
+    if (an) an.style.maxWidth = seg ? Math.round(seg.getBoundingClientRect().width) + 'px' : '';
+    const dcha = r.querySelector('.bjgrid > :last-child') as HTMLElement | null;
+    let borde = dcha ? dcha.getBoundingClientRect().right : r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight || '0');
+    f.style.paddingRight = '0px';
+    const fr = f.getBoundingClientRect().right;
+    if (borde > 0 && fr > 0) f.style.paddingRight = Math.max(0, Math.round(fr - borde)) + 'px';
+  }, []);
+  useLayoutEffect(() => { alinear(); }, [alinear, html, sub, totalMes]);
+  useEffect(() => {
+    window.addEventListener('resize', alinear);
+    return () => window.removeEventListener('resize', alinear);
+  }, [alinear]);
+
   const mostrarAviso = useCallback((t: string) => {
     setAviso(t);
     setTimeout(() => setAviso(null), 2800);
@@ -156,8 +182,10 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   return (
     <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} role="presentation">
       <EnFranja>
-        <div className="bjFranja">
-          <span className="bjTexto">Lectura cada segundo · regla con umbral · advertencia posible · una persona revisa</span>
+        <div className="bjFranja" ref={franja}>
+          <div className="bjAnom" title={`Número de anomalías en el mes: ${totalMes}`}>
+            <b>{totalMes.toLocaleString('es-CO')}</b><span>{totalMes === 1 ? 'anomalía' : 'anomalías'}</span><SelectorMes ym={ym} onMes={onMes} />
+          </div>
           <div className="subs">
             {SUBS_BJ.map(([k, n]) => (
               <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
@@ -172,7 +200,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   );
 }
 
-export function BandejaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestana?: (p: Destino) => void }) {
+export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; onIrPestana?: (p: Destino) => void; onRango?: (desde: string, hasta: string) => void }) {
   const admin = puedeVerConsola() || DEMO_MODE;
   const { seleccion, periodo, elegirCero, irA } = useSeleccion();
   const cero = seleccion.cero;
@@ -201,6 +229,8 @@ export function BandejaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestan
         serie={serie}
         onCaso={setCaso}
         onIr={ir}
+        ym={mesDeTab(periodo).ym}
+        onMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
       />
       {ban.status === 'error' && (
         <p className="nota" role="alert" style={{ margin: '4px 12px' }}>

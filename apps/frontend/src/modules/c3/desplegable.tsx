@@ -6,7 +6,7 @@ import './desplegable.css';
  * Botón de la franja con panel desplegable (común a Energía y Producción). `.hd` recorta lo que se sale (overflow:hidden),
  * así que el panel va en position:fixed calculada desde el botón: se queda dentro de la ventana y se recoloca al cambiar su tamaño.
  */
-export function Desplegable({ abierto, onAbrir, etiqueta, rotulo, children }: { abierto: boolean; onAbrir: () => void; etiqueta: string; rotulo?: string; children: ReactNode }) {
+export function Desplegable({ abierto, onAbrir, etiqueta, vista, rotulo, clase, children }: { abierto: boolean; onAbrir: () => void; etiqueta: string; /** Cómo se pinta la etiqueta en el botón (por defecto, el texto) */ vista?: ReactNode; rotulo?: string; clase?: string; children: ReactNode }) {
   const btn = useRef<HTMLButtonElement>(null);
   const pan = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; maxH: number; minW: number } | null>(null);
@@ -25,7 +25,7 @@ export function Desplegable({ abierto, onAbrir, etiqueta, rotulo, children }: { 
   }, [abierto, colocar]);
   return (
     <span className="enDd" data-endrop="1">
-      <button ref={btn} type="button" className="enBtn" aria-haspopup="true" aria-expanded={abierto} aria-label={rotulo ? `${rotulo}: ${etiqueta}` : undefined} onClick={onAbrir}>{etiqueta} ▾</button>
+      <button ref={btn} type="button" className={clase ? `enBtn ${clase}` : 'enBtn'} aria-haspopup="true" aria-expanded={abierto} aria-label={rotulo ? `${rotulo}: ${etiqueta}` : undefined} onClick={onAbrir}>{vista ?? etiqueta} ▾</button>
       {abierto && (
         <div ref={pan} className="enDrop" role="menu" aria-label={etiqueta} style={pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxH, minWidth: pos.minW } : { left: 0, top: 0, visibility: 'hidden' }}>
           {children}

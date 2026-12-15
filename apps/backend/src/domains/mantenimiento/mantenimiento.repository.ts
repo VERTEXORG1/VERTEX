@@ -105,8 +105,7 @@ SELECT e.equipo_num,
        (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
 INTO #p0
 FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-OPTION (RECOMPILE);
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO';
 
 SELECT p0.equipo_num, MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
 INTO #p1
@@ -114,8 +113,7 @@ FROM #p0 p0
 JOIN v2.LecturasInversor5min l ON l.equipo_num = p0.equipo_num AND l.instante < @corte AND l.atraso_min <> 0
  AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
  AND DATEADD(MINUTE, l.atraso_min, l.instante) < @corte
-GROUP BY p0.equipo_num
-OPTION (RECOMPILE);
+GROUP BY p0.equipo_num;
 
 WITH eq AS (
   SELECT e.equipo_num, e.codigo, e.tipo_equipo_num
@@ -161,7 +159,7 @@ WITH eq AS (
          CAST(DATEADD(MINUTE, -32768, @corte) AS DATETIME2(7)) AS in_fin,
          CAST(CASE WHEN i.ciclo_inicio IS NULL THEN DATEADD(MINUTE, -32768, @corte) ELSE DATEADD(MINUTE, 32768, i.ciclo_inicio) END AS DATETIME2(7)) AS in_ini
   FROM ini i
-) SELECT * INTO #lim FROM lim OPTION (RECOMPILE);
+) SELECT * INTO #lim FROM lim;
 
 WITH g AS (
   -- Un CERO cuenta una vez por instante (MAX de seg_marcha, MIN de atraso_min). atraso_min es smallint (|atraso| < 32768 min):
@@ -194,7 +192,7 @@ OUTER APPLY (SELECT COUNT(*) AS n FROM v2.CambiosEstado ce
              WHERE ce.equipo_num = i.equipo_num AND ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL
                AND ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ce.detectado_en < @corte) pd
 ORDER BY i.codigo
-OPTION (RECOMPILE)`;
+OPTION (USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 const SQL_UBICACIONES = `
 SELECT e.equipo_num, e.codigo, lg.nombre AS lugar_nombre, sx.numero AS lugar_linea, c.sistema_codigo AS conn_linea_codigo,
@@ -272,19 +270,27 @@ FROM (
 ) t
 GROUP BY t.equipo_num, t.codigo, t.linea`;
 
+/** Ultimo instante del mes leido sin atraso (una busqueda por indice): casi siempre ya es la ultima llegada. */
+const SQL_ULTIMA_SIN_ATRASO = `
+SELECT TOP 1 l.instante AS ultima FROM v2.LecturasInversor5min l
+WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC`;
+
 /** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
 const SQL_ULTIMA_LLEGADA = `
 -- Las lecturas con atraso_min = 0 (llegada = instante) dan u0 con una sola busqueda por indice; las de atraso_min <> 0 solo pueden superarla
--- si su instante >= u0 - 32768 min (atraso_min es smallint). Sin lecturas atraso 0 en el mes se revisan todas.
-SELECT CASE WHEN p0.u0 IS NULL THEN p1.u1 WHEN p1.u1 IS NULL THEN p0.u0 WHEN p1.u1 > p0.u0 THEN p1.u1 ELSE p0.u0 END AS ultima
-FROM (SELECT (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
-              WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0) p0
-OUTER APPLY (SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
-             FROM v2.LecturasInversor5min l
-             WHERE l.atraso_min <> 0 AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
-               AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
-               AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) p1
-OPTION (RECOMPILE)`;
+-- si su instante >= u0 - 32768 min (atraso_min es smallint). Sin lecturas atraso 0 en el mes se revisan todas. En dos pasos para que el plan sea paralelo.
+SET NOCOUNT ON;
+DECLARE @u0 DATETIME2(3) = (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
+                            WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC);
+DECLARE @ini DATETIME2(3) = DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde);
+IF @u0 IS NOT NULL AND DATEADD(MINUTE, -32768, @u0) > @ini SET @ini = DATEADD(MINUTE, -32768, @u0);
+SELECT MAX(t.v) AS ultima
+FROM (SELECT @u0 AS v
+      UNION ALL
+      SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) FROM v2.LecturasInversor5min l
+      WHERE l.atraso_min <> 0 AND l.instante >= @ini AND l.instante < @mes_hasta
+        AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) t
+OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 // Mes sin lecturas (purgado): v2.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
 const SQL_HORAS_RESUMEN = `
@@ -357,6 +363,10 @@ async function consulta<T>(texto: string, entradas: Record<string, Date | string
 
 export async function leerUltimaLlegada(mesDesde: Date, mesHasta: Date): Promise<Date | null> {
   const f = await consulta<{ ultima: Date | null }>(SQL_ULTIMA_LLEGADA, { mes_desde: mesDesde, mes_hasta: mesHasta });
+  return f[0]?.ultima ?? null;
+}
+export async function leerUltimaSinAtraso(mesDesde: Date, mesHasta: Date): Promise<Date | null> {
+  const f = await consulta<{ ultima: Date | null }>(SQL_ULTIMA_SIN_ATRASO, { mes_desde: mesDesde, mes_hasta: mesHasta });
   return f[0]?.ultima ?? null;
 }
 export const leerCiclos = (corte: Date) => consulta<FilaCiclo>(SQL_CICLOS, { corte });

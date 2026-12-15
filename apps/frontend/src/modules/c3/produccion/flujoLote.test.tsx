@@ -58,7 +58,7 @@ describe('Flujo: cajetín, botones y flecha', () => {
   it('mes: lista de meses, elige uno y sale del lote', () => {
     const onMes = vi.fn(), onLote = vi.fn();
     render(<V datos={D()} onMes={onMes} onLote={onLote} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mes: Julio 2026' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mes: en julio 2026/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
     expect(onMes).toHaveBeenCalledWith('2026-08');
     expect(onLote).toHaveBeenCalledWith(null);
@@ -231,5 +231,17 @@ describe('fetchProduccionC3: petición', () => {
     await real.fetchProduccionC3({ desde: 'a', hasta: 'b' }, null);
     expect(new URL((f.mock.calls[1] as unknown as [string])[0], 'http://x').searchParams.has('lote')).toBe(false);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('Recuadro de m² del mes', () => {
+  it('sin selección: total de líneas activas; con línea: los de esa línea y el título lo dice; el mes va dentro del recuadro', () => {
+    const { rerender } = render(<V datos={D()} />);
+    const f = screen.getByTestId('franja-ranura');
+    expect(f.querySelector('.prdM2')?.textContent).toContain('m²');
+    expect(f.querySelector('.prdM2 [aria-label^="Mes:"]')).toBeTruthy();
+    rerender(<V datos={D()} linea={2} />);
+    expect(f.querySelector('.prdM2 small')?.textContent).toBe('Línea 2');
+    expect(f.querySelector('.prdM2 b')?.textContent).toContain('333 m²');
   });
 });

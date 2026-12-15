@@ -100,7 +100,7 @@
 .enCajas b{display:block;font:600 16px var(--m);white-space:nowrap}
 .enCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .enSubs{display:flex;gap:5px;flex-wrap:nowrap;flex:none;margin-left:auto}
-.enSubs .subc{padding:6px 9px;border:1px solid var(--ln2);border-radius:16px;color:var(--mute);font-size:11px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}
+.enSubs .subc{padding:6px 9px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:11px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}
 .enSubs .subc:hover{color:var(--ink,#DCE6E2)}
 .enSubs .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
 

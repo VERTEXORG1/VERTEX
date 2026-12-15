@@ -104,3 +104,5 @@
 .prd-div{stroke:#DCE6E2;stroke-opacity:.45;stroke-width:1;fill:none}
 .prd-pct{fill:#FFFFFF}
 .prd-pctf{fill:#9FB3B4}
+.prdCajas>div.prdM2{min-width:0;padding-right:16px}
+.prdCajas b.prdFrase{display:flex;align-items:baseline;gap:22px}

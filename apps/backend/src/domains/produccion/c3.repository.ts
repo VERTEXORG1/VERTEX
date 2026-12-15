@@ -126,15 +126,53 @@ ORDER BY COALESCE(inicio_real, inicio_prog) DESC`;
 const SQL_LOTE = `${COLUMNAS_LOTE}
 WHERE l.lote_id = @lote_id`;
 
-// CEROS de UN lote en UN mes (es_cero = 1): la funcion es lo caro (~0,3 s por lote-mes, un hilo), asi que se llama por lote y mes en
-// paralelo desde Node y se suma alli. Mismos filtros de lote que antes (no cancelado y que toque la ventana [ini, fin)).
-const SQL_CEROS_LOTE_MES = `
-SELECT l.lote_id, f.equipo_codigo AS cero, f.kwh, CAST(f.seg_marcha AS BIGINT) AS seg_marcha
-FROM v2.ProduccionLotes l
-CROSS APPLY dbo.fn_vx_lote_equipo_mes_v2(l.lote_id, @mes_desde, @mes_hasta, SYSUTCDATETIME()) f
-WHERE l.lote_id = @lote_id AND f.es_cero = 1 AND l.cancelado_en IS NULL
-  AND COALESCE(l.inicio_real, l.inicio_prog) < @fin
-  AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini)`;
+// kWh por línea, kWh por lote y CEROS de los lotes pedidos, en UNA sola pasada por las lecturas del período. Reúne lo que daban SQL_ENERGIA y
+// SQL_ENERGIA_LOTES (domains/energia) y fn_vx_lote_equipo_mes_v2, que recorrían las mismas lecturas tres veces a la vez. Reglas iguales:
+// - línea: Σ energia_wh de todos los equipos; lote: los de su línea en [max(inicio, @desde), min(fin_real ?? @ahora, @hasta));
+// - CEROS del lote: corridas reales recortadas al período, Σ energia_wh y seg_marcha una vez por instante (doble motor), con los filtros de lote de la lista.
+// El período se corta por línea donde empieza o termina un lote o una corrida (#seg); las lecturas se suman por corte (#s, cientos de filas) y cada
+// lote suma los cortes que le caben. Solo para períodos alineados a meses (ahí «meses del período» y «período» son lo mismo).
+const sqlLecturasPeriodo = (n: number) => `
+SET NOCOUNT ON;
+DECLARE @d DATETIME2(3) = @desde, @h DATETIME2(3) = @hasta;
+SELECT l.lote_id, l.sistema_id, CAST(COALESCE(l.inicio_real, l.inicio_prog) AS DATETIME2(3)) AS ini, CAST(COALESCE(l.fin_real, @ahora) AS DATETIME2(3)) AS fin INTO #wl
+FROM v2.ProduccionLotes l WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) IS NOT NULL;
+SELECT t.lote_id, l.sistema_id, CAST(t.inicio_real AS DATETIME2(3)) AS ini, CAST(COALESCE(t.fin_real, SYSUTCDATETIME()) AS DATETIME2(3)) AS fin INTO #wc
+FROM v2.CorridasLote t JOIN v2.ProduccionLotes l ON l.lote_id = t.lote_id
+WHERE l.lote_id IN (${['-1', ...Array.from({ length: n }, (_, k) => `@l${k}`)].join(', ')}) AND l.cancelado_en IS NULL AND t.inicio_real IS NOT NULL
+  AND COALESCE(l.inicio_real, l.inicio_prog) < @h
+  AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @d);
+
+SELECT p.sistema_id, p.ini, LEAD(p.ini, 1, @h) OVER (PARTITION BY p.sistema_id ORDER BY p.ini) AS fin INTO #seg
+FROM (SELECT sistema_id, @d AS ini FROM v2.Sistemas WHERE tipo = 'transporte'
+      UNION SELECT w.sistema_id, b.x FROM (SELECT * FROM #wl UNION ALL SELECT * FROM #wc) w CROSS APPLY (VALUES (w.ini), (w.fin)) b(x) WHERE b.x > @d AND b.x < @h) p;
+
+SELECT iv.inversor_num, sg.sistema_id, sg.ini, sg.fin INTO #iv
+FROM v2.Inversores iv JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num JOIN #seg sg ON sg.sistema_id = cj.sistema_id;
+
+SELECT g.sistema_id, g.ini, g.equipo_num, SUM(g.wh) AS wh, SUM(g.seg) AS seg INTO #s
+FROM (SELECT i.sistema_id, i.ini, li.equipo_num, li.instante,
+             SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg
+      FROM v2.LecturasInversor5min li
+      INNER HASH JOIN #iv i ON i.inversor_num = li.inversor_num AND li.instante >= i.ini AND li.instante < i.fin
+      WHERE li.equipo_num IS NOT NULL AND li.instante >= @d AND li.instante < @h
+      GROUP BY i.sistema_id, i.ini, li.equipo_num, li.instante) g
+GROUP BY g.sistema_id, g.ini, g.equipo_num
+OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'));
+
+SELECT ln.numero AS linea, CAST(SUM(s.wh) / 1000.0 AS DECIMAL(14, 3)) AS kwh
+FROM #s s JOIN v2.Sistemas ln ON ln.sistema_id = s.sistema_id GROUP BY ln.numero;
+
+SELECT w.lote_id, CAST(SUM(s.wh) / 1000.0 AS DECIMAL(14, 3)) AS kwh
+FROM #wl w JOIN #s s ON s.sistema_id = w.sistema_id AND s.ini >= w.ini AND s.ini < w.fin
+GROUP BY w.lote_id;
+
+SELECT w.lote_id, eq.codigo AS cero, CAST(SUM(s.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, SUM(s.seg) AS seg_marcha
+FROM #wc w
+JOIN #s s ON s.sistema_id = w.sistema_id AND s.ini >= w.ini AND s.ini < w.fin
+JOIN v2.Equipos eq ON eq.equipo_num = s.equipo_num
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
+GROUP BY w.lote_id, eq.codigo;`;
 
 const SQL_TRAMOS_LOTE = `
 SELECT t.numero, f.codigo AS formato, t.inicio_real, t.fin_real
@@ -235,20 +273,21 @@ const mesesEntre = (desde: Date, hasta: Date): Date[] => {
  * CEROS por lote (solo los de `loteIds`) sumando los meses [mes_desde, mes_hasta]. Una consulta por lote y mes en paralelo; la suma se hace en
  * milesimas enteras (kwh es DECIMAL(12,3)) para dar exactamente el valor que daba SUM en SQL.
  */
-export async function leerCerosLotes(mes_desde: Date, mes_hasta: Date, ini: Date, fin: Date, loteIds: number[]): Promise<FilaCeroLote[]> {
-  const meses = mesesEntre(mes_desde, mes_hasta);
-  const partes = await Promise.all(
-    [...new Set(loteIds)].flatMap((lote_id) => meses.map((m) => consulta<FilaCeroLote>(SQL_CEROS_LOTE_MES, { lote_id, mes_desde: m, mes_hasta: m, ini, fin }))),
-  );
-  const acc = new Map<string, { lote_id: number; cero: string; milesimas: number | null; seg: number | null }>();
-  for (const f of partes.flat()) {
-    const k = `${f.lote_id}|${f.cero}`;
-    const x = acc.get(k) ?? { lote_id: f.lote_id, cero: f.cero, milesimas: null, seg: null };
-    if (f.kwh !== null && f.kwh !== undefined) x.milesimas = (x.milesimas ?? 0) + Math.round(Number(f.kwh) * 1000);
-    if (f.seg_marcha !== null && f.seg_marcha !== undefined) x.seg = (x.seg ?? 0) + Number(f.seg_marcha);
-    acc.set(k, x);
+export interface LecturasPeriodo { lineas: { linea: number; kwh: number | null }[]; lotes: { lote_id: number; kwh: number | null }[]; ceros: FilaCeroLote[] }
+/** Período alineado a meses: kWh por línea, kWh por lote y CEROS de `loteIds`, con una sola pasada por las lecturas */
+export async function leerLecturasPeriodo(desde: Date, hasta: Date, ahora: Date, loteIds: number[]): Promise<LecturasPeriodo> {
+  const ids = [...new Set(loteIds)];
+  try {
+    const rq = new sql.Request();
+    rq.input('desde', sql.DateTime2(3), desde);
+    rq.input('hasta', sql.DateTime2(3), hasta);
+    rq.input('ahora', sql.DateTime2(3), ahora);
+    ids.forEach((id, k) => rq.input(`l${k}`, sql.Int, id));
+    const rs = (await rq.query(sqlLecturasPeriodo(ids.length))).recordsets as unknown as unknown[][];
+    return { lineas: (rs[0] ?? []) as LecturasPeriodo['lineas'], lotes: (rs[1] ?? []) as LecturasPeriodo['lotes'], ceros: (rs[2] ?? []) as FilaCeroLote[] };
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
   }
-  return [...acc.values()].map((x) => ({ lote_id: x.lote_id, cero: x.cero, kwh: x.milesimas === null ? null : x.milesimas / 1000, seg_marcha: x.seg }));
 }
 export interface DetalleCeros { cerosLote: FilaCeroLote[]; ceros: FilaCeroPeriodo[]; diasKwh: FilaDiaKwh[] }
 export async function leerDetalleCeros(

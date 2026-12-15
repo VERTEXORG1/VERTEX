@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const repo = vi.hoisted(() => ({
   leerCiclos: vi.fn(), leerUbicaciones: vi.fn(), mesCerrado: vi.fn(), leerOrdenes: vi.fn(), leerRepuestos: vi.fn(),
   leerPersonal: vi.fn(), leerHorasMes: vi.fn(), leerFallasMes: vi.fn(), leerMttrMes: vi.fn(), leerPreventivosMes: vi.fn(),
-  leerToleranciaDias: vi.fn(), leerUltimaLlegada: vi.fn(),
+  leerToleranciaDias: vi.fn(), leerUltimaLlegada: vi.fn(), leerUltimaSinAtraso: vi.fn(),
 }));
 vi.mock('../mantenimiento.repository', () => repo);
 
@@ -21,6 +21,7 @@ const ubic = { equipo_num: 153, codigo: 'CERO-001', lugar_nombre: 'Línea 2', lu
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
   repo.leerUltimaLlegada.mockResolvedValue(null);
+  repo.leerUltimaSinAtraso.mockResolvedValue(null);
   repo.leerCiclos.mockResolvedValue([]);
   repo.leerUbicaciones.mockResolvedValue([]);
   repo.mesCerrado.mockResolvedValue(false);
@@ -114,6 +115,19 @@ describe('corte efectivo y horasCalendario', () => {
     expect(repo.leerCiclos).toHaveBeenCalledWith(D('2026-07-21T18:00:00.001Z'));
     expect(r.corte).toBe('2026-07-21T18:00:00.001Z');
     expect(r.ceros[0]).toMatchObject({ diasCiclo: 20, horasCalendario: 498, pendientes: 0 });
+  });
+
+  it('sin lecturas atrasadas los ciclos se leen una vez; si una atrasada llego despues, se repiten con ese corte', async () => {
+    const per = { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' };
+    repo.leerCiclos.mockReset().mockResolvedValue([]);
+    repo.leerUbicaciones.mockResolvedValue([]);
+    repo.leerUltimaSinAtraso.mockResolvedValue(D('2026-07-21T18:00:00Z'));
+    repo.leerUltimaLlegada.mockResolvedValue(D('2026-07-21T18:00:00Z'));
+    await leerMantenimiento(per);
+    expect(repo.leerCiclos).toHaveBeenCalledTimes(1);
+    repo.leerUltimaLlegada.mockResolvedValue(D('2026-07-21T19:30:00Z'));
+    expect((await leerMantenimiento(per)).corte).toBe('2026-07-21T19:30:00.001Z');
+    expect(repo.leerCiclos).toHaveBeenLastCalledWith(D('2026-07-21T19:30:00.001Z'));
   });
 });
 

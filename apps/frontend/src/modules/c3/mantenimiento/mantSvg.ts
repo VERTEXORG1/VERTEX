@@ -171,15 +171,13 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     return `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Código</th><th>Repuesto</th><th>Tipo de componente</th><th class="r">Usados (mes)</th><th class="r">Veces sin existencia</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
 
-  /** Las tres cajas informativas de la franja (título, valor, pie, color del valor) */
-  function cajasFranja(): { t: string; b: string; i: string; color?: string }[] {
-    const posibles = c?.cadaDias == null ? '—' : fx(c.cadaDias * 24);
-    const antes = c?.fechaSap && c?.fechaHoras ? (Date.parse(c.fechaSap) <= Date.parse(c.fechaHoras) ? 'SAP' : 'Horas') : '—';
-    return [
-      { t: `SAP · horas calendario al corte${alCorte}`, b: c && hCal(c) != null ? `${fx(hCal(c))} h` : '—', i: `de ${posibles} h (${c?.cadaDias ?? '—'} d × 24 h)` },
-      { t: `VERTEX · horas reales al corte${alCorte}`, b: c?.horasCiclo == null ? '—' : `${fx(c.horasCiclo)} h`, i: `de marcha, de ${fx(c?.cadaHoras)} h del plan` },
-      { t: 'Lo que llegue primero', b: antes, i: antes === 'SAP' ? 'antes de gastar las horas reales' : antes === 'Horas' ? 'antes de que SAP pida el preventivo' : '—', color: '#F6B83C' },
-    ];
+  /** Recuadro único de la franja: horas calendario al corte del CERO elegido (SAP y VERTEX); sin CERO, `sap` y `vertex` van null */
+  function cajasFranja(): { t: string; sap: string | null; vertex: string | null } {
+    return {
+      t: 'Horas calendario al corte',
+      sap: c ? `${c && hCal(c) != null ? fx(hCal(c)) : '—'} h SAP` : null,
+      vertex: c ? `${c.horasCiclo == null ? '—' : fx(c.horasCiclo)} h VERTEX` : null,
+    };
   }
 
   function vistaMant(): string {

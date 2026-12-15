@@ -66,10 +66,14 @@ WHERE cj.sistema_id = @sistema_id
 ORDER BY cj.posicion`;
 
 // Activo = hubo ventanas con el inversor en marcha (seg_marcha > 0) atribuidas por sonda al CERO, con llegada en el periodo.
+// Las conexiones de la línea se leen una sola vez (#cx) y sirven al filtro de lecturas y al resultado.
 const SQL_CEROS = `
+SET NOCOUNT ON;
+SELECT x.equipo_num, x.equipo_codigo, x.caja_num, x.caja_codigo, x.caja_posicion INTO #cx
+FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1;
 SELECT c.equipo_num, c.equipo_codigo AS codigo, c.caja_num, c.caja_codigo,
        a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada
-FROM dbo.fn_vx_conexion_en_v2(@hasta) c
+FROM #cx c
 LEFT JOIN (
     SELECT l.equipo_num,
            COUNT(*) AS ventanas,
@@ -80,13 +84,12 @@ LEFT JOIN (
     FROM (SELECT li.equipo_num, li.instante, MAX(li.seg_marcha) AS seg_marcha, MAX(DATEADD(MINUTE, li.atraso_min, li.instante)) AS llegada
     FROM v2.LecturasInversor5min li
     WHERE li.instante >= @instante_min AND li.instante <= @hasta
-      AND li.equipo_num IN (SELECT x.equipo_num FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1)
+      AND li.equipo_num IN (SELECT x.equipo_num FROM #cx x)
       AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @desde
       AND DATEADD(MINUTE, li.atraso_min, li.instante) <= @hasta
     GROUP BY li.equipo_num, li.instante) l
     GROUP BY l.equipo_num
 ) a ON a.equipo_num = c.equipo_num
-WHERE c.sistema_id = @sistema_id AND c.es_cero = 1
 ORDER BY c.caja_posicion, c.equipo_codigo`;
 
 // Lotes de la linea cuyo intervalo real [inicio_real, fin_real] se cruza con el periodo (fin_real NULL = abierto).

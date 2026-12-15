@@ -28,6 +28,8 @@ async function main() {
     // Default 15 s. sp_vx_resumen_estados_v2 over all the data takes ~2 s, but
     // the first call after SQL Server restarts (empty cache) can take ~10 s
     requestTimeout: 30_000,
+    // Conexiones siempre abiertas: con min 0 (por defecto) se cierran a los 30 s sin uso y la siguiente pestaña tarda ~0,6 s más en reabrirlas
+    pool: { max: 10, min: 8, idleTimeoutMillis: 30_000 },
     options: {
       encrypt: true,
       // Local SQL Server uses a self-signed certificate; set to "false"

@@ -158,7 +158,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
                 <div className="enpanel" onClick={alClicPanel} dangerouslySetInnerHTML={{ __html: r.panelEq ?? '' }} />
               </Desplegable>
               <button type="button" className={`enBtn${linea == null ? ' on' : ''}`} aria-pressed={linea == null} onClick={() => { setDd(null); setCaja(null); onLinea?.(null); }}>Todas las líneas</button>
-              <Desplegable abierto={dd === 'm'} onAbrir={() => abrir('m')} rotulo="Mes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
+              <Desplegable abierto={dd === 'm'} onAbrir={() => abrir('m')} rotulo="Mes" clase="enMes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
                 {meses.map((ym) => (
                   <button key={ym} type="button" role="menuitem" className={`enIt${ym === mp.ym ? ' x' : ''}`} onClick={() => { onMes?.(ym); setDd(null); }}>
                     <span>{ym === mp.ym ? '✓ ' : ''}{nombreYm(ym)}</span>
