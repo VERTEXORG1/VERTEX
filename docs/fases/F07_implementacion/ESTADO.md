@@ -2309,3 +2309,14 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
   `apps/backend/src/domains/produccion/c3.service.ts`.
 - **Forma de trabajo:** cambios pequeños de pantalla los hace Opus directo; los grandes, agentes Sonnet 07 y 08 con revisión.
   Avisar y cerrar la conversación al 45–50 % de contexto.
+
+**Avance (15/12/2026) · bloque 1 hecho, sin commit.** Plan por bloques acordado: 1 rápido, 2 medio, 3 complejo, 4 push y despliegue.
+- Barra de m² por lote continua, línea tenue entre lotes, porcentajes sin negrita. «Proceso del lote»: avance al cierre del período y parte de meses anteriores.
+- CERO de doble motor: kWh, corriente y lecturas quedan por motor; las **horas de la máquina** se cuentan una vez por instante (Equipos y detalle del
+  lote; CERO-003 en agosto: 735,5 h, antes 1.470). Equipos muestra la última lectura de cada motor. Las mini-gráficas de Equipos aún promedian los dos motores.
+- Medidores (MED-L2 a MED-L6): suman el mes; la semana que cruza de mes se reparte por días (MED-L2 septiembre: 23.413,6 kWh).
+- Árbol: la señal se mide al cierre del período elegido (`/api/arbol?hasta`); L5 en noviembre: 10/10.
+- **Bloque 2:** Bandeja D-13 y D-14; comprobar D-02, D-12 y D-18. **Bloque 3:** D-09, D-07, MTTR con la baliza (acostado → vertical) y 7 de 9 correctivos
+  sin registro de baliza ni regreso; qué mide el contador general. D-04, D-05 y D-06 cerradas.
+- La auditoría la lleva el usuario; la guía de Excel ya no se usa. Falta ver el bloque 1 en pantalla con sesión iniciada.
+- Colores (15/12): Línea 2 en amarillo `#FFEB3B` en todas las pestañas; en la dona, lo de meses anteriores en azul `#2BE0F0` (es también el color de la Línea 1: cambiarlo cuando arranque).

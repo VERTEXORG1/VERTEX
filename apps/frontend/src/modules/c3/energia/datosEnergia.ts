@@ -2,7 +2,7 @@ import type { EnergiaCero, EnergiaLinea, FilaInforme, FilaOportunidad, Medidor, 
 import { OFFSET_COLOMBIA_MS, formatearDiaMes } from '../../../shared/hora/horaColombia';
 
 /** Colores de línea del boceto (LCOLV, línea 837); el índice 0 no se usa */
-export const LCOLV = ['', '#2BE0F0', '#5FE29A', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
+export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
 /** Topes de dibujo: líneas fijas, ventiladores por fila (caben en el ancho del boceto) y series del gráfico de precios */
 export const MAX_LINEAS = 6;
 export const MAX_VENT = 10;

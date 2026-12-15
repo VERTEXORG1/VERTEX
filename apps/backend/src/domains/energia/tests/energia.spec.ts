@@ -10,7 +10,7 @@ const repo = vi.hoisted(() => ({
 }));
 vi.mock('../energia.repository', () => repo);
 
-import { leerEnergiaC3, puedeVerCostos, segmentosPorMes, tarifaDelDia } from '../energia.service';
+import { leerEnergiaC3, medidorPorMes, puedeVerCostos, segmentosPorMes, tarifaDelDia } from '../energia.service';
 
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-12-10T12:00:00Z');
@@ -252,5 +252,21 @@ describe('HTTP', () => {
     expect(mal.status).toBe(400);
     expect(mal.body.error).toMatch(/ISO/);
     expect((await request(app).get('/api/energia/c3').query({ lote: '999' }).set('Authorization', `Bearer ${token}`)).status).toBe(404);
+  });
+});
+
+describe('medidorPorMes', () => {
+  const D = (x: string) => new Date(`${x}T00:00:00Z`);
+  it('suma las semanas del mes y reparte por días la que cruza; fuera de los meses pedidos no cuenta', () => {
+    const r = medidorPorMes([
+      { desde: D('2026-07-01'), hasta: D('2026-07-28'), kwh: 2700 },
+      { desde: D('2026-07-28'), hasta: D('2026-08-04'), kwh: 700 },
+      { desde: D('2026-08-04'), hasta: D('2026-09-01'), kwh: 2800 },
+      { desde: D('2026-09-01'), hasta: D('2026-09-08'), kwh: 999 },
+    ], '2026-07', '2026-08');
+    expect(r).toEqual([{ mes: '2026-07', kwh: 3100 }, { mes: '2026-08', kwh: 3100 }]);
+  });
+  it('lectura sin kWh o sin días no cuenta', () => {
+    expect(medidorPorMes([{ desde: D('2026-07-01'), hasta: D('2026-07-08'), kwh: null }, { desde: D('2026-07-08'), hasta: D('2026-07-08'), kwh: 5 }], '2026-07', '2026-07')).toEqual([]);
   });
 });

@@ -100,3 +100,7 @@
 .prd-raiz [data-lcaja]:focus,.prd-raiz [data-lflecha]:focus{outline:none}
 .prd-raiz [data-lcaja]:hover .prd-hb,.prd-raiz [data-lcaja]:focus-visible .prd-hb{stroke:var(--dat,#2BE0F0)}
 .prd-raiz [data-lflecha]:hover .prd-fl,.prd-raiz [data-lflecha]:focus-visible .prd-fl{fill:#fff}
+/* Barra de m² por lote: línea tenue entre lotes y porcentaje sin negrita */
+.prd-div{stroke:#DCE6E2;stroke-opacity:.45;stroke-width:1;fill:none}
+.prd-pct{fill:#FFFFFF}
+.prd-pctf{fill:#9FB3B4}

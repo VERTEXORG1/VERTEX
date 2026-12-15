@@ -256,13 +256,15 @@ function ProgramaMes({ R }: { R: RespuestaProduccionC3 }) {
   );
 }
 
-function Proceso({ id, periodo, cero, onCero }: { id: number; periodo: PeriodoUtc | null; cero: string | null; onCero?: (c: string, linea: number) => void }) {
+function Proceso({ id, periodo, cero, onCero, delMes }: { id: number; delMes?: { avance: number | null; avancePrevio?: number | null } | null; periodo: PeriodoUtc | null; cero: string | null; onCero?: (c: string, linea: number) => void }) {
   const est = useBackend(`prodlote|${id}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchLoteC3(id, periodo, s));
   const D = est.status === 'data' ? est.data : null;
   const svg = useMemo(() => (D ? procesoSvg(D) : ''), [D]);
   if (est.status === 'error') return <p className="prd-aviso" role="alert">{est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}</p>;
   if (!D) return <p className="prd-aviso" role="status">Cargando el lote…</p>;
   const L = D.lote;
+  // Avance al cierre del período (el mismo de la dona); si el lote viene de un mes anterior, también lo hecho solo en el período
+  const av = delMes ? delMes.avance : L.avancePct, previo = delMes?.avancePrevio ?? 0;
   return (
     <div className="prd-marco" style={{ padding: 12, marginTop: 16 }} aria-label="Proceso del lote">
       <span className="prd-mt">Proceso del lote</span>
@@ -270,7 +272,7 @@ function Proceso({ id, periodo, cero, onCero }: { id: number; periodo: PeriodoUt
         <div><small>Lote</small><b>{L.codigo}</b></div>
         <div><small>Producto</small><b style={{ fontFamily: 'var(--f)', fontSize: 14 }}>{L.producto} {L.formato}</b></div>
         <div><small>Inicio → fin</small><b style={{ fontSize: 13 }}>{L.inicio ? formatearFechaHora(L.inicio) : '—'} → {L.fin ? formatearFechaHora(L.fin) : '—'}</b></div>
-        <div><small>Avance</small><b>{L.avancePct == null ? '—' : `${L.avancePct}%`}</b></div>
+        <div><small>Avance</small><b>{av == null ? '—' : `${av}%`}</b>{av != null && previo > 0 && <small>{av - previo}% en el período · {previo}% antes</small>}</div>
       </div>
       <div dangerouslySetInnerHTML={{ __html: svg }} />
       <table className="prd-tabla" aria-label="CEROS del lote">
@@ -445,7 +447,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
         {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
         {sub === 'flujo' && <div onClick={alClic} onKeyDown={alTecla} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
-        {sub === 'flujo' && loteId != null && <Proceso id={loteId} periodo={periodo} cero={cero} onCero={onCero} />}
+        {sub === 'flujo' && loteId != null && <Proceso id={loteId} delMes={R.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteId) ?? null} periodo={periodo} cero={cero} onCero={onCero} />}
         {sub === 'cal' && <Calendario R={R} />}
         {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
         {sub === 'pegar' && <Pegar onHecho={hecho} />}

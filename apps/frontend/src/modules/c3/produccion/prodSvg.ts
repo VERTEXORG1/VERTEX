@@ -5,15 +5,15 @@
 import type { DetalleLoteC3, RespuestaProduccionC3 } from '../../../contracts/produccion';
 import { LCOLV, MAX_FILAS, diaEnMes, esc, fx, hoyEnMes, lineaResaltada, mesNombre, seisFilas } from './datosProd';
 
-/** Gris único para todas las líneas: parte de la dona hecha en meses anteriores */
-export const GRIS_PREVIO = '#8A9AA3';
-/** Dona en dos partes: gris lo hecho antes del período y, a continuación, el color de la línea para lo del período */
+/** Azul del borde de las piezas esmaltadas (--dat), único para todas las líneas: parte de la dona hecha en meses anteriores */
+export const COLOR_PREVIO = '#2BE0F0';
+/** Dona en dos partes: azul lo hecho antes del período y, a continuación, el color de la línea para lo del período */
 export function anilloDoble(cx: number, cy: number, r: number, w: number, total: number | null, previo: number, color: string): string {
   const t = Math.max(0, Math.min(1, total ?? 0)), p = Math.max(0, Math.min(t, previo));
   if (p <= 0) return anillo(cx, cy, r, w, total, color);
   const C = 2 * Math.PI * r;
   const arco = (f: number, desde: number, col: string, cl: string) => `<circle class="${cl}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(${(-90 + 360 * desde).toFixed(1)} ${cx} ${cy})"/>`;
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1F3038" stroke-width="${w}"/>${arco(p, 0, GRIS_PREVIO, 'prd-previo')}${t > p ? arco(t - p, p, color, 'prd-actual') : ''}`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1F3038" stroke-width="${w}"/>${arco(p, 0, COLOR_PREVIO, 'prd-previo')}${t > p ? arco(t - p, p, color, 'prd-actual') : ''}`;
 }
 /** Porcentajes enteros que suman 100 (mayor resto) */
 export function enteros100(v: number[]): number[] {
@@ -80,21 +80,21 @@ export function flujoHtml(R: RespuestaProduccionC3, S: SelFlujo = { linea: null,
     const recorta = (t: string, px: number, max: number): string => (t.length * px > max ? `${t.slice(0, Math.max(1, Math.floor(max / px) - 1))}…` : t);
     const cod = recorta(lo.codigo, 9.2, Math.max(40, ancho - sufijo.length * 9.2));
     const prod = recorta(`${lo.producto} ${lo.formato}`, 7.4, ancho);
-    s += `${flecha ? `<g data-lcaja="${L.linea}" role="button" tabindex="0" aria-label="Línea ${L.linea}: ${esc(nomLote)}" style="cursor:pointer"><title>${esc(tit)}</title>` : ''}<rect x="388" y="${y + 4}" width="272" height="58" class="prd-hb"/><g>${av == null ? '' : `<title>${prev > 0 ? `${prev} % en meses anteriores (gris) · ${av - prev} % en este período` : `${av} % del lote`}${av < 100 ? ` · falta ${100 - av} %` : ''}</title>`}${anilloDoble(418, cy + 1, 19, 6, av == null ? null : av / 100, prev / 100, col)}</g><text x="418" y="${cy + 5.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#DCE6E2">${av == null ? '—' : av + '%'}</text>
+    s += `${flecha ? `<g data-lcaja="${L.linea}" role="button" tabindex="0" aria-label="Línea ${L.linea}: ${esc(nomLote)}" style="cursor:pointer"><title>${esc(tit)}</title>` : ''}<rect x="388" y="${y + 4}" width="272" height="58" class="prd-hb"/><g>${av == null ? '' : `<title>${prev > 0 ? `${prev} % en meses anteriores (azul) · ${av - prev} % en este período` : `${av} % del lote`}${av < 100 ? ` · falta ${100 - av} %` : ''}</title>`}${anilloDoble(418, cy + 1, 19, 6, av == null ? null : av / 100, prev / 100, col)}</g><text x="418" y="${cy + 5.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#DCE6E2">${av == null ? '—' : av + '%'}</text>
       <text x="448" y="${cy - 3}" font-family="Consolas,monospace" font-size="16" fill="#DCE6E2">${esc(cod)}${sufijo ? `<tspan class="prd-mas" fill="#86999A">${esc(sufijo)}</tspan>` : ''}</text><text x="448" y="${cy + 16}" font-size="13.5" fill="#9FB3B4">${esc(prod)}</text>`;
     if (flecha) s += `<g data-lflecha="${L.linea}" role="button" tabindex="0" aria-haspopup="true" aria-label="Línea ${L.linea}: abrir lista de lotes" style="cursor:pointer"><title>Lotes de la línea ${L.linea}</title><rect x="632" y="${y + 4}" width="28" height="58" fill="transparent"/><text class="prd-fl" x="646" y="${cy + 7}" text-anchor="middle" font-size="17" fill="#2BE0F0">▾</text></g></g>`;
     s += `<path d="M660 ${cy}H682" stroke="${col}" stroke-width="2" ${anima ? 'class="prd-netl"' : ''}/>`;
-    // Barra = 100 % de los m² de la línea en el período; una sección por lote (en orden), separadas por 4 px
-    const tm2 = L.m2Total, prim = L.m2?.[0], HUECO = 4;
+    // Barra = 100 % de los m² de la línea en el período; barra continua; una sección por lote (en orden), con una línea tenue entre lotes
+    const tm2 = L.m2Total, prim = L.m2?.[0], util = 250;
     const sec = (lm.length ? lm : tm2 ? [{ loteId: lo.loteId, codigo: lo.codigo, producto: lo.producto, formato: lo.formato, m2: L.m2 ?? [], m2Total: tm2 }] : []).filter((l) => (l.m2Total ?? 0) > 0);
     const pcs = enteros100(sec.map((l) => l.m2Total ?? 0)), sumaSec = sec.reduce((a, l) => a + (l.m2Total ?? 0), 0);
-    const util = 250 - HUECO * Math.max(0, sec.length - 1);
     let x = 684;
     sec.forEach((l, k) => {
       const w = Math.max(2, (l.m2Total ?? 0) / sumaSec * util), tenue = L.loteElegidoId != null && L.loteElegidoId !== l.loteId;
       const cal = ['primera', 'segunda', 'rotura'].map((n, q) => (l.m2?.[q] != null ? `${n} ${fx(l.m2[q]! / l.m2Total! * 100, 1)} %` : '')).filter(Boolean).join(' · ');
-      s += `<g class="prd-sec" data-sec="${l.loteId}" opacity="${tenue ? .3 : 1}"><title>${esc(`${l.codigo} · ${l.producto} ${l.formato} · ${fx(l.m2Total)} m² · ${pcs[k]} % de la línea${cal ? ` · ${cal}` : ''}`)}</title><rect x="${x.toFixed(1)}" y="${y + 12}" width="${w.toFixed(1)}" height="32" fill="#5FE29A" fill-opacity=".55"/><text x="${(x + w / 2).toFixed(1)}" y="${w >= 30 ? y + 33 : y + 8}" text-anchor="middle" font-size="${w >= 44 ? 13.5 : 11}" font-weight="700" style="letter-spacing:0" fill="#FFFFFF">${pcs[k]} %</text></g>`;
-      x += w + HUECO;
+      s += `<g class="prd-sec" data-sec="${l.loteId}" opacity="${tenue ? .3 : 1}"><title>${esc(`${l.codigo} · ${l.producto} ${l.formato} · ${fx(l.m2Total)} m² · ${pcs[k]} % de la línea${cal ? ` · ${cal}` : ''}`)}</title><rect x="${x.toFixed(1)}" y="${y + 12}" width="${w.toFixed(1)}" height="32" fill="#5FE29A" fill-opacity=".55"/><text x="${(x + w / 2).toFixed(1)}" y="${w >= 30 ? y + 33 : y + 8}" text-anchor="middle" font-size="${w >= 38 ? 13.5 : 12}" font-weight="300" style="letter-spacing:0" class="${w >= 30 ? 'prd-pct' : 'prd-pctf'}">${pcs[k]} %</text></g>`;
+      if (k) s += `<path class="prd-div" d="M${x.toFixed(1)} ${y + 12}V${y + 44}"/>`;
+      x += w;
     });
     const kSel = L.loteElegidoId == null ? -1 : sec.findIndex((l) => l.loteId === L.loteElegidoId);
     s += `<text x="684" y="${y + 62}" font-size="13" fill="#9FB3B4">${fx(tm2)} m²${kSel >= 0 ? ` · ${pcs[kSel]} % de la línea` : ''} · primera ${tm2 && prim != null ? fx(prim / tm2 * 100, 1) : '—'} %</text>`;

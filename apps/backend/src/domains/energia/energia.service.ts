@@ -132,6 +132,22 @@ async function resolverPeriodo(entrada: EntradaEnergia, ahora: Date) {
   return { desde: d, hasta: h, modo: 'mes' as const, loteId: null, soloLinea: null };
 }
 
+/** kWh del contador por mes (AAAA-MM): suma las lecturas [desde, hasta) del mes; la que cruza de mes se reparte por días. */
+export function medidorPorMes(lecturas: { desde: Date; hasta: Date; kwh: number | null }[], mesIni: string, mesFin: string): { mes: string; kwh: number | null }[] {
+  const DIA = 86_400_000;
+  const m = new Map<string, number>();
+  for (const x of lecturas) {
+    const kwh = num(x.kwh);
+    const dias = Math.round((x.hasta.getTime() - x.desde.getTime()) / DIA);
+    if (kwh === null || dias <= 0) continue;
+    for (let d = 0; d < dias; d++) {
+      const mes = new Date(x.desde.getTime() + d * DIA).toISOString().slice(0, 7);
+      if (mes >= mesIni && mes <= mesFin) m.set(mes, (m.get(mes) ?? 0) + kwh / dias);
+    }
+  }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([mes, kwh]) => ({ mes, kwh: redondeo(kwh) }));
+}
+
 /** Suma las ventanas de la misma (línea, caja, equipo) entre segmentos. */
 function unirCajas(filas: FilaCajaCero[]): FilaCajaCero[] {
   const m = new Map<string, FilaCajaCero>();
@@ -164,7 +180,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
       repo.leerTarifas(),
       repo.leerPrecios(),
       repo.leerMedidores(),
-      repo.leerLecturasMedidor(fechaMes(sumarMeses(mesHasta, -4)), fechaMes(mesHasta)),
+      repo.leerLecturasMedidor(fechaMes(sumarMeses(mesHasta, -4)), fechaMes(sumarMeses(mesHasta, 1))),
       repo.leerOportunidad(desde, hasta, soloLinea),
       repo.leerHorasTecnico(desde, hasta, soloLinea),
       repo.leerRepuestos(desde, hasta, soloLinea),
@@ -306,8 +322,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   // --- Medidores (lecturas mensuales de los últimos 5 meses hasta el mes de `hasta`)
   const medidores: Medidor[] = medidoresRaw.map((m) => ({
     codigo: m.codigo, nombre: m.codigo, ambito: m.alcance, linea: m.linea,
-    lecturas: lecturasMed.filter((x) => x.medidor_codigo === m.codigo)
-      .map((x) => ({ mes: x.desde.toISOString().slice(0, 7), kwh: num(x.kwh) })),
+    lecturas: medidorPorMes(lecturasMed.filter((x) => x.medidor_codigo === m.codigo), claveMes(sumarMeses(mesHasta, -4)), claveMes(mesHasta)),
   }));
 
   // --- Oportunidad

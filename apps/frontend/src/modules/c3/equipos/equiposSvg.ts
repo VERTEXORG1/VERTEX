@@ -9,7 +9,7 @@
 import type { DatosPlanta } from '../planta/datosPlanta';
 import { crearPlanta } from '../planta/plantaSvg';
 import type { ExtraEquipo } from './datosEquipos';
-import { diasDesde, fechaCorta, modeloMotor, motorDe, num } from './datosEquipos';
+import { diasDesde, fechaCorta, fechaHoraCorta, modeloMotor, motorDe, num } from './datosEquipos';
 
 export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['motores', 'Motores y sondas'], ['toma', 'Toma, rol y lugar']];
 const NOM_COMP = { MOTOR_BOMBA: 'Motor de la bomba', REDUCTOR_2K: 'Reductor 2K', CUERPO_BOMBA: 'Cuerpo de bomba', MOTOR_AGITADOR: 'Motor del agitador (aspas)' };
@@ -138,7 +138,12 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       <div class="pl eqsen"><div class="plt"><span>Temperatura del motor (°C) · período</span><span>con sus señales vecinas</span></div><div class="mini">${sp.map((v) => `<div><b>${v[0]} · ${v[1]}</b>${lin(v[2], v[5], v[6])}<small>${fx(v[3], v[4])}${v[7] ? ' · ' + v[7] : ''}</small></div>`).join('')}</div></div>`;
   }
   function datosEq(c) {
-    return [['Frecuencia', `${fx(SG?.frecuenciaHz, 1)} Hz · ${fx(SG?.corrienteA, 1)} A`], ['Potencia', `${fx(SG?.potenciaKw, 2)} kW`], ['Temperatura', `${fx(SG?.temperaturaC, 1)} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasDesde(MT?.ultimaOrden?.fecha))} / ${fx(MT?.plan?.diasPlan)} d`]];
+    /* última lectura de cada motor (nunca el promedio de los dos) */
+    const U = F?.ultimas || [], una = U.length === 1 ? U[0] : null;
+    const pot = U.map((u) => num(u.potenciaKw)).filter((v) => Number.isFinite(v)), tem = U.map((u) => num(u.temperaturaC)).filter((v) => Number.isFinite(v));
+    const ha = (u) => (u.enMarcha ? `${fx(u.frecuenciaHz, 1)} Hz · ${fx(u.corrienteA, 1)} A` : 'parado');
+    const nom = (u, i) => { const t = String(u.motor || ''); return esc(t.length > 12 ? `Motor ${i + 1}` : t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()); };
+    return [...(U.length > 1 ? U.map((u, i) => [nom(u, i), ha(u)]) : [['Frecuencia', una ? ha(una) : '—']]), ['Potencia', `${pot.length ? fx(pot.reduce((a, b) => a + b, 0), 2) : '—'} kW`], ['Temperatura', `${tem.length ? fx(Math.max(...tem), 1) : '—'} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasDesde(MT?.ultimaOrden?.fecha))} / ${fx(MT?.plan?.diasPlan)} d`]];
   }
   function tarjetaEqCaja(c) {
     return !S.pieza && S.sub === 'resumen' ? panelResumen(c) : `<div class="pl">${tarjetaEq(c)}</div>`;
@@ -155,7 +160,7 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" disabled title="Pendiente: sin ruta en el backend">Confirmar revisión</button></div>`;
     const fit = S.pieza || S.sub !== 'resumen';   /* fuera de Resumen la pantalla no se desplaza */
     h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
-      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), maxh: '' })}
+      ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), datosTit: F?.ultimas?.[0]?.instante ? `LECTURA ${fechaHoraCorta(F.ultimas[0].instante)}` : 'SIN LECTURAS', maxh: '' })}
       <div class="eqclic">Clic en una pieza para ver su serie y su historia.</div></div></div>
     <div class="eqder">
       <div id="eqcard">${tarjetaEqCaja(c)}</div>

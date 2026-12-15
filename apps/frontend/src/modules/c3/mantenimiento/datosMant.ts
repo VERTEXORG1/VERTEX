@@ -4,7 +4,7 @@ import type { ClaveBanco } from '../../../contracts/arbol';
 /** Orden de las filas del mapa de desgaste del boceto */
 export const GRUPOS: GrupoMapa[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'B1', 'B2', 'DISP'];
 export const COLOR_GRUPO: Record<GrupoMapa, string> = {
-  L1: '#2BE0F0', L2: '#5FE29A', L3: '#B28CFF', L4: '#F6B83C', L5: '#FF6FA8', L6: '#FF8A4C', B1: '#A98BFF', B2: '#A98BFF', DISP: '#5FE29A',
+  L1: '#2BE0F0', L2: '#FFEB3B', L3: '#B28CFF', L4: '#F6B83C', L5: '#FF6FA8', L6: '#FF8A4C', B1: '#A98BFF', B2: '#A98BFF', DISP: '#5FE29A',
 };
 /** Botones de mes del boceto (Jul…Dic del año del corte) */
 export const MESES = ['Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];

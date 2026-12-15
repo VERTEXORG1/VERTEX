@@ -24,6 +24,7 @@ import { PlantaC3 } from './PlantaC3';
 import { ProduccionC3 } from './ProduccionC3';
 import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
+import type { ArbolData } from '../../contracts/arbol';
 import { finExclusivoUtc, inicioDiaUtc } from './dash.service';
 import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
@@ -140,8 +141,13 @@ function MenuUsuario({ nombre, correo, actualizado, claro, onTema, onLogout }: {
 function C3Interior({ onLogout, onUsuarios }: C3Props) {
   // Entrada siempre en Planta; nada se recuerda entre sesiones
   const [pestana, setPestana] = useState<ClavePestana>('planta');
-  const { seleccion, limpiar, setPeriodo } = useSeleccion();
-  const arbol = useBackend('arbol', fetchArbol);
+  const { seleccion, limpiar, setPeriodo, periodo } = useSeleccion();
+  // El árbol mide la señal al cierre del período elegido; mientras carga otro período se conserva el árbol anterior
+  const hastaArbol = periodo?.hasta ?? null;
+  const arbolNuevo = useBackend(hastaArbol && `arbol|${hastaArbol}`, (s) => fetchArbol(s, hastaArbol));
+  const [arbolPrevio, setArbolPrevio] = useState<ArbolData | null>(null);
+  if (arbolNuevo.status === 'data' && arbolNuevo.data !== arbolPrevio) setArbolPrevio(arbolNuevo.data);
+  const arbol: typeof arbolNuevo = arbolNuevo.status === 'loading' && arbolPrevio ? { status: 'data', data: arbolPrevio } : arbolNuevo;
   const dash = useDashEstado();
   // El período del Dashboard es el período global: árbol, Dashboard y Planta lo comparten
   useEffect(() => {

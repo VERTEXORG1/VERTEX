@@ -75,12 +75,15 @@ LEFT JOIN (
            COUNT(*) AS ventanas,
            SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END) AS ventanas_marcha,
            SUM(CAST(l.seg_marcha AS INT)) AS seg_marcha,
-           MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS ultima_llegada
-    FROM v2.LecturasInversor5min l
-    WHERE l.instante >= @instante_min AND l.instante <= @hasta
-      AND l.equipo_num IN (SELECT x.equipo_num FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1)
-      AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @desde
-      AND DATEADD(MINUTE, l.atraso_min, l.instante) <= @hasta
+           MAX(l.llegada) AS ultima_llegada
+    -- Una fila por instante: en un CERO de doble motor la máquina marcha lo que marcha el motor que más marchó (no la suma).
+    FROM (SELECT li.equipo_num, li.instante, MAX(li.seg_marcha) AS seg_marcha, MAX(DATEADD(MINUTE, li.atraso_min, li.instante)) AS llegada
+    FROM v2.LecturasInversor5min li
+    WHERE li.instante >= @instante_min AND li.instante <= @hasta
+      AND li.equipo_num IN (SELECT x.equipo_num FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1)
+      AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @desde
+      AND DATEADD(MINUTE, li.atraso_min, li.instante) <= @hasta
+    GROUP BY li.equipo_num, li.instante) l
     GROUP BY l.equipo_num
 ) a ON a.equipo_num = c.equipo_num
 WHERE c.sistema_id = @sistema_id AND c.es_cero = 1

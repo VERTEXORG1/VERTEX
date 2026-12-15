@@ -107,6 +107,18 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     ultimaLectura: hayLecturas ? iso(s.ultima_llegada) : null,
   };
 
+  // Última lectura por motor; el nombre sale de la toma vigente de cada motor (si el CERO ya cambió de caja, «Motor n»)
+  const ultimas = (d.ultimas ?? []).map((u, i, todas) => ({
+    motor: motores.find((m) => m.toma?.inversorNum === u.inversor_num)?.funcion ?? (todas.length > 1 ? `Motor ${i + 1}` : 'Motor'),
+    inversorNum: u.inversor_num,
+    instante: iso(u.instante),
+    enMarcha: (u.seg_marcha ?? 0) > 0,
+    frecuenciaHz: redondear(u.frec_hz, 2),
+    corrienteA: redondear(u.corr_a, 2),
+    potenciaKw: redondear(u.pot_kw, 3),
+    temperaturaC: redondear(u.temp_c, 1),
+  }));
+
   const serie = d.serie.map((p) => ({
     t: p.t.toISOString(),
     frecuenciaHz: redondear(p.frec_hz, 2),
@@ -140,6 +152,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     },
     tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, inversorNum: t.inversor_num, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
     senales,
+    ultimas,
     serie,
     mantenimiento,
     // horas del componente: sin columna de horas acumuladas en la base, queda null

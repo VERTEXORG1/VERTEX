@@ -149,18 +149,18 @@ describe('Flujo: cajetín, botones y flecha', () => {
     const sec = () => [...document.querySelectorAll('[data-linea="2"] [data-sec]')];
     expect(sec().map((g) => g.querySelector('text')!.textContent)).toEqual(['33 %', '67 %']);
     const w = sec().map((g) => Number(g.querySelector('rect')!.getAttribute('width')));
-    expect(w[0] + w[1] + 4).toBeCloseTo(250, 0);
+    expect(w[0] + w[1]).toBeCloseTo(250, 0);
     expect(new Set(sec().map((g) => g.querySelector('rect')!.getAttribute('fill')))).toEqual(new Set(['#5FE29A']));
     expect(sec()[0].querySelector('title')!.textContent).toContain('33 % de la línea · primera');
     rerender(<V datos={D(L2({ lote: lote(B), loteElegidoId: 8, m2: B.m2, m2Total: 222 }))} loteSel={8} linea={2} />);
     expect(sec().map((g) => g.getAttribute('opacity'))).toEqual(['0.3', '1']);
     expect(document.body.textContent).toContain('222 m² · 67 % de la línea');
   });
-  it('dona: lo de meses anteriores en gris y el resto en el color de la línea; sin previo, una sola parte', () => {
+  it('dona: lo de meses anteriores en azul y el resto en el color de la línea; sin previo, una sola parte', () => {
     const { rerender } = render(<V datos={D(L2({ lote: { ...lote(A), avancePct: 100, avancePrevioPct: 68 } }))} />);
-    expect(caja().querySelector('.prd-previo')!.getAttribute('stroke')).toBe('#8A9AA3');
-    expect(caja().querySelector('.prd-actual')!.getAttribute('stroke')).toBe('#5FE29A');
-    expect(caja().textContent).toContain('68 % en meses anteriores (gris) · 32 % en este período');
+    expect(caja().querySelector('.prd-previo')!.getAttribute('stroke')).toBe('#2BE0F0');
+    expect(caja().querySelector('.prd-actual')!.getAttribute('stroke')).toBe('#FFEB3B');
+    expect(caja().textContent).toContain('68 % en meses anteriores (azul) · 32 % en este período');
     rerender(<V datos={D()} />);
     expect(caja().querySelector('.prd-previo')).toBeNull();
   });

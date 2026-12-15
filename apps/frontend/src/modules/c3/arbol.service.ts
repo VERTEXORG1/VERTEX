@@ -5,11 +5,11 @@ import type { ArbolData } from '../../contracts/arbol';
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 const GENERIC_ERROR = 'No se pudo consultar el árbol de la planta';
 
-/** GET /api/arbol: el árbol único de la pantalla principal (líneas, tramos, CEROS y bancos) */
-export async function fetchArbol(signal?: AbortSignal): Promise<ArbolData> {
+/** GET /api/arbol?hasta: el árbol único de la pantalla principal (líneas, tramos, CEROS y bancos) */
+export async function fetchArbol(signal?: AbortSignal, hasta?: string | null): Promise<ArbolData> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/arbol`, { signal, headers: cabeceraAuth() });
+    res = await fetch(`${API_URL}/api/arbol${hasta ? `?hasta=${encodeURIComponent(hasta)}` : ''}`, { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);

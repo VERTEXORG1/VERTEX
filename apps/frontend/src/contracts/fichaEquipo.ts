@@ -31,6 +31,8 @@ export interface FichaEquipo {
     horasMarcha: number | null;
     ultimaLectura: string | null;
   };
+  /** Última lectura de cada motor en el período (opcional) */
+  ultimas?: { motor: string; inversorNum: number; instante: string | null; enMarcha: boolean; frecuenciaHz: number | null; corrienteA: number | null; potenciaKw: number | null; temperaturaC: number | null }[];
   serie: { t: string; frecuenciaHz: number | null; corrienteA: number | null; potenciaKw: number | null; temperaturaC: number | null; segMarcha: number | null }[];
   mantenimiento: {
     plan: { horasPlan: number | null; diasPlan: number | null } | null;

@@ -63,7 +63,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   /* sin dato (NaN, null) se muestra «—» */
   const fx = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const LCOLV = ['', '#2BE0F0', '#5FE29A', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
+  const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const LIN = (n) => LINEAS.find((l) => l.n === n);
   /* selección global (boceto 08/12): marca la caja o el CERO elegido; parpadea 3 s y queda resaltado */
@@ -249,7 +249,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
       /* lecturas del inversor debajo de la caja (o donde iría la caja si el CERO está fuera de línea) */
       if (!cj) x1 = Math.max(x1, 1600);
       const y0 = cj ? 534 : 120, hh = 26 + o.datos.length * 30;
-      parts.push(`<g class="eqdat" pointer-events="none"><rect x="1270" y="${y0}" width="300" height="${hh}" rx="10" fill="#0b1720" stroke="#2c4a60" stroke-width="1.5"/><text x="1288" y="${y0 + 22}" font-size="12" font-weight="700" letter-spacing="2" fill="#6f8798">AHORA · INVERSOR</text>${o.datos.map(([k, v, lv], i) => `<text x="1288" y="${y0 + 50 + i * 30}" font-size="15" fill="#8aa0b5">${k}</text><text x="1552" y="${y0 + 50 + i * 30}" font-size="16" font-weight="600" text-anchor="end" fill="${lv ? '#2BE0F0' : '#dce7ea'}" font-family="Consolas,monospace" ${lv ? `data-live="${lv}"` : ''}>${v}</text>`).join('')}</g>`);
+      parts.push(`<g class="eqdat" pointer-events="none"><rect x="1270" y="${y0}" width="300" height="${hh}" rx="10" fill="#0b1720" stroke="#2c4a60" stroke-width="1.5"/><text x="1288" y="${y0 + 22}" font-size="12" font-weight="700" letter-spacing="2" fill="#6f8798">${o.datosTit ?? 'AHORA · INVERSOR'}</text>${o.datos.map(([k, v, lv], i) => `<text x="1288" y="${y0 + 50 + i * 30}" font-size="15" fill="#8aa0b5">${k}</text><text x="1552" y="${y0 + 50 + i * 30}" font-size="16" font-weight="600" text-anchor="end" fill="${lv ? '#2BE0F0' : '#dce7ea'}" font-family="Consolas,monospace" ${lv ? `data-live="${lv}"` : ''}>${v}</text>`).join('')}</g>`);
     }
     let rot = '';
     if (o.lab) rot = `<g class="rotulos" pointer-events="none">${[['Motor vertical', 1165, 240, 1112, 262], ['Caja de inversores', 1420, 420, 1420, 378], ['Motor del aspa / reductor', 1150, 500, 1100, 458], ['Tapa', 860, 430, 900, 470], ['Embudo', 620, 420, 654, 444], ['Válvula', 1330, 445, 1290, 462], ['Tanque', 1000, 665, 1000, 640], ['Aspas', 1075, 488, 1040, 530], ['Bomba · impeller', 880, 800, 962, 770], ['Manguera', 1300, 440, 1240, 440], ['Sonda + BLE del motor', 1185, 300, 1074, 283], ['ESP32', 1560, 40, 1500, 70]].map(r => { const X = v => mirSolo && !/Caja|ESP32/.test(r[0]) ? 2840 - v : v; return `<path class="rl" d="M${X(r[1])},${r[2] + 4} L${X(r[3])},${r[4]}"/><text class="t rt" x="${X(r[1])}" y="${r[2]}">${r[0]}</text>`; }).join('')}</g>`;

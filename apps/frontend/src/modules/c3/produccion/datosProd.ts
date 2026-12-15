@@ -1,6 +1,6 @@
 import type { FilaFlujo, RespuestaProduccionC3 } from '../../../contracts/produccion';
 
-export const LCOLV = ['', '#2BE0F0', '#5FE29A', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
+export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
 export const SUBS_PROD: [string, string][] = [['flujo', 'Flujo'], ['cal', 'Calendario'], ['lotes', 'Lotes y cierre'], ['pegar', 'Pegar programa'], ['editar', 'Programa del mes']];
 export const PENDIENTE = 'Pendiente: sin ruta en el backend';
 export const MAX_FILAS = 500;

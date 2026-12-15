@@ -67,9 +67,9 @@ OUTER APPLY (SELECT TOP 1 s.sesion_id, s.fin
              WHERE s.equipo_num = e.equipo_num AND s.estado <> 'DESCARTADA'
              ORDER BY s.inicio DESC) ses
 OUTER APPLY (SELECT TOP 1 q.rssi_prom_dbm, q.instante
-             FROM v2.LecturasNodo5min q
-             WHERE q.caja_num = nv.caja_num
-             ORDER BY q.recibido_en DESC) r
+             FROM v2.LecturasNodo5min q WITH (INDEX (IX_LectNodo5_caja_instante), FORCESEEK)
+             WHERE q.caja_num = nv.caja_num AND q.instante <= @datos
+             ORDER BY q.instante DESC) r
 OUTER APPLY (SELECT TOP 1 pl.codigo, pp.nombre AS producto
              FROM v2.ProduccionLotes pl
              JOIN v2.Sistemas sl ON sl.sistema_id = pl.sistema_id
@@ -85,8 +85,8 @@ export interface FilaNodosLinea {
   con_senal: number;
 }
 
-/** Ultima lectura de nodos (fin de los datos). */
-const SQL_DATOS_HASTA = `SELECT MAX(instante) AS instante FROM v2.LecturasNodo5min`;
+/** Ultima lectura de nodos (fin de los datos), sin pasar del fin del periodo elegido. */
+const SQL_DATOS_HASTA = `SELECT MAX(instante) AS instante FROM v2.LecturasNodo5min WHERE instante <= @tope`;
 
 /* Lineas cuya fila de calendario vigente en @ref (la de desde mas reciente) no es ACTIVA; sin fila = encendida. */
 const SQL_APAGADAS = `
@@ -107,19 +107,19 @@ LEFT JOIN (SELECT DISTINCT q.caja_num FROM v2.LecturasNodo5min q
 WHERE s.numero BETWEEN 1 AND 6
 GROUP BY s.numero`;
 
-export async function leerFilas(ahora: Date = new Date()) {
+export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = null) {
   try {
     const consulta = async <T>(texto: string, entradas?: (rq: sql.Request) => void) => {
       const rq = new sql.Request();
       entradas?.(rq);
       return (await rq.query(texto)).recordset as unknown as T[];
     };
-    const ult = (await consulta<{ instante: Date | null }>(SQL_DATOS_HASTA))[0]?.instante ?? null;
+    const ult = (await consulta<{ instante: Date | null }>(SQL_DATOS_HASTA, (rq) => rq.input('tope', sql.DateTime2(3), hasta ?? new Date('9999-12-31T00:00:00Z'))))[0]?.instante ?? null;
     const ref = ult && ult.getTime() < ahora.getTime() ? ult : ahora;
     const [lineas, tramos, ceros, apagadas, nodos] = await Promise.all([
       consulta<FilaLinea>(SQL_LINEAS),
       consulta<FilaTramo>(SQL_TRAMOS),
-      consulta<FilaCero>(SQL_CEROS),
+      consulta<FilaCero>(SQL_CEROS, (rq) => rq.input('datos', sql.DateTime2(3), ult ?? new Date(0))),
       consulta<{ linea: number }>(SQL_APAGADAS, (rq) => rq.input('ref', sql.DateTime2(3), ref)),
       consulta<FilaNodosLinea>(SQL_NODOS_SENAL, (rq) => rq.input('datos', sql.DateTime2(3), ult ?? new Date(0))),
     ]);

@@ -33,6 +33,14 @@ export function fechaCorta(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bogota' });
 }
 
+/** «dd/mm hh:mm» (Colombia) */
+export function fechaHoraCorta(iso: string | null | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return '—';
+  const c = new Date(t - 5 * 3_600_000).toISOString();
+  return `${c.slice(8, 10)}/${c.slice(5, 7)} ${c.slice(11, 16)}`;
+}
+
 /** Motor de la ficha por pieza: «imp» = motor grande (IMPELLER/BOMBA), «aspa» = motor del agitador (ASPA/AGITADOR) */
 export function motorDe(ficha: FichaEquipo | null, rol: 'imp' | 'aspa'): FichaMotor | null {
   const ms = ficha?.motores ?? [];

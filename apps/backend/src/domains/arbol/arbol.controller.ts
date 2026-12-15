@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
 import { responderError } from '../identity/responder';
+import { fechaIso } from '../periodo/periodo.service';
 import * as svc from './arbol.service';
 
-export async function getArbol(_req: Request, res: Response) {
+export async function getArbol(req: Request, res: Response) {
   try {
-    res.json(await svc.leerArbol());
+    res.json(await svc.leerArbol(fechaIso(req.query.hasta, 'hasta')));
   } catch (err) {
     responderError(res, err, 'árbol de planta');
   }

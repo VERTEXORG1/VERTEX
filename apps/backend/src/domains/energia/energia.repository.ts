@@ -27,7 +27,7 @@ export interface FilaPrecio {
   cop_m2: number | null; es_estimado: boolean | number;
 }
 export interface FilaMedidor { codigo: string; alcance: string; linea: number | null }
-export interface FilaLecturaMedidor { medidor_codigo: string; desde: Date; kwh: number | null }
+export interface FilaLecturaMedidor { medidor_codigo: string; desde: Date; hasta: Date; kwh: number | null }
 export interface FilaOportunidad {
   linea: number; minutos: number | null; piezas_min: number | null; area_m2: number | null; m2_perdidos: number | null;
   cop: number | null; formato: string | null;
@@ -159,8 +159,8 @@ SELECT m.medidor_codigo AS codigo, m.alcance, ln.numero AS linea
 FROM v2.LecturasMedidorEnergia m LEFT JOIN v2.Sistemas ln ON ln.sistema_id = m.sistema_id
 GROUP BY m.medidor_codigo, m.alcance, ln.numero ORDER BY m.medidor_codigo`;
 const SQL_LECTURAS_MEDIDOR = `
-SELECT medidor_codigo, desde, kwh FROM v2.LecturasMedidorEnergia
-WHERE desde >= @mes_desde AND desde <= @mes_hasta ORDER BY medidor_codigo, desde`;
+SELECT medidor_codigo, desde, hasta, kwh FROM v2.LecturasMedidorEnergia
+WHERE hasta > @mes_desde AND desde < @mes_hasta ORDER BY medidor_codigo, desde`;
 
 // vw_CostoOportunidad_v2: paros con costo. Ponderado por minutos; el formato es el del paro más largo.
 const SQL_OPORTUNIDAD = `

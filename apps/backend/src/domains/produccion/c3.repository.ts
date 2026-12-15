@@ -148,10 +148,13 @@ WHERE EXISTS (SELECT 1 FROM v2.ProduccionLotes l WHERE l.lote_id = @lote_id AND 
               AND (COALESCE(l.fin_real, l.fin_prog) IS NULL OR COALESCE(l.fin_real, l.fin_prog) > @ini))
 GROUP BY f.equipo_codigo;
 
-SELECT c.equipo_codigo AS cero, cx.caja_codigo AS caja,
-       SUM(CAST(l.energia_wh AS BIGINT)) AS energia_wh, SUM(CAST(l.seg_marcha AS BIGINT)) AS seg_marcha, SUM(CAST(l.arranques AS INT)) AS arranques
+-- Doble motor: la energía y los arranques se suman; las horas son de la máquina (una vez por instante: el motor que más marchó).
+SELECT c.equipo_codigo AS cero, cx.caja_codigo AS caja, SUM(l.wh) AS energia_wh, SUM(l.seg) AS seg_marcha, SUM(l.arr) AS arranques
 FROM (SELECT DISTINCT equipo_num, equipo_codigo FROM #f) c
-LEFT JOIN v2.LecturasInversor5min l ON l.equipo_num = c.equipo_num AND l.instante >= @desde AND l.instante < @hasta
+LEFT JOIN (SELECT li.equipo_num, li.instante, SUM(CAST(li.energia_wh AS BIGINT)) AS wh, MAX(CAST(li.seg_marcha AS BIGINT)) AS seg, SUM(CAST(li.arranques AS INT)) AS arr
+           FROM v2.LecturasInversor5min li
+           WHERE li.equipo_num IN (SELECT equipo_num FROM #f) AND li.instante >= @desde AND li.instante < @hasta
+           GROUP BY li.equipo_num, li.instante) l ON l.equipo_num = c.equipo_num
 OUTER APPLY (SELECT TOP 1 x.caja_codigo FROM #cx x WHERE x.equipo_num = c.equipo_num) cx
 WHERE @hay = 1
 GROUP BY c.equipo_codigo, cx.caja_codigo;

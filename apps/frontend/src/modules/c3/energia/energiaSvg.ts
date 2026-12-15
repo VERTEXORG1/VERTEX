@@ -290,7 +290,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     const html = `<section class="plano plin">
     <div class="plt"><span>Contadores y lecturas mensuales (kWh)</span><span>MedidoresEnergia · LecturasMedidorEnergia</span></div>
     <div class="lista" style="padding:4px 8px;overflow:auto"><table class="tabla"><thead><tr><th>Código</th><th>Nombre</th><th>Ámbito</th>${meses.map((m) => `<th class="r">${esc(etiquetaMes(m))}</th>`).join('')}<th class="r">CEROS (${ult ? esc(etiquetaMes(ult)).toLowerCase() + '.' : '—'})</th><th class="r">Cobertura</th></tr></thead><tbody>${cuerpo}</tbody></table></div>
-    <p class="nota">Cobertura = kWh de los inversores de los CEROS ÷ kWh del contador. Las líneas apagadas por programa también consumen (correas, hornos): por eso la cobertura es baja.</p>
+    <p class="nota">Cada mes suma las lecturas semanales del contador; la semana que cruza de mes se reparte por días. Cobertura = kWh de los inversores de los CEROS ÷ kWh del contador. Las líneas apagadas por programa también consumen (correas, hornos): por eso la cobertura es baja.</p>
     <div class="row" style="margin-top:8px">${btnPend('+ Lectura del mes')}${btnPend('Contadores → Tablas')}<span class="nota" style="margin:0">Alta y edición de contadores en Administración › Tablas › Energía.</span></div></section>`;
     return { cajas, html };
   }

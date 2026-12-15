@@ -22,9 +22,9 @@ function cero(f: FilaCero) {
   };
 }
 
-export async function leerArbol() {
+export async function leerArbol(hasta: Date | null = null) {
   const ahora = new Date();
-  const { lineas, tramos, ceros, datosHasta, apagadas, nodos } = await leerFilas(ahora);
+  const { lineas, tramos, ceros, datosHasta, apagadas, nodos } = await leerFilas(ahora, hasta);
   return {
     actualizado: ahora.toISOString(),
     datosHasta: iso(datosHasta ?? null),
