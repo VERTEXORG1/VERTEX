@@ -99,6 +99,9 @@ export interface FilaSerie {
   temp_c: number | null;
   seg_marcha: number | null;
 }
+export interface FilaSerieMotor extends FilaSerie {
+  inversor_num: number;
+}
 export interface FilaMantenimiento {
   cada_horas: number | null;
   cada_dias: number | null;
@@ -126,6 +129,8 @@ export interface DatosFicha {
   senales: FilaSenales | null;
   ultimas?: FilaUltima[];
   serie: FilaSerie[];
+  /** Una serie por motor (inversor), mismos cubos que `serie` */
+  serieMotor?: FilaSerieMotor[];
   mantenimiento: FilaMantenimiento | null;
   ultimaOrden: FilaOrden | null;
   componentes: FilaComponente[];
@@ -234,8 +239,24 @@ SELECT l.inversor_num, l.instante, l.seg_marcha, l.frec_prom_chz / 100.0 AS frec
 FROM l WHERE l.orden = 1 AND l.instante >= DATEADD(MINUTE, -15, l.ultimo)
 ORDER BY l.inversor_num`;
 
+// Serie de la maquina: promedios de los motores; segundos de marcha una vez por instante (doble motor: el que mas marcho).
 const SERIE_SELECT = (cubo: string) => `
 SELECT y.t,
+       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_prom_chz AS FLOAT) END) / 100.0 AS frec_hz,
+       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.corr_prom_ca AS FLOAT) END) / 100.0 AS corr_a,
+       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.pot_prom_w AS FLOAT) END) / 1000.0 AS pot_kw,
+       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.temp_motor_prom_dc AS FLOAT) END) / 10.0 AS temp_c,
+       SUM(CASE WHEN l.orden = 1 THEN CAST(l.seg_marcha AS INT) END) AS seg_marcha
+FROM (SELECT li.*, ROW_NUMBER() OVER (PARTITION BY li.instante ORDER BY li.seg_marcha DESC, li.inversor_num) AS orden
+      FROM v2.LecturasInversor5min li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
+CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
+CROSS APPLY (SELECT ${cubo} AS t) y
+WHERE x.llegada >= @desde AND x.llegada <= @hasta
+GROUP BY y.t
+ORDER BY y.t`;
+// Igual, pero una serie por motor (inversor): mismos cubos y conversiones.
+const SERIE_MOTOR_SELECT = (cubo: string) => `
+SELECT l.inversor_num, y.t,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_prom_chz AS FLOAT) END) / 100.0 AS frec_hz,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.corr_prom_ca AS FLOAT) END) / 100.0 AS corr_a,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.pot_prom_w AS FLOAT) END) / 1000.0 AS pot_kw,
@@ -247,11 +268,15 @@ CROSS APPLY (SELECT ${cubo} AS t) y
 WHERE l.equipo_num = @equipo_num
   AND l.instante >= @instante_min AND l.instante <= @hasta
   AND x.llegada >= @desde AND x.llegada <= @hasta
-GROUP BY y.t
-ORDER BY y.t`;
+GROUP BY l.inversor_num, y.t
+ORDER BY l.inversor_num, y.t`;
 // Constantes fijas (sin datos del usuario): ventana de 5 min por llegada, o agregada por hora.
-const SQL_SERIE_5MIN = SERIE_SELECT('x.llegada');
-const SQL_SERIE_HORA = SERIE_SELECT(`DATEADD(HOUR, DATEDIFF(HOUR, CAST('19000101' AS DATETIME2(0)), x.llegada), CAST('19000101' AS DATETIME2(0)))`);
+const CUBO_5MIN = 'x.llegada';
+const CUBO_HORA = `DATEADD(HOUR, DATEDIFF(HOUR, CAST('19000101' AS DATETIME2(0)), x.llegada), CAST('19000101' AS DATETIME2(0)))`;
+const SQL_SERIE_5MIN = SERIE_SELECT(CUBO_5MIN);
+const SQL_SERIE_HORA = SERIE_SELECT(CUBO_HORA);
+const SQL_SERIE_MOTOR_5MIN = SERIE_MOTOR_SELECT(CUBO_5MIN);
+const SQL_SERIE_MOTOR_HORA = SERIE_MOTOR_SELECT(CUBO_HORA);
 
 // Plan y horas desde el ultimo mantenimiento que reinicia ciclo (vista del ciclo de mantenimiento).
 // horas_ciclo de la vista suma los motores: aquí, horas de la máquina (una vez por instante, como Mantenimiento). Si el detalle de meses viejos ya se
@@ -292,7 +317,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       }
       return (await rq.query(texto)).recordset as unknown as T[];
     };
-    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas] = await Promise.all([
+    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor] = await Promise.all([
       consulta<{ rol: string }>(SQL_ROL),
       consulta<FilaMotor>(SQL_MOTORES),
       consulta<FilaSonda>(SQL_SONDAS),
@@ -307,6 +332,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       consulta<FilaOrden>(SQL_ORDEN),
       consulta<FilaComponente>(SQL_COMPONENTES),
       consulta<FilaUltima>(SQL_ULTIMAS, true),
+      consulta<FilaSerieMotor>(porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN, true),
     ]);
     return {
       rol: rol[0]?.rol ?? null,
@@ -320,6 +346,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       senales: senales[0] ?? null,
       ultimas,
       serie,
+      serieMotor,
       mantenimiento: mant[0] ?? null,
       ultimaOrden: orden[0] ?? null,
       componentes: comps,

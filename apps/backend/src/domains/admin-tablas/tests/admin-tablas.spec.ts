@@ -148,6 +148,21 @@ describe('parámetros', () => {
     expect(guardarParametro).not.toHaveBeenCalled();
   });
 
+  it('POST SOBRECARGA_CORTE_MIN: solo entero de 5 a 1440 y ámbito GLOBAL', async () => {
+    const corte = { ...cuerpo, clave: 'SOBRECARGA_CORTE_MIN' };
+    for (const valor of ['4', '1441', '30.5', 'abc', '-10', '0']) {
+      const r = await request(app).post('/api/admin/parametros').set(admin).send({ ...corte, valor });
+      expect(r.status).toBe(400);
+      expect(r.body.error).toContain('entre 5 y 1440');
+    }
+    const lin = await request(app).post('/api/admin/parametros').set(admin).send({ ...corte, valor: '60', ambito: 'LINEA', ambitoId: 'L1' });
+    expect(lin.status).toBe(400);
+    expect(lin.body.error).toContain('GLOBAL');
+    expect(guardarParametro).not.toHaveBeenCalled();
+    for (const valor of ['5', '60', '1440']) expect((await request(app).post('/api/admin/parametros').set(admin).send({ ...corte, valor })).status).toBe(200);
+    expect(guardarParametro).toHaveBeenCalledTimes(3);
+  });
+
   it('POST guarda con el usuario de la sesión y devuelve vigentes', async () => {
     const r = await request(app).post('/api/admin/parametros').set(admin).send({ ...cuerpo, ambito: 'linea', ambitoId: 'L1', vigenteDesde: '2026-12-10T05:00:00Z' });
     expect(r.status).toBe(200);

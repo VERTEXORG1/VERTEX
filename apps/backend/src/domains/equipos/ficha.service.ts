@@ -107,9 +107,13 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     ultimaLectura: hayLecturas ? iso(s.ultima_llegada) : null,
   };
 
-  // Última lectura por motor; el nombre sale de la toma vigente de cada motor (si el CERO ya cambió de caja, «Motor n»)
+  // Nombre del motor: la funcion de su toma vigente (si el CERO ya cambió de caja, «Motor n» por orden de inversor)
+  const nombreMotor = (inversorNum: number, i: number, total: number) =>
+    motores.find((m) => m.toma?.inversorNum === inversorNum)?.funcion ?? (total > 1 ? `Motor ${i + 1}` : 'Motor');
+
+  // Última lectura por motor
   const ultimas = (d.ultimas ?? []).map((u, i, todas) => ({
-    motor: motores.find((m) => m.toma?.inversorNum === u.inversor_num)?.funcion ?? (todas.length > 1 ? `Motor ${i + 1}` : 'Motor'),
+    motor: nombreMotor(u.inversor_num, i, todas.length),
     inversorNum: u.inversor_num,
     instante: iso(u.instante),
     enMarcha: (u.seg_marcha ?? 0) > 0,
@@ -127,6 +131,24 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     temperaturaC: redondear(p.temp_c, 1),
     segMarcha: p.seg_marcha ?? 0,
   }));
+
+  // Serie por motor (orden por inversor, como `ultimas`); si el motor ya sale en `ultimas`, se reutiliza su nombre
+  const porMotor = new Map<number, typeof d.serie>();
+  for (const p of d.serieMotor ?? []) (porMotor.get(p.inversor_num) ?? porMotor.set(p.inversor_num, []).get(p.inversor_num)!).push(p);
+  const nombreUltima = new Map(ultimas.map((u) => [u.inversorNum, u.motor]));
+  const seriesMotor = [...porMotor.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([inversorNum, pts], i, todas) => ({
+      motor: nombreUltima.get(inversorNum) ?? nombreMotor(inversorNum, i, todas.length),
+      puntos: pts.map((p) => ({
+        t: p.t.toISOString(),
+        frecuenciaHz: redondear(p.frec_hz, 2),
+        corrienteA: redondear(p.corr_a, 2),
+        potenciaKw: redondear(p.pot_kw, 3),
+        temperaturaC: redondear(p.temp_c, 1),
+        segMarcha: p.seg_marcha ?? 0,
+      })),
+    }));
 
   const mant = d.mantenimiento;
   const mantenimiento = {
@@ -154,6 +176,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     senales,
     ultimas,
     serie,
+    seriesMotor,
     mantenimiento,
     // horas del componente: sin columna de horas acumuladas en la base, queda null
     componentes: d.componentes.map((c) => ({ tipo: c.tipo, serie: c.serie, desde: iso(c.desde), horas: null as number | null })),

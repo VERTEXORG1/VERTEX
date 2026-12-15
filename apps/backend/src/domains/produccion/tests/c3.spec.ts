@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repo = vi.hoisted(() => ({
-  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(),
+  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(),
   leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerCerosLotes: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
   leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
 }));
@@ -12,7 +12,7 @@ const energiaRepo = vi.hoisted(() => ({ leerEnergia: vi.fn(), leerEnergiaLotes: 
 vi.mock('../../energia/energia.repository', async (importOriginal) => ({ ...(await importOriginal<object>()), ...energiaRepo }));
 
 import { createApp } from '../../../app';
-import { cerosDe, estadoDominante, leerDetalleLoteC3, leerProduccionC3, recortarCalendario, repartirM2, resolverPeriodo, unirCeros, ventanaDe } from '../c3.service';
+import { m2DelLote, cerosDe, estadoDominante, leerDetalleLoteC3, leerProduccionC3, recortarCalendario, repartirM2, resolverPeriodo, unirCeros, ventanaDe } from '../c3.service';
 
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-07-15T12:00:00Z');
@@ -41,6 +41,7 @@ beforeEach(() => {
   repo.leerLoteMes.mockResolvedValue([mes]);
   repo.leerCierres.mockResolvedValue([cierre]);
   repo.leerTramosM2.mockResolvedValue([]);
+  repo.leerM2Abiertos.mockResolvedValue([]);
   repo.leerCalendario.mockResolvedValue([cal(1, 'APAGADA_PROGRAMA'), cal(2, 'ACTIVA'), cal(4, 'APAGADA_PROGRAMA')]);
   repo.leerPiezas.mockResolvedValue([{ linea: 2, piezas: 1000, lecturas_con_piezas: 100 }]);
   repo.leerPrograma.mockResolvedValue({
@@ -151,6 +152,17 @@ describe('cálculos', () => {
     expect(r.programa?.filas[0]).toMatchObject({ loteId: 158, m2Meta: 180000, ppm: null });
     repo.leerPrograma.mockResolvedValue(null);
     expect((await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).programa).toBeNull();
+  });
+});
+
+describe('m² del lote en curso (D-18)', () => {
+  const mes = [{ lote_id: 1, mes: new Date('2026-12-01T00:00:00Z'), m2: 23439.06, kwh: null }];
+  it('usa las piezas desde la hora de inicio, no los días completos', () => {
+    expect(m2DelLote(undefined, undefined, mes, 21305.34)).toEqual([21305.34, null, null]);
+    expect(m2DelLote(undefined, undefined, mes)).toEqual([23439.06, null, null]);
+  });
+  it('lo registrado en los tramos manda sobre el cálculo', () => {
+    expect(m2DelLote(undefined, { lote_id: 1, primera: 100, segunda: 5, rotura: null }, mes, 21305.34)).toEqual([100, 5, null]);
   });
 });
 

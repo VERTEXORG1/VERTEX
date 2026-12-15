@@ -48,6 +48,10 @@ export interface FilaCaso {
   precio_m2: number | null;
   piezas_min: number | null;
   area_m2: number | null;
+  /** Solo sobrecargas agrupadas: cuantas lecturas altas forman el caso */
+  lecturas?: number | null;
+  /** Solo sobrecargas agrupadas: ultima lectura del caso (fin puede ser NULL si sigue abierto) */
+  ultima_lectura?: Date | null;
 }
 
 export interface FilaCausa {
@@ -117,6 +121,24 @@ const COMUNES = `
        rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
        tc.piezas_prom AS piezas_min, tc.area_m2`;
 
+/** Eventos del inversor; `base` y `extra` permiten usar la misma consulta sobre las sobrecargas ya agrupadas. */
+const eventoInversor = (donde: string, base = 'v2.Eventos', extra = ''): string => `
+SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, e.instante AS instante, e.fin AS fin,
+       e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw, CAST(0 AS BIT) AS resuelto,
+       CAST(NULL AS VARCHAR(6)) AS prioridad, CAST(NULL AS NVARCHAR(600)) AS detalle,
+       CAST(NULL AS SMALLINT) AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
+       CAST(NULL AS TINYINT) AS refuerzos, e.valor_antes, e.valor_despues, e.origen_frecuencia, mv.nombre AS motivo, e.caudal_lh,
+       cf.sigla AS falla_sigla, cf.descripcion AS falla_descripcion,
+       e.equipo_num, e.inversor_num, ${COMUNES}${extra}
+FROM ${base} e
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num
+LEFT JOIN v2.CodigosFalla cf ON cf.codigo_falla_id = e.codigo_falla_id
+LEFT JOIN v2.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
+${conexion('e.instante', 'c.equipo_num = e.equipo_num OR (e.equipo_num IS NULL AND c.inversor_num = e.inversor_num)', 'CASE WHEN u.inversor_num = e.inversor_num THEN 0 ELSE 1 END')}
+LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
+${apply('e.instante')}
+WHERE e.tipo <> 'POSTURA' AND ${donde}`;
+
 /** Texto de cada fuente; `donde` = filtro sobre la tabla base (periodo o clave). Linea se filtra afuera. */
 const FUENTES: Record<OrigenCaso, (donde: string) => string> = {
   CAMBIO_ESTADO: (donde) => `
@@ -135,22 +157,7 @@ LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('ce.detectado_en')}
 WHERE ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ${donde}`,
 
-  EVENTO_INVERSOR: (donde) => `
-SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, e.instante AS instante, e.fin AS fin,
-       e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw, CAST(0 AS BIT) AS resuelto,
-       CAST(NULL AS VARCHAR(6)) AS prioridad, CAST(NULL AS NVARCHAR(600)) AS detalle,
-       CAST(NULL AS SMALLINT) AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
-       CAST(NULL AS TINYINT) AS refuerzos, e.valor_antes, e.valor_despues, e.origen_frecuencia, mv.nombre AS motivo, e.caudal_lh,
-       cf.sigla AS falla_sigla, cf.descripcion AS falla_descripcion,
-       e.equipo_num, e.inversor_num, ${COMUNES}
-FROM v2.Eventos e
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num
-LEFT JOIN v2.CodigosFalla cf ON cf.codigo_falla_id = e.codigo_falla_id
-LEFT JOIN v2.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
-${conexion('e.instante', 'c.equipo_num = e.equipo_num OR (e.equipo_num IS NULL AND c.inversor_num = e.inversor_num)', 'CASE WHEN u.inversor_num = e.inversor_num THEN 0 ELSE 1 END')}
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
-${apply('e.instante')}
-WHERE e.tipo <> 'POSTURA' AND ${donde}`,
+  EVENTO_INVERSOR: (donde) => eventoInversor(donde),
 
   AVISO_SIN_IDENTIFICAR: (donde) => `
 SELECT 'AVISO_SIN_IDENTIFICAR' AS origen, CONVERT(VARCHAR(36), av.cambio_num) AS clave, av.desde AS instante, av.hasta AS fin,
@@ -200,7 +207,7 @@ WHERE ${donde}`,
 // Casos del periodo: instante en [desde, hasta) o que siguen abiertos (sin cerrar) y empezaron antes del fin del periodo.
 const PERIODO: Record<OrigenCaso, string> = {
   CAMBIO_ESTADO: `ce.detectado_en < @hasta AND (ce.detectado_en >= @desde OR (ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL))`,
-  EVENTO_INVERSOR: `e.instante >= @desde AND e.instante < @hasta`,
+  EVENTO_INVERSOR: `e.instante >= @desde AND e.instante < @hasta AND e.tipo <> 'SOBRECARGA'`, // las sobrecargas van agrupadas aparte
   AVISO_SIN_IDENTIFICAR: `av.desde < @hasta AND (av.desde >= @desde OR av.estado <> 'CERRADO' OR ISNULL(av.hasta, @hasta) >= @desde)`,
   PARO: `p.inicio < @hasta AND (p.inicio >= @desde OR p.fin IS NULL OR p.fin >= @desde)`,
 };
@@ -225,20 +232,80 @@ function filtroLinea(texto: string, conLinea: boolean) {
   return conLinea ? `SELECT * FROM (${texto}) q WHERE q.linea = @linea` : texto;
 }
 
-export async function listarCasos(desde: Date, hasta: Date, linea: number | null, cero: string | null = null): Promise<FilaCaso[]> {
+/**
+ * Sobrecargas agrupadas: cada lectura alta es una fila SOBRECARGA sin fin; un caso nuevo empieza cuando pasan MAS de @corte minutos
+ * desde la lectura anterior del mismo inversor y equipo. Se lee un dia antes de @desde para hallar el inicio real y se devuelven
+ * los casos cuya ultima lectura es >= @desde. Tablas derivadas (no WITH): filtroLinea envuelve el texto en un subquery.
+ */
+const SOBRECARGAS_AGRUPADAS = `(
+  SELECT g.evento_id, g.instante, CASE WHEN DATEADD(MINUTE, @corte, g.ultima) > SYSUTCDATETIME() THEN NULL ELSE g.ultima END AS fin,
+         g.tipo, g.valor_antes, g.valor_despues, g.origen_frecuencia, g.caudal_lh, g.codigo_falla_id, g.motivo_valor_id,
+         g.equipo_num, g.inversor_num, g.lecturas, g.ultima AS ultima_lectura
+  FROM (
+    SELECT k.*, ROW_NUMBER() OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso ORDER BY k.instante, k.evento_id) AS ord,
+           MAX(k.instante) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS ultima,
+           COUNT(*) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS lecturas
+    FROM (
+      SELECT s.*, SUM(s.nuevo) OVER (PARTITION BY s.inversor_num, s.equipo_num ORDER BY s.instante, s.evento_id ROWS UNBOUNDED PRECEDING) AS caso
+      FROM (
+        SELECT v.evento_id, v.instante, v.tipo, v.valor_antes, v.valor_despues, v.origen_frecuencia, v.caudal_lh, v.codigo_falla_id,
+               v.motivo_valor_id, v.equipo_num, v.inversor_num,
+               CASE WHEN LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id) IS NULL
+                         OR DATEDIFF(SECOND, LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id), v.instante) > @corte * 60
+                    THEN 1 ELSE 0 END AS nuevo
+        FROM v2.Eventos v
+        WHERE v.tipo = 'SOBRECARGA' AND v.instante >= DATEADD(DAY, -1, @desde) AND v.instante < @hasta
+      ) s
+    ) k
+  ) g
+  WHERE g.ord = 1 AND g.ultima >= @desde
+)`;
+const EXTRA_SOBRECARGA = ', e.lecturas, e.ultima_lectura';
+
+/** Corte por defecto (minutos) si el parametro no esta; el servicio lo valida, aqui solo se usa de valor inicial. */
+const CORTE_INICIAL_MIN = 60;
+
+export async function listarCasos(
+  desde: Date,
+  hasta: Date,
+  linea: number | null,
+  cero: string | null = null,
+  corteMin: number = CORTE_INICIAL_MIN,
+): Promise<FilaCaso[]> {
   try {
+    const consultas = [
+      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o] })),
+      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, SOBRECARGAS_AGRUPADAS, EXTRA_SOBRECARGA), agrupada: true },
+    ];
     const resultados = await Promise.all(
-      ORIGENES.map(async (o) => {
+      consultas.map(async (c) => {
         const rq = new sql.Request();
         rq.input('desde', sql.DateTime2(3), desde);
         rq.input('hasta', sql.DateTime2(3), hasta);
+        if ('agrupada' in c) rq.input('corte', sql.Int, corteMin);
         if (linea !== null) rq.input('linea', sql.Int, linea);
         if (cero !== null) rq.input('cero', sql.VarChar(20), cero);
-        const donde = cero !== null ? `(${PERIODO[o]}) AND eq.codigo = @cero` : PERIODO[o];
-        return (await rq.query(filtroLinea(FUENTES[o](donde), linea !== null))).recordset as unknown as FilaCaso[];
+        const donde = cero !== null ? `(${c.donde}) AND eq.codigo = @cero` : c.donde;
+        return (await rq.query(filtroLinea(c.texto(donde), linea !== null))).recordset as unknown as FilaCaso[];
       }),
     );
     return resultados.flat();
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
+
+/** Valor crudo de SOBRECARGA_CORTE_MIN (GLOBAL, vigente ahora, la mas reciente); null si no existe. El servicio lo valida. */
+export async function leerCorteSobrecarga(): Promise<string | null> {
+  try {
+    const f = (
+      await new sql.Request().query(`
+SELECT TOP 1 valor FROM v2.Parametros
+WHERE clave = 'SOBRECARGA_CORTE_MIN' AND ambito = 'GLOBAL'
+  AND vigente_desde <= SYSUTCDATETIME() AND (vigente_hasta IS NULL OR vigente_hasta > SYSUTCDATETIME())
+ORDER BY vigente_desde DESC, parametro_num DESC`)
+    ).recordset as unknown as { valor: string | null }[];
+    return f[0]?.valor ?? null;
   } catch (err) {
     throw errorDeBase(err) ?? err;
   }

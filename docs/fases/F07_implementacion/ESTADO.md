@@ -2321,7 +2321,7 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - La auditoría la lleva el usuario; la guía de Excel ya no se usa. Falta ver el bloque 1 en pantalla con sesión iniciada.
 - Colores (15/12): Línea 2 en amarillo `#FFEB3B` en todas las pestañas; en la dona, lo de meses anteriores en azul `#2BE0F0` (es también el color de la Línea 1: cambiarlo cuando arranque).
 
-## Siguiente conversación (15/12/2026) · bloque 2: Bandeja, Equipos por motor y comprobaciones
+## (Hecha 15/12) Siguiente conversación (15/12/2026) · bloque 2: Bandeja, Equipos por motor y comprobaciones
 - **Hecho:** bloque 1 (ver «Avance (15/12/2026)», justo arriba), en commit `aac2ca2`, sin push. El cambio de la Línea 2 a amarillo no pasó por las pruebas
   automáticas: correrlas una vez junto con el bloque 2. El usuario no ha dicho si ya vio Equipos y Medidores en pantalla.
 - **Bloque 2, aprobado por el usuario; nada programado todavía:**
@@ -2340,3 +2340,21 @@ Qué sigue, en este orden (cada corrida pide «sí»; commit con «aprobado»; p
 - **Normas nuevas:** color, grosor o texto: sin pruebas ni capturas. No cancelar lecturas de ningún motor: solo las horas de la máquina van una vez.
 - **Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3100, página 5173, base `VERTEX_V2`). El sitio pide la contraseña del usuario.
 - **Archivos a leer:** esta sección y «Avance (15/12/2026)»; para 1 y 2, `apps/backend/src/domains/bandeja/{bandeja.service.ts,bandeja.repository.ts}`.
+
+## Siguiente conversación (16/12/2026) · ver el bloque 2 en pantalla y bloque 3
+- **Protocolo obligatorio (usuario, 15/12):** antes de leer código o lanzar agentes, primer mensaje corto: entendí · qué toco · cómo · agentes, modelo y
+  costo estimado; esperar el «sí». Opus no lee archivos completos ni programa bloques: solo encarga, revisa el diff y corre la prueba final. Código:
+  un Sonnet por carpeta. Un cambio de pocas líneas con el contexto ya cargado sí lo hace Opus, avisándolo.
+- **Bloque 2 hecho el 15/12, sin commit (falta «aprobado») y sin ver en pantalla:**
+  - Bandeja: el Pareto cuenta los minutos dentro del período (también paros previos o abiertos), una vez por CERO; paro de doble motor = un caso
+    («2 motores»); sobrecargas agrupadas con `SOBRECARGA_CORTE_MIN` = 60 (V085 aplicada en `VERTEX_V2` local; se edita en la consola, 5 a 1440).
+    Septiembre: 8.245 lecturas → 2.943 casos; los MT casi no se agrupan porque sus lecturas altas están separadas por horas.
+  - Equipos: una línea por motor en las mini-gráficas (`seriesMotor`); horas de la serie una vez por instante.
+  - D-18: el lote en curso cuenta piezas desde su hora de inicio (L4-2612-02: 21.305 m², antes 23.439) y el detalle dice «en curso».
+  - D-02 y D-12 comprobadas: resueltas.
+- **Siguiente:** 1) el usuario mira Bandeja, Equipos y Producción; con «aprobado», commit. 2) Bloque 3: D-09, D-07, MTTR con la baliza y 7 de 9
+  correctivos sin registro de baliza ni regreso; antes, el protocolo. 3) Bloque 4: push y despliegue, con permiso expreso (llevar V085 al servidor).
+- **Mejoras anotadas:** «Anotar causa» de la Bandeja solo avisa, no guarda (al programarla, guardar en los paros de los dos motores); la gráfica de un caso
+  en un CERO doble mezcla las lecturas de los dos motores.
+- **Por decidir:** qué mide el contador general de cada línea.
+- **Archivos a leer:** solo esta sección. D-07 y D-09: hoja «Diferencias halladas» de `auditoria/GUIA_PRUEBAS_5_LINEAS.xlsx` (solo esas dos filas).

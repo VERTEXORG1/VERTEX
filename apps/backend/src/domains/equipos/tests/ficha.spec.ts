@@ -83,6 +83,45 @@ describe('leerFicha', () => {
     expect(r.mantenimiento).toEqual({ plan: { horasPlan: 500, diasPlan: 90 }, ultimaOrden: { codigo: 'OT-1', fecha: '2026-11-20T00:00:00.000Z', tipo: 'PREVENTIVO' }, horasDesdeMant: 120.46 });
   });
 
+  it('seriesMotor: una entrada por motor con los mismos nombres y orden que ultimas; serie queda igual', async () => {
+    const motor = (id: number, fn: number, nombre: string) => ({
+      motor_id: id, funcion_motor_id: fn, funcion: nombre, codigo: `M-${id}`, modelo: null, marca: null, fabricante: null,
+      potencia_kw: null, corriente_nominal_a: null, voltaje_nominal_v: null, frecuencia_nominal_hz: null, rpm_nominal: null, placa_verificada: 1, desde: D('2026-11-01T00:00:00Z'),
+    });
+    const toma = (inv: number, motorId: number, fn: number) => ({ motor_id: motorId, funcion_motor_id: fn, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: inv, toma: inv, inversor_modelo: null, inversor_serie: null, desde: D('2026-11-03T00:00:00Z') });
+    const u = (inv: number) => ({ inversor_num: inv, instante: D('2026-12-10T14:55:00Z'), seg_marcha: 300, frec_hz: 50, corr_a: 1, pot_kw: 1, temp_c: 40 });
+    const pt = (t: string, inv: number, f: number, seg: number) => ({ inversor_num: inv, t: D(t), frec_hz: f, corr_a: 2.345, pot_kw: 1.2345, temp_c: 50.04, seg_marcha: seg });
+    leerFichaRepo.mockResolvedValue({
+      ...vacio(),
+      motores: [motor(1, 1, 'GIRO'), motor(2, 2, 'ELEVACION')],
+      tomas: [toma(5, 1, 1), toma(4, 2, 2)],
+      ultimas: [u(4), u(5)],
+      serie: [{ t: D('2026-12-10T14:00:00Z'), frec_hz: 50, corr_a: 2, pot_kw: 1, temp_c: 50, seg_marcha: 300 }],
+      serieMotor: [pt('2026-12-10T14:00:00Z', 4, 49.999, 300), pt('2026-12-10T14:05:00Z', 4, 50, 0), pt('2026-12-10T14:00:00Z', 5, 51, 280)],
+    });
+    const r = await leerFicha('CERO-011', {}, AHORA);
+    expect(r.ultimas.map((x) => x.motor)).toEqual(['ELEVACION', 'GIRO']);
+    expect(r.seriesMotor.map((x) => x.motor)).toEqual(['ELEVACION', 'GIRO']);
+    expect(r.seriesMotor[0]!.puntos).toEqual([
+      { t: '2026-12-10T14:00:00.000Z', frecuenciaHz: 50, corrienteA: 2.35, potenciaKw: 1.235, temperaturaC: 50, segMarcha: 300 },
+      { t: '2026-12-10T14:05:00.000Z', frecuenciaHz: 50, corrienteA: 2.35, potenciaKw: 1.235, temperaturaC: 50, segMarcha: 0 },
+    ]);
+    expect(r.seriesMotor[1]!.puntos).toHaveLength(1);
+    expect(r.serie).toEqual([{ t: '2026-12-10T14:00:00.000Z', frecuenciaHz: 50, corrienteA: 2, potenciaKw: 1, temperaturaC: 50, segMarcha: 300 }]);
+  });
+
+  it('seriesMotor: sin toma conocida, «Motor n» con varios y «Motor» con uno; sin lecturas = []', async () => {
+    const pt = (inv: number) => ({ inversor_num: inv, t: D('2026-12-10T14:00:00Z'), frec_hz: null, corr_a: null, pot_kw: null, temp_c: null, seg_marcha: null });
+    leerFichaRepo.mockResolvedValue({ ...vacio(), serieMotor: [pt(9), pt(7)] });
+    const r = await leerFicha('CERO-011', {}, AHORA);
+    expect(r.seriesMotor.map((x) => x.motor)).toEqual(['Motor 1', 'Motor 2']);
+    expect(r.seriesMotor[0]!.puntos[0]).toMatchObject({ frecuenciaHz: null, segMarcha: 0 });
+    leerFichaRepo.mockResolvedValue({ ...vacio(), serieMotor: [pt(9)] });
+    expect((await leerFicha('CERO-011', {}, AHORA)).seriesMotor.map((x) => x.motor)).toEqual(['Motor']);
+    leerFichaRepo.mockResolvedValue(vacio());
+    expect((await leerFicha('CERO-011', {}, AHORA)).seriesMotor).toEqual([]);
+  });
+
   it('agregacion: hasta 7 dias = ventanas de 5 min; mas = por hora', async () => {
     await leerFicha('CERO-011', { desde: '2026-12-03T00:00:00Z', hasta: '2026-12-10T00:00:00Z' }, AHORA);
     expect(leerFichaRepo.mock.calls[0]![3]).toBe(false);

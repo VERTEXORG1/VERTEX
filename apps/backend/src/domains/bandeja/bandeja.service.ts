@@ -19,6 +19,8 @@ export const VENTANA_AHORA_MIN = 15;
 /** Tope del periodo pedido (dias), igual que /api/periodo/momento. */
 export const MAX_DIAS = 32;
 const HORA_MS = 3_600_000;
+/** Corte por defecto (minutos) entre lecturas de sobrecarga para separar casos; editable en SOBRECARGA_CORTE_MIN (5 a 1440). */
+export const SOBRECARGA_CORTE_DEFECTO_MIN = 60;
 
 export class ErrorBandeja extends Error {
   constructor(public status: number, message: string) {
@@ -124,7 +126,16 @@ function textos(f: FilaCaso): { titulo: string; detalle: string } {
         const falla = [f.falla_sigla, f.falla_descripcion].filter(Boolean).join(' · ');
         return { titulo: `Alarma del inversor: ${quien}`, detalle: [falla || null, lugar || null].filter(Boolean).join(' · ') };
       }
-      if (t === 'SOBRECARGA') return { titulo: `Corriente alta en ${quien}`, detalle: lugar };
+      if (t === 'SOBRECARGA') {
+        const n = f.lecturas ?? null;
+        let resumen: string | null = null;
+        if (n !== null) {
+          const ult = f.ultima_lectura ?? f.fin;
+          const min = ult ? Math.max(0, Math.round((ult.getTime() - f.instante.getTime()) / 60_000)) : 0;
+          resumen = n <= 1 ? '1 lectura' : `${n} lecturas en ${min} min`;
+        }
+        return { titulo: `Corriente alta en ${quien}`, detalle: [lugar, resumen].filter(Boolean).join(' · ') };
+      }
       return { titulo: `Arranque: ${quien}`, detalle: lugar };
     }
     case 'AVISO_SIN_IDENTIFICAR':
@@ -187,33 +198,122 @@ export function armarCaso(f: FilaCaso): CasoBandeja {
   };
 }
 
-/** Minutos de paro por causa (solo paros con fin, no descartados, que empiezan dentro del periodo), de mayor a menor. */
-export function calcularPareto(filas: FilaCaso[], causas: CausaParo[], desde: Date, hasta: Date): FilaPareto[] {
+const COMPARAR_CLAVE = (a: FilaCaso, b: FilaCaso) => {
+  const x = Number(a.clave);
+  const y = Number(b.clave);
+  return Number.isNaN(x) || Number.isNaN(y) ? a.clave.localeCompare(b.clave) : x - y;
+};
+
+/**
+ * Minutos de paro por causa dentro del periodo (tope: el menor entre `hasta` y `ahora`), de mayor a menor.
+ * Entran los paros que vienen de antes o siguen abiertos; no los DESCARTADO. Cada minuto de un CERO cuenta una sola vez
+ * (doble motor = un paro por motor): se unen los intervalos, primero los con causa (por inicio y clave) y despues los sin causa.
+ * Las filas sin equipo (alcance SISTEMA) cuentan cada una por separado.
+ */
+export function calcularPareto(filas: FilaCaso[], causas: CausaParo[], desde: Date, hasta: Date, ahora: Date = hasta): FilaPareto[] {
   const nombre = new Map(causas.map((c) => [c.id, c.nombre]));
-  const suma = new Map<string, number>();
+  const tope = Math.min(hasta.getTime(), ahora.getTime());
+  const suma = new Map<string, number>(); // ms por causa
+  const sumar = (causa: string, ms: number) => {
+    if (ms > 0) suma.set(causa, (suma.get(causa) ?? 0) + ms);
+  };
+  const intervalo = (f: FilaCaso): [number, number] | null => {
+    const ini = Math.max(f.instante.getTime(), desde.getTime());
+    const fin = Math.min(f.fin ? f.fin.getTime() : tope, tope);
+    return fin > ini ? [ini, fin] : null;
+  };
+  const causaDe = (f: FilaCaso) => (f.causa_id != null ? (nombre.get(f.causa_id) ?? 'Sin clasificar') : 'Sin clasificar');
+
+  const porEquipo = new Map<number, FilaCaso[]>();
   for (const f of filas) {
     if (f.origen !== 'PARO' || f.estado_raw === 'DESCARTADO') continue;
-    if (f.instante < desde || f.instante >= hasta) continue;
-    const min = minutosDe(f);
-    if (min === null) continue;
-    const causa = f.causa_id != null ? (nombre.get(f.causa_id) ?? 'Sin clasificar') : 'Sin clasificar';
-    suma.set(causa, (suma.get(causa) ?? 0) + min);
+    if (f.equipo_num == null) {
+      const iv = intervalo(f);
+      if (iv) sumar(causaDe(f), iv[1] - iv[0]);
+      continue;
+    }
+    (porEquipo.get(f.equipo_num) ?? porEquipo.set(f.equipo_num, []).get(f.equipo_num)!).push(f);
   }
-  return [...suma.entries()].map(([causa, minutos]) => ({ causa, minutos })).sort((a, b) => b.minutos - a.minutos);
+  for (const lista of porEquipo.values()) {
+    const cubierto: [number, number][] = []; // intervalos ya contados (disjuntos)
+    const porInicio = (a: FilaCaso, b: FilaCaso) => a.instante.getTime() - b.instante.getTime() || COMPARAR_CLAVE(a, b);
+    const conCausa = lista.filter((f) => f.causa_id != null).sort(porInicio);
+    const sinCausa = lista.filter((f) => f.causa_id == null).sort(porInicio);
+    for (const f of [...conCausa, ...sinCausa]) {
+      const iv = intervalo(f);
+      if (!iv) continue;
+      // Parte del intervalo que aun no esta cubierta
+      let libres: [number, number][] = [iv];
+      for (const [a, b] of cubierto) {
+        libres = libres.flatMap(([x, y]): [number, number][] => {
+          if (b <= x || a >= y) return [[x, y]];
+          const partes: [number, number][] = [[x, Math.min(y, a)], [Math.max(x, b), y]];
+          return partes.filter(([p, q]) => q > p);
+        });
+      }
+      sumar(causaDe(f), libres.reduce((t, [x, y]) => t + (y - x), 0));
+      cubierto.push(iv);
+    }
+  }
+  return [...suma.entries()]
+    .map(([causa, ms]) => ({ causa, minutos: Math.round(ms / 60_000) }))
+    .filter((r) => r.minutos > 0)
+    .sort((a, b) => b.minutos - a.minutos);
+}
+
+const RANGO_ESTADO: Record<string, number> = { CONFIRMADO: 0, PROPUESTO: 1, DESCARTADO: 2 };
+
+/** Une los paros del mismo CERO con igual inicio y fin (doble motor): gana CONFIRMADO, PROPUESTO, DESCARTADO; luego con causa y clave menor. */
+function unirParosDobles(filas: FilaCaso[]): { fila: FilaCaso; unidas: number }[] {
+  const grupos = new Map<string, FilaCaso[]>();
+  const salida: { fila: FilaCaso; unidas: number }[] = [];
+  for (const f of filas) {
+    if (f.origen !== 'PARO' || f.equipo_num == null) {
+      salida.push({ fila: f, unidas: 1 });
+      continue;
+    }
+    const k = `${f.equipo_num}|${f.instante.getTime()}|${f.fin ? f.fin.getTime() : 'x'}`;
+    (grupos.get(k) ?? grupos.set(k, []).get(k)!).push(f);
+  }
+  for (const g of grupos.values()) {
+    const gana = [...g].sort(
+      (a, b) =>
+        (RANGO_ESTADO[a.estado_raw ?? ''] ?? 3) - (RANGO_ESTADO[b.estado_raw ?? ''] ?? 3) ||
+        Number(b.causa_id != null) - Number(a.causa_id != null) ||
+        COMPARAR_CLAVE(a, b),
+    )[0]!;
+    salida.push({ fila: gana, unidas: g.length });
+  }
+  return salida;
+}
+
+/** Corte en minutos: solo enteros de 5 a 1440; si falta o no sirve, el de por defecto. */
+function corteValido(crudo: string | null | undefined): number {
+  const t = (crudo ?? '').trim();
+  if (!/^\d{1,4}$/.test(t)) return SOBRECARGA_CORTE_DEFECTO_MIN;
+  const n = Number(t);
+  return n >= 5 && n <= 1440 ? n : SOBRECARGA_CORTE_DEFECTO_MIN;
 }
 
 export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Date()): Promise<RespuestaBandeja> {
   const linea = lineaDe(entrada.linea);
   const cero = ceroDe(entrada.cero);
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
-  const [filas, causasDb] = await Promise.all([repo.listarCasos(desde, hasta, linea, cero), repo.listarCausas()]);
+  const [corteCrudo, causasDb] = await Promise.all([repo.leerCorteSobrecarga(), repo.listarCausas()]);
+  const corte = corteValido(corteCrudo);
+  const filas = await repo.listarCasos(desde, hasta, linea, cero, corte);
   const causas: CausaParo[] = causasDb.map((c) => ({ id: c.causa_id, codigo: c.codigo, nombre: c.nombre }));
-  const casos = filas.map(armarCaso).sort((a, b) => (a.instante < b.instante ? 1 : a.instante > b.instante ? -1 : a.id.localeCompare(b.id)));
+  const casos = unirParosDobles(filas)
+    .map(({ fila, unidas }) => {
+      const c = armarCaso(fila);
+      return unidas > 1 ? { ...c, detalle: [c.detalle, `${unidas} motores`].filter(Boolean).join(' · ') } : c;
+    })
+    .sort((a, b) => (a.instante < b.instante ? 1 : a.instante > b.instante ? -1 : a.id.localeCompare(b.id)));
   return {
     periodo: { desde: desde.toISOString(), hasta: hasta.toISOString() },
     causas,
     casos,
-    pareto: calcularPareto(filas, causas, desde, hasta),
+    pareto: calcularPareto(filas, causas, desde, hasta, ahora),
   };
 }
 

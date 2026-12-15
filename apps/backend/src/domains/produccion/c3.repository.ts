@@ -84,6 +84,15 @@ FROM v2.CorridasLote t
 WHERE t.m2_guardado_en IS NOT NULL AND t.inicio_real < @fin AND (t.fin_real IS NULL OR t.fin_real > @ini)
 GROUP BY t.lote_id`;
 
+// Lote en curso: m² exactos desde la hora de inicio de cada corrida (la vista por mes suma días completos e incluye el producto anterior)
+const SQL_M2_ABIERTOS = `
+SELECT t.lote_id, SUM(CAST(lp.piezas AS FLOAT) * t.area_m2) AS m2
+FROM v2.CorridasLote t
+JOIN v2.ProduccionLotes l ON l.lote_id = t.lote_id AND l.inicio_real IS NOT NULL AND l.fin_real IS NULL AND l.cancelado_en IS NULL
+JOIN v2.Cajas c ON c.sistema_id = t.sistema_id AND c.sensor_piezas = 1
+JOIN v2.LecturasNodo5min lp ON lp.caja_num = c.caja_num AND lp.instante >= t.inicio_real AND lp.instante < ISNULL(t.fin_real, SYSUTCDATETIME())
+GROUP BY t.lote_id`;
+
 const SQL_CALENDARIO = `
 SELECT l.numero AS linea, c.desde, c.hasta, c.estado, c.motivo
 FROM v2.CalendarioSistemas c
@@ -272,6 +281,7 @@ export const leerLotes = (ini: Date, fin: Date) => consulta<FilaLoteC3>(SQL_LOTE
 export const leerLotesPrograma = (programa_id: number) => consulta<FilaLoteC3>(SQL_LOTES_PROGRAMA, { programa_id });
 export const leerLoteMes = (mes_desde: Date, mes_hasta: Date) => consulta<FilaLoteMes>(SQL_LOTE_MES, { mes_desde, mes_hasta });
 export const leerCierres = () => consulta<FilaCierre>(SQL_CIERRES, {});
+export const leerM2Abiertos = () => consulta<{ lote_id: number; m2: number | null }>(SQL_M2_ABIERTOS, {});
 export const leerTramosM2 = (ini: Date, fin: Date) => consulta<FilaTramoM2>(SQL_TRAMOS_M2, { ini, fin });
 export const leerCalendario = (ini: Date, fin: Date) => consulta<FilaCalendario>(SQL_CALENDARIO, { ini, fin });
 export const leerPiezas = (desde: Date, hasta: Date) => consulta<FilaPiezas>(SQL_PIEZAS, { desde, hasta });

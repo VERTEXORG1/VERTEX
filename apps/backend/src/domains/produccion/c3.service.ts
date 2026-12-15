@@ -119,13 +119,14 @@ const censado = (c: FilaCierre): M2Calidades => [num(c.m2_censado_primera), num(
 const digitado = (c: FilaCierre): M2Calidades => [num(c.m2_digitado_primera), num(c.m2_digitado_segunda), num(c.m2_digitado_rotura)];
 
 /** m² por calidad: cierre censado; si no, tramos; si no, [m2 de LoteMes, null, null]. */
-export function m2DelLote(cierre: FilaCierre | undefined, tramos: FilaTramoM2 | undefined, meses: FilaLoteMes[]): M2Calidades {
+export function m2DelLote(cierre: FilaCierre | undefined, tramos: FilaTramoM2 | undefined, meses: FilaLoteMes[], enCurso: number | null = null): M2Calidades {
   if (cierre) return censado(cierre);
   if (tramos) {
     const q: M2Calidades = [num(tramos.primera), num(tramos.segunda), num(tramos.rotura)];
     if (q.some((x) => x !== null)) return q;
   }
-  return [suma(meses.map((m) => num(m.m2))), null, null];
+  // Lote en curso: piezas desde su hora de inicio; los meses suman días completos
+  return [enCurso ?? suma(meses.map((m) => num(m.m2))), null, null];
 }
 
 /** Ventana del lote dentro del período: [max(inicio, desde), min(fin real o programado, hasta)); null si no se cruzan. */
@@ -236,9 +237,10 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     const mesFinAncho = fechaMes(inicioMes(new Date(finMax.getTime() - 1)));
     const piezasLote = new Map<number, Awaited<ReturnType<typeof repo.leerPiezasLote>>>();
     const cerosLote = new Map<number, CeroSimple[]>();
-    const [loteMesAncho, tramosAncho] = await Promise.all([
+    const [loteMesAncho, tramosAncho, m2Abiertos] = await Promise.all([
       repo.leerLoteMes(mesIniAncho, mesFinAncho),
       repo.leerTramosM2(iniMin, finMax),
+      repo.leerM2Abiertos(),
       // Piezas: solo de los lotes que no caben enteros (y del elegido, para su ppm)
       Promise.all(activos.filter((x) => !esEntero(x.l) || x.l.lote_id === loteElegidoId).map(async ({ l, w }) => {
         const i = ini(l)!;
@@ -252,7 +254,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
         })
         : Promise.all(paraCeros.map(async ({ l, w }) => cerosLote.set(l.lote_id, await cerosVentana(l, w)))),
     ]);
-    return { loteMesAncho, tramosAncho, piezasLote, cerosLote };
+    return { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote };
   });
   const [lotes, deLotes, cierres, calendario, piezas, programaFila, cerrados, energiaSegs, kwhLotesRaw] = await Promise.all([
     pLotes,
@@ -265,7 +267,8 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     Promise.all(segmentosMes(desde, hasta).map((s) => energia.leerEnergia(s.ini, s.fin, null))),
     energia.leerEnergiaLotes(desde, hasta, ahora),
   ]);
-  const { loteMesAncho, tramosAncho, piezasLote, cerosLote } = deLotes;
+  const { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote } = deLotes;
+  const m2EnCurso = new Map(m2Abiertos.map((x) => [x.lote_id, num(x.m2)]));
 
   const cierreDe = new Map(cierres.map((c) => [c.lote_id, c]));
   const tramoDe = new Map(tramosAncho.map((t) => [t.lote_id, t]));
@@ -273,7 +276,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
   // Meses del período (para «Lotes y cierre», que sigue mostrando los meses del período)
   const enPeriodo = (m: FilaLoteMes) => m.mes.getTime() >= mesDesde.getTime() && m.mes.getTime() <= mesHasta.getTime();
   const mesesDe = (id: number) => mesesAnchoDe(id).filter(enPeriodo);
-  const m2Entero = (l: FilaLoteC3): M2Calidades => m2DelLote(cierreDe.get(l.lote_id), tramoDe.get(l.lote_id), mesesAnchoDe(l.lote_id));
+  const m2Entero = (l: FilaLoteC3): M2Calidades => m2DelLote(cierreDe.get(l.lote_id), tramoDe.get(l.lote_id), mesesAnchoDe(l.lote_id), m2EnCurso.get(l.lote_id) ?? null);
 
   // kWh: línea (CEROS + tramos + otros, igual que la pestaña Energía) y por lote en su ventana exacta
   const kwhLinea = new Map<number, number>();
@@ -386,7 +389,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     const c = cierreDe.get(l.lote_id);
     return {
       loteId: l.lote_id, codigo: l.codigo, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '', estado: l.estado,
-      m2Censados: c ? suma(censado(c)) : suma(mesesDe(l.lote_id).map((m) => num(m.m2))),
+      m2Censados: c ? suma(censado(c)) : (ini(l)! >= mesDesde ? m2EnCurso.get(l.lote_id) : null) ?? suma(mesesDe(l.lote_id).map((m) => num(m.m2))),
       m2Digitados: c ? suma(digitado(c)) : null,
       censado: c ? censado(c) : null,
       digitado: c ? digitado(c) : null,
@@ -445,15 +448,17 @@ export async function leerDetalleLoteC3(loteIdEntrada: unknown, entrada: { desde
   const b = Math.min(lf ? lf.getTime() : hasta.getTime(), hasta.getTime());
   const hayVentana = b > a;
 
-  const [cierres, loteMes, tramosM2, tramos, diasP, det] = await Promise.all([
+  const [cierres, loteMes, tramosM2, tramos, diasP, det, m2Abiertos] = await Promise.all([
     repo.leerCierres(), repo.leerLoteMes(mesDesde, mesHasta), repo.leerTramosM2(iniPrimero, sumarMes(iniUltimo)), repo.leerTramosLote(loteId),
     hayVentana ? repo.leerDiasPiezas(loteId, l.linea, new Date(a), new Date(b)) : Promise.resolve([]),
     // CEROS del lote, lecturas del periodo y kWh por día: una sola evaluación de las funciones de SQL
     repo.leerDetalleCeros(loteId, mesDesde, mesHasta, iniPrimero, sumarMes(iniUltimo), hayVentana ? { desde: new Date(a), hasta: new Date(b) } : null),
+    repo.leerM2Abiertos(),
   ]);
   const { ceros, diasKwh: diasK, cerosLote } = det;
 
-  const m2 = m2DelLote(cierres.find((c) => c.lote_id === loteId), tramosM2.find((t) => t.lote_id === loteId), loteMes.filter((m) => m.lote_id === loteId));
+  const m2 = m2DelLote(cierres.find((c) => c.lote_id === loteId), tramosM2.find((t) => t.lote_id === loteId), loteMes.filter((m) => m.lote_id === loteId),
+    num(m2Abiertos.find((x) => x.lote_id === loteId)?.m2));
   const m2Total = suma(m2);
   const prog = num(l.m2_programados);
   const avancePct = m2Total !== null && prog ? Math.max(0, Math.min(100, Math.round((m2Total / prog) * 100))) : null;

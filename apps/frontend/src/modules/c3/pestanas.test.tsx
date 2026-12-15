@@ -85,6 +85,64 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
   });
 });
 
+describe('Equipos · mini-gráficas por motor (Resumen)', () => {
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
+  type Pt = FichaEquipo['serie'][number];
+  const pt = (t: string, f: number | null): Pt => ({ t, frecuenciaHz: f, corrienteA: null, potenciaKw: null, temperaturaC: null, segMarcha: null });
+  const T = ['2026-07-01T10:00:00Z', '2026-07-01T11:00:00Z', '2026-07-01T12:00:00Z'];
+  const base = (extra: Partial<FichaEquipo>): FichaEquipo => ({
+    cero: { equipoNum: 15, codigo: 'CERO-015', tienePostdata: false, rol: 'PRODUCCION' }, motores: [], baliza: null,
+    lugar: { vigente: null, historial: [] }, tomaHistorial: [],
+    senales: { frecuenciaHz: 41.5, corrienteA: null, potenciaKw: null, temperaturaC: null, busDcV: null, energiaKwh: null, horasMarcha: null, ultimaLectura: null },
+    serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: [], ...extra,
+  } as FichaEquipo);
+  const ult = (motor: string, n: number) => ({ motor, inversorNum: n, instante: null, enMarcha: true, frecuenciaHz: 40, corrienteA: 2, potenciaKw: 1, temperaturaC: 50 });
+  const mostrar = (f: FichaEquipo) => render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={f} /></FranjaProvider>);
+  const lineas = (c: HTMLElement) => c.querySelectorAll('.mini > div:first-child polyline');
+  it('dos motores: dos líneas de distinto color, valor de cada motor, escala común y leyenda una sola vez', () => {
+    const { container } = mostrar(base({
+      ultimas: [ult('impeller', 11), ult('aspas', 12)],
+      seriesMotor: [{ motor: 'impeller', puntos: [pt(T[0], 10), pt(T[1], 20), pt(T[2], 30)] }, { motor: 'aspas', puntos: [pt(T[0], 40), pt(T[1], 50), pt(T[2], 60)] }],
+    }));
+    const ls = lineas(container);
+    expect(ls.length).toBe(2);
+    expect(ls[1].getAttribute('stroke')).not.toBe(ls[0].getAttribute('stroke'));
+    expect([...container.querySelectorAll('.mini > div:first-child .eqvalm')].map((x) => x.textContent)).toEqual(['Impeller 20,0', 'Aspas 50,0']);
+    /* escala común: el mínimo (10) abajo en la 1.ª línea y el máximo (60) arriba en la 2.ª */
+    expect(ls[0].getAttribute('points')!.startsWith('0.0,40.0')).toBe(true);
+    expect(ls[1].getAttribute('points')!.endsWith('200.0,4.0')).toBe(true);
+    expect(container.querySelectorAll('.eqleym').length).toBe(1);
+    expect(container.querySelector('.eqleym')!.textContent).toContain('Impeller');
+    expect(container.querySelector('.eqleym')!.textContent).toContain('Aspas');
+  });
+  it('un motor en seriesMotor: igual que hoy con serie, sin leyenda', () => {
+    const { container } = mostrar(base({ serie: [pt(T[0], 10), pt(T[1], 20)], seriesMotor: [{ motor: 'bomba', puntos: [pt(T[0], 99), pt(T[1], 98)] }] }));
+    expect(lineas(container).length).toBe(1);
+    expect(lineas(container)[0].getAttribute('stroke-dasharray')).toBeNull();
+    expect(container.querySelector('.eqleym')).toBeNull();
+  });
+  it('sin seriesMotor (respuesta vieja) usa serie y no rompe', () => {
+    const { container } = mostrar(base({ serie: [pt(T[0], 10), pt(T[1], 20)] }));
+    expect(lineas(container).length).toBe(1);
+    expect(container.querySelector('.eqleym')).toBeNull();
+  });
+  it('valores null no se dibujan como cero; un motor con menos de 2 puntos válidos no se dibuja', () => {
+    const { container } = mostrar(base({
+      serie: [pt(T[0], null), pt(T[1], null)],
+      ultimas: [ult('impeller', 11), ult('aspas', 12)],
+      seriesMotor: [{ motor: 'impeller', puntos: [pt(T[0], 10), pt(T[1], null), pt(T[2], 30)] }, { motor: 'aspas', puntos: [pt(T[0], null), pt(T[1], 50), pt(T[2], null)] }],
+    }));
+    const ls = lineas(container);
+    expect(ls.length).toBe(1);
+    /* con el null tratado como 0 el mínimo sería 0; aquí es 10 y queda abajo */
+    expect(ls[0].getAttribute('points')!.split(' ').length).toBe(2);
+    expect(ls[0].getAttribute('points')!.startsWith('0.0,40.0')).toBe(true);
+    cleanup();
+    const v = mostrar(base({ serie: [pt(T[0], null), pt(T[1], null)] }));
+    expect(lineas(v.container).length).toBe(0);
+  });
+});
+
 describe('Planta (reproducción del boceto con datos reales)', () => {
   const planta: LineaPlanta[] = [{
     linea: 2,

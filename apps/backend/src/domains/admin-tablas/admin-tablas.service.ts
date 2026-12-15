@@ -123,6 +123,12 @@ export function validarVigencia(cuerpo: unknown): Validada {
   const valor = typeof c.valor === 'string' ? c.valor.trim() : typeof c.valor === 'number' ? String(c.valor) : '';
   if (!valor) throw new ReglaError(400, 'Indica el valor.');
   if (valor.length > 500) throw new ReglaError(400, 'El valor es demasiado largo (máximo 500 caracteres).');
+  if (clave === 'SOBRECARGA_CORTE_MIN') {
+    if (ambito !== 'GLOBAL') throw new ReglaError(400, 'SOBRECARGA_CORTE_MIN solo admite ámbito GLOBAL.');
+    if (!/^\d{1,4}$/.test(valor) || Number(valor) < 5 || Number(valor) > 1440) {
+      throw new ReglaError(400, 'SOBRECARGA_CORTE_MIN debe ser un número entero de minutos entre 5 y 1440.');
+    }
+  }
   const motivo = typeof c.motivo === 'string' ? c.motivo.trim() : '';
   if (motivo.length < 10) throw new ReglaError(400, 'El motivo debe tener al menos 10 caracteres.');
   if (motivo.length > 300) throw new ReglaError(400, 'El motivo es demasiado largo (máximo 300 caracteres).');

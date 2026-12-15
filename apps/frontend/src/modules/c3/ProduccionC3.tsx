@@ -271,7 +271,7 @@ function Proceso({ id, periodo, cero, onCero, delMes }: { id: number; delMes?: {
       <div className="prd-strip" style={{ marginBottom: 10 }}>
         <div><small>Lote</small><b>{L.codigo}</b></div>
         <div><small>Producto</small><b style={{ fontFamily: 'var(--f)', fontSize: 14 }}>{L.producto} {L.formato}</b></div>
-        <div><small>Inicio → fin</small><b style={{ fontSize: 13 }}>{L.inicio ? formatearFechaHora(L.inicio) : '—'} → {L.fin ? formatearFechaHora(L.fin) : '—'}</b></div>
+        <div><small>Inicio → fin</small><b style={{ fontSize: 13 }}>{L.inicio ? formatearFechaHora(L.inicio) : '—'} → {L.estado === 'EN_PROCESO' ? 'en curso' : L.fin ? formatearFechaHora(L.fin) : '—'}</b></div>
         <div><small>Avance</small><b>{av == null ? '—' : `${av}%`}</b>{av != null && previo > 0 && <small>{av - previo}% en el período · {previo}% antes</small>}</div>
       </div>
       <div dangerouslySetInnerHTML={{ __html: svg }} />

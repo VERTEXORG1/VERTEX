@@ -31,6 +31,8 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
   const pad = (n, l = 3) => String(n).padStart(l, '0');
   const fx = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* nombre del motor (datos del equipo y leyenda de las gráficas): corto tal cual, largo «Motor n» */
+  const nomMotor = (u, i) => { const t = String(u.motor || ''); return t.length > 12 ? `Motor ${i + 1}` : t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
   const colCiclo = (f) => (f >= 1 ? '#FF5468' : '#5FE29A');
   const colSap = (f) => (f >= 1 ? '#FF5468' : '#F6B83C');
 
@@ -126,23 +128,35 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     /* señales del período de la ficha; la mini-serie sale de serie[]; Bus DC e índice de anomalía solo el valor (o «—») */
     const ult = (k) => { const v = SG?.[k]; return typeof v === 'number' ? v : NaN; };
     const sp = [['Frecuencia de salida', 'Hz', 'frecuenciaHz', ult('frecuenciaHz'), 1, '#2BE0F0', null, ''], ['Corriente', 'A', 'corrienteA', ult('corrienteA'), 1, '#FF8A4C', null, ''], ['Temperatura del motor (sonda)', '°C', 'temperaturaC', ult('temperaturaC'), 1, '#F6B83C', 70, 'umbral 70 °C'], ['Bus DC', 'V', null, ult('busDcV'), 0, '#A98BFF', null, ''], ['Potencia', 'kW', 'potenciaKw', ult('potenciaKw'), 2, '#5FE29A', null, Number.isFinite(ult('energiaKwh')) ? 'energía ' + fx(ult('energiaKwh'), 1) + ' kWh' : ''], ['Índice de anomalía (estimado)', '×1000', null, NaN, 0, '#86999A', 400, '']];
+    /* una línea por motor si la ficha trae seriesMotor con 2 o más; si no, la serie de siempre. Null no es cero. */
+    const SM = (F?.seriesMotor || []).length >= 2 ? F.seriesMotor : null;
+    const COL_M2 = '#A98BFF'; // segundo motor: mismo color en todas las gráficas
+    const conj = SM ? SM.map((m) => m.puntos || []) : [F?.serie || []];
     const lin = (k, col, um) => {
-      const pts = (F?.serie || []).map((p) => [new Date(p.t).getTime(), Number(p[k])]).filter(([t, v]) => Number.isFinite(t) && p_ok(v));
-      if (!k || pts.length < 2) return '<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1"><line x1="0" x2="200" y1="22" y2="22" stroke="#2B4A59" stroke-dasharray="3 4"/></svg>';
-      const t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1, vs = pts.map((q) => q[1]), mn = Math.min(...vs, um ?? Infinity), mx = Math.max(...vs, um ?? -Infinity), r = mx - mn || 1;
+      const ls = k ? conj.map((ps) => ps.filter((p) => p[k] != null).map((p) => [new Date(p.t).getTime(), Number(p[k])]).filter(([t, v]) => Number.isFinite(t) && p_ok(v))).map((pts, i) => ({ pts, i })).filter((l) => l.pts.length >= 2) : [];
+      if (!ls.length) return '<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1"><line x1="0" x2="200" y1="22" y2="22" stroke="#2B4A59" stroke-dasharray="3 4"/></svg>';
+      /* escala común de tiempo y de valores para todos los motores (incluye el umbral) */
+      const ts = ls.flatMap((l) => l.pts.map((q) => q[0])), vs = ls.flatMap((l) => l.pts.map((q) => q[1]));
+      const t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1, mn = Math.min(...vs, um ?? Infinity), mx = Math.max(...vs, um ?? -Infinity), r = mx - mn || 1;
       const yy = (v) => (40 - (v - mn) / r * 36).toFixed(1);
-      return `<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1">${um != null ? `<line x1="0" x2="200" y1="${yy(um)}" y2="${yy(um)}" stroke="#F6B83C" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" opacity=".7"/>` : ''}<polyline fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${pts.map(([t, v]) => ((t - t0) / ((t1 - t0) || 1) * 200).toFixed(1) + ',' + yy(v)).join(' ')}"/></svg>`;
+      const pl = ls.map((l) => `<polyline fill="none" stroke="${l.i ? COL_M2 : col}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${l.pts.map(([t, v]) => ((t - t0) / ((t1 - t0) || 1) * 200).toFixed(1) + ',' + yy(v)).join(' ')}"/>`).join('');
+      return `<svg viewBox="0 0 200 44" width="100%" height="44" preserveAspectRatio="none" style="flex:1">${um != null ? `<line x1="0" x2="200" y1="${yy(um)}" y2="${yy(um)}" stroke="#F6B83C" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" opacity=".7"/>` : ''}${pl}</svg>`;
     };
+    /* leyenda de las líneas: solo con dos o más motores, una vez en la cabecera */
+    const leyM = SM ? `<span class="eqleym" style="margin-left:10px;display:inline-flex;gap:10px">${SM.map((m, i) => `<span><svg width="18" height="8" viewBox="0 0 18 8"><line x1="0" x2="18" y1="4" y2="4" stroke="${i ? COL_M2 : '#2BE0F0'}" stroke-width="1.5"/></svg> ${esc(nomMotor(m, i))}</span>`).join(' ')}</span>` : '';
+    /* promedio en marcha de cada motor en el período (ponderado por segundos de marcha), en el color de su línea */
+    const promM = (ps, k) => { let s = 0, w = 0; for (const p of ps) if (p[k] != null && p_ok(Number(p[k]))) { const g = Number(p.segMarcha) || 1; s += Number(p[k]) * g; w += g; } return w ? s / w : NaN; };
+    const valor = (v) => (SM && v[2] ? SM.map((m, i) => `<span class="eqvalm" style="color:${i ? COL_M2 : v[5]}">${esc(nomMotor(m, i))} ${fx(promM(m.puntos || [], v[2]), v[4])}</span>`).join(' · ') : fx(v[3], v[4]));
     function p_ok(v) { return Number.isFinite(v); }
     return `<div class="g2"><div class="pl eqdona"><div class="plt"><span>Horas en marcha · período</span><span>Momento · horasEnMarcha</span></div>${donaEq(c)}<div class="eqley"><span><i style="background:#5BE37D"></i>VERTEX ${fx(donaEq.h, 1)} h</span></div></div>${cicloCard(c)}</div>
-      <div class="pl eqsen"><div class="plt"><span>Temperatura del motor (°C) · período</span><span>con sus señales vecinas</span></div><div class="mini">${sp.map((v) => `<div><b>${v[0]} · ${v[1]}</b>${lin(v[2], v[5], v[6])}<small>${fx(v[3], v[4])}${v[7] ? ' · ' + v[7] : ''}</small></div>`).join('')}</div></div>`;
+      <div class="pl eqsen"><div class="plt"><span>Temperatura del motor (°C) · período</span><span>con sus señales vecinas${leyM}</span></div><div class="mini">${sp.map((v) => `<div><b>${v[0]} · ${v[1]}</b>${lin(v[2], v[5], v[6])}<small${SM ? ' style="white-space:normal"' : ''}>${valor(v)}${v[7] ? ' · ' + v[7] : ''}</small></div>`).join('')}</div></div>`;
   }
   function datosEq(c) {
     /* última lectura de cada motor (nunca el promedio de los dos) */
     const U = F?.ultimas || [], una = U.length === 1 ? U[0] : null;
     const pot = U.map((u) => num(u.potenciaKw)).filter((v) => Number.isFinite(v)), tem = U.map((u) => num(u.temperaturaC)).filter((v) => Number.isFinite(v));
     const ha = (u) => (u.enMarcha ? `${fx(u.frecuenciaHz, 1)} Hz · ${fx(u.corrienteA, 1)} A` : 'parado');
-    const nom = (u, i) => { const t = String(u.motor || ''); return esc(t.length > 12 ? `Motor ${i + 1}` : t.charAt(0).toUpperCase() + t.slice(1).toLowerCase()); };
+    const nom = (u, i) => esc(nomMotor(u, i));
     return [...(U.length > 1 ? U.map((u, i) => [nom(u, i), ha(u)]) : [['Frecuencia', una ? ha(una) : '—']]), ['Potencia', `${pot.length ? fx(pot.reduce((a, b) => a + b, 0), 2) : '—'} kW`], ['Temperatura', `${tem.length ? fx(Math.max(...tem), 1) : '—'} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasDesde(MT?.ultimaOrden?.fecha))} / ${fx(MT?.plan?.diasPlan)} d`]];
   }
   function tarjetaEqCaja(c) {
