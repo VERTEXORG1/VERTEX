@@ -6,10 +6,24 @@
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
 ## Siguiente conversación (17/12/2026) · recorrido por las pestañas
-**Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado). El primer mensaje son las cuatro líneas; nada se ejecuta
-hasta el «sí».
+**Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado) en todo pedido nuevo.
 
-**Todo está en commit, sin push.** Bandeja aprobada el 16/12. **Tarea inmediata: Producción** (primer mensaje: las cuatro líneas y esperar el «sí»).
+**Código en commit, sin push** (Bandeja, `817c637`; Mantenimiento, aprobado el 16/12).
+
+**Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
+**Tarea siguiente: Producción** (otro pedido: cuatro líneas, imagen y «sí»).
+
+**Mantenimiento, cómo quedó (no volver a preguntar lo decidido):**
+- **Demora:** las consultas pedían más memoria de la que SQL Server tenía libre y hacían cola; además todo se pedía dos veces en desarrollo. Ahora se busca por CERO, con tope de
+  memoria (`MAX_GRANT_PERCENT = 10`), y las peticiones iguales comparten consulta (`compartir`). Entrada con noviembre: 2-3 s; fiabilidad de 5 meses: 2,4 s.
+  La tendencia (6 meses) se pide cuando la pestaña ya cargó. Horas por CERO y línea, julio a noviembre: idénticas a las de antes.
+- **Conteo:** SAP desde la última orden; VERTEX desde su primera medición; «N días sin medir» aparte. Un preventivo cerrado reinicia los dos juntos.
+- **Orden SAP de un CERO:** de las abiertas, la que vence primero; sin abiertas, la cerrada más reciente; las anuladas no cuentan.
+- **MTTR:** sin regreso a línea, hasta el fin de la orden.
+- **Excel de SAP:** `POST /api/mantenimiento/ordenes/sap` (`?confirmar=1` guarda) y `GET .../ordenes/sap/plantilla`; lectura en `cargaSap.ts`. Solo `.xlsx`. Cargan ADMINISTRADOR e
+  ING_MANTENIMIENTO. Un error en cualquier fila, o un número SAP que ya exista, rechaza el archivo entero. `sp_vx_ordenes_cargar_v2` aplicado en `VERTEX_V2` local: ubicación opcional,
+  última orden obligatoria. No hay archivo real de SAP: si el usuario comparte uno, ajustar los títulos.
+- **Pruebas:** `database/tests/MANTENIMIENTO_ordenes_sap_pruebas.sql` (70 CEROS, orden eléctrica y mecánica, todo se deshace) y conteo contra un cálculo aparte, 70 de 70.
 
 **Bandeja: guarda de verdad (16/12; no volver a preguntar lo decidido):**
 - Subpestañas Anomalías (pendientes y cerrados juntos, con etiqueta), Historial y Pareto. «Todos», «Advertencias» y «Paros» filtran; en 0 sale un texto, no el CERO.
@@ -27,7 +41,7 @@ hasta el «sí».
   sale «Carga automática» solo si no hay fila en `v2.CasosGestion`.
 - **Pendiente aparte:** árbol del administrador; el que sale hoy corresponde a un usuario de líneas, que no verá la Bandeja.
 
-**Después:** seguir el recorrido. Faltan Producción (la siguiente), Energía, Red, Gráficas, Mantenimiento y Administración. **La parte 2 (bloque 4: servidor y Cloudflare) va después de
+**Después:** seguir el recorrido. Faltan Producción, Energía, Red, Gráficas y Administración. **La parte 2 (bloque 4: servidor y Cloudflare) va después de
 todo el recorrido.**
 
 **Equipos, cerrado por el usuario el 16/12 (no volver a preguntar):**

@@ -29,10 +29,7 @@
 .vxMant .sec{margin:18px 0 6px;font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase;display:flex;align-items:center;gap:10px}
 .vxMant .sec::after{content:"";flex:1;height:1px;background:var(--ln)}
 .vxMant .marco{border:1px solid var(--ln2);background:rgba(13,22,26,.72);border-radius:3px;position:relative;min-width:0}
-.vxMant .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vxMant .cap{display:flex;align-items:center;gap:12px;border:1px solid var(--qry);background:rgba(246,184,60,.07);border-radius:3px;padding:8px 12px;margin-top:8px}
-.vxMant .cap p{margin:0;flex:1}
-.vxMant .cap b{color:var(--qry);font-family:var(--m)}
+.vxMant .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;white-space:nowrap}
 .vxMant .lista{border:1px solid var(--ln2);border-radius:3px;background:rgba(13,22,26,.72)}
 .vxMant .tabla{width:100%;border-collapse:collapse;font-size:12px}
 .vxMant .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
@@ -41,19 +38,60 @@
 .vxMant .tabla td.r,
 .vxMant .tabla th.r{text-align:right}
 .vxMant .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
-.vxMant code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap}
-.vxMant .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:10px;margin:10px 0;min-width:0}
-.vxMant .plano .plano{margin:8px 0}
 .vxMant .plToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--pan2,#16242A);border:1px solid var(--dat,#2BE0F0);border-radius:4px;padding:8px 14px;font-size:12px;z-index:50}
 .vxMant .mes{display:none;background:rgba(169,139,255,.12);border:1px solid var(--net);color:var(--ink,#DCE6E2);padding:6px 12px;border-radius:3px;margin-bottom:10px;font-size:12px}
 .vxMant .mes.on{display:block}
 .vxMant .kpiM{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
-.vxMant .kpiM .k{border:1px solid var(--ln);border-radius:4px;padding:8px 10px}
+.vxMant .kpiM .k{border:1px solid var(--ln);border-radius:4px;padding:8px 10px;min-width:0}
 .vxMant .kpiM .k small{display:block;color:var(--mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
-.vxMant .kpiM .k b{font:700 20px var(--m)}
-.vxMant .eslabon{border:1px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);font-size:11.5px;position:relative;margin:4px 18px 4px 0}
-.vxMant .eslabon small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
-.vxMant .eslabon:not(:last-child)::after{content:"";position:absolute;right:-18px;top:50%;width:18px;height:2px;background:var(--qry)}
+.vxMant .kpiM .k b{display:block;font:700 20px var(--m)}
+.vxMant .kpiM .k b.nd{font:500 13px var(--f);color:var(--mute);padding:4px 0}
+.vxMant .kpiM .k p{margin:2px 0 0;color:var(--mute);font-size:11px}
+.vxMant .sl{background:var(--pan2);color:var(--ink);border:1px solid var(--ln2);border-radius:3px;padding:4px 6px;font:12px var(--f);max-width:100%}
+.vxMant .sl option{background:var(--pan);color:var(--ink)}
+.vxMant .sepv{width:1px;height:18px;background:var(--ln2);margin:0 4px}
+.vxMant .fiaDos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:1099px){.vxMant .fiaDos{grid-template-columns:minmax(0,1fr)}}
+.vxMant .tabla.fijo{table-layout:fixed}
+.vxMant .tabla.fijo th,.vxMant .tabla.fijo td{white-space:nowrap;overflow:hidden;padding-left:4px;padding-right:4px}
+.vxMant svg.tend{width:100%;max-width:520px;height:auto;display:block}
+.vxMant .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.vxMant .tres .t{border:1px solid var(--ln2);border-radius:3px;padding:6px 8px;min-width:0}
+.vxMant .tres small{display:block;color:var(--mute);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.vxMant .tres b{display:block;font:600 15px var(--m);white-space:nowrap}
+.vxMant .tres .sap b{color:#F6B83C}
+.vxMant .tres .hor b{color:#5FE29A}
+.vxMant .tres .rit b{color:var(--dat)}
+.vxMant g.ver{cursor:pointer}
+.vxMant g.ver:hover text,.vxMant g.ver:focus text{text-decoration:underline}
+.vxMant g.ver:focus{outline:none}
+.vxMant .hitos{margin:10px 0}
+.vxMant .ruta{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+.vxMant .ruta::before{content:"";position:absolute;left:10%;right:10%;top:5px;height:2px;background:var(--ln2)}
+.vxMant .ruta li{position:relative;text-align:center;padding:0 4px;min-width:0}
+.vxMant .ruta i{display:block;width:12px;height:12px;border-radius:50%;background:var(--dat);margin:0 auto 6px;position:relative}
+.vxMant .ruta small{display:block;color:var(--mute);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.vxMant .ruta b{display:block;font:600 12px var(--m)}
+.vxMant .ruta li.off i{background:var(--ln2)}
+.vxMant .ruta li.off b{color:var(--mute);font-weight:400;font-family:var(--f)}
+.vxMant .ord{border:1px solid var(--ln2);border-left:3px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);margin:8px 0;font-size:11.5px}
+.vxMant .ord small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
+.vxMant .ord .ordm{color:var(--mute);font-size:11px}
+.vxMant .cnt{font:11px var(--m);margin-left:6px;opacity:.8}
+.vxMant .sepa{margin:10px 0 0;font-size:10px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;border-top:1px dashed var(--ln2);padding-top:6px}
+.vxMant .csap{font-size:12.5px}
+.vxMant .csCols{list-style:none;margin:0 0 6px;padding:0;columns:2;font-size:12px}
+.vxMant .csCols li{break-inside:avoid;padding:1px 0}
+.vxMant .csCols small{color:var(--mute);margin-left:6px;font-size:10px}
+.vxMant .csLink{background:none;border:0;padding:0;color:var(--dat);cursor:pointer;font:12px var(--f);text-decoration:underline;margin-bottom:8px}
+.vxMant .csDrop{display:block;border:1px dashed var(--ln2);border-radius:3px;padding:12px;text-align:center;cursor:pointer;color:var(--mute);margin:6px 0}
+.vxMant .csDrop.on,.vxMant .csDrop:hover,.vxMant .csDrop:focus-within{border-color:var(--dat);color:var(--ink)}
+.vxMant .csDrop input{position:absolute;opacity:0;width:1px;height:1px}
+.vxMant .csMal{color:var(--err);margin:6px 0}
+.vxMant .csMal p{margin:2px 0}
+.vxMant .csBien{color:var(--ok);margin:6px 0}
+.vxMant .csErr{margin:4px 0;padding:6px 6px 6px 22px;max-height:160px;overflow:auto;border:1px solid var(--ln2);border-radius:3px;font-size:11.5px}
+.vxMant .csTabla{max-height:220px;overflow:auto;border:1px solid var(--ln2);border-radius:3px}
 .vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .vxMant .mes + .grid2{margin-top:0}
 @media (max-width:1440px){.vxMant .grid2{gap:10px}}

@@ -19,7 +19,7 @@
 .c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) :is(svg.esc, .marco > svg.sheet, .prd-marco > svg.prd-sheet) {
   background: #0e1a20; border-radius: 3px; box-shadow: 3px 3px 0 #9fb4c4;
 }
-.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .plano,
+.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxEne, .vxRed, .vxGraf) .plano,
 .c3claro .prd-raiz .prd-plano { border-color: #e68a00; background: rgba(255, 152, 0, 0.06); }
 .c3claro .plToast { background: #fff; color: #0d2b38; }
 /* Mantenimiento: franja fija (fuera de .vxMant) */
@@ -31,4 +31,6 @@
 .c3claro .mtSubs .subc:hover { color: #0d2b38; }
 .c3claro .mtSubs .subc.on { color: #fff; background: #1f3864; border-color: #1f3864; }
 .c3claro .vxMant .mes { background: #efe9ff; color: #0d2b38; }
+.c3claro .vxMant .tres .sap b { color: #8a5a00; }
+.c3claro .vxMant .tres .hor b { color: #0a7a45; }
 .c3claro .mtCajas > div:last-child b { color: #8a5a00 !important; }

@@ -27,6 +27,12 @@ export interface CicloCero {
   cadaHoras: number | null;
   /** Horas de marcha por día en los últimos 7 días con datos antes del corte */
   ritmoHorasDia: number | null;
+  /** Desde cuándo cuenta SAP: última orden (fecha_ultima_sap de la carga confirmada o último preventivo cerrado); null sin orden previa */
+  sapInicio: string | null;
+  /** Desde cuándo cuenta VERTEX: nunca antes de la primera medición */
+  vertexInicio: string | null;
+  /** Días entre sapInicio y la primera medición; 0 si arrancan juntos. No se suman ni se inventan */
+  diasSinMedir: number;
   /** Fecha en que SAP pide el preventivo (inicio + cada_dias) */
   fechaSap: string | null;
   /** Fecha estimada en que las horas reales llegarían al plan, al ritmo actual; null si ritmo 0/null */
@@ -59,7 +65,24 @@ export interface OrdenMant {
   horas: number | null;
   inicio: string | null;
   fin: string | null;
+  /** La orden toca el período consultado; las demás son de otras fechas */
+  enPeriodo: boolean;
+  especialidad: 'ELECTRICA' | 'MECANICA' | null;
+  /** SAP contra VERTEX; null si la orden no tiene fecha programada de SAP o no tiene CERO */
+  sap: ComparacionSap | null;
   hitos: HitoOrden;
+}
+
+export interface ComparacionSap {
+  fechaSap: string;
+  fechaUltima: string | null;
+  /** Horas reales de marcha del ciclo el día que SAP pide la orden; proyectadas al ritmo actual si ese día aún no llega */
+  horasEseDia: number | null;
+  proyectada: boolean;
+  /** Fecha en que se completan las horas del plan (2.160 h) */
+  fechaHoras: string | null;
+  /** fechaHoras − fechaSap en días enteros (positivo: SAP llega antes) */
+  diferenciaDias: number | null;
 }
 
 export interface FilaRepuesto {
@@ -90,9 +113,57 @@ export interface KpiFila {
   preventivoATiempo: number | null;
 }
 
+/** GET /api/mantenimiento/kpi?desde=ISO&hasta=ISO[&causa=CODIGO] (hasta exclusivo; `mes=AAAA-MM` sigue sirviendo) */
 export interface RespuestaKpi {
-  mes: string;
+  desde: string;
+  hasta: string;
+  /** Tipo de falla filtrado (solo afecta fallas y MTBF); null = todas */
+  causa: string | null;
   planta: KpiFila;
   porLinea: KpiFila[];
   porCero: KpiFila[];
+  /** Tipos de falla (CausasParo.es_falla = 1) con sus paros confirmados en el rango, sin filtrar */
+  causas: { codigo: string; nombre: string; fallas: number }[];
+}
+
+/** GET /api/mantenimiento/kpi/tendencia?hasta=AAAA-MM[&causa=CODIGO]: planta, los últimos 6 meses hasta ese mes, del más antiguo al más reciente */
+export interface RespuestaTendencia {
+  meses: ({ mes: string } & Omit<KpiFila, 'etiqueta'>)[];
+}
+
+/** Campos del Excel de SAP */
+export type CampoSap = 'numero_sap' | 'equipo' | 'fecha_programada' | 'fecha_ultima_sap' | 'tipo' | 'descripcion';
+
+export interface FilaCargaSap {
+  /** Fila del Excel */
+  fila: number;
+  numeroSap: string;
+  cero: string;
+  especialidad: 'ELECTRICA' | 'MECANICA';
+  /** AAAA-MM-DD */
+  fechaProgramada: string;
+  fechaUltima: string;
+  descripcion: string | null;
+}
+
+/**
+ * POST /api/mantenimiento/ordenes/sap?confirmar=0|1 · cuerpo: el .xlsx tal cual
+ * (Content-Type application/vnd.openxmlformats-officedocument.spreadsheetml.sheet). ADMINISTRADOR o ING_MANTENIMIENTO.
+ * confirmar=0: vista previa, no guarda nada. confirmar=1: guarda y confirma todo o nada.
+ * 200 siempre que el archivo se pudo leer: si `faltan` o `errores` traen algo, no se guardó nada. 400 { mensaje } si no es un .xlsx legible; 403 sin rol.
+ * GET /api/mantenimiento/ordenes/sap/plantilla: descarga plantilla_ordenes_SAP.xlsx (cualquier usuario con sesión).
+ */
+export interface RespuestaCargaSap {
+  guardado: boolean;
+  /** Títulos encontrados en la fila de encabezado */
+  encontradas: string[];
+  /** Qué título se usó para cada campo */
+  reconocidas: { campo: CampoSap; titulo: string }[];
+  /** Nombres legibles de TODAS las columnas obligatorias que faltan */
+  faltan: string[];
+  /** Todos los errores de datos, por fila */
+  errores: { fila: number | null; motivo: string }[];
+  filas: FilaCargaSap[];
+  /** Avisos del cruce con la última orden cerrada en VERTEX (solo al guardar) */
+  avisos: { cero: string; detalle: string }[];
 }

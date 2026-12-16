@@ -4,12 +4,15 @@
  * Solo cambian los datos: salen del contrato (src/contracts/mantenimiento.ts); lo que falta es «—».
  * Todo bucle de dibujo tiene tope (grupos fijos, MAX_POR_GRUPO, 60 marcas del reloj).
  */
-import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
+import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../../contracts/mantenimiento';
 import { conM, marcaM } from '../motores';
-import { formatearDiaMes, formatearFechaHora } from '../../../shared/hora/horaColombia';
-import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, POR_RENGLON, duracionMin, filasPorCero, frac, ultimaOrden } from './datosMant';
+import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../../shared/hora/horaColombia';
+import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, POR_RENGLON, claveMes, duracionMin, fechaOrden, filasPorCero, frac, ordenesDeCero } from './datosMant';
+import type { MetricaTend, ModoFia } from './datosMant';
 
-export const SUBS_MANT: [string, string][] = [['ciclo', 'Ciclo: SAP y horas'], ['ordenes', 'Órdenes'], ['rep', 'Repuestos']];
+const TIPOS: Record<string, string> = { PREVENTIVO: 'Preventivo', CORRECTIVO: 'Correctivo', INSPECCION: 'Inspección' };
+
+export const SUBS_MANT: [string, string][] = [['ciclo', 'SAP y horas'], ['ordenes', 'Órdenes'], ['rep', 'Repuestos']];
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 const fx = (n: number | null | undefined, d = 0): string => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -33,7 +36,19 @@ export interface EstadoMant {
   kmes: number;
   /** Índice del mes del corte (para decir «en curso»), o -1 */
   mesCorte: number;
+  /** Año de la planta (Jul…Dic) */
+  anio: number;
   kpi: RespuestaKpi | 'cargando' | 'error' | null;
+  tend: RespuestaTendencia | 'cargando' | 'error' | null;
+  modo: ModoFia;
+  /** Tipo de falla elegido (null = todas) y los tipos que conoce la última respuesta */
+  causa: string | null;
+  causas: RespuestaKpi['causas'];
+  tmet: MetricaTend;
+  /** Orden elegida para el recorrido (null = la última del CERO) */
+  ordenSel: number | null;
+  vOrd: 'tab' | 'sap';
+  puedeCargar: boolean;
   cargando?: boolean;
 }
 
@@ -47,7 +62,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     return h ?? (k.diasCiclo == null ? null : k.diasCiclo * 24);
   };
   const fCal = (k: CicloCero): number | null => { const h = hCal(k); return h == null || !k.cadaDias ? null : h / (k.cadaDias * 24); };
-  const alCorte = (() => { const s = formatearFechaHora(R.corte); return s === '—' ? '' : ` · al ${s.slice(0, 5)} ${s.slice(11)}`; })();
+  const alCorte = (() => { const s = formatearFechaHora(R.corte); return s === '—' ? '' : ` · ${s.slice(0, 5)} ${s.slice(11)}`; })();
 
   const grupos = GRUPOS.map((g) => [g, R.ceros.filter((x) => x.grupo === g).slice(0, MAX_POR_GRUPO), COLOR_GRUPO[g]] as const);
   const dibujados = grupos.reduce((a, g) => a + g[1].length, 0);
@@ -86,83 +101,125 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       r += `<path d="M${(160 + 138 * Math.cos(a)).toFixed(1)} ${(160 + 138 * Math.sin(a)).toFixed(1)}L${(160 + r1 * Math.cos(a)).toFixed(1)} ${(160 + r1 * Math.sin(a)).toFixed(1)}" stroke="#35505A"/>`;
     }
     if (fD != null) {
+      // Marca corta solo sobre el aro exterior (radio 119–137), sin tocar el texto del centro
       const an = Math.min(1, fD) * Math.PI * 2 - Math.PI / 2;
-      r += `<path d="M160 160L${(160 + 118 * Math.cos(an)).toFixed(1)} ${(160 + 118 * Math.sin(an)).toFixed(1)}" stroke="#DCE6E2" stroke-width="2"/>`;
+      r += `<path d="M${(160 + 119 * Math.cos(an)).toFixed(1)} ${(160 + 119 * Math.sin(an)).toFixed(1)}L${(160 + 137 * Math.cos(an)).toFixed(1)} ${(160 + 137 * Math.sin(an)).toFixed(1)}" stroke="#DCE6E2" stroke-width="3"/>`;
     }
-    r += `<circle cx="160" cy="160" r="5" fill="#DCE6E2"/>`;
     r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">${hCal(k) == null ? '—' : fx(hCal(k)) + ' h'}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${k.cadaDias == null ? '—' : fx(k.cadaDias * 24) + ' h'} · CALENDARIO SAP</text>
-    <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="${colCiclo(fH)}">${k.horasCiclo == null ? '—' : fx(k.horasCiclo)} / ${k.cadaHoras == null ? '—' : fx(k.cadaHoras)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>`;
+    <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="${colCiclo(fH)}">${k.horasCiclo == null ? '—' : fx(k.horasCiclo)} / ${k.cadaHoras == null ? '—' : fx(k.cadaHoras)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>
+    <g class="ver" data-eq="${esc(k.cero)}" tabindex="0" role="link" aria-label="Ver equipo ${esc(k.cero)}"><rect x="110" y="214" width="100" height="22" fill="transparent"/><text x="160" y="229" text-anchor="middle" font-size="11" style="fill:var(--dat)">Ver equipo →</text></g>`;
     r += `<g font-size="11"><rect x="300" y="40" width="10" height="10" fill="#F6B83C"/><text x="314" y="49" fill="#DCE6E2">Horas calendario SAP</text><rect x="300" y="62" width="10" height="10" fill="#5FE29A"/><text x="314" y="71" fill="#DCE6E2">Horas reales VERTEX</text><text x="300" y="90" fill="#86999A" font-size="10">Rojo: tiempo cumplido</text></g></svg>`;
     return r;
   }
 
-  function capsula(k: CicloCero): string {
-    const sap = k.fechaSap ? formatearDiaMes(k.fechaSap) : '—', hor = k.fechaHoras ? formatearDiaMes(k.fechaHoras) : '—';
-    let concl = '';
-    if (k.fechaSap && k.fechaHoras) {
-      const antes = Date.parse(k.fechaSap) <= Date.parse(k.fechaHoras);
-      concl = `: <b style="color:#F6B83C">${antes ? 'el calendario llega antes que el desgaste' : 'el desgaste llega antes que el calendario'}</b>`;
-    }
-    return `<div class="cap" style="border-color:#F6B83C;background:rgba(246,184,60,.07)"><p>SAP pide el preventivo el <b style="color:#F6B83C">${sap}</b> (${k.cadaDias == null ? '—' : fx(k.cadaDias * 24)} h calendario). Al ritmo actual (<b>${fx(k.ritmoHorasDia, 1)} h/día</b>) para entonces llevará <b>≈ ${fx(k.horasAlSap)} h</b> de ${fx(k.cadaHoras)} h (≈ ${k.horasAlSap == null ? '—' : fx(k.horasAlSap / 24)} días de marcha continua). Las horas llegarían a ${fx(k.cadaHoras)} h hasta el <b>${hor}</b>${concl}.</p></div>`;
+  /** Tres datos bajo la dona: SAP, horas y ritmo; y los días sin medir si los hay */
+  function tresDatos(k: CicloCero): string {
+    const f = (v: string | null) => (v ? formatearFecha(v) : '—');
+    const sin = k.diasSinMedir > 0
+      ? `<p class="nota" title="Última orden ${esc(k.sapInicio ? formatearDiaMes(k.sapInicio) : '—')}, primera medición ${esc(k.vertexInicio ? formatearDiaMes(k.vertexInicio) : '—')}">${fx(k.diasSinMedir)} ${k.diasSinMedir === 1 ? 'día sin medir' : 'días sin medir'}</p>`
+      : '';
+    return `<div class="tres"><div class="t sap"><small>SAP lo pide</small><b>${esc(f(k.fechaSap))}</b></div><div class="t hor"><small>Por horas</small><b>${esc(f(k.fechaHoras))}</b></div><div class="t rit"><small>Ritmo, h/día</small><b>${fx(k.ritmoHorasDia, 1)}</b></div></div>${sin}`;
   }
 
   function hitos(): string {
-    const o = ultimaOrden(R.ordenes, E.sel);
-    const h = o?.hitos;
-    const f = (v: string | null | undefined) => (v ? formatearFechaHora(v) : '—');
-    const prio = h?.prioridad ? `<span class="chip ${/ALTA|URGENTE/i.test(h.prioridad) ? 'w' : 'c'}">${esc(h.prioridad)}</span>` : '—';
-    const tras = h?.retiradoEn && h?.llegadaLugarEn ? duracionMin(Math.round((Date.parse(h.llegadaLugarEn) - Date.parse(h.retiradoEn)) / 60000)) : '—';
-    const fuera = h?.retiradoEn && h?.regresoEn ? duracionMin(Math.round((Date.parse(h.regresoEn) - Date.parse(h.retiradoEn)) / 60000)) : '—';
-    return `<section class="plano" data-pend="el boceto sigue siendo uno solo: mostrar el recorrido de cada orden elegida, no solo la última"><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Hito</th><th>Cuándo</th><th>Columna</th></tr></thead><tbody>
-    <tr><td>Retiro de la línea</td><td>${f(h?.retiradoEn)}</td><td><code class="col">IntervencionesMantenimiento.retirado_en</code></td></tr>
-    <tr><td><b>Llega al banco</b></td><td>${f(h?.llegadaLugarEn)}</td><td><code class="col">IntervencionesMantenimiento.llegada_lugar_en</code> (nueva) · lugar <code class="col">lugar_zona_id</code>${h?.lugar ? ` · ${esc(h.lugar)}` : ''}</td></tr>
-    <tr><td>Espera de repuesto</td><td>${duracionMin(h?.esperaRepuestoMin ?? null)}</td><td><code class="col">IntervencionesMantenimiento.espera_repuesto_min</code></td></tr>
-    <tr><td>Trabajo</td><td>${duracionMin(h?.trabajoMin ?? null)}</td><td><code class="col">IntervencionesMantenimiento.trabajo_min</code></td></tr>
-    <tr><td>Regreso a línea</td><td>${f(h?.regresoEn)}</td><td><code class="col">IntervencionesMantenimiento.regreso_en</code></td></tr>
-    <tr><td>Prioridad de la orden</td><td>${prio}</td><td><code class="col">IntervencionesMantenimiento.prioridad</code></td></tr></tbody></table></div>
-    <p class="nota">Traslado = llegada − retiro (${tras}). Fuera de servicio = regreso − retiro (${fuera}).</p></section>`;
+    const lista = ordenesDeCero(R.ordenes, E.sel);
+    if (!lista.length) return `<section class="hitos"><div class="sec">Recorrido de la orden</div><p class="nota">Sin órdenes</p></section>`;
+    const o = lista.find((x) => x.intervencion_num === E.ordenSel) ?? lista[0];
+    const h = o.hitos;
+    const tipo = (t: string) => TIPOS[t] ?? t;
+    const opts = lista.map((x) => {
+      const fo = fechaOrden(x);
+      return `<option value="${x.intervencion_num}"${x === o ? ' selected' : ''}>${esc(tipo(x.tipo))} · ${esc(fo ? formatearFecha(fo) : 'sin fecha')} · ${esc(x.columna.toLowerCase())}${x.numeroSap ? ` · SAP ${esc(x.numeroSap)}` : ''}</option>`;
+    }).join('');
+    const fecha = (v: string | null): [string, boolean] => (v ? [formatearFechaHora(v), false] : ['Sin registrar', true]);
+    const dur = (m: number | null, cero = false): [string, boolean] => (m == null ? ['Sin registrar', true] : cero && m === 0 ? ['Sin espera', false] : [duracionMin(m), false]);
+    const est: [string, [string, boolean]][] = [['Retiro', fecha(h.retiradoEn)], ['Llega al banco', fecha(h.llegadaLugarEn)], ['Espera repuesto', dur(h.esperaRepuestoMin, true)], ['Trabajo', dur(h.trabajoMin)], ['Regreso', fecha(h.regresoEn)]];
+    return `<section class="hitos"><div class="sec">Recorrido de la orden</div>
+    <div class="row"><select class="sl" data-sel="orden" aria-label="Orden del CERO">${opts}</select><span class="nota" style="margin:0">Banco: ${esc(h.lugar ?? '—')} · Prioridad: ${esc(h.prioridad ?? '—')}</span></div>
+    <ol class="ruta">${est.map(([n, [v, off]]) => `<li${off ? ' class="off"' : ''}><i></i><small>${n}</small><b>${esc(v)}</b></li>`).join('')}</ol></section>`;
+  }
+
+  function tendencia(): string {
+    const T = E.tend;
+    const d = T && T !== 'cargando' && T !== 'error' ? T : null;
+    const boton = ([k, n]: [MetricaTend, string]) => `<button class="btn ${E.tmet === k ? 'pri' : ''}" data-tmet="${k}" style="padding:4px 9px;font-size:11px">${n}</button>`;
+    const ctl = `<div class="row" style="margin:6px 0">${([['mtbf', 'MTBF'], ['mttr', 'MTTR'], ['preventivoATiempo', 'A tiempo']] as [MetricaTend, string][]).map(boton).join('')}</div>`;
+    if (!d) return `${ctl}<p class="nota">${T === 'cargando' ? 'Cargando…' : T === 'error' ? 'No se pudo consultar la tendencia' : '—'}</p>`;
+    const pct = E.tmet === 'preventivoATiempo';
+    const vals = MESES.map((_, i) => d.meses.find((m) => m.mes === claveMes(i, E.anio))?.[E.tmet] ?? null);
+    const tope = pct ? 100 : Math.max(1, ...vals.map((v) => v ?? 0));
+    let s = `<svg class="tend" viewBox="0 0 420 150" role="img" aria-label="Tendencia por mes">`;
+    vals.forEach((v, i) => {
+      const x = 10 + i * 66, alto = v == null ? 0 : Math.max(0, Math.min(1, v / tope)) * 80, on = i === E.kmes;
+      if (v != null) s += `<rect x="${x + 11}" y="${118 - alto}" width="34" height="${alto.toFixed(1)}" style="fill:${on ? 'var(--dat)' : 'var(--mute)'};opacity:${on ? 1 : 0.5}"><title>${MESES[i]}: ${pct ? fx(v) + ' %' : fx(v, 1) + ' h'}</title></rect><text x="${x + 28}" y="${112 - alto}" text-anchor="middle" font-size="11" font-family="Consolas,monospace" style="fill:var(--ink)">${pct ? fx(v) + '%' : fx(v, 1)}</text>`;
+      s += `<text x="${x + 28}" y="136" text-anchor="middle" font-size="11" style="fill:${on ? 'var(--dat)' : 'var(--mute)'}"${on ? ' font-weight="700"' : ''}>${MESES[i]}</text>`;
+    });
+    return `${ctl}${s}<line x1="6" y1="118" x2="414" y2="118" style="stroke:var(--ln2)"/></svg>`;
   }
 
   function mantKpi(): string {
     const k = E.kpi;
     const datos = k && k !== 'cargando' && k !== 'error' ? k : null;
-    const fm = (v: number | null, u: string) => (v == null ? '—' : fx(v, 1) + ' ' + u);
+    const per = E.modo === 'mes' ? 'en el mes' : E.modo === 'tri' ? 'en el trimestre' : 'en el ciclo';
+    const nota = k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : E.modo === 'ciclo' ? (c ? 'Sin mediciones del CERO' : 'Elige un CERO') : '—';
+    const fm = (v: number | null) => (v == null ? '—' : fx(v, 1));
     const colCump = (v: number | null) => (v == null ? '' : `color:${v < 80 ? 'var(--warn)' : 'var(--ok)'}`);
-    const fila = (lab: string, x: KpiFila | null) => `<tr><td>${esc(lab.replace(/^CERO-\d+/, (m) => m + conM(m)))}</td><td class="r">${x ? fh(x.horasMarcha) : '—'}</td><td class="r">${x ? fx(x.fallas) : '—'}</td><td class="r">${x ? fm(x.mtbf, 'h') : '—'}</td><td class="r">${x ? fm(x.mttr, 'h') : '—'}</td><td class="r" style="${x ? colCump(x.preventivoATiempo) : ''}">${x?.preventivoATiempo == null ? '—' : fx(x.preventivoATiempo) + ' %'}</td></tr>`;
-    const cab = (t: string) => `<thead><tr><th>${t}</th><th class="r">Horas de marcha</th><th class="r">Fallas</th><th class="r">MTBF</th><th class="r">MTTR</th><th class="r">Preventivo a tiempo</th></tr></thead>`;
     const tot = datos?.planta ?? null;
-    const lin = datos?.porLinea.length ? datos.porLinea.map((x) => fila(x.etiqueta, x)).join('') : `<tr><td colspan="6">${k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : '—'}</td></tr>`;
-    let cer = `<tr><td colspan="6">${k === 'cargando' ? 'Cargando…' : '—'}</td></tr>`;
+    const tarjeta = (t: string, v: number | null | undefined, val: string, vacio: string, frase: string, st = '') =>
+      `<div class="k"><small>${t}</small>${datos && v != null ? `<b style="${st}">${val}</b>` : `<b class="nd">${datos ? vacio : nota}</b>`}<p>${frase}</p></div>`;
+    const cards = `<div class="kpiM">${tarjeta('MTBF', tot?.mtbf, `${fm(tot?.mtbf ?? null)} h`, `Sin fallas ${per}`, 'Horas de marcha entre una falla y la siguiente')}${tarjeta('MTTR', tot?.mttr, `${fm(tot?.mttr ?? null)} h`, `Sin reparaciones ${per}`, 'Horas desde que sale de la línea hasta que queda listo')}${tarjeta('Preventivo a tiempo', tot?.preventivoATiempo, `${fx(tot?.preventivoATiempo ?? null)} %`, `Sin preventivos ${per}`, 'Preventivos hechos dentro de su fecha', colCump(tot?.preventivoATiempo ?? null))}</div>`;
+    const fila = (lab: string, x: KpiFila, sel = false) => `<tr><td class="f" title="${esc(lab)}"${sel ? ' style="color:var(--dat)"' : ''}>${esc(lab.replace(/^CERO-\d+/, (m) => m + conM(m)))}</td><td class="r">${fx(x.horasMarcha)}</td><td class="r">${fx(x.fallas)}</td><td class="r">${fm(x.mtbf)}</td><td class="r">${fm(x.mttr)}</td><td class="r" style="${colCump(x.preventivoATiempo)}">${x.preventivoATiempo == null ? '—' : fx(x.preventivoATiempo) + '%'}</td></tr>`;
+    const tabla = (tit: string, filas: string) => `<div class="lista" style="padding:4px 8px"><table class="tabla fijo"><colgroup><col style="width:32%"><col><col><col><col><col></colgroup><thead><tr><th>${tit}</th><th class="r" title="Horas de marcha">Marcha h</th><th class="r">Fallas</th><th class="r">MTBF</th><th class="r">MTTR</th><th class="r" title="Preventivos a tiempo">A tiempo</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    const vacia = `<tr><td colspan="6">${esc(nota)}</td></tr>`;
+    const lin = datos?.porLinea.length ? datos.porLinea.map((x) => fila(x.etiqueta, x)).join('') : vacia;
+    let cer = vacia;
     if (datos) {
       const { elegido, peores } = filasPorCero(datos, E.sel);
-      cer = fila(`${E.sel ?? '—'} (elegido)`, elegido) + peores.map((x) => fila(x.etiqueta, x)).join('');
+      cer = (elegido ? fila(elegido.etiqueta, elegido, true) : '') + peores.map((x) => fila(x.etiqueta, x)).join('') || vacia;
     }
-    const estMes = E.mesCorte < 0 ? '—' : E.kmes === E.mesCorte && !R.mesCerrado ? 'Mes en curso' : E.kmes <= E.mesCorte ? 'mes cerrado' : '—';
-    return `<section class="plano" data-pend="elegir el rango (mes, trimestre, ciclo); tendencia por mes; filtrar por tipo de falla"><div class="sec">Fiabilidad del mantenimiento · MTBF · MTTR · preventivo a tiempo</div>
-    <div class="row" style="margin:6px 0">${MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}"${E.mesCorte >= 0 && i > E.mesCorte ? ' disabled' : ''} style="padding:4px 9px;font-size:11px">${m}</button>`).join('')}<span style="color:var(--mute);font-size:11px;margin-left:8px">${estMes}</span></div>
-    <div class="kpiM"><div class="k"><small>MTBF planta</small><b>${tot ? fm(tot.mtbf, 'h') : '—'}</b></div><div class="k"><small>MTTR planta</small><b>${tot ? fm(tot.mttr, 'h') : '—'}</b></div><div class="k"><small>Preventivo a tiempo</small><b style="${colCump(tot?.preventivoATiempo ?? null)}">${tot?.preventivoATiempo == null ? '—' : fx(tot.preventivoATiempo) + ' %'}</b></div></div>
-    <div class="grid2"><div class="lista" style="padding:4px 8px"><table class="tabla">${cab('Por línea')}<tbody>${lin}</tbody></table></div>
-    <div class="lista" style="padding:4px 8px"><table class="tabla">${cab('Por CERO')}<tbody>${cer}</tbody></table><small style="color:var(--mute)">Elegido en el mapa de desgaste + los 4 de menor MTBF.</small></div></div>
-    <div class="cap"><b>Cómo se calcula</b>
-      <p><b>MTBF</b> = horas de marcha del periodo (<code class="col">LecturasInversor5min.seg_marcha</code> ÷ 3600) ÷ número de paros reales <code class="col">Paros.estado = CONFIRMADO</code> cuya causa tiene <code class="col">CausasParo.es_falla = 1</code> (los planificados y los DESCARTADOS no cuentan).<br>
-      <b>MTTR</b> = promedio de (<code class="col">regreso_en</code> − <code class="col">retirado_en</code>) en las órdenes CORRECTIVO con <code class="col">IntervencionesMantenimiento.estado = CERRADA</code> del periodo; incluye traslado, espera de repuesto y trabajo.<br>
-      <b>Preventivo a tiempo</b> = órdenes PREVENTIVO <code class="col">reinicia_ciclo = 1</code> cerradas dentro de <code class="col">PlanesMantenimiento.cada_dias</code> (90 d) + <code class="col">PREVENTIVO_TOLERANCIA_DIAS</code> (7) ÷ preventivos que vencían en el periodo.<br>
-      Por CERO = por <code class="col">equipo_id</code>; por línea = suma de los CEROS que estuvieron en ella (<code class="col">UbicacionesActivo</code>) en el periodo; mes = <code class="col">fecha_fin</code> de la orden (o inicio del paro).</p></div></section>`;
+    const modos: [ModoFia, string][] = [['mes', 'Mes'], ['tri', 'Trimestre'], ['ciclo', 'Ciclo']];
+    const meses = E.modo === 'ciclo' ? '' : MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}"${E.mesCorte >= 0 && i > E.mesCorte ? ' disabled' : ''} style="padding:4px 9px;font-size:11px">${m}</button>`).join('');
+    const causas = E.causas.length || E.causa ? E.causas : [];
+    const totalF = causas.reduce((a, x) => a + x.fallas, 0);
+    const opCausa = `<option value=""${E.causa ? '' : ' selected'}>Todas las fallas${causas.length ? ` (${fx(totalF)})` : ''}</option>${causas.map((x) => `<option value="${esc(x.codigo)}"${x.codigo === E.causa ? ' selected' : ''}>${esc(x.nombre)} (${fx(x.fallas)})</option>`).join('')}${E.causa && !causas.some((x) => x.codigo === E.causa) ? `<option value="${esc(E.causa)}" selected>${esc(E.causa)}</option>` : ''}`;
+    const enCurso = E.modo !== 'ciclo' && E.mesCorte >= 0 && E.kmes === E.mesCorte && !R.mesCerrado ? 'Mes en curso' : '';
+    return `<section class="fia"><div class="sec">Fiabilidad del mantenimiento</div>
+    <div class="row" style="margin:6px 0">${modos.map(([m, n]) => `<button class="btn ${E.modo === m ? 'pri' : ''}" data-kmodo="${m}" style="padding:4px 9px;font-size:11px">${n}</button>`).join('')}<span class="sepv"></span>${meses}<span style="color:var(--mute);font-size:11px;margin-left:8px">${enCurso}</span><select class="sl" data-sel="causa" aria-label="Tipo de falla" style="margin-left:auto">${opCausa}</select></div>
+    ${cards}
+    <div class="fiaDos">${tabla('Por línea', lin)}${tabla('Por CERO', cer)}</div>
+    <div class="sec">Tendencia por mes</div>${tendencia()}</section>`;
   }
 
   function ordenesMant(): string {
     const cols: [OrdenMant['columna'], string][] = [['ABIERTA', '#FF8A4C'], ['EN BANCO', '#A98BFF'], ['ESPERANDO REPUESTO', '#F6B83C'], ['CERRADA', '#5FE29A']];
-    let h = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">`;
+    const num = (o: OrdenMant) => String(o.numeroSap ?? o.intervencion_num);
+    const porFecha = (a: OrdenMant, b: OrdenMant) => (Date.parse(fechaOrden(b) ?? '') || 0) - (Date.parse(fechaOrden(a) ?? '') || 0);
+    const tarjeta = (o: OrdenMant, col: string) => {
+      const fo = fechaOrden(o);
+      return `<div class="ord" style="border-left-color:${col}"><small>${esc(num(o))} · ${esc(TIPOS[o.tipo] ?? o.tipo)}</small><b class="mono">${esc(o.cero)}${conM(o.cero)}</b><div class="ordm">${esc(fo ? formatearFecha(fo) : '—')} · ${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
+    };
+    const cabeza = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="row">${([['tab', 'Tablero'], ['sap', 'SAP contra VERTEX']] as const).map(([k, n]) => `<button class="btn ${E.vOrd === k ? 'pri' : ''}" data-vord="${k}">${n}</button>`).join('')}</div>${E.puedeCargar ? '<button class="btn pri" data-carga="1">Cargar Excel de SAP</button>' : ''}</div>`;
+    if (E.vOrd === 'sap') {
+      const filas = R.ordenes.filter((o) => o.sap).sort((a, b) => Date.parse(a.sap!.fechaSap) - Date.parse(b.sap!.fechaSap)).slice(0, 500).map((o) => {
+        const s = o.sap!, d = s.diferenciaDias;
+        const dif = d == null ? '—' : d === 0 ? 'Mismo día' : d > 0 ? `SAP ${fx(d)} ${d === 1 ? 'día' : 'días'} antes` : `SAP ${fx(-d)} ${d === -1 ? 'día' : 'días'} después`;
+        return `<tr><td>${esc(num(o))}</td><td>${esc(o.cero)}${conM(o.cero)}</td><td>${esc(formatearFecha(s.fechaSap))}</td><td class="r">${s.horasEseDia == null ? '—' : fx(s.horasEseDia, 1) + ' h' + (s.proyectada ? ' estimadas' : '')}</td><td>${esc(s.fechaHoras ? formatearFecha(s.fechaHoras) : '—')}</td><td class="f">${dif}</td></tr>`;
+      }).join('');
+      return cabeza + (filas
+        ? `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Orden</th><th>CERO</th><th>Fecha SAP</th><th class="r">Horas reales ese día</th><th>Fecha por horas</th><th>Diferencia</th></tr></thead><tbody>${filas}</tbody></table></div>`
+        : `<p class="nota">Aún no hay órdenes de SAP. Carga el Excel.</p>`);
+    }
+    let h = cabeza + `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">`;
     cols.forEach(([n, col]) => {
-      h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}</div>`;
-      R.ordenes.filter((o) => o.columna === n).slice(0, 200).forEach((o) => {
-        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.intervencion_num)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}${conM(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
-      });
+      const todas = R.ordenes.filter((o) => o.columna === n);
+      const en = todas.filter((o) => o.enPeriodo).sort(porFecha), fuera = todas.filter((o) => !o.enPeriodo).sort(porFecha);
+      h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}<span class="cnt">${todas.length}</span></div>`;
+      if (!todas.length) h += `<p class="nota">Ninguna</p>`;
+      en.slice(0, 200).forEach((o) => { h += tarjeta(o, col); });
+      if (fuera.length) h += `<div class="sepa">Otras fechas</div>` + fuera.slice(0, 200).map((o) => tarjeta(o, col)).join('');
       h += '</div>';
     });
-    h += `</div>`;
-    if (!R.ordenes.length) h += `<p class="nota">Sin órdenes de mantenimiento minadas</p>`;
-    return h + `<p class="nota">Cada orden guarda retiro, llegada al banco, espera de repuesto, trabajo y regreso (IntervencionesMantenimiento) con horas-hombre y repuestos (cantidades). Sin costos de órdenes.</p>`;
+    return h + `</div>`;
   }
 
   function repuestosMant(): string {
@@ -184,18 +241,16 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
   function vistaMant(): string {
     if (E.sub === 'ordenes') return ordenesMant();
     if (E.sub === 'rep') return repuestosMant();
-    const titMapa = `Mapa de desgaste · ${dibujados} CEROS${sinDibujar > 0 ? ` (${sinDibujar} sin dibujar)` : ''} · aro exterior horas calendario SAP · aro interior horas reales VERTEX${alCorte}`;
+    const titMapa = `Desgaste · ${dibujados} CEROS${sinDibujar > 0 ? ` (${sinDibujar} sin dibujar)` : ''}${alCorte}`;
     const eligeUno = `<p class="nota">Elige un CERO en el mapa</p>`;
     let h = '';
-    if (R.mesCerrado) h += `<div class="mes on">Mes cerrado: las horas salen de ResumenMensualEquipo (seg_marcha del mes).</div>`;
+    if (R.mesCerrado) h += `<div class="mes on">Mes cerrado</div>`;
     const der = c
-      ? `<span class="mt">${esc(c.cero)}${conM(c.cero)} · calendario SAP contra horas reales</span>${reloj(c)}
-    ${capsula(c)}
-    <div class="row" style="margin-top:10px"><button class="btn pri" data-toast="Aviso: la creación de la orden preventiva (IntervencionesMantenimiento) aún no está disponible">Programar orden SAP</button><button class="btn" data-eq="${esc(c.cero)}">Ver equipo →</button></div>`
-      : `<span class="mt">Calendario SAP contra horas reales</span>${E.cargando ? '<p class="nota">Cargando…</p>' : eligeUno}`;
+      ? `<span class="mt">${esc(c.cero)}${conM(c.cero)} · SAP y horas</span>${reloj(c)}${tresDatos(c)}`
+      : `<span class="mt">SAP y horas</span>${E.cargando ? '<p class="nota">Cargando…</p>' : eligeUno}`;
     h += `<div class="grid2"><div class="marco" style="padding:12px 10px 4px"><span class="mt">${titMapa}</span>${mapa()}</div>
     <div class="marco" style="padding:12px">${der}</div></div>`;
-    return h + (c ? hitos() : `<section class="plano">${eligeUno}</section>`) + mantKpi();
+    return h + (c ? hitos() : `<section class="hitos">${eligeUno}</section>`) + mantKpi();
   }
 
   return { vistaMant, cajasFranja };

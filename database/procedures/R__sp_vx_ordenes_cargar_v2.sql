@@ -18,6 +18,9 @@ GO
 --   genera guid). Tablas temporales -> variables de tabla (collation de tempdb).
 -- Devuelve: 1) la carga (carga_id, planta_num, estado, filas, sin_clasificar, columna_tipo, archivo_hash, cargado_por, cargado_en);
 --   2) sus ordenes (fila, intervencion_num, numero_sap, especialidad, estado, ubicacion, ubicacion_id, equipo, equipo_num, fecha_programada, fecha_ultima_sap, descripcion, tipo_texto).
+-- CAMBIOS 16/12/2026 (ESCRITO, SIN APLICAR): obligatorias numero_sap, equipo, fecha_programada y fecha_ultima_sap, mas la columna del tipo (@columna_tipo); si faltan varias, el mensaje
+--   las nombra TODAS. `ubicacion` ya no se pide: si viene en el mapeo se busca como antes, pero una ubicacion vacia o inexistente queda NULL sin error. El equipo debe ser un CERO
+--   (v2.TiposEquipo.grupo = 'CERO'). fecha_ultima_sap no puede ser posterior a fecha_programada. Firma, salidas, permisos, auditoria y codigos de error no cambian.
 -- Requiere R__sp_vx_actor_auditar_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_ordenes_cargar_v2;
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_ordenes_cargar_v2
@@ -74,11 +77,12 @@ BEGIN
         SELECT TOP (1) @msg = CONCAT(N'El campo ', campo, N' esta asignado a mas de una columna del Excel.') FROM @m GROUP BY campo HAVING COUNT(*) > 1 ORDER BY campo;
         THROW 50400, @msg, 1;
     END
-    DECLARE @falta VARCHAR(20) = (SELECT TOP (1) c.campo FROM (VALUES ('numero_sap', 1), ('ubicacion', 2), ('fecha_programada', 3)) c (campo, ord)
-                                  WHERE NOT EXISTS (SELECT 1 FROM @m m WHERE m.campo = c.campo) ORDER BY c.ord);
-    IF @falta IS NOT NULL
+    DECLARE @faltan NVARCHAR(300) = (SELECT STRING_AGG(CAST(c.campo AS NVARCHAR(50)), N', ') WITHIN GROUP (ORDER BY c.ord)
+                                     FROM (VALUES ('numero_sap', 1), ('equipo', 2), ('fecha_programada', 3), ('fecha_ultima_sap', 4)) c (campo, ord)
+                                     WHERE NOT EXISTS (SELECT 1 FROM @m m WHERE m.campo = c.campo));
+    IF @faltan IS NOT NULL
     BEGIN
-        SET @msg = CONCAT(N'Falta la columna obligatoria ', @falta, N' en el mapeo del Excel.');
+        SET @msg = CONCAT(N'Faltan columnas obligatorias en el mapeo del Excel: ', @faltan, N'.');
         THROW 50400, @msg, 1;
     END
 
@@ -95,16 +99,13 @@ BEGIN
 
     DECLARE @h TABLE (header NVARCHAR(200) NOT NULL PRIMARY KEY);
     INSERT INTO @h (header) SELECT DISTINCT LTRIM(RTRIM(k.[key])) FROM @r r CROSS APPLY OPENJSON(r.json) k;
-    IF EXISTS (SELECT 1 FROM @m m WHERE NOT EXISTS (SELECT 1 FROM @h h WHERE h.header = m.header))
+    DECLARE @ausentes NVARCHAR(1000) = (SELECT STRING_AGG(CONCAT(N'"', x.header, N'" (', x.campo, N')'), N', ')
+                                        FROM (SELECT m.header, m.campo FROM @m m WHERE NOT EXISTS (SELECT 1 FROM @h h WHERE h.header = m.header)
+                                              UNION ALL
+                                              SELECT @columna_tipo, 'tipo' WHERE NOT EXISTS (SELECT 1 FROM @h WHERE header = @columna_tipo)) x);
+    IF @ausentes IS NOT NULL
     BEGIN
-        SELECT TOP (1) @msg = CONCAT(N'La columna "', m.header, N'" (', m.campo, N') no esta en el archivo.')
-        FROM @m m WHERE NOT EXISTS (SELECT 1 FROM @h h WHERE h.header = m.header)
-        ORDER BY CASE m.campo WHEN 'numero_sap' THEN 1 WHEN 'ubicacion' THEN 2 WHEN 'fecha_programada' THEN 3 ELSE 4 END;
-        THROW 50400, @msg, 1;
-    END
-    IF NOT EXISTS (SELECT 1 FROM @h WHERE header = @columna_tipo)
-    BEGIN
-        SET @msg = CONCAT(N'La columna del tipo de orden "', @columna_tipo, N'" no esta en el archivo.');
+        SET @msg = CONCAT(N'Faltan columnas en el archivo: ', @ausentes, N'.');
         THROW 50400, @msg, 1;
     END
 
@@ -146,9 +147,9 @@ BEGIN
     -- ---- columnas obligatorias en cada fila ----
     SELECT TOP (1) @msg = CONCAT(N'Fila ', o.fila, N': falta la columna obligatoria ', x.campo, N' ("', x.header, N'").')
     FROM @o o
-    CROSS APPLY (VALUES ('numero_sap', o.numero_txt), ('ubicacion', o.ubic_txt), ('fecha_programada', o.prog_txt)) c (campo, val)
+    CROSS APPLY (VALUES ('numero_sap', o.numero_txt), ('equipo', o.equipo_txt), ('fecha_programada', o.prog_txt), ('fecha_ultima_sap', o.ult_txt)) c (campo, val)
     CROSS APPLY (SELECT c.campo, (SELECT header FROM @m m WHERE m.campo = c.campo) AS header WHERE c.val IS NULL) x
-    ORDER BY o.fila, CASE c.campo WHEN 'numero_sap' THEN 1 WHEN 'ubicacion' THEN 2 ELSE 3 END;
+    ORDER BY o.fila, CASE c.campo WHEN 'numero_sap' THEN 1 WHEN 'equipo' THEN 2 WHEN 'fecha_programada' THEN 3 ELSE 4 END;
     IF @msg IS NOT NULL
         THROW 50400, @msg, 1;
 
@@ -169,19 +170,16 @@ BEGIN
     IF @msg IS NOT NULL
         THROW 50409, @msg, 1;
 
-    -- ---- ubicacion -> v2.Ubicaciones (codigo; si no, nombre unico) ----
+    -- ---- ubicacion (opcional) -> v2.Ubicaciones (codigo; si no, nombre unico) ----
     UPDATE o SET ubicacion_id = l.ubicacion_id
     FROM @o o JOIN v2.Ubicaciones l ON l.planta_num = @planta_num AND UPPER(l.codigo) = UPPER(o.ubic_txt);
     UPDATE o SET ubicacion_id = (SELECT MIN(l.ubicacion_id) FROM v2.Ubicaciones l WHERE l.planta_num = @planta_num AND UPPER(l.nombre) = UPPER(o.ubic_txt))
     FROM @o o
     WHERE o.ubicacion_id IS NULL
       AND (SELECT COUNT(*) FROM v2.Ubicaciones l WHERE l.planta_num = @planta_num AND UPPER(l.nombre) = UPPER(o.ubic_txt)) = 1;
-    SELECT TOP (1) @msg = CONCAT(N'Fila ', fila, N': la ubicacion "', ubic_txt, N'" no existe en Ubicaciones.')
-    FROM @o WHERE ubicacion_id IS NULL ORDER BY fila;
-    IF @msg IS NOT NULL
-        THROW 50400, @msg, 1;
+    -- Una ubicacion vacia o inexistente queda NULL, sin error.
 
-    -- ---- equipo (si viene): de la planta por sistema -> seccion; un equipo sin sistema se acepta ----
+    -- ---- equipo (obligatorio): de la planta por sistema -> seccion (un equipo sin sistema se acepta) y debe ser un CERO ----
     UPDATE o SET equipo_num = e.equipo_num
     FROM @o o
     JOIN v2.Equipos e ON UPPER(e.codigo) = UPPER(o.equipo_txt)
@@ -190,6 +188,14 @@ BEGIN
     WHERE o.equipo_txt IS NOT NULL AND (sc.planta_num = @planta_num OR sc.planta_num IS NULL);
     SELECT TOP (1) @msg = CONCAT(N'Fila ', fila, N': el equipo "', equipo_txt, N'" no existe en la planta.')
     FROM @o WHERE equipo_txt IS NOT NULL AND equipo_num IS NULL ORDER BY fila;
+    IF @msg IS NOT NULL
+        THROW 50400, @msg, 1;
+    SELECT TOP (1) @msg = CONCAT(N'Fila ', o.fila, N': el equipo "', o.equipo_txt, N'" no es un CERO.')
+    FROM @o o
+    WHERE o.equipo_num IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM v2.Equipos e JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num
+                      WHERE e.equipo_num = o.equipo_num AND te.grupo = 'CERO')
+    ORDER BY o.fila;
     IF @msg IS NOT NULL
         THROW 50400, @msg, 1;
 
@@ -208,6 +214,11 @@ BEGIN
         THROW 50400, @msg, 1;
     SELECT TOP (1) @msg = CONCAT(N'Fila ', fila, N': fecha_ultima_sap "', ult_txt, N'" no valida (dd/mm/aaaa).')
     FROM @o WHERE ult_txt IS NOT NULL AND f_ult IS NULL ORDER BY fila;
+    IF @msg IS NOT NULL
+        THROW 50400, @msg, 1;
+
+    SELECT TOP (1) @msg = CONCAT(N'Fila ', fila, N': fecha_ultima_sap (', CONVERT(NVARCHAR(10), f_ult, 23), N') no puede ser posterior a fecha_programada (', CONVERT(NVARCHAR(10), f_prog, 23), N').')
+    FROM @o WHERE f_ult > f_prog ORDER BY fila;
     IF @msg IS NOT NULL
         THROW 50400, @msg, 1;
 

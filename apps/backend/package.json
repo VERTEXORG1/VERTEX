@@ -13,6 +13,7 @@
     "comparar:estados": "tsx --env-file=.env scripts/comparar-resumen-estados.ts"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
@@ -27,7 +28,6 @@
     "@types/mssql": "^12.3.0",
     "@types/node": "^26.6.5",
     "@types/supertest": "^7.2.1",
-    "exceljs": "^4.4.0",
     "supertest": "^7.3.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

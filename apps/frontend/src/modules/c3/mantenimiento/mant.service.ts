@@ -1,7 +1,7 @@
 import { cabeceraAuth } from '../../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../../shared/api';
 import type { PeriodoUtc } from '../../../contracts/momento';
-import type { RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
+import type { RespuestaCargaSap, RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../../contracts/mantenimiento';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
@@ -37,8 +37,55 @@ export async function fetchMantenimiento(periodo: PeriodoUtc | null, signal?: Ab
   };
 }
 
-/** GET /api/mantenimiento/kpi?mes=AAAA-MM */
-export async function fetchKpi(mes: string, signal?: AbortSignal): Promise<RespuestaKpi> {
-  const k = await pedir<Partial<RespuestaKpi>>(`${API_URL}/api/mantenimiento/kpi?mes=${encodeURIComponent(mes)}`, 'No se pudo consultar la fiabilidad', signal);
-  return { mes: k.mes ?? mes, planta: k.planta ?? { etiqueta: 'Planta', horasMarcha: null, fallas: null, mtbf: null, mttr: null, preventivoATiempo: null }, porLinea: k.porLinea ?? [], porCero: k.porCero ?? [] };
+const SIN_FILA = { etiqueta: '', horasMarcha: null, fallas: null, mtbf: null, mttr: null, preventivoATiempo: null };
+
+/** GET /api/mantenimiento/kpi?desde&hasta[&causa] (hasta exclusivo) */
+export async function fetchKpi(desde: string, hasta: string, causa: string | null, signal?: AbortSignal): Promise<RespuestaKpi> {
+  const q = new URLSearchParams({ desde, hasta });
+  if (causa) q.set('causa', causa);
+  const k = await pedir<Partial<RespuestaKpi>>(`${API_URL}/api/mantenimiento/kpi?${q}`, 'No se pudo consultar la fiabilidad', signal);
+  return { desde: k.desde ?? desde, hasta: k.hasta ?? hasta, causa: k.causa ?? null, planta: k.planta ?? { ...SIN_FILA, etiqueta: 'Planta' }, porLinea: k.porLinea ?? [], porCero: k.porCero ?? [], causas: k.causas ?? [] };
+}
+
+/** GET /api/mantenimiento/kpi/tendencia?hasta=AAAA-MM[&causa] */
+export async function fetchTendencia(hasta: string, causa: string | null, signal?: AbortSignal): Promise<RespuestaTendencia> {
+  const q = new URLSearchParams({ hasta });
+  if (causa) q.set('causa', causa);
+  const t = await pedir<Partial<RespuestaTendencia>>(`${API_URL}/api/mantenimiento/kpi/tendencia?${q}`, 'No se pudo consultar la tendencia', signal);
+  return { meses: t.meses ?? [] };
+}
+
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** POST del Excel de SAP tal cual; confirmar 0 = vista previa, 1 = guardar */
+export async function subirOrdenesSap(archivo: File, confirmar: 0 | 1): Promise<RespuestaCargaSap> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/mantenimiento/ordenes/sap?confirmar=${confirmar}`, { method: 'POST', headers: { ...cabeceraAuth(), 'Content-Type': XLSX }, body: archivo });
+  } catch {
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const b = (await res.json().catch(() => null)) as (Partial<RespuestaCargaSap> & { mensaje?: string; error?: string }) | null;
+  if (!res.ok || !b) throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo leer el archivo');
+  return { guardado: !!b.guardado, encontradas: b.encontradas ?? [], reconocidas: b.reconocidas ?? [], faltan: b.faltan ?? [], errores: b.errores ?? [], filas: b.filas ?? [], avisos: b.avisos ?? [] };
+}
+
+/** Descarga plantilla_ordenes_SAP.xlsx con la sesión (blob) */
+export async function descargarPlantillaSap(): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/mantenimiento/ordenes/sap/plantilla`, { headers: cabeceraAuth() });
+  } catch {
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { mensaje?: string; error?: string } | null;
+    throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo descargar la plantilla');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'plantilla_ordenes_SAP.xlsx';
+  a.click();
+  URL.revokeObjectURL(url);
 }
