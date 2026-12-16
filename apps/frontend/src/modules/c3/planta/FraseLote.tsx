@@ -38,11 +38,10 @@ export function FraseLote({ linea, ym, texto, lotes, elegido, codigo, equipos, t
   const cod = elegido?.codigo ?? codigo;
   if (linea == null) return <span className="enBtn rcInf plFrase"><span>Todas las líneas</span> {fecha}</span>;
   if (!cod) return <span className="enBtn rcInf plFrase"><span>Línea {linea}</span> sin lote {fecha}</span>;
-  const producto = elegido ? `${elegido.producto} ${elegido.formato}`.trim() : '—';
   const nombre = tipo === 'TRAMOS' ? (equipos === 1 ? 'tramo' : 'tramos') : equipos === 1 ? 'CERO' : 'CEROS';
   return (
     <span className="enBtn rcInf plFrase">
-      <span>Línea {linea}</span> produjo {producto} {fecha} con <span className="plDato">{equipos ?? '—'} {nombre}</span>, un promedio de <span className="plDato">{ppm != null ? Math.round(ppm) : '—'} piezas/minuto</span> bajo el lote (
+      <span>Línea {linea}</span> produjo {elegido ? <><span className="plDato">{elegido.producto}</span> {elegido.formato}</> : '—'} {fecha} con <span className="plDato">{equipos ?? '—'} {nombre}</span>, un promedio de <span className="plDato">{ppm != null ? Math.round(ppm) : '—'} piezas/minuto</span> bajo el lote (
       {lotes.length > 1 ? (
         <Desplegable abierto={abierto} onAbrir={() => setAbierto((a) => !a)} rotulo="Lote" clase="enFrase plLote" etiqueta={cod}>
           {lotes.map((l) => (

@@ -140,7 +140,14 @@ export async function leerSerie(q: Record<string, unknown>) {
 
 export type EstadoCero = 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO';
 export const ORDEN_ESTADOS: EstadoCero[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'];
-export interface Bloque { estado: EstadoCero; inicio: Date; fin: Date }
+/** `variables`: solo en EVENTO, las que lo causaron */
+export interface Bloque { estado: EstadoCero; inicio: Date; fin: Date; variables?: string[] }
+
+/** Variable que causó el evento, según el grupo de su código (v2.CodigosFalla) */
+const VARIABLE_GRUPO: Record<string, string> = {
+  TERMICA: 'Temperatura', SOBRECORRIENTE: 'Corriente', SOBRECARGA: 'Sobrecarga', TENSION: 'Voltaje', COMUNICACION: 'Comunicación',
+};
+const variableDe = (e: repo.FilaEvento): string => (e.tipo === 'SOBRECARGA' ? 'Sobrecarga' : VARIABLE_GRUPO[e.grupo ?? ''] ?? 'Sin variable registrada');
 type Iv = { a: number; b: number };
 
 const recorta = (xs: { inicio: Date; fin: Date | null }[], a: number, b: number, finDefecto: number): Iv[] =>
@@ -157,8 +164,10 @@ export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIn
   const a = desde.getTime(), b = hasta.getTime();
   const sesIv = recorta(sesiones, a, b, b);
   const mtIv = recorta(mtto, a, b, b);
+  const marcas = eventos.filter((e) => e.tipo === 'FALLA' || e.tipo === 'SOBRECARGA' || e.tipo === 'ALARMA');
+  const finDe = (e: repo.FilaEvento) => e.fin ?? new Date(e.instante.getTime() + 5 * MIN);
   const evIv = recorta(
-    eventos.filter((e) => e.tipo === 'FALLA' || e.tipo === 'SOBRECARGA' || e.tipo === 'ALARMA').map((e) => ({ inicio: e.instante, fin: e.fin ?? new Date(e.instante.getTime() + 5 * MIN) })),
+    marcas.map((e) => ({ inicio: e.instante, fin: finDe(e) })),
     a, b, b,
   );
   const cortes = new Set<number>([a, b]);
@@ -173,6 +182,9 @@ export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIn
     if (ult && ult.estado === estado) ult.fin = new Date(puntos[i + 1]);
     else out.push({ estado, inicio: new Date(t), fin: new Date(puntos[i + 1]) });
   }
+  for (const x of out) {
+    if (x.estado === 'EVENTO') x.variables = [...new Set(marcas.filter((e) => e.instante < x.fin && finDe(e) > x.inicio).map(variableDe))];
+  }
   return out;
 }
 
@@ -185,10 +197,10 @@ export function horasPorEstado(bloques: Bloque[]) {
 
 const MAX_BLOQUES = 500;
 
-/** Linea de tiempo compacta: [estado, a, b] con minutos enteros desde `desde`. */
-export function construirLineaTiempo(desde: Date, bloques: Bloque[]): [EstadoCero, number, number][] {
+/** Linea de tiempo compacta: [estado, a, b] con minutos enteros desde `desde`; los EVENTO llevan ademas sus variables. */
+export function construirLineaTiempo(desde: Date, bloques: Bloque[]): [EstadoCero, number, number, string[]?][] {
   const d0 = desde.getTime();
-  const out: [EstadoCero, number, number][] = [];
+  const out: [EstadoCero, number, number, string[]?][] = [];
   for (const x of bloques) {
     const a = Math.round((x.inicio.getTime() - d0) / MIN);
     let b = Math.round((x.fin.getTime() - d0) / MIN);
@@ -196,7 +208,7 @@ export function construirLineaTiempo(desde: Date, bloques: Bloque[]): [EstadoCer
       if (x.estado === 'ENCENDIDO' || x.estado === 'APAGADO') continue;
       b = a + 1;
     }
-    out.push([x.estado, a, b]);
+    out.push(x.variables ? [x.estado, a, b, x.variables] : [x.estado, a, b]);
   }
   return out;
 }
@@ -286,6 +298,7 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
       inicio: x.inicio.toISOString(),
       fin: x.fin.toISOString(),
       minutos: Math.round((x.fin.getTime() - x.inicio.getTime()) / MIN),
+      ...(x.variables && { variables: x.variables }),
     })),
     bloques_total: bloques.length,
     linea_tiempo: construirLineaTiempo(desde, bloques),

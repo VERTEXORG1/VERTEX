@@ -19,13 +19,13 @@ const filasDeCiclo = (r: ResumenRespuesta, c: ResumenRespuesta['ciclos'][number]
   const t0 = Date.parse(r.desde), lo = Date.parse(c.inicio), hi = Date.parse(c.fin);
   const deLinea = !!r.linea_tiempo && r.bloques.length < r.bloques_total;
   const base = deLinea
-    ? r.linea_tiempo!.map(([estado, a, b], i) => ({ n: i + 1, estado, a: t0 + a * 60000, b: t0 + b * 60000 }))
-    : r.bloques.map((x) => ({ n: x.n, estado: x.estado, a: Date.parse(x.inicio), b: Date.parse(x.fin) }));
+    ? r.linea_tiempo!.map(([estado, a, b, variables], i) => ({ n: i + 1, estado, variables, a: t0 + a * 60000, b: t0 + b * 60000 }))
+    : r.bloques.map((x) => ({ n: x.n, estado: x.estado, variables: x.variables, a: Date.parse(x.inicio), b: Date.parse(x.fin) }));
   return base
     .map((x) => ({ ...x, a: Math.max(x.a, lo), b: Math.min(x.b, hi) }))
     // La línea de tiempo va en minutos enteros: menos de un minuto en el borde es redondeo, no un estado
     .filter((x) => (deLinea ? x.b - x.a >= 60000 : x.b > x.a))
-    .map((x) => ({ n: x.n, estado: x.estado, inicio: new Date(x.a).toISOString(), fin: new Date(x.b).toISOString(), minutos: (x.b - x.a) / 60000 }));
+    .map((x) => ({ n: x.n, estado: x.estado, variables: x.variables, inicio: new Date(x.a).toISOString(), fin: new Date(x.b).toISOString(), minutos: (x.b - x.a) / 60000 }));
 };
 
 /** Resumen del período (o del ciclo elegido en la dona): tabla de bloques de estado + atajos 7/15/30/Todo */
@@ -59,7 +59,7 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
                     <td>{celda(x.inicio)}</td>
                     <td>{celda(x.fin)}</td>
                     <td className={styles.r}>{fx(x.minutos / 60, 1)} h</td>
-                    <td><span className={styles.dbst} style={{ ['--c' as string]: DEST[x.estado][1] }}>{DEST[x.estado][0]}</span></td>
+                    <td><span className={`${styles.dbst} ${x.variables?.length ? styles.dbev : ''}`} data-var={x.variables?.length ? x.variables.join(' · ') : undefined} style={{ ['--c' as string]: DEST[x.estado][1] }}>{DEST[x.estado][0]}</span></td>
                   </tr>
                 ))}
               </tbody>

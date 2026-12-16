@@ -3,8 +3,10 @@
 .vxPlanta svg text{font-family:var(--f)}
 .vxPlanta .mono{font-family:var(--m)}
 .vxPlanta .plDrawer{position:absolute;top:0;right:0;bottom:30px;width:360px;background:var(--pan);border-left:1px solid var(--ln2);
-  transform:translateX(100%);transition:transform .22s ease;overflow:auto;z-index:2;box-shadow:-12px 0 30px rgba(0,0,0,.35)}
-.vxPlanta.conFicha .plDrawer{transform:none}
+  display:none;overflow:auto;z-index:2;box-shadow:-12px 0 30px rgba(0,0,0,.35)}
+/* Cerrada no ocupa sitio: escondida a la derecha ensanchaba la página y dejaba un scroll vacío */
+.vxPlanta.conFicha .plDrawer{display:block;animation:vxp-ficha .22s ease}
+@keyframes vxp-ficha{from{transform:translateX(100%)}}
 .vxPlanta .fh{padding:14px 16px 10px;border-bottom:1px solid var(--ln);position:sticky;top:0;background:var(--pan);z-index:1}
 .vxPlanta .fh small{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
 .vxPlanta .fh h2{margin:2px 0 0;font-size:20px;font-family:var(--m);letter-spacing:.02em}
@@ -150,9 +152,14 @@
 .vxPlanta .cj.sinCero{cursor:default}
 .vxPlanta .cj.sinCero:hover .cjbox{stroke:#2c4a60;filter:none}
 .vxPlanta .cj.sinCero:hover .cjbox[stroke="#FF5468"]{stroke:#FF5468}
-.vxPlanta .plin{display:flex;flex-direction:column;height:calc(100vh - 230px);min-height:360px}
+/* Vista de una línea: ocupa todo el alto libre y solo el desglose lleva scroll */
+.vxPlanta:has(.plin),.vxPlanta>div:has(.plin){display:flex;flex-direction:column}
+.vxPlanta:has(.plin){height:100%;min-height:380px;padding-bottom:10px}
+.vxPlanta>div:has(.plin),.vxPlanta .plVista:has(.plin){flex:1 1 auto;min-height:0}
+.vxPlanta .plVista:has(.plin){display:flex;flex-direction:column}
+.vxPlanta .plin{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
 .vxPlanta .plin>*{flex:none}
-.vxPlanta .plin>.lista{flex:1 1 auto;min-height:60px;overflow:auto;scrollbar-width:thin}
+.vxPlanta .plin>.lista{padding-top:0!important;flex:1 1 auto;min-height:60px;overflow:auto;scrollbar-width:thin}
 .vxPlanta .plin>.lista thead th{position:sticky;top:0;background:var(--pan);z-index:1}
 .vxPlanta .plVista{min-width:0}
 .vxPlanta svg.sheet text{font-family:var(--f)}

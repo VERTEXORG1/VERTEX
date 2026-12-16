@@ -33,7 +33,7 @@ export interface FilaToma {
   modelo_inversor_id: number | null;
 }
 export interface FilaPunto { t: Date; v: number | null }
-export interface FilaEvento { instante: Date; fin: Date | null; tipo: string; codigo_falla_id: number | null }
+export interface FilaEvento { instante: Date; fin: Date | null; tipo: string; codigo_falla_id: number | null; grupo?: string | null }
 export interface FilaIntervalo { inicio: Date; fin: Date | null }
 export interface FilaMtto extends FilaIntervalo { reinicia_ciclo: boolean; corte: Date | null; subtipo: string | null }
 export interface FilaSonda { alias: string | null; estado: string | null; funcion_codigo: string | null; desde: Date; hasta: Date | null }
@@ -140,8 +140,9 @@ export async function puntosNodo(cajaNum: number, desde: Date, hasta: Date, paso
 const TIPOS_MARCA = `('FALLA','SOBRECARGA','ALARMA','REARME')`;
 export function eventosDelCero(equipoNum: number, desde: Date, hasta: Date) {
   return consulta<FilaEvento>(
-    `SELECT instante, fin, tipo, codigo_falla_id FROM v2.Eventos
-     WHERE equipo_num = @eq AND instante >= @d AND instante < @h AND tipo IN ${TIPOS_MARCA} ORDER BY instante`,
+    `SELECT e.instante, e.fin, e.tipo, e.codigo_falla_id, f.grupo
+     FROM v2.Eventos e LEFT JOIN v2.CodigosFalla f ON f.codigo_falla_id = e.codigo_falla_id
+     WHERE e.equipo_num = @eq AND e.instante >= @d AND e.instante < @h AND e.tipo IN ${TIPOS_MARCA} ORDER BY e.instante`,
     { eq: [sql.SmallInt, equipoNum], d: [DT, desde], h: [DT, hasta] },
   );
 }

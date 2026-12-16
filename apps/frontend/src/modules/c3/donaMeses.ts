@@ -3,7 +3,7 @@ import { DORD } from './dashComun';
 
 /** Piezas de la dona: un solo aro cortado por mes, con los estados agrupados dentro de cada mes (función pura) */
 export type Horas = Record<Estado, number>;
-export type Linea = [Estado, number, number][];
+export type Linea = [Estado, number, number, string[]?][];
 export interface Franja { estado: Estado; a0: number; a1: number }
 export interface Pieza {
   tipo: 'mes' | 'mantenimiento';

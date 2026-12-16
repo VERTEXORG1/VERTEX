@@ -50,9 +50,9 @@ export interface ResumenRespuesta {
     /** Última lectura de NIVEL_BATERIA del ESP32 de la caja (solo el prototipo de L1-C01); null = no aplica. Opcional mientras el backend no la envíe. */
     bateria?: { pct: number | null; instante: string | null } | null;
   };
-  bloques: { n: number; estado: Estado; inicio: string; fin: string; minutos: number }[];
+  bloques: { n: number; estado: Estado; inicio: string; fin: string; minutos: number; /** Solo en EVENTO: las que lo causaron */ variables?: string[] }[];
   bloques_total: number;
   /** Línea de tiempo del período: [estado, a, b] con a y b en minutos enteros desde `desde` (todos los bloques). Opcional mientras el backend no la envíe. */
-  linea_tiempo?: Array<[Estado, number, number]>;
+  linea_tiempo?: Array<[Estado, number, number, string[]?]>;
   ubicacion: { ubicacion_codigo: string | null; ubicacion_nombre: string | null; linea: number | null; caja_codigo: string | null; caja_posicion: number | null };
 }
