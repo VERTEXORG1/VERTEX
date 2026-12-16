@@ -183,7 +183,7 @@ describe('pestaña Dashboard', () => {
     expect(corte).toHaveLength(1);
     const largo = ['x', 'y'].map((q) => Number(corte[0].getAttribute(`${q}2`)) - Number(corte[0].getAttribute(`${q}1`)));
     expect(Math.hypot(...largo)).toBeCloseTo(39, 0);
-    expect(Array.from(document.querySelectorAll('svg[role="img"] path')).filter((p) => /A97 /.test(p.getAttribute('d') ?? '') && p.getAttribute('fill') !== 'none')).toHaveLength(2);
+    expect(Array.from(document.querySelectorAll('svg[role="img"] path')).filter((p) => /A97 /.test(p.getAttribute('d') ?? '') && p.getAttribute('fill') === 'transparent')).toHaveLength(2);
     const nombres = Array.from(document.querySelectorAll('svg[role="img"] text[class*="dbmes"]')).map((x) => x.textContent);
     expect(nombres).toEqual(['Julio', 'Agosto']);
   });
@@ -203,11 +203,11 @@ describe('pestaña Dashboard', () => {
     expect(rayas[0].querySelector('title')!.textContent).toMatch(/^10 eventos: .* · 50 min en evento$/);
   });
 
-  it('aro interno: un evento aislado mide al menos 1,2° y ocupa los radios 64–69', async () => {
+  it('aro interno: un evento aislado mide al menos 1,2° y ocupa todo el ancho (radios 64–74)', async () => {
     await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', ciclos: [], linea_tiempo: [['ENCENDIDO', 0, 1000], ['EVENTO', 1000, 1005], ['ENCENDIDO', 1005, 43200]] });
     const d = document.querySelector('[data-raya="EVENTO"]')!.getAttribute('d')!;
     expect(anchoGrados(d)).toBeGreaterThanOrEqual(1.19);
-    expect(d).toContain('A69 69');
+    expect(d).toContain('A74 74');
     expect(d).toContain('A64 64');
   });
 
@@ -223,11 +223,44 @@ describe('pestaña Dashboard', () => {
     publicarMotores({ actualizado: '', lineas: [], fuera: [] });
   });
 
-  it('aro externo: la porción de Evento mide al menos 2,5° en su mes', async () => {
-    const h = { ENCENDIDO: 3000, APAGADO: 480, EVENTO: 2, MANTENIMIENTO: 0 };
-    await montarCon({ ...RESUMEN, horas: h, ciclos: [{ ...RESUMEN.ciclos[0], horas: h }], linea_tiempo: [['ENCENDIDO', 0, 5000], ['EVENTO', 5000, 5120], ['ENCENDIDO', 5120, 43000]] });
-    const ev = Array.from(document.querySelectorAll('svg[role="img"] path')).find((p) => /A97 /.test(p.getAttribute('d') ?? '') && p.getAttribute('fill') === DEST.EVENTO[1])!;
-    expect(anchoGrados(ev.getAttribute('d')!)).toBeGreaterThanOrEqual(2.49);
+  // Punto inicial y final (ángulo en grados) del borde exterior de una porción
+  const angulos = (d: string) => {
+    const [, x0, y0, x1, y1] = d.match(/^M([\d.-]+) ([\d.-]+)A[\d.]+ [\d.]+ 0 \d 1 ([\d.-]+) ([\d.-]+)/)!.map(Number);
+    return [[x0, y0], [x1, y1]].map(([x, y]) => ((Math.atan2(x - 100, 100 - y) * 180) / Math.PI + 360) % 360);
+  };
+  const porciones = (radio: 97 | 74, color: string) => Array.from(document.querySelectorAll('svg[role="img"] path'))
+    .filter((p) => p.getAttribute('fill') === color && p.getAttribute('d')!.includes(`A${radio} ${radio}`))
+    .flatMap((p) => p.getAttribute('d')!.split(/(?=M)/).filter((d) => d.includes(`A${radio} ${radio}`)).map(angulos));
+  const CON_MTTO = {
+    ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z',
+    mantenimientos: [{ inicio: '2026-07-04T05:00:00Z', fin: '2026-07-05T05:00:00Z' }],
+    ciclos: [
+      { ...RESUMEN.ciclos[0], numero: 1, romano: 'I', inicio: '2026-07-01T05:00:00Z', fin: '2026-07-05T05:00:00Z', completo: true },
+      { ...RESUMEN.ciclos[0], numero: 2, romano: 'II', inicio: '2026-07-05T05:00:00Z', fin: '2026-07-31T05:00:00Z', completo: false },
+    ],
+    linea_tiempo: [['ENCENDIDO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ENCENDIDO', 5760, 20000], ['EVENTO', 20000, 20300], ['APAGADO', 20300, 43200]],
+  } as typeof RESUMEN;
+
+  it('los dos aros pintan los mismos tiempos en cada estado', async () => {
+    await montarCon(CON_MTTO);
+    for (const e of ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'] as const) {
+      const ext = porciones(97, DEST[e][1]), int = porciones(74, DEST[e][1]);
+      expect(ext.length).toBeGreaterThan(0);
+      expect(ext).toHaveLength(int.length);
+      ext.forEach((q, i) => q.forEach((x, j) => expect(Math.abs(x - int[i][j])).toBeLessThan(0.1)));
+    }
+  });
+
+  it('el mantenimiento empieza en 270° y su duración va hacia arriba, en Todo y en el ciclo en curso', async () => {
+    await montarCon(CON_MTTO);
+    const ver = (grados: number) => {
+      const [[a, b]] = porciones(97, DEST.MANTENIMIENTO[1]);
+      expect(Math.abs(a - 270)).toBeLessThan(0.1);
+      expect(Math.abs(b - 270 - grados)).toBeLessThan(0.1);
+    };
+    ver(360 / 30);
+    fireEvent.click(screen.getByRole('button', { name: 'II' }));
+    ver(360 / 27);
   });
 
   it('sin CERO muestra el aviso y no consulta al backend', () => {

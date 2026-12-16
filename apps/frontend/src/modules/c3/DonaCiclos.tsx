@@ -6,7 +6,7 @@ import styles from './dash.module.css';
 type Ciclo = ResumenRespuesta['ciclos'][number];
 type Mtto = { inicio: string; fin: string };
 const f2 = (n: number) => Math.round(n * 100) / 100;
-const INI = 270, CX = 100, RO = 97, RI = 77, HUECO = 76, RI2 = 64, RO2 = 74, MIN_BASE = 0.3, MIN_EV = 1.2, MIN_MT = 1, UNION = 1.2, GAP = 1;
+const INI = 270, CX = 100, RO = 97, RI = 77, HUECO = 76, RI2 = 64, RO2 = 74, MIN_BASE = 0.3, MIN_EV = 1.2, MIN_MT = 2.5, UNION = 1.2, GAP = 1;
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const f1 = (x: number) => x.toLocaleString('es-CO', { maximumFractionDigits: 1 });
 const pt = (r: number, a: number): [number, number] => { const q = (a * Math.PI) / 180; return [CX + r * Math.sin(q), CX - r * Math.cos(q)]; };
@@ -31,28 +31,36 @@ const dosFechas = (m: Mtto) => (dDMA(m.inicio) === dDMA(m.fin) ? [dDMH(m.inicio)
 /**
  * Dona de ciclos entre mantenimientos (SVG puro).
  * - Un motor: un aro, una porción igual por ciclo con sus horas por estado.
- * - Doble motor: los dos aros van sobre el mismo eje de tiempo, cortados por mes; el externo resume las horas de cada mes
- *   y el interno es la línea de tiempo. Los nombres de los meses van por fuera.
- * - Mantenimiento: raya naranja siempre en el eje X negativo (punto 0 de los ciclos) y, en el centro, sus fechas: abajo el inicio y arriba el fin (sentido del reloj).
+ * - Doble motor: los dos motores marchan, paran y entran a mantenimiento juntos; los dos aros pintan la misma línea de tiempo,
+ *   alineados y cortados por mes. Los nombres de los meses van por fuera.
+ * - Mantenimiento: empieza siempre en el eje X negativo (punto 0 de los ciclos), con su duración hacia arriba, y, en el centro, sus fechas: abajo el inicio y arriba el fin (sentido del reloj).
  */
 export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: { doble: boolean; vistos: Ciclo[]; todos: Ciclo[]; /** Ciclo elegido; null = «Todo» */ elegido: Ciclo | null; cero: string | null; r: ResumenRespuesta | null; onCiclo: (i: number) => void }) {
   const uid = useId();
   const n = vistos.length, paso = 360 / Math.max(n, 1);
-  const T0 = n ? Date.parse(vistos[0].inicio) : 0, T1 = n ? Date.parse(vistos[n - 1].fin) : 0;
+  const cerca = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 60000;
+  // Ciclo en curso: la dona arranca en el inicio del mantenimiento que lo abrió, para que se vea su duración
+  const abre = n && !(elegido && r?.mantenimientos?.some((m) => cerca(m.fin, elegido.fin))) ? r?.mantenimientos?.find((m) => cerca(m.fin, vistos[0].inicio)) : undefined;
+  const C0 = n ? Date.parse(vistos[0].inicio) : 0;
+  const T0 = abre && r ? Math.min(C0, Math.max(Date.parse(abre.inicio), Date.parse(r.desde))) : C0, T1 = n ? Date.parse(vistos[n - 1].fin) : 0;
   const lt = r?.linea_tiempo ?? null;
   /** Los dos aros sobre el eje de tiempo */
   const eje = !!(cero && doble && lt && T1 > T0);
   const tr = r ? Date.parse(r.desde) : 0;
   const m0 = (T0 - tr) / 60000, m1 = (T1 - tr) / 60000;
   // Mantenimiento que se rotula: el que cierra el ciclo elegido (la porción naranja que se ve) o, si sigue en curso, el que lo abrió; en «Todo», los del período
-  const cerca = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) < 60000;
   const mttos = n ? (r?.mantenimientos ?? []).filter((m) => Date.parse(m.fin) >= T0 && Date.parse(m.inicio) < T1) : [];
   const delCiclo = elegido && (mttos.find((m) => cerca(m.fin, elegido.fin)) ?? mttos.find((m) => cerca(m.fin, elegido.inicio)) ?? mttos[mttos.length - 1]);
   const ver: Mtto[] = elegido ? (delCiclo ? [delCiclo] : []) : mttos;
-  // El mantenimiento es el punto 0: la dona gira para que su fin (el del primero, si hay varios) caiga en el eje X negativo (270°)
+  // El mantenimiento es el punto 0: la dona gira para que su inicio (el del primero, si hay varios) caiga en el eje X negativo (270°) y su duración quede por encima
   const vuelta = (m: number) => Math.min(Math.max((m - m0) / (m1 - m0), 0), 1) * 360;
   const cero0 = ver.length ? ver.reduce((a, b) => (Date.parse(b.fin) < Date.parse(a.fin) ? b : a)) : null;
-  const g0 = !cero0 ? 0 : eje ? vuelta((Date.parse(cero0.fin) - tr) / 60000) : Math.max(vistos.findIndex((c) => cerca(c.inicio, cero0.fin)), 0) * paso;
+  /** Un motor (porciones iguales): grados desde el inicio de la vuelta hasta el comienzo del mantenimiento, que va al final del ciclo que cierra */
+  const iniPorcion = (m: Mtto) => {
+    const k = vistos.findIndex((c) => cerca(c.fin, m.fin));
+    return k >= 0 ? (k + 1) * paso - anchos(vistos[k].horas, paso, 4, 6).MANTENIMIENTO : Math.max(vistos.findIndex((c) => cerca(c.inicio, m.fin)), 0) * paso;
+  };
+  const g0 = !cero0 ? 0 : eje ? vuelta((Date.parse(cero0.inicio) - tr) / 60000) : iniPorcion(cero0);
   /** Con giro, la unión entre el fin y el inicio del período queda dentro de la vuelta y lleva su corte */
   const girado = g0 > 0.01 && g0 < 359.99;
   const ORI = INI - (girado ? g0 : 0);
@@ -78,12 +86,8 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
     return { p, i, lo: a0 + (i > 0 || girado ? GAP : 0), hi: a1 - (i < piezas.length - 1 || girado ? GAP : 0) };
   });
 
-  /** Ángulo del corte (fin del mantenimiento) */
-  const corte = (m: Mtto) => {
-    if (eje) return angT(Date.parse(m.fin));
-    const k = vistos.findIndex((c) => cerca(c.inicio, m.fin));
-    return ORI + Math.max(k, 0) * paso;
-  };
+  /** Ángulo del corte (inicio del mantenimiento) */
+  const corte = (m: Mtto) => (eje ? angT(Date.parse(m.inicio)) : ORI + iniPorcion(m));
   const uno = ver.length === 1 ? ver[0] : null;
   const radio = eje ? RI2 - 2 : HUECO;
   const MX = 46, MY = 21; // media caja de las fechas del centro
@@ -127,10 +131,9 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
       }
       return out;
     };
-    const mitad = (RI2 + RO2) / 2;
     const rayas = [
-      ...agrupa('EVENTO', MIN_EV).map((q) => ({ e: 'EVENTO' as Estado, r1: RI2, r2: mitad, q })),
-      ...agrupa('MANTENIMIENTO', MIN_MT).map((q) => ({ e: 'MANTENIMIENTO' as Estado, r1: mitad, r2: RO2, q })),
+      ...agrupa('EVENTO', MIN_EV).map((q) => ({ e: 'EVENTO' as Estado, q })),
+      ...agrupa('MANTENIMIENTO', MIN_MT).map((q) => ({ e: 'MANTENIMIENTO' as Estado, q })),
     ];
     const tit = (e: Estado, q: (typeof rayas)[number]['q']) => {
       const rng = `${dDMH(tr + q.ta * 60000)} – ${dDMH(tr + q.tb * 60000)}`, nom = DEST[e][0];
@@ -140,9 +143,10 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
       <g data-aro="interno">
         <g pointerEvents="none">
           {(['ENCENDIDO', 'APAGADO'] as Estado[]).map((e) => {
-            const d = segs.filter((q) => q.e === e).map((q) => recorta(RI2, RO2, q.a, q.b)).join('');
+            const d = segs.filter((q) => q.e === e).map((q) => recorta(RI, RO, q.a, q.b) + recorta(RI2, RO2, q.a, q.b)).join('');
             return d ? <path key={e} d={d} fill={DEST[e][1]} /> : null;
           })}
+          {rayas.map(({ e, q }, i) => <path key={`x${i}`} d={recorta(RI, RO, q.a0, q.a1)} fill={DEST[e][1]} />)}
         </g>
         {tramosMes.map(({ p, lo, hi }) => {
           const pm0 = (p.t0 - tr) / 60000, pm1 = (p.t1 - tr) / 60000;
@@ -157,8 +161,8 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
             </path>
           );
         })}
-        {rayas.map(({ e, r1, r2, q }, i) => {
-          const d = recorta(r1, r2, q.a0, q.a1);
+        {rayas.map(({ e, q }, i) => {
+          const d = recorta(RI2, RO2, q.a0, q.a1);
           return d ? <path key={i} d={d} fill={DEST[e][1]} data-raya={e} data-n={q.n} pointerEvents="auto"><title>{tit(e, q)}</title></path> : null;
         })}
         <g pointerEvents="none">
@@ -175,13 +179,13 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
     <svg viewBox={eje ? '-14 -14 228 228' : '0 0 200 200'} className={styles.dbdsvg} role="img" aria-label={cero ? `Ciclos entre mantenimientos de ${cero}` : 'Sin CERO elegido'}>
       {!n && <path d={sec(RI, RO, 0, 360)} className={styles.dbvac} />}
       {aroExterno.map((x) => {
-        const an = anchos(x.horas, x.b - x.a, 4, eje ? 2.5 : 6), tot = DORD.reduce((s, e) => s + x.horas[e], 0) || 1;
+        const an = anchos(x.horas, x.b - x.a, 4, 6), tot = DORD.reduce((s, e) => s + x.horas[e], 0) || 1;
         let d = x.a;
         const i = n > 1 ? todos.indexOf(vistos[x.ci]) : undefined;
         return (
           <g key={x.clave} data-ciclo={i} style={i !== undefined ? { cursor: 'pointer' } : undefined} onClick={i !== undefined ? () => onCiclo(i) : undefined}>
             <title>{`${x.titulo} · ${DORD.map((e) => `${DEST[e][0]} ${Math.round((x.horas[e] / tot) * 100)} %`).join(', ')}`}</title>
-            {DORD.filter((e) => x.horas[e] > 0).map((e) => {
+            {eje ? <path d={sec(RI, RO, x.a, x.b)} fill="transparent" /> : DORD.filter((e) => x.horas[e] > 0).map((e) => {
               const p = <path key={e} d={sec(RI, RO, d, d + an[e])} fill={DEST[e][1]} />;
               d += an[e];
               return p;
@@ -207,7 +211,8 @@ export function DonaCiclos({ vistos, todos, elegido, cero, doble, r, onCiclo }: 
       {/* Cortes entre ciclos sobre el aro */}
       {n > 1 && vistos.map((ci, k) => {
         if (eje && k === 0) return null;
-        const an = eje ? angT(Date.parse(ci.inicio)) : ORI + k * paso, [xa, ya] = pt(eje ? RI2 - 2 : HUECO, an), [xb, yb] = pt(RO + 1, an);
+        const m = mttos.find((q) => cerca(q.fin, ci.inicio));
+        const an = m && k > 0 ? corte(m) : eje ? angT(Date.parse(ci.inicio)) : ORI + k * paso, [xa, ya] = pt(eje ? RI2 - 2 : HUECO, an), [xb, yb] = pt(RO + 1, an);
         return <line key={`k${ci.numero}`} x1={f2(xa)} y1={f2(ya)} x2={f2(xb)} y2={f2(yb)} stroke={k === 0 && girado ? 'var(--mute)' : '#FF8A4C'} strokeWidth={k === 0 && girado ? 1.2 : 2.2} pointerEvents="none" />;
       })}
       {/* Fechas del mantenimiento: abajo el inicio, arriba el fin */}

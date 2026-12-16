@@ -7,14 +7,14 @@
 
 ## Siguiente conversación (17/12/2026) · bloque 4
 **Con commit local y sin push.** Todo lo del 15/12: árbol con periodo, 1M/2M, oración de Planta, fecha local por pestaña, caja de equipo común, recuadros
-de 40 px, dona nueva y las dos correcciones del Dashboard. Últimas pruebas: 427 (servidor) y 353 (página), anteriores a los retoques finales de la dona y a
-las dos correcciones; de estas solo se revisaron los tipos.
+de 40 px, dona nueva y las dos correcciones del Dashboard. Últimas
+pruebas: 427 (servidor) y 249 (pestañas C3), todas bien.
 
-**0. Hecho (15/12):** la raya de mantenimiento va siempre en 270° (con varios en el periodo, el primero; los demás en su fecha) y la tabla «Resumen del
-período» sigue al ciclo elegido. Código: `DonaCiclos.tsx` (`ORI`) y `DashResumen.tsx` (`filasDeCiclo`).
+**0. Hecho (15/12):** en los 2M los dos aros pintan la misma línea de tiempo (en la base, los dos motores marchan juntos); el inicio del mantenimiento va
+en 270° y su duración hacia arriba (con varios, el primero). La tabla «Resumen del período» sigue al ciclo elegido. Código: `DonaCiclos.tsx` y `DashResumen.tsx`.
 
 **1. Reglas vigentes (decididas por el usuario, no volver a preguntar):**
-- **Pruebas:** en lo de pantalla no se hacen pruebas ni capturas; él mira. Cualquier prueba indispensable (cálculos, datos) se le pregunta antes, en el plan.
+- **Pruebas:** lo visual lo evalúa él (sin capturas ni navegador). Datos, cálculos y backend sí los comprueba Claude, contra la base y con pruebas.
 - El árbol elige lo grande para todas las pestañas: periodo y línea o banco. Nunca CEROS, tramos ni sus números. Es la fecha «padre».
 - Al entrar, la fecha es el último mes con datos. La ✕ y Esc borran todo (fecha, línea, equipo y fecha local) y vuelven a ese mes. Solo se pide
   «Ahora elige una línea»; ya no existe «Ahora elige un periodo».
