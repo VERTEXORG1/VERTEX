@@ -198,7 +198,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     for (const c of ceros) {
       const cj = c.caja_codigo ? CAJA[c.caja_codigo] : null;
       const tomas = cj ? cj.tomas.filter((t) => t.cero === c.codigo).map((t) => t.t) : [];
-      const doble = tomas.length === 2;
+      const doble = c.motores != null ? c.motores === 2 : tomas.length === 2;
       const sondaTm = planta?.find((p) => p.linea === n)?.cajas.flatMap((x) => x.tomas).find((t) => t.cero === c.codigo && t.sonda)?.sonda;
       CEROS[c.codigo] = {
         code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble, v: doble ? 'A' : 'B', perfil: doble ? 'A · doble' : 'B · simple', rol: '—',
@@ -206,7 +206,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
         temp: NaN, hz: NaN, amp: NaN, kwhMes: NaN, hMes: NaN, dC: NaN, planD: NaN, planH: NaN, hC: NaN,
         sonda: sondaTm ? sondaTm.alias || sondaTm.rom : '—', revisar: false,
       };
-      if (cj && doble) { cj.tomas[0].funcion = 'IMPELLER'; cj.tomas[1].funcion = 'ASPAS'; }
+      if (cj && tomas.length === 2) { cj.tomas[0].funcion = 'IMPELLER'; cj.tomas[1].funcion = 'ASPAS'; }
     }
     LINEAS.push(L);
   }
@@ -216,7 +216,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     const k = BANCO_DE[f.clave];
     for (const c of f.ceros) {
       CEROS[c.codigo] = {
-        code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble: false, v: 'B', perfil: '—', rol: '—', estado: 'banco', linea: null, caja: null, tomas: [],
+        code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble: c.motores === 2, v: c.motores === 2 ? 'A' : 'B', perfil: '—', rol: '—', estado: 'banco', linea: null, caja: null, tomas: [],
         lugar: f.nombre, fuente: 'UBICACION', temp: NaN, hz: NaN, amp: NaN, kwhMes: NaN, hMes: NaN, dC: NaN, planD: NaN, planH: NaN, hC: NaN,
         sonda: '—', revisar: false, bancoEstado: k === 'disp' ? 'Reparado' : 'En mantenimiento', banco: f.clave,
       };

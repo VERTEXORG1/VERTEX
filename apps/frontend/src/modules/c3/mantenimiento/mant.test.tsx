@@ -36,7 +36,7 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     expect(container.querySelectorAll('[data-mant]')).toHaveLength(5);
     expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).toContain('5 CEROS');
     expect(container.querySelectorAll('.marco > .mt')[0]?.textContent).not.toContain('sin dibujar');
-    expect(container.textContent).toContain('Elige un CERO en el árbol o en el mapa');
+    expect(container.textContent).toContain('Elige un CERO en el mapa');
     expect(container.querySelector('svg[aria-label^="Ciclo de"]')).toBeNull();
     expect(container.querySelector('.mes')?.textContent).toContain('Mes cerrado');
     fireEvent.click(container.querySelector('[data-mant="CERO-001"]')!);
@@ -173,4 +173,12 @@ describe('Mantenimiento (reproducción del boceto con datos reales)', () => {
     expect(duracionMin(200)).toBe('3 h 20 min');
     expect(duracionMin(null)).toBe('—');
   });
+
+  it('con fechas parciales el selector de mes muestra las fechas y no inventa el mes del corte', () => {
+    const { container } = render(conFranja(<MantenimientoVista datos={DATOS} ym={null} texto="01/08 a 15/08" />));
+    const sel = container.querySelector('.mtMes button')!;
+    expect(sel.getAttribute('aria-label')).toBe('Mes: en 01/08 a 15/08');
+    expect(container.textContent).not.toMatch(/null|undefined/);
+  });
 });
+

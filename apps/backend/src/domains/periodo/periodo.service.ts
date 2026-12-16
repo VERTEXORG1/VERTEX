@@ -3,8 +3,8 @@ import type { DatosMomento, FilaLote } from './periodo.repository';
 
 /** Ventana de «ahora» cuando no se pide periodo: ultimos 15 min por llegada (3 ventanas de 5 min). */
 export const VENTANA_AHORA_MIN = 15;
-/** Tope del periodo pedido (dias): evita barridos enormes de LecturasInversor5min. */
-export const MAX_DIAS = 32;
+/** Tope del momento y de la ficha (dias), igual que series y resumen: Dashboard y Equipos miran varios meses. En local, 5,5 meses: ~0,6 s y ~1,5 s. */
+export const MAX_DIAS = 366;
 
 export class ErrorPeriodo extends Error {
   constructor(public status: number, message: string) {

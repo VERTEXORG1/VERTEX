@@ -6,7 +6,7 @@ import { useRefresco } from '../dashboard/useRefresco';
 import { DashDona } from './DashDona';
 import { DashResumen, DashUbicacion } from './DashResumen';
 import { DashTendencia } from './DashTendencia';
-import { diaColombia, fetchResumen, fetchSeries, horaColombia, sumarDias } from './dash.service';
+import { fetchResumen, fetchSeries, horaColombia, sumarDias } from './dash.service';
 import { DIAS_DETALLE } from './DashTendencia';
 import type { DashEstado } from './dashEstado';
 import { useSeleccion } from './seleccion';
@@ -14,8 +14,10 @@ import styles from './dash.module.css';
 
 /** Pestaña 01 · Dashboard del boceto C3: dona, tendencia, resumen del período y ubicación de equipos */
 export function DashboardC3({ d, arbol }: { d: DashEstado; arbol: ArbolData | null }) {
-  const { seleccion } = useSeleccion();
-  const cero = seleccion.cero;
+  const { seleccion, equipo } = useSeleccion();
+  const tramos = equipo === 'TRAMOS';
+  // El dashboard aún no tiene datos de tramos: ni se pide ni se pinta nada del CERO
+  const cero = tramos ? null : seleccion.cero;
   const refresco = useRefresco();
   const resumen = useBackend(cero ? `res|${cero}|${d.desde}|${d.hasta}` : null, (s) => fetchResumen({ cero: cero!, desde: d.desde, hasta: d.hasta }, s), refresco);
   // Detalle pide solo los últimos 14 días del período (el backend da puntos de 15 min, o de 5 min si son ≤ 3 días)
@@ -35,9 +37,6 @@ export function DashboardC3({ d, arbol }: { d: DashEstado; arbol: ArbolData | nu
   useEffect(() => { setCiclo(null); }, [cero, setCiclo]);
 
   const r = resumen.status === 'data' ? resumen.data : null;
-  const { setPrimerDia } = d;
-  const primer = r?.primer_dato ? diaColombia(r.primer_dato) : null;
-  useEffect(() => { setPrimerDia(cero ? primer : null); }, [cero, primer, setPrimerDia]);
   // Batería para el anillo de la barra: null del backend = «no aplica»; sin CERO o sin respuesta = «pendiente»
   const { setBateria } = d;
   const bat = r?.info.bateria;
@@ -47,6 +46,13 @@ export function DashboardC3({ d, arbol }: { d: DashEstado; arbol: ArbolData | nu
     else if (bat && bat.pct !== null && bat.pct !== undefined) setBateria({ tipo: 'valor', pct: bat.pct, instante: bat.instante });
     else setBateria({ tipo: 'noaplica', motivo: caja ? `El ESP32 de ${caja} se alimenta de la fuente 110→5 V de la caja: solo el prototipo de L1-C01 envía NIVEL_BATERIA.` : 'El CERO no está en una caja.' });
   }, [cero, r, bat, caja, setBateria]);
+  if (tramos) {
+    return (
+      <div className={styles.pagina} data-testid="dashboard-c3">
+        <p className={styles.dbtr}>El dashboard aún no tiene datos de tramos</p>
+      </div>
+    );
+  }
   return (
     <div className={styles.pagina} data-testid="dashboard-c3">
       <div className={styles.dbx}>

@@ -4,6 +4,7 @@ import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, claveMes } from './mantenimiento/datosMant';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
+import { useMotores } from './motores';
 import { EnFranja } from './franja';
 import { SelectorMes, mesDeTab } from './recorrido';
 import { fetchKpi, fetchMantenimiento } from './mantenimiento/mant.service';
@@ -38,6 +39,8 @@ interface Props {
   onMes?: (mes: string) => void;
   /** Mes (AAAA-MM) de la pestaña; sin él se toma el del corte */
   ym?: string | null;
+  /** Fechas (dd/mm a dd/mm) cuando el período no es un mes completo */
+  texto?: string;
   /** Elegir mes en el recuadro de la franja (cambia el rango propio de la pestaña) */
   onElegirMes?: (ym: string) => void;
   onIr?: (d: { cero: string; linea: number | null; banco: ReturnType<typeof bancoDe> }) => void;
@@ -48,7 +51,7 @@ const bancoDe = (g: string) => BANCO_DE_GRUPO[g as keyof typeof BANCO_DE_GRUPO] 
  * Mantenimiento: reproducción fiel de la pestaña «04 · MANTENIMIENTO» del boceto C3 con datos de la API.
  * El HTML se genera en un useMemo con dependencias estables.
  */
-export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, onMes, onIr, ym = null, onElegirMes }: Props) {
+export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, onMes, onIr, ym = null, texto = '', onElegirMes }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('ciclo');
   const [manual, setManual] = useState<string | null>(null);
@@ -60,11 +63,13 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   useEffect(() => { setManual(null); }, [ceroGlobal]);
   useEffect(() => { if (datos) onMes?.(claveMes(kmes, anio)); }, [kmes, anio, !!datos]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = useMemo(() => (manual && R.ceros.some((c) => c.cero === manual) ? manual : ceroPorDefecto(R.ceros, ceroGlobal)), [manual, R.ceros, ceroGlobal]);
-  const ymSel = ym ?? (mesCorte >= 0 ? claveMes(mesCorte, anio) : null);
+  // Con fechas parciales no se inventa un mes: el selector muestra las fechas
+  const ymSel = ym ?? (texto ? null : mesCorte >= 0 ? claveMes(mesCorte, anio) : null);
+  const motoresV = useMotores(); // «1M» / «2M»: rehace el HTML al llegar el dato
   const { html, cajas } = useMemo(() => {
     const M = crearMant(R, { sub, sel, kmes, mesCorte, kpi, cargando: cargando && !datos });
     return { html: M.vistaMant(), cajas: M.cajasFranja() };
-  }, [R, sub, sel, kmes, mesCorte, kpi, cargando, datos]);
+  }, [R, sub, sel, kmes, mesCorte, kpi, cargando, datos, motoresV]);
   const mostrarAviso = useCallback((t: string) => {
     setAviso(t);
     setTimeout(() => setAviso(null), 2800);
@@ -122,7 +127,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
             <div title={`${cajas.t}${cajas.sap ? `: ${cajas.sap} · ${cajas.vertex}` : ''}`}>
               <small>{cajas.t}</small>
               {cajas.sap ? <><b>{cajas.sap}</b><b>{cajas.vertex}</b></> : <i className="mtSin">Selecciona un equipo</i>}
-              <div className="mtMes"><SelectorMes ym={ymSel} onMes={(m) => { setKmesSel(null); onElegirMes?.(m); }} /></div>
+              <div className="mtMes"><SelectorMes ym={ymSel} texto={texto} onMes={(m) => { setKmesSel(null); onElegirMes?.(m); }} /></div>
             </div>
           </div>
           <div className="mtSubs" ref={franjaSubs}>
@@ -157,6 +162,7 @@ export function MantenimientoC3({ onIrPestana, onRango }: { onIrPestana?: (p: 'e
         kpi={kpi}
         onMes={setMes}
         ym={mesDeTab(periodo).ym}
+        texto={mesDeTab(periodo).texto}
         onElegirMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
         onIr={ir}
       />

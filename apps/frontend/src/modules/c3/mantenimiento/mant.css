@@ -63,7 +63,7 @@
 .mtFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;flex:1;min-width:0;font-family:var(--f)}
 .mtFranja *{box-sizing:border-box}
-.mtCajas{display:flex;flex:0 0 auto;min-width:0;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:none}
+.mtCajas{display:flex;flex:0 0 auto;min-width:0;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;overflow:hidden;background:none}
 .mtCajas>div{flex:1 1 0;min-width:0;padding:4px 12px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
 .mtCajas>div:last-child{border-right:0}
 .mtCajas small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -75,12 +75,9 @@
 .mtSubs .subc:hover{color:var(--ink,#DCE6E2)}
 .mtSubs .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
 
-/* Recuadro único: título arriba; a la izquierda SAP y VERTEX; a la derecha el selector de mes */
-.mtCajas>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:26px;align-items:center;overflow:visible;padding:3px 16px}
-.mtCajas>div>small{grid-column:1 / -1;letter-spacing:.08em}
-.mtCajas b{font-size:15px;line-height:1.2}
+/* Recuadro único: título arriba; debajo, en un renglón, SAP, VERTEX y el selector de mes */
+.mtCajas>div{display:grid;grid-template-columns:auto auto auto;column-gap:18px;align-content:center;justify-content:start;align-items:baseline;overflow:visible;padding:0 14px}
+.mtCajas>div>small{grid-column:1 / -1;letter-spacing:.08em;line-height:12px}
+.mtCajas b{font-size:16px;line-height:1.2}
 .mtCajas .mtSin{font-size:14px;color:var(--mute)}
-.mtCajas .mtMes{grid-column:2;grid-row:3;align-self:baseline}
 .mtCajas .mtMes .enDd{align-items:baseline}
-.mtCajas b:nth-of-type(2){grid-row:3;align-self:baseline}
-.mtCajas .mtSin+.mtMes{grid-row:2}

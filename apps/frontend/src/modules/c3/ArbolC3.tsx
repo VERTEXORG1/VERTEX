@@ -1,123 +1,63 @@
-import { useEffect, useState } from 'react';
-import type { ArbolData, CeroArbol, ClaveBanco, LineaArbol } from '../../contracts/arbol';
-import { Emergente } from './Emergente';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
+import { CalendarioArbol, MESES_ARBOL, diasDelMes, idDia } from './CalendarioArbol';
+import { diaColombia } from './dash.service';
 import { nodosAtencion } from './red/datosRed';
 import { Senales } from './Senales';
-import { NOMBRE_BANCO, textoSeleccion, useSeleccion } from './seleccion';
+import { NOMBRE_BANCO, partesRuta, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
 
-export const TRAMOS_MAX = 20;
-
 const enMarcha = (c: CeroArbol) => /MARCHA|OPERA/i.test(c.estado ?? '');
-/** Clave del nodo (la caja; si no tiene código, la MAC) con la que se completan CERO y tramo */
+/** Clave del nodo (la caja; si no tiene código, la MAC) con la que se completa el tramo elegido */
 const nodoDe = (x: { caja_codigo: string | null; nodo_mac: string | null }) => x.caja_codigo ?? x.nodo_mac;
 
 type Destino = { linea: number | null; banco: ClaveBanco | null };
 
-/** Casillas CERO y Tramo; se completan entre sí por el nodo (el grupo «En el nodo de…» va primero) */
-function Casillas({ linea, ceros }: { linea: LineaArbol | null; ceros: CeroArbol[] }) {
-  const { seleccion, elegirCero, elegirTramo, momento } = useSeleccion();
-  // Con el período de la línea a la vista, solo los CEROS activos en él se pueden elegir (los demás se ven atenuados)
-  const delPeriodo = linea && momento && momento.linea.codigo ? new Map(momento.ceros.map((m) => [m.codigo, m.activoEnPeriodo])) : null;
-  const activoEn = (codigo: string) => (delPeriodo ? delPeriodo.get(codigo) === true : true);
-  const cero = ceros.find((c) => c.codigo === seleccion.cero) ?? null;
-  const tramoSel = linea && seleccion.tramo ? linea.tramos.find((t) => t.numero === seleccion.tramo) ?? null : null;
+const SEMESTRES = [
+  { id: 1, nombre: 'Primer semestre', meses: [0, 1, 2, 3, 4, 5] },
+  { id: 2, nombre: 'Segundo semestre', meses: [6, 7, 8, 9, 10, 11] },
+];
 
-  const opCero = (c: CeroArbol) => (
-    <option key={c.codigo} value={c.codigo} data-activo={activoEn(c.codigo)} className={activoEn(c.codigo) ? undefined : styles.ceroInactivo}>
-      {activoEn(c.codigo) ? c.codigo : `${c.codigo} · inactivo`}
-    </option>
-  );
-  let opcionesCero: React.ReactNode = ceros.map(opCero);
-  const nodoTramo = tramoSel ? nodoDe(tramoSel) : null;
-  if (linea && nodoTramo) {
-    const cerca = ceros.filter((c) => nodoDe(c) === nodoTramo);
-    if (cerca.length) {
-      opcionesCero = (
-        <>
-          <optgroup label={`En el nodo del tramo ${tramoSel!.numero} (${nodoTramo})`}>{cerca.map(opCero)}</optgroup>
-          <optgroup label="Resto de la línea">{ceros.filter((c) => !cerca.includes(c)).map(opCero)}</optgroup>
-        </>
-      );
-    }
-  }
-
-  let selectorTramo: React.ReactNode = null;
-  if (linea) {
-    const todos = Array.from({ length: TRAMOS_MAX }, (_, i) => {
-      const t = linea.tramos.find((x) => x.numero === i + 1);
-      return { numero: i + 1, existe: !!t, activo: !!t?.activo, nodo: t ? nodoDe(t) : null };
-    });
-    const opTramo = (t: (typeof todos)[number]) => (
-      <option key={t.numero} value={t.numero} disabled={!t.existe}>
-        {`Tramo ${t.numero}${t.activo ? '' : ' · inactivo'}`}
-      </option>
-    );
-    let opcionesTramo: React.ReactNode = todos.map(opTramo);
-    const nodoCero = cero ? nodoDe(cero) : null;
-    if (cero && nodoCero) {
-      const cerca = todos.filter((t) => t.nodo === nodoCero);
-      if (cerca.length) {
-        opcionesTramo = (
-          <>
-            <optgroup label={`En el nodo de ${cero.codigo} (${nodoCero})`}>{cerca.map(opTramo)}</optgroup>
-            <optgroup label="Resto de la línea">{todos.filter((t) => !cerca.includes(t)).map(opTramo)}</optgroup>
-          </>
-        );
-      }
-    }
-    selectorTramo = (
-      <div className={`${styles.gfila} ${seleccion.tramo ? styles.gfilaSel : ''}`}>
-        <label htmlFor="c3-tramo">Tramo</label>
-        <select
-          id="c3-tramo"
-          className={styles.sel}
-          value={seleccion.tramo ?? ''}
-          onChange={(e) => elegirTramo(e.target.value ? Number(e.target.value) : null)}
-        >
-          <option value="">— todos —</option>
-          {opcionesTramo}
-        </select>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.gfil}>
-      <div className={`${styles.gfila} ${seleccion.cero ? styles.gfilaSel : ''}`}>
-        <label htmlFor="c3-cero">CERO</label>
-        <select
-          id="c3-cero"
-          className={styles.sel}
-          value={seleccion.cero ?? ''}
-          onChange={(e) => elegirCero(e.target.value || null)}
-        >
-          <option value="">— todos —</option>
-          {opcionesCero}
-        </select>
-      </div>
-      {selectorTramo}
-    </div>
-  );
-}
+const ICONO_CAL = (
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    <rect x=".8" y="1.8" width="10.4" height="9.4" rx="1.4" fill="none" stroke="currentColor" />
+    <path d="M.8 4.8h10.4M3.5.8v2M8.5.8v2" stroke="currentColor" fill="none" />
+  </svg>
+);
 
 interface NodoProps {
   texto: string;
   nota?: string;
-  cuenta: number;
+  cuenta?: number | string | null;
   activo: boolean;
-  abierto: boolean;
+  abierto?: boolean;
+  /** Muestra aria-expanded (el nodo despliega algo) */
+  expande?: boolean;
+  /** Nivel interior: más sangría */
+  hijo?: boolean;
+  icono?: ReactNode;
+  mes?: number;
   onClick: () => void;
+  desactivado?: boolean;
 }
-function Nodo({ texto, nota, cuenta, activo, abierto, onClick }: NodoProps) {
+function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado }: NodoProps) {
   return (
-    <button type="button" className={`${styles.tr} ${activo ? styles.on : ''} ${abierto ? styles.op : ''}`} onClick={onClick} aria-pressed={activo}>
-      <span className={styles.tw}>▶</span>
+    <button
+      type="button"
+      className={`${styles.tr} ${hijo ? styles.h2 : ''} ${activo ? styles.on : ''} ${abierto ? styles.op : ''}`}
+      onClick={onClick}
+      aria-pressed={activo}
+      aria-expanded={expande ? abierto : undefined}
+      data-mes={mes}
+      disabled={desactivado}
+    >
+      <span className={styles.tw} aria-hidden="true">{icono ?? (expande ? '▶' : null)}</span>
       <span className={styles.lb}>
         {texto}
         {nota && <small>{nota}</small>}
       </span>
-      <span className={styles.n}>{cuenta}</span>
+      {cuenta != null && <span className={styles.n}>{cuenta}</span>}
     </button>
   );
 }
@@ -165,10 +105,29 @@ function AtencionRed() {
   );
 }
 
-/** Árbol único: Todas las líneas · Línea 1…6 · Fuera de línea. Cambiar de línea con selección pide confirmación. */
+/** Árbol único: Periodo (semestres y meses con calendario) · Líneas · Fuera de línea */
 export function ArbolC3({ arbol }: { arbol: ArbolData }) {
-  const { seleccion, plegada, irA, alternarPlegado, plegar, limpiar, setCajaTramo } = useSeleccion();
-  const [pendiente, setPendiente] = useState<Destino | null>(null);
+  const { seleccion, rangoArbol: rango, setRango, lineaElegida, irA, limpiar, enFechaInicial, setCajaTramo } = useSeleccion();
+  const [semAbierto, setSemAbierto] = useState<Record<number, boolean>>({ 1: false, 2: false });
+  const [calMes, setCalMes] = useState<number | null>(null);
+  // Siempre hay fechas (las de la casilla de arriba), así que la guía solo pide la línea cuando falta
+  const guia = !lineaElegida && !semAbierto[1] && !semAbierto[2];
+  // El foco pasa al paso siguiente solo si el paso anterior se dio en el árbol (no desde una pestaña)
+  const llevarFoco = useRef(false);
+  const columna = useRef<HTMLDivElement>(null);
+  const grupoLineas = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const llevar = llevarFoco.current;
+    llevarFoco.current = false;
+    if (!llevar || !guia) return;
+    const el = grupoLineas.current;
+    el?.scrollIntoView?.({ block: 'nearest' });
+    (el?.querySelector<HTMLElement>('button[aria-pressed="true"]') ?? el?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+  }, [guia]);
+
+  // Año del período: el del rango elegido. Cuando haya datos de más de un año (2027) habrá que ofrecer el cambio de año aquí
+  const anio = Number(rango.desde.slice(0, 4));
+  const hoy = diaColombia(new Date().toISOString());
 
   // La caja del tramo elegido se publica para que la pestaña Red resalte su nodo
   const cajaDelTramo = (() => {
@@ -179,67 +138,116 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
     setCajaTramo(cajaDelTramo);
     return () => setCajaTramo(null);
   }, [cajaDelTramo, setCajaTramo]);
-  const hayDetalle = !!seleccion.cero || !!seleccion.tramo;
   const lineaSel = seleccion.linea;
   const bancoSel = seleccion.banco;
   const nada = !lineaSel && !bancoSel;
+  const hayAlgo = lineaElegida || !enFechaInicial || !!seleccion.cero || !!seleccion.tramo;
   const enLineas = arbol.lineas.reduce((n, l) => n + l.ceros.length, 0);
   const totalFuera = arbol.fuera.reduce((n, f) => n + f.ceros.length, 0);
 
-  // Clic en cualquier parte fuera de la línea abierta (su botón y sus casillas) repliega las casillas; la selección se conserva
-  const hayCasillas = (!!lineaSel || !!bancoSel) && !plegada;
-  useEffect(() => {
-    if (!hayCasillas) return;
-    const alClic = (e: MouseEvent) => {
-      const t = e.target as Element | null;
-      if (!t || !t.closest || t.closest('[data-nodoabierto]')) return;
-      plegar();
-    };
-    document.addEventListener('click', alClic, true);
-    return () => document.removeEventListener('click', alClic, true);
-  }, [hayCasillas, plegar]);
-
   const ir = (d: Destino) => {
-    if (d.linea === lineaSel && d.banco === bancoSel) {
-      if (d.linea || d.banco) alternarPlegado(); // segundo clic: repliega o abre, conserva CERO y tramo
-      return;
-    }
-    if (!hayDetalle) return irA(d);
-    setPendiente(d);
+    if ((d.linea || d.banco) && d.linea === lineaSel && d.banco === bancoSel) return;
+    irA(d);
   };
-  const nombreDestino = (d: Destino) => (d.linea ? `Línea ${d.linea}` : d.banco ? NOMBRE_BANCO[d.banco] : 'Todas las líneas');
 
-  const texto = textoSeleccion(seleccion);
+  // Fechas elegidas: se recogen el calendario y los meses, y, si falta la línea, la guía la pide
+  const alElegirFechas = (desde: string, hasta: string) => {
+    setRango(desde, hasta);
+    setSemAbierto({ 1: false, 2: false });
+    llevarFoco.current = !lineaElegida;
+  };
+  const cerrarCal = (volver: boolean) => {
+    const m = calMes;
+    setCalMes(null);
+    if (volver && m != null) columna.current?.querySelector<HTMLElement>(`[data-mes="${m}"]`)?.focus();
+  };
+  const textoMes = (m: number): string | null => {
+    const lo = rango.desde > idDia(anio, m, 1) ? rango.desde : idDia(anio, m, 1);
+    const fin = idDia(anio, m, diasDelMes(anio, m));
+    const hi = rango.hasta < fin ? rango.hasta : fin;
+    if (lo > hi) return null;
+    const a = Number(lo.slice(8));
+    const b = Number(hi.slice(8));
+    return a === b ? String(a) : `${a}–${b}`;
+  };
+
+  const ruta = partesRuta(rango, seleccion).join(' › ');
   return (
     <>
-      <div className={styles.colsc}>
-        <div className={`${styles.selchip} ${texto ? '' : styles.vacio}`} data-testid="selchip">
-          <span>{texto || 'Sin selección'}</span>
-          {texto && (
+      <div className={styles.colsc} ref={columna}>
+        <div className={styles.selchip} data-testid="selchip">
+          <span>{ruta}</span>
+          {hayAlgo && (
             <button type="button" className={styles.x} onClick={limpiar} aria-label="Limpiar selección" title="Limpiar selección (Esc)">
               ✕
             </button>
           )}
         </div>
         <div className={styles.th}>
+          <span>Periodo</span>
+          <span>{anio}</span>
+        </div>
+        <div className={styles.tree}>
+          {SEMESTRES.map((s) => {
+            const ab = semAbierto[s.id];
+            return (
+              <div key={s.id}>
+                <Nodo texto={s.nombre} cuenta={6} activo={false} abierto={ab} expande onClick={() => setSemAbierto((a) => ({ ...a, [s.id]: !a[s.id] }))} />
+                {ab &&
+                  s.meses.map((m) => {
+                    const t = textoMes(m);
+                    const futuro = idDia(anio, m, 1) > hoy;
+                    return (
+                      <div key={m}>
+                        <Nodo
+                          hijo
+                          mes={m}
+                          icono={ICONO_CAL}
+                          texto={MESES_ARBOL[m]}
+                          cuenta={t}
+                          activo={t != null}
+                          abierto={calMes === m}
+                          expande
+                          desactivado={futuro}
+                          onClick={() => (calMes === m ? cerrarCal(true) : setCalMes(m))}
+                        />
+                        {calMes === m && (
+                          <CalendarioArbol
+                            anio={anio}
+                            mes={m}
+                            rango={rango}
+                            hoy={hoy}
+                            onElegir={alElegirFechas}
+                            onCerrar={cerrarCal}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            );
+          })}
+        </div>
+        <div className={styles.th}>
           <span>Líneas</span>
           <span>{enLineas} CEROS</span>
         </div>
-        <div className={styles.tree}>
-          <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={nada} abierto={false} onClick={() => ir({ linea: null, banco: null })} />
+        <p className={guia ? styles.guia : styles.guiaVacia} role="status">
+          {guia && <><i aria-hidden="true">▼</i> Ahora elige una línea</>}
+        </p>
+        <div className={`${styles.tree} ${guia ? styles.guiado : ''}`} ref={grupoLineas}>
+          <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={nada} onClick={() => ir({ linea: null, banco: null })} />
           {arbol.lineas.map((l) => {
             const on = lineaSel === l.numero;
             return (
-              <div key={l.numero} className={styles.lin} data-nodoabierto={on && !plegada ? '1' : undefined}>
+              <div key={l.numero} className={styles.lin}>
                 <Nodo
                   texto={l.nombre || `Línea ${l.numero}`}
                   nota={`${l.ceros.filter(enMarcha).length} en marcha`}
                   cuenta={l.ceros.length}
                   activo={on}
-                  abierto={on && !plegada}
                   onClick={() => ir({ linea: l.numero, banco: null })}
                 />
-                {on && !plegada && <Casillas linea={l} ceros={l.ceros} />}
               </div>
             );
           })}
@@ -252,15 +260,13 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
           {arbol.fuera.map((f) => {
             const on = bancoSel === f.clave;
             return (
-              <div key={f.clave} className={styles.lin} data-nodoabierto={on && !plegada ? '1' : undefined}>
+              <div key={f.clave} className={styles.lin}>
                 <Nodo
                   texto={f.nombre || NOMBRE_BANCO[f.clave]}
                   cuenta={f.ceros.length}
                   activo={on}
-                  abierto={on && !plegada}
                   onClick={() => ir({ linea: null, banco: f.clave })}
                 />
-                {on && !plegada && <Casillas linea={null} ceros={f.ceros} />}
               </div>
             );
           })}
@@ -268,26 +274,6 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
         <AtencionRed />
       </div>
       <Senales arbol={arbol} />
-      {pendiente && (
-        <Emergente titulo={`¿Pasar a ${nombreDestino(pendiente)}?`} onCerrar={() => setPendiente(null)}>
-          <p className={styles.nota}>Se borrará la selección actual ({texto}).</p>
-          <div className={styles.fila}>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.pri}`}
-              onClick={() => {
-                irA(pendiente);
-                setPendiente(null);
-              }}
-            >
-              Aceptar
-            </button>
-            <button type="button" className={styles.btn} onClick={() => setPendiente(null)}>
-              Cancelar
-            </button>
-          </div>
-        </Emergente>
-      )}
     </>
   );
 }

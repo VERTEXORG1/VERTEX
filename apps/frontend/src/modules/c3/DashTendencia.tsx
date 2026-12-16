@@ -178,7 +178,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
                 <path d={`M0 ${dim.h - 22}H${Math.max(200, dim.w - 46)}`} className={styles.dbax} />
               </svg>
             </div>
-            <div className={styles.dbav}><span>Elige un CERO en el árbol</span></div>
+            <div className={styles.dbav}><span>Elige un equipo</span></div>
           </>)
           : s ? <Trazo s={s} rango={rango} det={det} w={dim.w} h={dim.h - (det ? 9 : 0)} bloques={bloques} />
           : estado.status === 'error' ? <div className={styles.err} role="alert">{estado.message}{estado.reintentar && <BotonReintentar onClick={estado.reintentar} />}</div>

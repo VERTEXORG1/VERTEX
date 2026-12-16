@@ -4,7 +4,7 @@ import type { ResumenRespuesta, SeriesRespuesta, VariableSerie } from '../../con
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
-/** Rango por defecto: los datos reales son de julio de 2026 */
+/** Rango de respaldo de SeleccionProvider; la página entra con el último mes con datos (`ultimoMes`) */
 export const DESDE_INICIAL = '2026-07-01';
 export const HASTA_INICIAL = '2026-07-31';
 
@@ -27,6 +27,12 @@ const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', ye
 export function diaColombia(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : fmtDia.format(d);
+}
+
+/** Último mes con datos, del día 1 al último día con lecturas. Una lectura justo a medianoche cierra el día anterior */
+export function ultimoMes(ultimaLectura: string): { desde: string; hasta: string } {
+  const hasta = diaColombia(new Date(new Date(ultimaLectura).getTime() - 60_000).toISOString());
+  return { desde: `${hasta.slice(0, 7)}-01`, hasta };
 }
 
 /** Suma `n` días a un día AAAA-MM-DD */

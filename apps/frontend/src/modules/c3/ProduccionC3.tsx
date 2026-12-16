@@ -17,6 +17,7 @@ import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
+import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import './produccion/prod.css';
@@ -261,6 +262,7 @@ function Proceso({ id, periodo, cero, onCero, delMes }: { id: number; delMes?: {
   const est = useBackend(`prodlote|${id}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchLoteC3(id, periodo, s));
   const D = est.status === 'data' ? est.data : null;
   const svg = useMemo(() => (D ? procesoSvg(D) : ''), [D]);
+  useMotores();
   if (est.status === 'error') return <p className="prd-aviso" role="alert">{est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}</p>;
   if (!D) return <p className="prd-aviso" role="status">Cargando el lote…</p>;
   const L = D.lote;
@@ -281,7 +283,7 @@ function Proceso({ id, periodo, cero, onCero, delMes }: { id: number; delMes?: {
         <tbody>
           {D.ceros.slice(0, MAX_FILAS).map((c) => (
             <tr key={c.cero} className={`prd-cerobtn ${cero === c.cero ? 'prd-sel' : ''}`} aria-selected={cero === c.cero} onClick={() => onCero?.(c.cero, L.linea)}>
-              <td>{c.cero}</td><td>{c.caja ?? '—'}</td><td className="prd-r">{fx(c.kwh)}</td><td className="prd-r">{fx(c.horas, 1)}</td><td className="prd-r">{fx(c.arranques)}</td>
+              <td>{c.cero}{conM(c.cero)}</td><td>{c.caja ?? '—'}</td><td className="prd-r">{fx(c.kwh)}</td><td className="prd-r">{fx(c.horas, 1)}</td><td className="prd-r">{fx(c.arranques)}</td>
             </tr>
           ))}
           {!D.ceros.length && <tr><td colSpan={5} className="prd-f" style={{ color: 'var(--mute)' }}>Sin CEROS en el período.</td></tr>}
@@ -410,7 +412,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
   const lotesCaja = filaCaja?.lotesMes ?? [];
   const caja = (t: string, b: React.ReactNode, i?: string, color?: string) => (
     <div key={t} title={`${t}: ${typeof b === 'string' || typeof b === 'number' ? b : ''}${i ? ` · ${i}` : ''}`}>
-      <small>{t}</small><b style={color ? { color } : undefined}>{b}</b>{i != null && <i>{i}</i>}
+      <small>{t}</small><b style={color ? { color } : undefined}>{b}{i != null && <i>{i}</i>}</b>
     </div>
   );
   // Recuadro de m²: todas las líneas; con línea elegida, esa línea; con lote elegido, ese lote (siempre del mes de la pestaña)

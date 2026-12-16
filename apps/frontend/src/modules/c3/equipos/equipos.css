@@ -176,3 +176,4 @@
 
 .vxEquipos.eqFranja{display:flex;align-items:center;gap:12px}
 .vxEquipos.eqFranja .eqSubsHost{display:contents}
+.vxEquipos.eqFranja .eqCaja{flex:0 1 auto;min-width:0}

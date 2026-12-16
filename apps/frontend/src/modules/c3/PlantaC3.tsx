@@ -14,10 +14,11 @@ import { BANCO_DE, construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA, crearPlanta } from './planta/plantaSvg';
 import type { EstadoPlanta } from './planta/plantaSvg';
 import { fetchMomentos } from './momento.service';
+import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { EnFranja } from './franja';
-import { RecorridoC3, mesDeTab } from './recorrido';
-import { diaCol, nombreYm, rangoMes } from './energia/datosEnergia';
+import { mesDeTab } from './recorrido';
+import { FraseLote } from './planta/FraseLote';
 import { fetchProduccionC3 } from './produccion/prod.service';
 import type { RespuestaProduccionC3 } from '../../contracts/produccion';
 import './planta/planta.css';
@@ -38,8 +39,6 @@ interface Props {
   /** El mismo flujo pedido con el lote elegido (la fila de su línea es de ese lote) */
   filasLote?: FilaProd[] | null;
   onLote?: (id: number | null) => void;
-  /** Cambia el mes de la pestaña */
-  onRango?: (desde: string, hasta: string) => void;
 }
 
 type FilaProd = RespuestaProduccionC3['flujo']['filas'][number];
@@ -50,10 +49,10 @@ const CLAVES = '[data-toast],[data-cerrar],[data-pz],[data-ficha],[data-tab],[da
  * Planta: reproducción fiel de la pestaña del boceto C3 (strip, vista general con líneas y bancos, vista de línea,
  * vista de banco y vista de caja con el dibujo oficial), alimentada con datos reales (datosPlanta.ts).
  */
-export function PlantaVista({ arbol, planta, equipos = null, momentos = null, onIrPestana, filas = null, filasLote = null, onLote, onRango }: Props) {
-  const { seleccion, irA, elegirCero, periodo } = useSeleccion();
+export function PlantaVista({ arbol, planta, equipos = null, momentos = null, onIrPestana, filas = null, filasLote = null, onLote }: Props) {
+  const { seleccion, irA, elegirCero, periodo, equipo } = useSeleccion();
+  useMotores(); // «1M» / «2M»: vuelve a dibujar al llegar el dato
   const [loteE, setLoteE] = useState<{ linea: number; id: number } | null>(null);
-  useEffect(() => { onLote?.(loteE?.id ?? null); }, [loteE]); // eslint-disable-line react-hooks/exhaustive-deps
   const datos = useMemo(() => construirDatos(arbol, planta, equipos, momentos), [arbol, planta, equipos, momentos]);
 
   const [caja, setCaja] = useState<string | null>(null);
@@ -95,20 +94,17 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
   const html = P.encabezado() + `<div class="plVista">${P.vistaPlanta()}</div>`;
   const fichaHtml = P.fichaHtml();
   const infoFranja = P.infoFranja();
-  // Recorrido: Mes → Línea (solo activas) → Lote (los de esa línea en el mes)
+  // Oración de la franja: la línea y las fechas vienen del árbol; aquí solo se elige el lote (entra el primero del período)
   const mes = mesDeTab(periodo);
   const lin = estado.linea ? datos.LINEAS.find((l) => l.n === estado.linea) ?? null : null;
   const lotes = lin ? filas?.find((f) => f.linea === lin.n)?.lotesMes ?? [] : [];
-  const loteEl = loteE && lin && loteE.linea === lin.n ? lotes.find((l) => l.loteId === loteE.id) ?? null : null;
-  // Con lote elegido, piezas/min y CEROS son los de ese lote en el mes; mientras llegan, «—»
-  const filaL = lin ? (loteEl ? filasLote?.find((f) => f.loteElegidoId === loteEl.loteId) : filas?.find((f) => f.linea === lin.n)) ?? null : null;
-  const producto = loteEl ? `${loteEl.producto} ${loteEl.formato}`.trim() : filaL?.lote && filaL.lote.codigo === lin?.lote ? `${filaL.lote.producto} ${filaL.lote.formato}`.trim() : lin?.prod ?? '';
-  const ppm = filaL?.ppm ?? (!loteEl && lin && Number.isFinite(lin.ppm) ? lin.ppm : null);
-  const enMarcha = lin ? Object.values(datos.CEROS).filter((c) => c.linea === lin.n && c.estado === 'marcha').length : 0;
-  const mesTxt = mes.ym ? nombreYm(mes.ym).toLowerCase() : mes.texto || '—';
-  const resumen = lin
-    ? [`Línea ${lin.n}`, [loteEl?.codigo ?? lin.lote ?? 'sin lote', producto].filter(Boolean).join(' '), `${ppm != null ? Math.round(ppm) : '—'} piezas/min`, mesTxt, `${loteEl ? filaL?.lote?.ceros.length ?? '—' : enMarcha} CEROS en marcha`].join(' → ')
-    : ['Todas las líneas', mesTxt].join(' → ');
+  const loteAct = lotes.find((l) => loteE?.linea === lin?.n && l.loteId === loteE?.id) ?? lotes[0] ?? null;
+  const loteId = loteAct?.loteId ?? null;
+  useEffect(() => { onLote?.(loteId); }, [loteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Piezas por minuto y CEROS son los del lote, no los de la línea; mientras llegan, «—»
+  const filaL = loteId != null ? filasLote?.find((f) => f.loteElegidoId === loteId) ?? null : null;
+  // Los tramos no se asignan a lotes: se cuentan los activos de la línea
+  const tramosAct = lin ? arbol.lineas.find((l) => l.numero === lin.n)?.tramos.filter((t) => t.activo).length : undefined;
   const legado = !!estado.caja || (!estado.linea && !!estado.fuera);
 
   // Escenas animadas del dibujo oficial: se montan cuando cambia el dibujo; un solo bucle de animación
@@ -188,17 +184,10 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
   return (
     <div ref={raiz} className={'vxPlanta' + (fichaHtml ? ' conFicha' : '')} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclear} role="presentation">
       <EnFranja>
-        <RecorridoC3
-          informativo resumen={resumen} ym={mes.ym} linea={lin?.n ?? null}
-          onMes={(ym) => { const g = rangoMes(ym, diaCol(Date.now())); onRango?.(g.desde, g.hasta); setLoteE(null); }}
-          lineas={datos.LINEAS.filter((l) => l.activa).map((l) => l.n)}
-          onLinea={(n) => { setLoteE(null); irA({ linea: n }); }}
-          tercero={{
-            titulo: 'Lote', valor: loteEl?.codigo ?? lin?.lote ?? null, directo: true,
-            grupos: [{ clave: 'lotes', etiqueta: 'Lotes', opciones: lin
-              ? lotes.map((l) => ({ clave: String(l.loteId), texto: `${l.codigo} · ${l.producto} ${l.formato}`, marcada: l.loteId === loteEl?.loteId, onElegir: () => setLoteE({ linea: lin.n, id: l.loteId }) }))
-              : [{ clave: 'x', texto: 'Elige primero una línea', gris: true, onElegir: () => undefined }] }],
-          }}
+        <FraseLote
+          linea={lin?.n ?? null} ym={mes.ym} texto={mes.texto} lotes={lotes} elegido={loteAct} codigo={lin?.lote || null}
+          tipo={equipo} equipos={(equipo === 'TRAMOS' ? tramosAct : filaL?.lote?.ceros.length) ?? null} ppm={filaL?.ppm ?? null}
+          onLote={(id) => { if (lin) setLoteE({ linea: lin.n, id }); }}
         />
         {legado && infoFranja && <span className="plFranja" dangerouslySetInnerHTML={{ __html: infoFranja }} />}
       </EnFranja>
@@ -210,7 +199,7 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
   );
 }
 
-export function PlantaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; onIrPestana?: Props['onIrPestana']; onRango?: Props['onRango'] }) {
+export function PlantaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestana?: Props['onIrPestana'] }) {
   const admin = puedeVerConsola() || DEMO_MODE;
   const planta = useBackend(admin ? 'planta-c3' : null, () => leerPlanta());
   const equipos = useBackend('equipos-c3', (s) => fetchEquipos(s));
@@ -220,7 +209,7 @@ export function PlantaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; on
   const prod = useBackend(periodo ? `pl-lotes|${periodo.desde}|${periodo.hasta}` : null, (s) => fetchProduccionC3(periodo, null, s));
   const [lote, setLote] = useState<number | null>(null);
   const prodLote = useBackend(periodo && lote != null ? `pl-lote|${lote}|${periodo.desde}|${periodo.hasta}` : null, (s) => fetchProduccionC3(periodo, lote, s));
-  // Al cambiar de mes la vista sigue montada (el botón de recorrido queda abierto) y los datos quedan en «sin dato» hasta que llegan
+  // Al cambiar de mes la vista sigue montada y los datos quedan en «sin dato» hasta que llegan
   const visto = useRef(false);
   if (momentos.status === 'data') visto.current = true;
   if (momentos.status === 'loading' && !visto.current) return <p className={styles.nota}>Cargando…</p>;
@@ -239,5 +228,5 @@ export function PlantaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; on
         {planta.reintentar && <BotonReintentar onClick={planta.reintentar} />}
       </div>
     );
-  return <PlantaVista arbol={arbol} planta={planta.status === 'data' ? planta.data : null} equipos={equipos.status === 'data' ? equipos.data : null} momentos={momentos.status === 'data' ? momentos.data : null} onIrPestana={onIrPestana} filas={prod.status === 'data' ? prod.data.flujo.filas : null} filasLote={prodLote.status === 'data' ? prodLote.data.flujo.filas : null} onLote={setLote} onRango={onRango} />;
+  return <PlantaVista arbol={arbol} planta={planta.status === 'data' ? planta.data : null} equipos={equipos.status === 'data' ? equipos.data : null} momentos={momentos.status === 'data' ? momentos.data : null} onIrPestana={onIrPestana} filas={prod.status === 'data' ? prod.data.flujo.filas : null} filasLote={prodLote.status === 'data' ? prodLote.data.flujo.filas : null} onLote={setLote} />;
 }

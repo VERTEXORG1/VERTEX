@@ -7,6 +7,7 @@
  * Todo bucle de dibujo tiene tope (6 líneas, MAX_VENT ventiladores, MAX_SERIES, MAX_SEGS).
  */
 import type { EnergiaCero, LoteOpcion, PrecioProducto, RespuestaEnergiaC3 } from '../../../contracts/energia';
+import { conM } from '../motores';
 import { OFFSET_COLOMBIA_MS } from '../../../shared/hora/horaColombia';
 import {
   LCOLV, MAX_SEGS, MAX_SERIES, MESES_CORTOS, cerosDeLinea, diaMes, etiquetaMes, filaInforme, filaOport, lineasDe, mesesMedidores, nombreMes, posMes, suma,
@@ -85,8 +86,8 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
   const off = E.off ?? VACIO;
   const equipos = (R as RespuestaEnergiaC3 & { equipos?: EquipoResp[] }).equipos ?? [];
   const itemsDe = (tipo: TipoEq): ItemEq[] => {
-    const de = equipos.filter((q) => q.tipo === tipo).slice(0, 400).map((q): ItemEq => ({ id: q.codigo, n: q.nombre || q.codigo, linea: q.linea ?? null, kwh: q.kwh ?? null, h: q.horas ?? null, por: q.porLinea ?? [] }));
-    if (tipo === 'CERO' && !de.length) return R.flujo.ceros.slice(0, 400).map((c): ItemEq => ({ id: c.cero, n: c.cero, linea: c.linea, kwh: c.kwh, h: c.horas, por: [] }));
+    const de = equipos.filter((q) => q.tipo === tipo).slice(0, 400).map((q): ItemEq => ({ id: q.codigo, n: (q.nombre || q.codigo) + (tipo === 'CERO' ? conM(q.codigo) : ''), linea: q.linea ?? null, kwh: q.kwh ?? null, h: q.horas ?? null, por: q.porLinea ?? [] }));
+    if (tipo === 'CERO' && !de.length) return R.flujo.ceros.slice(0, 400).map((c): ItemEq => ({ id: c.cero, n: c.cero + conM(c.cero), linea: c.linea, kwh: c.kwh, h: c.horas, por: [] }));
     return de;
   };
   const ITEMS = new Map<TipoEq, ItemEq[]>(TIPOS_EQ.map(([k]) => [k, itemsDe(k)]));
@@ -200,8 +201,8 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
       }
       cerosDeLinea(R, n).forEach((c: EnergiaCero, j: number) => {
         const x = 970 + j * 55, y = cy - 8, kc = c.kwh, gira = L.activa && c.enMarcha, fc = kc != null && kc > 0 ? '#F2C94C' : '#35505A', marcado = enOn('CERO', c.cero);
-        const tip = `${c.cero} · ${fk(kc)} kWh${xh(kc, c.horas) === '—' ? '' : '\n' + xh(kc, c.horas) + ' kWh por hora encendido'}\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
-        s += `<g class="ene-ven" data-cero="${esc(c.cero)}" data-linea="${n}" role="button" tabindex="0" aria-label="${esc(c.cero)}" style="cursor:pointer" opacity="${marcado ? 1 : 0.25}"><title>${esc(tip)}</title>${enFan(x, y, gira && marcado, fc, 17 / 11)}${c0 && c0 === c.cero ? `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
+        const tip = `${c.cero}${conM(c.cero)} · ${fk(kc)} kWh${xh(kc, c.horas) === '—' ? '' : '\n' + xh(kc, c.horas) + ' kWh por hora encendido'}\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
+        s += `<g class="ene-ven" data-cero="${esc(c.cero)}" data-linea="${n}" role="button" tabindex="0" aria-label="${esc(c.cero)}" style="cursor:pointer" opacity="${marcado ? 1 : 0.25}"><title>${esc(tip)}</title>${enFan(x, y, gira && marcado, fc, 17 / 11)}${conM(c.cero) ? `<text x="${x}" y="${y + 30}" text-anchor="middle" font-size="9" fill="#2BE0F0">${conM(c.cero).trim()}</text>` : ''}${c0 && c0 === c.cero ? `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
       });
       s += '</g>';
     });

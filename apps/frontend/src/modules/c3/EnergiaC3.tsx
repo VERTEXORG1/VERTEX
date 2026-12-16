@@ -10,6 +10,7 @@ import { fetchEnergia } from './energia/energia.service';
 import { EnFranja } from './franja';
 import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
+import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import './energia/energia.css';
@@ -51,9 +52,10 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   const [caja, setCaja] = useState<CajaAbierta | null>(null);
   const [rh, setRh] = useState(124);
   const raiz = useRef<HTMLDivElement>(null);
+  const motores = useMotores();
   const r = useMemo(
     () => crearEnergia(datos ?? VACIA, { sub, modo, loteSel, lotes, linea, cero, cargando: cargando && !datos, off, abiertos, rh }),
-    [datos, sub, modo, loteSel, lotes, linea, cero, cargando, off, abiertos, rh],
+    [datos, sub, modo, loteSel, lotes, linea, cero, cargando, off, abiertos, rh, motores],
   );
   // Un menú a la vez; se cierran con clic fuera y Escape (el Escape no llega a «limpiar» de C3Page)
   useCierraAfuera(dd != null, () => setDd(null), '[data-endrop]');

@@ -8,6 +8,7 @@
  */
 import type { DatosPlanta } from '../planta/datosPlanta';
 import { crearPlanta } from '../planta/plantaSvg';
+import { conM } from '../motores';
 import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, fechaHoraCorta, modeloMotor, motorDe, num } from './datosEquipos';
 
@@ -173,7 +174,7 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     let h = '';
     if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" disabled title="Pendiente: sin ruta en el backend">Confirmar revisión</button></div>`;
     const fit = S.pieza || S.sub !== 'resumen';   /* fuera de Resumen la pantalla no se desplaza */
-    h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
+    h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)}${conM(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
       ${escena({ cj: c.caja, c: c.doble ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), datosTit: F?.ultimas?.[0]?.instante ? `LECTURA ${fechaHoraCorta(F.ultimas[0].instante)}` : 'SIN LECTURAS', maxh: '' })}
       <div class="eqclic">Clic en una pieza para ver su serie y su historial.</div></div></div>
     <div class="eqder">

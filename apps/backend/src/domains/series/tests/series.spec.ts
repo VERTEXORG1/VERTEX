@@ -163,4 +163,11 @@ describe('estados y ciclos', () => {
     expect(c.map((x) => [x.romano, x.inicio.toISOString(), x.completo])).toEqual([
       ['I', '2026-07-01T00:00:00.000Z', true], ['II', '2026-07-21T15:05:00.000Z', false]]);
   });
+  it('un mantenimiento anterior al primer dato también abre ciclo (caso CERO-058)', () => {
+    const c = construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), d('2026-07-21T13:05:00Z'), [d('2026-07-05T22:10:00Z')]);
+    expect(c.map((x) => [x.romano, x.inicio.toISOString(), x.completo])).toEqual([
+      ['I', '2026-07-01T05:00:00.000Z', true], ['II', '2026-07-05T22:10:00.000Z', false]]);
+    // Sin mantenimiento previo, el primero arranca en el primer dato
+    expect(construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), d('2026-07-21T13:05:00Z'), [])[0].inicio.toISOString()).toBe('2026-07-21T13:05:00.000Z');
+  });
 });

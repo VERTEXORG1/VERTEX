@@ -5,6 +5,7 @@
  * Todo bucle de dibujo tiene tope (grupos fijos, MAX_POR_GRUPO, 60 marcas del reloj).
  */
 import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento } from '../../../contracts/mantenimiento';
+import { conM, marcaM } from '../motores';
 import { formatearDiaMes, formatearFechaHora } from '../../../shared/hora/horaColombia';
 import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, POR_RENGLON, duracionMin, filasPorCero, frac, ultimaOrden } from './datosMant';
 
@@ -69,7 +70,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
         const cx = 66 + (j % POR_RENGLON) * 57, fd = fCal(x), fhh = frac(x.horasCiclo, x.cadaHoras), sel = x.cero === E.sel;
         // Pendientes: titila en rojo suave; el CERO elegido lleva su aro cian y no titila
         const pend = !sel && (x.pendientes ?? 0) > 0 ? `<circle class="vxm-pend" cx="${cx}" cy="${y}" r="25" fill="rgba(255,84,104,.22)" stroke="#FF5468" stroke-width="1.5"/>` : '';
-        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/>${pend}<g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${numCero(x)}</text>${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)} · SAP ${fx(hCal(x))} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales${(x.pendientes ?? 0) > 0 ? ` · ${x.pendientes} pendientes` : ''}</title></g>`;
+        m += `<g class="tm" data-mant="${esc(x.cero)}"><circle cx="${cx}" cy="${y}" r="27" fill="#000" fill-opacity="0"/>${pend}<g class="tmv">${anillo(cx, y, 18, 4, fd, colSap(fd))}${anillo(cx, y, 12, 3, fhh, colCiclo(fhh))}<text x="${cx}" y="${y + 3.5}" text-anchor="middle" font-family="Consolas,monospace" font-size="9" fill="${sel ? '#2BE0F0' : '#DCE6E2'}">${numCero(x)}</text>${marcaM(x.cero) ? `<text x="${cx}" y="${y + 28}" text-anchor="middle" font-family="Consolas,monospace" font-size="8" font-weight="700" fill="#2BE0F0">${marcaM(x.cero)}</text>` : ''}${sel ? `<circle cx="${cx}" cy="${y}" r="24" fill="none" stroke="#2BE0F0" stroke-width="1.5"/>` : ''}</g><title>${esc(x.cero)}${conM(x.cero)} · SAP ${fx(hCal(x))} de ${x.cadaDias == null ? '—' : fx(x.cadaDias * 24)} h calendario · VERTEX ${fh(x.horasCiclo)} de ${fh(x.cadaHoras)} reales${(x.pendientes ?? 0) > 0 ? ` · ${x.pendientes} pendientes` : ''}</title></g>`;
       });
       fila += renglones[gi];
     });
@@ -127,7 +128,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     const datos = k && k !== 'cargando' && k !== 'error' ? k : null;
     const fm = (v: number | null, u: string) => (v == null ? '—' : fx(v, 1) + ' ' + u);
     const colCump = (v: number | null) => (v == null ? '' : `color:${v < 80 ? 'var(--warn)' : 'var(--ok)'}`);
-    const fila = (lab: string, x: KpiFila | null) => `<tr><td>${esc(lab)}</td><td class="r">${x ? fh(x.horasMarcha) : '—'}</td><td class="r">${x ? fx(x.fallas) : '—'}</td><td class="r">${x ? fm(x.mtbf, 'h') : '—'}</td><td class="r">${x ? fm(x.mttr, 'h') : '—'}</td><td class="r" style="${x ? colCump(x.preventivoATiempo) : ''}">${x?.preventivoATiempo == null ? '—' : fx(x.preventivoATiempo) + ' %'}</td></tr>`;
+    const fila = (lab: string, x: KpiFila | null) => `<tr><td>${esc(lab.replace(/^CERO-\d+/, (m) => m + conM(m)))}</td><td class="r">${x ? fh(x.horasMarcha) : '—'}</td><td class="r">${x ? fx(x.fallas) : '—'}</td><td class="r">${x ? fm(x.mtbf, 'h') : '—'}</td><td class="r">${x ? fm(x.mttr, 'h') : '—'}</td><td class="r" style="${x ? colCump(x.preventivoATiempo) : ''}">${x?.preventivoATiempo == null ? '—' : fx(x.preventivoATiempo) + ' %'}</td></tr>`;
     const cab = (t: string) => `<thead><tr><th>${t}</th><th class="r">Horas de marcha</th><th class="r">Fallas</th><th class="r">MTBF</th><th class="r">MTTR</th><th class="r">Preventivo a tiempo</th></tr></thead>`;
     const tot = datos?.planta ?? null;
     const lin = datos?.porLinea.length ? datos.porLinea.map((x) => fila(x.etiqueta, x)).join('') : `<tr><td colspan="6">${k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : '—'}</td></tr>`;
@@ -155,7 +156,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     cols.forEach(([n, col]) => {
       h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}</div>`;
       R.ordenes.filter((o) => o.columna === n).slice(0, 200).forEach((o) => {
-        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.intervencion_num)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
+        h += `<div class="eslabon" style="margin:8px 18px 8px 0;display:block;border-left:3px solid ${col}"><small>${esc(o.numeroSap ?? o.intervencion_num)} · ${esc(o.tipo)}</small><b class="mono">${esc(o.cero)}${conM(o.cero)}</b><div style="color:var(--mute);font-size:11px">${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
       });
       h += '</div>';
     });
@@ -184,11 +185,11 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     if (E.sub === 'ordenes') return ordenesMant();
     if (E.sub === 'rep') return repuestosMant();
     const titMapa = `Mapa de desgaste · ${dibujados} CEROS${sinDibujar > 0 ? ` (${sinDibujar} sin dibujar)` : ''} · aro exterior horas calendario SAP · aro interior horas reales VERTEX${alCorte}`;
-    const eligeUno = `<p class="nota">Elige un CERO en el árbol o en el mapa</p>`;
+    const eligeUno = `<p class="nota">Elige un CERO en el mapa</p>`;
     let h = '';
     if (R.mesCerrado) h += `<div class="mes on">Mes cerrado: las horas salen de ResumenMensualEquipo (seg_marcha del mes).</div>`;
     const der = c
-      ? `<span class="mt">${esc(c.cero)} · calendario SAP contra horas reales</span>${reloj(c)}
+      ? `<span class="mt">${esc(c.cero)}${conM(c.cero)} · calendario SAP contra horas reales</span>${reloj(c)}
     ${capsula(c)}
     <div class="row" style="margin-top:10px"><button class="btn pri" data-toast="Aviso: la creación de la orden preventiva (IntervencionesMantenimiento) aún no está disponible">Programar orden SAP</button><button class="btn" data-eq="${esc(c.cero)}">Ver equipo →</button></div>`
       : `<span class="mt">Calendario SAP contra horas reales</span>${E.cargando ? '<p class="nota">Cargando…</p>' : eligeUno}`;

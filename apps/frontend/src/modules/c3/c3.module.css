@@ -63,8 +63,8 @@
 .menuIt { text-align: left; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 12.5px; cursor: pointer; }
 .menuIt:hover, .menuIt:focus-visible { background: var(--pan2); color: var(--dat); }
 
-/* cabecera de la pestaña (59 px) */
-.hd { grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
+/* cabecera de la pestaña (59 px); --altoCaja: alto único del recuadro de datos en todas las pestañas */
+.hd { --altoCaja: 40px; grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
 .hdPestana { padding-top: 12px; }
 .hd h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
 .ruta { color: var(--mute); font-size: 12px; }
@@ -94,18 +94,61 @@
 
 /* etiqueta de selección */
 .selchip { margin: 8px 10px 0; padding: 5px 8px 5px 10px; border: 1px solid var(--dat); border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
-.vacio { border-color: var(--ln2); color: var(--mute); font-weight: 400; }
+.selchip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x { margin-left: auto; border: 0; background: none; color: var(--mute); cursor: pointer; font-size: 14px; line-height: 1; }
 .x:hover { color: var(--ink); }
 
-/* casillas CERO y Tramo */
-.gfil { font-size: 11px; color: var(--mute); padding: 2px 0 6px; }
-.gfila { padding: 3px 12px 3px calc(8px + 2.3 * 15px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; align-items: center; }
-.gfila label { min-width: 34px; }
-.gfila:hover, .gfila:focus-within, .gfilaSel { background: #123039; box-shadow: inset 2px 0 0 var(--dat); }
-.lin:has(.gfila:hover, .gfila:focus-within, .gfilaSel) > .tr.on { background: none; box-shadow: none; }
-.sel { width: 100%; background: var(--bg2); border: 1px solid var(--ln2); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
-.ceroInactivo { opacity: .45; color: var(--dim); }
+/* guía tras elegir las fechas: señala que el paso siguiente es la línea */
+.guiaVacia { margin: 0; }
+.guia { margin: 2px 10px 4px; padding: 5px 10px; border: 1px solid var(--dat); border-radius: 6px; background: color-mix(in srgb, var(--dat) 12%, transparent); color: var(--dat); font-size: 12px; font-weight: 600; }
+.guia i { display: inline-block; margin-right: 6px; font-style: normal; font-size: 10px; animation: guiaBaja 0.9s ease-in-out infinite; }
+.guiado > .lin > .tr { animation: guiaPaso 1.8s ease-in-out infinite; }
+.guiado > .lin:nth-child(3) > .tr { animation-delay: 0.12s; }
+.guiado > .lin:nth-child(4) > .tr { animation-delay: 0.24s; }
+.guiado > .lin:nth-child(5) > .tr { animation-delay: 0.36s; }
+.guiado > .lin:nth-child(6) > .tr { animation-delay: 0.48s; }
+.guiado > .lin:nth-child(7) > .tr { animation-delay: 0.6s; }
+@keyframes guiaBaja { 50% { transform: translateY(4px); } }
+@keyframes guiaPaso { 0%, 45%, 100% { box-shadow: none; } 15% { box-shadow: inset 3px 0 0 var(--dat), inset 0 0 0 100px color-mix(in srgb, var(--dat) 12%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .guia i, .guiado > .lin > .tr { animation: none; } }
+
+/* calendario: se despliega dentro del árbol, bajo su mes (boceto 15/12/2026) */
+.h2 { padding-left: calc(8px + 4 / 3 * 15px + 18px); }
+.tw svg { width: 11px; height: 11px; color: var(--dim); }
+.tr.on .tw svg, .tr:hover .tw svg { color: var(--dat); }
+.tr:disabled { opacity: 0.4; cursor: not-allowed; }
+.tr:disabled:hover { background: none; }
+.tr:focus-visible, .dia:focus-visible, .mc:focus-visible, .x:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
+.op > .tw:has(svg) { transform: none; }
+.cal { margin: 3px 10px 8px 30px; background: var(--bg); border: 1px solid var(--ln2); border-radius: 6px; padding: 8px 8px 6px; color: var(--ink); }
+.calFlota { position: fixed; z-index: 200; width: 270px; }
+.calFlota .cal { margin: 0; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+.calMes { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 4px; font-size: 13px; color: var(--ink); }
+.calMes button { border: 0; background: none; color: var(--dat); font-size: 16px; line-height: 1; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
+.calMes button:disabled { color: var(--dim); cursor: default; }
+.calSub { font-size: 11.5px; color: var(--mute); margin: 0 4px 6px; min-height: 16px; }
+.calSem, .calDias { display: grid; grid-template-columns: repeat(7, 1fr); }
+.calSem span { text-align: center; font-size: 10px; letter-spacing: 0.1em; color: var(--dim); padding: 2px 0 4px; font-weight: 600; }
+.calSem span:nth-child(n + 6) { color: var(--mute); }
+.dia { height: 28px; border: 0; background: none; position: relative; font: 13px var(--f); color: var(--ink); display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
+.dia > span { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.fs > span { color: var(--mute); }
+.dia:hover:not(:disabled) > span { background: var(--pan2); box-shadow: inset 0 0 0 1px var(--ln2); }
+.hoy > span { box-shadow: inset 0 0 0 1px var(--qry); }
+.rg::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; bottom: 2px; background: color-mix(in srgb, var(--dat) 18%, transparent); }
+.rg.pv::before { background: color-mix(in srgb, var(--dat) 10%, transparent); }
+.lun.rg::before { border-radius: 15px 0 0 15px; left: 2px; }
+.dom.rg::before { border-radius: 0 15px 15px 0; right: 2px; }
+.ini::before { left: 50%; border-radius: 0; }
+.fin::before { right: 50%; border-radius: 0; }
+.ini.fin::before { display: none; }
+.ini > span, .fin > span { background: var(--dat); color: var(--bg); font-weight: 700; }
+.dia:disabled { color: var(--dim); opacity: 0.35; cursor: not-allowed; }
+.calPie { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ln); }
+.cal .mc { border: 0; background: none; color: var(--dat); font-size: 12px; padding: 3px 6px; border-radius: 4px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mc:hover:not(:disabled) { background: color-mix(in srgb, var(--dat) 12%, transparent); }
+.mc:disabled { opacity: 0.4; cursor: not-allowed; }
+.calTip { font-size: 10.5px; color: var(--dim); }
 
 /* señales al pie */
 .ley { flex: none; margin-top: auto; padding: 0 0 6px; border-top: 1px solid var(--ln); font-size: 12px; color: var(--mute); }
@@ -169,8 +212,6 @@
 .claro .logo, .claro .top, .claro .col { --bg: #17294b; --bg2: #17294b; --pan: #1f3864; --pan2: #284677; --ln: rgba(255, 255, 255, 0.14); --ln2: rgba(255, 255, 255, 0.24); --ink: #ffffff; --mute: rgba(255, 255, 255, 0.72); --dim: rgba(255, 255, 255, 0.5); --dat: #35e0d2; --ok: #5fe29a; --warn: #ffb547; --err: #ff5468; --qry: #ffb547; --off: #90a4ae; }
 .claro .logo { background-color: #1f3864; }
 .claro .tabOn, .claro .tabOn:hover { background: linear-gradient(180deg, #284677, #1f3864); box-shadow: inset 0 0 0 1px rgba(53, 224, 210, 0.35); }
-.claro .gfila:hover, .claro .gfila:focus-within, .claro .gfilaSel { background: rgba(255, 255, 255, 0.14); box-shadow: inset 2px 0 0 #35e0d2; }
-.claro .lin:has(.gfila:hover, .gfila:focus-within, .gfilaSel) > .tr.on, .claro .lin:has(.gfila:hover, .gfila:focus-within, .gfilaSel) > .tr.on:hover { background: none; box-shadow: none; }
 .claro .tr.on, .claro .tr.on:hover { background: rgba(255, 255, 255, 0.14); box-shadow: inset 2px 0 0 #35e0d2; }
 .claro .main { background-color: #e8eef3; background-image: linear-gradient(rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(rgba(13, 43, 56, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.15) 1px, transparent 1px); background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px; }
 .claro .hd { background: rgba(255, 255, 255, 0.88); border-bottom-color: #d3dde6; }

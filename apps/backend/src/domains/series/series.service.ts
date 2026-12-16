@@ -209,11 +209,12 @@ const romano = (n: number) => {
 
 /**
  * Ciclos entre mantenimientos que reinician ciclo: cada corte abre uno nuevo; el primero arranca
- * en el primer dato del CERO. Se devuelven los que se cruzan con el rango, recortados a el.
+ * en el primer dato del CERO o, si hubo un mantenimiento antes de ese dato, al principio del rango. Se devuelven los que se cruzan con el rango, recortados a el.
  */
 export function construirCiclos(desde: Date, hasta: Date, primer: Date | null, cortes: Date[]) {
   const marcas = [...new Set(cortes.map((c) => c.getTime()))].sort((x, y) => x - y);
-  const inicios = [primer ? primer.getTime() : desde.getTime(), ...marcas.filter((m) => !primer || m > primer.getTime())];
+  const arranque = primer && !(marcas[0] <= primer.getTime()) ? primer.getTime() : -Infinity;
+  const inicios = [arranque, ...marcas];
   const res: { numero: number; romano: string; inicio: Date; fin: Date; completo: boolean }[] = [];
   inicios.forEach((ini, i) => {
     const fin = i + 1 < inicios.length ? inicios[i + 1] : Infinity;
@@ -240,7 +241,8 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
 
   const mttoIv = mtto.filter((m) => m.fin && m.fin > desde);
   const bloques = construirBloques(desde, hasta, sesiones, mttoIv, eventos);
-  const ciclos = construirCiclos(desde, hasta, primer, mtto.filter((m) => m.reinicia_ciclo && m.corte).map((m) => m.corte as Date)).map((c) => {
+  // El mantenimiento cierra su ciclo: el corte va en su fin (regreso) y el ciclo siguiente arranca ahi
+  const ciclos = construirCiclos(desde, hasta, primer, mtto.filter((m) => m.reinicia_ciclo && m.corte).map((m) => m.fin ?? (m.corte as Date))).map((c) => {
     const bl = construirBloques(c.inicio, c.fin, sesiones, mttoIv, eventos);
     return { numero: c.numero, romano: c.romano, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(), completo: c.completo, horas: horasPorEstado(bl) };
   });
@@ -260,6 +262,8 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
     primer_dato: iso(primer),
     horas: horasPorEstado(bloques),
     ciclos,
+    // Fechas completas (sin recortar) de los mantenimientos que tocan el rango
+    mantenimientos: mttoIv.map((m) => ({ inicio: m.inicio.toISOString(), fin: (m.fin as Date).toISOString() })),
     info: {
       estado: ultimo?.estado ?? null,
       producto: lote?.producto ?? null,

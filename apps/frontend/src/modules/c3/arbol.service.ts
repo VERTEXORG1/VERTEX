@@ -1,5 +1,6 @@
 import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
+import { publicarMotores } from './motores';
 import type { ArbolData } from '../../contracts/arbol';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
@@ -17,5 +18,7 @@ export async function fetchArbol(signal?: AbortSignal, hasta?: string | null): P
   const body = (await res.json().catch(() => null)) as (Partial<ArbolData> & { mensaje?: string; error?: string }) | null;
   if (!res.ok || !body) throw errorDeRespuesta(res.status, body?.mensaje || body?.error || GENERIC_ERROR);
   if (!Array.isArray(body.lineas) || !Array.isArray(body.fuera)) throw new Error(GENERIC_ERROR);
-  return { actualizado: typeof body.actualizado === 'string' ? body.actualizado : '', lineas: body.lineas, fuera: body.fuera, datosHasta: body.datosHasta ?? null };
+  const arbol: ArbolData = { actualizado: typeof body.actualizado === 'string' ? body.actualizado : '', lineas: body.lineas, fuera: body.fuera, datosHasta: body.datosHasta ?? null };
+  publicarMotores(arbol); // marca 1M / 2M de todas las pestañas
+  return arbol;
 }

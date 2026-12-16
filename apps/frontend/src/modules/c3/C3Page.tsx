@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import emblema from '../../assets/vertex-emblema.jpg';
 import { leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
@@ -25,7 +25,7 @@ import { ProduccionC3 } from './ProduccionC3';
 import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
 import type { ArbolData } from '../../contracts/arbol';
-import { DESDE_INICIAL, HASTA_INICIAL, finExclusivoUtc, inicioDiaUtc } from './dash.service';
+import { finExclusivoUtc, inicioDiaUtc, ultimoMes } from './dash.service';
 import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './c3.module.css';
 import './claro.css';
@@ -53,11 +53,6 @@ export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
  */
 const MOSTRAR_EN_BARRA = false;
 
-/** Pestañas con mes propio (cada una guarda su rango; el Dashboard, Red, Gráficas y Administración siguen el del Dashboard) */
-const PROPIAS = ['prod', 'energia', 'mant', 'bandeja', 'equipos', 'planta'] as const;
-type Propia = (typeof PROPIAS)[number];
-type Rango = { desde: string; hasta: string };
-
 /** Pestañas que necesitan un CERO elegido */
 const NECESITAN_CERO: ClavePestana[] = [];
 
@@ -73,17 +68,22 @@ interface C3Props {
 }
 
 export function C3Page(props: C3Props) {
+  // Entra con el último mes con datos: el árbol sin fecha trae la última lectura. Sin respuesta, el mes en curso
+  const ultimo = useBackend('arbol-ultimo', (s) => fetchArbol(s));
+  const lectura = ultimo.status === 'data' ? ultimo.data.datosHasta : null;
+  const rangoInicial = useMemo(() => ultimoMes(lectura ?? new Date().toISOString()), [lectura]);
+  const sinFecha = ultimo.status === 'loading' || ultimo.status === 'idle';
   return (
-    <SeleccionProvider>
+    <SeleccionProvider rangoInicial={rangoInicial}>
       <FranjaProvider>
-        <C3Admin {...props} />
+        <C3Admin {...props} sinFecha={sinFecha} />
       </FranjaProvider>
     </SeleccionProvider>
   );
 }
 
 /** Estado de Administración (subvista y registro de cambios) vive fuera de C3Interior para no perderse al cambiar de pestaña */
-function C3Admin(props: C3Props) {
+function C3Admin(props: C3Props & { sinFecha: boolean }) {
   return (
     <AdminProvider>
       <C3Interior {...props} />
@@ -143,29 +143,38 @@ function MenuUsuario({ nombre, correo, actualizado, claro, onTema, onLogout }: {
   );
 }
 
-function C3Interior({ onLogout, onUsuarios }: C3Props) {
+/** El árbol medido al cierre de `hasta` (null: no pide nada); mientras carga otro corte se conserva el anterior */
+function useArbolCorte(hasta: string | null) {
+  const nuevo = useBackend(hasta ? `arbol|${hasta}` : null, (s) => fetchArbol(s, hasta!));
+  const [previo, setPrevio] = useState<ArbolData | null>(null);
+  if (nuevo.status === 'data' && nuevo.data !== previo) setPrevio(nuevo.data);
+  const e: typeof nuevo = nuevo.status === 'loading' && previo ? { status: 'data', data: previo } : nuevo;
+  return e;
+}
+
+/** `sinFecha`: aún no se sabe el último mes con datos; la barra ya funciona, pero no se pide nada con fecha */
+function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: boolean }) {
   // Entrada siempre en Planta; nada se recuerda entre sesiones
-  const [pestana, setPestana] = useState<ClavePestana>('planta');
-  const { seleccion, limpiar, setPeriodo } = useSeleccion();
+  const [pestana, setPestanaE] = useState<ClavePestana>('planta');
+  const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, quitarRangoLocal, periodo, setPeriodo } = useSeleccion();
+  // Cambiar de pestaña borra la fecha local en el mismo paso (la nueva pestaña ya ve la del árbol); pulsar la abierta no la borra
+  const pestanaAct = useRef(pestana);
+  pestanaAct.current = pestana;
+  const setPestana = useCallback((p: ClavePestana) => {
+    if (p !== pestanaAct.current) quitarRangoLocal();
+    setPestanaE(p);
+  }, [quitarRangoLocal]);
   const dash = useDashEstado();
-  // Rango por pestaña: arranca en el rango inicial del Dashboard y luego es independiente
-  const [rangos, setRangos] = useState<Record<Propia, Rango>>(() => Object.fromEntries(PROPIAS.map((k) => [k, { desde: DESDE_INICIAL, hasta: HASTA_INICIAL }])) as Record<Propia, Rango>);
-  const propia = (PROPIAS as readonly string[]).includes(pestana) ? (pestana as Propia) : null;
-  const rango: Rango = propia ? rangos[propia] : { desde: dash.desde, hasta: dash.hasta };
-  const onRangoDe = (k: Propia) => (desde: string, hasta: string) => setRangos((r) => (r[k].desde === desde && r[k].hasta === hasta ? r : { ...r, [k]: { desde, hasta } }));
+  // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
-  // El árbol mide la señal al cierre del período de la pestaña activa; mientras carga otro período se conserva el árbol anterior
-  const arbolNuevo = useBackend(`arbol|${perHasta}`, (s) => fetchArbol(s, perHasta));
-  const [arbolPrevio, setArbolPrevio] = useState<ArbolData | null>(null);
-  if (arbolNuevo.status === 'data' && arbolNuevo.data !== arbolPrevio) setArbolPrevio(arbolNuevo.data);
-  const arbol: typeof arbolNuevo = arbolNuevo.status === 'loading' && arbolPrevio ? { status: 'data', data: arbolPrevio } : arbolNuevo;
-  // El período compartido es el de la pestaña activa; al cambiar de pestaña el contenido espera a que el período esté puesto
-  const [sincronizada, setSincronizada] = useState<ClavePestana | null>(null);
-  useEffect(() => {
-    setPeriodo({ desde: perDesde, hasta: perHasta });
-    setSincronizada(pestana);
-  }, [perDesde, perHasta, pestana, setPeriodo]);
-  const esperando = sincronizada !== pestana;
+  // El árbol mide la señal al cierre del período; el panel del árbol y las señales siguen la fecha del árbol, y las pestañas la efectiva (un solo pedido si coinciden)
+  const hastaArbol = finExclusivoUtc(rangoArbol.hasta);
+  const arbolDelArbol = useArbolCorte(sinFecha ? null : hastaArbol);
+  const arbolLocal = useArbolCorte(perHasta === hastaArbol ? null : perHasta);
+  const arbol = perHasta === hastaArbol ? arbolDelArbol : arbolLocal;
+  // El contenido espera a que el período (UTC) corresponda a las fechas efectivas
+  useEffect(() => setPeriodo({ desde: perDesde, hasta: perHasta }), [perDesde, perHasta, setPeriodo]);
+  const esperando = sinFecha || periodo?.desde !== perDesde || periodo?.hasta !== perHasta;
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
   // Movimiento: arranca apagado si el sistema pide menos animación; no se recuerda entre sesiones
@@ -185,7 +194,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
     };
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [limpiar, visibles]);
+  }, [limpiar, visibles, setPestana]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
   const enGraf = pestana === 'graf' && esAdmin;
@@ -204,25 +213,25 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
   } else if (pestana === 'dash') {
     contenido = <DashboardC3 d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />;
   } else if (pestana === 'prod') {
-    contenido = <ProduccionC3 onRango={onRangoDe('prod')} />;
+    contenido = <ProduccionC3 onRango={setRangoLocal} />;
   } else if (pestana === 'planta' && arbol.status === 'data') {
-    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={onRangoDe('planta')} />;
+    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} />;
   } else if (pestana === 'equipos' && arbol.status === 'data') {
-    contenido = <EquiposC3 arbol={arbol.data} onRango={onRangoDe('equipos')} />;
+    contenido = <EquiposC3 arbol={arbol.data} />;
   } else if (pestana === 'bandeja' && arbol.status === 'data') {
-    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={onRangoDe('bandeja')} />;
+    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={setRangoLocal} />;
   } else if (pestana === 'energia') {
-    contenido = <EnergiaC3 onRango={onRangoDe('energia')} />;
+    contenido = <EnergiaC3 onRango={setRangoLocal} />;
   } else if (pestana === 'red') {
     contenido = <RedC3 />;
   } else if (pestana === 'graf' && esAdmin) {
     contenido = <GraficasC3 />;
   } else if (pestana === 'mant') {
-    contenido = <MantenimientoC3 onIrPestana={setPestana} onRango={onRangoDe('mant')} />;
+    contenido = <MantenimientoC3 onIrPestana={setPestana} onRango={setRangoLocal} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
-    contenido = <p className={styles.vacioCentro}>Elige un CERO en el árbol.</p>;
+    contenido = <p className={styles.vacioCentro}>Elige un equipo.</p>;
   } else {
     contenido = (
       <div className={styles.construccion} data-testid="pestana-contenido">
@@ -269,7 +278,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
           <MenuUsuario
             nombre={sesion?.nombre || sesion?.username || ''}
             correo={(sesion as { email?: string } | null)?.email}
-            actualizado={arbol.status === 'data' ? arbol.data.actualizado : null}
+            actualizado={arbolDelArbol.status === 'data' ? arbolDelArbol.data.actualizado : null}
             claro={claro}
             onTema={() => guardarTema(claro ? 'oscuro' : 'claro')}
             onLogout={onLogout}
@@ -278,7 +287,7 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
       </header>
       <div className={`${styles.hd} ${pestana === 'dash' ? '' : styles.hdPestana}`}>
         {pestana === 'dash' ? (
-          <DashCabecera d={dash} necesitaCero={!seleccion.cero} />
+          <DashCabecera d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />
         ) : (
           (enAdmin || enGraf) && (
             <>
@@ -300,12 +309,12 @@ function C3Interior({ onLogout, onUsuarios }: C3Props) {
         </aside>
       ) : (
         <aside className={styles.col} aria-label="Árbol de la planta">
-          {arbol.status === 'data' ? (
-            <ArbolC3 arbol={arbol.data} />
-          ) : arbol.status === 'error' ? (
+          {arbolDelArbol.status === 'data' ? (
+            <ArbolC3 arbol={arbolDelArbol.data} />
+          ) : arbolDelArbol.status === 'error' ? (
             <div className={styles.estado} role="alert">
-              <p>{arbol.message}</p>
-              {arbol.reintentar && <BotonReintentar onClick={arbol.reintentar} />}
+              <p>{arbolDelArbol.message}</p>
+              {arbolDelArbol.reintentar && <BotonReintentar onClick={arbolDelArbol.reintentar} />}
             </div>
           ) : (
             <p className={styles.estado}>Cargando…</p>

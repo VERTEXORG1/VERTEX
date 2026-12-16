@@ -20,6 +20,8 @@ export interface FilaTramo {
 }
 export interface FilaCero {
   codigo: string;
+  /** Motores del tipo de equipo: 1 = CERO_SIMPLE, 2 = CERO_DOBLE */
+  motores: number | null;
   lugar: string | null;
   caja_codigo: string | null;
   nodo_mac: string | null;
@@ -82,7 +84,7 @@ const sqlCeros = (pasado: boolean) => `
 SET NOCOUNT ON;
 SELECT x.equipo_num, x.caja_num, x.caja_codigo INTO #nv
 FROM ${pasado ? 'dbo.fn_vx_conexion_en_v2(@en)' : 'dbo.vw_NodoEquiposVigente_v2'} x WHERE x.es_cero = 1;
-SELECT e.codigo, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_mac,
+SELECT e.codigo, te.motores_esperados AS motores, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_mac,
        CASE WHEN ses.sesion_id IS NULL THEN NULL
             WHEN ses.fin IS NULL THEN 'MARCHA' ELSE 'PARO' END AS estado,
        lote.codigo AS lote_codigo, lote.producto AS lote_producto,

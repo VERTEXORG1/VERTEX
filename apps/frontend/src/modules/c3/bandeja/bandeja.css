@@ -186,11 +186,11 @@
 
 /* Franja (portal fuera de .vxBandeja): texto de pasos y subpestañas en una fila */
 .bjFranja{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;flex:1}
-.bjFranja .bjAnom{display:flex;align-items:baseline;gap:8px;min-width:0;border:1px solid var(--ln2);border-radius:3px;padding:6px 16px;overflow:hidden;white-space:nowrap}
-.bjFranja .bjAnom b{font:600 26px/1.1 var(--m)}
-.bjFranja .bjAnom>span:not(.enDd){font-size:17px}
-.bjFranja .bjAnom .enDd{font-size:13px;margin-left:14px}
-.bjFranja .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:none}
+.bjFranja .bjAnom{box-sizing:border-box;display:flex;align-items:center;gap:8px;flex:none;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;padding:0 14px;white-space:nowrap}
+.bjFranja .bjAnom b{font:600 16px/1.1 var(--m)}
+.bjFranja .bjAnom>span:not(.enDd){font-size:14px}
+.bjFranja .bjAnom .enDd{font-size:13px}
+.bjFranja .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:0 1 auto;min-width:0}
 .bjFranja .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bjFranja .subc:hover{color:var(--ink,#DCE6E2)}
 .bjFranja .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}

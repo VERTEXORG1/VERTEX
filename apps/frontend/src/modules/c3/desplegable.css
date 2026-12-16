@@ -31,26 +31,18 @@
 .enBtn.enMes,.enMesTx{font:500 13px var(--f);letter-spacing:0;color:var(--dat,#2BE0F0);text-decoration:underline dotted;text-underline-offset:3px}
 .c3claro .enBtn.enMes,.c3claro .enMesTx{color:#1f6f8b}
 .enEn{display:inline-block;margin-right:7px}
-.rcRaiz{display:inline-flex;flex:none}
-.enBtn.rcBtn{font:600 20px var(--m);padding:5px 12px}
 .enBtn.rcInf{font:400 12px var(--f);color:var(--mute)}
-.enBtn.rcInf>span:first-child{font:600 20px var(--m);color:var(--ink,#DCE6E2);letter-spacing:.02em}
+.enBtn.rcInf>span:first-child{font:600 16px var(--m);color:var(--ink,#DCE6E2);letter-spacing:.02em}
 .c3claro .enBtn.rcInf{color:#4a5b69}
 .c3claro .enBtn.rcInf>span:first-child{color:#0d2b38}
-.rcInf .rcFle{margin:0 4px}
-.enDrop.rcPanel{display:grid;grid-template-columns:repeat(3,minmax(168px,auto));gap:10px;align-items:start;padding:12px}
-.rcFle{font-style:normal;color:var(--dat,#2BE0F0)}
-.rcFila{display:grid;grid-template-columns:1fr auto;gap:4px 10px;width:100%;background:none;border:1px solid var(--ln2);border-radius:4px;padding:8px 10px;color:inherit;font:13px var(--f);cursor:pointer;text-align:left}
-.rcFila:hover,.rcFila[aria-expanded="true"]{border-color:var(--dat,#2BE0F0)}
-.rcFila b{font:600 13px var(--m);white-space:nowrap}
-.rcFila .rcN{color:var(--dat,#2BE0F0);font:700 12px var(--m);font-style:normal}
-.rcFila .rcT{color:var(--mute);grid-column:1 / -1;font-size:12px}
-.rcVacio{color:var(--mute);font-weight:400!important;font-style:italic}
-.rcLista{max-height:min(260px,40vh);overflow:auto;margin-top:3px;padding:0 8px;border:1px solid var(--ln2);border-radius:4px;scrollbar-width:thin}
-.rcFlo{min-width:200px}
-.enIt.rcGris,.enIt:disabled{color:var(--mute);opacity:.45;cursor:not-allowed}
-.enIt.rcGris:hover,.enIt:disabled:hover{background:none}
-.c3claro .rcFila{border-color:#c3cfd9}
-.c3claro .rcFila .rcN{color:#1f6f8b}
-/* botones cuadrados (como las subpestañas de Producción) */
+/* Oración de Planta: misma letra de .rcInf; solo el lote se pulsa */
+.enBtn.plFrase{box-sizing:border-box;height:var(--altoCaja,40px);line-height:calc(var(--altoCaja,40px) - 2px);border-radius:6px;padding:0 14px;cursor:default}
+.enBtn.plFrase:hover{border-color:var(--ln2)}
+.c3claro .enBtn.plFrase:hover{border-color:#c3cfd9}
+.plDato,.enBtn.plLote{font:500 13px var(--f);color:var(--dat,#2BE0F0)}
+.c3claro .plDato,.c3claro .enBtn.plLote{color:#1f6f8b}
+.enBtn.plLote:hover{text-decoration:underline}
+.c3claro .c3claro /* botones cuadrados (como las subpestañas de Producción) */
 .btnCuad{border-radius:3px!important}
+.enIt:disabled{color:var(--mute);opacity:.45;cursor:not-allowed}
+.enIt:disabled:hover{background:none}

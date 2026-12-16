@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { buscarLinea, leerMomento: leerRepo } = vi.hoisted(() => ({ buscarLinea: vi.fn(), leerMomento: vi.fn() }));
 vi.mock('../periodo.repository', () => ({ buscarLinea, leerMomento: leerRepo }));
 
-import { leerMomento } from '../periodo.service';
+import { resolverPeriodoFicha } from '../../equipos/ficha.service';
+import { leerMomento, resolverPeriodo } from '../periodo.service';
 
 const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
@@ -106,7 +107,11 @@ describe('leerMomento', () => {
     await expect(leerMomento({}, AHORA)).rejects.toMatchObject({ status: 400 });
     await expect(leerMomento({ linea: 'L1', desde: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
     await expect(leerMomento({ linea: 'L1', desde: '2026-12-02T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
-    await expect(leerMomento({ linea: 'L1', desde: '2026-10-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    // El momento admite hasta 366 días (Dashboard y Equipos con varios meses), y la ficha de Equipos también
+    await expect(leerMomento({ linea: 'L1', desde: '2025-11-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    expect(() => resolverPeriodo({ desde: '2026-07-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).not.toThrow();
+    expect(() => resolverPeriodoFicha({ desde: '2026-07-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).not.toThrow();
+    expect(() => resolverPeriodoFicha({ desde: '2025-11-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).toThrow(/366 días/);
     await expect(leerMomento({ linea: 'L1', desde: 'basura', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
     buscarLinea.mockResolvedValue(null);
     await expect(leerMomento({ linea: 'L9' }, AHORA)).rejects.toMatchObject({ status: 404 });

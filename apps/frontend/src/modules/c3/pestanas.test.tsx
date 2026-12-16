@@ -5,6 +5,7 @@ import type { LineaPlanta } from '../consola/planta.types';
 import { EquiposVista } from './EquiposC3';
 import type { FichaEquipo } from '../../contracts/fichaEquipo';
 import { PlantaVista } from './PlantaC3';
+import { cuando } from './planta/FraseLote';
 import { FranjaProvider, RanuraFranja } from './franja';
 import { SIN_SELECCION, SeleccionProvider } from './seleccion';
 import type { Momento } from '../../contracts/momento';
@@ -213,14 +214,42 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     expect(screen.getByText('APAGADA')).toBeTruthy();
     expect(container.textContent).toContain('APAGADA POR PROGRAMA');
     expect(container.querySelectorAll('.pulse, .wifi')).toHaveLength(0);
-    expect(container.textContent).toContain('Línea 2 → sin lote → — piezas/min');
+    expect(container.textContent).toContain('Línea 2 sin lote');
   });
 
   it('el lote y el producto de la línea son los del período', () => {
     ver({ ...SIN_SELECCION, linea: 2 });
-    // La franja lee «Línea 2 · <lote> · … piezas/min · <mes> · n CEROS en marcha»
-    expect(screen.getByTestId('franja-ranura').textContent).toContain('Línea 2 → L2-2607-01 Porcelanato');
-    expect(screen.getByTestId('franja-ranura').textContent).toContain('CEROS en marcha');
+    expect(screen.getByTestId('franja-ranura').textContent).toContain('bajo el lote (L2-2607-01)');
+  });
+
+  it('oración de la franja: solo se elige el lote, y sus cifras son las de ese lote', () => {
+    const lotesMes = [{ loteId: 7, codigo: 'L2-2607-L1', producto: 'Kalahari', formato: '60×60' }, { loteId: 8, codigo: 'L2-2607-L2', producto: 'Avorio', formato: '45×45' }];
+    const fila = (loteElegidoId: number | null, n: number, ppm: number) => ({ linea: 2, ppm, loteElegidoId, lotesMes, lote: { ceros: Array(n).fill({}) } });
+    const onLote = vi.fn();
+    const vista = (filasLote: unknown) => (
+      <SeleccionProvider inicial={{ ...SIN_SELECCION, linea: 2 }}><FranjaProvider><RanuraFranja />
+        <PlantaVista arbol={arbol} planta={planta} momentos={MOMS} filas={[fila(null, 9, 99)] as never} filasLote={filasLote as never} onLote={onLote} />
+      </FranjaProvider></SeleccionProvider>
+    );
+    const { rerender } = render(vista(null));
+    const texto = () => screen.getByTestId('franja-ranura').textContent;
+    expect(onLote).toHaveBeenLastCalledWith(7);
+    expect(texto()).toContain('Línea 2 produjo Kalahari 60×60');
+    expect(texto()).toContain('con — CEROS, un promedio de — piezas/minuto bajo el lote (L2-2607-L1 ▾)');
+    rerender(vista([fila(7, 6, 23.2)]));
+    expect(texto()).toContain('con 6 CEROS, un promedio de 23 piezas/minuto bajo el lote (L2-2607-L1 ▾)');
+    expect(screen.queryByRole('button', { name: /^Recorrido/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lote: L2-2607-L1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /L2-2607-L2/ }));
+    expect(onLote).toHaveBeenLastCalledWith(8);
+    expect(texto()).toContain('produjo Avorio 45×45');
+    expect(texto()).toContain('(L2-2607-L2 ▾)');
+    cleanup();
+    const n = arbol.lineas.find((l) => l.numero === 2)!.tramos.filter((t) => t.activo).length;
+    render(<SeleccionProvider inicial={{ ...SIN_SELECCION, linea: 2, tramo: 1 }}><FranjaProvider><RanuraFranja /><PlantaVista arbol={arbol} planta={planta} momentos={MOMS} /></FranjaProvider></SeleccionProvider>);
+    expect(texto()).toContain(`con ${n} ${n === 1 ? 'tramo' : 'tramos'},`);
+    expect(cuando('2026-07', '')).toEqual(['en', 'julio/2026']);
+    expect(cuando(null, '01/07 a 15/07')).toEqual(['del', '01/07 al 15/07']);
   });
 
   it('sin planta completa (no administrador) arma las líneas y cajas desde el árbol', () => {
@@ -262,33 +291,16 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
   });
 });
 
-describe('Equipos: botón de recorrido (mes, línea, equipo)', () => {
+describe('Equipos: contenedor de la franja (caja)', () => {
   afterEach(cleanup);
   const montar = (p: Partial<React.ComponentProps<typeof EquiposVista>> = {}) =>
-    render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero={null} onCero={p.onCero} {...p} /></FranjaProvider>);
-  it('cerrado se lee «Línea → equipo → mes»; con equipo vacío dice «Selecciona»', () => {
+    render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero={null} {...p} /></FranjaProvider>);
+  it('pone en la franja el contenedor que recibe como `caja` (sin él no dibuja ninguno)', () => {
+    montar({ linea: 2, cero: 'CERO-015', caja: <div data-testid="caja-prueba">fechas › línea › equipo</div> });
+    expect(screen.getByTestId('caja-prueba')).toBeTruthy();
+    cleanup();
     montar({ linea: 2, cero: 'CERO-015' });
-    expect(screen.getByRole('button', { name: /^Recorrido: Línea 2 → CERO 015 → / }).textContent).toContain('▾');
-    cleanup();
-    montar({});
-    expect(screen.getByRole('button', { name: /^Recorrido: Selecciona → Selecciona → / })).toBeTruthy();
-  });
-  it('Tramos queda bloqueado sin línea y con línea abre su lista al lado; elegir CERO avisa su línea; Esc cierra', () => {
-    const onCero = vi.fn();
-    montar({ onCero });
-    fireEvent.click(screen.getByRole('button', { name: /^Recorrido/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Equipo/ }));
-    expect((screen.getByRole('button', { name: 'Tramos' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'CEROS' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CERO 015' }));
-    expect(onCero).toHaveBeenCalledWith('CERO-015', { linea: 2 });
-    cleanup();
-    montar({ linea: 2 });
-    fireEvent.click(screen.getByRole('button', { name: /^Recorrido/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Equipo/ }));
-    expect((screen.getByRole('button', { name: 'Tramos' }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Recorrido' })).toBeNull();
+    expect(screen.queryByTestId('caja-prueba')).toBeNull();
   });
   it('un tramo elegido sin CERO dice que no hay ficha para tramos', () => {
     const { container } = montar({ linea: 2, tramo: 3 });

@@ -93,11 +93,11 @@
 .enFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
   display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f)}
 .enFranja *{box-sizing:border-box}
-.enCajas{display:flex;flex:0 1 auto;min-width:0;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:none}
-.enCajas>div{flex:1 1 0;min-width:0;padding:4px 12px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
+.enCajas{display:flex;flex:0 1 auto;min-width:0;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;overflow:hidden;background:none}
+.enCajas>div{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-content:center;align-items:baseline;padding:0 14px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
 .enCajas>div:last-child{border-right:0}
-.enCajas small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.enCajas b{display:block;font:600 16px var(--m);white-space:nowrap}
+.enCajas small{display:block;grid-column:1 / -1;line-height:12px;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enCajas b{display:block;font:600 16px/1.2 var(--m);white-space:nowrap}
 .enCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .enSubs{display:flex;gap:5px;flex-wrap:nowrap;flex:none;margin-left:auto}
 .enSubs .subc{padding:6px 9px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:11px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}

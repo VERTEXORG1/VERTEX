@@ -7,6 +7,10 @@
  * para que siga siendo comparable línea a línea con el boceto.
  */
 import type { DatosPlanta } from './datosPlanta';
+import { conM, marcaM } from '../motores';
+
+/** «1M» / «2M» junto al código del CERO dentro de un <text> SVG (vacío si no se conoce) */
+const tspM = (codigo) => { const m = marcaM(codigo); return m ? `<tspan font-size="11" fill="#22d3ee"> ${m}</tspan>` : ''; };
 
 export interface EstadoPlanta {
   caja: string | null;
@@ -208,7 +212,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
       const glifo = n === 1 ? `M${cx - 12},214 L${cx + 12},238 M${cx + 12},214 L${cx - 12},238` : `M${cx - 14},226 H${cx + 14} M${cx},212 V240`;
       return `<g class="pz${fp.pow ? ' falla' : ''}" data-pz="inversor" data-k="inv" data-c="${c.code}"><rect x="${x}" y="168" width="126" height="158" rx="6" fill="#12293a" stroke="${fp.pow ? '#ef4444' : '#1f4556'}"/><text class="t" x="${cx}" y="189" font-size="13" fill="#a9c9d3">T${n}·GA500</text>
         <circle cx="${cx}" cy="226" r="24" fill="#0e1b27" stroke="${col}" stroke-width="3"/><g class="${gira && !fp.pow ? 'rot-g' : ''}"><path d="${glifo}" stroke="${col}" stroke-width="3.5" stroke-linecap="round" fill="none"/></g>
-        <text class="t" x="${cx}" y="276" font-size="16" font-weight="700" fill="#fff">${c.code}</text><text class="t" x="${cx}" y="295" font-size="13" fill="#d7ebf1">${tl.fn} · ${fx(c.temp, 1)} °C</text><text class="t" x="${cx}" y="313" font-size="13" fill="#8aa0b5">${gira ? (tl.fn === 'aspas' ? '1715 rpm · 1,6 A' : fx(c.hz * 28, 0) + ' rpm · ' + fx(c.amp, 1) + ' A') : 'detenido'}</text><circle cx="${cx}" cy="350" r="9" fill="#0e1b27" stroke="${col}" stroke-width="2.5"/></g>`;
+        <text class="t" x="${cx}" y="276" font-size="16" font-weight="700" fill="#fff">${c.code}${tspM(c.code)}</text><text class="t" x="${cx}" y="295" font-size="13" fill="#d7ebf1">${tl.fn} · ${fx(c.temp, 1)} °C</text><text class="t" x="${cx}" y="313" font-size="13" fill="#8aa0b5">${gira ? (tl.fn === 'aspas' ? '1715 rpm · 1,6 A' : fx(c.hz * 28, 0) + ' rpm · ' + fx(c.amp, 1) + ' A') : 'detenido'}</text><circle cx="${cx}" cy="350" r="9" fill="#0e1b27" stroke="${col}" stroke-width="2.5"/></g>`;
     };
     let s = `<g class="caja-o"><g class="pz${fp.pow ? ' falla' : ''}" data-pz="caja" data-k="inv" data-c=""><rect x="1270" y="120" width="300" height="256" rx="14" fill="#0e1b27" stroke="${fp.pow ? '#ef4444' : '#2c4a60'}" stroke-width="2"/><text class="t" x="1320" y="147" font-size="19" font-weight="700" fill="#e8f0f6">${o.code}</text></g>`;
     s += tile(o.t1, 1, 1286) + tile(o.t2, 2, 1428);
@@ -326,9 +330,9 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
         s += `<g class="tm" data-ficha="cero:${c.code}" role="button" tabindex="0" aria-label="${c.code}"><rect class="tb" x="${tx}" y="34" width="60" height="76" rx="4" fill="#12293a" stroke="#1f4556"/>
           <text x="${cx}" y="45" text-anchor="middle" font-size="7.5" fill="#a9c9d3">T${tm.t}·GA500</text>
           <circle cx="${cx}" cy="62" r="11" fill="#0e1b27" stroke="${col}" stroke-width="2"/><g class="${rr && cj.enviando && !quieto ? 'rot' : ''}"><path d="${j === 0 ? `M${cx - 6} 56L${cx + 6} 68M${cx + 6} 56L${cx - 6} 68` : `M${cx - 7} 62H${cx + 7}M${cx} 55V69`}" stroke="${col}" stroke-width="2" stroke-linecap="round"/></g>
-          <text x="${cx}" y="86" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="Consolas,monospace">${c.code}</text>
+          <text x="${cx}" y="86" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="Consolas,monospace">${c.code}</text>${marcaM(c.code) ? `<text x="${cx}" y="108" text-anchor="middle" font-size="8" font-weight="700" fill="#22d3ee">${marcaM(c.code)}</text>` : ''}
           <text x="${cx}" y="100" text-anchor="middle" font-size="8.5" fill="#d7ebf1">${tm.funcion === 'ASPAS' ? 'aspas' : fx(c.temp, 0) + ' °C'}</text>
-          <title>${c.code} · ${txtEstado(st)} · ${tm.funcion.toLowerCase()}</title></g>`;
+          <title>${c.code}${conM(c.code)} · ${txtEstado(st)} · ${tm.funcion.toLowerCase()}</title></g>`;
       } else if (tm.huerf) {
         s += `<g class="tm" data-ficha="huerf:${cj.code}"><rect class="tb" x="${tx}" y="34" width="60" height="76" rx="4" fill="#1d1608" stroke="#F6B83C" stroke-dasharray="5 3"/><text x="${cx}" y="45" text-anchor="middle" font-size="7.5" fill="#F6B83C">T${tm.t}·GA500</text><text x="${cx}" y="76" text-anchor="middle" font-size="18" font-weight="700" fill="#F6B83C">¿?</text><text x="${cx}" y="98" text-anchor="middle" font-size="8.5" fill="#F6B83C">HUÉRFANA</text><title>Inversor en marcha sin equipo asignado</title></g>`;
       } else s += `<g class="tmLibre" data-nada="1"><rect x="${tx}" y="34" width="60" height="76" rx="4" class="libre"/><text x="${cx}" y="76" text-anchor="middle" class="lbl">Disponible</text></g>`;
@@ -377,7 +381,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
       const x = 120 + i * 190;
       const col = c.revisar ? '#F6B83C' : c.bancoEstado === 'Reparado' ? '#5FE29A' : '#FF8A4C';
       s += `<g class="tm${marcaCero(c.code)}" data-ficha="cero:${c.code}" role="button" tabindex="0"><rect class="tb" x="${x}" y="14" width="160" height="70" rx="4" fill="#0B1418" stroke="${col}"/>
-        ${motorGlyph(x + 24, 49, 13, false, col)}<text x="${x + 46}" y="40" font-family="Consolas,monospace" font-size="15" font-weight="700" fill="#DCE6E2">${c.code}</text>
+        ${motorGlyph(x + 24, 49, 13, false, col)}<text x="${x + 46}" y="40" font-family="Consolas,monospace" font-size="15" font-weight="700" fill="#DCE6E2">${c.code}${tspM(c.code)}</text>
         <text x="${x + 46}" y="56" class="lbl" fill="${col}">${(c.bancoEstado === 'Reparado' ? 'Reparado · sin línea' : c.bancoEstado).toUpperCase()}</text><text x="${x + 46}" y="72" class="lblm">${fx(c.hC)} h · día ${fx(c.dC)} SAP</text></g>`;
     });
     return s + '</svg>';
@@ -412,13 +416,13 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const filas = L.cajasArr.filter((k) => k.activa).flatMap((cj) => cj.tomas.map((tm) => ({ cj, tm, c: CEROS[tm.cero] })));
     let h = `<div class="plin"><div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
     h += `<div class="sec">Desglose de la línea ${L.n} · toma, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Toma</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
-      filas.map(({ cj, tm, c }) => `<tr ${c ? `class="ck" data-ficha="cero:${c.code}"` : ''}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
+      filas.map(({ cj, tm, c }) => `<tr ${c ? `class="ck" data-ficha="cero:${c.code}"` : ''}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code + conM(c.code) : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
     return h;
   }
   function vistaFuera(b) {
     const list = BANCO[b].map((k) => CEROS[k]);
     return `<div class="row" style="margin-bottom:8px"><button class="btn" data-go="planta">← Toda la planta</button></div><div class="marco" style="padding:6px">${bancoSVG(b)}</div>
-    <div class="sec">${FUERA_NOM[b]} · ${b === 'disp' ? 'reparados, listos para volver a una línea' : 'CEROS en mantenimiento'}</div><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>CERO</th><th>Perfil</th><th>Estado</th><th class="r">Horas desde mant.</th><th class="r">Día SAP</th><th>Ubicación (fuente)</th></tr></thead><tbody>${list.map((c) => `<tr class="ck" data-ficha="cero:${c.code}"><td>${c.code}</td><td>${c.perfil}</td><td class="f">${c.bancoEstado}</td><td class="r">${fx(c.hC)}</td><td class="r">${fx(c.dC)}</td><td>${c.lugar} (${c.fuente})</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="sec">${FUERA_NOM[b]} · ${b === 'disp' ? 'reparados, listos para volver a una línea' : 'CEROS en mantenimiento'}</div><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>CERO</th><th>Perfil</th><th>Estado</th><th class="r">Horas desde mant.</th><th class="r">Día SAP</th><th>Ubicación (fuente)</th></tr></thead><tbody>${list.map((c) => `<tr class="ck" data-ficha="cero:${c.code}"><td>${c.code}${conM(c.code)}</td><td>${c.perfil}</td><td class="f">${c.bancoEstado}</td><td class="r">${fx(c.hC)}</td><td class="r">${fx(c.dC)}</td><td>${c.lugar} (${c.fuente})</td></tr>`).join('')}</tbody></table></div>`;
   }
   const GUIA = [
     ['inv', 'Cada toma de la caja tiene un inversor GA500: recibe energía fija del tablero y entrega al motor tensión y frecuencia variables (0–60 Hz).'],
@@ -464,7 +468,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
 
   /* ---------- fichas (cajón lateral) ---------- */
   function fichaCero(c) {
-    return `<div class="fh"><small>Ficha · equipo ${c.tipo}${c.perfil === '—' ? '' : ' · variante ' + c.v}</small><h2>${c.code}</h2><button class="fx" data-cerrar="1" aria-label="Cerrar">×</button></div><div class="fb">
+    return `<div class="fh"><small>Ficha · equipo ${c.tipo}${c.perfil === '—' ? '' : ' · variante ' + c.v}</small><h2>${c.code}${conM(c.code)}</h2><button class="fx" data-cerrar="1" aria-label="Cerrar">×</button></div><div class="fb">
       <div class="row"><span class="chip" style="color:${colEstado(c.estado)};border-color:${colEstado(c.estado)}">${txtEstado(c.estado)}</span><span class="chip">${c.rol}</span>${c.perfil === '—' ? '' : c.doble ? '<span class="chip c">doble motorización</span>' : '<span class="chip">motor único + 2K</span>'}${c.revisar ? '<span class="chip w">revisar antes de usar</span>' : ''}</div>
       <dl class="kv" style="margin-top:12px"><dt>Lugar</dt><dd>${c.linea ? 'Línea ' + c.linea : c.lugar} <span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd><dt>Caja · toma</dt><dd>${c.caja ? c.caja + ' · T' + c.tomas.join(', T') : '—'}</dd>
       <dt>Inversor</dt><dd>${c.caja ? c.tomas.map(t => CAJA[c.caja].tomas[t - 1].inv.serie).join(' · ') : '—'}</dd><dt>Sonda</dt><dd>${c.sonda}</dd><dt>Temperatura</dt><dd class="live" data-live="t-${c.code}">${fx(c.temp, 1)} °C</dd><dt>Frecuencia · corriente</dt><dd class="live" data-live="hz-${c.code}">${fx(c.hz, 1)} Hz · ${fx(c.amp, 1)} A</dd>

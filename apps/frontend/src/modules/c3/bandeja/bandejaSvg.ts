@@ -8,8 +8,11 @@
 import { crearPlanta } from '../planta/plantaSvg';
 import { TIPOS, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
+import { conM } from '../motores';
 
 export const SUBS_BJ = [['rev', 'Pendientes'], ['hist', 'Historial'], ['pareto', 'Pareto']];
+/** Añade « 1M» / « 2M» tras cada «CERO-nnn» de un texto (solo lo visible) */
+const mm = (t) => String(t ?? '').replace(/CERO-\d+/g, (c) => c + conM(c));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fx = (n, d = 0) => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
 
@@ -21,7 +24,7 @@ export function grafCaso(b, serie, H = 240) {
   let s = `<svg viewBox="0 0 ${W} ${H}" class="sheet" role="img" aria-label="Gráfica del caso">`;
   const tit = (t) => { s += `<text x="0" y="14" font-size="13" letter-spacing="2" fill="#2BE0F0">${esc(String(t).toUpperCase())}</text>`; };
   if (b.grafica === 'componente') {
-    tit(`DESDE EL CAMBIO DE COMPONENTE · ${b.cero ?? '—'}`);
+    tit(`DESDE EL CAMBIO DE COMPONENTE · ${b.cero ? b.cero + conM(b.cero) : '—'}`);
     s += `<rect x="${x0}" y="80" width="${(x1 - x0) * .55}" height="40" fill="#A98BFF" opacity=".35"/><text x="${x0 + 8}" y="105" font-size="12" fill="#DCE6E2">${esc(b.detalle || '—')}</text><rect x="${x0 + (x1 - x0) * .55}" y="80" width="${(x1 - x0) * .45}" height="40" fill="none" stroke="#F6B83C" stroke-dasharray="5 4"/><text x="${x0 + (x1 - x0) * .55 + 8}" y="105" font-size="12" fill="#F6B83C">prueba pendiente</text><text x="${x0}" y="160" font-size="12" fill="#86999A">Antes de ponerlo en marcha: revisar impeller y cuerpo de bomba.</text>`;
     return s + '</svg>';
   }
@@ -97,7 +100,7 @@ export function crearBandeja(D, R, E) {
     const c = E.cero ? D.CEROS[E.cero] : null;
     let esc0 = '';
     if (c) { try { esc0 = escena({ cj: null, c, maxh: 'calc(100vh - 250px)' }); } catch { esc0 = ''; } }
-    return `<div class="caso"><div class="cab"><b>Sin eventos hasta el momento</b><span>${esc(E.cero)}</span></div>${esc0 ? `<div class="marco" style="padding:4px">${esc0}</div>` : `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin eventos hasta el momento · ${esc(E.cero)}</div>`}</div>`;
+    return `<div class="caso"><div class="cab"><b>Sin eventos hasta el momento</b><span>${esc(E.cero + conM(E.cero))}</span></div>${esc0 ? `<div class="marco" style="padding:4px">${esc0}</div>` : `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin eventos hasta el momento · ${esc(E.cero + conM(E.cero))}</div>`}</div>`;
   }
   function vistaBandeja() {
     if (E.sub === 'pareto') return paretoBandeja(R.pareto, E.mes);
@@ -116,8 +119,8 @@ export function crearBandeja(D, R, E) {
     const elegida = elegidaId != null;
     const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
     h += `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist">`;
-    items.forEach((b) => { const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C']; h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(b.titulo)}</b><small>${esc(b.detalle)}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`; });
-    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(it.cabecera)}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
+    items.forEach((b) => { const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C']; h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(mm(b.titulo))}</b><small>${esc(mm(b.detalle))}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`; });
+    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(mm(it.cabecera))}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
     let esc1 = '';
     const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
     if (cj || (c && !huerf)) { try { esc1 = escena({ cj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
@@ -134,7 +137,7 @@ export function crearBandeja(D, R, E) {
     h += `<div class="sec cmp">De la señal al costo: qué afecta esta alerta</div><div class="cad1 cmp">
     <div class="es1"><small>${it.grupo === 'paro' ? 'Paro' : 'Señal'}</small><div>${min ? `«Paró ${fx(min)} min»` : `«${esc(it.cabecera)}» · sin paro aún`}</div></div><i></i>
     <div class="es1 causa"><small>Causa ${elegida ? 'elegida' : 'sugerida'}</small><div id="cadCausa">${esc(causa)}</div></div><i></i>
-    <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero)} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
+    <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero + conM(it.cero))} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
     <div class="es1"><small>Lote</small><div>${it.lote ? `${esc(it.lote.codigo)} · ${esc(it.lote.producto ?? '—')} ${esc(it.lote.formato ?? '')}` : 'sin lote'}</div></div><i></i>
     <div class="es1 cal" title="m² perdidos × precio de venta vigente; el precio requiere permiso de costos"><small>m² perdidos × precio vigente = $</small><div>${calc}</div></div></div>`;
     h += `<div class="acciones">${E.sub !== 'hist' ? `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><button class="btn pri" data-toast="Solo lectura por ahora: «Anotar causa» aún no escribe en la base">Anotar causa</button><button class="btn" data-toast="Solo lectura por ahora: «Crear revisión» aún no escribe en la base">Crear revisión</button><button class="btn" data-toast="Solo lectura por ahora: «Descartar» aún no escribe en la base" title="No es un paro real: se guarda con estado DESCARTADO y su motivo">Descartar</button><button class="btn" data-toast="Solo lectura por ahora: «Mover» aún no escribe en la base">Mover</button>` : `<span class="chip ok">${esc(nombreCausa(R.causas, it.causaId) ?? 'Resuelto')}</span>`}

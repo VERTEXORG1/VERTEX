@@ -13,10 +13,26 @@ const celda = (iso: string) => (
   </>
 );
 
-/** Resumen del período: tabla de bloques de estado + atajos 7/15/30/Todo */
+type Fila = ResumenRespuesta['bloques'][number];
+/** Estados de un ciclo, recortados a sus bordes. Si el servidor no mandó todos los bloques (máximo 500), salen de la línea de tiempo */
+const filasDeCiclo = (r: ResumenRespuesta, c: ResumenRespuesta['ciclos'][number]): Fila[] => {
+  const t0 = Date.parse(r.desde), lo = Date.parse(c.inicio), hi = Date.parse(c.fin);
+  const deLinea = !!r.linea_tiempo && r.bloques.length < r.bloques_total;
+  const base = deLinea
+    ? r.linea_tiempo!.map(([estado, a, b], i) => ({ n: i + 1, estado, a: t0 + a * 60000, b: t0 + b * 60000 }))
+    : r.bloques.map((x) => ({ n: x.n, estado: x.estado, a: Date.parse(x.inicio), b: Date.parse(x.fin) }));
+  return base
+    .map((x) => ({ ...x, a: Math.max(x.a, lo), b: Math.min(x.b, hi) }))
+    // La línea de tiempo va en minutos enteros: menos de un minuto en el borde es redondeo, no un estado
+    .filter((x) => (deLinea ? x.b - x.a >= 60000 : x.b > x.a))
+    .map((x) => ({ n: x.n, estado: x.estado, inicio: new Date(x.a).toISOString(), fin: new Date(x.b).toISOString(), minutos: (x.b - x.a) / 60000 }));
+};
+
+/** Resumen del período (o del ciclo elegido en la dona): tabla de bloques de estado + atajos 7/15/30/Todo */
 export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRespuesta | null; d: DashEstado }) {
-  const filas = r ? [...r.bloques].sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
-  const total = r?.bloques_total ?? filas.length;
+  const ciclo = r && d.ciclo !== null ? r.ciclos[d.ciclo] ?? null : null;
+  const filas = r ? (ciclo ? filasDeCiclo(r, ciclo) : [...r.bloques]).sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
+  const total = ciclo ? filas.length : r?.bloques_total ?? filas.length;
   const atajo = (dias: number | null) => {
     if (!cero) return;
     const desde = dias === null ? (r?.primer_dato ? diaColombia(r.primer_dato) : d.desde) : sumarDias(d.hasta, -(dias - 1));
@@ -32,7 +48,7 @@ export function DashResumen({ cero, r, d }: { cero: string | null; r: ResumenRes
         ))}
       </div>
       <div className={styles.dbtab}>
-        {!cero ? <div className={styles.dbav}><span>Elige un CERO en el árbol</span></div>
+        {!cero ? <div className={styles.dbav}><span>Elige un equipo</span></div>
           : filas.length ? (
             <table className={styles.tabla}>
               <thead><tr><th className={styles.r}>#</th><th>Inicio</th><th>Fin</th><th className={styles.r}>Duración</th><th>Estado</th></tr></thead>
@@ -74,10 +90,11 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
     const on = c.codigo === cero;
     return (
       <g key={c.codigo} data-cero={c.codigo} data-activo={activoDe(c, ubic) ?? undefined} className={`${styles.dbmp} ${on ? styles.on : ''}`} onClick={() => elegirCero(c.codigo, ubic)}>
-        <title>{`${c.codigo} · ${c.caja_codigo ?? 'sin caja'} · ${c.estado ?? '—'}`}</title>
+        <title>{`${c.codigo}${c.motores ? ` ${c.motores}M` : ''} · ${c.caja_codigo ?? 'sin caja'} · ${c.estado ?? '—'}`}</title>
         {on && <circle cx={cx} cy={cy} r={r + 6.5} className={styles.dbmsel} />}
         <circle cx={cx} cy={cy} r={on ? r + 1.5 : r} fill={colPunto(c, activoDe(c, ubic))} />
         <text x={cx + r + 5} y={cy + 4.5 * (fs / 12.5)} className={styles.dbmn} style={fs === 12.5 ? undefined : { fontSize: on ? fs + 1.5 : fs }}>{numCero(c.codigo)}</text>
+        {c.motores && <text x={cx + r + 5} y={cy + 4.5 * (fs / 12.5) + fs * 0.72} className={styles.dbmn} style={{ fontSize: fs * 0.68, fill: 'var(--dat)' }}>{c.motores}M</text>}
       </g>
     );
   };
@@ -135,7 +152,7 @@ export function DashUbicacion({ arbol, cero, r }: { arbol: ArbolData | null; cer
     <div className={`${styles.pl} ${styles.dbcard}`}>
       <div className={styles.dbh}>
         <b><span className={styles.dbtit}>Ubicación de equipos</span>{ubicTxt && <small> · {ubicTxt}</small>}</b>
-        {!cero && <span className={styles.dbhint}>Elige un CERO en el árbol o en el plano</span>}
+        {!cero && <span className={styles.dbhint}>Elige un equipo en el plano</span>}
       </div>
       <div className={styles.dbmap}>
         <svg viewBox={`0 0 ${W} 350`} className={styles.dbmapa} role="img" aria-label="Ubicación de los CEROS en la planta">

@@ -2,7 +2,7 @@ import { ErrorPeriodo, resolverPeriodo } from '../periodo/periodo.service';
 import * as repo from './ficha.repository';
 import type { FilaMotor, FilaSonda, FilaToma } from './ficha.repository';
 
-/** Sin periodo: ultimas 24 h (el tope de 32 dias y desde/hasta juntos los valida resolverPeriodo). */
+/** Sin periodo: ultimas 24 h (el tope de dias y desde/hasta juntos los valida resolverPeriodo). */
 export const VENTANA_FICHA_H = 24;
 /** Maximo de puntos de la serie; si el periodo trae mas ventanas de 5 min, se agrega por hora. */
 export const MAX_PUNTOS_SERIE = 2016;

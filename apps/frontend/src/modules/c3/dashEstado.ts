@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { VariableSerie } from '../../contracts/series';
-import { DESDE_INICIAL, HASTA_INICIAL } from './dash.service';
+import { useSeleccion } from './seleccion';
 
 /** Estado compartido por la cabecera (Desde → Hasta, variable) y las cuatro tarjetas del Dashboard */
 /** Batería del ESP32 de la caja del CERO elegido, para el anillo de la barra (solo administrador) */
@@ -21,9 +21,6 @@ export interface DashEstado {
   /** Modo de la tendencia: Resumen (todo el período en el ancho) o Detalle (escala fija, con desplazamiento) */
   modo: 'resumen' | 'detalle';
   bateria: BateriaVista;
-  /** Primer día con datos del CERO elegido (AAAA-MM-DD, Colombia); null mientras no se conoce */
-  primerDia: string | null;
-  setPrimerDia: (d: string | null) => void;
   setModo: (m: DashEstado['modo']) => void;
   setBateria: (b: BateriaVista) => void;
   setRango: (desde: string, hasta: string) => void;
@@ -34,23 +31,22 @@ export interface DashEstado {
 }
 
 export function useDashEstado(): DashEstado {
-  const [rango, setR] = useState({ desde: DESDE_INICIAL, hasta: HASTA_INICIAL });
+  // Las fechas son las efectivas: las del árbol o, si se eligieron en la pestaña, las locales (los atajos 7/15/30/Todo son locales)
+  const { rango, setRangoLocal: setRango } = useSeleccion();
   const [variable, setV] = useState<VariableSerie>('corr');
   const [toma, setToma] = useState<number | null>(null);
   const [ciclo, setCiclo] = useState<number | null>(null);
   const [unidad, setUnidad] = useState<DashEstado['unidad']>('h');
   const [modo, setModo] = useState<DashEstado['modo']>('resumen');
   const [bateria, setBateriaE] = useState<BateriaVista>({ tipo: 'pendiente' });
-  const [primerDia, setPrimerDia] = useState<string | null>(null);
   const setBateria = useCallback((b: BateriaVista) => setBateriaE((a) => (JSON.stringify(a) === JSON.stringify(b) ? a : b)), []);
-  const setRango = useCallback((desde: string, hasta: string) => {
-    setR({ desde, hasta });
+  useEffect(() => {
     setCiclo(null);
     setToma(null);
-  }, []);
+  }, [rango.desde, rango.hasta]);
   const setVariable = useCallback((v: VariableSerie) => {
     setV(v);
     setToma(null);
   }, []);
-  return { ...rango, variable, toma, ciclo, unidad, modo, bateria, primerDia, setPrimerDia, setModo, setBateria, setRango, setVariable, setToma, setCiclo, setUnidad };
+  return { ...rango, variable, toma, ciclo, unidad, modo, bateria, setModo, setBateria, setRango, setVariable, setToma, setCiclo, setUnidad };
 }

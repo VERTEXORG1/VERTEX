@@ -39,10 +39,10 @@ describe('leerFicha', () => {
     expect(r.cero).toEqual({ equipoNum: 11, codigo: 'CERO-011', tienePostdata: true, rol: null });
   });
 
-  it('periodo: solo uno de los dos = 400; mas de 32 dias = 400; invertido = 400', async () => {
+  it('periodo: solo uno de los dos = 400; mas de 366 dias = 400; invertido = 400', async () => {
     await expect(leerFicha('CERO-011', { desde: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
     await expect(leerFicha('CERO-011', { hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
-    await expect(leerFicha('CERO-011', { desde: '2026-10-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerFicha('CERO-011', { desde: '2025-11-01T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
     await expect(leerFicha('CERO-011', { desde: '2026-12-02T00:00:00Z', hasta: '2026-12-01T00:00:00Z' }, AHORA)).rejects.toMatchObject({ status: 400 });
     expect(buscarCero).not.toHaveBeenCalled();
   });

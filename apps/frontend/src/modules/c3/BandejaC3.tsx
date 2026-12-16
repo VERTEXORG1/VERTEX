@@ -17,6 +17,7 @@ import { SelectorMes, mesDeTab } from './recorrido';
 import { diaCol, rangoMes } from './energia/datosEnergia';
 import { filtrarCasos } from './bandeja/datosBandeja';
 import { fetchBandeja, fetchSerieCaso } from './bandeja/bandeja.service';
+import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import './bandeja/bandeja.css';
 
@@ -41,6 +42,8 @@ interface Props {
   onIr?: (destino: Destino, d: { cero?: string | null; linea?: number | null }) => void;
   /** Mes (AAAA-MM) de la pestaña y su cambio */
   ym?: string | null;
+  /** Fechas (dd/mm a dd/mm) cuando el período no es un mes completo */
+  texto?: string;
   onMes?: (ym: string) => void;
 }
 
@@ -51,7 +54,7 @@ const CLAVES = '[data-toast],[data-band],[data-bjf],[data-eq],[data-caja]';
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, onMes }: Props) {
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, texto = '', onMes }: Props) {
   const [sub, setSub] = useState('rev');
   const [bfil, setBfil] = useState<string | null>(null);
   const [band, setBand] = useState<string | null>(null);
@@ -71,13 +74,16 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const totalMes = R.casos.filter((c) => (!linea || c.linea === linea) && (!cero || c.cero === cero)).length;
   const franja = useRef<HTMLDivElement>(null);
   const mes = useMemo(() => {
+    // Período que no es un mes completo (p. ej. del 1 al 15): se nombra con sus fechas, no con el mes de inicio
+    if (!ym && texto) return `las fechas ${texto}`;
     const ms = R.periodo.desde ? new Date(R.periodo.desde).getTime() : ahora;
     return new Date(Number.isFinite(ms) ? ms : ahora).toLocaleDateString('es-CO', { month: 'long', timeZone: 'America/Bogota' });
-  }, [R.periodo.desde, ahora]);
+  }, [R.periodo.desde, ahora, ym, texto]);
+  const motores = useMotores();
   const html = useMemo(() => {
     const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, band: efectivo, causaSel, frecMot, serie, ahora, mes });
     return B.vistaBandeja();
-  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes]);
+  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes, motores]);
 
   // Port de ajustarBandeja del boceto: columnas .casog al ancho W que evita el desborde vertical; gráfica del alto del marco
   const itemEf = items.find((c) => c.id === efectivo) ?? null;
@@ -184,7 +190,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
       <EnFranja>
         <div className="bjFranja" ref={franja}>
           <div className="bjAnom" title={`Número de anomalías en el mes: ${totalMes}`}>
-            <b>{totalMes.toLocaleString('es-CO')}</b><span>{totalMes === 1 ? 'anomalía' : 'anomalías'}</span><SelectorMes ym={ym} onMes={onMes} />
+            <b>{totalMes.toLocaleString('es-CO')}</b><span>{totalMes === 1 ? 'anomalía' : 'anomalías'}</span><SelectorMes ym={ym} texto={texto} onMes={onMes} />
           </div>
           <div className="subs">
             {SUBS_BJ.map(([k, n]) => (
@@ -230,6 +236,7 @@ export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; o
         onCaso={setCaso}
         onIr={ir}
         ym={mesDeTab(periodo).ym}
+        texto={mesDeTab(periodo).texto}
         onMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
       />
       {ban.status === 'error' && (

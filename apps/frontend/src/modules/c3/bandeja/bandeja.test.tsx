@@ -158,4 +158,12 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(etiquetaHora('2026-07-01T15:05:00Z', ahora)).toBe('01/07 10:05');
     expect(etiquetaHora(null, ahora)).toBe('—');
   });
+
+  it('con fechas parciales el selector de mes muestra las fechas (no «—») y el pareto nombra ese rango', () => {
+    montar(DATOS, { ym: null, texto: '01/08 a 15/08' });
+    const sel = screen.getByRole('button', { name: /Mes: en 01\/08 a 15\/08/ });
+    expect(sel.textContent).not.toContain('—');
+    expect(document.body.textContent).not.toMatch(/null|undefined/);
+  });
 });
+

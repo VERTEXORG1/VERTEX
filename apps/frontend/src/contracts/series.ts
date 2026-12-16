@@ -33,6 +33,8 @@ export interface ResumenRespuesta {
   primer_dato: string | null;
   horas: Record<Estado, number>;
   ciclos: { numero: number; romano: string; inicio: string; fin: string; completo: boolean; horas: Record<Estado, number> }[];
+  /** Mantenimientos que tocan el período, con sus fechas completas. Opcional en pruebas */
+  mantenimientos?: { inicio: string; fin: string }[];
   info: {
     estado: Estado | null;
     producto: string | null;

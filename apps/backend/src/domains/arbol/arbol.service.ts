@@ -13,6 +13,7 @@ const iso = (d: Date | string | null) => (d == null ? null : new Date(d).toISOSt
 function cero(f: FilaCero) {
   return {
     codigo: f.codigo,
+    motores: f.motores == null ? null : Number(f.motores),
     caja_codigo: f.caja_codigo ?? null,
     nodo_mac: f.nodo_mac ?? null,
     estado: f.estado ?? null,

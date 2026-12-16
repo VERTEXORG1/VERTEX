@@ -9,6 +9,7 @@ import { fechaHoraColombia } from '../consola/fechaColombia';
 import { COLORES_CLARO, COLORES_OSCURO, GAGR, GAMB, GC, GG, GOPN, GV, GVI, PEND, avisoPeriodo } from './graficas/datosGraficas';
 import { borrarVista, fetchObjetos, fetchSeries, fetchVistas, guardarVista } from './graficas/graficas.service';
 import { construirSeries, estadisticas, fxA, gCSV, gChart, gDM, gLect, gT, nombreArchivo, rangoT, svgExportable } from './graficas/graficasSvg';
+import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import './graficas/graficas.css';
 
@@ -209,6 +210,7 @@ function descargar(nombre: string, tipo: string, txt: string) {
 /** Centro de la pestaña «Gráficas» (boceto C3 `vistaGraf`) con series de la base */
 export function GraficasC3() {
   const g = useG();
+  useMotores();
   const { e, mes, objetos, col, series, vistas, aviso } = g;
   const [nom, setNom] = useState('');
   const datos = objetos.status === 'data' ? objetos.data : null;
@@ -258,7 +260,7 @@ export function GraficasC3() {
               ))}
             </div>
             <select className="inp" id="gObj" aria-label="Objeto del ámbito" value={e.obj} onChange={(ev) => g.set({ obj: ev.target.value })}>
-              {lista.map((o) => <option key={o} value={o}>{o}</option>)}
+              {lista.map((o) => <option key={o} value={o}>{o}{e.amb === 'C' ? conM(o) : ''}</option>)}
             </select>
             <div className="gper">
               <label htmlFor="gDesde">Desde</label>
