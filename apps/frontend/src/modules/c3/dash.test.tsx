@@ -94,9 +94,23 @@ function Interior({ arbol }: { arbol: ArbolData }) {
     </>
   );
 }
-function Montaje({ inicial, arbol = ARBOL, linea = null, banco = null, equipo, periodo }: { inicial: string | null; arbol?: ArbolData; linea?: number | null; banco?: ClaveBanco | null; equipo?: TipoEquipo; periodo?: PeriodoUtc }) {
+/** Lo que el árbol y la pestaña ven, y botones que hacen lo que C3Page y el árbol */
+function Sonda() {
+  const { seleccion, rangoArbol, rangoLocal, setRangoLocal, quitarRangoLocal, irA } = useSeleccion();
+  return (
+    <>
+      <output data-testid="sonda">{JSON.stringify({ linea: seleccion.linea, banco: seleccion.banco, cero: seleccion.cero, tramo: seleccion.tramo, arbol: rangoArbol, local: rangoLocal })}</output>
+      <button type="button" onClick={() => setRangoLocal('2026-07-01', '2026-07-15')}>sonda fecha 1-15</button>
+      <button type="button" onClick={quitarRangoLocal}>sonda cambia pestaña</button>
+      <button type="button" onClick={() => irA({})}>sonda todas</button>
+    </>
+  );
+}
+const sonda = () => JSON.parse(screen.getByTestId('sonda').textContent!) as { linea: number | null; banco: string | null; cero: string | null; tramo: number | null; arbol: { desde: string; hasta: string }; local: { desde: string; hasta: string } | null };
+function Montaje({ inicial, arbol = ARBOL, linea = null, banco = null, equipo, periodo, conSonda = false }: { inicial: string | null; arbol?: ArbolData; linea?: number | null; banco?: ClaveBanco | null; equipo?: TipoEquipo; periodo?: PeriodoUtc; conSonda?: boolean }) {
   return (
     <SeleccionProvider inicial={{ linea, banco, cero: inicial, tramo: null }}>
+      {conSonda && <Sonda />}
       <Arranque equipo={equipo} periodo={periodo} />
       <Interior arbol={arbol} />
     </SeleccionProvider>
@@ -295,12 +309,13 @@ describe('pestaña Dashboard', () => {
     await waitFor(() => expect(screen.getAllByText('CERO sin datos en el rango').length).toBeGreaterThan(0));
   });
 
-  it('la cabecera no tiene campos Desde/Hasta: muestra la ruta del árbol y, sin línea, «Elige una línea»', () => {
+  it('la cabecera no tiene campos Desde/Hasta: muestra la ruta del árbol y, sin línea, el botón «Elige equipo»', () => {
     render(<Montaje inicial={null} />);
     expect(screen.queryByLabelText('Desde')).toBeNull();
     expect(screen.queryByLabelText('Hasta')).toBeNull();
     const ruta = screen.getByLabelText(/^Ruta:/);
-    expect(ruta.textContent).toContain('Elige una línea');
+    expect(ruta.textContent).not.toContain('Elige una línea');
+    expect(screen.getByRole('button', { name: 'Elige equipo' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/falta elegir/i);
   });
 
@@ -385,10 +400,23 @@ describe('pestaña Dashboard', () => {
   it('si ningún CERO trabajó en las fechas no elige ninguno y lo dice en la caja', async () => {
     nadie = true;
     render(<Montaje inicial={null} arbol={ARBOL_M} linea={1} equipo="CEROS" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ningún CERO trabajó en estas fechas' }));
+    const caja = await screen.findByRole('button', { name: 'Ningún CERO trabajó en estas fechas' });
+    expect(caja.textContent).toContain('Sin CEROS'); // letrero corto; la frase larga queda en aria-label y title
+    expect(caja.getAttribute('title')).toBe('Ningún CERO trabajó en estas fechas');
+    fireEvent.click(caja);
     expect(screen.getByRole('button', { name: 'Tramo' })).toBeTruthy(); // se puede pasar a tramos
     expect(screen.queryByRole('button', { name: /CERO elegido/ })).toBeNull();
     expect(llamadas.some((u) => u.includes('/api/dashboard/resumen'))).toBe(false);
+  });
+
+  it('línea apagada (ningún CERO trabajó y sin tramos activos): el botón dice «Apagada» y sigue abriendo la lista', async () => {
+    nadie = true;
+    const apagada: ArbolData = { ...ARBOL_M, lineas: [{ ...ARBOL_M.lineas[0], tramos: ARBOL_M.lineas[0].tramos.map((t) => ({ ...t, activo: false })) }] };
+    render(<Montaje inicial={null} arbol={apagada} linea={1} equipo="CEROS" />);
+    const caja = await screen.findByRole('button', { name: 'Ningún CERO trabajó en estas fechas' });
+    expect(caja.textContent).toContain('Apagada');
+    fireEvent.click(caja);
+    expect(screen.getByRole('listbox')).toBeTruthy();
   });
 
   it('en un banco elige el primer CERO (todos son elegibles) y respeta uno ya elegido', async () => {
@@ -461,5 +489,210 @@ describe('pestaña Dashboard', () => {
     expect(screen.getByRole('button', { name: 'Detalle' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
     await waitFor(() => expect(document.querySelector('svg[data-detalle="si"]')).toBeNull());
+  });
+});
+
+
+describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
+  const tr = (n: number, activo = true) => ({ numero: n, activo, caja_codigo: null, nodo_mac: null });
+  const ARBOL_T: ArbolData = {
+    actualizado: ARBOL.actualizado,
+    lineas: [
+      { numero: 1, nombre: 'Línea 1', ceros: [cero(11, 'L1-C01'), cero(51, 'L1-C01')], tramos: [tr(1), tr(2)] },
+      { numero: 2, nombre: 'Línea 2', ceros: [cero(41, 'L2-C01')], tramos: [tr(1), tr(2), tr(3)] },
+    ],
+    fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(18, null), cero(60, null)] }],
+  };
+  /** CERO-051 figura en la Línea 1 del árbol pero solo trabajó en la 2; `compuerta` retiene los momentos */
+  let compuerta: Promise<void> | null = null;
+  let fallan = false;
+  let sinRed = false;
+  /** Respuesta de GET /api/periodo/cero según el CERO y el período pedido; null = 404 */
+  const sinLugar: { linea: number | null; lineas: number[]; lugarLinea: number | null; banco: string | null } = { linea: null, lineas: [], lugarLinea: null, banco: null };
+  const respuestaCero = (cero: string, desde: string | null) => {
+    const julio = !!desde && desde.startsWith('2026-07');
+    const ep = (e: Partial<typeof sinLugar>) => (desde ? { ...sinLugar, ...e } : null);
+    if (cero === 'CERO-041') return { cero, ultimo: { dia: '2026-07-20', linea: 2 }, enPeriodo: ep({ linea: 2, lineas: [2] }) };
+    // Trabajó en la línea 2 en junio y en la 1 en julio
+    if (cero === 'CERO-051') return { cero, ultimo: { dia: '2026-06-10', linea: 2 }, enPeriodo: ep(julio ? { linea: 1, lineas: [1] } : { linea: 2, lineas: [2] }) };
+    // Último trabajo en julio; en julio 1–15 no trabajó y estaba en el Banco 1
+    if (cero === 'CERO-052') return { cero, ultimo: { dia: '2026-06-10', linea: 2 }, enPeriodo: ep(julio ? { banco: 'BANCO_1' } : { linea: 2, lineas: [2] }) };
+    if (cero === 'CERO-018') return { cero, ultimo: null, enPeriodo: ep({ banco: 'DISPONIBLES' }) };
+    if (cero === 'CERO-019') return { cero, ultimo: null, enPeriodo: ep({ lugarLinea: 1 }) };
+    return null;
+  };
+  beforeEach(() => {
+    compuerta = null;
+    fallan = false;
+    sinRed = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      llamadas.push(String(url));
+      if (String(url).includes('/api/periodo/cero')) {
+        if (sinRed) throw new TypeError('red');
+        if (compuerta) await compuerta;
+        const q = new URL(String(url), 'http://x').searchParams;
+        const r = respuestaCero(q.get('cero')!, q.get('desde'));
+        return { ok: !!r, status: r ? 200 : 404, json: async () => r ?? { mensaje: 'No existe' } } as Response;
+      }
+      if (String(url).includes('/api/periodo/momento')) {
+        if (compuerta) await compuerta;
+        if (fallan) return { ok: false, status: 500, json: async () => ({ mensaje: 'caído' }) } as Response;
+        const l = Number(new URL(String(url), 'http://x').searchParams.get('linea'));
+        const m = momentoPara(String(url));
+        return { ok: true, status: 200, json: async () => ({ ...m, ceros: l === 2 ? [ceroM(41, 'L2-C01', true, 41), ceroM(51, 'L2-C01', true, 51)] : [ceroM(11, 'L1-C01', true, 11), ceroM(51, 'L1-C01', false, 51)] }) } as Response;
+      }
+      return { ok: true, status: 200, json: async () => (String(url).includes('/api/series') ? SERIE : RESUMEN) } as Response;
+    }));
+  });
+  const abrir = async () => {
+    render(<Montaje inicial={null} arbol={ARBOL_T} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Elige equipo' }));
+    return screen.getByPlaceholderText('Digita el CERO') as HTMLInputElement;
+  };
+  const digitar = (el: HTMLElement, v: string) => {
+    fireEvent.change(el, { target: { value: v } });
+    fireEvent.keyDown(el, { key: 'Enter' });
+  };
+  const ruta = () => screen.getByLabelText(/^Ruta:/).getAttribute('aria-label');
+
+  it('sin línea: fecha › hueco › botón; el panel abre con foco en la casilla y sin lista de CEROS', async () => {
+    const c = await abrir();
+    expect(document.activeElement).toBe(c);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.querySelector('[aria-hidden="true"][class*="hueco"]')).toBeTruthy();
+  });
+
+  const abrirS = async () => {
+    render(<Montaje inicial={null} arbol={ARBOL_T} conSonda periodo={{ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Elige equipo' }));
+    return screen.getByPlaceholderText('Digita el CERO') as HTMLInputElement;
+  };
+
+  it('CERO con último trabajo en el mes inicial: el árbol marca la línea; las fechas no cambian', async () => {
+    const c = await abrirS();
+    digitar(c, '41');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 041' });
+    expect(ruta()).toContain('Línea 2');
+    expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-041', arbol: { desde: '2026-07-01', hasta: '2026-07-31' }, local: null });
+  });
+
+  it('CERO cuyo último mes es otro: fecha local = ese mes completo, línea del último día; el árbol conserva su fecha', async () => {
+    const c = await abrirS();
+    digitar(c, 'CERO-051');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
+    await waitFor(() => expect(sonda().local).toEqual({ desde: '2026-06-01', hasta: '2026-06-30' }));
+    expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-051', arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
+    expect(ruta()).toContain('Línea 2');
+  });
+
+  it('cambio de fecha con CERO elegido: el CERO se queda y la caja y el árbol pasan a la línea donde trabajó', async () => {
+    const c = await abrirS();
+    digitar(c, '51');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
+    await waitFor(() => expect(sonda().local).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
+    await waitFor(() => expect(sonda().linea).toBe(1));
+    expect(sonda()).toMatchObject({ cero: 'CERO-051', local: { desde: '2026-07-01', hasta: '2026-07-15' }, arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
+    expect(ruta()).toContain('Línea 1');
+    expect(screen.getByRole('button', { name: 'CERO elegido: CERO 051' })).toBeTruthy();
+  });
+
+  it('sin trabajo en esas fechas: caja y árbol pasan a donde estaba (banco)', async () => {
+    const c = await abrirS();
+    digitar(c, '52');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 052' });
+    await waitFor(() => expect(sonda().local).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
+    await waitFor(() => expect(sonda()).toMatchObject({ linea: null, banco: 'BANCO_1', cero: 'CERO-052' }));
+    expect(ruta()).toContain('Banco 1');
+  });
+
+  it('CERO que nunca trabajó: no cambia la fecha; va a su banco o a la línea donde estaba', async () => {
+    const c = await abrirS();
+    digitar(c, '018');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 018' });
+    expect(sonda()).toMatchObject({ linea: null, banco: 'DISPONIBLES', local: null, arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
+    expect(ruta()).toContain('Disponibles');
+    cleanup();
+    const c2 = await abrirS();
+    digitar(c2, '019');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 019' });
+    expect(sonda()).toMatchObject({ linea: 1, banco: null, local: null });
+  });
+
+  it('CERO inexistente (404): error corto bajo la casilla que se borra al escribir; no elige nada', async () => {
+    const c = await abrirS();
+    digitar(c, '99');
+    expect((await screen.findByRole('alert')).textContent).toBe('No existe el CERO 99');
+    expect(sonda()).toMatchObject({ linea: null, cero: null });
+    fireEvent.change(c, { target: { value: '9' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('fallo de red: aviso corto y no elige nada', async () => {
+    sinRed = true;
+    const c = await abrirS();
+    digitar(c, '41');
+    expect((await screen.findByRole('alert')).textContent).toBe('No se pudo consultar el CERO');
+    expect(sonda()).toMatchObject({ linea: null, cero: null });
+  });
+
+  it('mientras responde no hay envíos dobles, y si se cierra el panel no elige nada', async () => {
+    let soltar!: () => void;
+    compuerta = new Promise<void>((r) => { soltar = r; });
+    const c = await abrirS();
+    digitar(c, '41');
+    fireEvent.keyDown(c, { key: 'Enter' });
+    expect(llamadas.filter((u) => u.includes('/api/periodo/cero')).length).toBe(1);
+    fireEvent.keyDown(c, { key: 'Escape' });
+    soltar();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sonda()).toMatchObject({ linea: null, cero: null });
+  });
+
+  it('al cambiar de pestaña la fecha local se borra y la línea y el CERO se quedan; «Todas las líneas» borra el CERO', async () => {
+    const c = await abrirS();
+    digitar(c, '51');
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
+    await waitFor(() => expect(sonda().local).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'sonda cambia pestaña' }));
+    expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-051', local: null });
+    fireEvent.click(screen.getByRole('button', { name: 'sonda todas' }));
+    expect(sonda()).toMatchObject({ linea: null, banco: null, cero: null });
+    expect(await screen.findByRole('button', { name: 'Elige equipo' })).toBeTruthy();
+  });
+
+  it('tramo con línea: pasa a esa línea con el tramo elegido', async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Tramo' }));
+    fireEvent.change(screen.getByLabelText('Línea'), { target: { value: '2' } });
+    digitar(screen.getByPlaceholderText('Digita el tramo'), '3');
+    await screen.findByRole('button', { name: 'Tramo elegido: Tramo 3' });
+    expect(ruta()).toContain('Línea 2');
+  });
+
+  it('tramo fuera de rango o sin línea: errores cortos', async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Tramo' }));
+    const t = screen.getByPlaceholderText('Digita el tramo');
+    digitar(t, '2');
+    expect((await screen.findByRole('alert')).textContent).toBe('Elige la línea');
+    fireEvent.change(t, { target: { value: '9' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Línea'), { target: { value: '2' } }); // al completar ambas se envía
+    expect((await screen.findByRole('alert')).textContent).toBe('Hay tramos del 1 al 3');
+  });
+
+  it('Esc cierra el panel sin llegar a window y clic fuera también', async () => {
+    const enWindow = vi.fn();
+    window.addEventListener('keydown', enWindow);
+    const c = await abrir();
+    fireEvent.keyDown(c, { key: 'Escape' });
+    expect(screen.queryByPlaceholderText('Digita el CERO')).toBeNull();
+    expect(enWindow).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', enWindow);
+    fireEvent.click(screen.getByRole('button', { name: 'Elige equipo' }));
+    fireEvent.click(document.body);
+    expect(screen.queryByPlaceholderText('Digita el CERO')).toBeNull();
   });
 });

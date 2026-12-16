@@ -15,23 +15,29 @@
 .dbav span{background:var(--pan);border:1px dashed var(--dat);color:var(--dat);border-radius:16px;padding:5px 14px;font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .dbnd{color:var(--dim)!important}
 /* Ruta del árbol (fechas › línea › ) y número de equipo elegible */
-.dbper{display:flex;align-items:center;gap:8px;border:1px solid var(--ln2);border-radius:6px;background:var(--pan);padding:0 6px 0 14px;height:var(--altoCaja,40px);font-size:13px;color:var(--mute);white-space:nowrap;min-width:0}
-.fbtn{display:flex;align-items:center;gap:8px;flex:none;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.dbper{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--ln2);border-radius:6px;background:var(--pan);padding:0 19px 0 14px;height:var(--altoCaja,40px);font-size:13px;color:var(--mute);white-space:nowrap;min-width:0}
+.fbtn{display:flex;align-items:center;gap:12px;flex:none;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .fbtn svg{flex:none;color:var(--dat)}
 .fbtn:hover span,.fbtn[aria-expanded=true] span{color:var(--dat)}
-.rt{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.rt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;flex:1 1 auto}
 .rt span{color:var(--ink);font-size:14px}
 /* La fecha nunca se recorta; si falta ancho cede el nombre de la línea (y, en el Dashboard, la zona de los botones de variable) */
 .rt>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .fbtn span{overflow:visible;text-overflow:clip;white-space:nowrap}
 .rt .sp,.dbper>.sp{flex:none;color:var(--dim);font-size:13px;font-weight:400}
 .rt .falta{color:var(--mute);font-size:13px}
+.rt>.hueco{display:inline-block;flex:none;width:56px}
 .cerow{position:relative;flex:none}
-.cbtn{display:flex;align-items:center;gap:8px;height:28px;padding:0 9px 0 11px;border:1px solid var(--ln2);border-radius:5px;background:var(--bg2);color:var(--ink);font:13px var(--m);cursor:pointer}
+.cbtn{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:138px;height:28px;padding:0 11px 0 13px;border:1px solid var(--ln2);border-radius:5px;background:var(--bg2);color:var(--ink);font:13px var(--m);cursor:pointer}
 .cbtn:hover,.cbtn[aria-expanded=true]{border-color:var(--dat);color:var(--dat)}
 .cbtn i{font-style:normal;font-size:9px;color:var(--mute)}
 .lista{position:fixed;z-index:200;min-width:258px;overflow:auto;background:var(--pan);color:var(--ink);border:1px solid var(--ln2);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.5);padding:4px;margin:0;list-style:none;scrollbar-width:thin}
 .lista ul{margin:0;padding:0;list-style:none}
+.pdato{display:flex;gap:6px;padding:4px}
+.pdato input,.pdato select{height:30px;min-width:0;padding:0 8px;border:1px solid var(--ln2);border-radius:6px;background:var(--bg2);color:var(--ink);font:13px var(--m)}
+.pdato input{flex:1}
+.pdato input:focus-visible,.pdato select:focus-visible{outline:2px solid var(--dat);outline-offset:1px}
+.perr{margin:0;padding:2px 8px 6px;font-size:12px;color:var(--err)}
 .tipos{display:flex;gap:4px;padding:4px 4px 6px;position:sticky;top:-4px;background:var(--pan);z-index:1}
 .tipos button{flex:1;height:30px;border:1px solid var(--ln2);border-radius:6px;background:transparent;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
 .tipos button:hover{color:var(--ink)}
@@ -133,6 +139,9 @@
 .dbtab .dim{color:var(--dim)}
 .dbhm{display:block;color:var(--mute);font-size:9.5px}
 .dbst{display:inline-block;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border-radius:10px;padding:1px 9px;font:11px var(--f);white-space:nowrap}
+/* evento: al pasar el cursor, la variable que lo causó */
+.dbev{position:relative;cursor:pointer}
+.dbev:hover::after{content:attr(data-var);position:absolute;z-index:2;right:calc(100% + 6px);top:50%;transform:translateY(-50%);padding:3px 9px;border:1px solid var(--ln2);border-radius:5px;background:var(--pan2);color:var(--ink);font:12px var(--f);box-shadow:0 4px 12px rgba(0,0,0,.4);pointer-events:none}
 /* ubicación de equipos */
 .dbmap{flex:1 1 0;min-height:0;position:relative}
 .dbmapa{display:block;width:100%;height:100%}

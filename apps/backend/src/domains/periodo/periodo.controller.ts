@@ -10,3 +10,12 @@ export async function getMomento(req: Request, res: Response) {
     responderError(res, err, 'momento del periodo');
   }
 }
+
+export async function getCero(req: Request, res: Response) {
+  try {
+    const { cero, desde, hasta } = req.query;
+    res.json(await svc.leerCero({ cero, desde, hasta }));
+  } catch (err) {
+    responderError(res, err, 'ficha del CERO');
+  }
+}

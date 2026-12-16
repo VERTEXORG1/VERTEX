@@ -5,14 +5,28 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (17/12/2026) · bloque 4
+## Siguiente conversación (17/12/2026) · recorrido por las pestañas
 **Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado). El primer mensaje son las cuatro líneas; nada se ejecuta
 hasta el «sí».
 
-**Todo está en commit, sin push** (el último: «F07: dona por meses…»). Incluye la dona, la caja de dos filas de Mantenimiento (excepción a los 40 px), la caja de
-Equipos con las columnas del Dashboard y el rojo de evento `#FF1236`.
+**Todo está en commit, sin push.** Lo último: variable del evento, Planta, caja «Elige equipo» y consulta de la línea de un CERO.
 
-**Tarea: punto 2, bloque 4.** Presentar el paso 1 (respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin caso real) y esperar el «sí». Cada paso pide el suyo.
+**Tarea: seguir el recorrido.** El usuario mira cada pestaña y dicta los detalles; se corrigen y al final se hace commit. Vistas: Planta, Dashboard y Equipos (caja).
+Faltan Producción, Bandeja, Energía, Red, Gráficas, Mantenimiento y Administración. **La parte 2 (bloque 4: servidor y Cloudflare) va después de todo el recorrido.**
+
+**Hecho y decidido el 16/12 (no volver a preguntar):**
+- **Evento en «Resumen del período»:** al pasar el cursor sale solo el nombre de la variable (Sobrecarga, Temperatura, Corriente, Voltaje), sin valores ni umbral.
+  Frecuencia, potencia y RSSI no tienen tipo de evento en la base.
+- **Planta:** sin scroll lateral (la ficha cerrada no ocupa sitio), nombre del producto en azul y desglose hasta el borde inferior con scroll propio.
+- **Caja de fecha, línea y equipo:** ancho fijo, CERO a unos 5 mm del borde. Línea sin trabajo: «Apagada» (ni CEROS ni tramos activos) o «Sin CEROS».
+- **«Todas las líneas»:** la casilla dice «Elige equipo» y abre debajo. CEROS: se digita el número. Tramos: línea y número (1 a 20 en cada línea; código único `MT-001` a `MT-120`).
+- **Al digitar un CERO:** fecha local = su último mes de trabajo; el árbol marca esa línea y conserva su fecha. Al cambiar la fecha local, el CERO se mantiene y la línea
+  pasa a donde trabajó en esas fechas; si no trabajó, donde estaba. Los 17 que nunca trabajaron van a su ubicación, sin cambiar la fecha.
+  Servidor: `GET /api/periodo/cero`; comprobado con los 70 CEROS en 7 períodos, sin errores.
+- **Arrancador:** la copia del escritorio lleva la ruta completa. Falta probarla con VERTEX cerrado del todo.
+
+**Propuesto, sin respuesta:** en Mantenimiento 49 de 70 CEROS salen en rojo al 12/12 (44 con casos sin atender acumulados desde julio, 39 con preventivo vencido).
+Propuesta: que titilen solo los CEROS con casos del período consultado.
 
 **0. Dona por meses (decidida por el usuario el 16/12 con imagen; no volver a preguntar):**
 - Un solo aro en 1M y 2M, cortado por mes con su nombre por fuera. Dentro de cada mes, una franja por estado: encendido, apagado, evento.
@@ -47,9 +61,9 @@ corrigen los datos; no volver a proponerlo.
 - Límites conocidos: en rangos largos la lista trae los CEROS conectados en la fecha final; los tramos de la oración de Planta son los activos hoy; el momento
   usa el detalle de 5 min, así que al archivar meses saldrían CEROS «sin trabajo».
 
-**2. Bloque 4 (plan presentado, sin aprobar; nada ejecutado).** Cada paso con su «sí»: 1 respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin
+**2. Bloque 4 (plan presentado, sin aprobar; nada ejecutado; va después del recorrido).** De los 5 procedimientos del paso 1 los documentos solo nombran `programa_modificar_v2`. Cada paso con su «sí»: 1 respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin
 caso real · 2 guion **V086** (V085 ya está usado) · 3 ensayo en copia · 4 corte local, queda en 67 tablas · 5 push, buscando antes claves, IP o datos
-privados · 6 servidor: respaldo, base nueva con otro nombre, código aparte, comparar usuarios posteriores al 10/12 y medir tiempos · 7 cambio de nombres:
+privados · 6 servidor, como primera subida (16/12): base y código de aquí, sin respaldar la base de allá ni comparar usuarios; medir tiempos · 7 cambio de nombres:
 la actual pasa a `VERTEX_PRUEBA_124` y la nueva a `VERTEX_DEMO`.
 - Ojo: el push publica solo la demo de Cloudflare (`workers.dev`); Netlify ya no interviene. El servidor es SQL Server Express con 2 núcleos: los tiempos
   de menos de 1 s no están garantizados allí. Tras el paso 4 no se puede minar con las herramientas actuales.
@@ -64,4 +78,4 @@ Quien escribe el guion de base no escribe ni corre sus pruebas.
 **Sigue abierto de antes:** solo se corrigen errores de cálculo, no de minado; horas paradas por línea; pedir equipo o tramo al registrar un paro; «Anotar
 causa» no guarda; la gráfica de un CERO doble mezcla motores; qué mide el contador de línea; m² del lote completo frente al mes; D-01 y D-08.
 **Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3100, página 5173, base `VERTEX_V2`).
-**Archivos a leer:** solo esta sección. `DonaCiclos.tsx` y `dash.test.tsx`, después del «sí».
+**Archivos a leer:** solo esta sección; el código, después del «sí».

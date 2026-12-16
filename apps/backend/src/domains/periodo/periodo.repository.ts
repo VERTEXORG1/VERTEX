@@ -136,3 +136,108 @@ export async function leerMomento(sistemaId: number, desde: Date, hasta: Date): 
     throw errorDeBase(err) ?? err;
   }
 }
+
+/* ---- Ficha del CERO: ultimo trabajo y lugar al cierre del periodo (solo SELECT, parametrizado) ---- */
+
+export interface FilaCeroBase {
+  equipo_num: number;
+  codigo: string;
+}
+export interface FilaTrabajo {
+  linea: number;
+  instante: Date;
+}
+
+const SQL_CERO = `
+SELECT e.equipo_num, e.codigo
+FROM v2.Equipos e
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+WHERE e.codigo = @codigo`;
+
+// Ultima ventana en marcha de toda la historia (indice IX_LectInv5_equipo: equipo_num, instante). Linea = la del inversor de esa lectura.
+const SQL_ULTIMO = `
+SELECT TOP 1 s.numero AS linea, li.instante
+FROM v2.LecturasInversor5min li
+JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0
+ORDER BY li.instante DESC, li.inversor_num`;
+
+// Por linea, la ultima ventana en marcha dentro de (desde, hasta] (instante = fin de la ventana).
+const SQL_EN_PERIODO = `
+SELECT s.numero AS linea, MAX(li.instante) AS instante
+FROM v2.LecturasInversor5min li
+JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
+JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0 AND li.instante > @desde AND li.instante <= @hasta
+GROUP BY s.numero`;
+
+// Mismo criterio que el arbol (domains/arbol, LUGAR_EN / vw_EquipoLugarVigente_v2): ubicacion al cierre del periodo.
+const SQL_LUGAR_HOY = `SELECT lv.ubicacion_codigo AS lugar FROM dbo.vw_EquipoLugarVigente_v2 lv WHERE lv.equipo_num = @equipo_num`;
+const SQL_LUGAR_EN = `
+SELECT lv.ubicacion_codigo AS lugar
+FROM (SELECT @equipo_num AS equipo_num) e
+OUTER APPLY (SELECT TOP 1 cj2.sistema_id
+             FROM v2.MovimientosEquipo mv
+             JOIN v2.Inversores iv ON iv.inversor_num = mv.inversor_num
+             JOIN v2.Cajas cj2 ON cj2.caja_num = iv.caja_num
+             WHERE mv.equipo_num = e.equipo_num AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
+             ORDER BY mv.desde DESC, mv.inversor_num) tm
+OUTER APPLY (SELECT TOP 1 mv.ubicacion_id
+             FROM v2.MovimientosEquipo mv
+             WHERE mv.equipo_num = e.equipo_num AND mv.ubicacion_id IS NOT NULL AND mv.fuente IN ('MANUAL', 'BALIZA')
+               AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
+             ORDER BY mv.desde DESC) ub
+OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM v2.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
+    (SELECT TOP 1 x.ubicacion_id FROM v2.Ubicaciones x
+     WHERE x.sistema_id = tm.sistema_id AND x.activa = 1
+     ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
+    ub.ubicacion_id,
+    (SELECT TOP 1 d.ubicacion_id FROM v2.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
+
+export async function buscarCero(codigo: string): Promise<FilaCeroBase | null> {
+  try {
+    const rq = new sql.Request();
+    rq.input('codigo', sql.VarChar(30), codigo);
+    return ((await rq.query(SQL_CERO)).recordset as unknown as FilaCeroBase[])[0] ?? null;
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
+
+export async function ultimoTrabajo(equipoNum: number): Promise<FilaTrabajo | null> {
+  try {
+    const rq = new sql.Request();
+    rq.input('equipo_num', sql.Int, equipoNum);
+    return ((await rq.query(SQL_ULTIMO)).recordset as unknown as FilaTrabajo[])[0] ?? null;
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
+
+export async function trabajoEnPeriodo(equipoNum: number, desde: Date, hasta: Date): Promise<FilaTrabajo[]> {
+  try {
+    const rq = new sql.Request();
+    rq.input('equipo_num', sql.Int, equipoNum);
+    rq.input('desde', sql.DateTime2(3), desde);
+    rq.input('hasta', sql.DateTime2(3), hasta);
+    return (await rq.query(SQL_EN_PERIODO)).recordset as unknown as FilaTrabajo[];
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
+
+/** Codigo de ubicacion (LINEA_n, BANCO_1, BANCO_2, DISPONIBLES...) al cierre; `pasado` = hasta < ahora, como el arbol. */
+export async function lugarAlCierre(equipoNum: number, hasta: Date, pasado: boolean): Promise<string | null> {
+  try {
+    const rq = new sql.Request();
+    rq.input('equipo_num', sql.Int, equipoNum);
+    if (pasado) rq.input('en', sql.DateTime2(3), hasta);
+    const f = (await rq.query(pasado ? SQL_LUGAR_EN : SQL_LUGAR_HOY)).recordset as unknown as { lugar: string | null }[];
+    return f[0]?.lugar ?? null;
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}

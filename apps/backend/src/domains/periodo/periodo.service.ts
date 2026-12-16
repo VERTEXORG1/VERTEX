@@ -124,3 +124,46 @@ export async function leerMomento(entrada: EntradaMomento, ahora: Date = new Dat
     cajas,
   };
 }
+
+/* ---- Ficha del CERO: donde trabajo y donde esta ---- */
+
+const BANCOS = ['BANCO_1', 'BANCO_2', 'DISPONIBLES'] as const;
+
+/** Dia de Colombia (UTC-5) de una ventana cuyo `instante` es el FIN: se usa (instante - 5 min). */
+export function diaColombia(instante: Date): string {
+  return new Date(instante.getTime() - 5 * 60_000 - 5 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export async function leerCero(entrada: { cero?: unknown; desde?: unknown; hasta?: unknown }, ahora: Date = new Date()) {
+  const codigo = typeof entrada.cero === 'string' ? entrada.cero.trim() : '';
+  if (!/^[A-Za-z0-9_-]{1,30}$/.test(codigo)) throw new ErrorPeriodo(400, 'Indique el CERO (?cero=CERO-060).');
+  const d = fechaIso(entrada.desde, 'desde');
+  const h = fechaIso(entrada.hasta, 'hasta');
+  if ((d && !h) || (!d && h)) throw new ErrorPeriodo(400, 'Indique «desde» y «hasta» juntos, o ninguno.');
+  if (d && h && d >= h) throw new ErrorPeriodo(400, '«desde» debe ser anterior a «hasta».');
+
+  const cero = await repo.buscarCero(codigo.toUpperCase());
+  if (!cero) throw new ErrorPeriodo(404, 'CERO no encontrado.');
+
+  const ult = await repo.ultimoTrabajo(cero.equipo_num);
+  const ultimo = ult ? { dia: diaColombia(ult.instante), linea: Number(ult.linea) } : null;
+  if (!d || !h) return { cero: cero.codigo, ultimo, enPeriodo: null };
+
+  const [filas, lugar] = await Promise.all([
+    repo.trabajoEnPeriodo(cero.equipo_num, d, h),
+    repo.lugarAlCierre(cero.equipo_num, h, h.getTime() < ahora.getTime()),
+  ]);
+  const orden = [...filas].sort((a, b) => a.instante.getTime() - b.instante.getTime());
+  const lineas = orden.map((f) => Number(f.linea));
+  const m = lugar ? /^LINEA_(\d+)$/.exec(lugar) : null;
+  return {
+    cero: cero.codigo,
+    ultimo,
+    enPeriodo: {
+      linea: lineas.length ? lineas[lineas.length - 1] : null,
+      lineas,
+      lugarLinea: m ? Number(m[1]) : null,
+      banco: !m && lugar && (BANCOS as readonly string[]).includes(lugar) ? (lugar as (typeof BANCOS)[number]) : null,
+    },
+  };
+}
