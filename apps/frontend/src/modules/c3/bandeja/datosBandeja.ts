@@ -34,13 +34,31 @@ export function etiquetaCorta(iso: string | null | undefined, ahora = Date.now()
 
 export interface FiltroBandeja { sub: string; bfil: string | null; linea: number | null; cero?: string | null }
 
-/** Pendientes / Historial por `resuelto`, filtro de tipo (adv|paro), de línea y de CERO */
+/** Estado visible de un caso: por revisar / en revisión / cerrado / descartado */
+export type EstadoCaso = 'pend' | 'rev' | 'cerr' | 'desc';
+export function estadoCaso(c: CasoBandeja): EstadoCaso {
+  if (c.resuelto) return c.cierre?.descartado ? 'desc' : 'cerr';
+  return c.enRevision ? 'rev' : 'pend';
+}
+export const ETIQUETA_ESTADO: Record<EstadoCaso, [string, string]> = {
+  pend: ['por revisar', 'w'], rev: ['en revisión', 'c'], cerr: ['cerrado', 'o'], desc: ['descartado', 'o'],
+};
+
+/** Casos de la línea y el CERO elegidos, sin filtro de tipo ni de subpestaña */
+export const casosDelAmbito = (casos: CasoBandeja[], f: Pick<FiltroBandeja, 'linea' | 'cero'>): CasoBandeja[] =>
+  casos.filter((c) => (!f.linea || c.linea === f.linea) && (!f.cero || c.cero === f.cero));
+
+/** Anomalías (pendientes y luego cerrados, cada parte en su orden) o Historial (solo cerrados), con filtro de tipo, línea y CERO */
 export function filtrarCasos(casos: CasoBandeja[], f: FiltroBandeja): CasoBandeja[] {
-  return casos
-    .filter((c) => (f.sub === 'hist') === !!c.resuelto)
-    .filter((c) => !f.bfil || c.grupo === f.bfil)
-    .filter((c) => !f.linea || c.linea === f.linea)
-    .filter((c) => !f.cero || c.cero === f.cero);
+  const base = casosDelAmbito(casos, f).filter((c) => !f.bfil || c.grupo === f.bfil);
+  if (f.sub === 'hist') return base.filter((c) => c.resuelto);
+  return [...base.filter((c) => !c.resuelto), ...base.filter((c) => c.resuelto)];
+}
+
+/** Números de los botones «Todos · N», «Advertencias · N», «Paros · N»: lo que la lista muestra al pulsarlos */
+export function contarCasos(casos: CasoBandeja[], f: Pick<FiltroBandeja, 'sub' | 'linea' | 'cero'>) {
+  const n = (bfil: string | null) => filtrarCasos(casos, { ...f, bfil }).length;
+  return { todos: n(null), adv: n('adv'), paro: n('paro') };
 }
 
 export const nombreCausa = (causas: CausaParo[], id: number | null | undefined): string | null => (id == null ? null : causas.find((c) => c.id === id)?.nombre ?? null);

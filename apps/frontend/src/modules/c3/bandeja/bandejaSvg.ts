@@ -6,11 +6,11 @@
  * El dibujo de la caja/CERO (escena) es el de Planta (plantaSvg.ts). Código portado casi literal, sin tipos a propósito.
  */
 import { crearPlanta } from '../planta/plantaSvg';
-import { TIPOS, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
+import { ETIQUETA_ESTADO, TIPOS, contarCasos, estadoCaso, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
 import { conM } from '../motores';
 
-export const SUBS_BJ = [['rev', 'Pendientes'], ['hist', 'Historial'], ['pareto', 'Pareto']];
+export const SUBS_BJ = [['anom', 'Anomalías'], ['hist', 'Historial'], ['pareto', 'Pareto']];
 /** Añade « 1M» / « 2M» tras cada «CERO-nnn» de un texto (solo lo visible) */
 const mm = (t) => String(t ?? '').replace(/CERO-\d+/g, (c) => c + conM(c));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,22 +95,33 @@ export function paretoBandeja(pareto, mes = '') {
 export function crearBandeja(D, R, E) {
   const P = crearPlanta(D, { caja: null, linea: null, fuera: null, guia: -1, ficha: null, sel: { cero: null }, flash: false });
   const { escena } = P;
-  /* Panel derecho con un CERO elegido y sin casos: el dibujo del CERO normal (sin alarma) con la leyenda arriba */
-  function vacioCero() {
-    const c = E.cero ? D.CEROS[E.cero] : null;
-    let esc0 = '';
-    if (c) { try { esc0 = escena({ cj: null, c, maxh: 'calc(100vh - 250px)' }); } catch { esc0 = ''; } }
-    return `<div class="caso"><div class="cab"><b>Sin eventos hasta el momento</b><span>${esc(E.cero + conM(E.cero))}</span></div>${esc0 ? `<div class="marco" style="padding:4px">${esc0}</div>` : `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin eventos hasta el momento · ${esc(E.cero + conM(E.cero))}</div>`}</div>`;
-  }
+  /** Texto del filtro en 0: «No hay paros de CERO-009 en este período» */
+  const textoVacio = () => {
+    const q = E.bfil === 'paro' ? 'paros' : E.bfil === 'adv' ? 'advertencias' : E.sub === 'hist' ? 'casos cerrados' : 'anomalías';
+    const de = E.cero ? ` de ${E.cero + conM(E.cero)}` : E.linea ? ` de la línea ${E.linea}` : '';
+    return `No hay ${q}${de} en este período`;
+  };
+  const quien = (b) => (b.cierre?.automatico ? 'Carga automática' : b.cierre?.usuario || '—');
+  const formulario = (it) => {
+    const f = E.form, bo = E.borrador || {}, dis = E.guardando ? 'disabled' : '';
+    const t = { DESCARTAR: 'Descartar caso', REVISION: 'Crear revisión', ASIGNAR: 'Asignar CERO' }[f];
+    let campo = '';
+    if (f === 'DESCARTAR') campo = `<label for="bjMotivo">Motivo</label><input class="inp" id="bjMotivo" maxlength="400" placeholder="Mínimo 10 caracteres" value="${esc(bo.motivo || '')}">`;
+    else if (f === 'REVISION') campo = `<label for="bjNota">Nota (opcional)</label><input class="inp" id="bjNota" maxlength="400" value="${esc(bo.nota || '')}">`;
+    else {
+      const ceros = (E.ceros || []).filter((z) => z !== it.cero);
+      campo = `<label for="bjDestino">CERO destino</label><select class="inp" id="bjDestino"><option value="">Elegir CERO</option>${ceros.map((z) => `<option value="${esc(z)}" ${bo.destino === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>`;
+    }
+    return `<section class="plano" id="bjForm"><div class="plt"><span>${t}</span></div><div class="frm">${campo}</div><div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-bjg="guardar" ${dis}>Guardar</button><button type="button" class="btn" data-bjg="cancelar" ${dis}>Cancelar</button></div></section>`;
+  };
   function vistaBandeja() {
     if (E.sub === 'pareto') return paretoBandeja(R.pareto, E.mes);
     const items = filtrarCasos(R.casos, E);
-    const cnt = (g) => R.casos.filter((c) => (E.sub === 'hist') === !!c.resuelto && (!E.linea || c.linea === E.linea) && (!E.cero || c.cero === E.cero) && c.grupo === g).length;
-    const filtros = `<div class="seg"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos los tipos</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cnt('adv')}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cnt('paro')}</button></div>`;
+    const cn = contarCasos(R.casos, E);
+    const filtros = `<div class="seg"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos · ${cn.todos}</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cn.adv}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cn.paro}</button></div>`;
     let h = '';
     if (R.cargando) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Cargando…</div>`;
-    if (!items.length && E.cero) return h + `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist"><div class="nota" style="padding:20px;text-align:center">Sin eventos hasta el momento</div></div></div></div>${vacioCero()}</div>`;
-    if (!items.length) return h + filtros + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Nada ${E.sub === 'hist' ? 'resuelto todavía en este filtro' : 'pendiente en este filtro'}.</div>`;
+    if (!items.length) return h + filtros + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">${esc(textoVacio())}</div>`;
     const it = items.find((b) => b.id === E.band) || items[0];
     const [ico, col] = TIPOS[it.tipo] || ['▲', '#F6B83C'];
     const c = it.cero ? D.CEROS[it.cero] : null;
@@ -119,8 +130,12 @@ export function crearBandeja(D, R, E) {
     const elegida = elegidaId != null;
     const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
     h += `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist">`;
-    items.forEach((b) => { const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C']; h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(mm(b.titulo))}</b><small>${esc(mm(b.detalle))}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`; });
-    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(mm(it.cabecera))}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>`;
+    items.forEach((b) => {
+      const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C'], [et, ec] = ETIQUETA_ESTADO[estadoCaso(b)];
+      const sub2 = E.sub === 'hist' ? `${esc(nombreCausa(R.causas, b.causaId) ?? (b.cierre?.descartado ? 'Descartado' : '—'))} · ${esc(quien(b))} · ${etiquetaHora(b.cierre?.en, E.ahora)}` : `<span class="chip ${ec}">${et}</span> ${esc(mm(b.detalle))}`;
+      h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(mm(b.titulo))}</b><small>${sub2}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`;
+    });
+    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(mm(it.cabecera))}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>${it.ceroAsignado ? '<div class="nota">CERO asignado a mano</div>' : ''}`;
     let esc1 = '';
     const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
     if (cj || (c && !huerf)) { try { esc1 = escena({ cj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
@@ -140,8 +155,18 @@ export function crearBandeja(D, R, E) {
     <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero + conM(it.cero))} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
     <div class="es1"><small>Lote</small><div>${it.lote ? `${esc(it.lote.codigo)} · ${esc(it.lote.producto ?? '—')} ${esc(it.lote.formato ?? '')}` : 'sin lote'}</div></div><i></i>
     <div class="es1 cal" title="m² perdidos × precio de venta vigente; el precio requiere permiso de costos"><small>m² perdidos × precio vigente = $</small><div>${calc}</div></div></div>`;
-    h += `<div class="acciones">${E.sub !== 'hist' ? `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><button class="btn pri" data-toast="Solo lectura por ahora: «Anotar causa» aún no escribe en la base">Anotar causa</button><button class="btn" data-toast="Solo lectura por ahora: «Crear revisión» aún no escribe en la base">Crear revisión</button><button class="btn" data-toast="Solo lectura por ahora: «Descartar» aún no escribe en la base" title="No es un paro real: se guarda con estado DESCARTADO y su motivo">Descartar</button><button class="btn" data-toast="Solo lectura por ahora: «Mover» aún no escribe en la base">Mover</button>` : `<span class="chip ok">${esc(nombreCausa(R.causas, it.causaId) ?? 'Resuelto')}</span>`}
-      ${it.cero ? `<button class="btn" data-eq="${esc(it.cero)}">Ver equipo →</button>` : `<button class="btn" data-caja="${esc(it.caja ?? '')}" data-linea="${it.linea ?? ''}">Ver caja →</button>`}</div>${it.frecuencia ? frecPlano(it.frecuencia, E.frecMot) : ''}${sospPlano(causa)}</div></div>`;
+    const dis = E.guardando ? 'disabled' : '', bo = E.borrador || {};
+    const corrige = E.corrigiendo === it.id && it.resuelto && !it.cierre?.descartado;
+    const selector = `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><input class="inp" id="bjNotaAnot" maxlength="400" aria-label="Nota" placeholder="Nota (opcional)" value="${esc(bo.notaAnot || '')}">`;
+    let ac = '';
+    if (E.puede && !it.resuelto) ac = `${selector}<button type="button" class="btn pri" data-bjg="anotar" ${dis}>Anotar causa</button>${it.enRevision ? '' : `<button type="button" class="btn" data-bjg="revision" ${dis}>Crear revisión</button>`}<button type="button" class="btn" data-bjg="descartar" ${dis} title="No es un paro real: se guarda con estado DESCARTADO y su motivo">Descartar</button>${!it.cero || it.ceroAsignado ? `<button type="button" class="btn" data-bjg="asignar" ${dis}>Asignar CERO</button>` : ''}`;
+    else if (E.puede && corrige) ac = `${selector}<button type="button" class="btn pri" data-bjg="anotar" ${dis}>Anotar causa</button><button type="button" class="btn" data-bjg="cancelar" ${dis}>Cancelar</button>`;
+    else if (it.resuelto) {
+      const c3 = it.cierre;
+      ac = `<span class="chip ok">${esc(nombreCausa(R.causas, it.causaId) ?? (c3?.descartado ? 'Descartado' : 'Resuelto'))}</span><span class="nota" style="margin:0">${esc(quien(it))} · ${etiquetaHora(c3?.en, E.ahora)}${c3?.nota ? ' · ' + esc(c3.nota) : ''}</span>${E.puede && !c3?.descartado ? `<button type="button" class="btn" data-bjg="corregir" ${dis}>Corregir</button>` : ''}`;
+    }
+    h += `<div class="acciones">${ac}
+      ${it.cero ? `<button class="btn" data-eq="${esc(it.cero)}">Ver equipo →</button>` : `<button class="btn" data-caja="${esc(it.caja ?? '')}" data-linea="${it.linea ?? ''}">Ver caja →</button>`}</div>${E.errGuardar ? `<div class="nota" role="alert" style="color:var(--err)">${esc(E.errGuardar)}</div>` : ''}${E.puede && E.form && !it.resuelto ? formulario(it) : ''}${it.frecuencia ? frecPlano(it.frecuencia, E.frecMot) : ''}${sospPlano(causa)}</div></div>`;
     return h;
   }
   return { vistaBandeja };

@@ -77,6 +77,40 @@ export interface CasoBandeja {
   frecuencia: CambioFrecuencia | null;
   lote: LoteCaso | null;
   costo: CostoCaso;
+  /** El caso esta en revision (v2.CasosGestion.estado REVISION) y no cerrado */
+  enRevision: boolean;
+  /** Quien y cuando lo cerro/anoto; null si nadie lo ha tocado */
+  cierre: CierreCaso | null;
+  /** true si el caso no tenía equipo y un usuario le asignó el CERO */
+  ceroAsignado: boolean;
+  /** Solo SOBRECARGA agrupada: ultima lectura (UTC ISO); la pantalla la devuelve como `hasta` */
+  ultimaLectura: string | null;
+}
+
+export interface CierreCaso {
+  usuario: string | null;
+  en: string | null;
+  nota: string | null;
+  descartado: boolean;
+  /** Lo cerro la carga de datos (sin gestion desde la Bandeja) */
+  automatico: boolean;
+}
+
+export type AccionGestion = 'ANOTAR' | 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
+
+export interface EntradaGestion {
+  accion?: unknown;
+  causaId?: unknown;
+  nota?: unknown;
+  ceroDestino?: unknown;
+  hasta?: unknown;
+}
+
+export interface RespuestaGestion {
+  id: string;
+  estado: string;
+  causaId: number | null;
+  nota: string | null;
 }
 
 export interface FilaPareto {

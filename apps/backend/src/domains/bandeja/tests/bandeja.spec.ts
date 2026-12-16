@@ -7,10 +7,12 @@ const repo = vi.hoisted(() => ({
   leerSerie: vi.fn(),
   corrienteNominal: vi.fn(),
   leerCorteSobrecarga: vi.fn(),
+  gestionarCaso: vi.fn(),
 }));
 vi.mock('../bandeja.repository', () => repo);
 
-import { SOBRECARGA_CORTE_DEFECTO_MIN, calcularPareto, leerBandeja, leerSerie } from '../bandeja.service';
+import sql from 'mssql';
+import { SOBRECARGA_CORTE_DEFECTO_MIN, armarCaso, calcularPareto, gestionarCaso, leerBandeja, leerSerie } from '../bandeja.service';
 
 const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
@@ -307,5 +309,117 @@ describe('leerSerie', () => {
     expect(repo.leerSerie).toHaveBeenLastCalledWith(expect.objectContaining({
       metrica: 'frec', desde: D('2026-07-21T13:00:00Z'), hasta: D('2026-07-21T16:30:00Z'), inversorNum: 148, equipoNum: null,
     }));
+  });
+});
+
+const CARGA = 'A3B10000-0000-4000-8000-000000000001';
+const sqlError = (numero: number, msg: string) => Object.assign(new sql.RequestError(msg, 'EREQUEST'), { number: numero });
+const ACTOR = '11111111-2222-4333-8444-555555555555';
+
+describe('gestionarCaso: validaciones', () => {
+  const ir = (id: string, e: object) => gestionarCaso(id, ACTOR, '10.0.0.1', e);
+  it('rechaza accion invalida, id invalido y causa invalida', async () => {
+    await expect(ir('PA:7', { accion: 'BORRAR' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('XX:7', { accion: 'ANOTAR', causaId: 5 })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'ANOTAR', causaId: 'x' })).rejects.toMatchObject({ status: 400 });
+    expect(repo.gestionarCaso).not.toHaveBeenCalled();
+  });
+  it('ANOTAR exige causaId; DESCARTAR exige nota de 10+; ASIGNAR exige ceroDestino', async () => {
+    await expect(ir('PA:7', { accion: 'ANOTAR' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'DESCARTAR', nota: 'corta' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'DESCARTAR', nota: '         x         ' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'ASIGNAR' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'ASIGNAR', ceroDestino: 'CERO 1;--' })).rejects.toMatchObject({ status: 400 });
+    await expect(ir('PA:7', { accion: 'ASIGNAR', ceroDestino: 'CERO-002', hasta: 'mañana' })).rejects.toMatchObject({ status: 400 });
+    expect(repo.gestionarCaso).not.toHaveBeenCalled();
+  });
+  it('ASIGNAR y REVISION no exigen causa; se pasan origen, clave, destino y hasta', async () => {
+    repo.gestionarCaso.mockResolvedValue({ estado: 'REVISION', causa_id: null, nota: null });
+    const r = await ir('EV:900', { accion: 'REVISION' });
+    expect(r).toEqual({ id: 'EV:900', estado: 'REVISION', causaId: null, nota: null });
+    await ir('PA:7', { accion: 'ASIGNAR', ceroDestino: 'CERO-002', hasta: '2026-12-01T10:00:00Z' });
+    expect(repo.gestionarCaso).toHaveBeenLastCalledWith({
+      actorId: ACTOR, origen: 'PA', clave: '7', accion: 'ASIGNAR', causaId: null, nota: null,
+      equipoDestino: 'CERO-002', hasta: new Date('2026-12-01T10:00:00Z'), ip: '10.0.0.1',
+    });
+  });
+  it('usa la ULTIMA fila del ultimo resultado (el repositorio la entrega) y mapea causa y nota', async () => {
+    repo.gestionarCaso.mockResolvedValue({ estado: 'CERRADO', causa_id: 5, nota: 'rodamiento' });
+    expect(await ir('CE:4521', { accion: 'ANOTAR', causaId: 5, nota: ' rodamiento ' })).toEqual({ id: 'CE:4521', estado: 'CERRADO', causaId: 5, nota: 'rodamiento' });
+    expect(repo.gestionarCaso).toHaveBeenLastCalledWith(expect.objectContaining({ origen: 'CE', clave: '4521', causaId: 5, nota: 'rodamiento' }));
+  });
+  it.each([[50400, 400], [50403, 403], [50404, 404], [50409, 409]])('THROW %i -> HTTP %i, sin el prefijo de codigo', async (n, http) => {
+    repo.gestionarCaso.mockRejectedValue(sqlError(n, 'CASO_X: no se puede'));
+    await expect(ir('PA:7', { accion: 'REVISION' })).rejects.toMatchObject({ status: http, message: 'no se puede' });
+  });
+  it('otros errores pasan sin cambio', async () => {
+    const raro = new Error('boom');
+    repo.gestionarCaso.mockRejectedValue(raro);
+    await expect(ir('PA:7', { accion: 'REVISION' })).rejects.toBe(raro);
+  });
+});
+
+describe('armarCaso: cierre, revision, asignado, ultimaLectura', () => {
+  it('sin gestion ni clasificacion: cierre null, no en revision', () => {
+    const c = armarCaso(fila() as never);
+    expect(c).toMatchObject({ enRevision: false, cierre: null, ceroAsignado: false, ultimaLectura: null });
+  });
+  it('REVISION pendiente -> enRevision; si ya esta resuelto, no', () => {
+    expect(armarCaso(fila({ g_estado: 'REVISION', cierre_en: D('2026-12-02T10:00:00Z') }) as never).enRevision).toBe(true);
+    expect(armarCaso(fila({ g_estado: 'REVISION', resuelto: 1 }) as never).enRevision).toBe(false);
+  });
+  it('cierre de CasosGestion: usuario por nombre o username, descartado, nota', () => {
+    const c = armarCaso(fila({ resuelto: 1, g_estado: 'DESCARTADO', g_nota: 'falsa alarma', cierre_en: D('2026-12-02T10:00:00Z'),
+      cierre_usuario_id: ACTOR, cierre_usuario_nombre: null, cierre_username: 'jperez' }) as never);
+    expect(c.resuelto).toBe(true);
+    expect(c.cierre).toEqual({ usuario: 'jperez', en: '2026-12-02T10:00:00.000Z', nota: 'falsa alarma', descartado: true, automatico: false });
+  });
+  it('cierre automatico: usuario de la carga, o sin usuario', () => {
+    const carga = armarCaso(fila({ resuelto: 1, g_estado: null, cierre_en: D('2026-12-02T10:00:00Z'), cierre_usuario_id: CARGA, cierre_usuario_nombre: 'Carga' }) as never);
+    expect(carga.cierre?.automatico).toBe(true);
+    const sinUsuario = armarCaso(fila({ resuelto: 1, cierre_en: D('2026-12-02T10:00:00Z') }) as never);
+    expect(sinUsuario.cierre).toMatchObject({ usuario: null, automatico: true, nota: null, descartado: false });
+  });
+  it('sin fila de gestion: cierre de la clasificacion vieja del paro; DESCARTADO por estado', () => {
+    const c = armarCaso(fila({ origen: 'PARO', clave: '9', estado_raw: 'DESCARTADO', resuelto: 1, cierre_en: D('2026-12-01T08:00:00Z'),
+      cierre_usuario_id: ACTOR, cierre_usuario_nombre: 'Ana Gómez' }) as never);
+    expect(c.cierre).toEqual({ usuario: 'Ana Gómez', en: '2026-12-01T08:00:00.000Z', nota: null, descartado: true, automatico: false });
+  });
+  it('lo que cierra la cuenta admin desde la Bandeja no es automatico, aunque la carga use ese mismo id', () => {
+    const id = 'A3B10000-0000-4000-8000-000000000001';
+    const cierre = { cierre_usuario_id: id, cierre_usuario_nombre: 'Administrador', cierre_en: new Date('2026-12-16T17:06:45Z') };
+    expect(armarCaso(fila({ ...cierre, g_estado: 'CERRADO' }) as never).cierre).toMatchObject({ usuario: 'Administrador', automatico: false });
+    expect(armarCaso(fila({ ...cierre, g_estado: null }) as never).cierre).toMatchObject({ automatico: true });
+  });
+  it('caso sin equipo con CERO asignado: lo muestra y lo marca', () => {
+    const c = armarCaso(fila({ cero: 'CERO-002', cero_asignado: 1, g_estado: 'PENDIENTE' }) as never);
+    expect(c).toMatchObject({ cero: 'CERO-002', ceroAsignado: true });
+  });
+  it('ultimaLectura solo en sobrecarga agrupada', () => {
+    const c = armarCaso(fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'SOBRECARGA', clave: '5', lecturas: 3, ultima_lectura: D('2026-07-21T14:00:00Z') }) as never);
+    expect(c.ultimaLectura).toBe('2026-07-21T14:00:00.000Z');
+    expect(armarCaso(fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'ARRANQUE' }) as never).ultimaLectura).toBeNull();
+  });
+  it('agrupacion: el repositorio marca resuelto solo si todos estan cerrados; el servicio respeta el valor', async () => {
+    repo.listarCasos.mockResolvedValue([
+      fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'SOBRECARGA', clave: '5', lecturas: 3, resuelto: 0, todos_cerrados: 0 }),
+      fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'SOBRECARGA', clave: '6', lecturas: 2, resuelto: 1, todos_cerrados: 1, instante: D('2026-07-20T13:00:00Z') }),
+    ]);
+    const r = await leerBandeja({}, AHORA);
+    expect(r.casos.find((c) => c.id === 'EV:5')?.resuelto).toBe(false);
+    expect(r.casos.find((c) => c.id === 'EV:6')?.resuelto).toBe(true);
+  });
+});
+
+describe('gestionarCaso en una sobrecarga agrupada', () => {
+  it.each([
+    { accion: 'ANOTAR', causaId: 3 },
+    { accion: 'DESCARTAR', nota: 'lectura de prueba del banco' },
+    { accion: 'REVISION' },
+    { accion: 'ASIGNAR', ceroDestino: 'CERO-010' },
+  ])('envía la última lectura del grupo: $accion', async (cuerpo) => {
+    repo.gestionarCaso.mockResolvedValue({ estado: 'CERRADO', causa_id: 3, nota: null });
+    await gestionarCaso('EV:77', 'A0000000-0000-0000-0000-000000000009', null, { ...cuerpo, hasta: '2026-12-05T10:50:00.000Z' });
+    expect(repo.gestionarCaso).toHaveBeenLastCalledWith(expect.objectContaining({ hasta: new Date('2026-12-05T10:50:00.000Z') }));
   });
 });

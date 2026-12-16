@@ -52,6 +52,18 @@ export interface FilaCaso {
   lecturas?: number | null;
   /** Solo sobrecargas agrupadas: ultima lectura del caso (fin puede ser NULL si sigue abierto) */
   ultima_lectura?: Date | null;
+  /** Solo sobrecargas agrupadas: 1 si TODOS los eventos del grupo estan cerrados/descartados en v2.CasosGestion */
+  todos_cerrados?: boolean | number | null;
+  /** 1 si el caso no tenia equipo y un usuario le asigno el CERO desde la Bandeja (caja y linea siguen siendo las medidas) */
+  cero_asignado?: boolean | number | null;
+  /** v2.CasosGestion.estado (PENDIENTE|REVISION|CERRADO|DESCARTADO) o null si no hay fila */
+  g_estado?: string | null;
+  g_nota?: string | null;
+  /** Autor y fecha del cierre: de CasosGestion o, sin fila, de Paros/CambiosEstado */
+  cierre_en?: Date | null;
+  cierre_usuario_id?: string | null;
+  cierre_usuario_nombre?: string | null;
+  cierre_username?: string | null;
 }
 
 export interface FilaCausa {
@@ -81,7 +93,7 @@ const EXPR_METRICA: Record<Exclude<MetricaSerie, 'nodo'>, string> = {
 /** Rol, lote, precio y datos de costo del instante X (alias de la fila base: eq, f, ln). */
 const apply = (x: string) => `
 OUTER APPLY (SELECT TOP 1 r.rol FROM v2.AsignacionesEquipo r
-             WHERE r.equipo_num = eq.equipo_num AND r.rol IS NOT NULL AND r.desde <= ${x} AND (r.hasta IS NULL OR r.hasta > ${x})
+             WHERE r.equipo_num = COALESCE(eq.equipo_num, g.equipo_num_asignado) AND r.rol IS NOT NULL AND r.desde <= ${x} AND (r.hasta IS NULL OR r.hasta > ${x})
              ORDER BY r.desde DESC) rl
 OUTER APPLY (SELECT TOP 1 pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pp.nombre AS producto, pf.codigo AS formato
              FROM v2.ProduccionLotes pl
@@ -140,23 +152,46 @@ END;
 `;
 }
 
+/**
+ * Gestion del caso (v2.CasosGestion, PK origen+clave: la clave se convierte a BIGINT del lado del caso para que el JOIN use la PK).
+ * em = CERO asignado por un usuario a un caso sin equipo (caja y linea no cambian: alli se midio); cu = autor del cierre.
+ * `usuarioAlt` = autor de la clasificacion vieja (Paros / CambiosEstado) cuando no hay fila de gestion.
+ */
+const gestion = (o2: string, clave: string, x: string, usuarioAlt: string) => `
+LEFT JOIN v2.CasosGestion g ON g.origen = '${o2}' AND g.clave = CAST(${clave} AS BIGINT)
+LEFT JOIN v2.Equipos em ON em.equipo_num = g.equipo_num_asignado
+LEFT JOIN v2.Usuarios cu ON cu.usuario_id = COALESCE(g.usuario_id, ${usuarioAlt})`;
+/** Columnas de gestion/cierre (mismas en las cuatro fuentes); `enAlt` = fecha de la clasificacion vieja. */
+const colsGestion = (usuarioAlt: string, enAlt: string) => `
+       g.estado AS g_estado, g.nota AS g_nota, COALESCE(g.gestionado_en, ${enAlt}) AS cierre_en,
+       COALESCE(g.usuario_id, ${usuarioAlt}) AS cierre_usuario_id, cu.nombre AS cierre_usuario_nombre, cu.username AS cierre_username`;
+const SIN_USUARIO = 'CAST(NULL AS UNIQUEIDENTIFIER)';
+const SIN_FECHA = 'CAST(NULL AS DATETIME2(3))';
+const ESTADOS_CERRADOS = `('CERRADO', 'DESCARTADO')`;
+/** El caso ya fue cerrado/descartado desde la Bandeja (para no arrastrarlo como abierto de periodos anteriores). */
+const gestionCerrada = (o2: string, clave: string) =>
+  `EXISTS (SELECT 1 FROM v2.CasosGestion gx WHERE gx.origen = '${o2}' AND gx.clave = CAST(${clave} AS BIGINT) AND gx.estado IN ${ESTADOS_CERRADOS})`;
+
 /** Columnas comunes que salen del apply y de eq / f / ln (cada fuente completa las suyas). */
 const COMUNES = `
-       eq.codigo AS cero, f.caja_num AS caja_num, f.caja_codigo AS caja, ln.numero AS linea, f.posicion_en_caja AS posicion_en_caja,
+       COALESCE(eq.codigo, em.codigo) AS cero, CAST(CASE WHEN eq.codigo IS NULL AND em.codigo IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS cero_asignado,
+       f.caja_num AS caja_num, f.caja_codigo AS caja,
+       ln.numero AS linea, f.posicion_en_caja AS posicion_en_caja,
        rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
        tc.piezas_prom AS piezas_min, tc.area_m2`;
 
 /** Eventos del inversor; `base` y `extra` permiten usar la misma consulta sobre las sobrecargas ya agrupadas. */
-const eventoInversor = (donde: string, base = 'v2.Eventos', extra = ''): string => `
+const eventoInversor = (donde: string, base = 'v2.Eventos', extra = '', agrupada = false): string => `
 SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, e.instante AS instante, e.fin AS fin,
-       e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw, CAST(0 AS BIT) AS resuelto,
+       e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw,
+       CAST(${agrupada ? 'ISNULL(e.todos_cerrados, 0)' : `CASE WHEN g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END`} AS BIT) AS resuelto,
        CAST(NULL AS VARCHAR(6)) AS prioridad, CAST(NULL AS NVARCHAR(600)) AS detalle,
-       CAST(NULL AS SMALLINT) AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
+       g.causa_id AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
        CAST(NULL AS TINYINT) AS refuerzos, e.valor_antes, e.valor_despues, e.origen_frecuencia, mv.nombre AS motivo, e.caudal_lh,
        cf.sigla AS falla_sigla, cf.descripcion AS falla_descripcion,
-       e.equipo_num, e.inversor_num, ${COMUNES}${extra}
+       e.equipo_num, e.inversor_num, ${COMUNES},${colsGestion(SIN_USUARIO, SIN_FECHA)}${extra}
 FROM ${base} e
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num${gestion('EV', 'e.evento_id', 'e.instante', SIN_USUARIO)}
 LEFT JOIN v2.CodigosFalla cf ON cf.codigo_falla_id = e.codigo_falla_id
 LEFT JOIN v2.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
 LEFT JOIN #f f ON f.k = e.evento_id
@@ -169,14 +204,14 @@ const FUENTES: Record<OrigenCaso, (donde: string) => string> = {
   CAMBIO_ESTADO: (donde) => `
 SELECT 'CAMBIO_ESTADO' AS origen, CONVERT(VARCHAR(36), ce.cambio_num) AS clave, ce.detectado_en AS instante, ce.cerrado_en AS fin,
        ce.tipo AS tipo_raw, ce.estado AS estado_raw,
-       CAST(CASE WHEN ce.estado <> 'PENDIENTE' OR ce.cerrado_en IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS resuelto,
-       ce.prioridad, ce.detalle, ce.causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
+       CAST(CASE WHEN ce.estado <> 'PENDIENTE' OR ce.cerrado_en IS NOT NULL OR g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END AS BIT) AS resuelto,
+       ce.prioridad, ce.detalle, COALESCE(g.causa_id, ce.causa_id) AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
        ce.refuerzos, CAST(NULL AS INT) AS valor_antes, CAST(NULL AS INT) AS valor_despues,
        CAST(NULL AS VARCHAR(16)) AS origen_frecuencia, CAST(NULL AS NVARCHAR(200)) AS motivo, CAST(NULL AS DECIMAL(9,2)) AS caudal_lh,
        CAST(NULL AS NVARCHAR(30)) AS falla_sigla, CAST(NULL AS NVARCHAR(200)) AS falla_descripcion,
-       eq.equipo_num, CAST(NULL AS SMALLINT) AS inversor_num, ${COMUNES}
+       eq.equipo_num, CAST(NULL AS SMALLINT) AS inversor_num, ${COMUNES},${colsGestion('ce.clasificado_usuario_id', 'ce.clasificado_en')}
 FROM v2.CambiosEstado ce
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = ce.equipo_num
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = ce.equipo_num${gestion('CE', 'ce.cambio_num', 'ce.detectado_en', 'ce.clasificado_usuario_id')}
 LEFT JOIN #f f ON f.k = ce.cambio_num
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('ce.detectado_en')}
@@ -188,18 +223,20 @@ WHERE ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ${donde}`,
 SELECT 'AVISO_SIN_IDENTIFICAR' AS origen, CONVERT(VARCHAR(36), av.cambio_num) AS clave, av.desde AS instante, av.hasta AS fin,
        CAST('HUERFANA' AS VARCHAR(12)) AS tipo_raw,
        CAST(CASE WHEN av.estado = 'CERRADO' THEN 'RESUELTO' ELSE av.estado END AS VARCHAR(12)) AS estado_raw,
-       CAST(CASE WHEN av.estado = 'CERRADO' THEN 1 ELSE 0 END AS BIT) AS resuelto,
+       CAST(CASE WHEN av.estado = 'CERRADO' OR g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END AS BIT) AS resuelto,
        CAST(NULL AS VARCHAR(6)) AS prioridad, CAST(NULL AS NVARCHAR(600)) AS detalle,
-       CAST(NULL AS SMALLINT) AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
+       g.causa_id AS causa_id, CAST(NULL AS SMALLINT) AS causa_sugerida_id, CAST(NULL AS VARCHAR(30)) AS causa_codigo,
        CAST(NULL AS TINYINT) AS refuerzos, CAST(NULL AS INT) AS valor_antes, CAST(NULL AS INT) AS valor_despues,
        CAST(NULL AS VARCHAR(16)) AS origen_frecuencia, CAST(NULL AS NVARCHAR(200)) AS motivo, CAST(NULL AS DECIMAL(9,2)) AS caudal_lh,
        CAST(NULL AS NVARCHAR(30)) AS falla_sigla, CAST(NULL AS NVARCHAR(200)) AS falla_descripcion,
        av.equipo_num, av.inversor_num,
-       eq.codigo AS cero, av.caja_num AS caja_num, cj.codigo AS caja, ln.numero AS linea, iv.posicion_en_caja AS posicion_en_caja,
+       COALESCE(eq.codigo, em.codigo) AS cero, CAST(CASE WHEN eq.codigo IS NULL AND em.codigo IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS cero_asignado,
+       av.caja_num AS caja_num, cj.codigo AS caja,
+       ln.numero AS linea, iv.posicion_en_caja AS posicion_en_caja,
        rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
-       tc.piezas_prom AS piezas_min, tc.area_m2
+       tc.piezas_prom AS piezas_min, tc.area_m2,${colsGestion('av.clasificado_usuario_id', 'av.clasificado_en')}
 FROM v2.CambiosEstado av
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = av.equipo_num
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = av.equipo_num${gestion('AV', 'av.cambio_num', 'av.desde', 'av.clasificado_usuario_id')}
 LEFT JOIN v2.Cajas cj ON cj.caja_num = av.caja_num
 LEFT JOIN v2.Inversores iv ON iv.inversor_num = av.inversor_num
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id
@@ -209,19 +246,21 @@ WHERE av.tipo = 'LECT_SIN_IDENT' AND ${donde}`,
   PARO: (donde) => `
 SELECT 'PARO' AS origen, CONVERT(VARCHAR(36), p.paro_id) AS clave, p.inicio AS instante, p.fin AS fin,
        p.alcance AS tipo_raw, p.estado AS estado_raw,
-       CAST(CASE WHEN p.estado <> 'PROPUESTO' THEN 1 ELSE 0 END AS BIT) AS resuelto,
+       CAST(CASE WHEN p.estado <> 'PROPUESTO' OR g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END AS BIT) AS resuelto,
        CAST(NULL AS VARCHAR(6)) AS prioridad, p.nota AS detalle,
-       p.causa_id, p.causa_sugerida_id, cz.codigo AS causa_codigo,
+       COALESCE(g.causa_id, p.causa_id) AS causa_id, p.causa_sugerida_id, cz.codigo AS causa_codigo,
        CAST(NULL AS TINYINT) AS refuerzos, CAST(NULL AS INT) AS valor_antes, CAST(NULL AS INT) AS valor_despues,
        CAST(NULL AS VARCHAR(16)) AS origen_frecuencia, CAST(NULL AS NVARCHAR(200)) AS motivo, CAST(NULL AS DECIMAL(9,2)) AS caudal_lh,
        CAST(NULL AS NVARCHAR(30)) AS falla_sigla, CAST(NULL AS NVARCHAR(200)) AS falla_descripcion,
        eq.equipo_num, CAST(NULL AS SMALLINT) AS inversor_num,
-       eq.codigo AS cero, COALESCE(f.caja_num, p.caja_num) AS caja_num, COALESCE(f.caja_codigo, cj.codigo) AS caja, ln.numero AS linea,
+       COALESCE(eq.codigo, em.codigo) AS cero, CAST(CASE WHEN eq.codigo IS NULL AND em.codigo IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS cero_asignado,
+       COALESCE(f.caja_num, p.caja_num) AS caja_num,
+       COALESCE(f.caja_codigo, cj.codigo) AS caja, ln.numero AS linea,
        f.posicion_en_caja AS posicion_en_caja, rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
-       tc.piezas_prom AS piezas_min, tc.area_m2
+       tc.piezas_prom AS piezas_min, tc.area_m2,${colsGestion('p.clasificado_por', 'p.clasificado_en')}
 FROM v2.Paros p
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = p.equipo_num
-LEFT JOIN v2.CausasParo cz ON cz.causa_id = COALESCE(p.causa_id, p.causa_sugerida_id)
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = p.equipo_num${gestion('PA', 'p.paro_id', 'p.inicio', 'p.clasificado_por')}
+LEFT JOIN v2.CausasParo cz ON cz.causa_id = COALESCE(g.causa_id, p.causa_id, p.causa_sugerida_id)
 LEFT JOIN #f f ON f.k = p.paro_id
 LEFT JOIN v2.Cajas cj ON cj.caja_num = p.caja_num
 LEFT JOIN v2.Sistemas ln ON ln.sistema_id = COALESCE(f.sistema_id, p.sistema_id, cj.sistema_id)
@@ -240,10 +279,10 @@ const previa = (o: OrigenCaso, donde: string): string => (BASES[o] ? previaConex
 
 // Casos del periodo: instante en [desde, hasta) o que siguen abiertos (sin cerrar) y empezaron antes del fin del periodo.
 const PERIODO: Record<OrigenCaso, string> = {
-  CAMBIO_ESTADO: `ce.detectado_en < @hasta AND (ce.detectado_en >= @desde OR (ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL))`,
+  CAMBIO_ESTADO: `ce.detectado_en < @hasta AND (ce.detectado_en >= @desde OR (ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL AND NOT ${gestionCerrada('CE', 'ce.cambio_num')}))`,
   EVENTO_INVERSOR: `e.instante >= @desde AND e.instante < @hasta AND e.tipo <> 'SOBRECARGA'`, // las sobrecargas van agrupadas aparte
-  AVISO_SIN_IDENTIFICAR: `av.desde < @hasta AND (av.desde >= @desde OR av.estado <> 'CERRADO' OR ISNULL(av.hasta, @hasta) >= @desde)`,
-  PARO: `p.inicio < @hasta AND (p.inicio >= @desde OR p.fin IS NULL OR p.fin >= @desde)`,
+  AVISO_SIN_IDENTIFICAR: `av.desde < @hasta AND (av.desde >= @desde OR (av.estado <> 'CERRADO' AND NOT ${gestionCerrada('AV', 'av.cambio_num')}) OR ISNULL(av.hasta, @hasta) >= @desde)`,
+  PARO: `p.inicio < @hasta AND (p.inicio >= @desde OR (p.fin IS NULL AND NOT ${gestionCerrada('PA', 'p.paro_id')}) OR p.fin >= @desde)`,
 };
 const POR_CLAVE: Record<OrigenCaso, string> = {
   CAMBIO_ESTADO: `ce.cambio_num = TRY_CAST(@clave AS INT)`,
@@ -274,16 +313,19 @@ function filtroLinea(texto: string, conLinea: boolean) {
 const SOBRECARGAS_AGRUPADAS = `(
   SELECT g.evento_id, g.instante, CASE WHEN DATEADD(MINUTE, @corte, g.ultima) > SYSUTCDATETIME() THEN NULL ELSE g.ultima END AS fin,
          g.tipo, g.valor_antes, g.valor_despues, g.origen_frecuencia, g.caudal_lh, g.codigo_falla_id, g.motivo_valor_id,
-         g.equipo_num, g.inversor_num, g.lecturas, g.ultima AS ultima_lectura
+         g.equipo_num, g.inversor_num, g.lecturas, g.ultima AS ultima_lectura, g.todos_cerrados
   FROM (
     SELECT k.*, ROW_NUMBER() OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso ORDER BY k.instante, k.evento_id) AS ord,
            MAX(k.instante) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS ultima,
-           COUNT(*) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS lecturas
+           COUNT(*) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS lecturas,
+           MIN(k.cerrado) OVER (PARTITION BY k.inversor_num, k.equipo_num, k.caso) AS todos_cerrados
     FROM (
       SELECT s.*, SUM(s.nuevo) OVER (PARTITION BY s.inversor_num, s.equipo_num ORDER BY s.instante, s.evento_id ROWS UNBOUNDED PRECEDING) AS caso
       FROM (
         SELECT v.evento_id, v.instante, v.tipo, v.valor_antes, v.valor_despues, v.origen_frecuencia, v.caudal_lh, v.codigo_falla_id,
                v.motivo_valor_id, v.equipo_num, v.inversor_num,
+               CASE WHEN EXISTS (SELECT 1 FROM v2.CasosGestion gv WHERE gv.origen = 'EV' AND gv.clave = CAST(v.evento_id AS BIGINT)
+                                   AND gv.estado IN ${ESTADOS_CERRADOS}) THEN 1 ELSE 0 END AS cerrado,
                CASE WHEN LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id) IS NULL
                          OR DATEDIFF(SECOND, LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id), v.instante) > @corte * 60
                     THEN 1 ELSE 0 END AS nuevo
@@ -295,6 +337,16 @@ const SOBRECARGAS_AGRUPADAS = `(
   WHERE g.ord = 1 AND g.ultima >= @desde
 )`;
 const EXTRA_SOBRECARGA = ', e.lecturas, e.ultima_lectura';
+/** Filtro por CERO: el medido o, si no hay, el asignado (o2/clave identifican la fila en v2.CasosGestion). */
+const filtroCero = (o2: string, clave: string) =>
+  `COALESCE(eq.codigo, (SELECT TOP 1 em2.codigo FROM v2.CasosGestion g2 JOIN v2.Equipos em2 ON em2.equipo_num = g2.equipo_num_asignado
+            WHERE g2.origen = '${o2}' AND g2.clave = CAST(${clave} AS BIGINT))) = @cero`;
+const CLAVE_CERO: Record<OrigenCaso, [string, string]> = {
+  CAMBIO_ESTADO: ['CE', 'ce.cambio_num'],
+  EVENTO_INVERSOR: ['EV', 'e.evento_id'],
+  AVISO_SIN_IDENTIFICAR: ['AV', 'av.cambio_num'],
+  PARO: ['PA', 'p.paro_id'],
+};
 
 /** Corte por defecto (minutos) si el parametro no esta; el servicio lo valida, aqui solo se usa de valor inicial. */
 const CORTE_INICIAL_MIN = 60;
@@ -308,8 +360,8 @@ export async function listarCasos(
 ): Promise<FilaCaso[]> {
   try {
     const consultas = [
-      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o], antes: (d: string) => previa(o, d) })),
-      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, '#s', EXTRA_SOBRECARGA), agrupada: true,
+      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o], antes: (d: string) => previa(o, d), cero: filtroCero(...CLAVE_CERO[o]) })),
+      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, '#s', EXTRA_SOBRECARGA, true), agrupada: true, cero: filtroCero(...CLAVE_CERO.EVENTO_INVERSOR),
         antes: (d: string) => `SET NOCOUNT ON;\nSELECT q.* INTO #s FROM ${SOBRECARGAS_AGRUPADAS} q;${previaConexion({ ...BASES.EVENTO_INVERSOR!, tabla: '#s' }, d)}` },
     ];
     const resultados = await Promise.all(
@@ -320,7 +372,7 @@ export async function listarCasos(
         if ('agrupada' in c) rq.input('corte', sql.Int, corteMin);
         if (linea !== null) rq.input('linea', sql.Int, linea);
         if (cero !== null) rq.input('cero', sql.VarChar(20), cero);
-        const donde = cero !== null ? `(${c.donde}) AND eq.codigo = @cero` : c.donde;
+        const donde = cero !== null ? `(${c.donde}) AND ${c.cero}` : c.donde;
         return (await rq.query(c.antes(donde) + filtroLinea(c.texto(donde), linea !== null))).recordset as unknown as FilaCaso[];
       }),
     );
@@ -406,6 +458,44 @@ export async function leerSerie(c: ConsultaSerie): Promise<{ t: Date; v: number 
                WHERE ${filtro} AND l.instante >= @desde AND l.instante <= @hasta ORDER BY l.instante`;
     }
     return (await rq.query(texto)).recordset as unknown as { t: Date; v: number | null }[];
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
+
+export interface ParamsGestion {
+  actorId: string;
+  /** Prefijo de 2 letras: EV | PA | CE | AV */
+  origen: string;
+  clave: string;
+  accion: 'ANOTAR' | 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
+  causaId: number | null;
+  nota: string | null;
+  equipoDestino: string | null;
+  hasta: Date | null;
+  ip: string | null;
+}
+
+/**
+ * Ejecuta dbo.sp_vx_caso_gestionar_v2. Puede devolver varios resultados: el bueno es la ULTIMA fila del ULTIMO recordset.
+ * Los THROW 50400/50403/50404/50409 llegan como sql.RequestError (los traduce el servicio).
+ */
+export async function gestionarCaso(p: ParamsGestion): Promise<Record<string, unknown> | null> {
+  try {
+    const rq = new sql.Request();
+    rq.input('actor_id', sql.UniqueIdentifier, p.actorId);
+    rq.input('origen', sql.Char(2), p.origen);
+    rq.input('clave', sql.BigInt, p.clave);
+    rq.input('accion', sql.VarChar(10), p.accion);
+    rq.input('causa_id', sql.SmallInt, p.causaId);
+    rq.input('nota', sql.NVarChar(500), p.nota);
+    rq.input('equipo_destino', sql.VarChar(30), p.equipoDestino);
+    rq.input('hasta', sql.DateTime2(3), p.hasta);
+    rq.input('ip_origen', sql.VarChar(45), p.ip);
+    const r = await rq.execute('dbo.sp_vx_caso_gestionar_v2');
+    const sets = (r.recordsets as unknown as Record<string, unknown>[][]) ?? [];
+    const ultimo = sets.length ? sets[sets.length - 1] : (r.recordset as unknown as Record<string, unknown>[]) ?? [];
+    return ultimo && ultimo.length ? ultimo[ultimo.length - 1]! : null;
   } catch (err) {
     throw errorDeBase(err) ?? err;
   }

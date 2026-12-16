@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArbolData } from '../../contracts/arbol';
-import type { RespuestaBandeja, SerieCaso } from '../../contracts/bandeja';
+import type { GestionarCaso, RespuestaBandeja, RespuestaGestionar, SerieCaso } from '../../contracts/bandeja';
 import { DEMO_MODE } from '../../shared/api';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { fetchEquipos } from '../dashboard/equipos.service';
@@ -8,6 +8,7 @@ import type { EquipoArbol } from '../dashboard/equipos.service';
 import { useBackend } from '../dashboard/useBackend';
 import { leerPlanta } from '../consola/planta.service';
 import type { LineaPlanta } from '../consola/planta.types';
+import { leerSesion } from '../auth/auth.service';
 import { puedeVerConsola } from '../consola/puedeVerConsola';
 import { construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA } from './planta/plantaSvg';
@@ -15,8 +16,8 @@ import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
 import { EnFranja } from './franja';
 import { SelectorMes, mesDeTab } from './recorrido';
 import { diaCol, rangoMes } from './energia/datosEnergia';
-import { filtrarCasos } from './bandeja/datosBandeja';
-import { fetchBandeja, fetchSerieCaso } from './bandeja/bandeja.service';
+import { casosDelAmbito, filtrarCasos } from './bandeja/datosBandeja';
+import { fetchBandeja, fetchSerieCaso, gestionarCaso } from './bandeja/bandeja.service';
 import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import './bandeja/bandeja.css';
@@ -45,17 +46,36 @@ interface Props {
   /** Fechas (dd/mm a dd/mm) cuando el período no es un mes completo */
   texto?: string;
   onMes?: (ym: string) => void;
+  /** Si el usuario puede guardar (por defecto según su rol) */
+  puedeGuardar?: boolean;
+  /** Guarda la gestión del caso (por defecto POST /api/bandeja/caso/:id/gestionar) */
+  guardar?: (id: string, cuerpo: GestionarCaso) => Promise<RespuestaGestionar>;
+  /** Tras guardar bien: volver a consultar la Bandeja */
+  onGuardado?: () => void;
 }
 
+type Borrador = { motivo?: string; nota?: string; destino?: string; notaAnot?: string };
+type FormCaso = 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
+
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [] };
-const CLAVES = '[data-toast],[data-band],[data-bjf],[data-eq],[data-caja]';
+/** Roles que pueden guardar en la Bandeja (en demo se muestran los botones, pero no se llama al servidor) */
+export const ROLES_GESTION_BANDEJA = ['ADMINISTRADOR', 'ING_MANTENIMIENTO', 'TECNICO', 'TECNICO_ELECTRICO', 'TECNICO_MECANICO', 'DIRECTOR_PRODUCCION'];
+const puedeGestionar = () => DEMO_MODE || !!leerSesion()?.rol.some((r) => ROLES_GESTION_BANDEJA.includes(r));
+const CLAVES = '[data-toast],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
 
 /**
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, texto = '', onMes }: Props) {
-  const [sub, setSub] = useState('rev');
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, texto = '', onMes, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
+  const puede = puedeGuardar ?? puedeGestionar();
+  const [sub, setSub] = useState('anom');
+  const [form, setForm] = useState<FormCaso | null>(null);
+  const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [errGuardar, setErrGuardar] = useState<string | null>(null);
+  const borrador = useRef<Borrador>({});
+  const enCurso = useRef(false);
   const [bfil, setBfil] = useState<string | null>(null);
   const [band, setBand] = useState<string | null>(null);
   const [causaSel, setCausaSel] = useState<Record<string, number>>({});
@@ -71,7 +91,10 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   // Al cambiar de CERO el filtro de tipo vuelve a «Todos los tipos»
   useEffect(() => { setBfil(null); }, [cero]);
   // Total del mes: todos los tipos (pendientes e historial) de la línea y el CERO elegidos; no cambia con el filtro de tipo
-  const totalMes = R.casos.filter((c) => (!linea || c.linea === linea) && (!cero || c.cero === cero)).length;
+  const totalMes = casosDelAmbito(R.casos, { linea, cero }).length;
+  const ceros = useMemo(() => Object.keys(D.CEROS).sort(), [D]);
+  // Al cambiar de caso o de subpestaña se cierra el formulario y se limpia lo escrito
+  useEffect(() => { setForm(null); setCorrigiendo(null); setErrGuardar(null); borrador.current = {}; }, [efectivo, sub]);
   const franja = useRef<HTMLDivElement>(null);
   const mes = useMemo(() => {
     // Período que no es un mes completo (p. ej. del 1 al 15): se nombra con sus fechas, no con el mes de inicio
@@ -81,9 +104,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   }, [R.periodo.desde, ahora, ym, texto]);
   const motores = useMotores();
   const html = useMemo(() => {
-    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, band: efectivo, causaSel, frecMot, serie, ahora, mes });
+    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, band: efectivo, causaSel, frecMot, serie, ahora, mes, form, corrigiendo, guardando, errGuardar, puede, ceros, borrador: borrador.current });
     return B.vistaBandeja();
-  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes, motores]);
+  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes, motores, form, corrigiendo, guardando, errGuardar, puede, ceros]);
 
   // Port de ajustarBandeja del boceto: columnas .casog al ancho W que evita el desborde vertical; gráfica del alto del marco
   const itemEf = items.find((c) => c.id === efectivo) ?? null;
@@ -149,11 +172,52 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     setTimeout(() => setAviso(null), 2800);
   }, []);
 
+  const cerrarForm = () => { setForm(null); setCorrigiendo(null); setErrGuardar(null); borrador.current = {}; };
+  const accion = (a: string) => {
+    if (enCurso.current) return;
+    const it = items.find((c) => c.id === efectivo);
+    if (!it) return;
+    if (a === 'cancelar') return cerrarForm();
+    if (a === 'corregir') { setErrGuardar(null); return setCorrigiendo(it.id); }
+    if (a === 'descartar' || a === 'revision' || a === 'asignar') { borrador.current = {}; setErrGuardar(null); return setForm(a.toUpperCase() as FormCaso); }
+    const b = borrador.current;
+    let cuerpo: GestionarCaso;
+    if (a === 'anotar') {
+      const causaId = causaSel[it.id] ?? it.causaId ?? it.causaSugeridaId ?? null;
+      if (causaId == null) return mostrarAviso('Elige una causa');
+      cuerpo = { accion: 'ANOTAR', causaId };
+      if (b.notaAnot?.trim()) cuerpo.nota = b.notaAnot.trim();
+    } else if (form === 'DESCARTAR') {
+      const motivo = (b.motivo ?? '').trim();
+      if (motivo.length < 10) return mostrarAviso('El motivo debe tener al menos 10 caracteres');
+      cuerpo = { accion: 'DESCARTAR', nota: motivo };
+    } else if (form === 'ASIGNAR') {
+      if (!b.destino) return mostrarAviso('Elige el CERO destino');
+      cuerpo = { accion: 'ASIGNAR', ceroDestino: b.destino };
+    } else if (form === 'REVISION') {
+      cuerpo = { accion: 'REVISION' };
+      if (b.nota?.trim()) cuerpo.nota = b.nota.trim();
+    } else return;
+    if (DEMO_MODE) return mostrarAviso('Es una demostración: no se guarda');
+    if (it.ultimaLectura) cuerpo.hasta = it.ultimaLectura;
+    enCurso.current = true;
+    setGuardando(true);
+    setErrGuardar(null);
+    guardar(it.id, cuerpo).then(() => {
+      setCausaSel((m) => { const n = { ...m }; delete n[it.id]; return n; });
+      cerrarForm();
+      mostrarAviso('Guardado');
+      onGuardado?.();
+    }, (e: unknown) => {
+      setErrGuardar(e instanceof Error && e.message ? e.message : 'No se pudo guardar el caso');
+    }).finally(() => { enCurso.current = false; setGuardando(false); });
+  };
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const g = (ev.target as HTMLElement).closest(CLAVES) as HTMLElement | null;
     if (!g) return;
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
+    if (d.bjg) return accion(d.bjg);
     if (d.bjf != null) return setBfil((a) => (d.bjf === '' || a === d.bjf ? null : d.bjf!));
     if (d.band) return setBand(d.band);
     if (d.eq) {
@@ -181,12 +245,20 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
         });
       } else if (t.id === 'frecMot') setFrecMot(t.value);
     };
+    // Lo escrito en los campos del formulario se guarda aparte (sin repintar, para no perder el foco)
+    const alEscribir = (ev: Event) => {
+      const t = ev.target as HTMLInputElement;
+      const k = ({ bjMotivo: 'motivo', bjNota: 'nota', bjDestino: 'destino', bjNotaAnot: 'notaAnot' } as Record<string, keyof Borrador>)[t.id];
+      if (k) borrador.current[k] = t.value;
+    };
     el.addEventListener('change', alCambiar);
-    return () => el.removeEventListener('change', alCambiar);
+    el.addEventListener('input', alEscribir);
+    el.addEventListener('change', alEscribir);
+    return () => { el.removeEventListener('change', alCambiar); el.removeEventListener('input', alEscribir); el.removeEventListener('change', alEscribir); };
   }, [efectivo]);
 
   return (
-    <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} role="presentation">
+    <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} onKeyDown={(e) => { if (e.key === 'Escape' && (form || corrigiendo) && !enCurso.current) cerrarForm(); }} role="presentation">
       <EnFranja>
         <div className="bjFranja" ref={franja}>
           <div className="bjAnom" title={`Número de anomalías en el mes: ${totalMes}`}>
@@ -213,7 +285,8 @@ export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; o
   const planta = useBackend(admin ? 'planta-c3' : null, () => leerPlanta());
   const eq = useBackend('equipos-c3', (s) => fetchEquipos(s));
   const lin = seleccion.linea;
-  const ban = useBackend(`bandeja|${lin ?? ''}|${cero ?? ''}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchBandeja(lin, periodo, s, cero));
+  const [refresco, setRefresco] = useState(0);
+  const ban = useBackend(`bandeja|${lin ?? ''}|${cero ?? ''}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchBandeja(lin, periodo, s, cero), refresco);
   const [caso, setCaso] = useState<string | null>(null);
   const ser = useBackend(caso ? `serie|${caso}` : null, (s) => fetchSerieCaso(caso!, s));
   const serie = !caso ? null : ser.status === 'data' ? ser.data : ser.status === 'error' ? 'error' : 'cargando';
@@ -233,6 +306,7 @@ export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; o
         datos={ban.status === 'data' ? ban.data : null}
         cargando={ban.status === 'loading' || ban.status === 'idle'}
         serie={serie}
+        onGuardado={() => setRefresco((n) => n + 1)}
         onCaso={setCaso}
         onIr={ir}
         ym={mesDeTab(periodo).ym}

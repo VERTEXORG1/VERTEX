@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ArbolData } from '../../../contracts/arbol';
 import type { CasoBandeja, RespuestaBandeja, SerieCaso } from '../../../contracts/bandeja';
 import { BandejaVista } from '../BandejaC3';
@@ -33,7 +33,8 @@ const DATOS: RespuestaBandeja = {
     caso({ id: 'EV:2', origen: 'EVENTO_INVERSOR', tipo: 'adv', grupo: 'adv', grafica: 'temp', titulo: 'Temperatura alta en CERO-015', detalle: '78,4 °C', cabecera: 'Temperatura alta', minutosParo: null, refuerzos: 2 }),
     caso({ id: 'EV:3', origen: 'EVENTO_INVERSOR', tipo: 'frec', grupo: 'adv', grafica: 'frec', titulo: 'Cambio de frecuencia: CERO-015', detalle: '52,0 → 48,5 Hz', cabecera: 'Cambio de frecuencia', minutosParo: null,
       frecuencia: { antesHz: 52, despuesHz: 48.5, origen: 'DESCONOCIDO', motivo: null, caudalLh: null } }),
-    caso({ id: 'PA:9', titulo: 'Paro resuelto CERO-015', cabecera: 'Atasco', resuelto: true, causaId: 2 }),
+    caso({ id: 'PA:9', titulo: 'Paro resuelto CERO-015', cabecera: 'Atasco', resuelto: true, causaId: 2,
+      cierre: { usuario: 'Ana Gómez', en: '2026-07-10T16:00:00Z', nota: 'Se limpió <b>filtro</b>', descartado: false, automatico: false } }),
   ],
   pareto: [{ causa: 'Atascamiento de bomba', minutos: 412 }, { causa: 'Sedimentación', minutos: 214 }],
 };
@@ -42,37 +43,81 @@ const SERIE: SerieCaso = {
   puntos: [{ t: '2026-07-10T15:00:00Z', v: 0 }, { t: '2026-07-10T15:01:00Z', v: 6.6 }, { t: '2026-07-10T15:02:00Z', v: 5.1 }], marca: { t: '2026-07-10T15:01:00Z', texto: '6,6 A' },
 };
 const montar = (datos: RespuestaBandeja | null, extra: Partial<React.ComponentProps<typeof BandejaVista>> = {}) =>
-  render(<FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={eqs} datos={datos} {...extra} /></FranjaProvider>);
+  render(<FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={eqs} datos={datos} puedeGuardar {...extra} /></FranjaProvider>);
 
 describe('Bandeja (reproducción del boceto con datos reales)', () => {
-  it('lista los pendientes con su ícono y color por tipo; el historial va aparte', () => {
+  it('Anomalías: pendientes primero y luego lo cerrado, con su etiqueta; el historial dice causa, quién y cuándo', () => {
     const { container } = montar(DATOS, { serie: SERIE });
     const filas = container.querySelectorAll('.li');
-    expect(filas).toHaveLength(3);
+    expect(filas).toHaveLength(4);
     expect((filas[0].querySelector('span') as HTMLElement).textContent).toBe('■');
     expect((filas[0].querySelector('span') as HTMLElement).style.color).toBe('rgb(255, 84, 104)');
     expect((filas[1].querySelector('span') as HTMLElement).textContent).toBe('▲');
     expect((filas[2].querySelector('span') as HTMLElement).textContent).toBe('≈');
+    expect(Array.from(filas).map((f) => f.querySelector('.chip')?.textContent)).toEqual(['por revisar', 'por revisar', 'por revisar', 'cerrado']);
+    expect(filas[3].textContent).toContain('Paro resuelto CERO-015');
     expect(container.querySelector('.caso .cab b')?.textContent).toBe('Sobrecorriente');
     fireEvent.click(screen.getByText('Historial'));
     expect(container.querySelectorAll('.li')).toHaveLength(1);
     expect(container.querySelector('.li b')?.textContent).toBe('Paro resuelto CERO-015');
+    expect(container.querySelector('.li small')?.textContent).toMatch(/^Sedimentación · Ana Gómez · /);
     expect(container.querySelector('.acciones .chip.ok')?.textContent).toBe('Sedimentación');
   });
-  it('filtra por tipo y elige otro caso', () => {
+  it('etiquetas «en revisión», «descartado» y «Carga automática»', () => {
+    const d = { ...DATOS, casos: [
+      caso({ id: 'PA:1', enRevision: true }),
+      caso({ id: 'PA:2', titulo: 'Desc', resuelto: true, cierre: { usuario: 'x', en: '2026-07-10T16:00:00Z', nota: 'No era un paro', descartado: true, automatico: false } }),
+      caso({ id: 'PA:3', titulo: 'Auto', resuelto: true, causaId: 1, cierre: { usuario: null, en: '2026-07-10T16:00:00Z', nota: null, descartado: false, automatico: true } }),
+    ] };
+    const { container } = montar(d);
+    expect(Array.from(container.querySelectorAll('.li')).map((f) => f.querySelector('.chip')?.textContent)).toEqual(['en revisión', 'descartado', 'cerrado']);
+    fireEvent.click(screen.getByText('Historial'));
+    expect(container.textContent).toContain('Atascamiento de bomba · Carga automática');
+    expect(container.textContent).toContain('Descartado · x');
+    fireEvent.click(screen.getByText('Auto'));
+    expect(screen.queryByText('Corregir')).toBeTruthy();
+    fireEvent.click(screen.getByText('Desc'));
+    expect(screen.queryByText('Corregir')).toBeNull();
+  });
+  it('números de los filtros = lo que muestra la lista; Todos = total de arriba', () => {
     const { container } = montar(DATOS);
+    const n = () => container.querySelectorAll('.li').length;
+    const botones = () => Array.from(container.querySelectorAll('.seg button')).map((b) => b.textContent);
+    expect(botones()).toEqual(['Todos · 4', 'Advertencias · 2', 'Paros · 2']);
+    expect(screen.getByTestId('franja-ranura').querySelector('.bjAnom b')?.textContent).toBe('4');
     fireEvent.click(screen.getByText(/^Paros ·/));
-    expect(container.querySelectorAll('.li')).toHaveLength(1);
+    expect(n()).toBe(2);
     fireEvent.click(screen.getByText(/^Advertencias ·/));
-    expect(container.querySelectorAll('.li')).toHaveLength(2);
+    expect(n()).toBe(2);
+    fireEvent.click(screen.getByText(/^Todos ·/));
+    expect(n()).toBe(4);
+    fireEvent.click(screen.getByText('Historial'));
+    expect(botones()).toEqual(['Todos · 1', 'Advertencias · 0', 'Paros · 1']);
+    fireEvent.click(screen.getByText(/^Paros ·/));
+    expect(n()).toBe(1);
+  });
+  it('filtro elegido: elige otro caso', () => {
+    const { container } = montar(DATOS);
     fireEvent.click(screen.getByText('Temperatura alta en CERO-015'));
     expect(container.querySelector('.caso .cab b')?.textContent).toBe('Temperatura alta');
     expect(container.textContent).not.toContain('Refuerzos cumplidos');
   });
-  it('filtra por la línea elegida', () => {
-    const { container } = montar(DATOS, { linea: 5 });
-    expect(container.querySelectorAll('.li')).toHaveLength(0);
-    expect(container.textContent).toContain('Nada pendiente en este filtro.');
+  it('filtro en 0: un texto en lugar de lista y detalle, nunca el dibujo del CERO', () => {
+    const v = montar(DATOS, { linea: 5 });
+    expect(v.container.querySelectorAll('.li')).toHaveLength(0);
+    expect(v.container.textContent).toContain('No hay anomalías de la línea 5 en este período');
+    cleanup();
+    const w = montar(DATOS, { cero: 'CERO-099' });
+    expect(w.container.textContent).toContain('No hay anomalías de CERO-099 en este período');
+    expect(w.container.querySelector('.seg')).toBeTruthy();
+    expect(w.container.querySelector('.caso')).toBeNull();
+    expect(w.container.querySelector('svg.esc')).toBeNull();
+    fireEvent.click(screen.getByText(/^Paros ·/));
+    expect(w.container.textContent).toContain('No hay paros de CERO-099 en este período');
+    cleanup();
+    const x = montar({ ...DATOS, casos: [DATOS.casos[0]] }, { cero: 'CERO-015' });
+    fireEvent.click(screen.getByText('Historial'));
+    expect(x.container.textContent).toContain('No hay casos cerrados de CERO-015 en este período');
   });
   it('gráfica con la serie real; sin lecturas dice «Sin lecturas para este caso»', () => {
     const { container, rerender } = montar(DATOS, { serie: SERIE });
@@ -92,22 +137,17 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(container.querySelector('.cad1 .cal div')?.textContent).toBe('sin paro → 0 m² · $ 0');
     expect(container.querySelector('[data-caja]')?.textContent).toBe('Ver caja →');
   });
-  it('franja: pasos y subpestañas arriba; filtro por CERO con contadores solo de lo visible y texto vacío', () => {
+  it('franja: pasos y subpestañas arriba; con un CERO elegido los contadores son de ese CERO', () => {
     montar(DATOS);
     expect(screen.getByTestId('franja-ranura').textContent).toMatch(/\d+ ?anomalías?/);
     expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Lectura cada segundo');
-    // total de todos los tipos (pendientes e historial), sin importar el filtro de tipo
     expect(screen.getByTestId('franja-ranura').querySelector('.bjAnom b')?.textContent).toContain(String(DATOS.casos.length));
+    expect(Array.from(screen.getByTestId('franja-ranura').querySelectorAll('.subc')).map((b) => b.textContent)).toEqual(['Anomalías', 'Historial', 'Pareto']);
     cleanup();
     const { container } = montar(DATOS, { cero: 'CERO-015' });
-    expect(container.querySelectorAll('.li')).toHaveLength(3);
+    expect(container.querySelectorAll('.li')).toHaveLength(4);
     expect(container.querySelector('.lcol .seg')).toBeTruthy();
-    expect(container.textContent).toContain('Paros · 1');
-    cleanup();
-    const v = montar(DATOS, { cero: 'CERO-099' });
-    expect(v.container.querySelectorAll('.li')).toHaveLength(0);
-    expect(v.container.textContent).toContain('Sin eventos hasta el momento');
-    expect(v.container.querySelector('.seg')).toBeTruthy();
+    expect(container.textContent).toContain('Paros · 2');
   });
   it('cambio de frecuencia: motivo, origen y caudal reales; «— no adquirido» si es null', () => {
     const { container } = montar(DATOS);
@@ -120,15 +160,120 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     fireEvent.click(screen.getByText('Guardar motivo'));
     expect(screen.getByRole('status').textContent).toMatch(/Guardar|motivo/);
   });
-  it('la causa elegida cambia la cadena y «Sospecha de defecto» muestra el desenlace; anotar solo avisa', () => {
+  it('la causa elegida cambia la cadena y «Sospecha de defecto» muestra el desenlace', () => {
     const { container } = montar(DATOS);
     expect(container.querySelector('#cadCausa')?.textContent).toBe('Atascamiento de bomba');
     expect((container.querySelector('#sospABC') as HTMLElement).style.display).toBe('none');
     fireEvent.change(container.querySelector('#selCausa') as Element, { target: { value: '3' } });
     expect(container.querySelector('#cadCausa')?.textContent).toMatch(/^Sospecha de defecto/);
     expect((container.querySelector('#sospABC') as HTMLElement).style.display).toBe('');
+  });
+  it('sin rol para guardar no hay botones de guardar', () => {
+    const { container } = montar(DATOS, { puedeGuardar: false });
+    expect(container.querySelector('#selCausa')).toBeNull();
+    for (const t of ['Anotar causa', 'Crear revisión', 'Descartar', 'Asignar CERO']) expect(screen.queryByText(t)).toBeNull();
+    expect(screen.getByText('Ver equipo →')).toBeTruthy();
+  });
+  it('Anotar causa: la elegida, o la sugerida, con nota y «hasta»; avisa, y vuelve a consultar', async () => {
+    const guardar = vi.fn().mockResolvedValue({ id: 'PA:1', estado: 'CERRADO', causaId: 3, nota: null });
+    const onGuardado = vi.fn();
+    const d = { ...DATOS, casos: [caso({ ultimaLectura: '2026-07-10T15:30:00Z' }), ...DATOS.casos.slice(1)] };
+    const { container } = montar(d, { guardar, onGuardado });
+    fireEvent.change(container.querySelector('#selCausa') as Element, { target: { value: '3' } });
+    fireEvent.input(container.querySelector('#bjNotaAnot') as Element, { target: { value: ' ok ' } });
     fireEvent.click(screen.getByText('Anotar causa'));
-    expect(screen.getByRole('status').textContent).toContain('Solo lectura');
+    expect(guardar).toHaveBeenCalledWith('PA:1', { accion: 'ANOTAR', causaId: 3, nota: 'ok', hasta: '2026-07-10T15:30:00Z' });
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled());
+    expect(screen.getByRole('status').textContent).toBe('Guardado');
+    fireEvent.click(screen.getByText('Anotar causa'));
+    expect(guardar).toHaveBeenLastCalledWith('PA:1', { accion: 'ANOTAR', causaId: 1, hasta: '2026-07-10T15:30:00Z' });
+  });
+  it('Anotar sin causa elegida ni sugerida avisa «Elige una causa»', () => {
+    const guardar = vi.fn();
+    montar({ ...DATOS, casos: [caso({ causaSugeridaId: null })] }, { guardar });
+    fireEvent.click(screen.getByText('Anotar causa'));
+    expect(guardar).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Elige una causa');
+  });
+  it('Descartar: pide motivo de 10 caracteres; Escape cancela', async () => {
+    const guardar = vi.fn().mockResolvedValue({ id: 'PA:1', estado: 'DESCARTADO', causaId: null, nota: null });
+    const { container } = montar(DATOS, { guardar });
+    fireEvent.click(screen.getByText('Descartar'));
+    expect(container.querySelector('#bjForm')).toBeTruthy();
+    fireEvent.keyDown(container.querySelector('.vxBandeja') ?? container.firstElementChild as Element, { key: 'Escape' });
+    expect(container.querySelector('#bjForm')).toBeNull();
+    fireEvent.click(screen.getByText('Descartar'));
+    fireEvent.input(container.querySelector('#bjMotivo') as Element, { target: { value: 'corto' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('10 caracteres');
+    fireEvent.input(container.querySelector('#bjMotivo') as Element, { target: { value: 'No era un paro real' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).toHaveBeenCalledWith('PA:1', { accion: 'DESCARTAR', nota: 'No era un paro real' });
+    await waitFor(() => expect(container.querySelector('#bjForm')).toBeNull());
+  });
+  it('Crear revisión: nota opcional', async () => {
+    const guardar = vi.fn().mockResolvedValue({ id: 'PA:1', estado: 'REVISION', causaId: null, nota: null });
+    const { container } = montar(DATOS, { guardar });
+    fireEvent.click(screen.getByText('Crear revisión'));
+    fireEvent.input(container.querySelector('#bjNota') as Element, { target: { value: 'revisar bomba' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).toHaveBeenCalledWith('PA:1', { accion: 'REVISION', nota: 'revisar bomba' });
+    await waitFor(() => expect(container.querySelector('#bjForm')).toBeNull());
+  });
+  it('Asignar CERO: solo en casos sin equipo; pide destino', async () => {
+    const guardar = vi.fn().mockResolvedValue({ id: 'PA:1', estado: 'ABIERTO', causaId: null, nota: null });
+    const { container } = montar({ ...DATOS, casos: [caso({ cero: null }), ...DATOS.casos.slice(1)] }, { guardar });
+    fireEvent.click(screen.getByText('Asignar CERO'));
+    const opciones = Array.from(container.querySelectorAll('#bjDestino option')).map((o) => (o as HTMLOptionElement).value);
+    expect(opciones).toContain('CERO-017');
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Elige el CERO destino');
+    fireEvent.change(container.querySelector('#bjDestino') as Element, { target: { value: 'CERO-017' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).toHaveBeenCalledWith('PA:1', { accion: 'ASIGNAR', ceroDestino: 'CERO-017' });
+    await waitFor(() => expect(container.querySelector('#bjForm')).toBeNull());
+  });
+  it('un caso con CERO medido no ofrece «Asignar CERO»', () => {
+    montar(DATOS);
+    expect(screen.getByText('Anotar causa')).toBeTruthy();
+    expect(screen.queryByText('Asignar CERO')).toBeNull();
+  });
+  it('error del servidor: muestra su mensaje y no pierde lo escrito; no hay doble envío', async () => {
+    let falla!: (e: Error) => void;
+    const guardar = vi.fn().mockImplementation(() => new Promise((_, rej) => { falla = rej; }));
+    const { container } = montar(DATOS, { guardar });
+    fireEvent.click(screen.getByText('Descartar'));
+    fireEvent.input(container.querySelector('#bjMotivo') as Element, { target: { value: 'No era un paro real' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    fireEvent.click(screen.getByText('Guardar'));
+    expect(guardar).toHaveBeenCalledTimes(1);
+    expect((screen.getByText('Guardar') as HTMLButtonElement).disabled).toBe(true);
+    falla(new Error('El caso cambió, vuelve a cargar'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('El caso cambió, vuelve a cargar'));
+    expect((container.querySelector('#bjMotivo') as HTMLInputElement).value).toBe('No era un paro real');
+    expect((screen.getByText('Guardar') as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('caso cerrado: causa, autor, fecha y nota (escapada) y «Corregir» vuelve a anotar', async () => {
+    const guardar = vi.fn().mockResolvedValue({ id: 'PA:9', estado: 'CERRADO', causaId: 1, nota: null });
+    const { container } = montar(DATOS, { guardar });
+    fireEvent.click(screen.getByText('Paro resuelto CERO-015'));
+    const ac = container.querySelector('.acciones') as HTMLElement;
+    expect(ac.textContent).toContain('Sedimentación');
+    expect(ac.textContent).toContain('Ana Gómez');
+    expect(ac.textContent).toContain('Se limpió <b>filtro</b>');
+    expect(ac.querySelector('b')).toBeNull();
+    expect(screen.queryByText('Descartar')).toBeNull();
+    fireEvent.click(screen.getByText('Corregir'));
+    fireEvent.change(container.querySelector('#selCausa') as Element, { target: { value: '1' } });
+    fireEvent.click(screen.getByText('Anotar causa'));
+    expect(guardar).toHaveBeenCalledWith('PA:9', { accion: 'ANOTAR', causaId: 1 });
+    await waitFor(() => expect(screen.queryByText('Anotar causa')).toBeNull());
+  });
+  it('el CERO asignado a mano se dice en el detalle', () => {
+    const { container } = montar({ ...DATOS, casos: [caso({ ceroAsignado: true })] });
+    expect(container.querySelector('.caso')?.textContent).toContain('CERO asignado a mano');
   });
   it('«Ver equipo →» navega con el CERO y la línea del caso', () => {
     const onIr = vi.fn();

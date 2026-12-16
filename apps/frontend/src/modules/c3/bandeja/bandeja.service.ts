@@ -1,14 +1,16 @@
 import { cabeceraAuth } from '../../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../../shared/api';
 import type { PeriodoUtc } from '../../../contracts/momento';
-import type { RespuestaBandeja, SerieCaso } from '../../../contracts/bandeja';
+import type { GestionarCaso, RespuestaBandeja, RespuestaGestionar, SerieCaso } from '../../../contracts/bandeja';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
-async function pedir<T>(url: string, generico: string, signal?: AbortSignal): Promise<T> {
+async function pedir<T>(url: string, generico: string, signal?: AbortSignal, cuerpo?: object): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: cabeceraAuth() });
+    res = await fetch(url, cuerpo
+      ? { method: 'POST', signal, headers: { ...cabeceraAuth(), 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }
+      : { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);
@@ -41,4 +43,9 @@ export async function fetchBandeja(linea: number | null, periodo: PeriodoUtc | n
 export async function fetchSerieCaso(id: string, signal?: AbortSignal): Promise<SerieCaso> {
   const s = await pedir<SerieCaso>(`${API_URL}/api/bandeja/caso/${encodeURIComponent(id)}/serie`, 'No se pudo consultar la gráfica del caso', signal);
   return { ...s, puntos: s.puntos ?? [], umbral: s.umbral ?? null, marca: s.marca ?? null };
+}
+
+/** POST /api/bandeja/caso/:id/gestionar: anota causa, descarta, crea revisión o mueve el caso */
+export function gestionarCaso(id: string, cuerpo: GestionarCaso): Promise<RespuestaGestionar> {
+  return pedir<RespuestaGestionar>(`${API_URL}/api/bandeja/caso/${encodeURIComponent(id)}/gestionar`, 'No se pudo guardar el caso', undefined, cuerpo);
 }

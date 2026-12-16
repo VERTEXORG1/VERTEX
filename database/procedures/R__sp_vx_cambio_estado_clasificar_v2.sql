@@ -4,9 +4,9 @@ GO
 
 -- ============================================================
 -- R__sp_vx_cambio_estado_clasificar_v2.sql   (F07, esquema nuevo v2; requiere V053 v2.CambiosEstado/Paros, V070 v2.Catalogos/CausasParo)
--- ESCRITA, SIN APLICAR. Version v2 de dbo.sp_vx_cambio_estado_clasificar: el administrador elige el motivo de un aviso de la Bandeja.
+-- Aplicada en VERTEX_V2 local el 16/12/2026. Version v2 de dbo.sp_vx_cambio_estado_clasificar: el administrador elige el motivo de un aviso de la Bandeja.
 -- CAMBIO DE FIRMA: @cambio_id UNIQUEIDENTIFIER -> @cambio_num INT (v2.CambiosEstado.cambio_num). El resultado devuelve cambio_num.
--- Misma logica: solo administrador (50403, DENEGADO en v2.Auditoria); aviso inexistente 50404; motivo fuera de lista o aviso cerrado 50400;
+-- Misma logica: roles ADMINISTRADOR, ING_MANTENIMIENTO, TECNICO, TECNICO_ELECTRICO, TECNICO_MECANICO y DIRECTOR_PRODUCCION (16/12/2026; antes solo administrador) (50403, DENEGADO en v2.Auditoria); aviso inexistente 50404; motivo fuera de lista o aviso cerrado 50400;
 -- reclasificable mientras siga abierto. Motivos: RETIRADO, SONDA_DANADA, MANTENIMIENTO, APAGADO, OTRO. @causa_id enlaza con v2.CausasParo (activa);
 -- si el aviso tiene paro enlazado, el paro PROPUESTO pasa a CONFIRMADO con esa causa. Aplica a todo tipo de aviso (tambien LECT_SIN_IDENT y CONTROL_RESUMEN).
 -- Cambios de esquema: el CERO sale de v2.Equipos por equipo_num (LECT_SIN_IDENT puede no tener equipo: se rotula con el inversor);
@@ -32,7 +32,9 @@ BEGIN
 
     DECLARE @username NVARCHAR(100), @es_admin BIT = 0, @contexto VARCHAR(20) = CASE DB_NAME() WHEN N'VERTEX_DEMO' THEN 'DEMO' ELSE 'REAL' END;
     DECLARE @id_texto NVARCHAR(100) = CAST(@cambio_num AS NVARCHAR(100));
-    SELECT @username = u.username, @es_admin = MAX(CASE WHEN r.codigo = 'ADMINISTRADOR' THEN 1 ELSE 0 END)
+    -- Roles permitidos (igual que sp_vx_paro_clasificar_v2; ampliado de solo ADMINISTRADOR, aprobado por el usuario 16/12/2026)
+    SELECT @username = u.username,
+           @es_admin = MAX(CASE WHEN r.codigo IN ('ADMINISTRADOR', 'ING_MANTENIMIENTO', 'TECNICO', 'TECNICO_ELECTRICO', 'TECNICO_MECANICO', 'DIRECTOR_PRODUCCION') THEN 1 ELSE 0 END)
     FROM v2.Usuarios u
     LEFT JOIN v2.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
     LEFT JOIN v2.Roles r ON r.rol_id = ur.rol_id AND r.activo = 1
@@ -42,7 +44,7 @@ BEGIN
     BEGIN
         INSERT INTO v2.Auditoria (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, detalle, ip_origen)
         VALUES (CASE WHEN @username IS NULL THEN NULL ELSE @actor_id END, @username, 'CAMBIO_ESTADO_CLASIFICAR', 'CambiosEstado', @id_texto,
-                'DENEGADO', @contexto, N'Solo un administrador puede hacer este cambio.', @ip_origen);
+                'DENEGADO', @contexto, N'Tu rol no puede hacer este cambio.', @ip_origen);
         THROW 50403, N'No tienes permiso para esta accion.', 1;
     END
 

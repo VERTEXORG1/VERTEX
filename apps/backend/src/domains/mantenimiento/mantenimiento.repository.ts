@@ -190,6 +190,7 @@ LEFT JOIN a ON a.equipo_num = i.equipo_num
 -- Casos PENDIENTES de la bandeja (CambiosEstado sin cerrar, mismo criterio que domains/bandeja) detectados antes del corte.
 OUTER APPLY (SELECT COUNT(*) AS n FROM v2.CambiosEstado ce
              WHERE ce.equipo_num = i.equipo_num AND ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL
+               AND NOT EXISTS (SELECT 1 FROM v2.CasosGestion g WHERE g.origen = 'CE' AND g.clave = CAST(ce.cambio_num AS BIGINT) AND g.estado IN ('CERRADO', 'DESCARTADO'))
                AND ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ce.detectado_en < @corte) pd
 ORDER BY i.codigo
 OPTION (USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;

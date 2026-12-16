@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { responderError } from '../identity/responder';
+import { ipDe, responderError } from '../identity/responder';
 import * as svc from './bandeja.service';
 
 export async function getBandeja(req: Request, res: Response) {
@@ -16,5 +16,14 @@ export async function getSerie(req: Request, res: Response) {
     res.json(await svc.leerSerie(String(req.params.id ?? '')));
   } catch (err) {
     responderError(res, err, 'serie del caso');
+  }
+}
+
+export async function postGestionar(req: Request, res: Response) {
+  try {
+    const cuerpo = (req.body ?? {}) as Record<string, unknown>;
+    res.json(await svc.gestionarCaso(String(req.params.id ?? ''), req.usuario!.userId, ipDe(req), cuerpo));
+  } catch (err) {
+    responderError(res, err, 'gestión del caso');
   }
 }

@@ -9,41 +9,25 @@
 **Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado). El primer mensaje son las cuatro líneas; nada se ejecuta
 hasta el «sí».
 
-**Todo está en commit, sin push.** Lo último: entrada en Dashboard, buscador de CERO y pestaña Equipos (Componentes, Motores y sondas, Baliza, rol y lugar).
+**Todo está en commit, sin push.** Bandeja aprobada el 16/12. **Tarea inmediata: Producción** (primer mensaje: las cuatro líneas y esperar el «sí»).
 
-**Tarea inmediata: Bandeja, que quede 100 % funcional.** Nada empezado. Primer mensaje: las cuatro líneas y una imagen; esperar el «sí».
+**Bandeja: guarda de verdad (16/12; no volver a preguntar lo decidido):**
+- Subpestañas Anomalías (pendientes y cerrados juntos, con etiqueta), Historial y Pareto. «Todos», «Advertencias» y «Paros» filtran; en 0 sale un texto, no el CERO.
+- Anotar causa cierra; Descartar exige nota y no se reabre; Crear revisión deja una orden de inspección abierta y el caso sigue pendiente; un cerrado solo se corrige.
+- «Mover» no existe: una falla medida en un CERO no pasa a otro. «Asignar CERO» sale solo en casos sin equipo (hoy no hay ninguno).
+- No se crea la causa «Lavado»: es «Limpieza programada».
+- Anotan: ADMINISTRADOR, ING_MANTENIMIENTO, TECNICO, TECNICO_ELECTRICO, TECNICO_MECANICO, DIRECTOR_PRODUCCION. **Decidido (16/12): se queda así.**
+  ING_MANT_MECANICO e ING_MANT_ELECTRICO no anotan por ahora (50403).
+- Base: tabla `v2.CasosGestion` (**V087**, aplicada en `VERTEX_V2` local) y `sp_vx_caso_gestionar_v2`; `v2.Eventos` no se toca. V086 sigue reservado para el bloque 4.
+  Respaldo previo: `C:\Users\Public\vertex\VERTEX_V2_20261216_antes-V087.bak`.
+- Comprobado con `database/tests/BANDEJA_casos_gestion_pruebas.sql` (todo se deshace): 276 cierres en los CEROS con casos, grupos, corrección, descarte, revisión y roles.
+  Lectura en los 70 CEROS y 4 períodos sin errores. Septiembre, todas las líneas: ~0,65 s (antes ~0,5 s). Guardado real desde la pantalla: hecho por el
+  usuario (EV:43616, CERO-009, nota «prueba»).
+- Los 796 paros cerrados con autor `A3B10000-…-0001` los cerró la carga de datos demo, no el usuario (ya respondido). Ese id es también la cuenta `admin`:
+  sale «Carga automática» solo si no hay fila en `v2.CasosGestion`.
+- **Pendiente aparte:** árbol del administrador; el que sale hoy corresponde a un usuario de líneas, que no verá la Bandeja.
 
-*Lo que pidió el usuario (16/12):*
-- Los botones «Todos los tipos», «Advertencias» y «Paros» deben filtrar de verdad. Con «Paros» en 0 hoy sale el dibujo del CERO: no tiene lógica.
-- **Que «Seleccionar causa», «Anotar causa», «Crear revisión», «Descartar» y «Mover» guarden ya.** Su ejemplo: ve la alerta «arranque» del CERO 9, averigua en planta
-  que fue un lavado o un cambio de referencia, elige la causa, pulsa «Anotar causa» y el caso queda cerrado.
-- **Historial se mantiene**, para ver lo que se ha cerrado. Esto reemplaza la propuesta de Claude de una sola lista sin Historial (imagen del 16/12, descartada).
-
-*Lo comprobado en código y base (solo lectura):*
-- Pendientes e Historial separan por `resuelto` (`bandeja/datosBandeja.ts`, `filtrarCasos`) y los tres botones filtran dentro de la subpestaña abierta. El dibujo del
-  CERO con la lista vacía es `vacioCero()` en `bandeja/bandejaSvg.ts`.
-- Los botones de acción solo muestran un aviso (`data-toast`, «Solo lectura por ahora»); `domains/bandeja` del backend no tiene ninguna ruta de escritura.
-- **Los 3 paros de Historial no los cerró el usuario:** los 796 paros clasificados de la base tienen el mismo autor, `A3B10000-…-0001`, el de los guiones de minado
-  (`motivos.sql`). Decírselo al empezar: lo preguntó y aún no se le ha respondido con detalle.
-- Del 1 al 11/12, todas las líneas: 807 casos. Paros registrados: 95 cerrados y 14 por confirmar. Además hay 169 casos de grupo «paro» que vienen de `v2.Eventos`.
-
-*Qué existe para guardar (procedimientos presentes en `VERTEX_V2`; falta probarlos):*
-
-| Caso | Procedimiento | Falta |
-|---|---|---|
-| Paro (`PA:`) | `sp_vx_paro_clasificar_v2` (CONFIRMAR con causa, DESCARTAR con nota) | ruta en el backend y conexión del botón |
-| Cambio de estado o aviso (`CE:`, `AV:`) | `sp_vx_cambio_estado_clasificar_v2` (motivo y causa; solo administrador); ya lo llama `domains/cambios-estado` | conectar el botón |
-| Evento del inversor (`EV:`: sobrecargas, fallas, frecuencia) | `sp_vx_evento_inversor_clasificar_v2`: **solo cambios de frecuencia**, con motivo de operario; solo administrador | `v2.Eventos` no tiene causa ni cierre: hace falta cambio de base y procedimiento. Es la mayoría de los casos |
-| Crear revisión y Mover | sin revisar; `sp_vx_revision_confirmar_v2` confirma una revisión, no la crea | definir qué hace cada uno |
-
-- Falta ver de qué origen es la alerta «arranque» del CERO 9 (probable `EV:`).
-- Causas activas: 20, con «Cambio de referencia». **No hay «Lavado»**; la más cercana es «Limpieza programada».
-- El número de guion V086 está reservado para el bloque 4.
-
-*Por decidir con el usuario:* quién puede anotar causas (hoy los procedimientos de avisos y eventos solo aceptan administrador; el de paros, también técnicos, ingeniería de
-mantenimiento y dirección de producción); si se crea la causa «Lavado»; si un caso cerrado se puede corregir.
-
-**Después:** seguir el recorrido. Faltan Producción, Energía, Red, Gráficas, Mantenimiento y Administración. **La parte 2 (bloque 4: servidor y Cloudflare) va después de
+**Después:** seguir el recorrido. Faltan Producción (la siguiente), Energía, Red, Gráficas, Mantenimiento y Administración. **La parte 2 (bloque 4: servidor y Cloudflare) va después de
 todo el recorrido.**
 
 **Equipos, cerrado por el usuario el 16/12 (no volver a preguntar):**

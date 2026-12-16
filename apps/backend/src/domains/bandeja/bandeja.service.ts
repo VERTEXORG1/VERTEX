@@ -1,8 +1,13 @@
-import { esEnteroPositivo } from '../../shared/ids';
+import sql from 'mssql';
+import { enteroPositivo, esEnteroPositivo, MAX_SMALLINT } from '../../shared/ids';
 import * as repo from './bandeja.repository';
 import type { FilaCaso } from './bandeja.repository';
 import type {
+  AccionGestion,
   CasoBandeja,
+  CierreCaso,
+  EntradaGestion,
+  RespuestaGestion,
   CausaParo,
   FilaPareto,
   GraficaCaso,
@@ -157,6 +162,24 @@ function minutosDe(f: FilaCaso): number | null {
   return Math.max(0, Math.round((f.fin.getTime() - f.instante.getTime()) / 60_000));
 }
 
+/** Usuario de la carga/minado: id A3B10000-...-0001 (guiones motivos.sql). Es tambien la cuenta `admin`:
+ * solo cuenta como automatico si el cierre NO se hizo desde la Bandeja (sin fila en CasosGestion). */
+const esUsuarioCarga = (id: string | null | undefined) => !!id && /^A3B10000-.*0001$/i.test(id);
+
+/** Quien cerro y cuando: de CasosGestion o, sin fila, de la clasificacion vieja (Paros / CambiosEstado). null si nadie lo toco. */
+function cierreDe(f: FilaCaso): CierreCaso | null {
+  const conFila = f.g_estado != null;
+  if (!conFila && f.cierre_en == null && f.cierre_usuario_id == null) return null;
+  const usuario = f.cierre_usuario_nombre || f.cierre_username || null;
+  return {
+    usuario,
+    en: iso(f.cierre_en),
+    nota: conFila ? nz(f.g_nota) : null,
+    descartado: conFila ? f.g_estado === 'DESCARTADO' : f.estado_raw === 'DESCARTADO',
+    automatico: !conFila && (!f.cierre_usuario_id || esUsuarioCarga(f.cierre_usuario_id)),
+  };
+}
+
 export function armarCaso(f: FilaCaso): CasoBandeja {
   const { tipo, grupo, grafica } = clasificar(f);
   const { titulo, detalle } = textos(f);
@@ -195,6 +218,10 @@ export function armarCaso(f: FilaCaso): CasoBandeja {
         : null,
     lote: f.lote_codigo ? { codigo: f.lote_codigo, producto: nz(f.producto), formato: nz(f.formato) } : null,
     costo: { m2Perdidos: m2, precioM2: precio, total: m2 !== null && precio !== null ? redondeo(m2 * precio) : null },
+    enRevision: f.g_estado === 'REVISION' && !esResuelto(f.resuelto),
+    cierre: cierreDe(f),
+    ceroAsignado: f.cero_asignado === true || f.cero_asignado === 1,
+    ultimaLectura: f.lecturas !== undefined && f.lecturas !== null ? iso(f.ultima_lectura ?? f.fin) : null,
   };
 }
 
@@ -403,5 +430,70 @@ export async function leerSerie(id: string): Promise<SerieCaso> {
     umbral,
     puntos,
     marca: { t: caso.instante, texto: huerf ? 'Inicio del aviso' : 'Instante del caso' },
+  };
+}
+
+const ACCIONES: readonly AccionGestion[] = ['ANOTAR', 'DESCARTAR', 'REVISION', 'ASIGNAR'];
+const MAX_NOTA = 500;
+const MIN_NOTA_DESCARTE = 10;
+const ESTADO_DE_THROW: Record<number, number> = { 50400: 400, 50403: 403, 50404: 404, 50409: 409 };
+
+/** THROW 50400/50403/50404/50409 del procedimiento -> ErrorBandeja (400/403/404/409); lo demas pasa igual. */
+function traducirErrorSp(err: unknown): unknown {
+  if (err instanceof sql.RequestError) {
+    const estado = ESTADO_DE_THROW[err.number ?? 0];
+    if (estado) return new ErrorBandeja(estado, err.message.replace(/^[A-Z][A-Z_]{3,}:\s*/, ''));
+  }
+  return err;
+}
+
+function textoNota(v: unknown): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string') throw new ErrorBandeja(400, '«nota» debe ser texto.');
+  const t = v.trim();
+  if (t.length > MAX_NOTA) throw new ErrorBandeja(400, `«nota» no puede superar ${MAX_NOTA} caracteres.`);
+  return t || null;
+}
+
+/** Valida la entrada de gestion (sin tocar la base). */
+export function validarGestion(e: EntradaGestion) {
+  const accion = e.accion as AccionGestion;
+  if (typeof e.accion !== 'string' || !ACCIONES.includes(accion)) throw new ErrorBandeja(400, '«accion» debe ser ANOTAR, DESCARTAR, REVISION o ASIGNAR.');
+  let causaId: number | null = null;
+  if (e.causaId !== undefined && e.causaId !== null) {
+    causaId = enteroPositivo(e.causaId, MAX_SMALLINT);
+    if (causaId === null) throw new ErrorBandeja(400, '«causaId» no es válido.');
+  }
+  if (accion === 'ANOTAR' && causaId === null) throw new ErrorBandeja(400, 'Anotar exige «causaId».');
+  const nota = textoNota(e.nota);
+  if (accion === 'DESCARTAR' && (nota?.length ?? 0) < MIN_NOTA_DESCARTE) {
+    throw new ErrorBandeja(400, `Descartar exige una nota de al menos ${MIN_NOTA_DESCARTE} caracteres.`);
+  }
+  let equipoDestino: string | null = null;
+  // Sobrecarga agrupada: la ultima lectura va en TODAS las acciones; sin ella solo se gestionaria el primer evento del grupo
+  const hasta = fechaIso(e.hasta ?? undefined, 'hasta');
+  if (accion === 'ASIGNAR') {
+    equipoDestino = ceroDe(e.ceroDestino);
+    if (!equipoDestino) throw new ErrorBandeja(400, 'Asignar exige «ceroDestino».');
+  }
+  return { accion, causaId, nota, equipoDestino, hasta };
+}
+
+/** Anota causa, descarta, pide revision, mueve de CERO o corrige un caso. Devuelve la ultima fila del ultimo resultado del procedimiento. */
+export async function gestionarCaso(id: string, actorId: string, ip: string | null, entrada: EntradaGestion): Promise<RespuestaGestion> {
+  const { clave } = parsearId(id);
+  const v = validarGestion(entrada);
+  let fila: Record<string, unknown> | null;
+  try {
+    fila = await repo.gestionarCaso({ actorId, origen: id.slice(0, 2), clave, ...v, ip });
+  } catch (err) {
+    throw traducirErrorSp(err);
+  }
+  const causa = fila?.causa_id ?? fila?.causaId;
+  return {
+    id,
+    estado: typeof fila?.estado === 'string' ? fila.estado : '',
+    causaId: causa == null ? null : Number(causa),
+    nota: typeof fila?.nota === 'string' ? fila.nota : null,
   };
 }
