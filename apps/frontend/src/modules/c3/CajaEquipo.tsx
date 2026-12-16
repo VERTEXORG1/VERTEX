@@ -39,7 +39,7 @@ const codigoCero = (t: string) => {
 /** Contenedor de fechas › línea › equipo (CERO o Tramo, y su número): calendario de varios meses (fechas locales), selección automática del primer CERO que trabajó.
  * Lo usan el Dashboard y Equipos, del mismo tamaño y letra */
 export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
-  const { rango, rangoLocal, setRangoLocal, seleccion, rangoInicial, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo } = useSeleccion();
+  const { rango, rangoLocal, setRangoLocal, seleccion, rangoInicial, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado } = useSeleccion();
   const { linea, banco, cero, tramo } = seleccion;
   useMotores();
   const [abierta, setAbierta] = useState(false);
@@ -56,7 +56,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
   // Consulta del CERO digitado en curso (evita envíos dobles; se cancela al cerrar el panel)
   const [consultando, setConsultando] = useState(false);
   const consulta = useRef<AbortController | null>(null);
-  // Elegido desde el panel: la selección automática no lo pisa en ese período
+  // Tramo elegido desde el panel: la selección automática no lo pisa en ese período (el CERO digitado va en el contexto: ceroFijado)
   const fijado = useRef<{ clave: string; p: string } | null>(null);
   const clavePeriodo = `${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`;
 
@@ -100,6 +100,9 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
   const listo = equipo === 'CEROS' ? (linea ? !!mom : !!banco && !!arbol) : equipo === 'TRAMOS' ? !!lineaArbol : false;
   const activos = opciones.filter((o) => o.activo);
   const sinActivos = listo && activos.length === 0;
+  // Panel de búsqueda por número: en «Todas las líneas» si en la línea no trabajó ninguno (la lista saldría toda bloqueada)
+  // o con un CERO digitado que está en un banco (su lista no tiene tramos ni otras líneas)
+  const busca = todas || sinActivos || (!!banco && !!ceroFijado);
 
   // Selección automática (en el Dashboard y en Equipos): el primero activo en el orden de cajas
   const primero = activos[0]?.clave ?? null;
@@ -108,6 +111,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
     if (!listo || elegidaActiva) return;
     const actual = equipo === 'CEROS' ? cero : tramo ? `T${tramo}` : null;
     if (actual && fijado.current && fijado.current.clave === actual && fijado.current.p === clavePeriodo) return;
+    if (equipo === 'CEROS' && cero && cero === ceroFijado) return;
     // Con fecha local se sigue mirando el mismo CERO, aunque en esas fechas ya no figure en la línea
     if (rangoLocal && equipo === 'CEROS' && cero) return;
     if (equipo === 'CEROS') {
@@ -119,7 +123,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
     } else if (equipo === 'TRAMOS' && primero) {
       elegirTramo(Number(primero.slice(1)));
     }
-  }, [listo, elegidaActiva, primero, equipo, cero, tramo, linea, rangoLocal, clavePeriodo, elegirCero, elegirTramo]);
+  }, [listo, elegidaActiva, primero, equipo, cero, tramo, linea, rangoLocal, clavePeriodo, ceroFijado, elegirCero, elegirTramo]);
 
   const cancelar = () => {
     consulta.current?.abort();
@@ -139,19 +143,19 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
     if (!b) return;
     const w = lista.current?.offsetWidth ?? 258;
     // «Todas»: borde izquierdo con borde izquierdo del botón; si no cabe, borde derecho con borde derecho
-    const izq = todas ? (b.left + w + 8 <= window.innerWidth ? b.left : Math.max(8, b.right - w)) : Math.min(b.left, window.innerWidth - w - 8);
+    const izq = busca ? (b.left + w + 8 <= window.innerWidth ? b.left : Math.max(8, b.right - w)) : Math.min(b.left, window.innerWidth - w - 8);
     const n = { left: Math.max(8, izq), top: b.bottom + 6, maxH: Math.max(120, window.innerHeight - b.bottom - 20) };
     setPos((a) => (a && a.left === n.left && a.top === n.top && a.maxH === n.maxH ? a : n));
   });
   useEffect(() => {
     if (!abierta) return;
-    if (todas) {
+    if (busca) {
       lista.current?.querySelector<HTMLElement>('input, select')?.focus();
       return;
     }
     const o = lista.current?.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled)') ?? lista.current?.querySelector<HTMLElement>('[role="option"]:not(:disabled)');
     o?.focus();
-  }, [abierta, todas, tipoP]);
+  }, [abierta, busca, tipoP]);
 
   // Calendario de fechas de esta pestaña (locales y temporales): panel fijo colocado desde el botón; abre en el mes del día inicial
   const [cal, setCal] = useState<{ anio: number; mes: number } | null>(null);
@@ -180,10 +184,9 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
       if (ac.signal.aborted) return;
       if (!r) return setError(`No existe el CERO ${Number(codigo.slice(5))}`);
       const ep = r.enPeriodo;
-      fijado.current = { clave: codigo, p: clavePeriodo };
       if (r.ultimo) {
         // Su último mes de trabajo y la línea donde terminó
-        elegirCero(codigo, { linea: r.ultimo.linea });
+        elegirCero(codigo, { linea: r.ultimo.linea }, 'fijar');
         const m = mesDeDia(r.ultimo.dia, rangoInicial);
         setRangoLocal(m.desde, m.hasta);
       } else {
@@ -191,7 +194,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
         const lin = ep?.lugarLinea ?? ep?.linea ?? arbol?.lineas.find((l) => l.ceros.some((c) => c.codigo === codigo))?.numero ?? null;
         const ban = lin ? null : ep?.banco ?? arbol?.fuera.find((f) => f.ceros.some((c) => c.codigo === codigo))?.clave ?? null;
         if (!lin && !ban) return setError(`No se pudo ubicar el CERO ${Number(codigo.slice(5))}`);
-        elegirCero(codigo, lin ? { linea: lin } : { banco: ban });
+        elegirCero(codigo, lin ? { linea: lin } : { banco: ban }, 'fijar');
       }
       setTxtCero('');
       cerrar();
@@ -232,12 +235,12 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
   const conEquipo = !todas;
   const tramos = equipo === 'TRAMOS';
   const elegido = tramos ? (tramo ? `Tramo ${tramo}` : '') : cero ? verCero(cero) : '';
-  const frase = tramos ? 'Ningún tramo activo' : 'Ningún CERO trabajó en estas fechas';
+  const frase = tramos ? 'Ningún tramo activo' : 'Ningún equipo trabajó en estas fechas';
   // Línea apagada: no trabajó ningún CERO ni hay tramos activos
   const apagada = !!linea && !!mom && !mom.ceros.some((c) => c.activoEnPeriodo) && !(lineaArbol?.tramos ?? []).some((t) => t.activo);
-  const corta = apagada ? 'Apagada' : tramos ? 'Sin tramos' : 'Sin CEROS';
+  const corta = apagada ? 'Apagada' : 'Sin equipos';
   const etiqueta = elegido || (todas ? 'Elige equipo' : sinActivos ? corta : '—');
-  const tipoVista = conEquipo ? equipo : tipoP;
+  const tipoVista = busca ? tipoP : equipo;
   const titulo = tramos ? 'Tramos de la línea' : linea ? `CEROS de la Línea ${linea} · caja` : 'CEROS del banco';
 
   return (
@@ -294,7 +297,11 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
               aria-expanded={abierta}
               title={sinActivos && !elegido ? frase : undefined}
               aria-label={todas && !elegido ? 'Elige equipo' : sinActivos && !elegido ? frase : `${NOMBRE_EQUIPO[equipo]} elegido: ${etiqueta}`}
-              onClick={() => setAbierta((a) => !a)}
+              data-abrir="1"
+              onClick={() => {
+                if (!todas) setTipoP(equipo);
+                setAbierta((a) => !a);
+              }}
             >
               {etiqueta}{!tramos && marcaM(cero) && <span className={styles.motM}>{marcaM(cero)}</span>} <i>▼</i>
             </button>
@@ -307,7 +314,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
                 onKeyDown={mover}
                 style={pos ? { left: pos.left, top: pos.top, maxHeight: pos.maxH } : { left: 0, top: 0, visibility: 'hidden' }}
               >
-                {(linea || todas) && (
+                {(linea || busca) && (
                   <div className={styles.tipos} role="group" aria-label="Tipo de equipo">
                     {TIPOS.map((t) => (
                       <button
@@ -315,8 +322,8 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
                         type="button"
                         aria-pressed={tipoVista === t}
                         onClick={() => {
-                          if (todas) {
-                            setTipoP(t);
+                          setTipoP(t);
+                          if (busca) {
                             setError(null);
                             cancelar();
                           } else if (equipo !== t) elegirEquipo(t);
@@ -327,55 +334,57 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
                     ))}
                   </div>
                 )}
-                {todas && tipoP === 'CEROS' && (
-                  <div className={styles.pdato}>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="Digita el CERO"
-                      aria-label="Digita el CERO"
-                      value={txtCero}
-                      onChange={(e) => {
-                        setTxtCero(e.target.value);
-                        setError(null);
-                      }}
-                      readOnly={consultando}
-                      onKeyDown={(e) => e.key === 'Enter' && void enviarCero()}
-                    />
+                {busca && (
+                  <div className={styles.pbus}>
+                    {tipoP === 'CEROS' ? (
+                      <span className={`${styles.pcaja} ${styles.pmarca}`} aria-hidden="true">Línea</span>
+                    ) : (
+                      <select
+                        className={styles.pcaja}
+                        aria-label="Línea"
+                        value={lineaT}
+                        onChange={(e) => {
+                          setLineaT(e.target.value);
+                          setError(null);
+                        }}
+                      >
+                        <option value="">Línea</option>
+                        {(arbol?.lineas ?? []).map((l) => (
+                          <option key={l.numero} value={l.numero}>{l.numero}</option>
+                        ))}
+                      </select>
+                    )}
+                    <div className={`${styles.pcaja} ${styles.pbusca}`}>
+                      <input
+                        key={tipoP}
+                        type="text"
+                        inputMode="numeric"
+                        placeholder={tipoP === 'CEROS' ? 'N.º del CERO' : 'Digita el tramo'}
+                        aria-label={tipoP === 'CEROS' ? 'Digita el CERO' : 'Digita el tramo'}
+                        value={tipoP === 'CEROS' ? txtCero : txtTramo}
+                        onChange={(e) => {
+                          (tipoP === 'CEROS' ? setTxtCero : setTxtTramo)(e.target.value);
+                          setError(null);
+                        }}
+                        readOnly={tipoP === 'CEROS' && consultando}
+                        onKeyDown={(e) => e.key === 'Enter' && (tipoP === 'CEROS' ? void enviarCero() : enviarTramo())}
+                      />
+                      <button
+                        type="button"
+                        aria-label="Buscar"
+                        disabled={consultando || (tipoP === 'CEROS' ? !txtCero.trim() : !lineaT || !txtTramo.trim())}
+                        onClick={() => (tipoP === 'CEROS' ? void enviarCero() : enviarTramo())}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                          <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                          <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 )}
-                {todas && tipoP === 'TRAMOS' && (
-                  <div className={styles.pdato}>
-                    <select
-                      aria-label="Línea"
-                      value={lineaT}
-                      onChange={(e) => {
-                        setLineaT(e.target.value);
-                        setError(null);
-                        if (txtTramo.trim()) enviarTramo(e.target.value);
-                      }}
-                    >
-                      <option value="">Línea</option>
-                      {(arbol?.lineas ?? []).map((l) => (
-                        <option key={l.numero} value={l.numero}>{l.numero}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="Digita el tramo"
-                      aria-label="Digita el tramo"
-                      value={txtTramo}
-                      onChange={(e) => {
-                        setTxtTramo(e.target.value);
-                        setError(null);
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && enviarTramo()}
-                    />
-                  </div>
-                )}
-                {todas && error && <p className={styles.perr} role="alert">{error}</p>}
-                {!todas && <ul role="listbox" aria-label={titulo}>
+                {busca && error && <p className={styles.perr} role="alert">{error}</p>}
+                {!busca && <ul role="listbox" aria-label={titulo}>
                   <li className={styles.lh} role="presentation">{titulo}</li>
                   {opciones.map((o) => (
                     <li key={o.clave} role="presentation">

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { LineaPlanta } from '../consola/planta.types';
-import { EquiposVista } from './EquiposC3';
+import { EquiposC3, EquiposVista, avisoSinCaja } from './EquiposC3';
 import type { FichaEquipo } from '../../contracts/fichaEquipo';
 import { PlantaVista } from './PlantaC3';
 import { cuando } from './planta/FraseLote';
@@ -32,7 +32,7 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
   };
   it('sin CERO elegido muestra el aviso del boceto', () => {
     render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero={null} equipos={eqs} /></FranjaProvider>);
-    expect(screen.getByText('Selecciona un equipo.')).toBeTruthy();
+    expect(screen.getByText('Selecciona un equipo')).toBeTruthy();
   });
   it('dibuja el CERO elegido, cambia de subpestaña y abre la ficha de una pieza; lo que falta es «—»', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} momento={mom} /></FranjaProvider>);
@@ -42,10 +42,11 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
     expect(screen.getByText('Horas en marcha · período')).toBeTruthy();
     expect(container.querySelector('.eqdona text')?.textContent).toBe('12,5');
     fireEvent.click(screen.getByText('Componentes'));
-    expect(screen.getByText('Componentes serializados')).toBeTruthy();
+    expect(screen.getByText('Piezas con serie')).toBeTruthy();
     expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
-    fireEvent.click(screen.getByText('Toma, rol y lugar'));
-    expect(screen.getByText('Historial')).toBeTruthy();
+    fireEvent.click(screen.getByText('Baliza, rol y lugar'));
+    expect(screen.getByText('Lugar')).toBeTruthy();
+    expect(screen.getByText('Baliza y postura')).toBeTruthy();
     fireEvent.click(container.querySelector('svg.esc [data-pz="tanque"]') as Element);
     expect(screen.getByText(/Pieza · Tanque de esmalte/)).toBeTruthy();
     fireEvent.click(screen.getByText('← Volver a la subpestaña'));
@@ -66,18 +67,28 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(true)} /></FranjaProvider>);
     fireEvent.click(screen.getByText('Motores y sondas'));
     const t = container.textContent || '';
-    expect(t).toContain('MARCAX ZX-90');
+    expect(t).toContain('MARCAX');
+    expect(t).toContain('ZX-90');
     expect(t).toContain('SONDA-77');
     expect(t).toContain('P-480');
     expect(container.querySelector('.chip.ok')?.textContent).toBe('verificada');
     expect(t).not.toMatch(/CEMER|TECHTOP/i);
   });
-  it('sin verificar no hay chip y los componentes vacíos dejan la tabla en «—»', () => {
+  it('sin verificar no hay chip; Componentes: el motor con su serie y lo no asignado «sin registrar»', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null)} /></FranjaProvider>);
     fireEvent.click(screen.getByText('Motores y sondas'));
     expect(container.querySelector('.chip.ok')).toBeNull();
     fireEvent.click(screen.getByText('Componentes'));
-    expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
+    const filas = () => [...container.querySelectorAll('.tcomp tbody tr')].map((r) => [...r.children].slice(0, 2).map((x) => x.textContent));
+    expect(filas()).toEqual([['Motor de la bomba', 'S1'], ['Reductor 2K', 'sin registrar'], ['Cuerpo de bomba', 'sin registrar'], ['Impeller', 'sin registrar'], ['Rodamientos', 'sin registrar'], ['Sellos', 'sin registrar']]);
+    expect(screen.getByText('Este CERO no tiene postdata.')).toBeTruthy();
+  });
+  it('Componentes: una pieza asignada sale con su serie, aunque su tipo no esté en la lista', () => {
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null, [{ tipo: 'Sellos', serie: 'SE-1', desde: null, horas: null }, { tipo: 'Eje', serie: 'EJ-1', desde: null, horas: null }])} /></FranjaProvider>);
+    fireEvent.click(screen.getByText('Componentes'));
+    expect(screen.getByText('SE-1')).toBeTruthy();
+    expect(screen.getByText('EJ-1')).toBeTruthy();
+    expect(container.textContent).not.toContain('undefined');
   });
   it('sin ficha todo es «—» y la pieza del motor no muestra marca fija', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} /></FranjaProvider>);
@@ -305,5 +316,79 @@ describe('Equipos: contenedor de la franja (caja)', () => {
   it('un tramo elegido sin CERO dice que no hay ficha para tramos', () => {
     const { container } = montar({ linea: 2, tramo: 3 });
     expect(container.textContent).toContain('No hay ficha para tramos');
+  });
+});
+
+describe('Equipos: aviso de un CERO sin caja que no trabajó en el período', () => {
+  const sin = { linea: null, lineas: [], lugarLinea: null, banco: null };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('avisoSinCaja: los cuatro lugares y los formatos de fecha', () => {
+    const r = { desde: '2026-12-01', hasta: '2026-12-11' };
+    expect(avisoSinCaja('CERO-048', r, { ...sin, lugarLinea: 1 }, null)).toEqual({ titulo: 'El CERO 48 no tiene caja asignada del 1 al 11 de diciembre.', lugar: 'Está ubicado en la línea 1, sin conectar.' });
+    expect(avisoSinCaja('CERO-048', r, { ...sin, banco: 'BANCO_1' }, null).lugar).toBe('Está en el Banco 1, en mantenimiento.');
+    expect(avisoSinCaja('CERO-048', r, { ...sin, banco: 'BANCO_2' }, null).lugar).toBe('Está en el Banco 2, en mantenimiento.');
+    expect(avisoSinCaja('CERO-048', r, { ...sin, banco: 'DISPONIBLES' }, null).lugar).toBe('Está en Disponibles, fuera de línea.');
+    expect(avisoSinCaja('CERO-048', r, null, null).lugar).toBe('No hay una ubicación registrada en esas fechas.');
+    expect(avisoSinCaja('CERO-007', { desde: '2026-12-05', hasta: '2026-12-05' }, null, null).titulo).toBe('El CERO 7 no tiene caja asignada el 5 de diciembre.');
+    expect(avisoSinCaja('CERO-048', { desde: '2026-09-01', hasta: '2026-12-04' }, null, null).titulo).toBe('El CERO 48 no tiene caja asignada del 1 de septiembre al 4 de diciembre.');
+    expect(avisoSinCaja('CERO-048', { desde: '2025-12-20', hasta: '2026-01-04' }, null, null).titulo).toBe('El CERO 48 no tiene caja asignada del 20 de diciembre de 2025 al 4 de enero de 2026.');
+    expect(avisoSinCaja('CERO-048', r, { ...sin, lugarLinea: 1 }, { caja: 'L1-C06', apagada: true })).toEqual({ titulo: 'El CERO 48 no trabajó del 1 al 11 de diciembre.', lugar: 'Está conectado en la caja L1-C06, pero la línea 1 estaba apagada.' });
+    expect(avisoSinCaja('CERO-007', r, { ...sin, lugarLinea: 4 }, { caja: 'L4-C05', apagada: false }).lugar).toBe('Está conectado en la caja L4-C05, de la línea 4.');
+    expect(avisoSinCaja('CERO-048', r, { ...sin, lugarLinea: 1 })).toEqual({ titulo: 'El CERO 48 no trabajó del 1 al 11 de diciembre.', lugar: 'Está ubicado en la línea 1.' });
+  });
+
+  const arbol: ArbolData = { ...ARBOL, lineas: [{ ...ARBOL.lineas[0], ceros: [...ARBOL.lineas[0].ceros, c(18, null)] }] };
+  const montarC = (inicial: typeof SIN_SELECCION, tomaHistorial: object[] = []) => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      if (String(url).includes('/api/periodo/cero')) return { ok: true, status: 200, json: async () => ({ cero: 'CERO-018', ultimo: null, enPeriodo: { ...sin, lugarLinea: 2 } }) } as Response;
+      if (String(url).includes('/ficha')) return { ok: true, status: 200, json: async () => ({ cero: { codigo: 'CERO-018' }, tomaHistorial }) } as Response;
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }));
+    render(
+      <SeleccionProvider inicial={inicial} rangoInicial={{ desde: '2026-07-01', hasta: '2026-07-31' }}>
+        <FranjaProvider><RanuraFranja /><EquiposC3 arbol={arbol} /></FranjaProvider>
+      </SeleccionProvider>,
+    );
+    return urls;
+  };
+
+  it('un CERO sin caja elegido en una línea, sin trabajo: aviso en vez de la ficha, sin subpestañas', async () => {
+    montarC({ linea: 2, banco: null, cero: 'CERO-018', tramo: null });
+    await screen.findByText('El CERO 18 no tiene caja asignada del 1 al 31 de julio.');
+    expect(screen.getByText('Está ubicado en la línea 2, sin conectar.')).toBeTruthy();
+    expect(screen.getByText('Selecciona un equipo')).toBeTruthy();
+    expect(screen.queryByText('Resumen')).toBeNull();
+    expect(document.querySelector('svg.esc')).toBeNull();
+  });
+
+  it('«Selecciona un equipo» abre el selector de arriba, también sin nada elegido', async () => {
+    montarC(SIN_SELECCION);
+    fireEvent.click(await screen.findByRole('button', { name: 'Selecciona un equipo' }));
+    expect(screen.getByRole('dialog', { name: 'Elegir equipo' })).toBeTruthy();
+    expect(screen.getByLabelText('Digita el CERO')).toBeTruthy();
+  });
+
+  it('si el historial dice que está conectado, el aviso nombra la caja y no dice «sin caja»', async () => {
+    montarC({ linea: 2, banco: null, cero: 'CERO-018', tramo: null }, [{ cajaCodigo: 'L2-C08', toma: 1, inversorNum: 1, desde: '2026-07-01T00:00:00Z', hasta: null }]);
+    await screen.findByText('El CERO 18 no trabajó del 1 al 31 de julio.');
+    expect(screen.getByText(/Está conectado en la caja L2-C08/)).toBeTruthy();
+    expect(screen.queryByText(/no tiene caja asignada/)).toBeNull();
+  });
+
+  it('desde el aviso, «Selecciona un equipo» abre el selector', async () => {
+    montarC({ linea: 2, banco: null, cero: 'CERO-018', tramo: null });
+    await screen.findByText(/El CERO 18 no tiene caja asignada/);
+    fireEvent.click(screen.getByRole('button', { name: 'Selecciona un equipo' }));
+    expect(screen.getByRole('dialog', { name: 'Elegir equipo' })).toBeTruthy();
+  });
+
+  it('un CERO de banco elegido desde el árbol (no fijado) conserva su ficha y no consulta el lugar', async () => {
+    const urls = montarC({ linea: null, banco: 'DISPONIBLES', cero: 'CERO-060', tramo: null });
+    await waitFor(() => expect(screen.getByText('Resumen')).toBeTruthy());
+    expect(screen.queryByText(/no tiene caja asignada/)).toBeNull();
+    expect(urls.some((u) => u.includes('/api/periodo/cero'))).toBe(false);
   });
 });

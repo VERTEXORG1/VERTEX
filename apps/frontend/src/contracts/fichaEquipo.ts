@@ -20,6 +20,8 @@ export interface FichaEquipo {
     vigente: { lugar: string | null; sistema: string | null; cajaCodigo: string | null; desde: string | null } | null;
     historial: { lugar: string | null; desde: string | null; hasta: string | null }[];
   };
+  /** Sondas que ha tenido el CERO hasta el fin del período: por motor, la más reciente primero (opcional: respuestas viejas no la traen) */
+  sondaHistorial?: { motor: string | null; numero: string; desde: string | null; hasta: string | null }[];
   tomaHistorial: { cajaCodigo: string; toma: number | string; inversorNum: number | null; desde: string | null; hasta: string | null }[];
   senales: {
     frecuenciaHz: number | null;

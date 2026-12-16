@@ -172,6 +172,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
       vigente: lugarVigente,
       historial: d.lugarHistorial.map((l) => ({ lugar: l.lugar, desde: iso(l.desde), hasta: iso(l.hasta) })),
     },
+    sondaHistorial: (d.sondaHistorial ?? []).map((s) => ({ motor: s.funcion, numero: s.rom, desde: iso(s.desde), hasta: iso(s.hasta) })),
     tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, inversorNum: t.inversor_num, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
     senales,
     ultimas,

@@ -49,8 +49,10 @@ interface SeleccionCtx {
   elegirEquipo: (t: TipoEquipo) => void;
   /** Va a una línea, un banco o a «Todas las líneas»; borra el CERO y el tramo, y conserva el tipo de equipo solo entre líneas */
   irA: (destino: { linea?: number | null; banco?: ClaveBanco | null }) => void;
-  /** CERO elegido (null: todos); `ubicacion` lo sitúa en su línea o banco */
-  elegirCero: (codigo: string | null, ubicacion?: { linea?: number | null; banco?: ClaveBanco | null }) => void;
+  /** CERO elegido (null: todos); `ubicacion` lo sitúa en su línea o banco. `modo`: 'fijar' (digitado: la selección automática no lo toca) o 'conservar' (mantiene el fijado actual); sin modo borra el fijado */
+  elegirCero: (codigo: string | null, ubicacion?: { linea?: number | null; banco?: ClaveBanco | null }, modo?: 'fijar' | 'conservar') => void;
+  /** CERO elegido digitando su número: se mantiene en cualquier período y pestaña hasta que se elija otra cosa */
+  ceroFijado: string | null;
   /** Tramo elegido; con `linea` pasa a esa línea (y al tipo TRAMOS) en una sola actualización */
   elegirTramo: (numero: number | null, linea?: number) => void;
   /** Borra todo: línea o banco, equipo y fechas (vuelven a las iniciales) */
@@ -87,6 +89,7 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
   const rangoLocal = local && !(local.desde === rangoArbol.desde && local.hasta === rangoArbol.hasta) ? local : null;
   const rango = rangoLocal ?? rangoArbol;
   const [todas, setTodas] = useState(false);
+  const [ceroFijado, setCeroFijado] = useState<string | null>(null);
   const lineaElegida = todas || !!seleccion.linea || !!seleccion.banco;
   const setRango = useCallback((desde: string, hasta: string) => {
     setRangoE((a) => (a?.desde === desde && a.hasta === hasta ? a : { desde, hasta }));
@@ -114,14 +117,17 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
 
   const irA = useCallback((d: { linea?: number | null; banco?: ClaveBanco | null }) => {
     setSeleccion({ linea: d.linea ?? null, banco: d.banco ?? null, cero: null, tramo: null });
+    setCeroFijado(null);
     setTodas(!d.linea && !d.banco);
     if (!d.linea) setEquipo('CEROS'); // solo las líneas tienen tramos
   }, []);
   const elegirEquipo = useCallback((t: TipoEquipo) => {
     setSeleccion((s) => ({ ...s, cero: null, tramo: null }));
+    setCeroFijado(null);
     setEquipo(t);
   }, []);
-  const elegirCero = useCallback((codigo: string | null, u?: { linea?: number | null; banco?: ClaveBanco | null }) => {
+  const elegirCero = useCallback((codigo: string | null, u?: { linea?: number | null; banco?: ClaveBanco | null }, modo?: 'fijar' | 'conservar') => {
+    if (modo !== 'conservar') setCeroFijado(modo === 'fijar' ? codigo : null);
     setSeleccion((s) => ({
       linea: u ? (u.linea ?? null) : s.linea,
       banco: u ? (u.banco ?? null) : s.banco,
@@ -134,10 +140,14 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
   const elegirTramo = useCallback((numero: number | null, linea?: number) => {
     setSeleccion((s) => (linea ? { linea, banco: null, cero: null, tramo: numero } : { ...s, tramo: numero }));
     if (linea) setTodas(false);
-    if (numero) setEquipo('TRAMOS');
+    if (numero) {
+      setEquipo('TRAMOS');
+      setCeroFijado(null);
+    }
   }, []);
   const limpiar = useCallback(() => {
     setSeleccion(SIN_SELECCION);
+    setCeroFijado(null);
     setTodas(false);
     setEquipo('CEROS');
     setRangoE(null);
@@ -157,12 +167,12 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
     const ep = estCero.data?.enPeriodo;
     const lin = ep ? ep.linea ?? ep.lugarLinea ?? null : null;
     const ban = ep && !lin ? ep.banco ?? null : null;
-    if (ceroSel && (lin || ban) && (lin !== lineaSel || (!lin && ban !== bancoSel))) elegirCero(ceroSel, lin ? { linea: lin } : { banco: ban });
+    if (ceroSel && (lin || ban) && (lin !== lineaSel || (!lin && ban !== bancoSel))) elegirCero(ceroSel, lin ? { linea: lin } : { banco: ban }, 'conservar');
   }, [cambio, atendido, consulta, estCero, ceroSel, lineaSel, bancoSel, elegirCero]);
 
   const valor = useMemo(
-    () => ({ rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos, cajaTramo, setCajaTramo }),
-    [rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, redNodos, cajaTramo],
+    () => ({ rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos, cajaTramo, setCajaTramo }),
+    [rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, redNodos, cajaTramo],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

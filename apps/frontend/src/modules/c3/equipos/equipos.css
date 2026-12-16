@@ -159,6 +159,11 @@
 .vxEquipos .eqley{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--mute);margin-top:6px}
 .vxEquipos .eqley i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .vxEquipos .eqvacio{padding:48px;text-align:center}
+.vxEquipos .eqselecciona{display:inline-block;padding:6px 14px;border:1px solid var(--dat);border-radius:6px;background:color-mix(in srgb,var(--dat) 12%,transparent);color:var(--dat);font:inherit;font-size:16px;cursor:pointer}
+.vxEquipos .eqselecciona:hover{background:color-mix(in srgb,var(--dat) 22%,transparent)}
+.vxEquipos .eqselecciona:focus-visible{outline:2px solid var(--dat);outline-offset:2px}
+.vxEquipos .eqaviso{margin:0 0 14px;font-size:16px;color:var(--ink)}
+.vxEquipos .eqaviso.lugar{margin:-8px 0 20px;font-size:14px;color:var(--mute)}
 .vxEquipos .plHd h2{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em;flex:none}
 
 /* fuera de Resumen la pestaña no se desplaza (B:457-466): la raíz llena el <main> y el dibujo se ajusta al alto libre */
@@ -178,3 +183,16 @@
 .vxEquipos.eqFranja{display:grid;grid-template-columns:minmax(max-content,5fr) minmax(0,7fr);align-items:center;gap:12px}
 .vxEquipos.eqFranja .eqSubsHost{grid-column:2;min-width:0}
 .vxEquipos.eqFranja .subs{flex:0 1 auto;min-width:0}
+
+.vxEquipos .tmot{table-layout:fixed;width:100%}
+.vxEquipos .tmot th,.vxEquipos .tmot td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
+.vxEquipos .tmot th:first-child,.vxEquipos .tmot td:first-child{width:56px}
+.vxEquipos .tcomp,.vxEquipos .tson{table-layout:fixed;width:100%}
+.vxEquipos .tcomp th,.vxEquipos .tcomp td,.vxEquipos .tson th,.vxEquipos .tson td{white-space:normal;overflow-wrap:anywhere}
+.vxEquipos .tcomp th:last-child{width:92px}
+.vxEquipos .tson th:nth-child(n+3){width:86px}
+.vxEquipos .eqsin{color:var(--mute)}
+.vxEquipos .eqbox{border:1px solid var(--ln2);border-radius:6px;padding:4px 10px 8px;margin:0 0 8px;min-width:0}
+.vxEquipos .eqbox .tt,.vxEquipos .plano .tt{margin:4px 0 6px}
+.vxEquipos .kvc{grid-template-columns:96px minmax(0,1fr);gap:3px 8px}
+.vxEquipos .kvc dd{overflow-wrap:anywhere}

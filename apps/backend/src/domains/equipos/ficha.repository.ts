@@ -64,6 +64,12 @@ export interface FilaLugar {
   desde: Date;
   hasta: Date | null;
 }
+export interface FilaSondaHist {
+  funcion: string | null;
+  rom: string;
+  desde: Date;
+  hasta: Date | null;
+}
 export interface FilaTomaHist {
   caja_codigo: string;
   inversor_num: number;
@@ -126,6 +132,7 @@ export interface DatosFicha {
   lugarVigente: { lugar: string | null; desde: Date | null } | null;
   lugarHistorial: FilaLugar[];
   tomaHistorial: FilaTomaHist[];
+  sondaHistorial?: FilaSondaHist[];
   senales: FilaSenales | null;
   ultimas?: FilaUltima[];
   serie: FilaSerie[];
@@ -174,6 +181,16 @@ FROM v2.AsignacionesEquipo a
 JOIN v2.Sondas s ON s.sonda_id = a.sonda_id
 WHERE a.equipo_num = @equipo_num AND a.sonda_id IS NOT NULL AND a.desde <= @hasta AND (a.hasta IS NULL OR a.hasta > @hasta)
 ORDER BY a.desde DESC`;
+
+// Todas las sondas que ha tenido el CERO hasta el fin del periodo: por motor, la mas reciente primero
+const SQL_SONDA_HIST = `
+SELECT TOP (50) fm.nombre AS funcion, CONVERT(VARCHAR(16), CONVERT(VARBINARY(8), s.huella_64), 2) AS rom, a.desde, a.hasta
+FROM v2.AsignacionesEquipo a
+JOIN v2.Sondas s ON s.sonda_id = a.sonda_id
+JOIN v2.Equipos e ON e.equipo_num = a.equipo_num
+LEFT JOIN v2.FuncionesMotor fm ON fm.tipo_equipo_num = e.tipo_equipo_num AND fm.funcion_motor_id = a.funcion_motor_id
+WHERE a.equipo_num = @equipo_num AND a.sonda_id IS NOT NULL AND a.desde <= @hasta
+ORDER BY a.funcion_motor_id, a.desde DESC`;
 
 const SQL_TOMAS = `
 SELECT c.motor_id, c.funcion_motor_id, c.caja_codigo, c.sistema_codigo, c.inversor_num, c.posicion_en_caja AS toma,
@@ -317,7 +334,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       }
       return (await rq.query(texto)).recordset as unknown as T[];
     };
-    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor] = await Promise.all([
+    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor, sondaH] = await Promise.all([
       consulta<{ rol: string }>(SQL_ROL),
       consulta<FilaMotor>(SQL_MOTORES),
       consulta<FilaSonda>(SQL_SONDAS),
@@ -333,6 +350,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       consulta<FilaComponente>(SQL_COMPONENTES),
       consulta<FilaUltima>(SQL_ULTIMAS, true),
       consulta<FilaSerieMotor>(porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN, true),
+      consulta<FilaSondaHist>(SQL_SONDA_HIST),
     ]);
     return {
       rol: rol[0]?.rol ?? null,
@@ -343,6 +361,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       lugarVigente: lugarV[0] ?? null,
       lugarHistorial: lugarH,
       tomaHistorial: tomaH,
+      sondaHistorial: sondaH,
       senales: senales[0] ?? null,
       ultimas,
       serie,

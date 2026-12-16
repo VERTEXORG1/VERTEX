@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
@@ -9,7 +9,8 @@ import { DashboardC3 } from './DashboardC3';
 import { DashCabecera } from './DashCabecera';
 import { useDashEstado } from './dashEstado';
 import { diaColombia, finExclusivoUtc, inicioDiaUtc, sumarDias } from './dash.service';
-import { SeleccionProvider, useSeleccion } from './seleccion';
+import { CajaEquipo } from './CajaEquipo';
+import { SIN_SELECCION, SeleccionProvider, useSeleccion } from './seleccion';
 import type { TipoEquipo } from './seleccion';
 import { publicarMotores } from './motores';
 import { DEST } from './dashComun';
@@ -400,23 +401,26 @@ describe('pestaña Dashboard', () => {
   it('si ningún CERO trabajó en las fechas no elige ninguno y lo dice en la caja', async () => {
     nadie = true;
     render(<Montaje inicial={null} arbol={ARBOL_M} linea={1} equipo="CEROS" />);
-    const caja = await screen.findByRole('button', { name: 'Ningún CERO trabajó en estas fechas' });
-    expect(caja.textContent).toContain('Sin CEROS'); // letrero corto; la frase larga queda en aria-label y title
-    expect(caja.getAttribute('title')).toBe('Ningún CERO trabajó en estas fechas');
+    const caja = await screen.findByRole('button', { name: 'Ningún equipo trabajó en estas fechas' });
+    expect(caja.textContent).toContain('Sin equipos'); // letrero corto; la frase larga queda en aria-label y title
+    expect(caja.getAttribute('title')).toBe('Ningún equipo trabajó en estas fechas');
     fireEvent.click(caja);
     expect(screen.getByRole('button', { name: 'Tramo' })).toBeTruthy(); // se puede pasar a tramos
     expect(screen.queryByRole('button', { name: /CERO elegido/ })).toBeNull();
     expect(llamadas.some((u) => u.includes('/api/dashboard/resumen'))).toBe(false);
   });
 
-  it('línea apagada (ningún CERO trabajó y sin tramos activos): el botón dice «Apagada» y sigue abriendo la lista', async () => {
+  it('línea apagada (ningún CERO trabajó y sin tramos activos): el botón dice «Apagada» y abre el buscador por número', async () => {
     nadie = true;
     const apagada: ArbolData = { ...ARBOL_M, lineas: [{ ...ARBOL_M.lineas[0], tramos: ARBOL_M.lineas[0].tramos.map((t) => ({ ...t, activo: false })) }] };
     render(<Montaje inicial={null} arbol={apagada} linea={1} equipo="CEROS" />);
-    const caja = await screen.findByRole('button', { name: 'Ningún CERO trabajó en estas fechas' });
+    const caja = await screen.findByRole('button', { name: 'Ningún equipo trabajó en estas fechas' });
     expect(caja.textContent).toContain('Apagada');
     fireEvent.click(caja);
-    expect(screen.getByRole('listbox')).toBeTruthy();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByLabelText('Digita el CERO')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tramo' }));
+    expect(screen.getByLabelText('Digita el tramo')).toBeTruthy();
   });
 
   it('en un banco elige el primer CERO (todos son elegibles) y respeta uno ya elegido', async () => {
@@ -547,7 +551,7 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
   const abrir = async () => {
     render(<Montaje inicial={null} arbol={ARBOL_T} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Elige equipo' }));
-    return screen.getByPlaceholderText('Digita el CERO') as HTMLInputElement;
+    return screen.getByLabelText('Digita el CERO') as HTMLInputElement;
   };
   const digitar = (el: HTMLElement, v: string) => {
     fireEvent.change(el, { target: { value: v } });
@@ -565,7 +569,7 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
   const abrirS = async () => {
     render(<Montaje inicial={null} arbol={ARBOL_T} conSonda periodo={{ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Elige equipo' }));
-    return screen.getByPlaceholderText('Digita el CERO') as HTMLInputElement;
+    return screen.getByLabelText('Digita el CERO') as HTMLInputElement;
   };
 
   it('CERO con último trabajo en el mes inicial: el árbol marca la línea; las fechas no cambian', async () => {
@@ -679,8 +683,57 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Elige la línea');
     fireEvent.change(t, { target: { value: '9' } });
     expect(screen.queryByRole('alert')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Línea'), { target: { value: '2' } }); // al completar ambas se envía
+    fireEvent.change(screen.getByLabelText('Línea'), { target: { value: '2' } });
+    expect(screen.queryByRole('alert')).toBeNull(); // elegir la línea no busca sola
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Hay tramos del 1 al 3');
+  });
+
+  it('lupa: deshabilitada sin dato y habilitada con él, en CEROS y en TRAMOS; en CEROS la casilla «Línea» es solo marca de agua', async () => {
+    const c = await abrir();
+    const lupa = () => screen.getByRole('button', { name: 'Buscar' }) as HTMLButtonElement;
+    expect(lupa().disabled).toBe(true);
+    expect(c.placeholder).toBe('N.º del CERO');
+    expect(screen.queryByLabelText('Línea')).toBeNull();
+    fireEvent.change(c, { target: { value: '41' } });
+    expect(lupa().disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Tramo' }));
+    expect(lupa().disabled).toBe(true);
+    const t = screen.getByPlaceholderText('Digita el tramo');
+    fireEvent.change(t, { target: { value: '2' } });
+    expect(lupa().disabled).toBe(true); // falta la línea
+    fireEvent.change(screen.getByLabelText('Línea'), { target: { value: '2' } });
+    expect(lupa().disabled).toBe(false);
+    fireEvent.change(t, { target: { value: '' } });
+    expect(lupa().disabled).toBe(true);
+  });
+
+  it('el CERO digitado se mantiene al montar otra caja con una línea donde otro CERO sí trabajó', async () => {
+    const P = { desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' };
+    function Remonta() {
+      const [k, setK] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setK((n) => n + 1)}>remontar caja</button>
+          <CajaEquipo key={k} arbol={ARBOL_T} />
+        </>
+      );
+    }
+    render(
+      <SeleccionProvider inicial={SIN_SELECCION}>
+        <Sonda />
+        <Arranque periodo={P} />
+        <Remonta />
+      </SeleccionProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Elige equipo' }));
+    digitar(screen.getByLabelText('Digita el CERO'), '19'); // sin caja; está en la línea 1, donde trabajó CERO-011
+    await screen.findByRole('button', { name: 'CERO elegido: CERO 019' });
+    fireEvent.click(screen.getByRole('button', { name: 'remontar caja' }));
+    await waitFor(() => expect(llamadas.filter((u) => u.includes('/api/periodo/momento')).length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sonda()).toMatchObject({ linea: 1, cero: 'CERO-019' });
+    expect(screen.getByRole('button', { name: 'CERO elegido: CERO 019' })).toBeTruthy();
   });
 
   it('Esc cierra el panel sin llegar a window y clic fuera también', async () => {
@@ -688,11 +741,11 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
     window.addEventListener('keydown', enWindow);
     const c = await abrir();
     fireEvent.keyDown(c, { key: 'Escape' });
-    expect(screen.queryByPlaceholderText('Digita el CERO')).toBeNull();
+    expect(screen.queryByLabelText('Digita el CERO')).toBeNull();
     expect(enWindow).not.toHaveBeenCalled();
     window.removeEventListener('keydown', enWindow);
     fireEvent.click(screen.getByRole('button', { name: 'Elige equipo' }));
     fireEvent.click(document.body);
-    expect(screen.queryByPlaceholderText('Digita el CERO')).toBeNull();
+    expect(screen.queryByLabelText('Digita el CERO')).toBeNull();
   });
 });

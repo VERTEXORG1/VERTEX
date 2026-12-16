@@ -33,10 +33,17 @@
 .cbtn i{font-style:normal;font-size:9px;color:var(--mute)}
 .lista{position:fixed;z-index:200;min-width:258px;overflow:auto;background:var(--pan);color:var(--ink);border:1px solid var(--ln2);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.5);padding:4px;margin:0;list-style:none;scrollbar-width:thin}
 .lista ul{margin:0;padding:0;list-style:none}
-.pdato{display:flex;gap:6px;padding:4px}
-.pdato input,.pdato select{height:30px;min-width:0;padding:0 8px;border:1px solid var(--ln2);border-radius:6px;background:var(--bg2);color:var(--ink);font:13px var(--m)}
-.pdato input{flex:1}
-.pdato input:focus-visible,.pdato select:focus-visible{outline:2px solid var(--dat);outline-offset:1px}
+.pbus{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
+.pcaja{display:flex;align-items:center;min-width:0;height:30px;box-sizing:border-box;border:1px solid var(--ln2);border-radius:6px;background:var(--bg2);color:var(--ink);font:13px var(--m)}
+select.pcaja{padding:0 8px}
+select.pcaja:focus-visible{outline:2px solid var(--dat);outline-offset:1px}
+.pmarca{padding:0 8px;color:var(--mute);opacity:.6;cursor:default;user-select:none}
+.pbusca{padding:0 2px 0 0}
+.pbusca:focus-within{outline:2px solid var(--dat);outline-offset:1px}
+.pbusca input{flex:1;min-width:0;width:0;height:100%;padding:0 4px 0 8px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;outline:none}
+.pbusca button{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dat);cursor:pointer}
+.pbusca button:hover:not(:disabled){background:color-mix(in srgb,var(--dat) 12%,transparent)}
+.pbusca button:disabled{opacity:.4;cursor:default}
 .perr{margin:0;padding:2px 8px 6px;font-size:12px;color:var(--err)}
 .tipos{display:flex;gap:4px;padding:4px 4px 6px;position:sticky;top:-4px;background:var(--pan);z-index:1}
 .tipos button{flex:1;height:30px;border:1px solid var(--ln2);border-radius:6px;background:transparent;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}

@@ -291,11 +291,11 @@ describe('C3Page: teclado y carga', () => {
     vi.stubGlobal('fetch', f);
     render(<C3Page onLogout={() => {}} />);
     expect((await screen.findAllByText('Línea 2')).length).toBeGreaterThan(0);
-    // Entrada en Planta
-    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Planta');
+    // Entrada en Dashboard
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Dashboard');
     fireEvent.keyDown(window, { key: '3' });
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
-    expect(screen.getByText('Selecciona un equipo.')).toBeTruthy();
+    expect(screen.getByText('Selecciona un equipo')).toBeTruthy();
     fireEvent.click(nodo('Línea 1'));
     expect(ruta()).toContain('Línea 1');
     // Con el foco en un campo se ignoran las teclas
