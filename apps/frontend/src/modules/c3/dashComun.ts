@@ -3,7 +3,7 @@ import type { Estado, VariableSerie } from '../../contracts/series';
 export const DEST: Record<Estado, [string, string]> = {
   ENCENDIDO: ['Encendido', '#5FE29A'],
   APAGADO: ['Apagado', '#7D959B'],
-  EVENTO: ['Evento', '#FF5468'],
+  EVENTO: ['Evento', '#FF1236'],
   MANTENIMIENTO: ['Mantenimiento', '#FF8A4C'],
 };
 export const DORD: Estado[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'];

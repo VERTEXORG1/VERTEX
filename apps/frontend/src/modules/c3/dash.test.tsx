@@ -120,16 +120,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-/** Ancho angular de un path de sector (M x y A r r 0 g 1 x y …): de su punto inicial al final sobre el arco exterior */
-const anchoGrados = (d: string) => {
-  const n = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
-  const ang = (x: number, y: number) => (Math.atan2(x - 100, 100 - y) * 180) / Math.PI;
-  return ((((ang(n[7], n[8]) - ang(n[0], n[1])) % 360) + 360) % 360);
-};
 const montarCon = async (resumen: ResumenRespuesta) => {
   custom = resumen;
   render(<Montaje inicial="CERO-011" />);
-  await waitFor(() => expect(document.querySelector('[data-aro="interno"]')).toBeTruthy());
+  await waitFor(() => expect(document.querySelector('svg[role="img"] path')).toBeTruthy());
 };
 
 describe('fechas de Colombia → UTC', () => {
@@ -146,121 +140,79 @@ describe('fechas de Colombia → UTC', () => {
 });
 
 describe('pestaña Dashboard', () => {
-  it('aro interno: línea de tiempo con raya mínima de 1,2° en la mitad interna; el aro externo reparte las mismas horas', async () => {
-    const externo = async () => {
-      render(<Montaje inicial="CERO-011" />);
-      await waitFor(() => expect(screen.getByText('Esmalte blanco')).toBeTruthy());
-      await waitFor(() => expect(document.querySelector('svg[role="img"]')).toBeTruthy());
-      const out = Array.from(document.querySelectorAll('svg[role="img"] path')).filter((p) => /A97 /.test(p.getAttribute('d') ?? '')).map((p) => p.getAttribute('d'));
-      const svg = document.querySelector('svg[role="img"]');
-      cleanup();
-      return { out, svg };
-    };
-    const sin = await externo();
-    expect(sin.out.length).toBeGreaterThan(0);
-    conLinea = true;
-    render(<Montaje inicial="CERO-011" />);
-    await waitFor(() => expect(document.querySelector('[data-aro="interno"]')).toBeTruthy());
-    const raya = document.querySelector('[data-raya="EVENTO"]')!;
-    expect(raya.querySelector('title')!.textContent).toMatch(/Evento: \d\d\/\d\d \d\d:\d\d – \d\d\/\d\d \d\d:\d\d/);
-    expect(raya.getAttribute('fill')).toBe(DEST.EVENTO[1]);
-    expect(document.querySelector('[data-raya="MANTENIMIENTO"]')).toBeTruthy();
-    expect(anchoGrados(raya.getAttribute('d')!)).toBeGreaterThanOrEqual(1.19);
-    expect(screen.getByText(/Evento \(1\)/)).toBeTruthy();
-    const con = Array.from(document.querySelectorAll('svg[role="img"] path')).filter((p) => /A97 /.test(p.getAttribute('d') ?? '')).map((p) => p.getAttribute('d'));
-    expect(con.length).toBeGreaterThan(0);
-  });
-
-  it('aro interno: dos meses proporcionales a su tiempo (julio 31/41, agosto 10/41)', async () => {
-    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-08-11T05:00:00Z', ciclos: [], linea_tiempo: [['ENCENDIDO', 0, 59040]] });
-    const meses = Array.from(document.querySelectorAll('[data-mes]'));
-    expect(meses.map((m) => m.getAttribute('data-mes'))).toEqual(['2026-07', '2026-08']);
-    expect(Math.abs(anchoGrados(meses[0].getAttribute('d')!) - 271.2)).toBeLessThan(1.5);
-    expect(Math.abs(anchoGrados(meses[1].getAttribute('d')!) - 86.8)).toBeLessThan(1.5);
-    expect(meses[0].querySelector('title')!.textContent).toMatch(/^Julio 2026 · 0 eventos · 0 h en evento · 0 h mantenimiento$/);
-    // El corte del mes cruza los dos aros (de 61 a 100) y el externo tiene una porción por mes
-    const corte = document.querySelectorAll('[data-muesca]');
-    expect(corte).toHaveLength(1);
-    const largo = ['x', 'y'].map((q) => Number(corte[0].getAttribute(`${q}2`)) - Number(corte[0].getAttribute(`${q}1`)));
-    expect(Math.hypot(...largo)).toBeCloseTo(39, 0);
-    expect(Array.from(document.querySelectorAll('svg[role="img"] path')).filter((p) => /A97 /.test(p.getAttribute('d') ?? '') && p.getAttribute('fill') === 'transparent')).toHaveLength(2);
-    const nombres = Array.from(document.querySelectorAll('svg[role="img"] text[class*="dbmes"]')).map((x) => x.textContent);
-    expect(nombres).toEqual(['Julio', 'Agosto']);
-  });
-
-  it('aro interno: con solo julio no hay muescas y se escribe «Julio»', async () => {
-    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', ciclos: [], linea_tiempo: [['ENCENDIDO', 0, 44640]] });
-    expect(document.querySelectorAll('[data-muesca]')).toHaveLength(0);
-    expect(Array.from(document.querySelectorAll('text[class*="dbmes"]')).map((x) => x.textContent)).toEqual(['Julio']);
-  });
-
-  it('aro interno: 10 eventos de 5 min cada 15 min se agrupan en una raya', async () => {
-    const ev = Array.from({ length: 10 }, (_, i) => ['EVENTO', 1000 + 15 * i, 1005 + 15 * i] as const);
-    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', ciclos: [], linea_tiempo: [['ENCENDIDO', 0, 1000], ...ev.map((e) => [...e] as ['EVENTO', number, number]), ['ENCENDIDO', 1150, 43200]] });
-    const rayas = document.querySelectorAll('[data-raya="EVENTO"]');
-    expect(rayas).toHaveLength(1);
-    expect(rayas[0].getAttribute('data-n')).toBe('10');
-    expect(rayas[0].querySelector('title')!.textContent).toMatch(/^10 eventos: .* · 50 min en evento$/);
-  });
-
-  it('aro interno: un evento aislado mide al menos 1,2° y ocupa todo el ancho (radios 64–74)', async () => {
-    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', ciclos: [], linea_tiempo: [['ENCENDIDO', 0, 1000], ['EVENTO', 1000, 1005], ['ENCENDIDO', 1005, 43200]] });
-    const d = document.querySelector('[data-raya="EVENTO"]')!.getAttribute('d')!;
-    expect(anchoGrados(d)).toBeGreaterThanOrEqual(1.19);
-    expect(d).toContain('A74 74');
-    expect(d).toContain('A64 64');
-  });
-
-  it('aro interno: un CERO de un solo motor no lo tiene (ni eventos ni meses) y conserva el externo', async () => {
-    conLinea = true;
-    publicarMotores({ ...ARBOL, lineas: [{ ...ARBOL.lineas[0], ceros: [{ ...ARBOL.lineas[0].ceros[0], motores: 1 }] }] });
-    render(<Montaje inicial="CERO-011" />);
-    await waitFor(() => expect(screen.getByText('Esmalte blanco')).toBeTruthy());
-    expect(Array.from(document.querySelectorAll('svg[role="img"] path')).some((p) => /A97 /.test(p.getAttribute('d') ?? ''))).toBe(true);
-    expect(document.querySelector('[data-aro="interno"], [data-raya], [data-mes]')).toBeNull();
-    expect(Array.from(document.querySelectorAll('svg[role="img"] path')).some((p) => /A74 /.test(p.getAttribute('d') ?? ''))).toBe(false);
-    expect(screen.getByText(/Evento \(1\)/)).toBeTruthy();
-    publicarMotores({ actualizado: '', lineas: [], fuera: [] });
-  });
-
   // Punto inicial y final (ángulo en grados) del borde exterior de una porción
   const angulos = (d: string) => {
     const [, x0, y0, x1, y1] = d.match(/^M([\d.-]+) ([\d.-]+)A[\d.]+ [\d.]+ 0 \d 1 ([\d.-]+) ([\d.-]+)/)!.map(Number);
     return [[x0, y0], [x1, y1]].map(([x, y]) => ((Math.atan2(x - 100, 100 - y) * 180) / Math.PI + 360) % 360);
   };
-  const porciones = (radio: 97 | 74, color: string) => Array.from(document.querySelectorAll('svg[role="img"] path'))
-    .filter((p) => p.getAttribute('fill') === color && p.getAttribute('d')!.includes(`A${radio} ${radio}`))
-    .flatMap((p) => p.getAttribute('d')!.split(/(?=M)/).filter((d) => d.includes(`A${radio} ${radio}`)).map(angulos));
+  const porciones = (color: string) => Array.from(document.querySelectorAll('svg[role="img"] path'))
+    .filter((p) => p.getAttribute('fill') === color && p.getAttribute('d')!.includes('A97 97')).map((p) => angulos(p.getAttribute('d')!));
   const CON_MTTO = {
     ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z',
     mantenimientos: [{ inicio: '2026-07-04T05:00:00Z', fin: '2026-07-05T05:00:00Z' }],
-    ciclos: [
-      { ...RESUMEN.ciclos[0], numero: 1, romano: 'I', inicio: '2026-07-01T05:00:00Z', fin: '2026-07-05T05:00:00Z', completo: true },
-      { ...RESUMEN.ciclos[0], numero: 2, romano: 'II', inicio: '2026-07-05T05:00:00Z', fin: '2026-07-31T05:00:00Z', completo: false },
-    ],
+    previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-07-05T05:00:00Z', horas: { ...H, MANTENIMIENTO: 24 } },
+    ciclos: [{ ...RESUMEN.ciclos[0], numero: 1, romano: 'I', inicio: '2026-07-05T05:00:00Z', fin: '2026-07-31T05:00:00Z', completo: false }],
     linea_tiempo: [['ENCENDIDO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ENCENDIDO', 5760, 20000], ['EVENTO', 20000, 20300], ['APAGADO', 20300, 43200]],
   } as typeof RESUMEN;
 
-  it('los dos aros pintan los mismos tiempos en cada estado', async () => {
-    await montarCon(CON_MTTO);
-    for (const e of ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'] as const) {
-      const ext = porciones(97, DEST[e][1]), int = porciones(74, DEST[e][1]);
-      expect(ext.length).toBeGreaterThan(0);
-      expect(ext).toHaveLength(int.length);
-      ext.forEach((q, i) => q.forEach((x, j) => expect(Math.abs(x - int[i][j])).toBeLessThan(0.1)));
-    }
+  it('un solo aro cortado por mes: julio y agosto, estados agrupados y nombres por fuera', async () => {
+    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-08-11T05:00:00Z', ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-11T05:00:00Z', horas: H }, linea_tiempo: [['ENCENDIDO', 0, 30000], ['EVENTO', 30000, 30005], ['ENCENDIDO', 30005, 59040]] });
+    const meses = Array.from(document.querySelectorAll('[data-pieza="mes"]'));
+    expect(meses.map((m) => m.getAttribute('data-mes'))).toEqual(['2026-07', '2026-08']);
+    expect(meses[0].querySelectorAll('path')).toHaveLength(2);
+    expect(meses[0].querySelector('title')!.textContent).toMatch(/^Julio 2026 · Encendido .* h, Apagado 0 h, Evento 0,1 h$/);
+    expect(document.querySelectorAll('[data-corte]')).toHaveLength(1);
+    expect(document.querySelector('[data-inicio] title')!.textContent).toMatch(/^Inicio: 0?1\/0?7\/2026$/);
+    expect(Array.from(document.querySelectorAll('svg[role="img"] text[class*="dbmes"]')).map((x) => x.textContent)).toEqual(['Julio', 'Agosto']);
+    expect(document.querySelector('[data-aro]')).toBeNull();
+    expect(screen.getByText(/Evento \(1\)/)).toBeTruthy();
   });
 
-  it('el mantenimiento empieza en 270° y su duración va hacia arriba, en Todo y en el ciclo en curso', async () => {
+  it('con solo julio no hay cortes, solo la línea de inicio, y se escribe «Julio»', async () => {
+    await montarCon({ ...RESUMEN, ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-01T05:00:00Z', horas: H }, linea_tiempo: [['ENCENDIDO', 0, 44640]] });
+    expect(document.querySelectorAll('[data-corte]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-inicio]')).toHaveLength(1);
+    expect(Array.from(document.querySelectorAll('text[class*="dbmes"]')).map((x) => x.textContent)).toEqual(['Julio']);
+  });
+
+  it('«Todo»: el inicio cae en 270°, el mantenimiento es una pieza naranja con su raya y las fechas a los lados', async () => {
     await montarCon(CON_MTTO);
-    const ver = (grados: number) => {
-      const [[a, b]] = porciones(97, DEST.MANTENIMIENTO[1]);
-      expect(Math.abs(a - 270)).toBeLessThan(0.1);
-      expect(Math.abs(b - 270 - grados)).toBeLessThan(0.1);
-    };
-    ver(360 / 30);
-    fireEvent.click(screen.getByRole('button', { name: 'II' }));
-    ver(360 / 27);
+    const [[a]] = porciones(DEST.ENCENDIDO[1]);
+    expect(Math.abs(a - 270 - 0.8)).toBeLessThan(0.1);
+    const mt = porciones(DEST.MANTENIMIENTO[1]);
+    expect(mt).toHaveLength(1);
+    const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
+    expect(Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map((t) => t.textContent)).toEqual(['04/07/2026', '05/07/2026']);
+    expect(dona.querySelectorAll('[data-pieza="mantenimiento"]')).toHaveLength(1);
+    // Un solo mantenimiento: ni números ni botones, y las piezas no se eligen
+    expect(dona.querySelector('[data-ciclo]')).toBeNull();
+    expect(dona.querySelector('text[class*="dbrom"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I' })).toBeNull();
+  });
+
+  it('dos ciclos: números opuestos y con la inclinación de las fechas; el ciclo elegido arranca en 270° y cierra con su mantenimiento', async () => {
+    await montarCon({ ...CON_MTTO,
+      mantenimientos: [...CON_MTTO.mantenimientos!, { inicio: '2026-07-18T05:00:00Z', fin: '2026-07-19T05:00:00Z' }],
+      ciclos: [{ ...CON_MTTO.ciclos[0], fin: '2026-07-19T05:00:00Z', completo: true }, { ...CON_MTTO.ciclos[0], numero: 2, romano: 'II', inicio: '2026-07-19T05:00:00Z' }],
+      linea_tiempo: [['ENCENDIDO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ENCENDIDO', 5760, 24480], ['MANTENIMIENTO', 24480, 25920], ['APAGADO', 25920, 43200]] } as typeof RESUMEN);
+    const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
+    const rom = Array.from(dona.querySelectorAll('text[class*="dbrom"]'));
+    expect(rom.map((x) => x.textContent)).toEqual(['I', 'II']);
+    const num = (e: Element, a: string) => Number(e.getAttribute(a));
+    expect(num(rom[0], 'x') + num(rom[1], 'x')).toBeCloseTo(200, 1);
+    expect(num(rom[0], 'y') + num(rom[1], 'y')).toBeCloseTo(200, 1);
+    const giro = (e: Element) => Number(e.getAttribute('transform')!.match(/rotate\(([\d.-]+)/)![1]);
+    const f = Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map(giro);
+    expect(giro(rom[0])).toBeCloseTo(giro(rom[1]), 1);
+    // Paralelo al eje medio de las dos rayas
+    expect(Math.abs(Math.sin(((giro(rom[0]) - (f[0] + f[2]) / 2) * Math.PI) / 90))).toBeLessThan(0.01);
+    fireEvent.click(screen.getByRole('button', { name: 'I' }));
+    await waitFor(() => expect(dona.querySelector('[data-pieza][data-ciclo]')).toBeNull());
+    expect(Math.abs(porciones(DEST.ENCENDIDO[1])[0][0] - 270)).toBeLessThan(0.1);
+    const [[a, b]] = porciones(DEST.MANTENIMIENTO[1]);
+    expect(a).toBeLessThan(270);
+    expect(Math.abs(b - 270)).toBeLessThan(0.1);
+    expect(Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map((t) => t.textContent)).toEqual(['18/07/2026', '19/07/2026']);
   });
 
   it('sin CERO muestra el aviso y no consulta al backend', () => {
@@ -483,23 +435,21 @@ describe('pestaña Dashboard', () => {
     expect(screen.getByText('Sonda').getAttribute('title')).toContain('Sonda S1 · MOTOR · OK');
   });
 
-  it('con dos ciclos: clic en un segmento elige el ciclo y se escriben las fechas del corte', async () => {
-    const dos: ResumenRespuesta = { ...RESUMEN, ciclos: [
-      { numero: 1, romano: 'I', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-15T05:00:00Z', completo: true, horas: H },
-      { numero: 2, romano: 'II', inicio: '2026-07-15T05:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H },
-    ], mantenimientos: [{ inicio: '2026-07-13T15:00:00Z', fin: '2026-07-15T05:00:00Z' }] };
+  it('con dos ciclos: clic en una pieza elige el ciclo y se escriben las fechas del mantenimiento', async () => {
+    const dos: ResumenRespuesta = { ...RESUMEN, previo: { inicio: '2026-07-02T10:00:00Z', fin: '2026-07-15T05:00:00Z', horas: H }, ciclos: [
+      { numero: 1, romano: 'I', inicio: '2026-07-15T05:00:00Z', fin: '2026-07-20T05:00:00Z', completo: true, horas: H },
+      { numero: 2, romano: 'II', inicio: '2026-07-20T05:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H },
+    ], mantenimientos: [{ inicio: '2026-07-13T15:00:00Z', fin: '2026-07-15T05:00:00Z' }],
+    linea_tiempo: [['APAGADO', 0, 1500], ['ENCENDIDO', 1500, 18000], ['MANTENIMIENTO', 18000, 20000], ['ENCENDIDO', 20000, 44640]] };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/series') ? SERIE : dos) }) as Response));
     render(<Montaje inicial="CERO-011" />);
     await screen.findByText('Esmalte blanco');
     const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
     const fechas = () => Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map((t) => t.textContent);
-    // También con «Todo»: abajo el inicio y arriba el fin del mantenimiento
     expect(fechas()).toEqual(['13/07/2026', '15/07/2026']);
-    const [ini, fin] = Array.from(dona.querySelectorAll('text[class*="dbdf"]')).map((t) => Number(t.getAttribute('y')));
-    expect(ini).toBeGreaterThan(fin);
     fireEvent.click(dona.querySelector('g[data-ciclo="1"]')!);
     await waitFor(() => expect(dona.querySelector('g[data-ciclo]')).toBeNull());
-    expect(fechas()).toEqual(['13/07/2026', '15/07/2026']);
+    expect(screen.getByRole('button', { name: 'II' }).className).toMatch(/on/);
   });
 
   it('modo Detalle: pide solo los últimos 14 días del período y dibuja con desplazamiento', async () => {

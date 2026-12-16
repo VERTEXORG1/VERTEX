@@ -6,12 +6,27 @@
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
 ## Siguiente conversación (17/12/2026) · bloque 4
-**Con commit local y sin push.** Todo lo del 15/12: árbol con periodo, 1M/2M, oración de Planta, fecha local por pestaña, caja de equipo común, recuadros
-de 40 px, dona nueva y las dos correcciones del Dashboard. Últimas
-pruebas: 427 (servidor) y 249 (pestañas C3), todas bien.
+**Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado). El primer mensaje son las cuatro líneas; nada se ejecuta
+hasta el «sí».
 
-**0. Hecho (15/12):** en los 2M los dos aros pintan la misma línea de tiempo (en la base, los dos motores marchan juntos); el inicio del mantenimiento va
-en 270° y su duración hacia arriba (con varios, el primero). La tabla «Resumen del período» sigue al ciclo elegido. Código: `DonaCiclos.tsx` y `DashResumen.tsx`.
+**Todo está en commit, sin push** (el último: «F07: dona por meses…»). Incluye la dona, la caja de dos filas de Mantenimiento (excepción a los 40 px), la caja de
+Equipos con las columnas del Dashboard y el rojo de evento `#FF1236`.
+
+**Tarea: punto 2, bloque 4.** Presentar el paso 1 (respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin caso real) y esperar el «sí». Cada paso pide el suyo.
+
+**0. Dona por meses (decidida por el usuario el 16/12 con imagen; no volver a preguntar):**
+- Un solo aro en 1M y 2M, cortado por mes con su nombre por fuera. Dentro de cada mes, una franja por estado: encendido, apagado, evento.
+- Cada franja tiene un piso de 3° (o 1/6 del mes si es angosto) y crece con sus horas: el 1 % exacto no se ve. Las horas reales van en la leyenda y el globo.
+- El primer día consultado, o el inicio del ciclo elegido, va SIEMPRE en el eje X negativo, con línea azul fluorescente, y avanza como el reloj. Sin hueco en la unión.
+- Cada mantenimiento queda en su fecha, con sus dos fechas completas sobre su línea (uno o varios, en «Todo» o con un ciclo elegido); nunca en el centro.
+- Los ciclos los marcan los mantenimientos: solo lleva número el que abre un mantenimiento dentro del período. Lo anterior (o todo, si no hay) sale en
+  `previo`, sin número ni botón.
+- Números romanos y botones de ciclo: solo con dos mantenimientos o más. Cada número va centrado entre sus dos líneas naranjas y con la inclinación de las fechas.
+- El nombre del mes va en la mitad de todo su pedazo, con el mantenimiento incluido. La dona va centrada en el contenedor (columnas laterales iguales).
+- La dona arranca siempre en el primer día elegido, también en los CEROS que empezaron después: ese tiempo sin datos va en gris y suma como «Apagado».
+
+**Decidido el 15/12:** los eventos de los 2M salen iguales en los dos motores porque el minado los sembró así. La captura sí los registra por motor. No se
+corrigen los datos; no volver a proponerlo.
 
 **1. Reglas vigentes (decididas por el usuario, no volver a preguntar):**
 - **Pruebas:** lo visual lo evalúa él (sin capturas ni navegador). Datos, cálculos y backend sí los comprueba Claude, contra la base y con pruebas.
@@ -23,11 +38,11 @@ en 270° y su duración hacia arriba (con varios, el primero). La tabla «Resume
   primer CERO que trabajó; con fecha local se conserva el elegido. Los tramos aún no tienen ficha ni gráficas.
 - Momento y ficha admiten hasta 366 días (`MAX_DIAS`).
 - Planta: oración de la línea (`planta/FraseLote.tsx`); ahí solo se elige el lote; en azul solo la fecha, los CEROS, las piezas por minuto y el lote.
-- Recuadro de datos de cada pestaña: 40 px de alto (`--altoCaja` en `.hd`) y dato principal en 16. «Línea» en la dona dice solo la línea, sin caja ni tomas.
-- Todo CERO lleva «1M» o «2M» (`motores.ts`; 28 y 42). El aro interno solo sale en los 2M.
-- Dona (`DonaCiclos.tsx`): el mes corta los dos aros y su nombre va por fuera. En el centro, las fechas del mantenimiento: abajo el inicio, arriba el fin. Con un
-  ciclo cerrado elegido, las del que lo cierra; en curso, las del que lo abrió.
-- Ciclos (`series.service.ts`): el mantenimiento cierra su ciclo y el siguiente arranca en su fin; cuentan también los anteriores a la primera lectura.
+- Recuadro de datos de cada pestaña (menos Mantenimiento, que lleva dos filas): 40 px de alto (`--altoCaja` en `.hd`) y dato principal en 16. «Línea» en la dona dice solo la línea, sin caja ni tomas.
+- Todo CERO lleva «1M» o «2M» (`motores.ts`; 28 y 42).
+- Dona: ver el punto 0.
+- Árbol: se queda pegado a los bordes, unido al logo, como marco fijo (decidido el 17/12). No separarlo ni bajarle la letra.
+- Ciclos (`series.service.ts`): el mantenimiento cierra su ciclo y el siguiente arranca en su fin; se numeran solo los abiertos dentro del período.
 - A futuro: el árbol se filtra según el rol o área del usuario. Por decidir: guardar en memoria lo ya consultado; elegir el año para 2027.
 - Límites conocidos: en rangos largos la lista trae los CEROS conectados en la fecha final; los tramos de la oración de Planta son los activos hoy; el momento
   usa el detalle de 5 min, así que al archivar meses saldrían CEROS «sin trabajo».
@@ -49,4 +64,4 @@ Quien escribe el guion de base no escribe ni corre sus pruebas.
 **Sigue abierto de antes:** solo se corrigen errores de cálculo, no de minado; horas paradas por línea; pedir equipo o tramo al registrar un paro; «Anotar
 causa» no guarda; la gráfica de un CERO doble mezcla motores; qué mide el contador de línea; m² del lote completo frente al mes; D-01 y D-08.
 **Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3100, página 5173, base `VERTEX_V2`).
-**Archivos a leer:** solo esta sección.
+**Archivos a leer:** solo esta sección. `DonaCiclos.tsx` y `dash.test.tsx`, después del «sí».

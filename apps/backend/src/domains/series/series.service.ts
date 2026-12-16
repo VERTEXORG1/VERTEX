@@ -208,20 +208,21 @@ const romano = (n: number) => {
 };
 
 /**
- * Ciclos entre mantenimientos que reinician ciclo: cada corte abre uno nuevo; el primero arranca
- * en el primer dato del CERO o, si hubo un mantenimiento antes de ese dato, al principio del rango. Se devuelven los que se cruzan con el rango, recortados a el.
+ * Ciclos que marcan los mantenimientos: solo lleva número el ciclo que abre un corte (fin de mantenimiento) dentro del rango
+ * (>= desde y < hasta), I, II… desde el primero del rango. El tramo anterior al primer corte (o todo el rango si no hay cortes) es `previo`:
+ * arranca siempre en `desde`, aunque el CERO aún no tuviera datos (ese tiempo cuenta como APAGADO).
  */
-export function construirCiclos(desde: Date, hasta: Date, primer: Date | null, cortes: Date[]) {
+export function construirCiclos(desde: Date, hasta: Date, cortes: Date[]) {
   const marcas = [...new Set(cortes.map((c) => c.getTime()))].sort((x, y) => x - y);
-  const arranque = primer && !(marcas[0] <= primer.getTime()) ? primer.getTime() : -Infinity;
-  const inicios = [arranque, ...marcas];
-  const res: { numero: number; romano: string; inicio: Date; fin: Date; completo: boolean }[] = [];
-  inicios.forEach((ini, i) => {
-    const fin = i + 1 < inicios.length ? inicios[i + 1] : Infinity;
-    const a = Math.max(ini, desde.getTime()), b = Math.min(fin, hasta.getTime());
-    if (b > a) res.push({ numero: i + 1, romano: romano(i + 1), inicio: new Date(a), fin: new Date(b), completo: fin !== Infinity });
+  const dentro = marcas.filter((m) => m >= desde.getTime() && m < hasta.getTime());
+  const ciclos = dentro.map((ini, i) => {
+    const sig = marcas[marcas.indexOf(ini) + 1];
+    const fin = i + 1 < dentro.length ? dentro[i + 1] : Math.min(sig ?? Infinity, hasta.getTime());
+    return { numero: i + 1, romano: romano(i + 1), inicio: new Date(ini), fin: new Date(fin), completo: sig !== undefined };
   });
-  return res;
+  const a = desde.getTime(), b = dentro.length ? dentro[0] : hasta.getTime();
+  const previo = b > a ? { inicio: new Date(a), fin: new Date(b) } : null;
+  return { ciclos, previo };
 }
 
 export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
@@ -242,10 +243,12 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
   const mttoIv = mtto.filter((m) => m.fin && m.fin > desde);
   const bloques = construirBloques(desde, hasta, sesiones, mttoIv, eventos);
   // El mantenimiento cierra su ciclo: el corte va en su fin (regreso) y el ciclo siguiente arranca ahi
-  const ciclos = construirCiclos(desde, hasta, primer, mtto.filter((m) => m.reinicia_ciclo && m.corte).map((m) => m.fin ?? (m.corte as Date))).map((c) => {
+  const { ciclos: cic, previo: prev } = construirCiclos(desde, hasta, mtto.filter((m) => m.reinicia_ciclo && m.corte).map((m) => m.fin ?? (m.corte as Date)));
+  const ciclos = cic.map((c) => {
     const bl = construirBloques(c.inicio, c.fin, sesiones, mttoIv, eventos);
     return { numero: c.numero, romano: c.romano, inicio: c.inicio.toISOString(), fin: c.fin.toISOString(), completo: c.completo, horas: horasPorEstado(bl) };
   });
+  const previo = prev ? { inicio: prev.inicio.toISOString(), fin: prev.fin.toISOString(), horas: horasPorEstado(construirBloques(prev.inicio, prev.fin, sesiones, mttoIv, eventos)) } : null;
 
   const linea = tomas[0]?.sistema_numero ?? (cero.ubicacion_codigo?.startsWith('LINEA_') ? Number(cero.ubicacion_codigo.slice(6)) : null);
   const lote = linea ? await repo.loteDe(linea, hasta) : null;
@@ -262,6 +265,7 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
     primer_dato: iso(primer),
     horas: horasPorEstado(bloques),
     ciclos,
+    previo,
     // Fechas completas (sin recortar) de los mantenimientos que tocan el rango
     mantenimientos: mttoIv.map((m) => ({ inicio: m.inicio.toISOString(), fin: (m.fin as Date).toISOString() })),
     info: {

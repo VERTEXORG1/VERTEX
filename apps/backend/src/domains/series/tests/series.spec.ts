@@ -100,8 +100,9 @@ describe('GET /api/dashboard/resumen', () => {
     expect(res.body.horas.ENCENDIDO).toBeCloseTo(9.92, 2);
     expect(res.body.horas.EVENTO).toBeCloseTo(0.08, 2);
     expect(res.body.horas.APAGADO).toBe(14);
-    expect(res.body.ciclos).toHaveLength(1);
-    expect(res.body.ciclos[0]).toMatchObject({ numero: 1, romano: 'I', completo: false });
+    // Sin cortes dentro del rango no hay ciclo con número: todo es el tramo previo
+    expect(res.body.ciclos).toHaveLength(0);
+    expect(res.body.previo).toMatchObject({ horas: res.body.horas });
     expect(res.body.bloques[0]).toMatchObject({ estado: 'APAGADO', inicio: '2026-07-10T10:00:00.000Z' }); // el más reciente primero
     expect(res.body.bloques_total).toBe(4);
     expect(res.body.linea_tiempo).toHaveLength(4);
@@ -158,16 +159,31 @@ describe('estados y ciclos', () => {
     expect(lt[lt.length - 1][2]).toBe(1440);
     for (let i = 1; i < lt.length; i++) expect(lt[i][1]).toBe(lt[i - 1][2]);
   });
-  it('los cortes de ciclo parten el rango', () => {
-    const c = construirCiclos(d('2026-07-01T00:00:00Z'), d('2026-08-01T00:00:00Z'), d('2026-06-01T00:00:00Z'), [d('2026-07-21T15:05:00Z')]);
-    expect(c.map((x) => [x.romano, x.inicio.toISOString(), x.completo])).toEqual([
-      ['I', '2026-07-01T00:00:00.000Z', true], ['II', '2026-07-21T15:05:00.000Z', false]]);
+  const f = (x: { inicio: Date; fin: Date }) => [x.inicio.toISOString(), x.fin.toISOString()];
+  it('sin cortes: ciclos vacío y todo el rango es previo, desde el primer día elegido', () => {
+    const r = construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), []);
+    expect(r.ciclos).toEqual([]);
+    expect(f(r.previo!)).toEqual(['2026-07-01T05:00:00.000Z', '2026-12-08T05:00:00.000Z']);
   });
-  it('un mantenimiento anterior al primer dato también abre ciclo (caso CERO-058)', () => {
-    const c = construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), d('2026-07-21T13:05:00Z'), [d('2026-07-05T22:10:00Z')]);
-    expect(c.map((x) => [x.romano, x.inicio.toISOString(), x.completo])).toEqual([
-      ['I', '2026-07-01T05:00:00.000Z', true], ['II', '2026-07-05T22:10:00.000Z', false]]);
-    // Sin mantenimiento previo, el primero arranca en el primer dato
-    expect(construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), d('2026-07-21T13:05:00Z'), [])[0].inicio.toISOString()).toBe('2026-07-21T13:05:00.000Z');
+  it('un corte dentro del rango: previo + ciclo I', () => {
+    const r = construirCiclos(d('2026-07-01T00:00:00Z'), d('2026-08-01T00:00:00Z'), [d('2026-07-21T15:05:00Z')]);
+    expect(f(r.previo!)).toEqual(['2026-07-01T00:00:00.000Z', '2026-07-21T15:05:00.000Z']);
+    expect(r.ciclos.map((x) => [x.romano, ...f(x), x.completo])).toEqual([['I', '2026-07-21T15:05:00.000Z', '2026-08-01T00:00:00.000Z', false]]);
+  });
+  it('dos cortes: previo + I + II; I completo y II en curso', () => {
+    const r = construirCiclos(d('2026-07-01T00:00:00Z'), d('2026-08-01T00:00:00Z'), [d('2026-07-10T00:00:00Z'), d('2026-07-20T00:00:00Z')]);
+    expect(f(r.previo!)).toEqual(['2026-07-01T00:00:00.000Z', '2026-07-10T00:00:00.000Z']);
+    expect(r.ciclos.map((x) => [x.romano, ...f(x), x.completo])).toEqual([
+      ['I', '2026-07-10T00:00:00.000Z', '2026-07-20T00:00:00.000Z', true], ['II', '2026-07-20T00:00:00.000Z', '2026-08-01T00:00:00.000Z', false]]);
+  });
+  it('un corte anterior a «desde»: solo previo', () => {
+    const r = construirCiclos(d('2026-07-01T00:00:00Z'), d('2026-08-01T00:00:00Z'), [d('2026-06-10T00:00:00Z')]);
+    expect(r.ciclos).toEqual([]);
+    expect(f(r.previo!)).toEqual(['2026-07-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z']);
+  });
+  it('un mantenimiento anterior al primer dato pero dentro del rango abre ciclo (caso CERO-058)', () => {
+    const r = construirCiclos(d('2026-07-01T05:00:00Z'), d('2026-12-08T05:00:00Z'), [d('2026-07-05T22:10:00Z')]);
+    expect(f(r.previo!)).toEqual(['2026-07-01T05:00:00.000Z', '2026-07-05T22:10:00.000Z']);
+    expect(r.ciclos.map((x) => [x.romano, x.inicio.toISOString(), x.completo])).toEqual([['I', '2026-07-05T22:10:00.000Z', false]]);
   });
 });

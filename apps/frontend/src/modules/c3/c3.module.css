@@ -63,7 +63,7 @@
 .menuIt { text-align: left; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 12.5px; cursor: pointer; }
 .menuIt:hover, .menuIt:focus-visible { background: var(--pan2); color: var(--dat); }
 
-/* cabecera de la pestaña (59 px); --altoCaja: alto único del recuadro de datos en todas las pestañas */
+/* cabecera de la pestaña (59 px); --altoCaja: alto único del recuadro de datos (Mantenimiento no lo usa: lleva dos filas, SAP y VERTEX) */
 .hd { --altoCaja: 40px; grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
 .hdPestana { padding-top: 12px; }
 .hd h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
