@@ -10,7 +10,6 @@ import { CambiosEstadoPage } from './cambios/CambiosEstadoPage';
 import { useCambiosEstado } from './cambios/useCambiosEstado';
 import { ProduccionPage } from './produccion/ProduccionPage';
 import { RegistroCambiosPage } from './registro/RegistroCambiosPage';
-import { ErroresMinadoPage } from '../admin/ErroresMinadoPage';
 import { Cabecera, CabeceraCelular } from './comun';
 import { Simbolos } from './Iconos';
 import { DistribucionPage } from './distribucion/DistribucionPage';
@@ -51,7 +50,6 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const [enCambios, setEnCambios] = useState(seccionInicial === 'cambios');
   const [enRegistro, setEnRegistro] = useState(seccionInicial === 'registro');
   const [enProduccion, setEnProduccion] = useState(seccionInicial === 'produccion');
-  const [enMinado, setEnMinado] = useState(seccionInicial === 'minado');
   const cambios = useCambiosEstado();
   const contenidoRef = useRef<HTMLDivElement>(null);
 
@@ -64,7 +62,6 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     setEnCambios(false);
     setEnRegistro(false);
     setEnProduccion(false);
-    setEnMinado(false);
     setFoco(linea ?? null);
     setActivar(false);
     setCodigo(null);
@@ -74,12 +71,11 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
   const rol = `Administrador${sesion?.username ? ` · ${sesion.username}` : ''}`;
   const caja = codigo && planta ? planta.lineas.flatMap((l) => l.cajas).find((c) => c.caja === codigo) : undefined;
 
-  const enDetalle = !enCambios && !enRegistro && !enProduccion && !enMinado && !!(planta && codigo && caja);
+  const enDetalle = !enCambios && !enRegistro && !enProduccion && !!(planta && codigo && caja);
   const aCambios = () => {
     setEnCambios(true);
     setEnRegistro(false);
     setEnProduccion(false);
-    setEnMinado(false);
     setCodigo(null);
     cambios.recargar();
   };
@@ -87,33 +83,23 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     setEnRegistro(true);
     setEnCambios(false);
     setEnProduccion(false);
-    setEnMinado(false);
     setCodigo(null);
   };
   const aProduccion = () => {
     setEnProduccion(true);
     setEnRegistro(false);
     setEnCambios(false);
-    setEnMinado(false);
-    setCodigo(null);
-  };
-  const aMinado = () => {
-    setEnMinado(true);
-    setEnProduccion(false);
-    setEnRegistro(false);
-    setEnCambios(false);
     setCodigo(null);
   };
   // Recuadro en «L» (boceto D6, 02/12/2026): Distribución, Cambios de estado, Registro y Producción,
   // en computador y en teléfono acostado. La vista de una caja y el teléfono vertical siguen como antes.
-  const enMarco = !embebida && !celular && !enDetalle && (enCambios || enRegistro || enProduccion || enMinado || !!planta);
+  const enMarco = !embebida && !celular && !enDetalle && (enCambios || enRegistro || enProduccion || !!planta);
   const pestanas = (): PestanaL[] => [
     { clave: 'dashboard', texto: 'Dashboard', icono: ICONOS_L.dashboard, onClick: onVolver },
-    { clave: 'distribucion', texto: 'Distribución', icono: ICONOS_L.distribucion, activa: !enCambios && !enRegistro && !enProduccion && !enMinado, onClick: () => aDistribucion() },
+    { clave: 'distribucion', texto: 'Distribución', icono: ICONOS_L.distribucion, activa: !enCambios && !enRegistro && !enProduccion, onClick: () => aDistribucion() },
     { clave: 'cambios', texto: 'Cambios de estado', icono: ICONOS_L.cambios, activa: enCambios, cuenta: cambios.lista?.pendientes_total ?? 0, onClick: aCambios },
     { clave: 'registro', texto: 'Registro de cambios', icono: ICONOS_L.registro, activa: enRegistro, onClick: aRegistro },
     { clave: 'produccion', texto: 'Producción', icono: ICONOS_L.produccion, activa: enProduccion, onClick: aProduccion },
-    { clave: 'minado', texto: 'Errores del minado', icono: ICONOS_L.minado, activa: enMinado, onClick: aMinado },
   ];
   // Cada pantalla entrega su columna y su cuerpo; sin marco (celular) solo se pinta el cuerpo
   const marco: Marco = (columna, contenido) =>
@@ -126,9 +112,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
     );
 
   let cuerpo;
-  if (enMinado) {
-    cuerpo = <ErroresMinadoPage marco={marco} onLogout={onLogout} />;
-  } else if (enProduccion) {
+  if (enProduccion) {
     cuerpo = <ProduccionPage marco={marco} onLogout={onLogout} />;
   } else if (enRegistro) {
     cuerpo = <RegistroCambiosPage marco={marco} onLogout={onLogout} />;
@@ -148,7 +132,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
 
   if (enMarco) {
     // Distribución: su columna (avisos y líneas) se arma aquí porque necesita la planta y el área que desplaza
-    if (!enCambios && !enRegistro && !enProduccion && !enMinado && planta) {
+    if (!enCambios && !enRegistro && !enProduccion && planta) {
       return marco(<ColumnaDistribucion lineas={planta.lineas} disponibles={disponibles.length} contenedor={contenidoRef} onLogout={onLogout} onAbrir={abrirCaja} />, cuerpo);
     }
     return cuerpo;
@@ -156,7 +140,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
 
   if (embebida) {
     const secciones: { texto: string; activa: boolean; ir: () => void }[] = [
-      { texto: 'Distribución', activa: !enCambios && !enRegistro && !enProduccion && !enMinado, ir: () => aDistribucion() },
+      { texto: 'Distribución', activa: !enCambios && !enRegistro && !enProduccion, ir: () => aDistribucion() },
       { texto: 'Cambios de estado', activa: enCambios, ir: aCambios },
       { texto: 'Producción', activa: enProduccion, ir: aProduccion },
     ];
@@ -187,7 +171,7 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
       <div className={`${styles.root} ${celular ? styles.movil : ''}`}>
         <Simbolos />
         {celular ? (
-          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} registro={enRegistro} onRegistro={aRegistro} produccion={enProduccion} onProduccion={aProduccion} minado={enMinado} onMinado={aMinado} pendientes={cambios.lista?.pendientes_total ?? 0} />
+          <CabeceraCelular onVolver={onVolver} onDistribucion={() => aDistribucion()} onLogout={onLogout} detalle={enDetalle} cambios={enCambios} onCambios={aCambios} registro={enRegistro} onRegistro={aRegistro} produccion={enProduccion} onProduccion={aProduccion} pendientes={cambios.lista?.pendientes_total ?? 0} />
         ) : (
           <Cabecera
             rol={rol}
@@ -201,8 +185,6 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
             onRegistro={aRegistro}
             produccion={enProduccion}
             onProduccion={aProduccion}
-            minado={enMinado}
-            onMinado={aMinado}
             pendientes={cambios.lista?.pendientes_total ?? 0}
           />
         )}

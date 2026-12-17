@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import type { ReactNode } from 'react';
 import { useRegistro } from '../../consola/registro/useRegistro';
 
-export type SubAdmin = 'cierres' | 'espacio' | 'modelos' | 'usuarios' | 'roles' | 'registro' | 'minado' | 'tablas' | 'planta';
+export type SubAdmin = 'cierres' | 'espacio' | 'modelos' | 'usuarios' | 'roles' | 'registro' | 'tablas' | 'planta';
 
-/** Orden del árbol de Administración (boceto C3) más «Errores del minado» tras Registros */
+/** Orden del árbol de Administración (boceto C3) */
 export const SUBVISTAS: { clave: SubAdmin; texto: string }[] = [
   { clave: 'cierres', texto: 'Cierres mensuales' },
   { clave: 'espacio', texto: 'Espacio (copias de seguridad)' },
@@ -12,7 +12,6 @@ export const SUBVISTAS: { clave: SubAdmin; texto: string }[] = [
   { clave: 'usuarios', texto: 'Usuarios' },
   { clave: 'roles', texto: 'Roles' },
   { clave: 'registro', texto: 'Registros' },
-  { clave: 'minado', texto: 'Errores del minado' },
   { clave: 'tablas', texto: 'Tablas' },
   { clave: 'planta', texto: 'Planta y equipos' },
 ];

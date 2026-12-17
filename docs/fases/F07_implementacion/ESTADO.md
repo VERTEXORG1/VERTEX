@@ -5,10 +5,19 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (17/12/2026) · recorrido por las pestañas
+## Siguiente conversación (17/12/2026) · DESPLIEGUE: bloque 4 (aprobado por el usuario el 17/12)
 **Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado) en todo pedido nuevo.
 
-**Código en commit, sin push** (Bandeja, `817c637`; Mantenimiento, aprobado el 16/12).
+**Tarea:** subir al servidor la base local `VERTEX_V2` (la que vale) y el código. **En el servidor la base se llama `VERTEX_DEMO`** y por dentro es la
+versión 2 (decidido el 17/12; no `VERTEX_DEMO_V2`). La actual de allá pasa a `VERTEX_PRUEBA_124`. Pasos y avisos: sección «2. Bloque 4» más abajo;
+cada paso con su «sí» (respaldo → V086 → ensayo en copia → corte local → push → servidor y medir → cambio de nombres). Empezar presentando las cuatro líneas del paso 1.
+- **GitHub lleva solo código y guiones**, nunca el `.bak` (2,3 GB, datos privados). El respaldo va a USB o Drive (un solo respaldo vigente).
+- **Commits:** todo en `main`, último `ec98a5b` (permisos, Componentes, candados), **82 commits por delante de origin, sin push**.
+- **Pendiente en el servidor:** comprobar el rendimiento allí (SQL Server Express, 2 núcleos). En local la lentitud del 16–17/12 fue por procesos de
+  Claude dejados vivos (no por los permisos): cerrar toda tarea de fondo al terminar.
+- Los formularios que no guardan (abajo) quedan para después del despliegue.
+
+**Código en commit, sin push** (Bandeja, `817c637`; Mantenimiento, aprobado el 16/12; permisos, Componentes y candados `ec98a5b`, 17/12).
 
 **Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
 **Recorrido por las pestañas y modo claro: aprobado por el usuario el 16/12.** Modo claro: solo reglas bajo `.claro`/`.c3claro` (`claro.css`, `c3.module.css`); el oscuro no cambia.
@@ -21,7 +30,7 @@
 - **Programa del mes:** una sola tabla con la proyección, sin recuadro amarillo ni «Piezas/min»; lotes terminados no se editan; pide clave y motivo. «Cambios del programa» sale siempre vacío
   (`c3.service.ts` devuelve `modificaciones: []`) aunque el historial de la base tiene 55 filas.
 
-**Permisos por pestaña y usuarios de prueba: hecho el 16/12, sin commit; falta que el usuario lo vea (no volver a preguntar lo decidido):**
+**Permisos por pestaña y usuarios de prueba: hecho el 16/12, en commit `ec98a5b` (aprobado el 17/12) (no volver a preguntar lo decidido):**
 - **Ven:** operativo: Dashboard, Planta, Equipos, Producción, Energía y Red. Técnicos: + Mantenimiento y Bandeja. Ingenieros y gerente: todo menos Administración. Director de producción
   («líder» es el mismo rol): lo del operativo + Gráficas y Bandeja. Administrador: todo.
 - **Modifican:** técnicos, solo Bandeja; director, solo Producción (ya guardan Pegar programa y Cerrar lote; los demás botones, al conectar los formularios); ingenieros y gerente, nada.

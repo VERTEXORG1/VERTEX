@@ -1,7 +1,6 @@
 import { BotonReintentar } from '../../dashboard/BotonReintentar';
 import { useBackend } from '../../dashboard/useBackend';
 import type { BackendState } from '../../dashboard/useBackend';
-import { ErroresMinadoPage } from '../../admin/ErroresMinadoPage';
 import { ConsolaPage } from '../../consola/ConsolaPage';
 import { RegistroCambiosPage } from '../../consola/registro/RegistroCambiosPage';
 import { fetchCierres, fetchCompilaciones, fetchEspacioAdmin, fetchModelos, fetchRoles, fetchUsuarios } from './adminC3.service';
@@ -82,7 +81,6 @@ export function AdminC3({ onUsuarios, onLogout }: { onUsuarios?: () => void; onL
     case 'tablas': cuerpo = <Tablas />; break;
     case 'planta': cuerpo = <ConsolaPage embebida onVolver={() => undefined} onLogout={onLogout ?? (() => undefined)} />; break;
     case 'registro': cuerpo = <div className={a.hoja}><RegistroCambiosPage marco={soloContenido} registro={registro} /></div>; break;
-    case 'minado': cuerpo = <div className={a.hoja}><ErroresMinadoPage marco={soloContenido} /></div>; break;
   }
   return <div className={a.pag} data-testid={`admin-${sub}`}>{cuerpo}</div>;
 }

@@ -64,7 +64,6 @@ export const ICONOS_L = {
     </>,
   ),
   produccion: svg(<path d="M2 14V7l4 2V7l4 2V4h4v10z" />),
-  minado: svg(<path d="M8 2l6 11H2zM8 6.5v3M8 11.2v.1" />),
 };
 
 /** Anillo de disco: dentro el porcentaje usado; al lado «Disco · NN % libre». Clic: Espacio y retención */

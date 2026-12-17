@@ -30,8 +30,6 @@ const MODELOS = {
   ],
 };
 const USUARIOS = { usuarios: [{ usuario_id: 'u1', username: 'admin.demo', nombre: 'Administración', email: null, activo: true, roles: ['ADMINISTRADOR'], debe_cambiar_password: false, bloqueado: false, ultimo_acceso: '2026-12-09T15:00:00Z', creado_en: null }] };
-const ERRORES_RESUMEN = [{ codigo: 'X1', descripcion: 'Fila rara', tabla: 'Paros', accionSugerida: 'Revisar', abiertos: 1 }];
-const ERROR_FILA = { errorId: 7, filaId: 1, codigo: 'X1', tabla: 'Paros', clave: 'k1', fechaDato: '2026-07-02T10:00:00Z', detalle: null, descripcion: 'Fila rara', explicacion: null, accionSugerida: null, estado: 'ABIERTO', creado: null, usuario: null, accion: null, valorAnterior: null, valorNuevo: null };
 
 const ROLES_RESP = {
   pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
@@ -75,10 +73,6 @@ const montar = (extra?: React.ReactNode, onUsuarios?: () => void) =>
 beforeEach(() => {
   llamar.mockImplementation(async (path: string) => {
     if (path.startsWith('/api/admin/auditoria')) return REG;
-    if (path.startsWith('/api/admin/minado/resumen')) return ERRORES_RESUMEN;
-    if (path.startsWith('/api/admin/minado/errores')) return [ERROR_FILA];
-    if (path.startsWith('/api/admin/minado/columnas-fecha')) return { Paros: ['Instante'] };
-    if (path.startsWith('/api/admin/minado/errores/') ) return { ok: true, mensaje: 'hecho' };
     const clave = path.split('?')[0];
     if (clave in respuestas) return respuestas[clave];
     throw new Error(`ruta sin simular ${path}`);
@@ -90,13 +84,12 @@ afterEach(() => {
 });
 
 describe('Administración del C3', () => {
-  it('árbol con las subvistas en el orden del boceto y Errores del minado tras Registros', () => {
+  it('árbol con las subvistas en el orden del boceto', () => {
     montar();
     const nombres = within(screen.getByRole('tree')).getAllByRole('button').map((b) => b.textContent);
     expect(nombres.slice(0, 5)).toEqual(['Cierres mensuales', 'Espacio (copias de seguridad)', 'Modelos', 'Usuarios', 'Roles']);
     const i = nombres.findIndex((n) => n?.startsWith('▶Registros'));
     expect(i).toBe(5);
-    expect(nombres[i + 1]).toBe('Errores del minado');
     expect(nombres[nombres.length - 1]).toBe('Tablas');
   });
 
@@ -153,17 +146,6 @@ describe('Administración del C3', () => {
     await waitFor(() => expect(screen.getByText('Seguridad').closest('button')!.textContent).toContain('5'));
   });
 
-  it('Errores del minado: «Cancelar» pide confirmación antes de aceptar el error', async () => {
-    montar();
-    fireEvent.click(screen.getByText('Errores del minado'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
-    const llamadasAccion = () => llamar.mock.calls.filter((c) => String(c[0]).includes('/accion'));
-    expect(llamadasAccion()).toHaveLength(0);
-    expect(screen.getByText('Aceptar el error')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sí, aceptar el error' }));
-    await waitFor(() => expect(llamadasAccion()).toHaveLength(1));
-    expect(llamadasAccion()[0][1]).toMatchObject({ method: 'POST', body: { accion: 'CANCELAR' } });
-  });
 });
 
 describe('utilidades', () => {
