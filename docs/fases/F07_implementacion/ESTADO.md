@@ -36,14 +36,20 @@
 - **Servidor igualado (17/12, con «sí»):** la `VERTEX_DEMO` del servidor venía del `.bak` *antes-bloque4* (sin V086). Respaldo
   `/var/opt/mssql/backup/VERTEX_DEMO-antes-V086-20261217.bak` (15 s), V086 aplicada (copia con la guarda ampliada a `VERTEX_DEMO`; el archivo del repo no cambia)
   y bitácora: dbo 0 tablas, 154 procs, 23 vistas, 29 funciones; v2 68 tablas; 75 migraciones. Rutas 139/0. Disco 74 %.
-- Los guiones de desarrollo
+- **Limpieza (17/12, con «sí», sin commit):** quitados con `git rm` 175 `R__*` sin objeto en la base (170 viejos, 4 de minado, `modificar_medicion_demo_v2`;
+  se quedan 9 `_v2` que crean objetos con otro nombre), ~385 guiones/pruebas/seeds de la época vieja o del minado, `instalar.ps1`, `01_install_databases.sql`,
+  `create_demo_users.ts`, 3 guiones de `apps/backend/scripts` y sus comandos de `package.json`, y 25 archivos sin importar del frontend (dashboard P6 viejo) y 2 pruebas.
+  Quedan en `database/scripts`: respaldo nocturno, copia semanal a Drive, memoria, `usuarios_prueba.cjs`, bitácora; `retencion` y `retencion-cerrar-mes.ts` se conservan
+  (cierre de mes). Compila; pruebas backend 588/588, frontend 486/486. Servidor: borrada `VERTEX_PRUEBA_124`, log de `VERTEX_DEMO` a 256 MB, 19 restos en `/tmp`;
+  disco 53 %. Falta: `.bak` antes-V086 (borrar tras la copia a Drive). Las menciones a «minado» en comentarios del backend quedan.
+- (anterior) Los guiones de desarrollo
   `apps/backend/scripts/*.ts` y `scripts/create_demo_users.ts` usan tablas viejas y ya no funcionan (los usuarios se renuevan con `usuarios_prueba.cjs`).
 - **GitHub lleva solo código y guiones**, nunca el `.bak` (datos privados).
 - **Pendiente en el servidor:** comprobar el rendimiento allí (SQL Server Express, 2 núcleos). En local la lentitud del 16–17/12 fue por procesos de
   Claude dejados vivos (no por los permisos): cerrar toda tarea de fondo al terminar.
 - Los formularios que no guardan (abajo) quedan para después del despliegue.
 
-**Código en `main` y en GitHub** (push del 17/12 hasta `185e64f`).
+**Código en `main` y en GitHub** (push del 17/12 hasta `c32381a`; el servidor corre el código de `185e64f`, que es el mismo de la app).
 
 **Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
 **Recorrido por las pestañas y modo claro: aprobado por el usuario el 16/12.** Modo claro: solo reglas bajo `.claro`/`.c3claro` (`claro.css`, `c3.module.css`); el oscuro no cambia.

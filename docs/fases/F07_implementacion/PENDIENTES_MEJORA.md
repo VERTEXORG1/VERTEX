@@ -46,3 +46,10 @@ al terminar el avance se toman uno por uno.
 - ~~Equipos: `sistema` «Línea n»~~ — resuelto 13/12 (33.ª): en `v2.Sistemas` el código es `L1`…`L6` y `jerarquiaDemo.ts` ya lo convierte; sin cambios.
 - **Reductor 2K (16/12):** la base (`v2.Motores.tiene_reductor`) dice «no» en los motores de bomba y la pantalla escribe «Sí · 2K» fijo en los CEROS de un motor. Corregir el dato y leerlo de la base.
 - **Serie de fábrica (16/12):** `v2.Motores` no tiene columna de serie; Componentes muestra el código interno. Falta agregarla y registrarla.
+- **Repuestos: cargar Excel (17/12, usuario, tras desplegar):** en Mantenimiento › Repuestos, un plegable igual al de la subpestaña Tablero con
+  «Cargar Excel de repuestos»: título, tabla de campos requeridos, «Descargar plantilla» y «Elegir o arrastrar archivo», como el «Cargar Excel de SAP».
+  Lo usa el ingeniero de mantenimiento (no solo administración). Va después de la limpieza.
+- **Gráficas (17/12, usuario):** arriba sale el letrero «Gráfica · línea 603»; debe ir la misma barra del Dashboard (fecha, línea y **equipo**, no solo CERO),
+  barra común para casi todas las pestañas. Corregir dónde se anexan los datos (ámbito, CERO, caja, línea, planta, tramo) bajo la barra. Gráficas necesita
+  mejora grande: después de la limpieza.
+- **Tiempos en el servidor (17/12):** algunas pestañas tardan 3–4 s (Producción 3,9 s, Mantenimiento 2,6 s, Energía 2,6 s de promedio en el backend).

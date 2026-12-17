@@ -7,10 +7,7 @@
     "build": "tsc",
     "start": "node --env-file=.env dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "db:export": "tsx --env-file=.env scripts/export-db-to-excel.ts",
-    "seed:mediciones": "tsx --env-file=.env scripts/seed-mediciones.ts",
-    "comparar:estados": "tsx --env-file=.env scripts/comparar-resumen-estados.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
