@@ -5,19 +5,45 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (17/12/2026) · DESPLIEGUE: bloque 4 (aprobado por el usuario el 17/12)
+## Siguiente conversación (17/12/2026, 2.ª) · DESPLIEGUE: bloque 4, pasos 6 y 7
 **Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado) en todo pedido nuevo.
 
-**Tarea:** subir al servidor la base local `VERTEX_V2` (la que vale) y el código. **En el servidor la base se llama `VERTEX_DEMO`** y por dentro es la
-versión 2 (decidido el 17/12; no `VERTEX_DEMO_V2`). La actual de allá pasa a `VERTEX_PRUEBA_124`. Pasos y avisos: sección «2. Bloque 4» más abajo;
-cada paso con su «sí» (respaldo → V086 → ensayo en copia → corte local → push → servidor y medir → cambio de nombres). Empezar presentando las cuatro líneas del paso 1.
-- **GitHub lleva solo código y guiones**, nunca el `.bak` (2,3 GB, datos privados). El respaldo va a USB o Drive (un solo respaldo vigente).
-- **Commits:** todo en `main`, último `ec98a5b` (permisos, Componentes, candados), **82 commits por delante de origin, sin push**.
+**Hecho el 17/12 (pasos 1 a 5, cada uno con «sí»):**
+- **1 Respaldo:** `C:\Users\Public\vertex\VERTEX_V2_20261217_antes-bloque4.bak` (1,29 GB, verificado; es la REVERSA del V086). Quedan solo él y
+  `VERTEX_PRUEBA-local-20261212.bak` (los demás borrados con «sí»). Falta que el usuario lo copie a USB o Drive.
+  Prueba de los 6 procedimientos sin caso real (intervencion_cerrar, plan_mantenimiento_guardar, toma_configurar, equipo_guardar, cierre_mes_archivar,
+  programa_modificar_v2): `database/tests/BLOQUE4_procedimientos_sin_caso_pruebas.sql`, 17/17, todo se deshace.
+- **2–4 V086** (`database/migrations/V086__v2_corte_retirar_v1.sql`, una transacción, guarda `VERTEX_V2`/`VERTEX_V2_ENSAYO`): retira de dbo 123 tablas,
+  39 triggers, 21 vistas, 156 procedimientos y 25 funciones viejos y las 4 `v2.Minado*`; `schema_migrations` pasa a `v2`. Ensayo en copia (22 s,
+  233 módulos recompilados sin error, 0 referencias rotas) y **aplicado en `VERTEX_V2` local** (68 tablas en v2; dbo: 154 procs, 23 vistas, 29 funciones,
+  todo `_v2`). Rutas: `permisos_rutas_local.cjs` 139/0. Ya no se puede minar. Copia de ensayo borrada.
+- Pestaña «Errores del minado» y dominio `admin-minado` retirados (frontend y backend). `tsc -b` del frontend arreglado (fallaba el build de Cloudflare).
+- **5 Push hecho:** `7c16d8e..185e64f` en `main` (84 commits; revisados sin claves, IP ni archivos privados). Cloudflare (`workers.dev`) compila solo.
+
+**Sigue (cada paso con su «sí», empezar por las cuatro líneas del paso 6):**
+- **6 Servidor:** como primera subida (16/12): base y código de aquí, sin respaldar la de allá ni comparar usuarios. Subir el `.bak` del 17/12 (por SSH,
+  ver `docs/OPERACION.md`), restaurarlo con un nombre temporal, desplegar backend y frontend de `185e64f`, medir tiempos (SQL Server Express, 2 núcleos).
+  **Hecho el 17/12:** `.bak` en `/var/opt/mssql/backup/` (subida 4,5 min) y restaurado como `VERTEX_V2_NUEVA` (8 s, usuarios sin huérfanos, 71 tablas v2).
+  Código de `185e64f` desplegado. El `.env` del servidor apunta **temporalmente** a `DB_NAME=VERTEX_V2_NUEVA` (copia previa: `.env.antes-185e64f`).
+  Rutas contra el servidor: 139/0. Tiempos del backend (máximo/promedio, 7 usuarios): Producción 4,5/3,9 s · Mantenimiento 3,9/2,6 · Energía 3,1/2,6 ·
+  Red 1,3/1,2 · Bandeja 1,9/0,7 · Dashboard 0,6/0,1 · árbol 0,3/0,1. **Disco al 90 % (3,9 GB libres)**: quedan la `VERTEX_PRUEBA` vieja (4,6 GB) y 4 `.bak`.
+- **7 Hecho el 17/12:** `VERTEX_DEMO` vieja → `VERTEX_PRUEBA_124`; `VERTEX_V2_NUEVA` → `VERTEX_DEMO`; `.env` de vuelta a `DB_NAME=VERTEX_DEMO`; rutas 139/0.
+  Borrados en el servidor (con «sí»): base `VERTEX_PRUEBA`, los 4 `.bak` y los 3 `.tgz`. Disco: 68 % (12 GB libres). Quedan `VERTEX_DEMO`, `VERTEX_PRUEBA_124`, `VERTEX_REAL`.
+  Archivos físicos con nombre cruzado (`VERTEX_V2_NUEVA.mdf` = DEMO nueva; `VERTEX_DEMO.mdf` = PRUEBA_124). Regla del `CLAUDE.md` del marco actualizada.
+- **(plan original) 7 Nombres:** la actual `VERTEX_DEMO` del servidor pasa a `VERTEX_PRUEBA_124` y la nueva a `VERTEX_DEMO`. Cambiar la regla del `CLAUDE.md` del marco
+  que habla de las bases.
+- **Bitácora rellenada (17/12, local):** `database/scripts/registrar_migraciones_V032_V088.sql` (43 filas, idempotente); `VERTEX_V2` local: 75 registradas.
+- **Servidor igualado (17/12, con «sí»):** la `VERTEX_DEMO` del servidor venía del `.bak` *antes-bloque4* (sin V086). Respaldo
+  `/var/opt/mssql/backup/VERTEX_DEMO-antes-V086-20261217.bak` (15 s), V086 aplicada (copia con la guarda ampliada a `VERTEX_DEMO`; el archivo del repo no cambia)
+  y bitácora: dbo 0 tablas, 154 procs, 23 vistas, 29 funciones; v2 68 tablas; 75 migraciones. Rutas 139/0. Disco 74 %.
+- Los guiones de desarrollo
+  `apps/backend/scripts/*.ts` y `scripts/create_demo_users.ts` usan tablas viejas y ya no funcionan (los usuarios se renuevan con `usuarios_prueba.cjs`).
+- **GitHub lleva solo código y guiones**, nunca el `.bak` (datos privados).
 - **Pendiente en el servidor:** comprobar el rendimiento allí (SQL Server Express, 2 núcleos). En local la lentitud del 16–17/12 fue por procesos de
   Claude dejados vivos (no por los permisos): cerrar toda tarea de fondo al terminar.
 - Los formularios que no guardan (abajo) quedan para después del despliegue.
 
-**Código en commit, sin push** (Bandeja, `817c637`; Mantenimiento, aprobado el 16/12; permisos, Componentes y candados `ec98a5b`, 17/12).
+**Código en `main` y en GitHub** (push del 17/12 hasta `185e64f`).
 
 **Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
 **Recorrido por las pestañas y modo claro: aprobado por el usuario el 16/12.** Modo claro: solo reglas bajo `.claro`/`.c3claro` (`claro.css`, `c3.module.css`); el oscuro no cambia.
@@ -143,7 +169,7 @@ corrigen los datos; no volver a proponerlo.
 - Límites conocidos: en rangos largos la lista trae los CEROS conectados en la fecha final; los tramos de la oración de Planta son los activos hoy; el momento
   usa el detalle de 5 min, así que al archivar meses saldrían CEROS «sin trabajo».
 
-**2. Bloque 4 (plan presentado, sin aprobar; nada ejecutado; va después del recorrido).** De los 5 procedimientos del paso 1 los documentos solo nombran `programa_modificar_v2`. Cada paso con su «sí»: 1 respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin
+**2. Bloque 4 (pasos 1 a 5 hechos el 17/12; ver «Siguiente conversación»).** De los 5 procedimientos del paso 1 los documentos solo nombran `programa_modificar_v2`. Cada paso con su «sí»: 1 respaldo de `VERTEX_V2` y prueba de los 5 procedimientos sin
 caso real · 2 guion **V086** (V085 ya está usado) · 3 ensayo en copia · 4 corte local, queda en 67 tablas · 5 push, buscando antes claves, IP o datos
 privados · 6 servidor, como primera subida (16/12): base y código de aquí, sin respaldar la base de allá ni comparar usuarios; medir tiempos · 7 cambio de nombres:
 la actual pasa a `VERTEX_PRUEBA_124` y la nueva a `VERTEX_DEMO`.

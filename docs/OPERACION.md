@@ -32,6 +32,10 @@
 - **03/12/2026, caída de SQL Server:** el servicio `mssql-server` cayó a las 06:31 y no volvió a arrancar ("Unable to set persistent hive root", errno 13). Causa: `/var/opt/mssql/.system/system/lsa.hiv` y `security.hiv` pertenecían a `root` desde el 29/11 (algo ejecutó SQL Server o `mssql-conf` como root); mientras no se reinició, funcionó. Arreglo (19:14, con el «sí» del usuario): `chown mssql:mssql` de los dos archivos, `systemctl reset-failed` y `start`. Las tres bases quedaron ONLINE sin pérdida de datos. **Regla:** nunca ejecutar `sqlservr` ni `mssql-conf` como root; tras tocar `/var/opt/mssql`, revisar con `find /var/opt/mssql ! -user mssql`.
 - **03/12/2026 (F04 aprobada, commit `cfbd3c4`):** desplegado solo el frontend (recuadro en «L» en todas las pestañas de la consola); backend y base sin cambios desde `c0dc07a`. `git archive` de `apps/frontend` + `rsync --delete` sin `node_modules`, `dist` ni `.env*`, `npm ci` y `npm run build` como `vertex`, `systemctl restart vertex`. Comprobado: paquete `index-CLBLySAq.js` servido y `/health` con la base conectada.
 
+- **17/12/2026 (F07, bloque 4, commit `185e64f`):** subido el `.bak` de `VERTEX_V2` por `scp` y restaurado; backend y frontend desplegados como siempre.
+  Nombres: la demo vieja es `VERTEX_PRUEBA_124` y la nueva (modelo v2) es `VERTEX_DEMO` (archivos `VERTEX_V2_NUEVA.mdf/_log.ldf`). Borrados con «sí» la base
+  `VERTEX_PRUEBA`, todos los `.bak` de `/var/opt/mssql/backup/` y los `.tgz` de `/opt/vertex`. Rutas 139/0; Producción tarda 3,9 s de promedio, Mantenimiento 2,6 s.
+
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
 - Lo dicho más arriba sobre migraciones aplicadas "en `VERTEX_DEMO` local" es historial: hoy no hay base local.
