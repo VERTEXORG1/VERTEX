@@ -3,7 +3,7 @@ import type { PeriodoUtc } from '../../contracts/momento';
 import type { RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../contracts/mantenimiento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { BANCO_DE_GRUPO, ceroPorDefecto, claveMes, consultaFia, ymColombia } from './mantenimiento/datosMant';
+import { BANCO_DE_GRUPO, ceroPorDefecto, consultaFia, ymColombia } from './mantenimiento/datosMant';
 import type { ConsultaFia, MetricaTend, ModoFia } from './mantenimiento/datosMant';
 import { CargaSap } from './mantenimiento/CargaSap';
 import { usePermisos } from '../auth/permisos';

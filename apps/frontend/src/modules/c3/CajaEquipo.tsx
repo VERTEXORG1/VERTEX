@@ -232,7 +232,6 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
   };
 
   const partes = partesRuta(rango, seleccion);
-  const conEquipo = !todas;
   const tramos = equipo === 'TRAMOS';
   const elegido = tramos ? (tramo ? `Tramo ${tramo}` : '') : cero ? verCero(cero) : '';
   const frase = tramos ? 'Ningún tramo activo' : 'Ningún equipo trabajó en estas fechas';

@@ -406,7 +406,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     return () => ro.disconnect();
   }, [sub, ajustar]);
   const puede = usePermisos().editar('PRODUCCION');
-  const F = R.flujo, P = R.programa;
+  const F = R.flujo;
   // Sin período global (pruebas aisladas) se toma el mes de la respuesta
   const ymAlt = datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : null;
   const { etq: etqFecha } = fechasDe(periodo, ymAlt);
