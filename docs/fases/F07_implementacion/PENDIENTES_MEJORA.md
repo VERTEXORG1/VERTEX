@@ -53,3 +53,6 @@ al terminar el avance se toman uno por uno.
   barra común para casi todas las pestañas. Corregir dónde se anexan los datos (ámbito, CERO, caja, línea, planta, tramo) bajo la barra. Gráficas necesita
   mejora grande: después de la limpieza.
 - **Tiempos en el servidor (17/12):** algunas pestañas tardan 3–4 s (Producción 3,9 s, Mantenimiento 2,6 s, Energía 2,6 s de promedio en el backend).
+- **Nombres claros (17/12, usuario):** revisar que tablas, procedimientos y funciones tengan nombres dicientes, sin códigos (sufijos `_v2`, prefijos `sp_vx_`,
+  abreviaturas). Inventario primero, luego proponer el cambio de nombres con el usuario.
+- **Retención decidida (17/12, usuario):** se queda el cierre **mensual** (ya construido; ~9 años hasta 60 % con 4 secciones). Fijar la tarea diaria a las 00:00.
