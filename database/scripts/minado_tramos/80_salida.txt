@@ -1,4 +1,0 @@
-# MT-022 lecturas normalizadas: 4 (esperadas 4)
-# MT-029 lecturas normalizadas: 4 (esperadas 4)
-# EventosInversor borrados: 4
-# APLICADO: MT-022 y MT-029 sin evento_desde
