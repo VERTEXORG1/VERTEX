@@ -25,10 +25,12 @@ describe('Marca 1M / 2M junto al código del CERO (Planta, Equipos, Mantenimient
     const { container } = render(<SeleccionProvider inicial={{ ...SIN_SELECCION, banco: 'BANCO_1' }}><FranjaProvider><RanuraFranja /><PlantaVista arbol={ARBOL} planta={null} /></FranjaProvider></SeleccionProvider>);
     expect(container.textContent).toContain('CERO-041 1M');
   });
-  it('Equipos: el título del despiece muestra «CERO-015 2M»', () => {
+  it('Equipos: el letrero de la pieza va arriba, sin el de despiece', () => {
     publicarMotores(ARBOL);
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={[{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }]} /></FranjaProvider>);
-    expect(container.textContent).toContain('CERO-015 2M');
+    expect(container.querySelector('.eqizq .marco')!.firstElementChild!.textContent).toBe('Clic en una pieza para ver su serie y su historial');
+    expect(container.textContent).not.toContain('Despiece');
+    expect(container.querySelector('.eqgrid.fit')).not.toBeNull();
   });
   it('Mantenimiento: el mapa marca 2M y sin dato no marca nada', () => {
     const cc = { cero: 'CERO-001', equipoNum: 1, grupo: 'L1', linea: 1, caja: null, rol: null, cicloNumero: 2, cicloRomano: 'II', cicloInicio: '2026-07-01T05:00:00Z', diasCiclo: 30, horasCalendario: null, cadaDias: 90, horasCiclo: 300, cadaHoras: 2160, ritmoHorasDia: 10, fechaSap: '2026-09-29T05:00:00Z', fechaHoras: '2026-12-05T05:00:00Z', horasAlSap: 900 } as CicloCero;

@@ -100,8 +100,6 @@
 .vxEquipos .tabla .inp{width:100%}
 .vxEquipos{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
   position:relative;box-sizing:border-box;padding:14px 20px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
-.vxEquipos .plHd{display:flex;align-items:baseline;gap:14px;margin:0 0 6px;flex-wrap:wrap}
-.vxEquipos .plHd h2{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em}
 .vxEquipos .ruta{color:var(--mute);font-size:12px}
 .vxEquipos .ruta a{color:var(--dat,#2BE0F0);cursor:pointer}
 .vxEquipos .ruta a:hover{text-decoration:underline}
@@ -111,7 +109,6 @@
 
 /* ---- Equipos: reglas propias del bloque «02 · EQUIPOS» del boceto C3 ---- */
 
-.vxEquipos .plHd{align-items:center}
 .vxEquipos .pl{position:relative;border:1px solid var(--ln2);background:rgba(15,26,32,.78);border-radius:3px;padding:10px 12px;min-width:0}
 .vxEquipos .pl::before,.vxEquipos .pl::after{content:"";position:absolute;width:10px;height:10px;border-color:var(--dat,#2BE0F0);border-style:solid;opacity:.7;pointer-events:none}
 .vxEquipos .pl::before{left:-1px;top:-1px;border-width:2px 0 0 2px}.vxEquipos .pl::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
@@ -137,10 +134,6 @@
 .vxEquipos .hilo i::after{content:"";position:absolute;right:-1px;top:-3px;border:3.5px solid transparent;border-left:5px solid var(--ln2)}
 .vxEquipos .hilo.ajusta{margin:0}.vxEquipos .hilo.ajusta span{flex:1 1 auto;text-align:center;padding:4px 6px;overflow:hidden;text-overflow:ellipsis}.vxEquipos .hilo.ajusta i{width:auto;flex:0 1 14px;min-width:6px}
 @keyframes vxe-hglow6{0%,16.67%{color:var(--honT);background:var(--hon);border-color:var(--hon);box-shadow:0 0 0 3px rgba(246,184,60,.18)}18.17%,100%{color:var(--mute);border-color:var(--ln2);box-shadow:none}}
-.vxEquipos .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:none}
-.vxEquipos .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.vxEquipos .subc:hover{color:var(--ink,#DCE6E2)}
-.vxEquipos .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
 .vxEquipos .tnw td,.vxEquipos .tnw th{white-space:nowrap}
 .vxEquipos .eqgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch;margin-bottom:12px}
 .vxEquipos .eqder{display:flex;flex-direction:column;min-width:0}
@@ -152,7 +145,14 @@
 .vxEquipos .eqgrid.fit #eqcard .tabla th,.vxEquipos .eqgrid.fit #eqcard .tabla td{padding:3px 6px}
 .vxEquipos .eqgrid.fit #eqcard .plano{margin-top:6px}
 .vxEquipos .eqgrid.fit #eqcard>.pl{flex:1;min-height:0;margin:0;box-sizing:border-box}
-.vxEquipos .eqclic{position:static;align-self:flex-start;margin:4px 0 0 8px;max-width:none;flex:none;color:var(--mute);font-size:10.5px;line-height:1.35;pointer-events:none}
+.vxEquipos .eqclic{flex:none;margin:2px 6px 6px;color:var(--dat,#2BE0F0);font-size:13px;line-height:1.35;pointer-events:none}
+/* Resumen: misma altura que las otras subpestañas; las señales toman lo que dejan las donas y la marcha por día */
+.vxEquipos .eqgrid.fit #eqcard.res{font-size:inherit}
+.vxEquipos .eqgrid.fit #eqcard.res>.eqsen{margin-top:12px;min-height:auto}
+.vxEquipos .eqgrid.fit #eqcard.res>.eqvida{flex:none;margin-top:12px}
+.vxEquipos .eqvida svg{display:block}
+.vxEquipos .eqvdias{display:flex;justify-content:space-between;font:10px var(--m);color:var(--mute);margin-top:2px}
+.vxEquipos .eqvult{color:var(--mute);font-size:11.5px;margin-top:4px}
 .vxEquipos .eqsen .mini svg{flex:1;height:auto!important;min-height:44px}
 .vxEquipos .eqsen .mini{flex:1;grid-auto-rows:1fr}.vxEquipos .eqsen .mini>div{display:flex;flex-direction:column;min-height:0}
 .vxEquipos .eqdona{display:flex;flex-direction:column;align-items:center}.vxEquipos .eqdona .plt{align-self:stretch}
@@ -164,7 +164,6 @@
 .vxEquipos .eqselecciona:focus-visible{outline:2px solid var(--dat);outline-offset:2px}
 .vxEquipos .eqaviso{margin:0 0 14px;font-size:16px;color:var(--ink)}
 .vxEquipos .eqaviso.lugar{margin:-8px 0 20px;font-size:14px;color:var(--mute)}
-.vxEquipos .plHd h2{margin:0;font-size:20px;font-family:var(--m);letter-spacing:.02em;flex:none}
 
 /* fuera de Resumen la pestaña no se desplaza (B:457-466): la raíz llena el <main> y el dibujo se ajusta al alto libre */
 .vxEquipos.fit{height:100%;overflow:hidden;display:flex;flex-direction:column}
@@ -175,14 +174,10 @@
 .vxEquipos .eqgrid.fit #eqcard .tabla{width:100%}
 
 /* Encabezado de Equipos en la franja fija (portal EnFranja): una sola fila, a la izquierda */
-.vxEquipos.eqFranja{padding:0;flex:1;min-width:0;font-size:13px}
-.vxEquipos.eqFranja .plHd{margin:0;flex-wrap:nowrap}
+.vxEquipos.eqFranja{padding:0;font-size:13px}
+.vxEquipos.eqFranja .eqSubsHost{display:contents}
 .vxEquipos.eqFranja .hilo{margin:0}
 
-/* Mismas columnas que la cabecera del Dashboard (.dbtop): la caja de fechas › línea › equipo mide igual en las dos */
-.vxEquipos.eqFranja{display:grid;grid-template-columns:minmax(max-content,5fr) minmax(0,7fr);align-items:center;gap:12px}
-.vxEquipos.eqFranja .eqSubsHost{grid-column:2;min-width:0}
-.vxEquipos.eqFranja .subs{flex:0 1 auto;min-width:0}
 
 .vxEquipos .tmot{table-layout:fixed;width:100%}
 .vxEquipos .tmot th,.vxEquipos .tmot td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;vertical-align:top}

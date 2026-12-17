@@ -39,7 +39,7 @@ describe('Energía y costos (boceto con datos reales)', () => {
     expect(container.querySelector('.ene-ven title')!.textContent).toContain('CERO-021 · 487,2 kWh');
     expect(document.querySelector('.enCajas')).toBeNull();
     expect(container.querySelector('.strip')).toBeNull();
-    expect(document.querySelectorAll('.enSubs .subc')).toHaveLength(4);
+    expect(document.querySelectorAll('.frSubs .frSub')).toHaveLength(4);
   });
 
   it('nulos salen como «—»', () => {
@@ -129,18 +129,13 @@ describe('Menú «Agregar equipos»', () => {
   });
 });
 
-describe('Botón «Todas las líneas» en la franja', () => {
-  it('es un solo botón (sin lista): llama onLinea(null) y se marca activo solo sin línea elegida', () => {
+describe('Franja sin botón «Todas las líneas»', () => {
+  it('no hay botón; el clic en vacío vuelve a todas las líneas', () => {
     const onLinea = vi.fn();
-    const { unmount } = vista({ onLinea });
-    const b = screen.getByRole('button', { name: /^Todas las líneas/ });
-    expect(b.className).toContain('on');
-    fireEvent.click(b);
+    vista({ linea: 3, onLinea });
+    expect(screen.queryByRole('button', { name: /^Todas las líneas/ })).toBeNull();
+    fireEvent.click(document.querySelector('svg.esc') ?? document.querySelector('[data-fila]')!.closest('svg')!);
     expect(onLinea).toHaveBeenCalledWith(null);
-    expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
-    unmount();
-    vista({ linea: 3 });
-    expect(screen.getByRole('button', { name: /^Todas las líneas/ }).className).not.toContain('on');
   });
 });
 
@@ -174,7 +169,7 @@ describe('Caja de línea: clic = elegir línea; flecha ▾ = lista', () => {
     expect(g.textContent).toContain('L2');
     expect(g.querySelector('.enMarca')!.textContent).toBe('25,4 kWh promedio de la línea');
     expect(g.querySelector('.enMarca')!.textContent).not.toContain('por hora');
-    expect(g.querySelector('title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect(g.querySelector('title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/);
     expect(g.querySelector('.enFl')!.textContent).toBe('▾');
   });
 
@@ -211,7 +206,7 @@ describe('Opción A y clic vacío', () => {
   });
 });
 
-describe('«Todas las líneas» con un lote elegido', () => {
+describe('Clic en vacío con un lote elegido', () => {
   it('deja el modo lote y todas las líneas quedan seleccionadas en el dibujo', async () => {
     const lt = [{ ...BASE.lotes[0], kwhPeriodo: 1200 }];
     vi.mocked(fetchEnergia).mockImplementation(async (_p, lote) => (lote == null ? { ...BASE, lotes: lt } : { ...BASE, modo: 'lote', loteId: lote, soloLinea: 2, lotes: [] }));
@@ -221,10 +216,10 @@ describe('«Todas las líneas» con un lote elegido', () => {
     fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2612-01/ }));
     await waitFor(() => expect(document.querySelector('[data-fila="1"]')!.getAttribute('opacity')).toBe('0.3'));
-    fireEvent.click(screen.getByRole('button', { name: /^Todas las líneas/ }));
+    fireEvent.click(document.querySelector('[data-fila]')!.closest('svg')!); // clic en vacío
     await waitFor(() => expect(document.querySelector('[data-fila="1"]')!.getAttribute('opacity')).toBe('1'));
     expect(screen.getByTestId('lin').textContent).toBe('null');
-    expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/);
     expect([1, 2, 3, 4, 5, 6].every((n) => document.querySelector(`[data-fila="${n}"]`)!.getAttribute('opacity') === '1')).toBe(true);
   });
 });
@@ -338,7 +333,7 @@ describe('EnergiaC3 (con servicio simulado)', () => {
     expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toContain('L2-2612-01');
     expect(document.querySelector('[data-lcaja="2"] .enMarca')!.textContent).toContain('promedio del lote');
     fireEvent.click(document.querySelector('[data-lcaja="2"] rect')!);
-    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/));
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/));
   });
 });
 
@@ -358,7 +353,9 @@ describe('Franja: menús de Energía', () => {
     expect(container.querySelector('svg')!.textContent).not.toContain('CADA VENTILADOR');
     expect(screen.queryByRole('button', { name: /^Lote/ })).toBeNull();
     expect(document.querySelector('.enLoteW')).toBeNull();
-    [/Agregar equipos/, /Mes: Diciembre 2026/].forEach((n) => expect(screen.getByRole('button', { name: n }).getAttribute('aria-haspopup')).toBe('true'));
+    expect(screen.getByRole('button', { name: /Agregar equipos/ }).getAttribute('aria-haspopup')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Fechas: diciembre 2026/ }).getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.queryByRole('button', { name: /^Mes/ })).toBeNull();
     fireEvent.click(screen.getByText('Medidores'));
     expect(screen.queryByText(/Agregar equipos/)).toBeNull();
     expect(document.querySelector('.enCajas')).not.toBeNull();
@@ -366,7 +363,7 @@ describe('Franja: menús de Energía', () => {
 
   it('abre cada menú, uno a la vez; Escape y clic fuera cierran y el Escape no sube a la ventana', () => {
     v();
-    const bE = screen.getByRole('button', { name: /Agregar equipos/ }), bM = screen.getByRole('button', { name: /^Mes/ });
+    const bE = screen.getByRole('button', { name: /Agregar equipos/ }), bM = screen.getByRole('button', { name: /^Fechas: / });
     fireEvent.click(bE);
     expect(bE.getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('.enDrop .entot')).not.toBeNull();
@@ -374,7 +371,8 @@ describe('Franja: menús de Energía', () => {
     expect(bE.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(bM);
     expect(bE.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getAllByRole('menuitem').map((x) => x.textContent)).toContain('Julio 2026');
+    expect(screen.getByRole('dialog', { name: /Diciembre 2026/ })).toBeTruthy();
+    expect(bM.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     expect(bM.getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('[data-encaja]')).not.toBeNull();
@@ -389,34 +387,42 @@ describe('Franja: menús de Energía', () => {
     expect(bM.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('meses desde julio 2026 hasta el actual con «en curso» y ✓; período partido muestra dd/mm a dd/mm sin ✓', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-14T15:00:00Z'));
+  it('el botón de fechas muestra el mes o dd/mm a dd/mm y abre el calendario en el mes de inicio', () => {
     const { unmount } = v({ periodo: { desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' } });
-    fireEvent.click(screen.getByRole('button', { name: /Mes: Agosto 2026/ }));
-    const items = screen.getAllByRole('menuitem').map((x) => x.textContent);
-    expect(items).toEqual(['Julio 2026', '✓ Agosto 2026', 'Septiembre 2026', 'Octubre 2026', 'Noviembre 2026', 'Diciembre 2026en curso']);
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: agosto 2026/ }));
+    expect(screen.getByRole('dialog', { name: /Agosto 2026/ })).toBeTruthy();
     unmount();
     v({ periodo: { desde: '2026-08-16T05:00:00Z', hasta: '2026-08-21T05:00:00Z' } });
-    fireEvent.click(screen.getByRole('button', { name: /Mes: 16\/08 a 20\/08/ }));
-    expect(screen.getAllByRole('menuitem').some((x) => x.textContent!.includes('✓'))).toBe(false);
-    vi.useRealTimers();
+    expect(screen.getByRole('button', { name: /^Fechas: 16\/08 a 20\/08/ }).textContent).toBe('16/08 a 20/08 ▾');
   });
 
-  it('elegir mes llama onRango con las fechas (mes cerrado y mes actual)', async () => {
+  it('elegir mes completo o un rango de días llama onRango con esas fechas', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-14T15:00:00Z'));
     vi.mocked(fetchEnergia).mockResolvedValue(BASE);
     const onRango = vi.fn();
     render(<FranjaProvider><RanuraFranja /><SeleccionProvider><EnergiaC3 onRango={onRango} /></SeleccionProvider></FranjaProvider>);
     await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
-    fireEvent.click(screen.getByRole('button', { name: /^Mes/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
+    fireEvent.click(screen.getByText('Mes completo'));
     expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
-    fireEvent.click(screen.getByRole('button', { name: /^Mes/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Diciembre 2026/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByText('Mes completo'));
     expect(onRango).toHaveBeenLastCalledWith('2026-12-01', '2026-12-14');
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByRole('button', { name: /^3 de diciembre/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^9 de diciembre/ }));
+    expect(onRango).toHaveBeenLastCalledWith('2026-12-03', '2026-12-09');
     vi.useRealTimers();
+  });
+
+  it('con un rango parcial los textos nombran las fechas; con el mes entero, el mes', () => {
+    v({ periodo: { desde: '2026-12-01T05:00:00Z', hasta: '2026-12-10T05:00:00Z' } });
+    expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/);
+    cleanup();
+    vista({ datos: { ...BASE, hasta: '2027-01-01T05:00:00Z', flujo: { ...BASE.flujo, horasPeriodo: 96 } } });
+    expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/);
   });
 
   const lk = lotes.map((l, i) => ({ ...l, kwhPeriodo: [900.5, 410.25, 77][i] }));
@@ -456,7 +462,7 @@ describe('Franja: menús de Energía', () => {
 
   it('en modo mes la caja dice «Todos» y la marca «promedio de la línea»', () => {
     const { container } = v();
-    expect(container.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/);
+    expect(container.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/);
     expect(container.querySelector('[data-lcaja="2"] .enMarca')!.textContent).toContain('promedio de la línea');
   });
 
@@ -469,7 +475,7 @@ describe('Franja: menús de Energía', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2612-01/ }));
     await waitFor(() => expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toContain('L2-2612-01'));
     fireEvent.click(screen.getByText('irL3'));
-    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(mes completo\)/));
+    await waitFor(() => expect(document.querySelector('[data-lcaja="2"] title')!.textContent).toMatch(/^Todos \(01\/12 a 04\/12\)/));
   });
 });
 

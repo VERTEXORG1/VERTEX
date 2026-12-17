@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ClaveBanco } from '../../contracts/arbol';
 import type { Momento, PeriodoUtc } from '../../contracts/momento';
@@ -27,8 +27,27 @@ export interface RangoDias {
 
 export const SIN_SELECCION: Seleccion = { linea: null, banco: null, cero: null, tramo: null };
 
+/** Equipo elegido con su tipo y el CERO digitado: lo que se guarda en la selección compartida (Dashboard) o en la local de una pestaña */
+interface SelEquipo {
+  s: Seleccion;
+  equipo: TipoEquipo;
+  fijado: string | null;
+}
+type Ubicacion = { linea?: number | null; banco?: ClaveBanco | null };
+
 interface SeleccionCtx {
+  /** Selección efectiva que leen las pestañas: la local de la pestaña si la hay, si no la compartida (árbol + equipo del Dashboard) */
   seleccion: Seleccion;
+  /** Solo lo que eligió el árbol: línea o banco (sin equipo) */
+  seleccionArbol: Seleccion;
+  /** Lo que valen para todas las pestañas: línea del árbol y equipo elegido en Dashboard */
+  seleccionCompartida: Seleccion;
+  /** ¿La pestaña abierta tiene una selección propia (distinta de la compartida)? */
+  hayLocal: boolean;
+  /** Solo el árbol: va a una línea, banco o «Todas las líneas»; borra toda selección local y el equipo del Dashboard */
+  irAArbol: (destino: { linea?: number | null; banco?: ClaveBanco | null }) => void;
+  /** C3Page avisa el cambio de pestaña: borra fecha y selección locales (con `conservar` deja la selección recién puesta por un salto) */
+  cambiarPestana: (esDash: boolean, conservar?: boolean) => void;
   /** Fechas iniciales (último mes con datos) */
   rangoInicial: RangoDias;
   /** Fechas efectivas que leen las pestañas: la local de la pestaña si la hay, si no la del árbol */
@@ -41,7 +60,7 @@ interface SeleccionCtx {
   rangoLocal: RangoDias | null;
   setRangoLocal: (desde: string, hasta: string) => void;
   quitarRangoLocal: () => void;
-  /** ¿Ya eligió línea, banco o «Todas las líneas»? */
+  /** ¿Ya eligió el árbol línea, banco o «Todas las líneas»? */
   lineaElegida: boolean;
   /** Tipo de equipo que muestra el Dashboard */
   equipo: TipoEquipo;
@@ -79,7 +98,23 @@ const Ctx = createContext<SeleccionCtx | null>(null);
 const RANGO_RESPALDO: RangoDias = { desde: DESDE_INICIAL, hasta: HASTA_INICIAL };
 
 export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInicial = RANGO_RESPALDO }: { children: ReactNode; inicial?: Seleccion; rangoInicial?: RangoDias }) {
-  const [seleccion, setSeleccion] = useState<Seleccion>(inicial);
+  // Compartida (árbol + equipo del Dashboard) y local (de la pestaña abierta; null si no hay)
+  const [{ comp, loc }, setE] = useState<{ comp: SelEquipo; loc: SelEquipo | null }>({
+    comp: { s: inicial, equipo: inicial.tramo && !inicial.cero ? 'TRAMOS' : 'CEROS', fijado: null },
+    loc: null,
+  });
+  const [arbolSel, setArbolSel] = useState({ linea: inicial.linea, banco: inicial.banco });
+  const seleccionArbol = useMemo<Seleccion>(() => ({ ...arbolSel, cero: null, tramo: null }), [arbolSel]);
+  const ef = loc ?? comp;
+  const seleccion = ef.s;
+  const equipo = ef.equipo;
+  const ceroFijado = ef.fijado;
+  const seleccionCompartida = comp.s;
+  const enDash = useRef(true); // en Dashboard se escribe en la compartida; en las demás pestañas, en la local
+  const escribir = useCallback((f: (p: SelEquipo) => SelEquipo) => {
+    const dash = enDash.current;
+    setE(({ comp: c, loc: l }) => (dash ? { comp: f(l ?? c), loc: null } : { comp: c, loc: f(l ?? c) }));
+  }, []);
   // Sin fecha elegida en el árbol (null) valen las iniciales, que C3Page conoce al llegar la última lectura
   const [elegido, setRangoE] = useState<RangoDias | null>(null);
   const rangoArbol = elegido ?? rangoInicial;
@@ -89,8 +124,7 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
   const rangoLocal = local && !(local.desde === rangoArbol.desde && local.hasta === rangoArbol.hasta) ? local : null;
   const rango = rangoLocal ?? rangoArbol;
   const [todas, setTodas] = useState(false);
-  const [ceroFijado, setCeroFijado] = useState<string | null>(null);
-  const lineaElegida = todas || !!seleccion.linea || !!seleccion.banco;
+  const lineaElegida = todas || !!arbolSel.linea || !!arbolSel.banco;
   const setRango = useCallback((desde: string, hasta: string) => {
     setRangoE((a) => (a?.desde === desde && a.hasta === hasta ? a : { desde, hasta }));
     setLocalE(null); // si cambia la fecha del árbol, manda el árbol
@@ -98,14 +132,15 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
   // Cada cambio de fecha local hace que el CERO elegido se busque en esas fechas (una sola vez por cambio)
   const [cambio, setCambio] = useState(0);
   const [atendido, setAtendido] = useState(0);
+  const [conArbol, setConArbol] = useState(false); // la consulta usa las fechas del árbol (se quitó la fecha local con un CERO compartido)
   const setRangoLocal = useCallback((desde: string, hasta: string) => {
     setLocalE((a) => (a && a.desde === desde && a.hasta === hasta ? a : { desde, hasta }));
     setCambio((n) => n + 1);
+    setConArbol(false);
   }, []);
   const quitarRangoLocal = useCallback(() => {
     setLocalE(null);
   }, []);
-  const [equipo, setEquipo] = useState<TipoEquipo>(inicial.tramo && !inicial.cero ? 'TRAMOS' : 'CEROS');
   const [periodo, setPeriodoE] = useState<PeriodoUtc | null>(null);
   const setPeriodo = useCallback((p: PeriodoUtc | null) => setPeriodoE((a) => (a?.desde === p?.desde && a?.hasta === p?.hasta ? a : p)), []);
   const [redSel, setRedSel] = useState<number | null>(null);
@@ -115,64 +150,83 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
   const est = useBackend(lineaMom ? `mom|${lineaMom}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}` : null, (s) => fetchMomento(lineaMom!, periodo, s));
   const momento = est.status === 'data' ? est.data : null;
 
-  const irA = useCallback((d: { linea?: number | null; banco?: ClaveBanco | null }) => {
-    setSeleccion({ linea: d.linea ?? null, banco: d.banco ?? null, cero: null, tramo: null });
-    setCeroFijado(null);
-    setTodas(!d.linea && !d.banco);
-    if (!d.linea) setEquipo('CEROS'); // solo las líneas tienen tramos
-  }, []);
-  const elegirEquipo = useCallback((t: TipoEquipo) => {
-    setSeleccion((s) => ({ ...s, cero: null, tramo: null }));
-    setCeroFijado(null);
-    setEquipo(t);
-  }, []);
-  const elegirCero = useCallback((codigo: string | null, u?: { linea?: number | null; banco?: ClaveBanco | null }, modo?: 'fijar' | 'conservar') => {
-    if (modo !== 'conservar') setCeroFijado(modo === 'fijar' ? codigo : null);
-    setSeleccion((s) => ({
-      linea: u ? (u.linea ?? null) : s.linea,
-      banco: u ? (u.banco ?? null) : s.banco,
+  const aIrA = (p: SelEquipo, d: Ubicacion): SelEquipo => ({ s: { linea: d.linea ?? null, banco: d.banco ?? null, cero: null, tramo: null }, fijado: null, equipo: d.linea ? p.equipo : 'CEROS' }); // solo las líneas tienen tramos
+  const aCero = (p: SelEquipo, codigo: string | null, u?: Ubicacion, modo?: 'fijar' | 'conservar'): SelEquipo => ({
+    s: {
+      linea: u ? (u.linea ?? null) : p.s.linea,
+      banco: u ? (u.banco ?? null) : p.s.banco,
       cero: codigo,
       // El tramo se conserva solo dentro de la misma línea
-      tramo: !u || (u.linea ?? null) === s.linea ? s.tramo : null,
-    }));
-    if (codigo) setEquipo('CEROS');
+      tramo: !u || (u.linea ?? null) === p.s.linea ? p.s.tramo : null,
+    },
+    equipo: codigo ? 'CEROS' : p.equipo,
+    fijado: modo === 'conservar' ? p.fijado : modo === 'fijar' ? codigo : null,
+  });
+  const irA = useCallback((d: Ubicacion) => escribir((p) => aIrA(p, d)), [escribir]);
+  const irAArbol = useCallback((d: Ubicacion) => {
+    setArbolSel({ linea: d.linea ?? null, banco: d.banco ?? null });
+    setTodas(!d.linea && !d.banco);
+    setE(({ comp: c }) => ({ comp: aIrA(c, d), loc: null }));
   }, []);
-  const elegirTramo = useCallback((numero: number | null, linea?: number) => {
-    setSeleccion((s) => (linea ? { linea, banco: null, cero: null, tramo: numero } : { ...s, tramo: numero }));
-    if (linea) setTodas(false);
-    if (numero) {
-      setEquipo('TRAMOS');
-      setCeroFijado(null);
-    }
-  }, []);
+  const elegirEquipo = useCallback((t: TipoEquipo) => escribir((p) => ({ s: { ...p.s, cero: null, tramo: null }, fijado: null, equipo: t })), [escribir]);
+  const elegirCero = useCallback((codigo: string | null, u?: Ubicacion, modo?: 'fijar' | 'conservar') => escribir((p) => aCero(p, codigo, u, modo)), [escribir]);
+  const elegirTramo = useCallback(
+    (numero: number | null, linea?: number) =>
+      escribir((p) => ({
+        s: linea ? { linea, banco: null, cero: null, tramo: numero } : { ...p.s, tramo: numero },
+        equipo: numero ? 'TRAMOS' : p.equipo,
+        fijado: numero ? null : p.fijado,
+      })),
+    [escribir],
+  );
   const limpiar = useCallback(() => {
-    setSeleccion(SIN_SELECCION);
-    setCeroFijado(null);
+    setE({ comp: { s: SIN_SELECCION, equipo: 'CEROS', fijado: null }, loc: null });
+    setArbolSel({ linea: null, banco: null });
     setTodas(false);
-    setEquipo('CEROS');
     setRangoE(null);
     setLocalE(null);
   }, []);
+  // Cambio de pestaña: borra la fecha local y la selección local en el mismo paso; con un CERO compartido, lo reubica con las fechas del árbol
+  const ultimo = useRef({ rangoLocal, cero: comp.s.cero, tipo: comp.equipo });
+  ultimo.current = { rangoLocal, cero: comp.s.cero, tipo: comp.equipo };
+  const cambiarPestana = useCallback((esDash: boolean, conservar = false) => {
+    enDash.current = esDash;
+    const u = ultimo.current;
+    if (!conservar && !esDash && u.rangoLocal && u.cero && u.tipo === 'CEROS') {
+      setConArbol(true);
+      setCambio((n) => n + 1);
+    }
+    setLocalE(null);
+    if (!conservar) setE(({ comp: c }) => ({ comp: c, loc: null }));
+  }, []);
 
-  // Al cambiar la fecha local con un CERO elegido: el CERO se queda y el árbol pasa a la línea (o banco) donde trabajó en esas fechas
-  const consulta = cambio !== atendido && rangoLocal && equipo === 'CEROS' && seleccion.cero ? { cero: seleccion.cero, desde: inicioDiaUtc(rangoLocal.desde), hasta: finExclusivoUtc(rangoLocal.hasta) } : null;
+  // Al cambiar la fecha local con un CERO elegido: el CERO se queda y la pestaña pasa a la línea (o banco) donde trabajó en esas fechas.
+  // Al quitarse (conArbol) se corrige la compartida, para que la línea valga en todas las pestañas
+  const quien = conArbol ? comp : ef;
+  const consulta = cambio !== atendido && (rangoLocal || conArbol) && quien.equipo === 'CEROS' && quien.s.cero ? { cero: quien.s.cero, desde: inicioDiaUtc(rango.desde), hasta: finExclusivoUtc(rango.hasta) } : null;
   const estCero = useBackend(consulta ? `cero|${cambio}|${consulta.cero}|${consulta.desde}|${consulta.hasta}` : null, (sg) => fetchPeriodoCero(consulta!.cero, { desde: consulta!.desde, hasta: consulta!.hasta }, sg));
-  const { cero: ceroSel, linea: lineaSel, banco: bancoSel } = seleccion;
+  const { cero: ceroSel, linea: lineaSel, banco: bancoSel } = quien.s;
   useEffect(() => {
     if (cambio === atendido) return;
-    if (!consulta) return setAtendido(cambio); // nada que ubicar (sin CERO, o la fecha local ya no existe)
-    if (estCero.status === 'error') return setAtendido(cambio);
+    const fin = () => {
+      setAtendido(cambio);
+      setConArbol(false);
+    };
+    if (!consulta) return fin(); // nada que ubicar (sin CERO, o la fecha local ya no existe)
+    if (estCero.status === 'error') return fin();
     if (estCero.status !== 'data') return;
-    setAtendido(cambio);
+    fin();
     const ep = estCero.data?.enPeriodo;
     const lin = ep ? ep.linea ?? ep.lugarLinea ?? null : null;
     const ban = ep && !lin ? ep.banco ?? null : null;
-    if (ceroSel && (lin || ban) && (lin !== lineaSel || (!lin && ban !== bancoSel))) elegirCero(ceroSel, lin ? { linea: lin } : { banco: ban }, 'conservar');
-  }, [cambio, atendido, consulta, estCero, ceroSel, lineaSel, bancoSel, elegirCero]);
+    if (!ceroSel || !(lin || ban) || (lin === lineaSel && (!!lin || ban === bancoSel))) return;
+    const u = lin ? { linea: lin } : { banco: ban };
+    setE(({ comp: c, loc: l }) => (conArbol ? { comp: aCero(c, ceroSel, u, 'conservar'), loc: l } : { comp: c, loc: aCero(l ?? c, ceroSel, u, 'conservar') }));
+  }, [cambio, atendido, consulta, estCero, conArbol, ceroSel, lineaSel, bancoSel]);
 
   const valor = useMemo(
-    () => ({ rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos, cajaTramo, setCajaTramo }),
-    [rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, redNodos, cajaTramo],
+    () => ({ rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, seleccionArbol, seleccionCompartida, hayLocal: !!loc, irAArbol, cambiarPestana, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, setRedSel, redNodos, setRedNodos, cajaTramo, setCajaTramo }),
+    [rango, rangoArbol, setRango, rangoLocal, setRangoLocal, quitarRangoLocal, lineaElegida, equipo, elegirEquipo, seleccion, seleccionArbol, seleccionCompartida, loc, irAArbol, cambiarPestana, rangoInicial, irA, elegirCero, ceroFijado, elegirTramo, limpiar, enFechaInicial, periodo, setPeriodo, momento, redSel, redNodos, cajaTramo],
   );
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }

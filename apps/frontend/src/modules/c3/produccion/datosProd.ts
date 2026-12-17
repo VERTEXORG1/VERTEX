@@ -55,3 +55,20 @@ export function lineaResaltada(R: RespuestaProduccionC3, linea: number | null, c
   if (!cero) return null;
   return R.flujo.filas.slice(0, 6).find((f) => f.lote?.ceros?.some((c) => c.cero === cero))?.linea ?? null;
 }
+
+/**
+ * Respuesta provisional al elegir un lote: copia de la base donde la fila de la línea del lote toma de su `lotesMes[]`
+ * lo ya conocido (igual que el servidor, c3.service.ts); ppm y CEROS del lote no se conocen: null / vacío.
+ * null si el lote no está en la base.
+ */
+export function respuestaProvisional(base: RespuestaProduccionC3, loteId: number): RespuestaProduccionC3 | null {
+  const f0 = base.flujo.filas.find((f) => f.lotesMes?.some((l) => l.loteId === loteId));
+  const l = f0?.lotesMes?.find((x) => x.loteId === loteId);
+  if (!f0 || !l) return null;
+  const estado = base.lotes.find((x) => x.loteId === loteId)?.estado ?? (f0.lote?.loteId === loteId ? f0.lote.estado : '');
+  const fila: FilaFlujo = {
+    ...f0, ppm: null, formato: l.formato || null, m2: l.m2, m2Total: l.m2Total, kwh: l.kwh, kwhPorM2: l.kwhPorM2, loteElegidoId: loteId,
+    lote: { loteId, codigo: l.codigo, producto: l.producto, formato: l.formato, estado, avancePct: l.avance, avancePrevioPct: l.avancePrevio, ceros: [] },
+  };
+  return { ...base, flujo: { ...base.flujo, filas: base.flujo.filas.map((f) => (f === f0 ? fila : f)) } };
+}

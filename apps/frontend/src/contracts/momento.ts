@@ -15,6 +15,8 @@ export interface CeroMomento {
   cajaCodigo: string | null;
   /** El CERO estuvo encendido en el período (o en los últimos 15 min si es «ahora») */
   activoEnPeriodo: boolean;
+  /** En marcha en el último instante del período (regla de la ficha); si falta, se usa activoEnPeriodo */
+  enMarchaAlCierre?: boolean;
   lote: LoteMomento | null;
   horasEnMarcha: number | null;
   /** Instante UTC (ISO) de la última lectura */

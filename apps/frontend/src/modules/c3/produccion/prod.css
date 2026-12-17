@@ -72,29 +72,14 @@
 @media (prefers-reduced-motion:reduce){.prd-raiz *,.prd-raiz *::before,.prd-raiz *::after{animation:none!important;transition:none!important}}
 
 /* ---- Franja fija (portal fuera de .prd-raiz; boceto 172-193): cajas angostas a la izquierda y subpestañas como .seg ---- */
-.prdFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
-  display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f)}
-.prdFranja *{box-sizing:border-box}
-.prdCajas{display:flex;flex:none;align-self:center;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;background:none;overflow:hidden}
-.prdCajas>div{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:0 14px;border-left:1px solid #24363E;min-width:92px;white-space:nowrap}
+.prdCajas{flex:0 1 auto;min-width:0;align-self:center}
+.prdCajas>div{display:flex;flex-direction:column;justify-content:center;gap:0;padding:0 14px;border-left:1px solid #24363E;min-width:92px;white-space:nowrap}
 .prdCajas>div:first-child{border-left:0}
-.prdCajas>div:not(:first-child){align-items:center;text-align:center}
-.prdCajas small{display:block;font-size:9.5px;line-height:1;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prdCajas b{display:block;font:600 16px/1.1 var(--m);white-space:nowrap}
-.prdCajas i{display:inline;margin:0 0 0 8px;font-family:var(--f);font-weight:400;font-style:normal;font-size:10.5px;line-height:1.1;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prdCajas .prd-btn{display:block;font:12px/16px var(--f);padding:1px 10px;color:var(--dat)}
-.prdSeg{display:flex;flex:none;margin-left:auto;border:1px solid var(--ln2);border-radius:3px;overflow:hidden}
-.prdSeg button{flex:none;width:clamp(108px,8.5vw,150px);padding:10px 6px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;border-right:1px solid var(--ln2);cursor:pointer;color:var(--mute)}
-.prdSeg button:last-child{border-right:0}
-.prdSeg button:hover{color:var(--ink,#DCE6E2)}
-.prdSeg button.on{background:var(--pan2);color:var(--ink,#DCE6E2);box-shadow:inset 0 -2px 0 var(--dat)}
-@media (max-width:1600px){.prdSeg button{padding:9px 3px;font-size:11.5px;width:clamp(108px,8.1vw,150px)}.prdCajas>div{padding:0 10px}}
+@media (max-width:1600px){.prdCajas>div{padding:0 10px}}
 .c3claro .prdCajas{background:#fff;border-color:#d3dde6}
 .c3claro .prdCajas>div{border-left-color:#d3dde6}
-.c3claro .prdCajas small,.c3claro .prdCajas i{color:#4a5b69}
+.c3claro .prdCajas small{color:#4a5b69}
 .c3claro .prdCajas b{color:#0d2b38}
-.c3claro .prdSeg button.on{background:#D6E4F0;color:#1F3864}
-.c3claro .prdSeg button{color:#3d4f5c}
 
 /* ---- Caja del lote con flecha ▾ (lista de lotes de la línea) ---- */
 .prd-raiz [data-lcaja]:focus,.prd-raiz [data-lflecha]:focus{outline:none}
@@ -104,5 +89,4 @@
 .prd-div{stroke:#DCE6E2;stroke-opacity:.45;stroke-width:1;fill:none}
 .prd-pct{fill:#FFFFFF}
 .prd-pctf{fill:#9FB3B4}
-.prdCajas>div.prdM2{min-width:0;padding-right:16px}
-.prdCajas b.prdFrase{display:flex;align-items:baseline;gap:22px}
+.prdCajas>div.prdM2{width:clamp(190px,16vw,270px);min-width:0;overflow:hidden}

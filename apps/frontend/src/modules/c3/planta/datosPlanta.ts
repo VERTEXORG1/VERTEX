@@ -130,7 +130,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     const ceros = la?.ceros ?? [];
     const mom = momentos?.[n] ?? null;
     const activa = mom?.linea.activaPorCalendario === true;
-    const activoDe = new Map((mom?.ceros ?? []).map((c) => [c.codigo, c.activoEnPeriodo]));
+    const activoDe = new Map((mom?.ceros ?? []).map((c) => [c.codigo, c.enMarchaAlCierre ?? c.activoEnPeriodo]));
     const enviaDe = new Map((mom?.cajas ?? []).map((k) => [k.codigo, k.activaEnPeriodo]));
     const L: LineaP = {
       n, activa, lado: n === 3 || n === 4 || n === 5 ? 2 : 1, cajas: 0,

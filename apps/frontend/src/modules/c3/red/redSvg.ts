@@ -67,10 +67,10 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
     const grupos = lineasPorAp(R);
     const n = grupos.length;
     // Geometría (boceto, ampliada): cada lado de AP ocupa LADO px; con 2 AP el lienzo mide 2040 y el servidor va en x = 1020
-    const LADO = 1020, PASO_X = 94, ANCHO = 86, ALTO = 38, PASO_Y = 110, Y0 = 240;
+    const LADO = 1020, PASO_X = 94, ANCHO = 86, ALTO = 58, PASO_Y = 170, Y0 = 310;
     const W = Math.max(1, n) * LADO;
     const filas = Math.max(3, ...grupos.map((g) => g.lineas.length));
-    const H = Y0 + (filas - 1) * PASO_Y + 70;
+    const H = Y0 + (filas - 1) * PASO_Y + 90;
     const srv = [W / 2, 40];
     let s = `<svg class="sheet" viewBox="0 0 ${W} ${H}" role="img" aria-label="Topología de la red">`;
     s += `<rect x="${srv[0] - 120}" y="${srv[1] - 28}" width="240" height="56" class="hb"/><text x="${srv[0]}" y="${srv[1] - 3}" text-anchor="middle" font-size="16" fill="#DCE6E2">Servidor VERTEX</text><text x="${srv[0]}" y="${srv[1] + 17}" text-anchor="middle" class="lblm" style="font-size:13px">recibe ventanas de 5 min</text>`;
@@ -80,17 +80,17 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
       const lado = gi * LADO;
       const mx = Math.max(1, ...lineas.map((l) => nodosDeLinea(R, l).length));
       // AP centrado sobre sus nodos (los de la fila más larga)
-      const ax = lado + 112 + ((mx - 1) * PASO_X) / 2, ay = 140;
+      const ax = lado + 112 + ((mx - 1) * PASO_X) / 2, ay = 150;
       const an = `${ap.nombre}${ap.lado ? ' · ' + ap.lado : ''}`;
       const pa = `M${ax} ${ay - 20}C${ax} 80 ${srv[0]} 110 ${srv[0]} ${srv[1] + 28}`;
       s += `<path d="${pa}" class="netl"/>` + paquete(pa, 2.2, beg) + paquete(pa, 2.2, beg + 1.1);
-      const aw = Math.max(220, Math.ceil(an.length * 9.6) + 28);
-      s += `<g><title>${esc(an)}</title><rect x="${ax - aw / 2}" y="${ay - 22}" width="${aw}" height="44" class="hb"/><text x="${ax}" y="${ay + 6}" text-anchor="middle" font-size="16" fill="#A98BFF">${esc(an)}</text></g>`;
+      const aw = Math.max(220, Math.ceil(an.length * 10.8) + 28);
+      s += `<g><title>${esc(an)}</title><rect x="${ax - aw / 2}" y="${ay - 22}" width="${aw}" height="44" class="hb"/><text x="${ax}" y="${ay + 6}" text-anchor="middle" font-size="18" fill="#A98BFF">${esc(an)}</text></g>`;
       lineas.forEach((ln, li) => {
         const y = Y0 + li * PASO_Y;
         const op = E.linea != null && E.linea !== ln ? '0.3' : '1';
         const apag = lineaApagada(R, ln);
-        s += `<g data-linea-red="${ln}"${apag ? ' data-apagada="1"' : ''} opacity="${op}"><text x="${lado + 20}" y="${y + 7}" font-family="Consolas,monospace" font-weight="700" font-size="20" fill="${apag ? '#5B6B70' : LCOLV[ln] ?? '#5B6B70'}">L${ln}</text>`;
+        s += `<g data-linea-red="${ln}"${apag ? ' data-apagada="1"' : ''} opacity="${op}"><text x="${lado + 20}" y="${y + 8}" font-family="Consolas,monospace" font-weight="700" font-size="24" fill="${apag ? '#5B6B70' : LCOLV[ln] ?? '#5B6B70'}">L${ln}</text>`;
         nodosDeLinea(R, ln).forEach((k, j) => {
           const nx = lado + 112 + j * PASO_X, ny = y;
           const sin = !apag && k.estado === 'sin';
@@ -101,7 +101,7 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
           if (!sin && !apag) s += paquete(pth, 3 + (j % 3) * 0.4, (beg += 0.37) % 5, '#A98BFF', 2.6);
           if (foco) s += `<rect x="${nx - ANCHO / 2 - 5}" y="${ny - ALTO / 2 - 5}" width="${ANCHO + 10}" height="${ALTO + 10}" rx="4" fill="rgba(43,224,240,.08)" stroke="#2BE0F0" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #2BE0F0)" data-foco="${k.nodoNum}"/>`;
           s += `<g class="tm" data-red="${k.nodoNum}" role="button" tabindex="0" aria-label="${esc(k.nombre)}"><rect x="${nx - ANCHO / 2}" y="${ny - ALTO / 2}" width="${ANCHO}" height="${ALTO}" rx="2" fill="#0F1C22" stroke="${col}" stroke-width="1.4" ${sin ? 'class="blink"' : ''}/>
-          <text x="${nx}" y="${ny - 2}" text-anchor="middle" font-family="Consolas,monospace" font-size="14" style="font-size:14px" fill="${apag ? '#86999A' : '#DCE6E2'}">${esc(k.caja ?? k.nombre)}</text><text x="${nx}" y="${ny + 14}" text-anchor="middle" class="lblm" style="font-size:13px" fill="${col}">${apag ? 'apagada' : sin ? 'sin señal' : dbm(k.rssiAhora)}</text></g>`;
+          <text x="${nx}" y="${ny - 4}" text-anchor="middle" font-family="Consolas,monospace" font-size="18" style="font-size:18px" fill="${apag ? '#86999A' : '#DCE6E2'}">${esc(k.caja ?? k.nombre)}</text><text x="${nx}" y="${ny + 17}" text-anchor="middle" class="lblm" style="font-size:15px" fill="${col}">${apag ? 'apagada' : sin ? 'sin señal' : dbm(k.rssiAhora)}</text></g>`;
           if (sin) {
             const w = k.cola == null ? 0 : Math.max(0, Math.min(ANCHO, (k.cola / 864) * ANCHO * 6));
             s += `<rect x="${nx - ANCHO / 2}" y="${ny + ALTO / 2 + 6}" width="${ANCHO}" height="6" fill="#1F3038"/><rect x="${nx - ANCHO / 2}" y="${ny + ALTO / 2 + 6}" width="${w}" height="6" fill="#F6B83C"/><text x="${nx}" y="${ny + ALTO / 2 + 28}" text-anchor="middle" class="lblm" style="font-size:12px" fill="#F6B83C">${fx(k.cola)} en memoria</text>`;
@@ -150,7 +150,7 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
       const cAhora = apag ? 'var(--mute)' : k.estado === 'sin' ? 'var(--err)' : k.rssiAhora != null && k.rssiAhora < RSSI_DEBIL ? 'var(--warn)' : 'inherit';
       return `<tr class="ck${E.sel === k.nodoNum ? ' sel' : ''}" data-red="${k.nodoNum}"><td>${esc(k.nombre)}</td><td>${k.linea == null ? '—' : 'L' + k.linea} · ${esc(apDe(k))}</td><td class="r" style="color:${cAhora}">${ahora}</td><td class="r">${dbm(k.rssiProm)}</td><td class="r">${dbm(k.rssiMin)}</td><td class="r">${fx(k.ventanasBajo)}</td><td class="f" style="color:${mal ? 'var(--warn)' : 'var(--mute)'}">${k.rssiProm == null ? '—' : mal ? 'Repotenciar: repetidor o mover el AP' : 'ok'}</td></tr>`;
     });
-    return `<table class="tabla"><thead><tr><th>Nodo</th><th>Línea · AP</th><th class="r">RSSI ahora</th><th class="r">RSSI promedio (mes)</th><th class="r">RSSI mínimo</th><th class="r">Ventanas &lt; −75 dBm</th><th>Sugerencia</th></tr></thead><tbody>${filas.join('')}</tbody></table>`;
+    return `<table class="tabla"><thead><tr><th>Nodo</th><th>Línea · AP</th><th class="r">RSSI ahora</th><th class="r">RSSI promedio</th><th class="r">RSSI mínimo</th><th class="r">Ventanas &lt; −75 dBm</th><th>Sugerencia</th></tr></thead><tbody>${filas.join('')}</tbody></table>`;
   }
 
   function vista(): string {
@@ -158,8 +158,8 @@ export function crearRed(R: RespuestaRedC3, E: EstadoRed) {
     const carga = E.cargando ? '<p class="nota">Cargando…</p>' : '';
     return `${carga}<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Topología · nodo → punto de acceso → servidor${selN ? ' · resaltado: ' + esc(selN) : ''}</span>${topologia()}</div>${receptorPlano()}
     <div class="sec">Interrupciones · últimos 7 días (energía separada de red)</div><div class="marco" style="padding:8px">${interrupciones()}</div>
-    <div class="sec">RSSI por nodo · tabla para medir dónde repotenciar (LecturasNodo5min.rssi_prom_dbm · ResumenDiarioCaja.rssi_min · ventanas &lt; −75 dBm)</div>
-    <div class="lista" style="padding:4px 8px;max-height:340px;overflow:auto">${tabla()}</div>`;
+    <div class="sec">Señal Wi-Fi por nodo</div>
+    <div class="lista rdTab">${tabla()}</div>`;
   }
 
   return { vista };

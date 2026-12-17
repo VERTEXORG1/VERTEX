@@ -8,13 +8,13 @@ import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
 import { accionLote, cargarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
 import type { Carga } from '../consola/produccion/produccion.service';
-import { Desplegable, ListaFlotante } from './desplegable';
+import { ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
-import { diaCol, mesDePeriodo, mesesLista, nombreYm, rangoMes } from './energia/datosEnergia';
+import { BotonFechas, fechasDe } from './BotonFechas';
+import { diaCol } from './energia/datosEnergia';
 import { EnFranja } from './franja';
-import { SelectorMes } from './recorrido';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, mesNombre } from './produccion/datosProd';
+import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
 import { conM, useMotores } from './motores';
@@ -312,19 +312,18 @@ interface Props {
   onLote?: (id: number | null) => void;
   /** Elegir línea desde la franja o el dibujo (null: todas, es la misma selección del árbol) */
   onLinea?: (linea: number | null) => void;
-  /** Mes elegido en el desplegable (cambia el período global) */
-  onMes?: (ym: string) => void;
+  /** Fechas elegidas en el calendario (día, rango o mes): cambian solo la fecha local de la pestaña */
+  onRango?: (desde: string, hasta: string) => void;
 }
 
 /** Producción: reproducción fiel de la pestaña «05 · PRODUCCIÓN» del boceto C3 con datos de la API */
-export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero, loteSel = null, base = null, onLote, onLinea, onMes }: Props) {
+export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero, loteSel = null, base = null, onLote, onLinea, onRango }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('flujo');
   // Fila pulsada para el detalle; vale solo mientras no cambie el lote elegido (al elegir otro, manda el elegido)
   const [clicE, setClicE] = useState<{ id: number; sel: number | null } | null>(null);
   const clic = clicE && clicE.sel === loteSel ? clicE.id : null;
   const setClic = (id: number | null) => setClicE(id == null ? null : { id, sel: loteSel });
-  const [mesAbierto, setMesAbierto] = useState(false);
   const [cajaAb, setCajaAb] = useState<CajaAbierta | null>(null);
   const [rh, setRh] = useState(98.5);
   const raiz = useRef<HTMLDivElement>(null);
@@ -333,8 +332,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
   const loteId = clic ?? loteSel ?? loteDeRes;
   const flujo = useMemo(() => flujoHtml(R, { linea, cero, loteId, momentoActiva, rh }), [R, linea, cero, loteId, momentoActiva, rh]);
   const hecho = onHecho ?? (() => undefined);
-  // La lista de la flecha y el menú de mes se cierran con clic fuera y Escape (el Escape no llega a «limpiar» de C3Page)
-  useCierraAfuera(mesAbierto, () => setMesAbierto(false), '[data-endrop]');
+  // La lista de la flecha se cierra con clic fuera y Escape (el Escape no llega a «limpiar» de C3Page); el calendario lo hace por su cuenta
   useCierraAfuera(cajaAb != null, () => setCajaAb(null), '[data-encaja],[data-lcaja]');
   useEffect(() => {
     if (!cajaAb) return;
@@ -342,7 +340,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     window.addEventListener('resize', c);
     return () => window.removeEventListener('resize', c);
   }, [cajaAb]);
-  const cambiarSub = (k: string) => { setSub(k); setMesAbierto(false); setCajaAb(null); };
+  const cambiarSub = (k: string) => { setSub(k); setCajaAb(null); };
   const salirDelLote = () => { setCajaAb(null); setClic(null); onLote?.(null); };
   const alClic = (ev: MouseEvent<HTMLDivElement>) => {
     const t = ev.target as Element;
@@ -352,7 +350,6 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
       // Flecha ▾: abre (o cierra) la lista de lotes de la línea
       const n = Number(lc.getAttribute('data-lcaja'));
       const b = lc.getBoundingClientRect();
-      setMesAbierto(false);
       setCajaAb((a) => (a?.n === n ? null : { n, left: Math.max(8, Math.min(b.left, window.innerWidth - 328)), minW: b.width, t: b.top, b: b.bottom }));
       return;
     }
@@ -403,63 +400,39 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     return () => ro.disconnect();
   }, [sub, ajustar]);
   const F = R.flujo, P = R.programa;
-  const hoy = diaCol(Date.now());
   // Sin período global (pruebas aisladas) se toma el mes de la respuesta
-  const mp = periodo ? mesDePeriodo(periodo, hoy) : { ym: datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : hoy.slice(0, 7), texto: '' };
-  const meses = mesesLista(hoy);
+  const ymAlt = datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : null;
+  const { etq: etqFecha } = fechasDe(periodo, ymAlt);
   const fuente = base ?? (loteSel == null ? datos : null) ?? datos;
   const filaCaja = cajaAb ? (fuente?.flujo.filas.find((f) => f.linea === cajaAb.n) ?? null) : null;
   const lotesCaja = filaCaja?.lotesMes ?? [];
-  const caja = (t: string, b: React.ReactNode, i?: string, color?: string) => (
-    <div key={t} title={`${t}: ${typeof b === 'string' || typeof b === 'number' ? b : ''}${i ? ` · ${i}` : ''}`}>
-      <small>{t}</small><b style={color ? { color } : undefined}>{b}{i != null && <i>{i}</i>}</b>
-    </div>
-  );
+  // «Todos los lotes»: totales de la línea de la respuesta sin lote (si no existe, nulos)
+  const filaTodos = cajaAb ? ((base ?? (loteSel == null ? datos : null))?.flujo.filas.find((f) => f.linea === cajaAb.n) ?? null) : null;
   // Recuadro de m²: todas las líneas; con línea elegida, esa línea; con lote elegido, ese lote (siempre del mes de la pestaña)
   const loteElegido = clic ?? loteSel;
   const loteMes = loteElegido != null ? (fuente?.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteElegido) ?? null) : null;
   const filaLinea = linea != null ? (datos?.flujo.filas.find((f) => f.linea === linea) ?? null) : null;
-  let tituloM2 = 'm² del mes (líneas activas)', valorM2: number | null | undefined = (base ?? datos)?.flujo.m2Total ?? F.m2Total;
+  let tituloM2 = 'Todas las líneas', valorM2: number | null | undefined = (base ?? datos)?.flujo.m2Total ?? F.m2Total;
   if (loteElegido != null) {
     tituloM2 = loteMes ? `${loteMes.producto} · ${loteMes.codigo}` : `Lote ${loteElegido}`;
     valorM2 = loteMes?.m2Total ?? (datos?.flujo.filas.find((f) => f.loteElegidoId === loteElegido)?.m2Total ?? null);
   } else if (linea != null) {
-    tituloM2 = `Línea ${linea}`;
+    tituloM2 = `Línea ${linea} · todos los lotes`;
     valorM2 = filaLinea?.m2Total ?? null;
   }
-  const cajas: React.ReactNode[] =
-    sub === 'flujo' ? [(
-      <div key="m2" className="prdM2" title={`${tituloM2}: ${fx(valorM2)} m² en ${mp.ym ? nombreYm(mp.ym) : mp.texto}`}>
-        <small>{tituloM2}</small>
-        <b className="prdFrase"><span>{fx(valorM2)} m²</span><SelectorMes ym={mp.ym} texto={mp.texto} onMes={(ym) => { salirDelLote(); onMes?.(ym); }} /></b>
-      </div>
-    )]
-      : sub === 'lotes' ? [
-        caja(P ? mesNombre(P.mes) : 'Programa', P ? P.estado : '—', P?.confirmadoEn ? `programa 🔒 desde ${formatearDiaMes(P.confirmadoEn)}` : 'sin programa', 'var(--ok)'),
-        caja(R.meses.map(mesNombre).join(' · ') || 'Período', F.mesCerrado ? 'Cerrado' : 'Abierto', F.mesCerrado ? 'archivo del mes' : 'mes en curso'),
-        <div key="Nuevo"><small>Nuevo</small><b><button type="button" className="prd-btn prd-pri" {...dis}>+ Abrir lote</button></b></div>,
-      ]
-        : sub === 'editar' ? [caja('Programa', P ? mesNombre(P.mes) : '—'), caja('Filas', P ? Math.min(P.filas.length, MAX_FILAS) : 0), caja('Modificaciones', Math.min(R.modificaciones.length, MAX_FILAS))]
-          : [];
   return (
     <>
       <EnFranja>
-        <div className="prdFranja">
-          {cajas.length > 0 && <div className="prdCajas">{cajas}</div>}
-          {sub !== 'flujo' && (
-            <div className="enSel">
-              <Desplegable abierto={mesAbierto} onAbrir={() => { setCajaAb(null); setMesAbierto((a) => !a); }} rotulo="Mes" clase="enMes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
-                {meses.map((ym) => (
-                  <button key={ym} type="button" role="menuitem" className={`enIt${ym === mp.ym ? ' x' : ''}`} onClick={() => { salirDelLote(); onMes?.(ym); setMesAbierto(false); }}>
-                    <span>{ym === mp.ym ? '✓ ' : ''}{nombreYm(ym)}</span>
-                    {ym === hoy.slice(0, 7) && <small>en curso</small>}
-                  </button>
-                ))}
-              </Desplegable>
+        <div className="prdFranja frFila">
+          <div className="prdCajas">
+            <div className="prdM2" title={`${tituloM2}: ${fx(valorM2)} m² en ${etqFecha}`}>
+              <small>{tituloM2}</small>
+              <b>{fx(valorM2)} m²</b>
             </div>
-          )}
-          <div className="prdSeg">
-            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={sub === k ? 'on' : ''} onClick={() => cambiarSub(k)}>{n}</button>)}
+          </div>
+          <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setCajaAb(null)} onRango={(d, h) => { salirDelLote(); onRango?.(d, h); }} />
+          <div className="frSubs">
+            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>)}
           </div>
         </div>
       </EnFranja>
@@ -475,6 +448,10 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
       </div>
       {sub === 'flujo' && cajaAb && (
         <ListaFlotante caja={cajaAb} etiqueta={`Lotes de la línea ${cajaAb.n}`} dep={lotesCaja.length}>
+          <button type="button" role="menuitem" className={`enIt${loteSel == null ? ' x' : ''}`} onClick={() => { const n = cajaAb.n; salirDelLote(); if (n !== linea) onLinea?.(n); }}>
+            <span>{loteSel == null ? '✓ ' : ''}Todos los lotes</span>
+            <b>{fx(filaTodos?.m2Total)} m² · {fx(filaTodos?.kwh)} kWh</b>
+          </button>
           {lotesCaja.map((l) => {
             const x = loteSel === l.loteId;
             return (
@@ -501,19 +478,24 @@ export function ProduccionC3({ onRango }: { onRango?: (desde: string, hasta: str
   const clave = `${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`;
   const [elegido, setElegido] = useState<{ id: number; clave: string } | null>(null);
   const loteEf = elegido && elegido.clave === clave ? elegido.id : null;
-  const baseRef = useRef<RespuestaProduccionC3 | null>(null);
-  const est = useBackend(`prodc3|${clave}|${loteEf ?? ''}|${n}`, (s) => fetchProduccionC3(periodo, loteEf, s));
-  const datos = est.status === 'data' ? est.data : null;
-  // Las listas de lotes salen de la última respuesta sin lote elegido (del mismo período)
-  if (datos && loteEf == null) baseRef.current = datos;
-  const base = baseRef.current && baseRef.current.desde === (datos?.desde ?? baseRef.current.desde) ? baseRef.current : null;
+  // Última respuesta sin lote: su clave es la del período COMPLETO (desde y hasta) y la recarga `n` con que se pidió
+  const baseRef = useRef<{ clave: string; n: number; r: RespuestaProduccionC3 } | null>(null);
+  const fresca = baseRef.current?.clave === clave && baseRef.current.n === n;
+  // Sin lote y con la base al día no se vuelve a pedir
+  const est = useBackend(loteEf == null && fresca ? null : `prodc3|${clave}|${loteEf ?? ''}|${n}`, (s) => fetchProduccionC3(periodo, loteEf, s));
+  const real = est.status === 'data' ? est.data : null;
+  if (real && loteEf == null) baseRef.current = { clave, n, r: real };
+  // Las listas de lotes salen de la base, solo si es del mismo período
+  const base = baseRef.current?.clave === clave ? baseRef.current.r : null;
+  // Con lote: mientras llega la real, una provisional hecha de la base; si la petición falla no se deja nada (sale el error)
+  const datos = est.status === 'error' ? null : real ?? (loteEf == null ? base : base && loteEf != null ? respuestaProvisional(base, loteEf) : null);
   const lineaLote = loteEf != null ? (base ?? datos)?.flujo.filas.find((f) => f.lotesMes?.some((l) => l.loteId === loteEf))?.linea ?? null : null;
   const salir = useCallback(() => setElegido(null), []);
   // Si en el árbol se elige otra línea distinta a la del lote, se sale del lote
   useEffect(() => { if (loteEf != null && seleccion.linea != null && lineaLote != null && lineaLote !== seleccion.linea) salir(); }, [loteEf, seleccion.linea, lineaLote, salir]);
   return (
     <>
-      <ProduccionVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} onHecho={() => setN((x) => x + 1)}
+      <ProduccionVista datos={datos} cargando={est.status === 'loading'} onHecho={() => setN((x) => x + 1)}
         linea={seleccion.linea} cero={seleccion.cero} periodo={periodo} momentoActiva={!!momento && momento.ceros.length > 0}
         onCero={(c, l) => elegirCero(c, { linea: l })}
         loteSel={loteEf} base={base}
@@ -524,7 +506,7 @@ export function ProduccionC3({ onRango }: { onRango?: (desde: string, hasta: str
           if (l && seleccion.linea !== l.linea) irA({ linea: l.linea });
         }}
         onLinea={(l) => { if (l == null || l !== lineaLote) salir(); irA({ linea: l }); }}
-        onMes={(ym) => { salir(); const g = rangoMes(ym, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }} />
+        onRango={(d, h) => { salir(); onRango?.(d, h); }} />
       {est.status === 'error' && (
         <p className="prd-aviso" role="alert" style={{ margin: '4px 12px' }}>
           {est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}

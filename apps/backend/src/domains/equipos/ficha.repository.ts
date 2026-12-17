@@ -111,7 +111,6 @@ export interface FilaSerieMotor extends FilaSerie {
 export interface FilaMantenimiento {
   cada_horas: number | null;
   cada_dias: number | null;
-  horas_ciclo: number | null;
 }
 export interface FilaOrden {
   codigo: string;
@@ -139,6 +138,8 @@ export interface DatosFicha {
   /** Una serie por motor (inversor), mismos cubos que `serie` */
   serieMotor?: FilaSerieMotor[];
   mantenimiento: FilaMantenimiento | null;
+  /** Ultimo instante <= hasta con seg_marcha > 0 de cualquier inversor del CERO, sin limite inferior */
+  ultimaMarcha?: Date | null;
   ultimaOrden: FilaOrden | null;
   componentes: FilaComponente[];
 }
@@ -295,17 +296,13 @@ const SQL_SERIE_HORA = SERIE_SELECT(CUBO_HORA);
 const SQL_SERIE_MOTOR_5MIN = SERIE_MOTOR_SELECT(CUBO_5MIN);
 const SQL_SERIE_MOTOR_HORA = SERIE_MOTOR_SELECT(CUBO_HORA);
 
-// Plan y horas desde el ultimo mantenimiento que reinicia ciclo (vista del ciclo de mantenimiento).
-// horas_ciclo de la vista suma los motores: aquí, horas de la máquina (una vez por instante, como Mantenimiento). Si el detalle de meses viejos ya se
-// borró, mandan las sesiones del motor que más marchó.
+// Plan de mantenimiento; las horas y dias del ciclo al corte salen de domains/mantenimiento (cicloDeCero).
 const SQL_MANT = `
-SELECT TOP 1 c.cada_horas, c.cada_dias, CAST((CASE WHEN ISNULL(m.seg, 0) >= ISNULL(s.seg, 0) THEN ISNULL(m.seg, 0) ELSE s.seg END) / 3600.0 AS DECIMAL(10, 2)) AS horas_ciclo
-FROM dbo.vw_CicloEquipo_v2 c
-OUTER APPLY (SELECT SUM(g.seg) AS seg FROM (SELECT MAX(CAST(l.seg_marcha AS BIGINT)) AS seg FROM v2.LecturasInversor5min l
-             WHERE l.equipo_num = @equipo_num AND l.instante >= c.ciclo_inicio GROUP BY l.instante) g) m
-OUTER APPLY (SELECT MAX(k.seg) AS seg FROM (SELECT SUM(CAST(q.seg_marcha AS BIGINT)) AS seg FROM v2.SesionesMarcha q
-             WHERE q.equipo_num = @equipo_num AND q.estado IN ('ASIGNADA', 'ASOCIADA_A_MANO') AND q.inicio >= c.ciclo_inicio GROUP BY q.motor_id) k) s
-WHERE c.equipo_num = @equipo_num`;
+SELECT TOP 1 c.cada_horas, c.cada_dias FROM dbo.vw_CicloEquipo_v2 c WHERE c.equipo_num = @equipo_num`;
+
+// Ultima marcha: instante mas reciente <= hasta con algun inversor en marcha, sin limite inferior (si estuvo apagado todo el periodo, da la anterior).
+const SQL_ULTIMA_MARCHA = `
+SELECT TOP 1 li.instante FROM v2.LecturasInversor5min li WHERE li.equipo_num = @equipo_num AND li.instante <= @hasta AND li.seg_marcha > 0 ORDER BY li.instante DESC`;
 
 const SQL_ORDEN = `
 SELECT TOP 1 COALESCE(im.numero_sap, CONVERT(VARCHAR(36), im.intervencion_num)) AS codigo,
@@ -334,7 +331,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       }
       return (await rq.query(texto)).recordset as unknown as T[];
     };
-    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor, sondaH] = await Promise.all([
+    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor, sondaH, marcha] = await Promise.all([
       consulta<{ rol: string }>(SQL_ROL),
       consulta<FilaMotor>(SQL_MOTORES),
       consulta<FilaSonda>(SQL_SONDAS),
@@ -351,6 +348,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       consulta<FilaUltima>(SQL_ULTIMAS, true),
       consulta<FilaSerieMotor>(porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN, true),
       consulta<FilaSondaHist>(SQL_SONDA_HIST),
+      consulta<{ instante: Date }>(SQL_ULTIMA_MARCHA),
     ]);
     return {
       rol: rol[0]?.rol ?? null,
@@ -367,6 +365,7 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       serie,
       serieMotor,
       mantenimiento: mant[0] ?? null,
+      ultimaMarcha: marcha[0]?.instante ?? null,
       ultimaOrden: orden[0] ?? null,
       componentes: comps,
     };

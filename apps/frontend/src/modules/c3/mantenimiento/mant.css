@@ -80,10 +80,10 @@
 .vxMant .cnt{font:11px var(--m);margin-left:6px;opacity:.8}
 .vxMant .sepa{margin:10px 0 0;font-size:10px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;border-top:1px dashed var(--ln2);padding-top:6px}
 .vxMant .csap{font-size:12.5px}
-.vxMant .csCols{list-style:none;margin:0 0 6px;padding:0;columns:2;font-size:12px}
-.vxMant .csCols li{break-inside:avoid;padding:1px 0}
-.vxMant .csCols small{color:var(--mute);margin-left:6px;font-size:10px}
-.vxMant .csLink{background:none;border:0;padding:0;color:var(--dat);cursor:pointer;font:12px var(--f);text-decoration:underline;margin-bottom:8px}
+/* La ventana toma el ancho de la tabla del Excel */
+.vxMant [role=dialog]:has(.csap){width:min(760px,100%)}
+.vxMant .csPie{display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;font-size:12px;color:var(--mute)}
+.vxMant .csLink{background:none;border:0;padding:0;color:var(--dat);cursor:pointer;font:12px var(--f);text-decoration:underline}
 .vxMant .csDrop{display:block;border:1px dashed var(--ln2);border-radius:3px;padding:12px;text-align:center;cursor:pointer;color:var(--mute);margin:6px 0}
 .vxMant .csDrop.on,.vxMant .csDrop:hover,.vxMant .csDrop:focus-within{border-color:var(--dat);color:var(--ink)}
 .vxMant .csDrop input{position:absolute;opacity:0;width:1px;height:1px}
@@ -92,33 +92,33 @@
 .vxMant .csBien{color:var(--ok);margin:6px 0}
 .vxMant .csErr{margin:4px 0;padding:6px 6px 6px 22px;max-height:160px;overflow:auto;border:1px solid var(--ln2);border-radius:3px;font-size:11.5px}
 .vxMant .csTabla{max-height:220px;overflow:auto;border:1px solid var(--ln2);border-radius:3px}
+.vxMant .csTabla .tabla th{position:sticky;top:0;background:var(--pan2);color:var(--dat);font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;padding:8px 10px;white-space:nowrap}
+.vxMant .csTabla .tabla td{font-size:12px;padding:8px 10px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.vxMant .csTabla .tabla :is(th,td)+:is(th,td){border-left:1px solid var(--ln)}
+.vxMant .csTabla .tabla tbody tr:last-child td{border-bottom:0}
 .vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .vxMant .mes + .grid2{margin-top:0}
 @media (max-width:1440px){.vxMant .grid2{gap:10px}}
 @media (prefers-reduced-motion:reduce){.vxMant *,.vxMant *::before,.vxMant *::after{animation:none!important;transition:none!important}}
 
-/* ---- Franja fija de arriba (portal fuera de .vxMant): 3 cajas informativas + subpestañas, en una fila sin salto ---- */
-.mtFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
-  display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;flex:1;min-width:0;font-family:var(--f)}
-.mtFranja *{box-sizing:border-box}
-.mtCajas{display:flex;flex:0 0 auto;min-width:0;border:1px solid var(--ln2);border-radius:3px;overflow:hidden;background:none}
-.mtCajas>div{flex:1 1 0;min-width:0;padding:4px 12px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
-.mtCajas>div:last-child{border-right:0}
-.mtCajas small{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mtCajas b{display:block;font:600 16px var(--m);white-space:nowrap}
-.mtCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mtSubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:none;margin-left:auto}
-.mtSubs .subc{overflow:hidden;text-overflow:ellipsis}
-.mtSubs .subc{padding:7px 11px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:11.5px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center}
-.mtSubs .subc:hover{color:var(--ink,#DCE6E2)}
-.mtSubs .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+/* Órdenes y Repuestos: la pantalla no se mueve; cada contenedor lleva su scroll, igual al del árbol (.colsc) */
+.vxMant.alto{height:100%;display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
+.vxMant.alto>.mtCuerpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.vxMant .scr{min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.vxMant .lista.scr .tabla th{position:sticky;top:0;background:var(--bg2);z-index:1}
+.vxMant .ordCols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:14px}
+.vxMant .ordCols>div{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vxMant .ordCols .sec{flex:none}
+.vxMant .ordCols .scr{flex:1;padding-right:6px}
+.vxMant .ordCols .scr:focus{outline:none}
 
-/* Recuadro único: título arriba; a la izquierda SAP y VERTEX; a la derecha el selector de mes */
-.mtCajas>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:26px;align-items:center;overflow:visible;padding:3px 16px}
-.mtCajas>div>small{grid-column:1 / -1;letter-spacing:.08em}
-.mtCajas b{font-size:15px;line-height:1.2}
-.mtCajas .mtSin{font-size:14px;color:var(--mute)}
-.mtCajas .mtMes{grid-column:2;grid-row:3;align-self:baseline}
-.mtCajas .mtMes .enDd{align-items:baseline}
-.mtCajas b:nth-of-type(2){grid-row:3;align-self:baseline}
-.mtCajas .mtSin+.mtMes{grid-row:2}
+/* ---- Franja fija de arriba (portal fuera de .vxMant): caja de horas, fecha y subpestañas, en una fila sin salto ---- */
+/* Caja de horas: del ancho de su texto, con 5 mm libres tras la X de VERTEX; mismo alto que la fecha y los botones */
+.mtCajas{flex:none}
+.mtFranja.frFila{gap:8px}
+.mtCajas>div{display:flex;align-items:center;padding:0 5mm 0 10px;white-space:nowrap}
+.frFila .mtCajas b{font-size:13px}
+.mtCajas em{font-style:normal;font-weight:400;color:var(--mute)}
+.mtCajas .mtSin{display:block;font-style:normal;font-size:13px;line-height:1.2;color:var(--mute)}
+
+.mtFecha{display:flex;flex:none}

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { buscarCero, leerFichaRepo } = vi.hoisted(() => ({ buscarCero: vi.fn(), leerFichaRepo: vi.fn() }));
 vi.mock('../ficha.repository', () => ({ buscarCero, leerFicha: leerFichaRepo }));
+const { cicloDeCero } = vi.hoisted(() => ({ cicloDeCero: vi.fn() }));
+vi.mock('../../mantenimiento/mantenimiento.service', () => ({ cicloDeCero }));
 
 import { leerFicha } from '../ficha.service';
 
@@ -17,6 +19,7 @@ const vacio = () => ({
 beforeEach(() => {
   buscarCero.mockReset().mockResolvedValue(CERO);
   leerFichaRepo.mockReset().mockResolvedValue(vacio());
+  cicloDeCero.mockReset().mockResolvedValue({ horasCiclo: null, diasCiclo: null });
 });
 
 describe('leerFicha', () => {
@@ -35,7 +38,8 @@ describe('leerFicha', () => {
     expect(r.componentes).toEqual([]);
     expect(r.baliza).toBeNull();
     expect(r.lugar).toEqual({ vigente: null, historial: [] });
-    expect(r.mantenimiento).toEqual({ plan: null, ultimaOrden: null, horasDesdeMant: null });
+    expect(r.mantenimiento).toEqual({ plan: null, ultimaOrden: null, horasDesdeMant: null, diasCiclo: null });
+    expect(r.ultimaMarcha).toBeNull();
     expect(r.cero).toEqual({ equipoNum: 11, codigo: 'CERO-011', tienePostdata: true, rol: null });
   });
 
@@ -75,12 +79,16 @@ describe('leerFicha', () => {
     leerFichaRepo.mockResolvedValue({
       ...vacio(),
       senales: { ventanas: 12, frec_hz: 59.987, corr_a: 8.123, pot_kw: 3.4567, temp_c: 61.04, bus_v: 310.4, energia_wh: 4200, seg_marcha: 5400, ultima_llegada: D('2026-12-10T14:55:00Z') },
-      mantenimiento: { cada_horas: 500, cada_dias: 90, horas_ciclo: 120.456 },
+      mantenimiento: { cada_horas: 500, cada_dias: 90 },
+      ultimaMarcha: D('2026-12-05T10:05:00Z'),
       ultimaOrden: { codigo: 'OT-1', fecha: D('2026-11-20T00:00:00Z'), tipo: 'PREVENTIVO' },
     });
+    cicloDeCero.mockResolvedValue({ horasCiclo: 120.456, diasCiclo: 85 });
     const r = await leerFicha('CERO-011', {}, AHORA);
+    expect(cicloDeCero).toHaveBeenCalledWith(11, AHORA, AHORA);
+    expect(r.ultimaMarcha).toBe('2026-12-05T10:05:00.000Z');
     expect(r.senales).toEqual({ frecuenciaHz: 59.99, corrienteA: 8.12, potenciaKw: 3.457, temperaturaC: 61, busDcV: 310, energiaKwh: 4.2, horasMarcha: 1.5, ultimaLectura: '2026-12-10T14:55:00.000Z' });
-    expect(r.mantenimiento).toEqual({ plan: { horasPlan: 500, diasPlan: 90 }, ultimaOrden: { codigo: 'OT-1', fecha: '2026-11-20T00:00:00.000Z', tipo: 'PREVENTIVO' }, horasDesdeMant: 120.46 });
+    expect(r.mantenimiento).toEqual({ plan: { horasPlan: 500, diasPlan: 90 }, ultimaOrden: { codigo: 'OT-1', fecha: '2026-11-20T00:00:00.000Z', tipo: 'PREVENTIVO' }, horasDesdeMant: 120.46, diasCiclo: 85 });
   });
 
   it('seriesMotor: una entrada por motor con los mismos nombres y orden que ultimas; serie queda igual', async () => {

@@ -17,6 +17,8 @@ export interface TramoArbol {
   activo: boolean;
   caja_codigo: string | null;
   nodo_mac: string | null;
+  /** Código del equipo (MT-xxx) del motor del tramo; es el «cero» de sus anomalías */
+  equipo_codigo?: string | null;
 }
 
 export interface LineaArbol {

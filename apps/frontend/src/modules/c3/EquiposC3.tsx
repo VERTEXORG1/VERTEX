@@ -104,7 +104,7 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
   const datos = useMemo(() => construirDatos(arbol, planta, equipos, momento ? { [momento.linea.codigo ? Number(momento.linea.codigo.replace(/\D/g, '')) : 0]: momento } : null), [arbol, planta, equipos, momento]);
   const estado: EstadoEq = { eq: cero && datos.CEROS[cero] ? cero : null, sub, pieza };
   const E = useMemo(() => crearEquipos(datos, estado, extraEquipo(estado.eq, momento, ficha, rango)), [datos, cero, sub, pieza, momento, ficha, rango]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fit = !!estado.eq && (!!pieza || sub !== 'resumen');
+  const fit = !!estado.eq;
   const encabezado = E.encabezado();
   const html = tramo != null && !estado.eq
     ? `<div class="marco eqvacio"><p class="nota" style="margin:0">No hay ficha para tramos: esta pestaña solo muestra la ficha de un CERO. Tramo ${tramo}${linea ? ` de la línea ${linea}` : ''}.</p></div>`
@@ -124,20 +124,12 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
     raiz.current.querySelectorAll('.esc .pz').forEach((p) => p.classList.toggle('sel', !!pieza && (p as HTMLElement).dataset.pz === pieza));
   }, [E, html, pieza]);
 
-  /* ajustarEqHd del boceto (B:3232-3245): franja de piezas hasta el borde del dibujo, subpestañas sobre la columna derecha,
-     letra de la tarjeta (zoom 1 → 0,62) hasta que quepa sin desplazamiento y letrero «Clic en una pieza» a la altura del motor */
+  /* ajustarEqHd del boceto (B:3232-3245): letra de la tarjeta (zoom 1 → 0,62) hasta que quepa sin desplazamiento */
   useEffect(() => {
     const ajustar = () => {
       const r = raiz.current;
       if (!r) return;
       const q = (sel: string) => r.querySelector(sel) as HTMLElement | null;
-      const f = franja.current;
-      const sb = f && (f.querySelector('.subs') as HTMLElement | null), iz = q('.eqizq'), de = q('.eqder');
-      if (!sb || !iz || !de) return;
-      sb.style.marginLeft = '0';
-      const rd = de.getBoundingClientRect();
-      sb.style.marginLeft = Math.max(0, rd.left - sb.getBoundingClientRect().left) + 'px';
-      sb.style.width = rd.width + 'px';
       const cd = q('.eqgrid.fit #eqcard');
       if (cd) {
         cd.style.setProperty('zoom', '1');
@@ -173,7 +165,7 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
   return (
     <div ref={raiz} className={'vxEquipos' + (fit ? ' fit' : '')} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclear} role="presentation">
       <EnFranja>
-        <div ref={refFranja} className="vxEquipos eqFranja">
+        <div ref={refFranja} className="vxEquipos eqFranja frFila">
           {caja && <div className="eqCaja">{caja}</div>}
           <div className="eqSubsHost" dangerouslySetInnerHTML={{ __html: encabezado }} />
         </div>

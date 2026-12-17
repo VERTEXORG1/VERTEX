@@ -94,6 +94,8 @@ export async function leerMomento(entrada: EntradaMomento, ahora: Date = new Dat
       caja_num: c.caja_num,
       cajaCodigo: c.caja_codigo,
       activoEnPeriodo: activo,
+      // en marcha en el ultimo instante del periodo (la animacion lo usa; activoEnPeriodo = trabajo en algun momento)
+      enMarchaAlCierre: !!c.en_marcha_cierre,
       lote: activo && loteMayor ? loteJson(loteMayor) : null,
       horasEnMarcha: Math.round(((c.seg_marcha ?? 0) / 3600) * 100) / 100,
       ultimaLectura: c.ultima_llegada ? c.ultima_llegada.toISOString() : null,

@@ -46,6 +46,15 @@ describe('leerMomento', () => {
     expect(r.ceros).toHaveLength(3);
   });
 
+  it('enMarchaAlCierre: trabajo en el periodo pero parado al cierre = activo y no en marcha', async () => {
+    leerRepo.mockResolvedValue({ ...base(), ceros: [cero('CERO-058', 1, 5, { en_marcha_cierre: 0 }), cero('CERO-059', 1, 5, { en_marcha_cierre: 1 }), cero('CERO-060', 1, 0)] });
+    const r = await leerMomento({ linea: 'L1' }, AHORA);
+    const por = Object.fromEntries(r.ceros.map((c) => [c.codigo, c]));
+    expect([por['CERO-058'].activoEnPeriodo, por['CERO-058'].enMarchaAlCierre]).toEqual([true, false]);
+    expect(por['CERO-059'].enMarchaAlCierre).toBe(true);
+    expect(por['CERO-060'].enMarchaAlCierre).toBe(false);
+  });
+
   it('CERO con lecturas pero sin marcha = inactivo', async () => {
     leerRepo.mockResolvedValue({ ...base(), ceros: [cero('CERO-009', 1, 0, { ventanas: 3 })] });
     const r = await leerMomento({ linea: 'L1' }, AHORA);

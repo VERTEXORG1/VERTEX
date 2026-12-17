@@ -79,7 +79,7 @@ const ddmmhhmm = (ms: number): string => { const t = formatearFechaHora(new Date
 
 /** Señales al pie del árbol, según la selección global (línea, banco o toda la planta). La señal se mide contra `datosHasta`, no contra el reloj del navegador. */
 export function Senales({ arbol, ahora = Date.now() }: { arbol: ArbolData; ahora?: number }) {
-  const { seleccion } = useSeleccion();
+  const { seleccionCompartida: seleccion } = useSeleccion(); // sigue el equipo del Dashboard, no lo local
   const fuera = !!seleccion.banco;
   const lineas = seleccion.linea ? arbol.lineas.filter((l) => l.numero === seleccion.linea) : fuera ? [] : arbol.lineas;
   const ceros = seleccion.cero

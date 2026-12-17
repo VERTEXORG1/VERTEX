@@ -17,6 +17,8 @@ export interface FilaTramo {
   activo: boolean;
   caja_codigo: string | null;
   nodo_mac: string | null;
+  /** Código del equipo (MT-xxx) que es el motor del tramo */
+  equipo_codigo?: string | null;
 }
 export interface FilaCero {
   codigo: string;
@@ -46,14 +48,15 @@ IF EXISTS (SELECT 1 FROM #v WHERE tramo_id IS NOT NULL GROUP BY tramo_id HAVING 
   FROM #v v CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(CAST(SYSUTCDATETIME() AS DATETIME2(3)), v.equipo_num) c
   WHERE v.tramo_id IN (SELECT tramo_id FROM #v GROUP BY tramo_id HAVING COUNT(*) > 1);
 SELECT l.numero AS linea, t.orden AS numero, t.activo,
-       v.caja_codigo, cj.mac AS nodo_mac
+       v.caja_codigo, cj.mac AS nodo_mac, eq.codigo AS equipo_codigo
 FROM v2.Tramos t
 JOIN v2.Sistemas l ON l.sistema_id = t.sistema_id AND l.tipo = 'transporte'
-OUTER APPLY (SELECT TOP 1 x.caja_num, x.caja_codigo
+OUTER APPLY (SELECT TOP 1 x.caja_num, x.caja_codigo, x.equipo_num
              FROM #v x
              WHERE x.tramo_id = t.tramo_id
              ORDER BY x.conectado_desde DESC) v
 LEFT JOIN v2.Cajas cj ON cj.caja_num = v.caja_num
+LEFT JOIN v2.Equipos eq ON eq.equipo_num = v.equipo_num
 WHERE l.numero BETWEEN 1 AND 6 AND t.orden BETWEEN 1 AND 20
 ORDER BY l.numero, t.orden`;
 

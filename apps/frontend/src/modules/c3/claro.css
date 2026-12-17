@@ -9,9 +9,7 @@
 .c3claro .tipz { background: #fff; color: #0d2b38; border-color: #1c7088; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
 .c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .sel { background: var(--pan2); }
 .c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .seg button.on { background: #d6e4f0; color: #1f3864; }
-.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .subc,
 .c3claro .prd-raiz .prd-subc { background: #fff; }
-.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .subc.on,
 .c3claro .prd-raiz .prd-subc.prd-on { color: #fff; background: #1f3864; border-color: #1f3864; }
 .c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .ed { color: #8a5a00; border-bottom-color: #c9a54a; }
 .c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .ed:focus { background: #fff6da; }
@@ -24,13 +22,22 @@
 .c3claro .plToast { background: #fff; color: #0d2b38; }
 /* Mantenimiento: franja fija (fuera de .vxMant) */
 .c3claro .mtCajas { border-color: #d3dde6; background: #fff; }
-.c3claro .mtCajas > div { border-right-color: #e0e6ec; }
-.c3claro .mtCajas small, .c3claro .mtCajas i { color: #4a5b69; }
-.c3claro .mtCajas b { color: #0d2b38; }
-.c3claro .mtSubs .subc { background: #fff; color: #3d4f5c; border-color: #c3cfd9; }
-.c3claro .mtSubs .subc:hover { color: #0d2b38; }
-.c3claro .mtSubs .subc.on { color: #fff; background: #1f3864; border-color: #1f3864; }
+.c3claro .mtCajas small, .c3claro .mtCajas em, .c3claro .mtCajas i { color: #4a5b69; }
 .c3claro .vxMant .mes { background: #efe9ff; color: #0d2b38; }
 .c3claro .vxMant .tres .sap b { color: #8a5a00; }
 .c3claro .vxMant .tres .hor b { color: #0a7a45; }
-.c3claro .mtCajas > div:last-child b { color: #8a5a00 !important; }
+.c3claro .mtCajas b { color: #0d2b38; }
+/* Dentro de las «pantallas» oscuras valen los colores del modo oscuro */
+.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) :is(svg.esc, .marco > svg.sheet, .prd-marco > svg.prd-sheet) {
+  --bg: #0a1013; --bg2: #0d161a; --pan: #111c21; --pan2: #16242a; --ln: #1f3038; --ln2: #2a3f48; --ink: #dce6e2; --mute: #86999a; --dim: #7b9096; --dat: #2be0f0; --qry: #f6b83c;
+  --ok: #5fe29a; --warn: #f6b83c; --err: #ff5468; --pow: #ff8a4c; --off: #7b8d93; --net: #a98bff; --yel: #f2c94c; color: #dce6e2;
+}
+/* Botones: el elegido, azul con letra blanca; el que no se puede usar, gris legible */
+.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn { background: #fff; }
+.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn:is(.pri, .on),
+.c3claro .prd-raiz .prd-btn.prd-pri { background: #1f3864; border-color: #1f3864; color: #fff; }
+.c3claro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn[disabled] { opacity: 1; background: #eef2f5; border-color: #d3dde6; color: #566873; }
+/* Mantenimiento: los bloques sueltos van en tarjeta blanca */
+.c3claro .vxMant :is(.hitos, .fia) { background: #fff; border: 1px solid #c3cfd9; border-radius: 8px; margin: 12px -12px; padding: 10px 11px; }
+.c3claro .vxMant :is(.hitos, .fia) > .sec:first-child { margin-top: 0; }
+.c3claro .vxMant .kpiM .k { border-color: #c3cfd9; }

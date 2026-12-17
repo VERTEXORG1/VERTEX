@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { FilaFlujo, LoteMesFlujo, RespuestaProduccionC3 } from '../../../contracts/produccion';
 
 vi.mock('./prod.service', () => ({ fetchProduccionC3: vi.fn(), fetchLoteC3: vi.fn() }));
 vi.mock('../../consola/produccion/produccion.service', () => ({ validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn() }));
 import { fetchLoteC3, fetchProduccionC3 } from './prod.service';
+import { respuestaProvisional } from './datosProd';
 import { ProduccionC3, ProduccionVista as Vista } from '../ProduccionC3';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { SeleccionProvider, useSeleccion } from '../seleccion';
@@ -30,17 +31,20 @@ const V = (p: PV) => <FranjaProvider><RanuraFranja /><Vista {...p} /></FranjaPro
 const caja = (n = 2) => document.querySelector(`[data-lcaja="${n}"]`)!;
 
 describe('Flujo: cajetín, botones y flecha', () => {
-  it('queda solo «m² del mes»; las otras subpestañas conservan los suyos y sin botones', () => {
+  it('la franja es la misma en las 5 subpestañas: caja de m² + fecha y botones; sin Programa/Confirmado/Nuevo', () => {
     render(<V datos={D()} />);
     const f = screen.getByTestId('franja-ranura');
-    expect(f.textContent).toContain('m² del mes (líneas activas)');
-    expect(f.textContent).not.toContain('kWh de CEROS');
+    const norm = (h: string) => h.replace(/ class="(on)?"/g, '').replace(/ on"/g, '"');
+    const igual = f.innerHTML;
+    expect(f.textContent).toContain('Todas las líneas');
     expect(f.querySelectorAll('.prdCajas > div')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Todas las líneas' })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Mes: / })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Programa del mes' }));
-    expect(f.textContent).toContain('Modificaciones');
-    expect(screen.queryByRole('button', { name: 'Todas las líneas' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Fechas: julio 2026/ }).textContent).toBe('julio 2026 ▾');
+    for (const n of ['Calendario', 'Lotes y cierre', 'Pegar programa', 'Programa del mes', 'Flujo']) {
+      fireEvent.click(screen.getByRole('button', { name: n }));
+      expect(norm(f.innerHTML)).toBe(norm(igual));
+      expect(f.textContent).not.toMatch(/Confirmado|Nuevo|Abrir lote|Programa\s*Filas|Modificaciones|Abierto|Cerrado/);
+    }
+    expect(f.querySelectorAll('.frSubs .frSub')).toHaveLength(5);
   });
   it('clic en una línea la elige como en el árbol; con una línea elegida, el fondo de las filas cuenta como vacío', () => {
     const onLinea = vi.fn();
@@ -55,14 +59,23 @@ describe('Flujo: cajetín, botones y flecha', () => {
     fireEvent.click(document.querySelector('[data-linea="2"] .prd-fondo')!);
     expect(onLinea).toHaveBeenLastCalledWith(null);
   });
-  it('mes: lista de meses, elige uno y sale del lote', () => {
-    const onMes = vi.fn(), onLote = vi.fn();
-    render(<V datos={D()} onMes={onMes} onLote={onLote} />);
-    fireEvent.click(screen.getByRole('button', { name: /^Mes: en julio 2026/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
-    expect(onMes).toHaveBeenCalledWith('2026-08');
+  it('fecha: el calendario permite elegir un día, sale del lote y llama a la fecha local; Escape lo cierra', () => {
+    const onRango = vi.fn(), onLote = vi.fn();
+    render(<V datos={D()} onRango={onRango} onLote={onLote} periodo={{ desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.querySelector('[data-cal]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    const dia = document.querySelector('[data-cal] [data-dia="10"]') as HTMLElement | null;
+    expect(dia).toBeTruthy();
+    fireEvent.click(dia!);
+    fireEvent.click(dia!);
+    expect(onRango).toHaveBeenCalled();
     expect(onLote).toHaveBeenCalledWith(null);
-    expect(screen.queryByRole('menu')).toBeNull();
+  });
+  it('rango parcial: el botón dice «01/07 a 10/07»', () => {
+    render(<V datos={D()} periodo={{ desde: '2026-07-01T05:00:00Z', hasta: '2026-07-11T05:00:00Z' }} />);
+    expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toBe('01/07 a 10/07 ▾');
   });
   it('la caja sigue igual (letras y dona) y suma la flecha y «· y N más»', () => {
     render(<V datos={D()} />);
@@ -93,29 +106,43 @@ describe('Flujo: cajetín, botones y flecha', () => {
     expect(caja().textContent).not.toContain('más');
     expect(caja().textContent).toContain('30%');
   });
-  it('la flecha abre la lista: lotes con m² y kWh, ✓ en el elegido, «Sin lote» no elegible; sin «Todos»', () => {
+  it('la flecha abre la lista: lotes con m² y kWh, ✓ en el elegido, «Sin lote» no elegible; «Todos los lotes» primera', () => {
     const onLote = vi.fn();
     render(<V datos={D(L2({ lote: lote(B), loteElegidoId: 8 }))} loteSel={8} base={D()} onLote={onLote} />);
     fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
     const m = screen.getByRole('menu', { name: 'Lotes de la línea 2' });
     const its = screen.getAllByRole('menuitem');
-    expect(its).toHaveLength(3);
-    expect(its[0].textContent).toBe('L2-2607-01 · Kalahari Beige 60×60111 m² · 1.200 kWh');
-    expect(its[1].textContent).toContain('✓ L2-2607-02');
-    expect(its[1].textContent).toContain('222 m² · 800 kWh');
-    expect(its[2].textContent).toBe('Sin lote · cambio de producto35 kWh');
-    expect(its[2].getAttribute('aria-disabled')).toBe('true');
-    expect(m.textContent).not.toContain('Todos');
-    fireEvent.click(its[2]);
+    expect(its).toHaveLength(4);
+    expect(its[0].textContent).toBe('Todos los lotes333 m² · 2.000 kWh');
+    expect(its[0].className).not.toContain('x');
+    expect(its[1].textContent).toBe('L2-2607-01 · Kalahari Beige 60×60111 m² · 1.200 kWh');
+    expect(its[2].textContent).toContain('✓ L2-2607-02');
+    expect(its[2].textContent).toContain('222 m² · 800 kWh');
+    expect(its[3].textContent).toBe('Sin lote · cambio de producto35 kWh');
+    expect(its[3].getAttribute('aria-disabled')).toBe('true');
+    expect(m).toBeTruthy();
+    fireEvent.click(its[3]);
     expect(onLote).not.toHaveBeenCalled();
-    fireEvent.click(its[0]);
+    fireEvent.click(its[1]);
     expect(onLote).toHaveBeenCalledWith(7);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+  it('«Todos los lotes» va marcada sin lote; al pulsarla sale del lote, elige la línea y cierra', () => {
+    const onLote = vi.fn(), onLinea = vi.fn();
+    render(<V datos={D()} onLote={onLote} onLinea={onLinea} />);
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
+    const t = screen.getAllByRole('menuitem')[0];
+    expect(t.className).toContain('x');
+    expect(t.textContent).toContain('✓ Todos los lotes');
+    fireEvent.click(t);
+    expect(onLote).toHaveBeenCalledWith(null);
+    expect(onLinea).toHaveBeenCalledWith(2);
     expect(screen.queryByRole('menu')).toBeNull();
   });
   it('la lista se cierra con Escape y con clic fuera; sin sinLoteKwh muestra «—»', () => {
     render(<V datos={D(L2({ sinLoteKwh: undefined }))} />);
     fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
-    expect(screen.getAllByRole('menuitem')[2].textContent).toContain('— kWh');
+    expect(screen.getAllByRole('menuitem')[3].textContent).toContain('— kWh');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
@@ -193,7 +220,8 @@ describe('ProduccionC3 (servicio simulado)', () => {
     fireEvent.click(document.querySelector('svg[aria-label="Flujo de producción"] > text')!);
     await waitFor(() => expect(caja().textContent).toContain('L2-2607-01'));
     expect(screen.getByTestId('lin').textContent).toBe('null');
-    expect(lotesPedidos().at(-1)).toBeNull();
+    // volver a todos usa la base: no se repite la petición
+    expect(lotesPedidos()).toEqual([null, 8]);
   });
   it('clic en la caja, clic en vacío y cambio de línea en el árbol regresan al mes', async () => {
     montar();
@@ -207,14 +235,62 @@ describe('ProduccionC3 (servicio simulado)', () => {
     fireEvent.click(screen.getByText('ir a L4'));
     await waitFor(() => expect(caja().textContent).toContain('L2-2607-01'));
   });
-  it('cambiar de mes sale del lote y cambia el período global', async () => {
+  it('cambiar la fecha sale del lote y llama a la fecha local', async () => {
     const onRango = vi.fn();
     montar(onRango);
     await elegirB();
-    fireEvent.click(screen.getByRole('button', { name: /^Mes: / }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
-    expect(onRango).toHaveBeenCalledWith('2026-08-01', '2026-08-31');
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    const dia = document.querySelector('[data-cal] [data-dia="10"]') as HTMLElement;
+    fireEvent.click(dia);
+    fireEvent.click(dia);
+    expect(onRango).toHaveBeenCalled();
     await waitFor(() => expect(caja().textContent).toContain('L2-2607-01'));
+  });
+  it('al elegir un lote se ve de inmediato la provisional (sin ppm ni CEROS ajenos) y luego la real; si falla, el error', async () => {
+    let fin: (r: RespuestaProduccionC3) => void = () => undefined, falla: (e: Error) => void = () => undefined;
+    vi.mocked(fetchProduccionC3).mockImplementation((_p, id) => (id === 8 ? new Promise((ok, no) => { fin = ok; falla = no; }) : Promise.resolve(D())));
+    render(<FranjaProvider><RanuraFranja /><SeleccionProvider><ProduccionC3 /></SeleccionProvider></FranjaProvider>);
+    await waitFor(() => expect(caja()).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2607-02/ }));
+    expect(caja().textContent).toContain('L2-2607-02');
+    expect(caja().textContent).toContain('30%');
+    expect(screen.getByTestId('franja-ranura').textContent).toContain('222 m²');
+    expect(document.body.textContent).not.toContain('42');
+    await act(async () => { fin(D(L2({ lote: lote(B), loteElegidoId: 8, m2Total: 222, kwh: 800, ppm: 33 }))); });
+    await waitFor(() => expect(document.body.textContent).toContain('33'));
+    cleanup();
+    vi.mocked(fetchProduccionC3).mockImplementation((_p, id) => (id === 8 ? new Promise((ok, no) => { fin = ok; falla = no; }) : Promise.resolve(D())));
+    render(<FranjaProvider><RanuraFranja /><SeleccionProvider><ProduccionC3 /></SeleccionProvider></FranjaProvider>);
+    await waitFor(() => expect(caja()).not.toBeNull());
+    fireEvent.click(document.querySelector('[data-lflecha="2"]')!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: /L2-2607-02/ }));
+    await act(async () => { falla(new Error('Servidor caído')); });
+    await screen.findByRole('alert');
+    expect(caja()).toBeNull();
+  });
+});
+
+describe('respuestaProvisional', () => {
+  it('toma de lotesMes lo conocido, deja ppm/CEROS vacíos y no toca otras líneas ni totales', () => {
+    const p = respuestaProvisional(D(), 8)!;
+    const f = p.flujo.filas[1];
+    expect([f.m2Total, f.kwh, f.kwhPorM2, f.formato, f.loteElegidoId, f.ppm]).toEqual([222, 800, 3.6, '45×90', 8, null]);
+    expect(f.lote).toMatchObject({ loteId: 8, codigo: 'L2-2607-02', avancePct: 30, ceros: [] });
+    expect(p.flujo.m2Total).toBe(333);
+    expect(respuestaProvisional(D(), 99)).toBeNull();
+  });
+  it('la base no se reutiliza con otro «hasta» del mismo «desde»', async () => {
+    vi.mocked(fetchProduccionC3).mockImplementation(async () => D());
+    const P = (h: string) => ({ desde: '2026-07-01T05:00:00Z', hasta: h });
+    const Cambia = () => { const { setPeriodo } = useSeleccion(); return <><button type="button" onClick={() => setPeriodo(P('2026-08-01T05:00:00Z'))}>largo</button><button type="button" onClick={() => setPeriodo(P('2026-07-11T05:00:00Z'))}>corto</button></>; };
+    render(<FranjaProvider><RanuraFranja /><SeleccionProvider><ProduccionC3 /><Cambia /></SeleccionProvider></FranjaProvider>);
+    fireEvent.click(screen.getByText('largo'));
+    await waitFor(() => expect(caja()).not.toBeNull());
+    fireEvent.click(screen.getByText('corto'));
+    await waitFor(() => expect(vi.mocked(fetchProduccionC3).mock.calls.at(-1)![0]?.hasta).toBe('2026-07-11T05:00:00Z'));
+    // mientras llega la del nuevo «hasta» no se muestra la base del anterior
+    expect(vi.mocked(fetchProduccionC3).mock.calls.filter((c) => c[0]?.hasta === '2026-07-11T05:00:00Z')).toHaveLength(1);
   });
 });
 
@@ -235,13 +311,13 @@ describe('fetchProduccionC3: petición', () => {
 });
 
 describe('Recuadro de m² del mes', () => {
-  it('sin selección: total de líneas activas; con línea: los de esa línea y el título lo dice; el mes va dentro del recuadro', () => {
+  it('sin selección: total de líneas activas; con línea: los de esa línea y el título lo dice; la fecha va en su propio recuadro', () => {
     const { rerender } = render(<V datos={D()} />);
     const f = screen.getByTestId('franja-ranura');
     expect(f.querySelector('.prdM2')?.textContent).toContain('m²');
-    expect(f.querySelector('.prdM2 [aria-label^="Mes:"]')).toBeTruthy();
+    expect(f.querySelector('.prdCajas + [aria-label^="Fechas:"]')).toBeTruthy();
     rerender(<V datos={D()} linea={2} />);
-    expect(f.querySelector('.prdM2 small')?.textContent).toBe('Línea 2');
+    expect(f.querySelector('.prdM2 small')?.textContent).toBe('Línea 2 · todos los lotes');
     expect(f.querySelector('.prdM2 b')?.textContent).toContain('333 m²');
   });
 });

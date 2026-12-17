@@ -43,6 +43,7 @@ export async function leerArbol(hasta: Date | null = null) {
           activo: t ? Boolean(t.activo) : false,
           caja_codigo: t?.caja_codigo ?? null,
           nodo_mac: t?.nodo_mac ?? null,
+          equipo_codigo: t?.equipo_codigo ?? null,
         };
       }),
     })),

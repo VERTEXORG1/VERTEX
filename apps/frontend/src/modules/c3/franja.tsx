@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './franja.css'; // regla única de la franja (altura, letra, esquinas y subpestañas)
 
 /**
  * Franja común (cabecera .hd de C3Page): cada pestaña manda su contenido a la ranura con <EnFranja>…</EnFranja>.

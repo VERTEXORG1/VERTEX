@@ -36,7 +36,8 @@ export async function fetchFicha(cero: string, periodo: PeriodoUtc | null, signa
     ...(body.ultimas ? { ultimas: body.ultimas } : {}),
     ...(body.seriesMotor ? { seriesMotor: body.seriesMotor } : {}),
     serie: body.serie ?? [],
-    mantenimiento: { plan: body.mantenimiento?.plan ?? null, ultimaOrden: body.mantenimiento?.ultimaOrden ?? null, horasDesdeMant: body.mantenimiento?.horasDesdeMant ?? null },
+    mantenimiento: { plan: body.mantenimiento?.plan ?? null, ultimaOrden: body.mantenimiento?.ultimaOrden ?? null, horasDesdeMant: body.mantenimiento?.horasDesdeMant ?? null, diasCiclo: body.mantenimiento?.diasCiclo ?? null },
+    ultimaMarcha: body.ultimaMarcha ?? null,
     componentes: body.componentes ?? [],
   };
 }

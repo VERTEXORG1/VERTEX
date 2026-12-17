@@ -33,6 +33,8 @@ export interface FilaCero {
   ventanas_marcha: number | null;
   seg_marcha: number | null;
   ultima_llegada: Date | null;
+  /** En marcha al cierre (misma regla que la ficha); null/ausente = sin lecturas */
+  en_marcha_cierre?: boolean | number | null;
 }
 export interface FilaLote {
   codigo: string;
@@ -72,8 +74,17 @@ SET NOCOUNT ON;
 SELECT x.equipo_num, x.equipo_codigo, x.caja_num, x.caja_codigo, x.caja_posicion INTO #cx
 FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1;
 SELECT c.equipo_num, c.equipo_codigo AS codigo, c.caja_num, c.caja_codigo,
-       a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada
+       a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada, mc.en_marcha_cierre
 FROM #cx c
+-- Estado al cierre (regla de la ficha, SQL_ULTIMAS): ultimo instante del CERO en [desde, hasta]; en marcha si algun inversor que reporto en los 15 min
+-- finales tiene seg_marcha > 0 en SU ultima lectura. Primero se busca el ultimo instante (un seek) y solo se leen esos 15 min.
+OUTER APPLY (SELECT MAX(li.instante) AS ultimo FROM v2.LecturasInversor5min li
+             WHERE li.equipo_num = c.equipo_num AND li.instante >= @desde AND li.instante <= @hasta) u
+OUTER APPLY (SELECT MAX(CASE WHEN z.seg_marcha > 0 THEN 1 ELSE 0 END) AS en_marcha_cierre
+             FROM (SELECT li.seg_marcha, ROW_NUMBER() OVER (PARTITION BY li.inversor_num ORDER BY li.instante DESC) AS orden
+                   FROM v2.LecturasInversor5min li
+                   WHERE li.equipo_num = c.equipo_num AND li.instante >= DATEADD(MINUTE, -15, u.ultimo) AND li.instante <= u.ultimo) z
+             WHERE z.orden = 1) mc
 LEFT JOIN (
     SELECT l.equipo_num,
            COUNT(*) AS ventanas,

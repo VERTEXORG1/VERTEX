@@ -111,7 +111,7 @@
 @keyframes vxb-titila{50%{opacity:.25}}
 @keyframes vxb-onda{0%,100%{opacity:.25}40%{opacity:1}}
 .vxBandeja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
-  position:relative;padding:14px 20px 24px;overflow-x:hidden;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
+  position:relative;box-sizing:border-box;min-height:100%;display:flex;flex-direction:column;padding:14px 20px 14px;overflow-x:hidden;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
 .vxBandeja .ed{border-bottom:1px dashed var(--ln2);color:var(--mute)}
 .vxBandeja .es{display:flex;gap:8px;margin-bottom:10px;font-size:11px;color:var(--mute)}
 .vxBandeja .es>div{flex:1;border:1px solid var(--ln2);border-radius:3px;padding:6px 8px}
@@ -150,9 +150,16 @@
 .vxBandeja .halo{animation:vxb-halo 1.6s ease-in-out infinite}
 @keyframes vxb-halo{0%,100%{opacity:1}50%{opacity:.35}}
 .vxBandeja .bjgrid{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,2fr);gap:14px;align-items:stretch}
+/* Los contenedores llegan hasta abajo de la pantalla; el tanque y la gráfica toman el alto que sobra */
+.vxBandeja .bjCuerpo{flex:1 0 auto;min-width:0}
+.vxBandeja .bjCuerpo:has(>.bjgrid){display:flex;flex-direction:column}
+.vxBandeja .bjCuerpo>.bjgrid{flex:1 0 auto}
+.vxBandeja .bjgrid>.caso{display:flex;flex-direction:column}
+.vxBandeja .caso>.casog{flex:1 0 auto}
+.vxBandeja .casog>.marco{display:flex;flex-direction:column;justify-content:center}
 .vxBandeja .lcol{display:flex;flex-direction:column;min-width:0}
 .vxBandeja .lwrap{position:relative;flex:1;min-height:300px}
-.vxBandeja .lwrap>.lista{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin}
+.vxBandeja .lwrap>.lista{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
 .vxBandeja .caso{border:1px solid var(--ln2);background:rgba(13,22,26,.78);border-radius:3px;padding:12px 14px;min-width:0}
 .vxBandeja .caso .cab{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .vxBandeja .caso .cab b{font-size:14px;letter-spacing:.18em;text-transform:uppercase}
@@ -185,12 +192,3 @@
 .vxBandeja .cad1 .es1.cal{flex:1.7 1 0}
 
 /* Franja (portal fuera de .vxBandeja): texto de pasos y subpestañas en una fila */
-.bjFranja{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;flex:1}
-.bjFranja .bjAnom{box-sizing:border-box;display:flex;align-items:center;gap:8px;flex:none;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;padding:0 14px;white-space:nowrap}
-.bjFranja .bjAnom b{font:600 16px/1.1 var(--m)}
-.bjFranja .bjAnom>span:not(.enDd){font-size:14px}
-.bjFranja .bjAnom .enDd{font-size:13px}
-.bjFranja .subs{display:flex;gap:6px;flex-wrap:nowrap;margin:0;flex:0 1 auto;min-width:0}
-.bjFranja .subc{padding:6px 12px;border:1px solid var(--ln2);border-radius:3px;color:var(--mute);font-size:12px;white-space:nowrap;background:var(--bg2);cursor:pointer;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.bjFranja .subc:hover{color:var(--ink,#DCE6E2)}
-.bjFranja .subc.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}

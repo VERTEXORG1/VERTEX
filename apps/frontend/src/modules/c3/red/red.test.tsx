@@ -96,6 +96,21 @@ describe('Red y nodos (boceto con datos reales)', () => {
     expect(t).toContain('referencia —');
   });
 
+  it('tabla «Señal Wi-Fi por nodo»: título corto, caja con scroll propio que conserva su posición y encabezado que no quita el nodo', () => {
+    const { container } = vista();
+    const tab = () => container.querySelector('.rdTab') as HTMLElement;
+    expect(container.textContent).toContain('Señal Wi-Fi por nodo');
+    expect(container.textContent).not.toContain('LecturasNodo5min.rssi_prom_dbm');
+    expect(tab().querySelector('thead')!.textContent).not.toContain('(mes)');
+    tab().scrollTop = 46;
+    fireEvent.scroll(tab());
+    fireEvent.click(tab().querySelector('tbody tr')!);
+    expect(tab().scrollTop).toBe(46);
+    expect(container.querySelectorAll('rect[data-foco]')).toHaveLength(1);
+    fireEvent.click(tab().querySelector('th')!);
+    expect(container.querySelectorAll('rect[data-foco]')).toHaveLength(1);
+  });
+
   it('línea elegida: sus nodos al 100 % y los demás al 30 %', () => {
     const { container } = vista({ linea: 1 });
     expect(container.querySelector('[data-linea-red="1"]')!.getAttribute('opacity')).toBe('1');
@@ -111,14 +126,13 @@ describe('Red y nodos (boceto con datos reales)', () => {
     expect(r.container.querySelector('rect[data-foco]')).toBeNull();
     fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
     expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('2');
-    expect(r.container.textContent).toContain('resaltado: ND-2');
-    expect(r.container.querySelector('.rdFranja')!.textContent).toContain('resaltado: ND-2');
+    expect((r.container.querySelector('.rdFranja input') as HTMLInputElement).value).toBe('L1-C02');
     // otro clic en el mismo nodo no lo quita
     fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
     expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('2');
     fireEvent.click(r.container.querySelector('tbody tr[data-red="1"]')!);
     expect(r.container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('1');
-    fireEvent.click(r.container.querySelector('.rdQuitar')!);
+    fireEvent.click(r.container.querySelector('button[aria-label="Quitar nodo"]')!);
     expect(r.container.querySelector('rect[data-foco]')).toBeNull();
     expect(r.container.querySelector('.rdRes')).toBeNull();
   });
@@ -193,21 +207,21 @@ describe('Topología con 6 líneas (3 filas por lado, 10 nodos por fila)', () =>
   const R6: RespuestaRedC3 = { ...BASE, aps: [{ nombre: 'AP-1', bssid: 'aa', lado: null, lineas: [2, 6] }, { nombre: 'AP-2', bssid: 'bb', lado: null, lineas: [3, 5] }], nodos: seis };
   const topo = (R: RespuestaRedC3, o = {}) => vista(o, R).container.querySelector('svg[aria-label="Topología de la red"]')!;
 
-  it('lienzo de 2040, sin solapes ni salidas del lienzo, filas de 110, cada línea en su lado', () => {
+  it('lienzo de 2040, sin solapes ni salidas del lienzo, filas de 170, cada línea en su lado', () => {
     const t = topo(R6);
-    expect(t.getAttribute('viewBox')!.startsWith('0 0 2040 ')).toBe(true);
+    expect(t.getAttribute('viewBox')).toBe('0 0 2040 740');
     const cajas = [...t.querySelectorAll('g.tm > rect')].map((r) => ({ x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), w: Number(r.getAttribute('width')), h: Number(r.getAttribute('height')) }));
     expect(cajas).toHaveLength(60);
     cajas.forEach((a, i) => {
-      expect(a.w).toBe(86); expect(a.h).toBe(38);
+      expect(a.w).toBe(86); expect(a.h).toBe(58);
       expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.w).toBeLessThanOrEqual(2040);
       cajas.slice(i + 1).forEach((b) => expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false));
     });
     const lado = (l: number) => [...t.querySelectorAll(`g[data-linea-red="${l}"] g.tm > rect`)].map((r) => Number(r.getAttribute('x')) + 43);
     expect(lado(1)[0]).toBe(112); expect(lado(1)[9]).toBe(112 + 9 * 94);
     expect(lado(6)[0]).toBe(112); expect(lado(4)[0]).toBe(1020 + 112); expect(lado(3)[0]).toBe(1020 + 112);
-    const ys = [1, 2, 6].map((l) => Number(t.querySelector(`g[data-linea-red="${l}"] g.tm > rect`)!.getAttribute('y')) + 19);
-    expect(ys).toEqual([240, 350, 460]);
+    const ys = [1, 2, 6].map((l) => Number(t.querySelector(`g[data-linea-red="${l}"] g.tm > rect`)!.getAttribute('y')) + 29);
+    expect(ys).toEqual([310, 480, 650]);
     expect(t.querySelector('g[data-linea-red="1"] g.tm text')!.textContent).toBe('L1-C01');
   });
 

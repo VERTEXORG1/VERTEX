@@ -156,14 +156,16 @@ function useArbolCorte(hasta: string | null) {
 function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: boolean }) {
   // Entrada siempre en Dashboard; nada se recuerda entre sesiones
   const [pestana, setPestanaE] = useState<ClavePestana>('dash');
-  const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, quitarRangoLocal, periodo, setPeriodo } = useSeleccion();
+  const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, cambiarPestana, periodo, setPeriodo } = useSeleccion();
   // Cambiar de pestaña borra la fecha local en el mismo paso (la nueva pestaña ya ve la del árbol); pulsar la abierta no la borra
   const pestanaAct = useRef(pestana);
   pestanaAct.current = pestana;
-  const setPestana = useCallback((p: ClavePestana) => {
-    if (p !== pestanaAct.current) quitarRangoLocal();
+  // `conservar` (saltos «Ver equipo» / «Ver caja»): deja la selección local recién puesta y borra solo la fecha
+  const setPestana = useCallback((p: ClavePestana, conservar = false) => {
+    if (p !== pestanaAct.current) cambiarPestana(p === 'dash', conservar && p !== 'dash');
     setPestanaE(p);
-  }, [quitarRangoLocal]);
+  }, [cambiarPestana]);
+  const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
@@ -215,19 +217,19 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
   } else if (pestana === 'prod') {
     contenido = <ProduccionC3 onRango={setRangoLocal} />;
   } else if (pestana === 'planta' && arbol.status === 'data') {
-    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={setPestana} />;
+    contenido = <PlantaC3 arbol={arbol.data} onIrPestana={irPestana} />;
   } else if (pestana === 'equipos' && arbol.status === 'data') {
     contenido = <EquiposC3 arbol={arbol.data} />;
   } else if (pestana === 'bandeja' && arbol.status === 'data') {
-    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={setPestana} onRango={setRangoLocal} />;
+    contenido = <BandejaC3 arbol={arbol.data} onIrPestana={irPestana} onRango={setRangoLocal} />;
   } else if (pestana === 'energia') {
     contenido = <EnergiaC3 onRango={setRangoLocal} />;
   } else if (pestana === 'red') {
-    contenido = <RedC3 />;
+    contenido = <RedC3 onRango={setRangoLocal} />;
   } else if (pestana === 'graf' && esAdmin) {
     contenido = <GraficasC3 />;
   } else if (pestana === 'mant') {
-    contenido = <MantenimientoC3 onIrPestana={setPestana} onRango={setRangoLocal} />;
+    contenido = <MantenimientoC3 onIrPestana={irPestana} onRango={setRangoLocal} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
@@ -285,7 +287,7 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
           />
         </div>
       </header>
-      <div className={`${styles.hd} ${pestana === 'dash' ? '' : styles.hdPestana}`}>
+      <div className={styles.hd}>
         {pestana === 'dash' ? (
           <DashCabecera d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />
         ) : (

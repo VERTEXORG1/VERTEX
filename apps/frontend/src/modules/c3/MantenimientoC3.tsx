@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PeriodoUtc } from '../../contracts/momento';
 import type { RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../contracts/mantenimiento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
@@ -9,14 +10,15 @@ import { leerSesion } from '../auth/auth.service';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { useMotores } from './motores';
 import { EnFranja } from './franja';
-import { SelectorMes, mesDeTab } from './recorrido';
+import { Desplegable } from './desplegable';
+import { useCierraAfuera } from './useCierraAfuera';
+import { BotonFechas } from './BotonFechas';
 import { fetchKpi, fetchMantenimiento, fetchTendencia } from './mantenimiento/mant.service';
 import { useSeleccion } from './seleccion';
-import { diaCol, rangoMes } from './energia/datosEnergia';
 import './mantenimiento/mant.css';
 
 const VACIA: RespuestaMantenimiento = { corte: '', mesCerrado: false, ceros: [], ordenes: [], repuestos: [], personal: [] };
-const CLAVES = '[data-mant],[data-kmes],[data-kmodo],[data-tmet],[data-vord],[data-carga],[data-eq]';
+const CLAVES = '[data-mant],[data-kmes],[data-kmodo],[data-tmet],[data-eq]';
 const ROLES_CARGA = ['ADMINISTRADOR', 'ING_MANTENIMIENTO'];
 
 /** Índice 0–5 (Jul…Dic) del mes del corte en Colombia; -1 fuera de rango */
@@ -33,6 +35,8 @@ function anioDelCorte(corte: string): number {
   return Number.isNaN(d) ? 2026 : new Date(d - 5 * 3600_000).getUTCFullYear();
 }
 
+const TABLEROS = [['tab', 'Órdenes'], ['sap', 'SAP contra VERTEX']] as const;
+
 interface Props {
   datos: RespuestaMantenimiento | null;
   cargando?: boolean;
@@ -45,12 +49,10 @@ interface Props {
   onConsulta?: (c: ConsultaFia) => void;
   /** Mes (AAAA-MM) que contiene el final del período de la pestaña: el mes que se muestra al abrir */
   mesBase?: string | null;
-  /** Mes (AAAA-MM) de la pestaña; sin él se toma el del corte */
-  ym?: string | null;
-  /** Fechas (dd/mm a dd/mm) cuando el período no es un mes completo */
-  texto?: string;
-  /** Elegir mes en el recuadro de la franja (cambia el rango propio de la pestaña) */
-  onElegirMes?: (ym: string) => void;
+  /** Período (UTC) de la pestaña: lo muestra el botón de fechas */
+  periodo?: PeriodoUtc | null;
+  /** Elegir días en el botón de fechas de la franja (cambia el rango propio de la pestaña) */
+  onRango?: (desde: string, hasta: string) => void;
   /** Recarga los datos de la pestaña (tras guardar órdenes de SAP) */
   onRecargar?: () => void;
   onIr?: (d: { cero: string; linea: number | null; banco: ReturnType<typeof bancoDe> }) => void;
@@ -61,7 +63,7 @@ const bancoDe = (g: string) => BANCO_DE_GRUPO[g as keyof typeof BANCO_DE_GRUPO] 
  * Mantenimiento: reproducción fiel de la pestaña «04 · MANTENIMIENTO» del boceto C3 con datos de la API.
  * El HTML se genera en un useMemo con dependencias estables.
  */
-export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, tend = null, onConsulta, mesBase = null, onIr, ym = null, texto = '', onElegirMes, onRecargar }: Props) {
+export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, tend = null, onConsulta, mesBase = null, onIr, periodo = null, onRango, onRecargar }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('ciclo');
   const [manual, setManual] = useState<string | null>(null);
@@ -71,6 +73,8 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const [ordenSel, setOrdenSel] = useState<number | null>(null);
   const [vOrd, setVOrd] = useState<'tab' | 'sap'>('tab');
   const [carga, setCarga] = useState(false);
+  const [tablero, setTablero] = useState(false); // lista del botón «Tablero»
+  useCierraAfuera(tablero, () => setTablero(false), '[data-endrop]');
   const [causas, setCausas] = useState<RespuestaKpi['causas']>([]);
   const puedeCargar = useMemo(() => !!leerSesion()?.rol.some((r) => ROLES_CARGA.includes(r)), []);
   const mesCorte = useMemo(() => mesDelCorte(R.corte), [R.corte]);
@@ -88,21 +92,17 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const claveConsulta = JSON.stringify(consulta);
   useEffect(() => { onConsulta?.(consulta); }, [claveConsulta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (kpi && kpi !== 'cargando' && kpi !== 'error') setCausas(kpi.causas); }, [kpi]);
-  // Con fechas parciales no se inventa un mes: el selector muestra las fechas
-  const ymSel = ym ?? (texto ? null : mesCorte >= 0 ? claveMes(mesCorte, anio) : null);
   const motoresV = useMotores(); // «1M» / «2M»: rehace el HTML al llegar el dato
   const { html, cajas } = useMemo(() => {
-    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, puedeCargar, cargando: cargando && !datos });
+    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, cargando: cargando && !datos });
     return { html: M.vistaMant(), cajas: M.cajasFranja() };
-  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, puedeCargar, cargando, datos, motoresV]);
+  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, cargando, datos, motoresV]);
   const accion = (g: HTMLElement) => {
     const d = g.dataset;
     if (d.mant) return setManual(d.mant);
     if (d.kmes != null) return setKmesSel(Number(d.kmes));
     if (d.kmodo) return setModo(d.kmodo as ModoFia);
     if (d.tmet) return setTmet(d.tmet as MetricaTend);
-    if (d.vord) return setVOrd(d.vord as 'tab' | 'sap');
-    if (d.carga) return setCarga(true);
     if (d.eq) {
       const c = R.ceros.find((x) => x.cero === d.eq);
       onIr?.({ cero: d.eq, linea: c?.linea ?? null, banco: c ? bancoDe(c.grupo) : null });
@@ -133,57 +133,32 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     el.addEventListener('change', alCambiar);
     return () => el.removeEventListener('change', alCambiar);
   }, []);
-  // Ancho de las 3 cajas de la franja = ancho de la primera columna del cuerpo (mapa de CEROS); sin ella, 1,8/2,8 del ancho útil menos el espacio entre columnas
-  const [anchoCajas, setAnchoCajas] = useState<number | null>(null);
-  const franjaSubs = useRef<HTMLDivElement>(null);
-  const medir = useCallback(() => {
-    const el = raiz.current;
-    if (!el) return;
-    const col = el.querySelector('.grid2 > :first-child') as HTMLElement | null;
-    let w = col?.getBoundingClientRect().width ?? 0;
-    if (!w) {
-      const cs = getComputedStyle(el);
-      const util = el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
-      w = util > 0 ? ((util - 16) * 1.8) / 2.8 : 0;
-    }
-    // El recuadro toma el ancho de su contenido, sin pasar de la primera columna (mapa de CEROS)
-    setAnchoCajas(w > 0 ? Math.round(w) : null);
-    // Los tres botones se reparten exactamente el ancho del contenedor «calendario SAP contra horas reales» (segunda columna)
-    const sb = franjaSubs.current, der = el.querySelector('.grid2 > :nth-child(2)') as HTMLElement | null;
-    if (sb && der) {
-      sb.style.marginLeft = '0';
-      const r = der.getBoundingClientRect();
-      sb.style.marginLeft = Math.max(0, r.left - sb.getBoundingClientRect().left) + 'px';
-      sb.style.width = r.width + 'px';
-    }
-  }, []);
-  useLayoutEffect(() => { medir(); }, [medir, html]);
-  useEffect(() => {
-    const el = raiz.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => medir());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [medir]);
   return (
-    <div ref={raiz} className="vxMant" data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclado} role="presentation">
+    <div ref={raiz} className={`vxMant ${sub === 'ciclo' ? '' : 'alto'}`} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclado} role="presentation">
       <EnFranja>
-        <div className="mtFranja">
-          <div className="mtCajas" style={anchoCajas ? { maxWidth: anchoCajas } : undefined}>
-            <div title={`${cajas.t}${cajas.sap ? `: ${cajas.sap} · ${cajas.vertex}` : ''}`}>
-              <small>{cajas.t}</small>
-              {cajas.sap ? <><b>{cajas.sap}</b><b>{cajas.vertex}</b></> : <i className="mtSin">Selecciona un equipo</i>}
-              <div className="mtMes"><SelectorMes ym={ymSel} texto={texto} onMes={(m) => { setKmesSel(null); onElegirMes?.(m); }} /></div>
+        <div className="mtFranja frFila">
+          <div className="mtCajas">
+            <div title={`${cajas.t}${cajas.sap ? `: ${cajas.sap} vs ${cajas.vertex}` : ''}`}>
+              {cajas.sap ? <b>{cajas.sap} <em>vs</em> {cajas.vertex}</b> : <i className="mtSin">Selecciona un equipo</i>}
             </div>
           </div>
-          <div className="mtSubs" ref={franjaSubs}>
+          <div className="mtFecha"><BotonFechas periodo={periodo} ymAlt={mesBase} onRango={(d, h) => { setKmesSel(null); onRango?.(d, h); }} /></div>
+          <div className="frSubs">
             {SUBS_MANT.map(([k, n]) => (
-              <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+              k === 'ordenes' ? (
+                <Desplegable key={k} abierto={tablero} onAbrir={() => setTablero((v) => !v)} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
+                  {puedeCargar && <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setTablero(false); setCarga(true); }}>Cargar Excel</button>}
+                  {TABLEROS.map(([v, t]) => {
+                    const x = sub === k && vOrd === v;
+                    return <button key={v} type="button" role="menuitem" className={`enIt${x ? ' x' : ''}`} onClick={() => { setVOrd(v); setSub(k); setTablero(false); }}>{x ? '✓ ' : ''}{t}</button>;
+                  })}
+                </Desplegable>
+              ) : <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
           </div>
         </div>
       </EnFranja>
-      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="mtCuerpo" dangerouslySetInnerHTML={{ __html: html }} />
       {carga && <CargaSap onCerrar={() => setCarga(false)} onGuardado={() => onRecargar?.()} />}
     </div>
   );
@@ -218,9 +193,8 @@ export function MantenimientoC3({ onIrPestana, onRango }: { onIrPestana?: (p: 'e
         onConsulta={setConsulta}
         mesBase={mesBase}
         onRecargar={() => setRefresco((n) => n + 1)}
-        ym={mesDeTab(periodo).ym}
-        texto={mesDeTab(periodo).texto}
-        onElegirMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
+        periodo={periodo}
+        onRango={onRango}
         onIr={ir}
       />
       {man.status === 'error' && (

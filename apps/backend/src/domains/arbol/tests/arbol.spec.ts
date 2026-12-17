@@ -22,7 +22,7 @@ beforeEach(() => {
     nodos: [{ linea: 1, nodos: 10, con_senal: 9 }, { linea: 2, nodos: 10, con_senal: 0 }],
     lineas: [{ numero: 1, nombre: 'Línea 1' }],
     tramos: [
-      { linea: 1, numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: 'A4CF12000027' },
+      { linea: 1, numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: 'A4CF12000027', equipo_codigo: 'MT-003' },
       { linea: 1, numero: 2, activo: 1, caja_codigo: null, nodo_mac: null },
     ],
     ceros: [
@@ -52,9 +52,9 @@ describe('GET /api/arbol', () => {
       expect(l.tramos.map((t: { numero: number }) => t.numero)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     }
     const l1 = r.body.lineas[0];
-    expect(l1.tramos[0]).toEqual({ numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: 'A4CF12000027' });
+    expect(l1.tramos[0]).toEqual({ numero: 1, activo: true, caja_codigo: 'L1-C01', nodo_mac: 'A4CF12000027', equipo_codigo: 'MT-003' });
     expect(l1.tramos[1].activo).toBe(true);
-    expect(l1.tramos[2]).toEqual({ numero: 3, activo: false, caja_codigo: null, nodo_mac: null });
+    expect(l1.tramos[2]).toEqual({ numero: 3, activo: false, caja_codigo: null, nodo_mac: null, equipo_codigo: null });
     expect(r.body.lineas[1].nombre).toBe('Línea 2');
     expect(r.body.datosHasta).toBe('2026-12-12T05:00:00.000Z');
     expect(r.body.lineas.map((l: { apagada: boolean }) => l.apagada)).toEqual([false, true, false, false, false, false]);

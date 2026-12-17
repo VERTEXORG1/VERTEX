@@ -41,7 +41,12 @@ export interface FichaEquipo {
   mantenimiento: {
     plan: { horasPlan: number | null; diasPlan: number | null } | null;
     ultimaOrden: { codigo: string; fecha: string | null; tipo: string | null } | null;
+    /** Horas del ciclo al corte del período (no a hoy) */
     horasDesdeMant: number | null;
+    /** Días del ciclo al corte del período; si falta, se cuentan desde la última orden hasta hoy */
+    diasCiclo?: number | null;
   };
+  /** Último instante (ISO) ≤ fin del período con algún motor en marcha, sin límite inferior; null si nunca */
+  ultimaMarcha?: string | null;
   componentes: { tipo: string; serie: string | null; desde: string | null; horas: number | null }[];
 }

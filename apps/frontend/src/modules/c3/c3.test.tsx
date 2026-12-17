@@ -330,11 +330,12 @@ describe('C3Page: fecha del árbol y fecha local de la pestaña', () => {
   const pidio = (f: ReturnType<typeof vi.fn>, re: RegExp) => f.mock.calls.some((c) => re.test(String((c as unknown[])[0])));
   // La fecha local ya no lleva letrero: se reconoce por las fechas que muestra la pestaña (el árbol sigue en julio)
   const letrero = () => screen.queryByText(/solo en esta pestaña/);
-  const mesProd = () => screen.getByRole('button', { name: /^Mes: / }).textContent ?? '';
+  const mesProd = () => screen.getByRole('button', { name: /^Fechas: / }).textContent ?? '';
   const agostoEnProduccion = async () => {
     fireEvent.keyDown(window, { key: '6' });
-    fireEvent.click(await screen.findByRole('button', { name: /^Mes: / }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Agosto 2026/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+    fireEvent.click(screen.getByRole('button', { name: /mes completo|todo el mes|mes entero|agosto completo/i }));
   };
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -491,5 +492,101 @@ describe('C3Page: pestaña Equipos con el contenedor de fechas › línea › eq
     fireEvent.click(within(screen.getByRole('group', { name: 'Tipo de equipo' })).getByRole('button', { name: /CERO/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /elegido: CERO 011/ })).toBeTruthy());
     expect(document.body.textContent).not.toContain('No hay ficha para tramos');
+  });
+});
+
+describe('selección compartida y local por pestaña', () => {
+  // Controles que hacen lo que hacen las pestañas: elegir, cambiar de pestaña y saltar
+  function Mandos() {
+    const { seleccion, irA, elegirCero, cambiarPestana, setRangoLocal } = useSeleccion();
+    return (
+      <>
+        <output data-testid="ef">{JSON.stringify(seleccion)}</output>
+        <button onClick={() => irA({})}>vacio</button>
+        <button onClick={() => elegirCero('CERO-021', { linea: 2 })}>cero21</button>
+        <button onClick={() => elegirCero('CERO-012', { linea: 1 })}>cero12</button>
+        <button onClick={() => elegirCero('CERO-011')}>cero11</button>
+        <button onClick={() => setRangoLocal('2026-08-01', '2026-08-31')}>agosto</button>
+        <button onClick={() => cambiarPestana(true)}>ir-dash</button>
+        <button onClick={() => cambiarPestana(false)}>ir-otra</button>
+        <button onClick={() => cambiarPestana(false, true)}>saltar</button>
+      </>
+    );
+  }
+  const ef = () => JSON.parse(screen.getByTestId('ef').textContent!);
+  const pulsa = (t: string) => fireEvent.click(screen.getByRole('button', { name: t }));
+  const arrancar = () => {
+    render(<SeleccionProvider><ArbolC3 arbol={ARBOL} /><Mandos /></SeleccionProvider>);
+    fireEvent.click(nodo('Línea 1'));
+    pulsa('ir-otra'); // pestaña que no es Dashboard
+  };
+
+  it('clic en vacío dentro de otra pestaña no mueve el árbol, y al cambiar de pestaña vuelve la línea del árbol', () => {
+    arrancar();
+    pulsa('vacio');
+    expect(ef().linea).toBeNull();
+    expect(ruta()).toContain('Línea 1');
+    expect(nodo('Línea 1').getAttribute('aria-pressed')).toBe('true');
+    expect(nodo('Todas las líneas').getAttribute('aria-pressed')).toBe('false');
+    pulsa('ir-otra');
+    expect(ef().linea).toBe(1);
+  });
+
+  it('el equipo elegido en Dashboard vale en las demás pestañas sin mover el árbol; el cambiado en otra pestaña vuelve al del Dashboard', () => {
+    arrancar();
+    pulsa('ir-dash');
+    pulsa('cero21');
+    expect(ruta()).toContain('Línea 1');
+    expect(nodo('Línea 1').getAttribute('aria-pressed')).toBe('true');
+    pulsa('ir-otra');
+    expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
+    pulsa('cero12');
+    expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-012' });
+    pulsa('ir-otra'); // cambio de pestaña: la local se borra
+    expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
+  });
+
+  it('un salto a otra pestaña conserva el equipo puesto y no mueve el árbol', () => {
+    arrancar();
+    pulsa('cero21');
+    pulsa('saltar');
+    expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
+    expect(ruta()).toContain('Línea 1');
+    pulsa('ir-otra');
+    expect(ef().cero).toBeNull();
+  });
+
+  it('con fecha local en Dashboard el CERO se ubica en su línea de esas fechas; al salir, en la de las fechas del árbol y en todas las pestañas', async () => {
+    // En agosto trabajó en la línea 2; en las demás fechas, en la 1
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true, status: 200,
+      json: async () => (String(url).includes('momento')
+        ? { periodo: { desde: 'x', hasta: 'y', esAhora: false }, ceros: [], cajas: [], lotes: [], linea: null, lote: null }
+        : { cero: 'CERO-012', enPeriodo: { linea: String(url).includes('desde=2026-08') ? 2 : 1 }, ultimo: null }),
+    })));
+    try {
+      arrancar();
+      pulsa('ir-dash');
+      pulsa('cero12');
+      pulsa('agosto');
+      await waitFor(() => expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-012' }));
+      expect(ruta()).toContain('Línea 1');
+      pulsa('cero11'); // otro de la lista: se queda en la línea que se está viendo
+      expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-011' });
+      pulsa('ir-otra');
+      await waitFor(() => expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-011' }));
+      pulsa('ir-otra'); // segunda pestaña: la línea corregida sigue
+      expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-011' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('un clic en el árbol, aun en la misma línea, borra la selección local', () => {
+    arrancar();
+    pulsa('cero12');
+    expect(ef().cero).toBe('CERO-012');
+    fireEvent.click(nodo('Línea 1'));
+    expect(ef()).toMatchObject({ linea: 1, cero: null });
   });
 });

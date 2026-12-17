@@ -248,6 +248,18 @@ async function armarOrdenes(filas: FilaOrden[], ceros: CicloCero[], corte: Date)
   return out;
 }
 
+/** Horas y dias del ciclo de UN CERO al corte `hasta` (sin pasar de ahora): mismo corte y calcularCero que leerMantenimiento. */
+export async function cicloDeCero(equipoNum: number, hasta: Date, ahora: Date = new Date()): Promise<{ horasCiclo: number | null; diasCiclo: number | null }> {
+  const tope = hasta.getTime() > ahora.getTime() ? ahora : hasta;
+  const m = mesDelCorte(tope);
+  const ultima = await repo.leerUltimaLlegada(m.desde, tope < m.hasta ? tope : m.hasta);
+  const corte = corteEfectivo(tope, ultima);
+  const filas = await repo.leerCicloDe(corte, equipoNum);
+  if (!filas[0]) return { horasCiclo: null, diasCiclo: null };
+  const c = calcularCero(filas[0], undefined, corte);
+  return { horasCiclo: c.horasCiclo, diasCiclo: c.diasCiclo };
+}
+
 export async function leerMantenimiento(entrada: EntradaMantenimiento, ahora: Date = new Date()): Promise<RespuestaMantenimiento> {
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
   const m = mesDelCorte(hasta);

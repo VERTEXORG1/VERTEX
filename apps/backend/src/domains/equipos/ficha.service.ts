@@ -1,5 +1,6 @@
 import { ErrorPeriodo, resolverPeriodo } from '../periodo/periodo.service';
 import * as repo from './ficha.repository';
+import { cicloDeCero } from '../mantenimiento/mantenimiento.service';
 import type { FilaMotor, FilaSonda, FilaToma } from './ficha.repository';
 
 /** Sin periodo: ultimas 24 h (el tope de dias y desde/hasta juntos los valida resolverPeriodo). */
@@ -56,7 +57,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
   if (!cero) throw new ErrorPeriodo(404, 'CERO no encontrado.');
 
   const porHora = (hasta.getTime() - desde.getTime()) / VENTANA_MS > MAX_PUNTOS_SERIE;
-  const d = await repo.leerFicha(cero, desde, hasta, porHora);
+  const [d, ciclo] = await Promise.all([repo.leerFicha(cero, desde, hasta, porHora), cicloDeCero(cero.equipo_num, hasta, ahora)]);
 
   const motores = d.motores.map((m) => {
     const sonda = sondaDe(m, d.sondas, d.motores.length);
@@ -154,7 +155,9 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
   const mantenimiento = {
     plan: mant && (mant.cada_horas != null || mant.cada_dias != null) ? { horasPlan: mant.cada_horas ?? null, diasPlan: mant.cada_dias ?? null } : null,
     ultimaOrden: d.ultimaOrden ? { codigo: d.ultimaOrden.codigo, fecha: iso(d.ultimaOrden.fecha), tipo: d.ultimaOrden.tipo } : null,
-    horasDesdeMant: redondear(mant?.horas_ciclo, 2),
+    // al corte `hasta` (sin pasar de ahora), con el mismo criterio que la pantalla de Mantenimiento
+    horasDesdeMant: redondear(ciclo.horasCiclo, 2),
+    diasCiclo: ciclo.diasCiclo,
   };
 
   return {
@@ -179,6 +182,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     serie,
     seriesMotor,
     mantenimiento,
+    ultimaMarcha: iso(d.ultimaMarcha),
     // horas del componente: sin columna de horas acumuladas en la base, queda null
     componentes: d.componentes.map((c) => ({ tipo: c.tipo, serie: c.serie, desde: iso(c.desde), horas: null as number | null })),
   };

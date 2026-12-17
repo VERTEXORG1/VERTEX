@@ -107,7 +107,7 @@ function AtencionRed() {
 
 /** Árbol único: Periodo (semestres y meses con calendario) · Líneas · Fuera de línea */
 export function ArbolC3({ arbol }: { arbol: ArbolData }) {
-  const { seleccion, rangoArbol: rango, setRango, lineaElegida, irA, limpiar, enFechaInicial, setCajaTramo } = useSeleccion();
+  const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, rangoArbol: rango, setRango, lineaElegida, irAArbol, limpiar, enFechaInicial, setCajaTramo } = useSeleccion();
   const [semAbierto, setSemAbierto] = useState<Record<number, boolean>>({ 1: false, 2: false });
   const [calMes, setCalMes] = useState<number | null>(null);
   // Siempre hay fechas (las de la casilla de arriba), así que la guía solo pide la línea cuando falta
@@ -138,16 +138,17 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
     setCajaTramo(cajaDelTramo);
     return () => setCajaTramo(null);
   }, [cajaDelTramo, setCajaTramo]);
-  const lineaSel = seleccion.linea;
-  const bancoSel = seleccion.banco;
+  const lineaSel = seleccionArbol.linea;
+  const bancoSel = seleccionArbol.banco;
   const nada = !lineaSel && !bancoSel;
-  const hayAlgo = lineaElegida || !enFechaInicial || !!seleccion.cero || !!seleccion.tramo;
+  const hayAlgo = lineaElegida || !enFechaInicial || !!comp.cero || !!comp.tramo;
   const enLineas = arbol.lineas.reduce((n, l) => n + l.ceros.length, 0);
   const totalFuera = arbol.fuera.reduce((n, f) => n + f.ceros.length, 0);
 
   const ir = (d: Destino) => {
-    if ((d.linea || d.banco) && d.linea === lineaSel && d.banco === bancoSel) return;
-    irA(d);
+    // Misma línea sin nada local y con la compartida ahí: no hay nada que mover
+    if ((d.linea || d.banco) && d.linea === lineaSel && d.banco === bancoSel && !hayLocal && comp.linea === d.linea && comp.banco === d.banco) return;
+    irAArbol(d);
   };
 
   // Fechas elegidas: se recogen el calendario y los meses, y, si falta la línea, la guía la pide
@@ -171,7 +172,7 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
     return a === b ? String(a) : `${a}–${b}`;
   };
 
-  const ruta = partesRuta(rango, seleccion).join(' › ');
+  const ruta = partesRuta(rango, seleccionArbol).join(' › ');
   return (
     <>
       <div className={styles.colsc} ref={columna}>

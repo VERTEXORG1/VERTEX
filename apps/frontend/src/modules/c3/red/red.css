@@ -21,6 +21,12 @@
 .vxRed .tabla{width:100%;border-collapse:collapse;font-size:12px}
 .vxRed .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
 .vxRed .tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px}
+/* «Señal Wi-Fi por nodo»: 8 filas a la vista, encabezado fijo y el scroll del árbol (.colsc de c3.module.css) */
+.vxRed .rdTab{padding:0 8px;max-height:calc(27px + 8 * 23px + 2px);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.vxRed .rdTab .tabla{border-collapse:separate;border-spacing:0}
+.vxRed .rdTab th{position:sticky;top:0;z-index:1;height:27px;padding:0 8px;background:var(--pan);white-space:nowrap}
+.vxRed .rdTab td{height:23px;white-space:nowrap}
+.c3claro .vxRed .rdTab th{background:#fff}
 .vxRed .tabla td.f{font-family:var(--f)}
 .vxRed .tabla td.r,
 .vxRed .tabla th.r{text-align:right}
@@ -58,21 +64,33 @@
 .rdFranja{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
   display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f)}
 .rdFranja *{box-sizing:border-box}
-.rdCajas{display:flex;flex:0 1 auto;min-width:0;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;overflow:hidden;background:none}
-.rdCajas>div{flex:0 1 auto;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-content:center;align-items:baseline;padding:0 14px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
+.rdCajas{display:flex;flex:1 1 auto;min-width:0;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;overflow:hidden;background:none}
+.rdCajas>div{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-content:center;align-items:baseline;padding:0 14px;border-right:1px solid var(--ln);overflow:hidden;white-space:nowrap}
 .rdCajas>div:last-child{border-right:0}
-.rdCajas small{display:block;grid-column:1 / -1;line-height:12px;font-size:9.5px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rdCajas b{display:block;font:600 16px/1.2 var(--m);white-space:nowrap}
+.rdCajas small{display:block;grid-column:1 / -1;line-height:12px;font-size:9.5px;letter-spacing:.08em;color:var(--mute);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdCajas b{display:block;font:600 15px/1.2 var(--m);white-space:nowrap}
 .rdCajas i{display:block;margin:0;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rdRes{flex:none;color:var(--mute);font-size:12px;white-space:nowrap}
-.rdQuitar{background:none;border:0;padding:0;font:inherit;color:var(--dat,#2BE0F0);cursor:pointer}
-.rdQuitar:hover{text-decoration:underline}
+
+/* Contenedor «fecha › línea › nodo» (CajaNodo): sin encoger por debajo de su contenido; las 5 cajas ocupan el resto */
+.rdFranja>[data-testid="caja-nodo"]{flex:0 0 auto}
+.rdFranja .rdLin{min-width:0}
+.rdNodo{display:flex;align-items:center;width:128px;height:28px;border:1px solid var(--ln2);border-radius:5px;background:var(--bg2);color:var(--ink);font:13px var(--m);padding:0 4px 0 9px}
+.rdNodo:focus-within{outline:2px solid var(--dat);outline-offset:1px}
+.rdNodo.err{border-color:var(--err)}
+.rdPre{flex:none;color:var(--mute);user-select:none}
+.rdNodo input{flex:1;min-width:0;width:0;height:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;outline:none}
+.rdNodo input::placeholder{color:var(--mute);opacity:.6}
+.rdNodo .rdLupa{flex:none;margin:0 4px;color:var(--mute);pointer-events:none}
+.rdNodo .rdX{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mute);font:16px/1 var(--m);cursor:pointer}
+.rdNodo .rdX:hover{color:var(--dat)}
+.rdAviso{position:fixed;z-index:200;margin:0;padding:4px 10px;max-width:240px;border:1px solid var(--err);border-radius:5px;background:var(--pan);color:var(--err);font-size:12px;white-space:nowrap}
 
 /* ---- Modo claro (.c3claro, de C3Page): reglas propias; claro.css no se toca ---- */
 .c3claro .rdCajas{--ok:#2E9E3F;--warn:#E68A00;border-color:#d3dde6;background:#fff}
 .c3claro .rdCajas>div{border-right-color:#e0e6ec}
 .c3claro .rdCajas small,.c3claro .rdCajas i{color:#4a5b69}
 .c3claro .rdCajas b{color:#0d2b38}
-.c3claro .rdRes{color:#4a5b69}
-.c3claro .rdQuitar{color:#1f3864}
 .c3claro .vxRed .plano::before{color:#A86400}
+
+.c3claro .rdNodo{background:#fff;border-color:#d3dde6;color:#0d2b38}
+.c3claro .rdAviso{background:#fff}

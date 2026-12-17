@@ -10,7 +10,7 @@ import type { EnergiaCero, LoteOpcion, PrecioProducto, RespuestaEnergiaC3 } from
 import { conM } from '../motores';
 import { OFFSET_COLOMBIA_MS } from '../../../shared/hora/horaColombia';
 import {
-  LCOLV, MAX_SEGS, MAX_SERIES, MESES_CORTOS, cerosDeLinea, diaMes, etiquetaMes, filaInforme, filaOport, lineasDe, mesesMedidores, nombreMes, posMes, suma,
+  LCOLV, MAX_SEGS, MAX_SERIES, MESES_CORTOS, cerosDeLinea, diaCol, diaMes, etiquetaMes, filaInforme, filaOport, lineasDe, mesDePeriodo, mesesMedidores, nombreMes, posMes, suma,
 } from './datosEnergia';
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -61,7 +61,11 @@ export function enFan(x: number, y: number, on: boolean, col: string, k = 1): st
 
 export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
   const LS = lineasDe(R);
-  const mesTxt = nombreMes(R.desde);
+  // Mes completo (día 1 al último día, o hasta hoy en el mes en curso) → «Diciembre 2026»; rango parcial → «01/12 a 15/12»: los textos no nombran un mes que no se muestra entero
+  const tv = Date.parse(R.desde), th = Date.parse(R.hasta);
+  const mp = Number.isNaN(tv) || Number.isNaN(th) ? null : mesDePeriodo(R, diaCol(Date.now()));
+  const completo = !mp || mp.ym != null || (diaCol(tv).slice(8) === '01' && diaCol(th - 60_000) === diaCol(Date.UTC(Number(diaCol(tv).slice(0, 4)), Number(diaCol(tv).slice(5, 7)), 1) - 1));
+  const mesTxt = mp && !completo ? mp.texto : nombreMes(R.desde);
 
   /** Fechas del período (dd/mm) */
   function periodo() {
@@ -189,7 +193,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
       const cual = k !== kT ? 'promedio de lo marcado' : delLote ? 'promedio del lote' : 'promedio de la línea';
       const xv = xh(k, hP);
       const marca = xv === '—' ? '—' : `${xv} kWh ${cual}`;
-      const tit = delLote ? nomFull : primero ? `Todos (mes completo) · lotes: ${delMesL.map((l) => `${l.codigo} · ${l.producto} ${l.formato}`).join(' | ')}` : 'Todos (mes completo)';
+      const tit = delLote ? nomFull : primero ? `Todos (${completo ? 'mes completo' : mesTxt}) · lotes: ${delMesL.map((l) => `${l.codigo} · ${l.producto} ${l.formato}`).join(' | ')}` : `Todos (${completo ? 'mes completo' : mesTxt})`;
       s += `<g data-lcaja="${n}" role="button" tabindex="0" aria-label="Línea ${n}: ${esc(delLote ? nomFull : 'Todos')}" style="cursor:pointer"><title>${esc(tit)}</title><rect x="605" y="${cy - 31}" width="235" height="62" class="hb" ${lsel === n ? 'style="stroke:#2BE0F0;stroke-width:3"' : ''}/><text x="617" y="${cy - 12}" style="${MONO}" font-weight="700" font-size="14" fill="${col}">L${n}</text><text class="enMarca" x="645" y="${cy - 12}" font-size="${fit(marca, 11.5, 188)}" fill="#B4C7C3">${esc(marca)}</text><text class="enNomL" x="617" y="${cy + 17}" font-size="${fs.toFixed(1)}" font-weight="600" fill="#F0F6F4">${esc(nomVer)}</text><g data-lflecha="${n}" role="button" tabindex="0" aria-haspopup="true" aria-label="Línea ${n}: abrir lista de lotes" style="cursor:pointer"><title>Lotes de la línea ${n}</title><rect x="808" y="${cy - 2}" width="30" height="31" fill="transparent"/><text class="enFl" x="823" y="${cy + 19}" text-anchor="middle" font-size="17" fill="#2BE0F0">▾</text></g></g>`;
       s += `<text x="852" y="${cy + 8}" style="${MONO}" font-size="21" font-weight="700" fill="${a ? '#F2C94C' : '#506468'}">${pc != null ? fx(pc, 1) + ' %' : '—'}</text>`;
       if (enOn('TRAMO') && (conCero.has(n) || cerosDeLinea(R, n).length > 0)) {

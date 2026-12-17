@@ -3,14 +3,24 @@ import type { RespuestaCargaSap } from '../../../contracts/mantenimiento';
 import { Emergente } from '../Emergente';
 import { descargarPlantillaSap, subirOrdenesSap } from './mant.service';
 
-const COLUMNAS: [string, boolean][] = [
-  ['Número de orden SAP', true],
-  ['CERO', true],
-  ['Fecha programada', true],
-  ['Tipo (eléctrica o mecánica)', true],
-  ['Fecha de la última orden', true],
-  ['Descripción', false],
+/** Mismos títulos y orden que la plantilla (plantillaSap en el backend) */
+const COLUMNAS = ['Orden', 'Equipo', 'Fecha programada', 'Fecha última orden', 'Tipo', 'Descripción'];
+const EJEMPLO = [
+  ['4000123456', 'CERO-009', '15/12/2026', '01/09/2026', 'Eléctrico', 'Preventivo trimestral'],
+  ['4000123457', 'CERO-010', '16/12/2026', '02/09/2026', 'Mecánico', 'Preventivo trimestral'],
 ];
+
+/** La tabla del Excel: de ejemplo antes de elegir el archivo y con sus órdenes después */
+function TablaExcel({ filas }: { filas: string[][] }) {
+  return (
+    <div className="csTabla">
+      <table className="tabla">
+        <thead><tr>{COLUMNAS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>{filas.map((f, i) => <tr key={i}>{f.map((x, j) => <td key={j} title={j === 5 && x ? x : undefined}>{x}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
 
 /** AAAA-MM-DD → dd/mm/aaaa sin pasar por zonas horarias */
 const dma = (f: string): string => f.split('-').reverse().join('/');
@@ -71,11 +81,11 @@ export function CargaSap({ onCerrar, onGuardado }: { onCerrar: () => void; onGua
       <div className="csap">
         {!archivo && (
           <>
-            <p className="nota" style={{ margin: '0 0 4px' }}>El Excel debe traer estas columnas:</p>
-            <ul className="csCols">
-              {COLUMNAS.map(([n, ob]) => <li key={n}>{n}<small>{ob ? 'obligatoria' : 'opcional'}</small></li>)}
-            </ul>
-            <button type="button" className="csLink" onClick={plantilla}>Descargar plantilla</button>
+            <TablaExcel filas={EJEMPLO} />
+            <div className="csPie">
+              <span>Ejemplo</span>
+              <button type="button" className="csLink" onClick={plantilla}>Descargar plantilla</button>
+            </div>
           </>
         )}
         <label
@@ -103,19 +113,7 @@ export function CargaSap({ onCerrar, onGuardado }: { onCerrar: () => void; onGua
         ) : null}
         {ok && !listo && (resp.filas.length ? (
           <>
-            <div className="csTabla">
-              <table className="tabla">
-                <thead><tr><th>Orden</th><th>CERO</th><th>Programada</th><th>Tipo</th><th>Última</th></tr></thead>
-                <tbody>
-                  {resp.filas.map((f) => (
-                    <tr key={f.fila} title={f.descripcion ?? undefined}>
-                      <td>{f.numeroSap}</td><td>{f.cero}</td><td>{dma(f.fechaProgramada)}</td>
-                      <td className="f">{f.especialidad === 'ELECTRICA' ? 'Eléctrica' : 'Mecánica'}</td><td>{dma(f.fechaUltima)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TablaExcel filas={resp.filas.map((f) => [f.numeroSap, f.cero, dma(f.fechaProgramada), dma(f.fechaUltima), f.especialidad === 'ELECTRICA' ? 'Eléctrico' : 'Mecánico', f.descripcion ?? ''])} />
             <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
               <button type="button" className="btn pri" onClick={() => void guardar()} disabled={guardando}>
                 {guardando ? 'Guardando…' : `Guardar ${resp.filas.length} ${resp.filas.length === 1 ? 'orden' : 'órdenes'}`}

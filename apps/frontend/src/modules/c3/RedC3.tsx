@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import type { NodoRed, RespuestaRedC3 } from '../../contracts/red';
 import { RSSI_META } from '../../contracts/red';
 import { fechaHoraColombia } from '../consola/fechaColombia';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { VACIA, lineaApagada, nodosEncendidos } from './red/datosRed';
+import { VACIA, lineaApagada, lineasConNodos, nodosEncendidos } from './red/datosRed';
 import { cajasRed, crearRed } from './red/redSvg';
 import { fetchRed } from './red/red.service';
+import { CajaNodo } from './CajaNodo';
+import type { DestinoLinea } from './CajaNodo';
 import { EnFranja } from './franja';
 import { useCierraAfuera } from './useCierraAfuera';
 import { useSeleccion } from './seleccion';
+import type { RangoDias } from './seleccion';
+import type { ClaveBanco } from '../../contracts/arbol';
 import './red/red.css';
 
 interface Props {
@@ -25,6 +29,13 @@ interface Props {
   /** Nodo resaltado (nodoNum). Si no se pasa, la vista lo guarda ella misma */
   sel?: number | null;
   onSel?: (n: number | null) => void;
+  /** Fechas de la pestaña y cómo cambiarlas (sin `rango` no hay botón de fechas) */
+  rango?: RangoDias | null;
+  onRango?: (desde: string, hasta: string) => void;
+  /** Banco elegido (en vez de línea) */
+  banco?: ClaveBanco | null;
+  /** Va a una línea, banco o «Todas las líneas» (lista de la cajetilla y salto al escribir línea+nodo) */
+  onIrA?: (d: DestinoLinea) => void;
 }
 
 const dato = (v: number | string | null | undefined, u = ''): string => (v == null || v === '' ? '—' : `${typeof v === 'number' ? v.toLocaleString('es-CO') : v}${u}`);
@@ -80,22 +91,44 @@ function FichaNodo({ k, apagada = false, onCerrar }: { k: NodoRed; apagada?: boo
 }
 
 /** Red y nodos: reproducción fiel de la pestaña «07 · RED Y NODOS» del boceto C3 con datos de la API. */
-export function RedVista({ datos, cargando = false, linea = null, cajaCero = null, cajaTramo = null, sel: selProp, onSel }: Props) {
+export function RedVista({ datos, cargando = false, linea = null, cajaCero = null, cajaTramo = null, sel: selProp, onSel, rango = null, onRango, banco = null, onIrA }: Props) {
   const [selLocal, setSelLocal] = useState<number | null>(null);
   const sel = selProp !== undefined ? selProp : selLocal;
   const fijar = (n: number | null) => (onSel ? onSel(n) : setSelLocal(n));
   const [ficha, setFicha] = useState<number | null>(null);
+  // La × de la cajetilla quita el resaltado de la caja del CERO o tramo solo en esta pestaña
+  const [descartada, setDescartada] = useState<string | null>(null);
+  const [limpiarN, setLimpiarN] = useState(0);
+  const cajaExt = cajaCero ?? cajaTramo;
+  const ef = (c: string | null) => (c && c !== descartada ? c : null);
+  const cajaCeroEf = ef(cajaCero);
+  const cajaTramoEf = ef(cajaTramo);
   const R = datos ?? VACIA;
   const html = useMemo(
-    () => crearRed(R, { linea, cajaCero, cajaTramo, sel, cargando: cargando && !datos }).vista(),
-    [R, datos, linea, cajaCero, cajaTramo, sel, cargando],
+    () => crearRed(R, { linea, cajaCero: cajaCeroEf, cajaTramo: cajaTramoEf, sel, cargando: cargando && !datos }).vista(),
+    [R, datos, linea, cajaCeroEf, cajaTramoEf, sel, cargando],
   );
+  const lineas = useMemo(() => lineasConNodos(R), [R]);
   const cajas = useMemo(() => cajasRed(R), [R]);
   const raiz = useRef<HTMLDivElement>(null);
   const nodoFicha = ficha != null ? R.nodos.find((k) => k.nodoNum === ficha) ?? null : null;
-  const nodoSel = sel != null ? R.nodos.find((k) => k.nodoNum === sel) ?? null : null;
 
   useCierraAfuera(!!nodoFicha, () => setFicha(null), '.rdDrawer,g.tm');
+
+  // La tabla se rehace con cada cambio: conserva su desplazamiento y, al elegir un nodo, deja ver su fila bajo el encabezado fijo
+  const altoTab = useRef(0);
+  const selTab = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const t = raiz.current?.querySelector<HTMLElement>('.rdTab');
+    if (!t) return;
+    t.scrollTop = altoTab.current;
+    const tr = sel != null && sel !== selTab.current ? t.querySelector<HTMLElement>(`tr[data-red="${sel}"]`) : null;
+    if (tr || sel == null) selTab.current = sel;
+    if (!tr) return;
+    const c = t.getBoundingClientRect(), f = tr.getBoundingClientRect(), enc = t.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+    if (f.top < c.top + enc || f.bottom > c.bottom) t.scrollTop += f.top - c.top - enc - (c.height - enc - f.height) / 2;
+    altoTab.current = t.scrollTop;
+  }, [sel, html]);
 
   // El foco se lleva al centro de la vista (sin animación si el sistema pide menos movimiento)
   useEffect(() => {
@@ -106,17 +139,26 @@ export function RedVista({ datos, cargando = false, linea = null, cajaCero = nul
   }, [sel, html]);
 
   const alClic = (ev: MouseEvent<HTMLDivElement>) => {
-    const g = (ev.target as Element).closest('[data-red]') as HTMLElement | SVGElement | null;
-    if (!g) return;
+    const t = ev.target as Element;
+    const g = t.closest('[data-red]') as HTMLElement | SVGElement | null;
+    if (!g) {
+      // Clic en una parte vacía del dibujo: quita el nodo y deja la línea (no en la ficha, la tabla ni en controles)
+      if (t.closest('.rdDrawer,.rdTab,button,input,select,textarea,a,label,[role="dialog"],[role="listbox"],[role="alert"]')) return;
+      fijar(null);
+      setDescartada(cajaExt);
+      setLimpiarN((n) => n + 1);
+      return;
+    }
     const n = Number((g as HTMLElement).dataset.red);
     if (Number.isNaN(n)) return;
     fijar(n); // fija el resaltado; solo «quitar» lo limpia
     if (g.classList.contains('tm')) setFicha(n);
   };
   return (
-    <div ref={raiz} className="vxRed" data-testid="pestana-contenido" onClick={alClic} role="presentation">
+    <div ref={raiz} className="vxRed" data-testid="pestana-contenido" onClick={alClic} onScrollCapture={(ev) => { const t = ev.target as HTMLElement; if (t.classList?.contains('rdTab')) altoTab.current = t.scrollTop; }} role="presentation">
       <EnFranja>
         <div className="rdFranja">
+          <CajaNodo rango={rango} onRango={onRango} linea={linea} banco={banco} lineas={lineas} onIrA={onIrA} nodos={datos ? datos.nodos : null} sel={sel} onSel={fijar} cajaExt={ef(cajaExt)} onDescartar={() => setDescartada(cajaExt)} limpiarN={limpiarN} />
           <div className="rdCajas">
             {cajas.map((x) => (
               <div key={x.t} title={`${x.t}: ${x.b}${x.i ? ' ' + x.i : ''}`}>
@@ -126,12 +168,6 @@ export function RedVista({ datos, cargando = false, linea = null, cajaCero = nul
               </div>
             ))}
           </div>
-          {nodoSel && (
-            <span className="rdRes">
-              resaltado: {nodoSel.nombre} ·{' '}
-              <button type="button" className="rdQuitar" onClick={() => fijar(null)}>quitar</button>
-            </span>
-          )}
         </div>
       </EnFranja>
       <div dangerouslySetInnerHTML={{ __html: html }} />
@@ -144,8 +180,8 @@ export function RedVista({ datos, cargando = false, linea = null, cajaCero = nul
   );
 }
 
-export function RedC3() {
-  const { seleccion, periodo, momento, redSel, setRedSel, setRedNodos, cajaTramo } = useSeleccion();
+export function RedC3({ onRango }: { onRango?: (desde: string, hasta: string) => void } = {}) {
+  const { seleccion, periodo, momento, redSel, setRedSel, setRedNodos, cajaTramo, rango, irA } = useSeleccion();
   const est = useBackend(`red|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchRed(periodo, s));
   const datos = est.status === 'data' ? est.data : null;
   // Caja del CERO elegido: del momento de la línea elegida (si no hay CERO o no está en el momento, no se resalta caja)
@@ -160,14 +196,21 @@ export function RedC3() {
   useEffect(() => () => { setRedNodos(null); setRedSel(null); }, [setRedNodos, setRedSel]);
   // Cambiar la línea o el CERO global limpia el resaltado
   const primera = useRef(true);
+  const conservar = useRef(false);
+  const irAlinea = useCallback((d: DestinoLinea) => {
+    if ((d.linea ?? null) !== seleccion.linea || (d.banco ?? null) !== seleccion.banco) conservar.current = true;
+    irA(d);
+  }, [irA, seleccion.linea, seleccion.banco]);
   useEffect(() => {
     if (primera.current) { primera.current = false; return; }
+    // Un salto de línea hecho al escribir línea+nodo conserva el nodo recién puesto
+    if (conservar.current) { conservar.current = false; return; }
     setRedSel(null);
   }, [seleccion.linea, seleccion.banco, seleccion.cero, setRedSel]);
 
   return (
     <>
-      <RedVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} linea={seleccion.linea} cajaCero={cajaCero} cajaTramo={cajaTramo} sel={redSel} onSel={setRedSel} />
+      <RedVista datos={datos} cargando={est.status === 'loading' || est.status === 'idle'} linea={seleccion.linea} cajaCero={cajaCero} cajaTramo={cajaTramo} sel={redSel} onSel={setRedSel} rango={rango} onRango={onRango} banco={seleccion.banco} onIrA={irAlinea} />
       {est.status === 'error' && (
         <p className="nota" role="alert" style={{ margin: '4px 12px' }}>
           {est.message} {est.reintentar && <BotonReintentar onClick={est.reintentar} />}

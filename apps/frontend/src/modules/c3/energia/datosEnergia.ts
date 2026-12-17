@@ -79,20 +79,6 @@ const ddmm = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** 'AAAA-MM' → «Agosto 2026» */
 export const nombreYm = (ym: string): string => `${MES_LARGO[Number(ym.slice(5, 7)) - 1] ?? '—'} ${ym.slice(0, 4)}`;
 
-/** Meses 'AAAA-MM' desde MES_INICIAL hasta el mes de `hoy` (día de Colombia) */
-export function mesesLista(hoy: string): string[] {
-  const r: string[] = [];
-  let [a, m] = MES_INICIAL.split('-').map(Number);
-  const fin = hoy.slice(0, 7);
-  for (let i = 0; i < 120; i++) {
-    const ym = `${a}-${String(m).padStart(2, '0')}`;
-    if (ym > fin) break;
-    r.push(ym);
-    if (++m > 12) { m = 1; a++; }
-  }
-  return r;
-}
-
 /** Del día 1 al último día del mes, o a hoy si es el mes actual (días 'AAAA-MM-DD') */
 export function rangoMes(ym: string, hoy: string): { desde: string; hasta: string } {
   const ult = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);

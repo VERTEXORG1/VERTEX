@@ -98,7 +98,7 @@ export function crearBandeja(D, R, E) {
   /** Texto del filtro en 0: «No hay paros de CERO-009 en este período» */
   const textoVacio = () => {
     const q = E.bfil === 'paro' ? 'paros' : E.bfil === 'adv' ? 'advertencias' : E.sub === 'hist' ? 'casos cerrados' : 'anomalías';
-    const de = E.cero ? ` de ${E.cero + conM(E.cero)}` : E.linea ? ` de la línea ${E.linea}` : '';
+    const de = E.nombreEq ? ` de ${E.nombreEq}` : E.cero ? ` de ${E.cero + conM(E.cero)}` : E.linea ? ` de la línea ${E.linea}` : '';
     return `No hay ${q}${de} en este período`;
   };
   const quien = (b) => (b.cierre?.automatico ? 'Carga automática' : b.cierre?.usuario || '—');

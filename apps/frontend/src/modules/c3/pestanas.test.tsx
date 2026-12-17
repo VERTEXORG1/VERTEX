@@ -127,6 +127,24 @@ describe('Equipos · mini-gráficas por motor (Resumen)', () => {
     expect(container.querySelector('.eqleym')!.textContent).toContain('Impeller');
     expect(container.querySelector('.eqleym')!.textContent).toContain('Aspas');
   });
+  it('Equipos: parado al cierre muestra «Última marcha» y los días/horas del ciclo al corte; en marcha no la muestra', () => {
+    const mant = { plan: { horasPlan: 1000, diasPlan: 90 }, ultimaOrden: null, horasDesdeMant: 755.9, diasCiclo: 85 };
+    const par = { ...ult('impeller', 11), enMarcha: false };
+    const { container } = mostrar(base({ ultimas: [par], mantenimiento: mant, ultimaMarcha: '2026-09-23T15:30:00Z' }));
+    const t = container.querySelector('.eqdat')!.textContent!;
+    expect(t).toContain('parado');
+    expect(t).toContain('Última marcha');
+    expect(t).toMatch(/756 \/ 1.000 h/);
+    expect(t).toMatch(/85 \/ 90 d/);
+    cleanup();
+    const { container: c2 } = mostrar(base({ ultimas: [ult('impeller', 11)], mantenimiento: mant, ultimaMarcha: '2026-09-23T15:30:00Z' }));
+    expect(c2.querySelector('.eqdat')!.textContent).not.toContain('Última marcha');
+  });
+  it('marcha por día: suma por día de Colombia; un día sin lecturas queda sin barra', () => {
+    const m = (t: string, s: number) => ({ ...pt(t, 10), segMarcha: s });
+    const { container } = mostrar(base({ serie: [m('2026-07-01T10:00:00Z', 3600), m('2026-07-02T04:00:00Z', 1800), m('2026-07-03T05:00:00Z', 7200)] }));
+    expect([...container.querySelectorAll('.eqvida rect')].map((x) => [x.getAttribute('data-dia'), x.getAttribute('data-h'), x.getAttribute('x')])).toEqual([['2026-07-01', '1.50', '1'], ['2026-07-03', '2.00', '21']]);
+  });
   it('un motor en seriesMotor: igual que hoy con serie, sin leyenda', () => {
     const { container } = mostrar(base({ serie: [pt(T[0], 10), pt(T[1], 20)], seriesMotor: [{ motor: 'bomba', puntos: [pt(T[0], 99), pt(T[1], 98)] }] }));
     expect(lineas(container).length).toBe(1);
@@ -210,6 +228,16 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     const lin = container.querySelector('svg[aria-label="Esquema de la línea 2"]')!;
     expect(lin.querySelectorAll('.pulse')).toHaveLength(1);
     expect(lin.querySelectorAll('g.rot')).toHaveLength(2); // su motor del esquema + el de la toma en la caja
+  });
+
+  it('trabajó en el período pero está parado al cierre: sin pulso ni giro; el Wi-Fi de la caja sigue (envía)', () => {
+    const m = mom(2, true, ['CERO-015'], ['L2-C01']);
+    m.ceros[0].enMarchaAlCierre = false;
+    const { container } = ver({ ...SIN_SELECCION, linea: 2 }, null, { 2: m });
+    const lin = container.querySelector('svg[aria-label="Esquema de la línea 2"]')!;
+    expect(lin.querySelectorAll('.pulse')).toHaveLength(0);
+    expect(lin.querySelectorAll('g.rot')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-caja="L2-C01"] .wifi')).toHaveLength(1);
   });
 
   it('dos CEROS activos en la misma caja se animan igual que uno (la caja envía una sola vez)', () => {

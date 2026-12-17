@@ -4,7 +4,8 @@ import type { LoteOpcion, RespuestaEnergiaC3 } from '../../contracts/energia';
 import type { PeriodoUtc } from '../../contracts/momento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { SUBS_ENERGIA, VACIA, diaCol, mesDePeriodo, mesesLista, nombreYm, rangoMes } from './energia/datosEnergia';
+import { SUBS_ENERGIA, VACIA, diaCol } from './energia/datosEnergia';
+import { BotonFechas } from './BotonFechas';
 import { crearEnergia } from './energia/energiaSvg';
 import { fetchEnergia } from './energia/energia.service';
 import { EnFranja } from './franja';
@@ -18,7 +19,7 @@ import './energia/energia.css';
 /** Agrega o quita una clave de un conjunto (sin mutar) */
 const alternar = (c: ReadonlySet<string>, k: string): Set<string> => { const n = new Set(c); if (!n.delete(k)) n.add(k); return n; };
 
-type Menu = 'e' | 'm' | null;
+type Menu = 'e' | null;
 const fkw = (n: number | null | undefined): string => (n == null ? '—' : `${n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`);
 
 interface Props {
@@ -35,7 +36,8 @@ interface Props {
   cero?: string | null;
   /** Período global (UTC); null: el que devolvió el backend */
   periodo?: PeriodoUtc | null;
-  onMes?: (ym: string) => void;
+  /** Elegir días en el botón de fechas (cambia el rango propio de la pestaña) */
+  onRango?: (desde: string, hasta: string) => void;
   /** Elegir un lote desde la caja de su línea; null = «Todos» (vuelve a modo mes) */
   onLote?: (id: number | null) => void;
   onCero?: (cero: string, linea: number | null) => void;
@@ -44,7 +46,7 @@ interface Props {
 }
 
 /** Energía y costos: reproducción fiel de la pestaña «06 · ENERGÍA Y COSTOS» del boceto C3 con datos de la API. */
-export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, base = null, linea = null, cero = null, periodo = null, onMes, onLote, onCero, onLinea }: Props) {
+export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, base = null, linea = null, cero = null, periodo = null, onRango, onLote, onCero, onLinea }: Props) {
   const [sub, setSub] = useState('flujo');
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
@@ -139,10 +141,8 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   };
 
   /* Menús de la franja (solo en «Flujo de energía») */
-  const hoy = diaCol(Date.now());
   // Sin período global (pruebas aisladas) se toma el mes de la respuesta
-  const mp = periodo ? mesDePeriodo(periodo, hoy) : { ym: datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : hoy.slice(0, 7), texto: '' };
-  const meses = mesesLista(hoy);
+  const ymAlt = datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : null;
   const mes = base ?? (datos && datos.modo === 'mes' ? datos : null);
   const loteAct = modo === 'lote' && loteSel != null ? loteSel : null;
   const lineaCaja = caja?.n ?? 0;
@@ -153,21 +153,13 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   return (
     <>
       <EnFranja>
-        <div className="enFranja">
+        <div className="enFranja frFila">
           {sub === 'flujo' && (
             <div className="enSel">
               <Desplegable abierto={dd === 'e'} onAbrir={() => abrir('e')} etiqueta="Agregar equipos">
                 <div className="enpanel" onClick={alClicPanel} dangerouslySetInnerHTML={{ __html: r.panelEq ?? '' }} />
               </Desplegable>
-              <button type="button" className={`enBtn${linea == null ? ' on' : ''}`} aria-pressed={linea == null} onClick={() => { setDd(null); setCaja(null); onLinea?.(null); }}>Todas las líneas</button>
-              <Desplegable abierto={dd === 'm'} onAbrir={() => abrir('m')} rotulo="Mes" clase="enMes" etiqueta={mp.ym ? nombreYm(mp.ym) : mp.texto}>
-                {meses.map((ym) => (
-                  <button key={ym} type="button" role="menuitem" className={`enIt${ym === mp.ym ? ' x' : ''}`} onClick={() => { onMes?.(ym); setDd(null); }}>
-                    <span>{ym === mp.ym ? '✓ ' : ''}{nombreYm(ym)}</span>
-                    {ym === hoy.slice(0, 7) && <small>en curso</small>}
-                  </button>
-                ))}
-              </Desplegable>
+              <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setDd(null)} onRango={onRango} />
             </div>
           )}
           {r.cajas.length > 0 && (
@@ -181,9 +173,9 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
               ))}
             </div>
           )}
-          <div className="enSubs">
+          <div className="frSubs">
             {SUBS_ENERGIA.map(([k, n]) => (
-              <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>
+              <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>
             ))}
           </div>
         </div>
@@ -227,11 +219,7 @@ export function EnergiaC3({ onRango }: { onRango?: (desde: string, hasta: string
   const clave = `${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`;
   useEffect(() => { aMes(); }, [clave, aMes]);
   useEffect(() => { if (modo === 'lote' && seleccion.linea != null && lineaLote != null && lineaLote !== seleccion.linea) aMes(); }, [modo, seleccion.linea, lineaLote, aMes]);
-  const alMes = (ym: string) => {
-    aMes();
-    const g = rangoMes(ym, diaCol(Date.now()));
-    onRango?.(g.desde, g.hasta);
-  };
+  const alRango = (desde: string, hasta: string) => { aMes(); onRango?.(desde, hasta); };
   return (
     <>
       <EnergiaVista
@@ -244,7 +232,7 @@ export function EnergiaC3({ onRango }: { onRango?: (desde: string, hasta: string
         linea={seleccion.linea}
         cero={seleccion.cero}
         periodo={periodo}
-        onMes={alMes}
+        onRango={alRango}
         onLote={(id) => {
           if (id == null) { aMes(); return; }
           setLoteId(id);
@@ -254,7 +242,7 @@ export function EnergiaC3({ onRango }: { onRango?: (desde: string, hasta: string
         }}
         onCero={(c, l) => elegirCero(c, { linea: l })}
         onLinea={(l) => {
-          // «Todas las líneas» (o cambiar de línea) deja el modo lote: si no, el lote activo mantiene un dibujo de una sola línea
+          // El clic en vacío (o cambiar de línea) deja el modo lote: si no, el lote activo mantiene un dibujo de una sola línea
           if (l == null || l !== lineaLote) aMes();
           irA({ linea: l });
         }}

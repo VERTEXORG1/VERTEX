@@ -8,7 +8,6 @@
  */
 import type { DatosPlanta } from '../planta/datosPlanta';
 import { crearPlanta } from '../planta/plantaSvg';
-import { conM } from '../motores';
 import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, fechaHoraCorta, lugaresDe, modeloMotor, motorDe, num, rolDe, textoFechas } from './datosEquipos';
 
@@ -53,28 +52,26 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     segs.forEach(([v, col]) => { if (v <= 0) return; const b = a + v / total * Math.PI * 2 - .001; s += `<path d="${arco(75, 75, 55, a, b)}" stroke="${col}" stroke-width="16" fill="none"/>`; a = b; });
     return s + `<text x="75" y="76" text-anchor="middle" fill="#DCE7EA" font-size="24" font-weight="600" font-family="Consolas,monospace">${fx(donaEq.h, 1)}</text><text x="75" y="94" text-anchor="middle" fill="#86A0AB" font-size="11" font-weight="600" letter-spacing="1.5">VERTEX</text></svg>`;
   }
+  /* días del ciclo al corte del período; respuestas viejas sin el campo: desde la última orden hasta hoy */
+  const diasCiclo = () => (MT?.diasCiclo != null ? num(MT.diasCiclo) : diasDesde(MT?.ultimaOrden?.fecha));
   function cicloCard(c) {
-    const hC = num(MT?.horasDesdeMant), planH = num(MT?.plan?.horasPlan), dPlan = num(MT?.plan?.diasPlan), dC = diasDesde(MT?.ultimaOrden?.fecha);
+    const hC = num(MT?.horasDesdeMant), planH = num(MT?.plan?.horasPlan), dPlan = num(MT?.plan?.diasPlan), dC = diasCiclo();
     const fr = Number.isFinite(hC / planH) ? hC / planH : 0, fd = Number.isFinite(dC / dPlan) ? dC / dPlan : 0;
     return `<div class="pl eqdona"><div class="plt"><span>Horas calendario SAP vs VERTEX</span><span>PlanesMantenimiento</span></div><svg viewBox="0 0 150 150" width="124" height="124" style="flex:none">${anillo(75, 75, 64, 9, fd, colSap(fd))}${anillo(75, 75, 47, 14, fr, colCiclo(fr))}<text x="75" y="76" text-anchor="middle" fill="#DCE7EA" font-size="22" font-weight="600" font-family="Consolas,monospace">${fx(hC)} h</text><text x="75" y="94" text-anchor="middle" fill="#86A0AB" font-size="11" font-weight="600" letter-spacing="1.5">VERTEX</text></svg>
     <div class="eqley"><span><i style="background:#F6B83C"></i>SAP ${fx(dC * 24)} h</span></div></div>`;
   }
-  function vidaSVG(c) {
-    const W = 1200, x0 = 150, dw = (W - x0 - 10) / 30;
-    let s = `<svg viewBox="0 0 ${W} 200" class="sheet">`;
-    ['Lugar / toma', 'Rol', 'Marcha (h/día)', 'Avisos', 'Mantenimiento'].forEach((t, i) => { s += `<text x="8" y="${34 + i * 34}" fill="#86A0AB" font-size="10.5">${t}</text><line x1="${x0}" x2="${W - 10}" y1="${40 + i * 34}" y2="${40 + i * 34}" stroke="#1E3440"/>`; });
-    for (let d = 0; d <= 30; d += 5) s += `<text x="${x0 + d * dw}" y="196" fill="#5B737E" font-size="9" text-anchor="middle" font-family="Consolas,monospace">${d === 30 ? 'hoy' : '−' + (30 - d) + ' d'}</text>`;
-    /* lugar vigente y marcha diaria (serie de la ficha); rol, avisos: sin dato «—» */
-    const lv = F?.lugar.vigente;
-    const txt = c.caja ? c.caja + ' · T' + (c.tomas.length ? c.tomas.join('+T') : '—') : (lv?.lugar || c.lugar);
-    s += `<rect x="${x0}" y="22" width="${30 * dw}" height="14" rx="2" fill="#6A86C8" opacity=".7"/><text x="${x0 + 4}" y="33" fill="#0B161C" font-size="9" font-weight="700">${esc(txt)} · vigente</text>`;
-    const dias = {}; (F?.serie || []).forEach((p) => { const t = new Date(p.t).getTime(); if (!Number.isFinite(t) || !Number.isFinite(Number(p.segMarcha))) return; const d = 29 - Math.floor((Date.now() - t) / 86400000); if (d < 0 || d > 29) return; dias[d] = (dias[d] || 0) + Number(p.segMarcha) / 3600; });
-    const dk = Object.keys(dias);
-    if (dk.length) dk.forEach((d) => { const h = Math.min(24, dias[d]), bh = Math.max(1, 24 * h / 24); s += `<rect x="${x0 + Number(d) * dw + 1}" y="${96 - bh * 0.9 + 14}" width="${dw - 2}" height="${bh * 0.9}" fill="#5BE37D" opacity=".8"/>`; });
-    else s += `<text x="${x0 + 4}" y="${90 + 11}" fill="#5B737E" font-size="9">—</text>`;
-    s += `<text x="${x0 + 4}" y="${56 + 11}" fill="#5B737E" font-size="9">${esc(c.rol ? String(c.rol).toUpperCase() : '—')}</text><text x="${x0 + 4}" y="${124 + 11}" fill="#5B737E" font-size="9">—</text>`;
-    const uo = MT?.ultimaOrden; s += `<text x="${x0 + 4}" y="${158 + 11}" fill="#5B737E" font-size="9">${uo ? esc(uo.codigo + ' · ' + fechaCorta(uo.fecha) + (uo.tipo ? ' · ' + uo.tipo : '')) : '—'}</text>`;
-    return s + '</svg>';
+  /* Pie de Resumen: horas de marcha de cada día (Colombia) del período elegido y última orden; un día sin lecturas queda sin barra */
+  function vidaEq() {
+    const dia = (t) => new Date(t - 5 * 3600000).toISOString().slice(0, 10), DIA = 86400000;
+    const h = {};
+    (F?.serie || []).forEach((p) => { const t = Date.parse(p.t); if (p.segMarcha == null || !Number.isFinite(t)) return; const k = dia(t); h[k] = (h[k] || 0) + Number(p.segMarcha) / 3600; });
+    const ks = Object.keys(h).sort(), d0 = X.rango?.desde ?? ks[0], d1 = X.rango?.hasta ?? ks[ks.length - 1], dias = [];
+    if (ks.length) for (let t = Date.parse(d0); t <= Date.parse(d1); t += DIA) dias.push(new Date(t).toISOString().slice(0, 10));
+    const dm = (k) => k.slice(8) + '/' + k.slice(5, 7);
+    const barras = dias.map((k, i) => { if (h[k] == null) return ''; const a = Math.min(24, h[k]) / 24 * 40; return `<rect data-dia="${k}" data-h="${h[k].toFixed(2)}" x="${i * 10 + 1}" y="${(40 - a).toFixed(1)}" width="8" height="${a.toFixed(1)}" fill="#5BE37D" opacity=".8"><title>${dm(k)} · ${fx(h[k], 1)} h</title></rect>`; }).join('');
+    const uo = MT?.ultimaOrden;
+    return `<div class="pl eqvida"><div class="plt"><span>Marcha por día · período</span><span>0 a 24 h</span></div>${dias.length ? `<svg viewBox="0 0 ${dias.length * 10} 40" width="100%" height="40" preserveAspectRatio="none" role="img" aria-label="Horas de marcha por día">${barras}<line x1="0" x2="${dias.length * 10}" y1="40" y2="40" stroke="#2B4A59" vector-effect="non-scaling-stroke"/></svg><div class="eqvdias"><span>${dm(dias[0])}</span><span>${dm(dias[dias.length - 1])}</span></div>` : '<p class="nota" style="margin:0">—</p>'}
+      <div class="eqvult">Último mantenimiento: ${uo ? esc(uo.codigo + ' · ' + fechaCorta(uo.fecha) + (uo.tipo ? ' · ' + uo.tipo : '')) : '—'}</div></div>`;
   }
   function compsDe(c) {
     /* tipo, nombre, serie, desde: de componentes[] de la ficha por tipo; sin dato «—» */
@@ -178,29 +175,27 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     const pot = U.map((u) => num(u.potenciaKw)).filter((v) => Number.isFinite(v)), tem = U.map((u) => num(u.temperaturaC)).filter((v) => Number.isFinite(v));
     const ha = (u) => (u.enMarcha ? `${fx(u.frecuenciaHz, 1)} Hz · ${fx(u.corrienteA, 1)} A` : 'parado');
     const nom = (u, i) => esc(nomMotor(u, i));
-    return [...(U.length > 1 ? U.map((u, i) => [nom(u, i), ha(u)]) : [['Frecuencia', una ? ha(una) : '—']]), ['Potencia', `${pot.length ? fx(pot.reduce((a, b) => a + b, 0), 2) : '—'} kW`], ['Temperatura', `${tem.length ? fx(Math.max(...tem), 1) : '—'} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasDesde(MT?.ultimaOrden?.fecha))} / ${fx(MT?.plan?.diasPlan)} d`]];
+    const sinMarcha = !U.some((u) => u.enMarcha) && F?.ultimaMarcha ? [['Última marcha', fechaHoraCorta(F.ultimaMarcha)]] : [];
+    return [...(U.length > 1 ? U.map((u, i) => [nom(u, i), ha(u)]) : [['Frecuencia', una ? ha(una) : '—']]), ['Potencia', `${pot.length ? fx(pot.reduce((a, b) => a + b, 0), 2) : '—'} kW`], ['Temperatura', `${tem.length ? fx(Math.max(...tem), 1) : '—'} °C`], ['Horas / ciclo', `${fx(MT?.horasDesdeMant)} / ${fx(MT?.plan?.horasPlan)} h`], ['Días / SAP', `${fx(diasCiclo())} / ${fx(MT?.plan?.diasPlan)} d`], ...sinMarcha];
   }
   function tarjetaEqCaja(c) {
-    return !S.pieza && S.sub === 'resumen' ? panelResumen(c) : `<div class="pl">${tarjetaEq(c)}</div>`;
+    return !S.pieza && S.sub === 'resumen' ? panelResumen(c) + vidaEq() : `<div class="pl">${tarjetaEq(c)}</div>`;
   }
   function encabezado() {
     const c = CEROS[S.eq];
     if (!c) return '';
-    return `<div class="plHd"><div class="subs">${SUBS_EQ.map(([k, n]) => `<span class="subc ${!S.pieza && S.sub === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0" title="${n}">${n}</span>`).join('')}</div></div>`;
+    return `<div class="frSubs">${SUBS_EQ.map(([k, n]) => `<span class="frSub ${!S.pieza && S.sub === k ? 'on' : ''}" data-eqsub="${k}" role="button" tabindex="0" title="${n}">${n}</span>`).join('')}</div>`;
   }
   function vistaEquipos() {
     const c = CEROS[S.eq];
     if (!c) return '<div class="marco eqvacio"><button type="button" class="eqselecciona" data-elegir="1">Selecciona un equipo</button></div>';
     let h = '';
     if (c.revisar) h += `<div class="cap" style="margin:0 0 10px"><b>REVISAR</b><p>Revisar antes de usar: cambió un componente y nadie ha confirmado la prueba (Equipos.revisar_antes_uso).</p><button class="btn pri" disabled title="Pendiente: sin ruta en el backend">Confirmar revisión</button></div>`;
-    const fit = S.pieza || S.sub !== 'resumen';   /* fuera de Resumen la pantalla no se desplaza */
-    h += `<div class="eqgrid${fit ? ' fit' : ''}"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><span class="mt">Despiece · ${esc(c.code)}${conM(c.code)} · ${c.doble ? 'CERO_DOBLE (A · doble motorización)' : 'CERO_SIMPLE (B · motor único + reductor 2K)'}</span>
-      ${escena({ cj: c.caja, c: c.doble && CAJA[c.caja] ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), datosTit: F?.ultimas?.[0]?.instante ? `LECTURA ${fechaHoraCorta(F.ultimas[0].instante)}` : 'SIN LECTURAS', maxh: '' })}
-      <div class="eqclic">Clic en una pieza para ver su serie y su historial.</div></div></div>
+    h += `<div class="eqgrid fit"><div class="eqizq"><div class="marco" style="padding:8px 6px 4px;position:relative"><div class="eqclic">Clic en una pieza para ver su serie y su historial</div>
+      ${escena({ cj: c.caja, c: c.doble && CAJA[c.caja] ? null : c, lupa: !c.doble, lab: false, datos: datosEq(c), datosTit: F?.ultimas?.[0]?.instante ? `LECTURA ${fechaHoraCorta(F.ultimas[0].instante)}` : 'SIN LECTURAS', maxh: '' })}</div></div>
     <div class="eqder">
-      <div id="eqcard">${tarjetaEqCaja(c)}</div>
+      <div id="eqcard"${!S.pieza && S.sub === 'resumen' ? ' class="res"' : ''}>${tarjetaEqCaja(c)}</div>
     </div></div>`;
-    if (S.sub === 'resumen') h += `<div class="pl"><div class="plt"><span>Vida del equipo · últimos 30 días</span><span>EstadoTramos · CambiosEstado · IntervencionesMantenimiento</span></div>${vidaSVG(c)}</div>`;
     return h;
   }
 

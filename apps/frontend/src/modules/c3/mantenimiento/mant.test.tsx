@@ -18,6 +18,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const conFranja = (ui: React.ReactElement) => <FranjaProvider><RanuraFranja />{ui}</FranjaProvider>;
+const botonTablero = () => screen.getByRole('button', { name: 'Tablero ▾' });
+const abrirTablero = (opcion: string) => { fireEvent.click(botonTablero()); fireEvent.click(screen.getByRole('menuitem', { name: opcion })); };
 
 const cc = (cero: string, num: number, grupo: CicloCero['grupo'], o: Partial<CicloCero> = {}): CicloCero => ({
   cero, pendientes: 0, equipoNum: num, grupo, linea: /^L(\d)$/.test(grupo) ? Number(grupo[1]) : null, caja: null, rol: null, cicloNumero: 2, cicloRomano: 'II',
@@ -92,14 +94,28 @@ describe('mapa, franja y reloj', () => {
     const { container, rerender } = render(conFranja(<MantenimientoVista datos={DATOS} />));
     const franja = container.querySelector('.mtFranja')!;
     expect(franja.querySelectorAll('.mtCajas > div')).toHaveLength(1);
-    expect(franja.textContent).toContain('Horas calendario al corte');
+    expect(franja.textContent).not.toContain('Horas calendario al corte');
+    expect(franja.querySelector('.mtCajas > div')!.getAttribute('title')).toContain('Horas calendario al corte');
     expect(franja.textContent).toContain('Selecciona un equipo');
-    expect(franja.querySelector('.mtCajas [aria-label^="Mes:"]')).toBeTruthy();
-    expect([...franja.querySelectorAll('.mtSubs button')].map((b) => b.textContent)).toEqual(['SAP y horas', 'Órdenes', 'Repuestos']);
+    expect(franja.querySelector('.mtFecha button[aria-label^="Fechas:"]')).toBeTruthy();
+    expect(franja.querySelector('.mtCajas button')).toBeNull();
+    expect([...franja.querySelectorAll('.mtFranja .frSubs button')].map((b) => b.textContent)).toEqual(['SAP y horas', 'Tablero ▾', 'Repuestos']);
     rerender(conFranja(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />));
     const caja = container.querySelector('.mtCajas > div')!;
-    expect(caja.textContent).toContain('1.440 h SAP');
-    expect(caja.textContent).toContain('700 h VERTEX');
+    expect(caja.querySelectorAll('b')).toHaveLength(1);
+    expect(caja.querySelector('b')!.textContent).toBe('1.440 h SAP vs 700 h VERTEX');
+  });
+
+  it('un rango de días en el botón de fechas llama onRango con esos días y «Mes completo» con el mes', () => {
+    const onRango = vi.fn();
+    render(conFranja(<MantenimientoVista datos={DATOS} periodo={{ desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' }} onRango={onRango} />));
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByRole('button', { name: /^3 de agosto/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^9 de agosto/ }));
+    expect(onRango).toHaveBeenLastCalledWith('2026-08-03', '2026-08-09');
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByText('Mes completo'));
+    expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
   });
 
   it('horasCalendario exactas del contrato mandan sobre diasCiclo × 24', () => {
@@ -115,12 +131,12 @@ describe('mapa, franja y reloj', () => {
     expect(container.textContent).not.toMatch(/null|undefined|NaN/);
   });
 
-  it('cargando sin datos: «Cargando…»; con fechas parciales el selector muestra las fechas y no inventa el mes', () => {
+  it('cargando sin datos: «Cargando…»; con fechas parciales el botón muestra las fechas y no inventa el mes', () => {
     const { container, unmount } = render(<MantenimientoVista datos={null} cargando />);
     expect(container.textContent).toContain('Cargando…');
     unmount();
-    const r = render(conFranja(<MantenimientoVista datos={DATOS} ym={null} texto="01/08 a 15/08" />));
-    expect(r.container.querySelector('.mtMes button')!.getAttribute('aria-label')).toBe('Mes: en 01/08 a 15/08');
+    const r = render(conFranja(<MantenimientoVista datos={DATOS} periodo={{ desde: '2026-08-01T05:00:00Z', hasta: '2026-08-16T05:00:00Z' }} />));
+    expect(r.container.querySelector('.mtFecha button')!.getAttribute('aria-label')).toBe('Fechas: 01/08 a 15/08');
     expect(r.container.textContent).not.toMatch(/null|undefined/);
   });
 });
@@ -207,25 +223,40 @@ describe('órdenes: tablero y vista SAP contra VERTEX', () => {
   it('tablero: cuatro columnas con su conteo y tarjetas; «Otras fechas» para las fuera de periodo; vacío -> «Ninguna»', () => {
     const d = { ...DATOS, ordenes: [...DATOS.ordenes, ord({ intervencion_num: 9, numeroSap: '999', enPeriodo: false, inicio: '2026-05-01T10:00:00Z' })] };
     const { container } = render(conFranja(<MantenimientoVista datos={d} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
+    abrirTablero('Órdenes');
     expect(container.querySelectorAll('.sec')).toHaveLength(4);
+    expect(container.querySelectorAll('.ordCols .scr')).toHaveLength(4); // también las vacías
+    expect([...container.querySelectorAll('.mtFranja button.frSub')].map((b) => b.textContent)).toEqual(['SAP y horas', 'Tablero ▾', 'Repuestos']);
     expect(container.textContent).toContain('41902 · Correctivo');
     expect(container.textContent).toContain('2 · Preventivo');
     expect(container.querySelector('.sepa')!.textContent).toBe('Otras fechas');
     expect(container.querySelectorAll('.ord')).toHaveLength(4);
     expect(container.textContent).toContain('Ninguna');
   });
+  it('«Tablero ▾» abre la lista sin cambiar la pantalla; al elegir queda marcado y con ✓; Escape la cierra', () => {
+    const { container } = render(conFranja(<MantenimientoVista datos={DATOS} />));
+    fireEvent.click(botonTablero());
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Órdenes', 'SAP contra VERTEX']);
+    expect(container.querySelector('.ordCols')).toBeNull();
+    expect(botonTablero().className).not.toContain(' on');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'SAP contra VERTEX' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(botonTablero().className).toContain(' on');
+    fireEvent.click(botonTablero());
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Órdenes', '✓ SAP contra VERTEX']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
   it('orden sin comparación SAP (p. ej. anulada) no sale en SAP contra VERTEX', () => {
     const d = { ...DATOS, ordenes: [ord({ intervencion_num: 7, numeroSap: '777', columna: 'CERRADA', sap: null })] };
     const { container } = render(conFranja(<MantenimientoVista datos={d} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
-    fireEvent.click(screen.getByRole('button', { name: 'SAP contra VERTEX' }));
+    abrirTablero('SAP contra VERTEX');
     expect(container.querySelector('table')).toBeNull();
     expect(container.textContent).toContain('Aún no hay órdenes de SAP');
   });
   it('sin órdenes: ninguna tarjeta', () => {
     const { container } = render(conFranja(<MantenimientoVista datos={{ ...DATOS, ordenes: [] }} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
+    abrirTablero('Órdenes');
     expect(container.querySelectorAll('.ord')).toHaveLength(0);
   });
   it('SAP contra VERTEX: orden por fecha SAP, horas reales ese día, «estimadas» si es proyección y la diferencia en palabras', () => {
@@ -239,8 +270,7 @@ describe('órdenes: tablero y vista SAP contra VERTEX', () => {
       ord({ intervencion_num: 8, numeroSap: '800' }),
     ];
     const { container } = render(conFranja(<MantenimientoVista datos={{ ...DATOS, ordenes }} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
-    fireEvent.click(screen.getByRole('button', { name: 'SAP contra VERTEX' }));
+    abrirTablero('SAP contra VERTEX');
     const filas = [...container.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent));
     expect(filas.map((f) => f[0])).toEqual(['300', '200', '100', '400', '500', '600']);
     expect(filas[0]).toEqual(['300', 'CERO-002', '05/09/2026', '120,5 h', '15/09/2026', 'Mismo día']);
@@ -256,12 +286,12 @@ describe('órdenes: tablero y vista SAP contra VERTEX', () => {
     for (const [rol, ve] of [['TECNICO', false], ['AUDITOR', false], ['ADMINISTRADOR', true], ['ING_MANTENIMIENTO', true]] as const) {
       m.leerSesion.mockReturnValue({ rol: [rol] });
       const { container } = ver();
-      fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
+      fireEvent.click(botonTablero());
       expect(!!container.querySelector('[data-carga]'), rol).toBe(ve);
     }
     m.leerSesion.mockReturnValue(null);
     const { container } = ver();
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
+    fireEvent.click(botonTablero());
     expect(container.querySelector('[data-carga]')).toBeNull();
   });
   it('el botón abre el panel de carga y al guardar pide recargar', async () => {
@@ -269,8 +299,7 @@ describe('órdenes: tablero y vista SAP contra VERTEX', () => {
     m.subirOrdenesSap.mockImplementation(async (_f: File, c: 0 | 1) => resp({ guardado: c === 1, filas: [filaSap(1)] }));
     const onRecargar = vi.fn();
     render(conFranja(<MantenimientoVista datos={DATOS} onRecargar={onRecargar} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cargar Excel de SAP' }));
+    abrirTablero('Cargar Excel');
     const dlg = screen.getByRole('dialog', { name: 'Cargar Excel de SAP' });
     await subir(dlg, 'ordenes.xlsx');
     fireEvent.click(await screen.findByRole('button', { name: 'Guardar 1 orden' }));
@@ -312,7 +341,8 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     const { container } = render(<MantenimientoVista datos={DATOS} onConsulta={onConsulta} kpi={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
     expect(ultima(onConsulta).kpi).toBeNull();
-    expect(container.querySelector('.kpiM')!.textContent).toContain('Elige un CERO');
+    expect(container.querySelector('.kpiM')!.textContent).toBe('Elige un CERO en el mapa para ver su ciclo');
+    expect(container.querySelector('.fiaDos')).toBeNull();
   });
   it('Ciclo de un CERO sin medición (vertexInicio null): no pide y dice «Sin mediciones del CERO»', () => {
     const onConsulta = vi.fn();
@@ -320,7 +350,20 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     const { container } = render(<MantenimientoVista datos={d} ceroGlobal="CERO-021" onConsulta={onConsulta} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
     expect(ultima(onConsulta).kpi).toBeNull();
-    expect(container.querySelector('.kpiM')!.textContent).toContain('Sin mediciones del CERO');
+    expect(container.querySelector('.kpiM')!.textContent).toBe('Sin mediciones del CERO');
+  });
+  it('Ciclo: tarjetas del CERO elegido (no de la planta), con sus fechas, tablas de la planta y causas sin cantidades', () => {
+    const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} />);
+    expect(container.querySelector('.kpiM')!.textContent).toContain('50,0 h');
+    fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
+    const t = container.querySelector('.kpiM')!.textContent!;
+    expect(t).toContain('30,0 h');
+    expect(t).not.toContain('50,0 h');
+    expect(t).toContain('100 h de marcha, 2 fallas');
+    const fia = container.querySelector('.fia')!.textContent!;
+    expect(fia).toMatch(/CERO-002 · del .* al .* · 30 días/);
+    expect(fia).toContain('La planta en esas mismas fechas');
+    expect([...(container.querySelector('select[data-sel="causa"]') as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Todas las fallas', 'Falla mecánica', 'Corte de energía']);
   });
   it('meses posteriores al corte deshabilitados y sin consulta', () => {
     const onConsulta = vi.fn();
@@ -355,7 +398,8 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     expect(cer.querySelector('tbody td')!.getAttribute('style')).toContain('--dat');
   });
   it('motivo cuando falta un dato: sin fallas, sin reparaciones y sin preventivos en el periodo', () => {
-    const k = { ...KPI, planta: { ...KPI.planta, mtbf: null, mttr: null, preventivoATiempo: null } };
+    const sin = { mtbf: null, mttr: null, preventivoATiempo: null };
+    const k = { ...KPI, planta: { ...KPI.planta, ...sin }, porCero: KPI.porCero.map((f) => ({ ...f, ...sin })) };
     const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={k} />);
     let t = container.querySelector('.kpiM')!.textContent!;
     expect(t).toContain('Sin fallas en el mes');
@@ -435,11 +479,11 @@ describe('acciones y ayudas', () => {
 describe('panel de carga del Excel de SAP', () => {
   const abrir = (p: { onCerrar?: () => void; onGuardado?: () => void } = {}) => render(<CargaSap onCerrar={p.onCerrar ?? (() => {})} onGuardado={p.onGuardado ?? (() => {})} />);
 
-  it('antes de elegir archivo: columnas obligatorias y opcional, sin ubicación, y plantilla', () => {
+  it('antes de elegir archivo: la tabla de la plantilla con dos filas de ejemplo, sin letreros, y el enlace', () => {
     const { container } = abrir();
-    const li = [...container.querySelectorAll('.csCols li')].map((x) => x.textContent);
-    expect(li).toEqual(['Número de orden SAPobligatoria', 'CEROobligatoria', 'Fecha programadaobligatoria', 'Tipo (eléctrica o mecánica)obligatoria', 'Fecha de la última ordenobligatoria', 'Descripciónopcional']);
-    expect(container.textContent).not.toContain('Ubicación');
+    expect([...container.querySelectorAll('th')].map((x) => x.textContent)).toEqual(['Orden', 'Equipo', 'Fecha programada', 'Fecha última orden', 'Tipo', 'Descripción']);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(container.textContent).not.toMatch(/obligatoria|opcional/);
     fireEvent.click(screen.getByRole('button', { name: 'Descargar plantilla' }));
     expect(m.descargarPlantillaSap).toHaveBeenCalledTimes(1);
   });
@@ -488,7 +532,7 @@ describe('panel de carga del Excel de SAP', () => {
     await subir(container, 'a.xlsx');
     await screen.findByRole('button', { name: 'Guardar 2 órdenes' });
     const f = [...container.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent));
-    expect(f).toEqual([['400001', 'CERO-001', '15/12/2026', 'Eléctrica', '01/09/2026'], ['400002', 'CERO-002', '15/12/2026', 'Mecánica', '01/09/2026']]);
+    expect(f).toEqual([['400001', 'CERO-001', '15/12/2026', '01/09/2026', 'Eléctrico', ''], ['400002', 'CERO-002', '15/12/2026', '01/09/2026', 'Mecánico', '']]);
     expect(onGuardado).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar 2 órdenes' }));
     await screen.findByText('2 órdenes guardadas');

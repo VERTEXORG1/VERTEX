@@ -12,7 +12,7 @@ import type { MetricaTend, ModoFia } from './datosMant';
 
 const TIPOS: Record<string, string> = { PREVENTIVO: 'Preventivo', CORRECTIVO: 'Correctivo', INSPECCION: 'Inspección' };
 
-export const SUBS_MANT: [string, string][] = [['ciclo', 'SAP y horas'], ['ordenes', 'Órdenes'], ['rep', 'Repuestos']];
+export const SUBS_MANT: [string, string][] = [['ciclo', 'SAP y horas'], ['ordenes', 'Tablero'], ['rep', 'Repuestos']];
 
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 const fx = (n: number | null | undefined, d = 0): string => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -48,7 +48,6 @@ export interface EstadoMant {
   /** Orden elegida para el recorrido (null = la última del CERO) */
   ordenSel: number | null;
   vOrd: 'tab' | 'sap';
-  puedeCargar: boolean;
   cargando?: boolean;
 }
 
@@ -160,14 +159,17 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
   function mantKpi(): string {
     const k = E.kpi;
     const datos = k && k !== 'cargando' && k !== 'error' ? k : null;
+    const enCiclo = E.modo === 'ciclo';
     const per = E.modo === 'mes' ? 'en el mes' : E.modo === 'tri' ? 'en el trimestre' : 'en el ciclo';
-    const nota = k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : E.modo === 'ciclo' ? (c ? 'Sin mediciones del CERO' : 'Elige un CERO') : '—';
+    const nota = k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : enCiclo ? (c ? 'Sin mediciones del CERO' : 'Elige un CERO en el mapa para ver su ciclo') : '—';
     const fm = (v: number | null) => (v == null ? '—' : fx(v, 1));
     const colCump = (v: number | null) => (v == null ? '' : `color:${v < 80 ? 'var(--warn)' : 'var(--ok)'}`);
-    const tot = datos?.planta ?? null;
+    // Ciclo: las tarjetas son del CERO elegido (su fila); Mes y Trimestre, de la planta
+    const tot = (enCiclo ? datos?.porCero.find((x) => x.etiqueta === E.sel) : datos?.planta) ?? null;
+    const fraseMtbf = enCiclo && tot ? `${fx(tot.horasMarcha)} h de marcha, ${fx(tot.fallas)} ${tot.fallas === 1 ? 'falla' : 'fallas'}` : 'Horas de marcha entre una falla y la siguiente';
     const tarjeta = (t: string, v: number | null | undefined, val: string, vacio: string, frase: string, st = '') =>
-      `<div class="k"><small>${t}</small>${datos && v != null ? `<b style="${st}">${val}</b>` : `<b class="nd">${datos ? vacio : nota}</b>`}<p>${frase}</p></div>`;
-    const cards = `<div class="kpiM">${tarjeta('MTBF', tot?.mtbf, `${fm(tot?.mtbf ?? null)} h`, `Sin fallas ${per}`, 'Horas de marcha entre una falla y la siguiente')}${tarjeta('MTTR', tot?.mttr, `${fm(tot?.mttr ?? null)} h`, `Sin reparaciones ${per}`, 'Horas desde que sale de la línea hasta que queda listo')}${tarjeta('Preventivo a tiempo', tot?.preventivoATiempo, `${fx(tot?.preventivoATiempo ?? null)} %`, `Sin preventivos ${per}`, 'Preventivos hechos dentro de su fecha', colCump(tot?.preventivoATiempo ?? null))}</div>`;
+      `<div class="k"><small>${t}</small>${tot && v != null ? `<b style="${st}">${val}</b>` : `<b class="nd">${tot ? vacio : nota}</b>`}<p>${frase}</p></div>`;
+    const cards = `<div class="kpiM">${tarjeta('MTBF', tot?.mtbf, `${fm(tot?.mtbf ?? null)} h`, `Sin fallas ${per}`, fraseMtbf)}${tarjeta('MTTR', tot?.mttr, `${fm(tot?.mttr ?? null)} h`, `Sin reparaciones ${per}`, 'Horas desde que sale de la línea hasta que queda listo')}${tarjeta('Preventivo a tiempo', tot?.preventivoATiempo, `${fx(tot?.preventivoATiempo ?? null)} %`, `Sin preventivos ${per}`, 'Preventivos hechos dentro de su fecha', colCump(tot?.preventivoATiempo ?? null))}</div>`;
     const fila = (lab: string, x: KpiFila, sel = false) => `<tr><td class="f" title="${esc(lab)}"${sel ? ' style="color:var(--dat)"' : ''}>${esc(lab.replace(/^CERO-\d+/, (m) => m + conM(m)))}</td><td class="r">${fx(x.horasMarcha)}</td><td class="r">${fx(x.fallas)}</td><td class="r">${fm(x.mtbf)}</td><td class="r">${fm(x.mttr)}</td><td class="r" style="${colCump(x.preventivoATiempo)}">${x.preventivoATiempo == null ? '—' : fx(x.preventivoATiempo) + '%'}</td></tr>`;
     const tabla = (tit: string, filas: string) => `<div class="lista" style="padding:4px 8px"><table class="tabla fijo"><colgroup><col style="width:32%"><col><col><col><col><col></colgroup><thead><tr><th>${tit}</th><th class="r" title="Horas de marcha">Marcha h</th><th class="r">Fallas</th><th class="r">MTBF</th><th class="r">MTTR</th><th class="r" title="Preventivos a tiempo">A tiempo</th></tr></thead><tbody>${filas}</tbody></table></div>`;
     const vacia = `<tr><td colspan="6">${esc(nota)}</td></tr>`;
@@ -180,13 +182,21 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     const modos: [ModoFia, string][] = [['mes', 'Mes'], ['tri', 'Trimestre'], ['ciclo', 'Ciclo']];
     const meses = E.modo === 'ciclo' ? '' : MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}"${E.mesCorte >= 0 && i > E.mesCorte ? ' disabled' : ''} style="padding:4px 9px;font-size:11px">${m}</button>`).join('');
     const causas = E.causas.length || E.causa ? E.causas : [];
+    const cant = (n: number) => (enCiclo ? '' : ` (${fx(n)})`); // las cantidades son de la planta, no del CERO
     const totalF = causas.reduce((a, x) => a + x.fallas, 0);
-    const opCausa = `<option value=""${E.causa ? '' : ' selected'}>Todas las fallas${causas.length ? ` (${fx(totalF)})` : ''}</option>${causas.map((x) => `<option value="${esc(x.codigo)}"${x.codigo === E.causa ? ' selected' : ''}>${esc(x.nombre)} (${fx(x.fallas)})</option>`).join('')}${E.causa && !causas.some((x) => x.codigo === E.causa) ? `<option value="${esc(E.causa)}" selected>${esc(E.causa)}</option>` : ''}`;
+    const opCausa = `<option value=""${E.causa ? '' : ' selected'}>Todas las fallas${causas.length ? cant(totalF) : ''}</option>${causas.map((x) => `<option value="${esc(x.codigo)}"${x.codigo === E.causa ? ' selected' : ''}>${esc(x.nombre)}${cant(x.fallas)}</option>`).join('')}${E.causa && !causas.some((x) => x.codigo === E.causa) ? `<option value="${esc(E.causa)}" selected>${esc(E.causa)}</option>` : ''}`;
     const enCurso = E.modo !== 'ciclo' && E.mesCorte >= 0 && E.kmes === E.mesCorte && !R.mesCerrado ? 'Mes en curso' : '';
+    const ini = enCiclo && c?.vertexInicio ? c.vertexInicio : null;
+    const dias = ini ? Math.round((Date.parse(R.corte) - Date.parse(ini)) / 86_400_000) : 0;
+    // El corte de un mes cerrado es la medianoche del día siguiente: se muestra el último día incluido
+    const rango = ini ? `<span><b style="color:var(--dat)">${esc(E.sel)}</b> · del ${formatearFecha(ini)} al ${formatearFecha(new Date(Date.parse(R.corte) - 1).toISOString())} · ${fx(dias)} ${dias === 1 ? 'día' : 'días'}</span>` : '';
+    const tablas = `<div class="fiaDos">${tabla('Por línea', lin)}${tabla('Por CERO', cer)}</div>`;
+    const cuerpo = !enCiclo ? `${cards}\n    ${tablas}`
+      : ini ? `${cards}\n    <div class="sec">La planta en esas mismas fechas</div>${tablas}`
+        : `<div class="kpiM"><div class="k" style="grid-column:1/-1;text-align:center"><b class="nd">${nota}</b></div></div>`;
     return `<section class="fia"><div class="sec">Fiabilidad del mantenimiento</div>
-    <div class="row" style="margin:6px 0">${modos.map(([m, n]) => `<button class="btn ${E.modo === m ? 'pri' : ''}" data-kmodo="${m}" style="padding:4px 9px;font-size:11px">${n}</button>`).join('')}<span class="sepv"></span>${meses}<span style="color:var(--mute);font-size:11px;margin-left:8px">${enCurso}</span><select class="sl" data-sel="causa" aria-label="Tipo de falla" style="margin-left:auto">${opCausa}</select></div>
-    ${cards}
-    <div class="fiaDos">${tabla('Por línea', lin)}${tabla('Por CERO', cer)}</div>
+    <div class="row" style="margin:6px 0">${modos.map(([m, n]) => `<button class="btn ${E.modo === m ? 'pri' : ''}" data-kmodo="${m}" style="padding:4px 9px;font-size:11px">${n}</button>`).join('')}<span class="sepv"></span>${meses}${rango}<span style="color:var(--mute);font-size:11px;margin-left:8px">${enCurso}</span><select class="sl" data-sel="causa" aria-label="Tipo de falla" style="margin-left:auto">${opCausa}</select></div>
+    ${cuerpo}
     <div class="sec">Tendencia por mes</div>${tendencia()}</section>`;
   }
 
@@ -198,26 +208,25 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       const fo = fechaOrden(o);
       return `<div class="ord" style="border-left-color:${col}"><small>${esc(num(o))} · ${esc(TIPOS[o.tipo] ?? o.tipo)}</small><b class="mono">${esc(o.cero)}${conM(o.cero)}</b><div class="ordm">${esc(fo ? formatearFecha(fo) : '—')} · ${esc(o.lugar ?? '—')} · ${o.horas == null ? '—' : fx(o.horas, 1) + ' h'}</div></div>`;
     };
-    const cabeza = `<div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="row">${([['tab', 'Tablero'], ['sap', 'SAP contra VERTEX']] as const).map(([k, n]) => `<button class="btn ${E.vOrd === k ? 'pri' : ''}" data-vord="${k}">${n}</button>`).join('')}</div>${E.puedeCargar ? '<button class="btn pri" data-carga="1">Cargar Excel de SAP</button>' : ''}</div>`;
     if (E.vOrd === 'sap') {
       const filas = R.ordenes.filter((o) => o.sap).sort((a, b) => Date.parse(a.sap!.fechaSap) - Date.parse(b.sap!.fechaSap)).slice(0, 500).map((o) => {
         const s = o.sap!, d = s.diferenciaDias;
         const dif = d == null ? '—' : d === 0 ? 'Mismo día' : d > 0 ? `SAP ${fx(d)} ${d === 1 ? 'día' : 'días'} antes` : `SAP ${fx(-d)} ${d === -1 ? 'día' : 'días'} después`;
         return `<tr><td>${esc(num(o))}</td><td>${esc(o.cero)}${conM(o.cero)}</td><td>${esc(formatearFecha(s.fechaSap))}</td><td class="r">${s.horasEseDia == null ? '—' : fx(s.horasEseDia, 1) + ' h' + (s.proyectada ? ' estimadas' : '')}</td><td>${esc(s.fechaHoras ? formatearFecha(s.fechaHoras) : '—')}</td><td class="f">${dif}</td></tr>`;
       }).join('');
-      return cabeza + (filas
-        ? `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Orden</th><th>CERO</th><th>Fecha SAP</th><th class="r">Horas reales ese día</th><th>Fecha por horas</th><th>Diferencia</th></tr></thead><tbody>${filas}</tbody></table></div>`
+      return (filas
+        ? `<div class="lista scr" style="padding:0 8px"><table class="tabla"><thead><tr><th>Orden</th><th>CERO</th><th>Fecha SAP</th><th class="r">Horas reales ese día</th><th>Fecha por horas</th><th>Diferencia</th></tr></thead><tbody>${filas}</tbody></table></div>`
         : `<p class="nota">Aún no hay órdenes de SAP. Carga el Excel.</p>`);
     }
-    let h = cabeza + `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">`;
+    let h = `<div class="ordCols">`;
     cols.forEach(([n, col]) => {
       const todas = R.ordenes.filter((o) => o.columna === n);
       const en = todas.filter((o) => o.enPeriodo).sort(porFecha), fuera = todas.filter((o) => !o.enPeriodo).sort(porFecha);
-      h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}<span class="cnt">${todas.length}</span></div>`;
+      h += `<div><div class="sec" style="margin-top:0;color:${col}">${n}<span class="cnt">${todas.length}</span></div><div class="scr" tabindex="0" role="region" aria-label="${n}">`;
       if (!todas.length) h += `<p class="nota">Ninguna</p>`;
       en.slice(0, 200).forEach((o) => { h += tarjeta(o, col); });
       if (fuera.length) h += `<div class="sepa">Otras fechas</div>` + fuera.slice(0, 200).map((o) => tarjeta(o, col)).join('');
-      h += '</div>';
+      h += '</div></div>';
     });
     return h + `</div>`;
   }
@@ -226,7 +235,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     const filas = R.repuestos.length
       ? R.repuestos.slice(0, 500).map((r) => `<tr><td>${esc(r.codigo)}</td><td class="f">${esc(r.nombre)}</td><td class="f">${esc(r.tipoComponente ?? '—')}</td><td class="r">${fx(r.usadosMes)}</td><td class="r" style="color:${r.vecesSinExistencia ? 'var(--warn)' : 'inherit'}">${fx(r.vecesSinExistencia)}</td></tr>`).join('')
       : `<tr><td colspan="5">—</td></tr>`;
-    return `<div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>Código</th><th>Repuesto</th><th>Tipo de componente</th><th class="r">Usados (mes)</th><th class="r">Veces sin existencia</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+    return `<div class="lista scr" style="padding:0 8px"><table class="tabla"><thead><tr><th>Código</th><th>Repuesto</th><th>Tipo de componente</th><th class="r">Usados (mes)</th><th class="r">Veces sin existencia</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
 
   /** Recuadro único de la franja: horas calendario al corte del CERO elegido (SAP y VERTEX); sin CERO, `sap` y `vertex` van null */

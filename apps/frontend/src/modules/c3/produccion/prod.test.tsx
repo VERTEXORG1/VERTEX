@@ -86,7 +86,7 @@ describe('Producción (boceto con datos reales)', () => {
     sub('Lotes y cierre');
     expect(screen.getByText('L2-2606-09')).toBeTruthy();
     expect(screen.getByText('v2 · corrige rotura')).toBeTruthy();
-    expect(screen.getByText('+ Abrir lote').getAttribute('title')).toContain('Pendiente');
+    expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Abrir lote');
     fireEvent.click(screen.getByText('Corregir cierre…'));
     expect(screen.getByText('Guardar versión nueva').hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByText('Corregir cierre…'));
@@ -109,7 +109,7 @@ describe('Producción (boceto con datos reales)', () => {
     const { rerender } = render(<ProduccionVista datos={DATOS} />);
     sub('Programa del mes');
     expect(screen.getByText('Sin programa para el mes')).toBeTruthy();
-    expect(screen.getByTestId('franja-ranura').textContent).toContain('Modificaciones');
+    expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Modificaciones');
     rerender(<ProduccionVista datos={{ ...DATOS, programa: { programaId: 1, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
       filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: null, umbralPct: null, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] } }} />);
     expect(screen.getByText('Sin modificaciones registradas.')).toBeTruthy();

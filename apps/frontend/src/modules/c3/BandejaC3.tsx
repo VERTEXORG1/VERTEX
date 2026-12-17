@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { GestionarCaso, RespuestaBandeja, RespuestaGestionar, SerieCaso } from '../../contracts/bandeja';
@@ -14,9 +15,9 @@ import { construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
 import { EnFranja } from './franja';
-import { SelectorMes, mesDeTab } from './recorrido';
-import { diaCol, rangoMes } from './energia/datosEnergia';
-import { casosDelAmbito, filtrarCasos } from './bandeja/datosBandeja';
+import { mesDeTab } from './recorrido';
+import { CajaEquipo } from './CajaEquipo';
+import { filtrarCasos } from './bandeja/datosBandeja';
 import { fetchBandeja, fetchSerieCaso, gestionarCaso } from './bandeja/bandeja.service';
 import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
@@ -41,11 +42,14 @@ interface Props {
   onCaso?: (id: string | null) => void;
   /** «Ver equipo →» / «Ver caja →» */
   onIr?: (destino: Destino, d: { cero?: string | null; linea?: number | null }) => void;
-  /** Mes (AAAA-MM) de la pestaña y su cambio */
-  ym?: string | null;
   /** Fechas (dd/mm a dd/mm) cuando el período no es un mes completo */
   texto?: string;
-  onMes?: (ym: string) => void;
+  /** Contenedor de fechas › línea › equipo de la franja (CajaEquipo); sin él (pruebas) no se dibuja */
+  caja?: ReactNode;
+  /** Cómo se nombra el equipo elegido en los textos (p. ej. «Tramo 3»); por defecto, el código del CERO */
+  nombreEq?: string | null;
+  /** Clic en el fondo vacío: quita el equipo elegido (la línea se queda) */
+  onQuitarEquipo?: () => void;
   /** Si el usuario puede guardar (por defecto según su rol) */
   puedeGuardar?: boolean;
   /** Guarda la gestión del caso (por defecto POST /api/bandeja/caso/:id/gestionar) */
@@ -67,7 +71,7 @@ const CLAVES = '[data-toast],[data-bjg],[data-band],[data-bjf],[data-eq],[data-c
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, ym = null, texto = '', onMes, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, texto = '', caja = null, nombreEq = null, onQuitarEquipo, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
   const puede = puedeGuardar ?? puedeGestionar();
   const [sub, setSub] = useState('anom');
   const [form, setForm] = useState<FormCaso | null>(null);
@@ -88,25 +92,23 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const items = filtrarCasos(R.casos, { sub, bfil, linea, cero });
   const efectivo = sub === 'pareto' ? null : (items.find((c) => c.id === band) ?? items[0])?.id ?? null;
   useEffect(() => { onCaso?.(efectivo); }, [efectivo]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Al cambiar de CERO el filtro de tipo vuelve a «Todos los tipos»
+  // Al cambiar de equipo el filtro de tipo vuelve a «Todos los tipos»
   useEffect(() => { setBfil(null); }, [cero]);
-  // Total del mes: todos los tipos (pendientes e historial) de la línea y el CERO elegidos; no cambia con el filtro de tipo
-  const totalMes = casosDelAmbito(R.casos, { linea, cero }).length;
   const ceros = useMemo(() => Object.keys(D.CEROS).sort(), [D]);
   // Al cambiar de caso o de subpestaña se cierra el formulario y se limpia lo escrito
   useEffect(() => { setForm(null); setCorrigiendo(null); setErrGuardar(null); borrador.current = {}; }, [efectivo, sub]);
   const franja = useRef<HTMLDivElement>(null);
   const mes = useMemo(() => {
     // Período que no es un mes completo (p. ej. del 1 al 15): se nombra con sus fechas, no con el mes de inicio
-    if (!ym && texto) return `las fechas ${texto}`;
+    if (texto) return `las fechas ${texto}`;
     const ms = R.periodo.desde ? new Date(R.periodo.desde).getTime() : ahora;
     return new Date(Number.isFinite(ms) ? ms : ahora).toLocaleDateString('es-CO', { month: 'long', timeZone: 'America/Bogota' });
-  }, [R.periodo.desde, ahora, ym, texto]);
+  }, [R.periodo.desde, ahora, texto]);
   const motores = useMotores();
   const html = useMemo(() => {
-    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, band: efectivo, causaSel, frecMot, serie, ahora, mes, form, corrigiendo, guardando, errGuardar, puede, ceros, borrador: borrador.current });
+    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, nombreEq, band: efectivo, causaSel, frecMot, serie, ahora, mes, form, corrigiendo, guardando, errGuardar, puede, ceros, borrador: borrador.current });
     return B.vistaBandeja();
-  }, [D, R, cargando, datos, sub, bfil, linea, cero, efectivo, causaSel, frecMot, serie, ahora, mes, motores, form, corrigiendo, guardando, errGuardar, puede, ceros]);
+  }, [D, R, cargando, datos, sub, bfil, linea, cero, nombreEq, efectivo, causaSel, frecMot, serie, ahora, mes, motores, form, corrigiendo, guardando, errGuardar, puede, ceros]);
 
   // Port de ajustarBandeja del boceto: columnas .casog al ancho W que evita el desborde vertical; gráfica del alto del marco
   const itemEf = items.find((c) => c.id === efectivo) ?? null;
@@ -124,6 +126,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     cd.innerHTML = '';
     const vb = e.viewBox?.baseVal;
     if (!vb || !vb.height) { cd.innerHTML = orig; return; }
+    // Sin barra de scroll mientras se mide: al aparecer quita ancho, parte los botones en dos renglones y el tanque se encoge de más
+    const antes = v.style.overflowY;
+    v.style.overflowY = 'hidden';
     const asp = vb.width / vb.height, total = cg.clientWidth - 14, minG = Math.max(300, total * 0.42);
     e.style.maxHeight = 'none';
     let W = Math.max(260, total - minG);
@@ -134,6 +139,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
       W = Math.max(260, W - sobra * asp - 2);
       cg.style.gridTemplateColumns = `${W}px minmax(0,1fr)`;
     }
+    v.style.overflowY = antes;
     const w = cd.getBoundingClientRect().width, h = Math.floor(mk.getBoundingClientRect().height - 4);
     const g = serie === 'cargando' ? '' : grafCaso(itemEf, serie && typeof serie === 'object' ? serie : null, Math.max(240, Math.round((520 * h) / Math.max(1, w))));
     if (!g) { cd.innerHTML = orig; return; }
@@ -149,19 +155,17 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     return () => { clearTimeout(t); window.removeEventListener('resize', alRedim); };
   }, [ajustar]);
 
-  // El recuadro no pasa del ancho de los tres botones de tipo; Pendientes/Historial/Pareto terminan en el borde derecho de la columna derecha
+  // Pendientes/Historial/Pareto terminan en el borde derecho de la columna derecha
   const alinear = useCallback(() => {
     const f = franja.current, r = raiz.current;
     if (!f || !r) return;
-    const seg = r.querySelector('.seg') as HTMLElement | null, an = f.querySelector('.bjAnom') as HTMLElement | null;
-    if (an) an.style.maxWidth = seg ? Math.round(seg.getBoundingClientRect().width) + 'px' : '';
     const dcha = r.querySelector('.bjgrid > :last-child') as HTMLElement | null;
     let borde = dcha ? dcha.getBoundingClientRect().right : r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight || '0');
     f.style.paddingRight = '0px';
     const fr = f.getBoundingClientRect().right;
     if (borde > 0 && fr > 0) f.style.paddingRight = Math.max(0, Math.round(fr - borde)) + 'px';
   }, []);
-  useLayoutEffect(() => { alinear(); }, [alinear, html, sub, totalMes]);
+  useLayoutEffect(() => { alinear(); }, [alinear, html, sub]);
   useEffect(() => {
     window.addEventListener('resize', alinear);
     return () => window.removeEventListener('resize', alinear);
@@ -213,8 +217,13 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     }).finally(() => { enCurso.current = false; setGuardando(false); });
   };
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
-    const g = (ev.target as HTMLElement).closest(CLAVES) as HTMLElement | null;
-    if (!g) return;
+    const t = ev.target as HTMLElement;
+    const g = t.closest(CLAVES) as HTMLElement | null;
+    if (!g) {
+      // Fondo vacío (la raíz, el cuerpo o la rejilla, no lo de adentro) sin formulario abierto: quita el equipo
+      if (!form && !corrigiendo && (t === ev.currentTarget || t.classList.contains('bjCuerpo') || t.classList.contains('bjgrid'))) onQuitarEquipo?.();
+      return;
+    }
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
     if (d.bjg) return accion(d.bjg);
@@ -260,41 +269,51 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   return (
     <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} onKeyDown={(e) => { if (e.key === 'Escape' && (form || corrigiendo) && !enCurso.current) cerrarForm(); }} role="presentation">
       <EnFranja>
-        <div className="bjFranja" ref={franja}>
-          <div className="bjAnom" title={`Número de anomalías en el mes: ${totalMes}`}>
-            <b>{totalMes.toLocaleString('es-CO')}</b><span>{totalMes === 1 ? 'anomalía' : 'anomalías'}</span><SelectorMes ym={ym} texto={texto} onMes={onMes} />
-          </div>
-          <div className="subs">
+        <div className="bjFranja frFila" ref={franja}>
+          {caja && <div className="bjCaja">{caja}</div>}
+          <div className="frSubs">
             {SUBS_BJ.map(([k, n]) => (
-              <button key={k} type="button" className={`subc ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+              <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
           </div>
         </div>
       </EnFranja>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: DEFS_PLANTA.replace(/^<svg[^>]*>|<\/svg>$/g, '') }} />
-      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="bjCuerpo" dangerouslySetInnerHTML={{ __html: html }} />
       {aviso && <div className="plToast" role="status">{aviso}</div>}
     </div>
   );
 }
 
-export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; onIrPestana?: (p: Destino) => void; onRango?: (desde: string, hasta: string) => void }) {
+/** Sin código de equipo el tramo no casa con ningún caso: lista vacía, no la de toda la línea */
+const SIN_CODIGO = 'SIN-CODIGO';
+
+export function BandejaC3({ arbol, onIrPestana }: { arbol: ArbolData; onIrPestana?: (p: Destino) => void; /** Sin uso: el cambio de fechas lo hace CajaEquipo */ onRango?: (desde: string, hasta: string) => void }) {
   const admin = puedeVerConsola() || DEMO_MODE;
-  const { seleccion, periodo, elegirCero, irA } = useSeleccion();
-  const cero = seleccion.cero;
+  const { seleccion, periodo, elegirCero, elegirTramo, irA } = useSeleccion();
+  const lin = seleccion.linea;
+  const tramo = seleccion.tramo;
+  // El motor de un tramo es un equipo MT-xxx: sus anomalías traen ese código como «cero»
+  const codTramo = tramo ? arbol.lineas.find((l) => l.numero === lin)?.tramos.find((t) => t.numero === tramo)?.equipo_codigo ?? null : null;
+  const cero = tramo ? codTramo ?? SIN_CODIGO : seleccion.cero;
   const planta = useBackend(admin ? 'planta-c3' : null, () => leerPlanta());
   const eq = useBackend('equipos-c3', (s) => fetchEquipos(s));
-  const lin = seleccion.linea;
   const [refresco, setRefresco] = useState(0);
   const ban = useBackend(`bandeja|${lin ?? ''}|${cero ?? ''}|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchBandeja(lin, periodo, s, cero), refresco);
   const [caso, setCaso] = useState<string | null>(null);
   const ser = useBackend(caso ? `serie|${caso}` : null, (s) => fetchSerieCaso(caso!, s));
   const serie = !caso ? null : ser.status === 'data' ? ser.data : ser.status === 'error' ? 'error' : 'cargando';
   const ir = (destino: Destino, d: { cero?: string | null; linea?: number | null }) => {
-    if (destino === 'equipos' && d.cero) elegirCero(d.cero, { linea: d.linea ?? null });
-    else irA({ linea: d.linea ?? null });
+    if (destino === 'equipos' && d.cero) {
+      // Un MT-xxx es un tramo: se busca en el árbol; si no está, se trata como CERO
+      const l = arbol.lineas.find((x) => x.tramos.some((t) => t.equipo_codigo === d.cero));
+      const t = l?.tramos.find((x) => x.equipo_codigo === d.cero);
+      if (l && t) elegirTramo(t.numero, l.numero);
+      else elegirCero(d.cero, { linea: d.linea ?? null });
+    } else irA({ linea: d.linea ?? null });
     onIrPestana?.(destino);
   };
+  const quitarEquipo = () => { if (tramo) elegirTramo(null); else if (seleccion.cero) elegirCero(null); };
   return (
     <>
       <BandejaVista
@@ -303,15 +322,16 @@ export function BandejaC3({ arbol, onIrPestana, onRango }: { arbol: ArbolData; o
         equipos={eq.status === 'data' ? eq.data : null}
         linea={lin}
         cero={cero}
+        nombreEq={tramo ? `Tramo ${tramo}` : null}
         datos={ban.status === 'data' ? ban.data : null}
         cargando={ban.status === 'loading' || ban.status === 'idle'}
         serie={serie}
         onGuardado={() => setRefresco((n) => n + 1)}
         onCaso={setCaso}
         onIr={ir}
-        ym={mesDeTab(periodo).ym}
-        texto={mesDeTab(periodo).texto}
-        onMes={(m) => { const g = rangoMes(m, diaCol(Date.now())); onRango?.(g.desde, g.hasta); }}
+        texto={mesDeTab(periodo).ym ? '' : mesDeTab(periodo).texto}
+        caja={<CajaEquipo arbol={arbol} sinAuto />}
+        onQuitarEquipo={quitarEquipo}
       />
       {ban.status === 'error' && (
         <p className="nota" role="alert" style={{ margin: '4px 12px' }}>

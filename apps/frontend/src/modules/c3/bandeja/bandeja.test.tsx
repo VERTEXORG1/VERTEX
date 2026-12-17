@@ -79,12 +79,11 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     fireEvent.click(screen.getByText('Desc'));
     expect(screen.queryByText('Corregir')).toBeNull();
   });
-  it('números de los filtros = lo que muestra la lista; Todos = total de arriba', () => {
+  it('números de los filtros = lo que muestra la lista', () => {
     const { container } = montar(DATOS);
     const n = () => container.querySelectorAll('.li').length;
     const botones = () => Array.from(container.querySelectorAll('.seg button')).map((b) => b.textContent);
     expect(botones()).toEqual(['Todos · 4', 'Advertencias · 2', 'Paros · 2']);
-    expect(screen.getByTestId('franja-ranura').querySelector('.bjAnom b')?.textContent).toBe('4');
     fireEvent.click(screen.getByText(/^Paros ·/));
     expect(n()).toBe(2);
     fireEvent.click(screen.getByText(/^Advertencias ·/));
@@ -137,12 +136,12 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(container.querySelector('.cad1 .cal div')?.textContent).toBe('sin paro → 0 m² · $ 0');
     expect(container.querySelector('[data-caja]')?.textContent).toBe('Ver caja →');
   });
-  it('franja: pasos y subpestañas arriba; con un CERO elegido los contadores son de ese CERO', () => {
-    montar(DATOS);
-    expect(screen.getByTestId('franja-ranura').textContent).toMatch(/\d+ ?anomalías?/);
-    expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Lectura cada segundo');
-    expect(screen.getByTestId('franja-ranura').querySelector('.bjAnom b')?.textContent).toContain(String(DATOS.casos.length));
-    expect(Array.from(screen.getByTestId('franja-ranura').querySelectorAll('.subc')).map((b) => b.textContent)).toEqual(['Anomalías', 'Historial', 'Pareto']);
+  it('franja: el contenedor de fechas › línea › equipo y las subpestañas; con un CERO elegido los contadores son de ese CERO', () => {
+    montar(DATOS, { caja: <div data-testid="caja-prueba">fechas › línea › equipo</div> });
+    const fr = screen.getByTestId('franja-ranura');
+    expect(fr.querySelector('.bjCaja [data-testid="caja-prueba"]')).toBeTruthy();
+    expect(fr.querySelector('.bjAnom')).toBeNull();
+    expect(Array.from(fr.querySelectorAll('.frSub')).map((b) => b.textContent)).toEqual(['Anomalías', 'Historial', 'Pareto']);
     cleanup();
     const { container } = montar(DATOS, { cero: 'CERO-015' });
     expect(container.querySelectorAll('.li')).toHaveLength(4);
@@ -304,11 +303,27 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(etiquetaHora(null, ahora)).toBe('—');
   });
 
-  it('con fechas parciales el selector de mes muestra las fechas (no «—») y el pareto nombra ese rango', () => {
-    montar(DATOS, { ym: null, texto: '01/08 a 15/08' });
-    const sel = screen.getByRole('button', { name: /Mes: en 01\/08 a 15\/08/ });
-    expect(sel.textContent).not.toContain('—');
+  it('con fechas parciales el pareto nombra ese rango', () => {
+    montar(DATOS, { texto: '01/08 a 15/08' });
+    fireEvent.click(screen.getByText('Pareto'));
+    expect(document.body.textContent).toContain('de las fechas 01/08 a 15/08');
     expect(document.body.textContent).not.toMatch(/null|undefined/);
   });
+  it('clic en el fondo vacío quita el equipo; en una tarjeta, no; con formulario abierto, tampoco', () => {
+    const onQuitarEquipo = vi.fn();
+    const { container } = montar(DATOS, { cero: 'CERO-015', onQuitarEquipo });
+    fireEvent.click(container.querySelector('.vxBandeja .li') as HTMLElement);
+    fireEvent.click(container.querySelector('.caso') as HTMLElement);
+    expect(onQuitarEquipo).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector('.bjCuerpo') as HTMLElement);
+    fireEvent.click(container.querySelector('.vxBandeja') as HTMLElement);
+    expect(onQuitarEquipo).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByText('Descartar'));
+    fireEvent.click(container.querySelector('.bjCuerpo') as HTMLElement);
+    expect(onQuitarEquipo).toHaveBeenCalledTimes(2);
+  });
+  it('tramo: el texto del filtro vacío dice «Tramo 3», no CERO', () => {
+    const { container } = montar(DATOS, { cero: 'MT-003', nombreEq: 'Tramo 3' });
+    expect(container.textContent).toContain('No hay anomalías de Tramo 3 en este período');
+  });
 });
-

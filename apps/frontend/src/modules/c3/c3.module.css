@@ -63,9 +63,8 @@
 .menuIt { text-align: left; padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: var(--ink); font-size: 12.5px; cursor: pointer; }
 .menuIt:hover, .menuIt:focus-visible { background: var(--pan2); color: var(--dat); }
 
-/* cabecera de la pestaña (59 px); --altoCaja: alto único del recuadro de datos (Mantenimiento no lo usa: lleva dos filas, SAP y VERTEX) */
-.hd { --altoCaja: 40px; grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
-.hdPestana { padding-top: 12px; }
+/* cabecera de la pestaña (59 px); --altoCaja: alto único del recuadro de datos */
+.hd { --altoCaja: 40px; grid-column: 2; grid-row: 2; display: flex; align-items: center; gap: 14px; padding: 12px 20px 0; background: rgba(10, 16, 19, 0.82); min-height: 59px; overflow: hidden; position: relative; }
 .hd h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; }
 .ruta { color: var(--mute); font-size: 12px; }
 
@@ -208,12 +207,13 @@
 .quieto *, .quieto *::before, .quieto *::after { animation: none !important; transition: none !important; }
 
 /* Modo claro (boceto C3): marco en «L» azul marino + contenido claro con cuadrícula 12/60 px + tarjetas blancas */
-.root.claro { --bg: #e8eef3; --bg2: #f5f5f5; --pan: #ffffff; --pan2: #eef5fb; --ln: #e0e0e0; --ln2: #b8c7d3; --ink: #0d2b38; --mute: #37576a; --dim: #757575; --dat: #1c7088; --ok: #2e9e3f; --warn: #e68a00; --err: #e53935; --off: #90a4ae; --qry: #e68a00; --pow: #d9622b; --net: #2e75b6; --yel: #a88412; --hon: var(--qry); --honT: #fff; color-scheme: light; }
+.root.claro { --bg: #e8eef3; --bg2: #f5f5f5; --pan: #ffffff; --pan2: #eef5fb; --ln: #e0e0e0; --ln2: #b8c7d3; --ink: #0d2b38; --mute: #37576a; --dim: #566873; --dat: #1c6a80; --ok: #1f7a33; --warn: #935700; --err: #c62828; --off: #5f7480; --qry: #935700; --pow: #b0451a; --net: #2a69a4; --yel: #7d620d; --hon: var(--qry); --honT: #fff; color-scheme: light; }
 .claro .logo, .claro .top, .claro .col { --bg: #17294b; --bg2: #17294b; --pan: #1f3864; --pan2: #284677; --ln: rgba(255, 255, 255, 0.14); --ln2: rgba(255, 255, 255, 0.24); --ink: #ffffff; --mute: rgba(255, 255, 255, 0.72); --dim: rgba(255, 255, 255, 0.5); --dat: #35e0d2; --ok: #5fe29a; --warn: #ffb547; --err: #ff5468; --qry: #ffb547; --off: #90a4ae; }
 .claro .logo { background-color: #1f3864; }
 .claro .tabOn, .claro .tabOn:hover { background: linear-gradient(180deg, #284677, #1f3864); box-shadow: inset 0 0 0 1px rgba(53, 224, 210, 0.35); }
 .claro .tr.on, .claro .tr.on:hover { background: rgba(255, 255, 255, 0.14); box-shadow: inset 2px 0 0 #35e0d2; }
-.claro .main { background-color: #e8eef3; background-image: linear-gradient(rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.07) 1px, transparent 1px), linear-gradient(rgba(13, 43, 56, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(13, 43, 56, 0.15) 1px, transparent 1px); background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px; }
+.claro .main { background: #e8eef3; } /* sin cuadrícula: cruzaba los textos sueltos */
 .claro .hd { background: rgba(255, 255, 255, 0.88); border-bottom-color: #d3dde6; }
-.claro .menuAct { color: #4a5b69; opacity: 1; }
+.claro .top { color: var(--ink); } /* los botones heredan el color: blanco sobre azul */
+.claro .menuAct { opacity: 1; }
 .claro .eje, .claro .chip { fill: #ffffff; }

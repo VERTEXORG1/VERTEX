@@ -130,7 +130,7 @@ SELECT e.equipo_num,
        (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
 INTO #p0
 FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO';
+JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/;
 
 SELECT p0.equipo_num, x.u1
 INTO #p1
@@ -145,7 +145,7 @@ OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'));
 WITH eq AS (
   SELECT e.equipo_num, e.codigo, e.tipo_equipo_num
   FROM v2.Equipos e
-  JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+  JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/
 ), base AS (
   SELECT eq.equipo_num, eq.codigo,
          pv.ultimo AS prev_ultimo, ISNULL(pv.n, 0) AS n_reinicios,
@@ -441,12 +441,13 @@ SELECT TOP 1 valor FROM v2.Parametros
 WHERE clave = 'PREVENTIVO_TOLERANCIA_DIAS' AND ambito = 'GLOBAL' AND vigente_desde <= @hasta AND (vigente_hasta IS NULL OR vigente_hasta > @hasta)
 ORDER BY vigente_desde DESC`;
 
-async function consulta<T>(texto: string, entradas: Record<string, Date | string | null>): Promise<T[]> {
+async function consulta<T>(texto: string, entradas: Record<string, Date | string | number | null>): Promise<T[]> {
   try {
     const rq = new sql.Request();
     for (const [k, v] of Object.entries(entradas)) {
       if (k === 'mes') rq.input(k, sql.Date, new Date(`${v}T00:00:00Z`));
       else if (k === 'items') rq.input(k, sql.NVarChar(sql.MAX), v);
+      else if (typeof v === 'number') rq.input(k, sql.Int, v);
       else if (v instanceof Date) rq.input(k, sql.DateTime2(3), v);
       else rq.input(k, sql.NVarChar(50), v);
     }
@@ -464,7 +465,10 @@ export async function leerUltimaSinAtraso(mesDesde: Date, mesHasta: Date): Promi
   const f = await consulta<{ ultima: Date | null }>(SQL_ULTIMA_SIN_ATRASO, { mes_desde: mesDesde, mes_hasta: mesHasta });
   return f[0]?.ultima ?? null;
 }
-export const leerCiclos = (corte: Date) => consulta<FilaCiclo>(SQL_CICLOS, { corte });
+export const leerCiclos = (corte: Date) => consulta<FilaCiclo>(SQL_CICLOS.replaceAll('/*EQ*/', ''), { corte });
+/** Mismo ciclo, solo un CERO (la ficha del equipo): no recorre los 70. */
+export const leerCicloDe = (corte: Date, equipoNum: number) =>
+  consulta<FilaCiclo>(SQL_CICLOS.replaceAll('/*EQ*/', 'AND e.equipo_num = @equipo_num'), { corte, equipo_num: equipoNum });
 export const leerUbicaciones = (corte: Date) => consulta<FilaUbicacion>(SQL_UBICACIONES, { corte });
 /** mes = 'AAAA-MM-01' */
 export async function mesCerrado(mes: string): Promise<boolean> {

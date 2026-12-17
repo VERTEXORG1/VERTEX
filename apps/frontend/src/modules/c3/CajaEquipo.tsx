@@ -38,7 +38,7 @@ const codigoCero = (t: string) => {
 
 /** Contenedor de fechas › línea › equipo (CERO o Tramo, y su número): calendario de varios meses (fechas locales), selección automática del primer CERO que trabajó.
  * Lo usan el Dashboard y Equipos, del mismo tamaño y letra */
-export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
+export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null; /** Sin elegir solo el primer equipo (Bandeja: sin equipo se ven todas las anomalías de la línea) */ sinAuto?: boolean }) {
   const { rango, rangoLocal, setRangoLocal, seleccion, rangoInicial, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado } = useSeleccion();
   const { linea, banco, cero, tramo } = seleccion;
   useMotores();
@@ -108,7 +108,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
   const primero = activos[0]?.clave ?? null;
   const elegidaActiva = activos.some((o) => o.elegida);
   useEffect(() => {
-    if (!listo || elegidaActiva) return;
+    if (sinAuto || !listo || elegidaActiva) return;
     const actual = equipo === 'CEROS' ? cero : tramo ? `T${tramo}` : null;
     if (actual && fijado.current && fijado.current.clave === actual && fijado.current.p === clavePeriodo) return;
     if (equipo === 'CEROS' && cero && cero === ceroFijado) return;
@@ -123,7 +123,7 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
     } else if (equipo === 'TRAMOS' && primero) {
       elegirTramo(Number(primero.slice(1)));
     }
-  }, [listo, elegidaActiva, primero, equipo, cero, tramo, linea, rangoLocal, clavePeriodo, ceroFijado, elegirCero, elegirTramo]);
+  }, [sinAuto, listo, elegidaActiva, primero, equipo, cero, tramo, linea, rangoLocal, clavePeriodo, ceroFijado, elegirCero, elegirTramo]);
 
   const cancelar = () => {
     consulta.current?.abort();
@@ -239,7 +239,8 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
   // Línea apagada: no trabajó ningún CERO ni hay tramos activos
   const apagada = !!linea && !!mom && !mom.ceros.some((c) => c.activoEnPeriodo) && !(lineaArbol?.tramos ?? []).some((t) => t.activo);
   const corta = apagada ? 'Apagada' : 'Sin equipos';
-  const etiqueta = elegido || (todas ? 'Elige equipo' : sinActivos ? corta : '—');
+  const sinElegir = sinAuto && !elegido;
+  const etiqueta = elegido || (todas || sinElegir ? 'Elige equipo' : sinActivos ? corta : '—');
   const tipoVista = busca ? tipoP : equipo;
   const titulo = tramos ? 'Tramos de la línea' : linea ? `CEROS de la Línea ${linea} · caja` : 'CEROS del banco';
 
@@ -295,8 +296,8 @@ export function CajaEquipo({ arbol }: { arbol: ArbolData | null }) {
               className={styles.cbtn}
               aria-haspopup="dialog"
               aria-expanded={abierta}
-              title={sinActivos && !elegido ? frase : undefined}
-              aria-label={todas && !elegido ? 'Elige equipo' : sinActivos && !elegido ? frase : `${NOMBRE_EQUIPO[equipo]} elegido: ${etiqueta}`}
+              title={sinActivos && !elegido && !sinElegir ? frase : undefined}
+              aria-label={(todas || sinElegir) && !elegido ? 'Elige equipo' : sinActivos && !elegido ? frase : `${NOMBRE_EQUIPO[equipo]} elegido: ${etiqueta}`}
               data-abrir="1"
               onClick={() => {
                 if (!todas) setTipoP(equipo);

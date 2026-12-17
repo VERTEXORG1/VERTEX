@@ -11,7 +11,19 @@
 **Código en commit, sin push** (Bandeja, `817c637`; Mantenimiento, aprobado el 16/12).
 
 **Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
-**Tarea siguiente: Producción** (otro pedido: cuatro líneas, imagen y «sí»).
+**Recorrido por las pestañas y modo claro: aprobado por el usuario el 16/12.** Modo claro: solo reglas bajo `.claro`/`.c3claro` (`claro.css`, `c3.module.css`); el oscuro no cambia.
+
+**Tarea siguiente (propuesta el 16/12, falta el «sí» del usuario): formularios que no guardan, permisos por pestaña y usuarios de prueba.**
+- **No guardan** (casi todos con procedimiento `_v2` ya hecho; falta ruta o pantalla). Producción: editar programa (`PUT /programa/:id` ya existe), variables al cargar, datos opcionales
+  del lote, corregir cierre (`produccion_lote_cerrar`), líneas activas (`calendario_lineas_guardar`). Energía: precio m² y kWh, precios por calidad, lectura del contador.
+  Bandeja: motivo de frecuencia (`evento_inversor_clasificar`), desenlace A/B/C (`paro_clasificar`). Planta: cambiar nodo, + toma, trasladar sonda (rutas en `admin-planta` y
+  `admin-sondas`). Equipos: confirmar revisión (`revision_confirmar`). Administración: modelo de inversor, copia en correo 2 o USB. Purgar sigue bloqueado. Red: «Programar nodo» no tiene cómo; quitar el botón.
+- **Programa del mes:** una sola tabla con la proyección, sin recuadro amarillo ni «Piezas/min»; lotes terminados no se editan; pide clave y motivo. «Cambios del programa» sale siempre vacío
+  (`c3.service.ts` devuelve `modificaciones: []`) aunque el historial de la base tiene 55 filas.
+- **Permisos:** la matriz por pestaña se guarda pero no se aplica ni en pantalla ni en servidor. Operativo: Dashboard, Planta, Equipos, Producción, Energía y Red. Técnicos: + Mantenimiento y
+  Bandeja. Ingenieros: + Gráficas. Administrador: todo. Propuesto, sin confirmar: líder (= rol DIRECTOR_PRODUCCION, edita Producción) y gerente (rol nuevo, ve todo menos Administración, no edita).
+- **Usuarios:** uno por rol, fáciles, solo en la base local; claves en archivo fuera de git y del chat.
+- **A revisar aparte:** lotes terminados de L5 y L6 con duración estimada de 346 h contra 192 h programadas.
 
 **Mantenimiento, cómo quedó (no volver a preguntar lo decidido):**
 - **Demora:** las consultas pedían más memoria de la que SQL Server tenía libre y hacían cola; además todo se pedía dos veces en desarrollo. Ahora se busca por CERO, con tope de
@@ -20,12 +32,26 @@
 - **Conteo:** SAP desde la última orden; VERTEX desde su primera medición; «N días sin medir» aparte. Un preventivo cerrado reinicia los dos juntos.
 - **Orden SAP de un CERO:** de las abiertas, la que vence primero; sin abiertas, la cerrada más reciente; las anuladas no cuentan.
 - **MTTR:** sin regreso a línea, hasta el fin de la orden.
+- **«Ciclo» en Fiabilidad (16/12, en commit):** las tarjetas son del CERO elegido, con sus fechas arriba; debajo, la planta en esas mismas fechas; sin CERO, un solo aviso.
+  Comprobado en los 70 CEROS con cortes de septiembre y noviembre: horas, fallas, MTBF y MTTR idénticos a un cálculo aparte. Falta que el usuario lo vea.
+- **Órdenes y Repuestos (16/12, en commit):** la pantalla no se mueve; cada columna y cada tabla lleva su scroll, con el estilo del árbol. En la franja, solo en «Órdenes»: Cargar Excel de SAP, Tablero y
+  SAP contra VERTEX (se conserva: compara la fecha de SAP con la fecha por horas; vacía hasta cargar el Excel). Falta que el usuario lo vea.
+  Los seis botones miden lo mismo que en «SAP y horas» (`medir`). **Planta:** la oración de la línea ocupa el ancho de su contenedor, repartida entre palabras, con el lote a 5 mm del borde.
+  **Equipos · Resumen** (en commit): misma altura que las otras subpestañas, sin scroll; «Clic en una pieza…» arriba y sin el letrero «Despiece»; «Vida del equipo» pasa a «Marcha por día» del período elegido (`vidaEq`), comprobada contra SQL en los 70 CEROS (septiembre y noviembre).
+  **Estado al cierre** (en commit): la animación de Planta y Equipos usa `enMarchaAlCierre` (última lectura del período, misma regla del recuadro); `activoEnPeriodo` sigue para listas y Dashboard. Ficha: horas y días del ciclo al corte (`cicloDeCero`) y «Última marcha» si está parado. Lecturas de un motor: exactas, nunca promedios (decisión del usuario).
+  **Producción** (en commit): franja igual en todas las subpestañas, solo m² y fecha local por días; «Todos los lotes» primero en cada línea; al elegir lote se pinta al instante desde la base (`respuestaProvisional`) y luego llega el resto.
+  **Selección local** (en commit): el árbol (fecha y línea) solo se mueve desde el árbol; el equipo elegido en Dashboard vale en todas las pestañas; lo elegido en las demás pestañas (línea, equipo, «todas las líneas») es local y se borra al cambiar de pestaña (`seleccion.tsx`: `arbolSel` · `comp` · `loc`). Los saltos «Ver equipo» conservan lo elegido.
+  **Bandeja** (en commit): el letrero de anomalías se cambió por el contenedor de Equipos (`CajaEquipo sinAuto`), con tramos (`equipo_codigo` MT-xxx en `/api/arbol`); clic por fuera = todas las anomalías de la línea.
+  **Fecha por días en Mantenimiento y Energía y costos** (en commit): `BotonFechas` (común con Producción) reemplaza la lista de meses. En Mantenimiento: horas y desgaste al cierre, órdenes por el rango, repuestos y fiabilidad del mes del cierre. En Energía se quitó el botón «Todas las líneas»: se vuelve con clic por fuera.
+  **Franjas de Mantenimiento y de Red y nodos** (en commit): horas en un renglón («SAP vs VERTEX») y todo a 40 px. Red: `CajaNodo` con fecha › línea › nodo locales; el nodo se selecciona al escribir (con línea, el número; sin línea, «608» = L6-C08); × o clic por fuera lo quitan.
+  **Franja única** (en commit): `franja.css` (`frFila`, `frSubs`, `frSub`) fija alto 40 px, letra y un solo ancho de botón (`--frBtn`: hasta 132 px, el que deja caber los cinco de Producción; en Mantenimiento «Tablero ▾» es una lista con Cargar Excel, Órdenes y SAP contra VERTEX (Cargar Excel muestra la tabla de la plantilla con dos filas de ejemplo)) en Bandeja, Equipos, Producción, Mantenimiento y Energía; una pestaña nueva usa esas clases. **Red:** dibujo de nodos más alto (2040×740) y tabla «Señal Wi-Fi por nodo» de 8 filas con encabezado fijo.
 - **Excel de SAP:** `POST /api/mantenimiento/ordenes/sap` (`?confirmar=1` guarda) y `GET .../ordenes/sap/plantilla`; lectura en `cargaSap.ts`. Solo `.xlsx`. Cargan ADMINISTRADOR e
   ING_MANTENIMIENTO. Un error en cualquier fila, o un número SAP que ya exista, rechaza el archivo entero. `sp_vx_ordenes_cargar_v2` aplicado en `VERTEX_V2` local: ubicación opcional,
   última orden obligatoria. No hay archivo real de SAP: si el usuario comparte uno, ajustar los títulos.
 - **Pruebas:** `database/tests/MANTENIMIENTO_ordenes_sap_pruebas.sql` (70 CEROS, orden eléctrica y mecánica, todo se deshace) y conteo contra un cálculo aparte, 70 de 70.
 
 **Bandeja: guarda de verdad (16/12; no volver a preguntar lo decidido):**
+- **Alto (16/12, en commit):** los contenedores llegan hasta abajo, con 14 px de margen y sin scroll de pantalla; el tanque se mide sin la barra de scroll (`ajustar`), que lo encogía de más. Falta que el usuario lo vea.
 - Subpestañas Anomalías (pendientes y cerrados juntos, con etiqueta), Historial y Pareto. «Todos», «Advertencias» y «Paros» filtran; en 0 sale un texto, no el CERO.
 - Anotar causa cierra; Descartar exige nota y no se reabre; Crear revisión deja una orden de inspección abierta y el caso sigue pendiente; un cerrado solo se corrige.
 - «Mover» no existe: una falla medida en un CERO no pasa a otro. «Asignar CERO» sale solo en casos sin equipo (hoy no hay ninguno).
