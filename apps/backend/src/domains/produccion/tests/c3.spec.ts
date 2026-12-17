@@ -195,10 +195,10 @@ describe('GET /api/produccion/c3', () => {
     `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
   it('sin sesión 401; con cualquier rol autenticado 200; período inválido 400', async () => {
     expect((await request(app).get('/api/produccion/c3')).status).toBe(401);
-    const ok = await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA }).set('Authorization', token(['OPERADOR']));
+    const ok = await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA }).set('Authorization', token(['GERENTE']));
     expect(ok.status).toBe(200);
     expect(ok.body.flujo.filas).toHaveLength(6);
-    const mal = await request(app).get('/api/produccion/c3').query({ desde: HASTA, hasta: DESDE }).set('Authorization', token(['OPERADOR']));
+    const mal = await request(app).get('/api/produccion/c3').query({ desde: HASTA, hasta: DESDE }).set('Authorization', token(['GERENTE']));
     expect(mal.status).toBe(400);
     expect(mal.body.error).toMatch(/posterior/);
   });
@@ -262,7 +262,7 @@ describe('detalle de lote', () => {
   });
   it('HTTP: 200 y 404', async () => {
     const app = createApp();
-    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['OPERADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['GERENTE'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
     expect((await request(app).get('/api/produccion/c3/lote/158').query({ desde: DESDE, hasta: HASTA }).set('Authorization', tk)).status).toBe(200);
     repo.leerLote.mockResolvedValue(null);
     expect((await request(app).get('/api/produccion/c3/lote/158').set('Authorization', tk)).status).toBe(404);
@@ -364,7 +364,7 @@ describe('lotes del período, m² repartidos y kWh de la línea', () => {
     await expect(leerProduccionC3({ desde: DESDE, hasta: HASTA, lote: '999' }, AHORA2)).rejects.toMatchObject({ status: 404 });
     await expect(leerProduccionC3({ desde: '2026-09-01T05:00:00Z', hasta: '2026-10-01T05:00:00Z', lote: '158' }, AHORA2)).rejects.toMatchObject({ status: 400 });
     const app = createApp();
-    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['OPERADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+    const tk = `Bearer ${jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['GERENTE'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
     const r = await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA, lote: '999' }).set('Authorization', tk);
     expect(r.status).toBe(404);
     expect((await request(app).get('/api/produccion/c3').query({ desde: DESDE, hasta: HASTA, lote: 'x' }).set('Authorization', tk)).status).toBe(400);

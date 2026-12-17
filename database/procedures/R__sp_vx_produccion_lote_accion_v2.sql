@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_produccion_lote_accion_v2.sql  (F07, esquema v2; version de R__sp_vx_produccion_lote_accion.sql)
 -- ESCRITA, SIN APLICAR. Maquina de estados del lote (INICIAR, DETENER, REANUDAR, FINALIZAR, CANCELAR). Mismas reglas, errores (50400/50403/50404/50409), parametros y resultado
--- (lote_id, codigo, estado, tramo_id, tramo_numero, m2_tramo_id). Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita PROD_<accion> con antes/despues y la nota.
+-- (lote_id, codigo, estado, tramo_id, tramo_numero, m2_tramo_id). Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_<accion> con antes/despues y la nota.
 -- CAMBIOS: ProduccionLotes/ProduccionTramos -> v2.ProduccionLotes/v2.CorridasLote (linea y linea_id -> sistema_id; la corrida ya no guarda la copia `linea`).
 --   Los m2 (antes INSERT en ProduccionTramoM2, solo una vez) pasan a UPDATE de m2_* de la misma corrida: "ya guardados" = m2_guardado_en NOT NULL (50409). Auditoria a v2.Auditoria
 --   (entidad ProduccionLotes, id = codigo del lote). Firma igual. REVERSA: DROP PROCEDURE dbo.sp_vx_produccion_lote_accion_v2;
@@ -37,7 +37,7 @@ BEGIN
 
     DECLARE @accion_audit VARCHAR(80) = 'PROD_' + ISNULL(@accion, 'ACCION');
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(100) = CAST(@lote_id AS NVARCHAR(100));
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', @accion_audit, 'ProduccionLotes', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, @accion_audit, 'ProduccionLotes', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     IF @accion IS NULL OR @accion NOT IN ('INICIAR', 'DETENER', 'REANUDAR', 'FINALIZAR', 'CANCELAR')
         THROW 50400, N'Accion no valida: iniciar, detener, reanudar, finalizar o cancelar.', 1;

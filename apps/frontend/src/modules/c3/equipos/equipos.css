@@ -176,16 +176,17 @@
 /* Encabezado de Equipos en la franja fija (portal EnFranja): una sola fila, a la izquierda */
 .vxEquipos.eqFranja{padding:0;font-size:13px}
 .vxEquipos.eqFranja .eqSubsHost{display:contents}
+/* Los tres botones ocupan el ancho del contenedor de abajo (.eqder); lo mide EquiposC3 */
+.vxEquipos.eqFranja .frSubs{width:var(--eqSubsAncho,auto);margin-right:var(--eqSubsDer,0)}
+.vxEquipos.eqFranja .frSubs .frSub{flex:1 1 0;font-size:13px}
 .vxEquipos.eqFranja .hilo{margin:0}
 
 
-.vxEquipos .tmot{table-layout:fixed;width:100%}
-.vxEquipos .tmot th,.vxEquipos .tmot td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
-.vxEquipos .tmot th:first-child,.vxEquipos .tmot td:first-child{width:56px}
-.vxEquipos .tcomp,.vxEquipos .tson{table-layout:fixed;width:100%}
-.vxEquipos .tcomp th,.vxEquipos .tcomp td,.vxEquipos .tson th,.vxEquipos .tson td{white-space:normal;overflow-wrap:anywhere}
-.vxEquipos .tcomp th:last-child{width:92px}
-.vxEquipos .tson th:nth-child(n+3){width:86px}
+.vxEquipos .tcomp{table-layout:fixed;width:100%}
+.vxEquipos .tcomp th,.vxEquipos .tcomp td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.vxEquipos .tcomp th:nth-child(1){width:27%}
+.vxEquipos .tcomp th:nth-child(3){width:27%}
+.vxEquipos .tcomp th:last-child{width:86px}
 .vxEquipos .eqsin{color:var(--mute)}
 .vxEquipos .eqbox{border:1px solid var(--ln2);border-radius:6px;padding:4px 10px 8px;margin:0 0 8px;min-width:0}
 .vxEquipos .eqbox .tt,.vxEquipos .plano .tt{margin:4px 0 6px}

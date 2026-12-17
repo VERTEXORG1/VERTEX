@@ -81,7 +81,7 @@ const CLAVES = '[data-pz],[data-pzcerrar],[data-eqsub],[data-elegir]';
 
 /**
  * Equipos: reproducción fiel de la pestaña del boceto C3 («02 · Equipos»): imagen interactiva del CERO elegido
- * (piezas clicables → ficha de la pieza) y subpestañas Resumen / Componentes / Motores y sondas / Baliza, rol y lugar.
+ * (piezas clicables → ficha de la pieza) y subpestañas Resumen / Componentes / Baliza, rol y lugar.
  */
 export function EquiposVista({ arbol, cero, planta = null, equipos = null, momento = null, ficha = null, linea = null, tramo = null, aviso = null, caja = null, rango = null }: Props) {
   useMotores(); // «1M» / «2M»: vuelve a dibujar al llegar el dato
@@ -130,6 +130,11 @@ export function EquiposVista({ arbol, cero, planta = null, equipos = null, momen
       const r = raiz.current;
       if (!r) return;
       const q = (sel: string) => r.querySelector(sel) as HTMLElement | null;
+      const der = q('.eqder')?.getBoundingClientRect(), fr = franja.current, rf = fr?.getBoundingClientRect();
+      if (fr && rf && der && der.width > 0) {
+        fr.style.setProperty('--eqSubsAncho', `${der.width.toFixed(1)}px`);
+        fr.style.setProperty('--eqSubsDer', `${(rf.right - der.right).toFixed(1)}px`);
+      }
       const cd = q('.eqgrid.fit #eqcard');
       if (cd) {
         cd.style.setProperty('zoom', '1');

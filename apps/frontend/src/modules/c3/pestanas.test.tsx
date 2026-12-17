@@ -38,11 +38,11 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} momento={mom} /></FranjaProvider>);
     expect(container.querySelector('svg.esc')).toBeTruthy();
     expect(screen.getByText('Resumen')).toBeTruthy();
-    expect(screen.getByText('Motores y sondas')).toBeTruthy();
+    expect(screen.queryByText('Motores y sondas')).toBeNull();
     expect(screen.getByText('Horas en marcha · período')).toBeTruthy();
     expect(container.querySelector('.eqdona text')?.textContent).toBe('12,5');
     fireEvent.click(screen.getByText('Componentes'));
-    expect(screen.getByText('Piezas con serie')).toBeTruthy();
+    expect(container.querySelectorAll('.tcomp').length).toBe(1);
     expect(container.querySelector('.tabla tbody td:nth-child(2)')?.textContent).toBe('—');
     fireEvent.click(screen.getByText('Baliza, rol y lugar'));
     expect(screen.getByText('Lugar')).toBeTruthy();
@@ -65,7 +65,7 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
   });
   it('muestra modelo, sonda y placa reales; chip verificada solo si es true; sin texto fijo CEMER', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(true)} /></FranjaProvider>);
-    fireEvent.click(screen.getByText('Motores y sondas'));
+    fireEvent.click(screen.getByText('Componentes'));
     const t = container.textContent || '';
     expect(t).toContain('MARCAX');
     expect(t).toContain('ZX-90');
@@ -76,12 +76,12 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
   });
   it('sin verificar no hay chip; Componentes: el motor con su serie y lo no asignado «sin registrar»', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null)} /></FranjaProvider>);
-    fireEvent.click(screen.getByText('Motores y sondas'));
-    expect(container.querySelector('.chip.ok')).toBeNull();
     fireEvent.click(screen.getByText('Componentes'));
-    const filas = () => [...container.querySelectorAll('.tcomp tbody tr')].map((r) => [...r.children].slice(0, 2).map((x) => x.textContent));
-    expect(filas()).toEqual([['Motor de la bomba', 'S1'], ['Reductor 2K', 'sin registrar'], ['Cuerpo de bomba', 'sin registrar'], ['Impeller', 'sin registrar'], ['Rodamientos', 'sin registrar'], ['Sellos', 'sin registrar']]);
-    expect(screen.getByText('Este CERO no tiene postdata.')).toBeTruthy();
+    expect(container.querySelector('.chip.ok')).toBeNull();
+    const filas = () => [...container.querySelectorAll('.tcomp tbody tr')].map((r) => [...r.children].slice(0, 3).map((x) => x.textContent));
+    const sr = 'sin registrar';
+    expect(filas()).toEqual([['Motor de la bomba', 'MARCAX ZX-90', 'S1'], ['Placa del motor', 'P-480', '—'], ['Reductor 2K', 'Sí · 2K', sr], ['Caja', 'Toma 1', 'L2-C01'], ['Inversor', 'GA500', 'GA5-1'], ['Sonda', 'actual', 'SONDA-77'],
+      ['Cuerpo de bomba', sr, sr], ['Impeller', sr, sr], ['Rodamientos', sr, sr], ['Sellos', sr, sr], ['Postdata', 'Este CERO no tiene', '—']]);
   });
   it('Componentes: una pieza asignada sale con su serie, aunque su tipo no esté en la lista', () => {
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={ficha(null, [{ tipo: 'Sellos', serie: 'SE-1', desde: null, horas: null }, { tipo: 'Eje', serie: 'EJ-1', desde: null, horas: null }])} /></FranjaProvider>);

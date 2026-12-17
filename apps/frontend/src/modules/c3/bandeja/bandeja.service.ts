@@ -36,6 +36,7 @@ export async function fetchBandeja(linea: number | null, periodo: PeriodoUtc | n
     causas: b.causas ?? [],
     casos: (b.casos ?? []).map((c) => ({ ...c, costo: c.costo ?? { m2Perdidos: null, precioM2: null, total: null } })),
     pareto: b.pareto ?? [],
+    verCostos: b.verCostos === true,
   };
 }
 

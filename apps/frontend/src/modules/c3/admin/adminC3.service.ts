@@ -115,6 +115,8 @@ export function estadoDestino(c: Cierre, destino: DestinoCopia): EstadoCopia {
 
 /** Roles: matriz de permisos por pestaña (contrato en src/contracts/roles.ts) */
 export const fetchRoles = () => llamarAdmin<RespuestaRoles>('/api/admin/roles');
+export const guardarRolesRol = (codigo: string, cuerpo: GuardarPermisos) =>
+  llamarAdmin<RespuestaRoles>(`/api/admin/roles/rol/${encodeURIComponent(codigo)}`, { method: 'PUT', body: cuerpo });
 export const guardarRoles = (usuarioId: string, cuerpo: GuardarPermisos) =>
   llamarAdmin<RespuestaRoles>(`/api/admin/roles/${encodeURIComponent(usuarioId)}`, { method: 'PUT', body: cuerpo });
 

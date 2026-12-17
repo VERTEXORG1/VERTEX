@@ -13,16 +13,27 @@
 **Mantenimiento, puntos 1 a 10: hecho y aprobado por el usuario el 16/12.**
 **Recorrido por las pestañas y modo claro: aprobado por el usuario el 16/12.** Modo claro: solo reglas bajo `.claro`/`.c3claro` (`claro.css`, `c3.module.css`); el oscuro no cambia.
 
-**Tarea siguiente (propuesta el 16/12, falta el «sí» del usuario): formularios que no guardan, permisos por pestaña y usuarios de prueba.**
+**Tarea siguiente (propuesta el 16/12, falta el «sí» del usuario): formularios que no guardan.**
 - **No guardan** (casi todos con procedimiento `_v2` ya hecho; falta ruta o pantalla). Producción: editar programa (`PUT /programa/:id` ya existe), variables al cargar, datos opcionales
   del lote, corregir cierre (`produccion_lote_cerrar`), líneas activas (`calendario_lineas_guardar`). Energía: precio m² y kWh, precios por calidad, lectura del contador.
   Bandeja: motivo de frecuencia (`evento_inversor_clasificar`), desenlace A/B/C (`paro_clasificar`). Planta: cambiar nodo, + toma, trasladar sonda (rutas en `admin-planta` y
   `admin-sondas`). Equipos: confirmar revisión (`revision_confirmar`). Administración: modelo de inversor, copia en correo 2 o USB. Purgar sigue bloqueado. Red: «Programar nodo» no tiene cómo; quitar el botón.
 - **Programa del mes:** una sola tabla con la proyección, sin recuadro amarillo ni «Piezas/min»; lotes terminados no se editan; pide clave y motivo. «Cambios del programa» sale siempre vacío
   (`c3.service.ts` devuelve `modificaciones: []`) aunque el historial de la base tiene 55 filas.
-- **Permisos:** la matriz por pestaña se guarda pero no se aplica ni en pantalla ni en servidor. Operativo: Dashboard, Planta, Equipos, Producción, Energía y Red. Técnicos: + Mantenimiento y
-  Bandeja. Ingenieros: + Gráficas. Administrador: todo. Propuesto, sin confirmar: líder (= rol DIRECTOR_PRODUCCION, edita Producción) y gerente (rol nuevo, ve todo menos Administración, no edita).
-- **Usuarios:** uno por rol, fáciles, solo en la base local; claves en archivo fuera de git y del chat.
+
+**Permisos por pestaña y usuarios de prueba: hecho el 16/12, sin commit; falta que el usuario lo vea (no volver a preguntar lo decidido):**
+- **Ven:** operativo: Dashboard, Planta, Equipos, Producción, Energía y Red. Técnicos: + Mantenimiento y Bandeja. Ingenieros y gerente: todo menos Administración. Director de producción
+  («líder» es el mismo rol): lo del operativo + Gráficas y Bandeja. Administrador: todo.
+- **Modifican:** técnicos, solo Bandeja; director, solo Producción (ya guardan Pegar programa y Cerrar lote; los demás botones, al conectar los formularios); ingenieros y gerente, nada.
+  El Excel de SAP y crear usuarios: solo el administrador.
+- **Pesos:** ingenieros, director, gerente y administrador. Operativos y técnicos ven 🔒; el servidor les manda null.
+- **Cómo:** el permiso sale del rol (`v2.Permisos`), la excepción del usuario manda y «Hereda» la quita; se cambia en Administración › Roles. Base: V088 y `fn_vx_nivel_pestana_v2`;
+  los procedimientos usan `@pestanas`. Servidor: `pestana(nivel, …)` y `GET /api/identity/permisos` (caché 30 s). Pantalla: `usePermisos()`. Toda ruta o botón nuevo usa esto, no listas de roles.
+- **Candado:** en Producción y en los pesos, lo que el rol no puede usar sale con 🔒 y el letrero `SIN_PERMISO` («Tu rol no tiene los permisos necesarios para acceder a esta información.»).
+- **Usuarios:** operativo, tec.mecanico, tec.electrico, ing.mecanico, ing.electrico, produccion, gerente. Claves en `database/respaldos/usuarios_prueba.txt` (fuera de git);
+  `database/scripts/usuarios_prueba.cjs` las renueva. Respaldo previo: `C:\Users\Public\vertex\VERTEX_V2_20261216_antes-V088.bak`.
+- **Pruebas:** `database/tests/PERMISOS_pestana_pruebas.sql` (12 roles × 10 pestañas) y `permisos_rutas_local.cjs` (los siete usuarios contra el servidor, 139 sin fallos).
+
 - **A revisar aparte:** lotes terminados de L5 y L6 con duración estimada de 346 h contra 192 h programadas.
 
 **Mantenimiento, cómo quedó (no volver a preguntar lo decidido):**
@@ -45,8 +56,8 @@
   **Fecha por días en Mantenimiento y Energía y costos** (en commit): `BotonFechas` (común con Producción) reemplaza la lista de meses. En Mantenimiento: horas y desgaste al cierre, órdenes por el rango, repuestos y fiabilidad del mes del cierre. En Energía se quitó el botón «Todas las líneas»: se vuelve con clic por fuera.
   **Franjas de Mantenimiento y de Red y nodos** (en commit): horas en un renglón («SAP vs VERTEX») y todo a 40 px. Red: `CajaNodo` con fecha › línea › nodo locales; el nodo se selecciona al escribir (con línea, el número; sin línea, «608» = L6-C08); × o clic por fuera lo quitan.
   **Franja única** (en commit): `franja.css` (`frFila`, `frSubs`, `frSub`) fija alto 40 px, letra y un solo ancho de botón (`--frBtn`: hasta 132 px, el que deja caber los cinco de Producción; en Mantenimiento «Tablero ▾» es una lista con Cargar Excel, Órdenes y SAP contra VERTEX (Cargar Excel muestra la tabla de la plantilla con dos filas de ejemplo)) en Bandeja, Equipos, Producción, Mantenimiento y Energía; una pestaña nueva usa esas clases. **Red:** dibujo de nodos más alto (2040×740) y tabla «Señal Wi-Fi por nodo» de 8 filas con encabezado fijo.
-- **Excel de SAP:** `POST /api/mantenimiento/ordenes/sap` (`?confirmar=1` guarda) y `GET .../ordenes/sap/plantilla`; lectura en `cargaSap.ts`. Solo `.xlsx`. Cargan ADMINISTRADOR e
-  ING_MANTENIMIENTO. Un error en cualquier fila, o un número SAP que ya exista, rechaza el archivo entero. `sp_vx_ordenes_cargar_v2` aplicado en `VERTEX_V2` local: ubicación opcional,
+- **Excel de SAP:** `POST /api/mantenimiento/ordenes/sap` (`?confirmar=1` guarda) y `GET .../ordenes/sap/plantilla`; lectura en `cargaSap.ts`. Solo `.xlsx`. Carga solo el administrador
+  (`MANTENIMIENTO` = Editar). Un error en cualquier fila, o un número SAP que ya exista, rechaza el archivo entero. `sp_vx_ordenes_cargar_v2` aplicado en `VERTEX_V2` local: ubicación opcional,
   última orden obligatoria. No hay archivo real de SAP: si el usuario comparte uno, ajustar los títulos.
 - **Pruebas:** `database/tests/MANTENIMIENTO_ordenes_sap_pruebas.sql` (70 CEROS, orden eléctrica y mecánica, todo se deshace) y conteo contra un cálculo aparte, 70 de 70.
 
@@ -56,8 +67,7 @@
 - Anotar causa cierra; Descartar exige nota y no se reabre; Crear revisión deja una orden de inspección abierta y el caso sigue pendiente; un cerrado solo se corrige.
 - «Mover» no existe: una falla medida en un CERO no pasa a otro. «Asignar CERO» sale solo en casos sin equipo (hoy no hay ninguno).
 - No se crea la causa «Lavado»: es «Limpieza programada».
-- Anotan: ADMINISTRADOR, ING_MANTENIMIENTO, TECNICO, TECNICO_ELECTRICO, TECNICO_MECANICO, DIRECTOR_PRODUCCION. **Decidido (16/12): se queda así.**
-  ING_MANT_MECANICO e ING_MANT_ELECTRICO no anotan por ahora (50403).
+- Anotan: administrador y técnicos (`BANDEJA` = Editar). Director e ingenieros solo ven (decidido el 16/12; reemplaza la lista anterior).
 - Base: tabla `v2.CasosGestion` (**V087**, aplicada en `VERTEX_V2` local) y `sp_vx_caso_gestionar_v2`; `v2.Eventos` no se toca. V086 sigue reservado para el bloque 4.
   Respaldo previo: `C:\Users\Public\vertex\VERTEX_V2_20261216_antes-V087.bak`.
 - Comprobado con `database/tests/BANDEJA_casos_gestion_pruebas.sql` (todo se deshace): 276 cierres en los CEROS con casos, grupos, corrección, descarte, revisión y roles.

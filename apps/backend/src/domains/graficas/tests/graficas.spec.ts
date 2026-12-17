@@ -12,7 +12,7 @@ vi.mock('../graficas.repository', () => repo);
 const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
 const app = createApp();
 const auth = (rol: string[]) => ({
-  Authorization: `Bearer ${jwt.sign({ userId: ADMIN_ID, username: 'adm', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
+  Authorization: `Bearer ${jwt.sign({ userId: rol.includes('ADMINISTRADOR') ? ADMIN_ID : `22222222-2222-2222-2222-${String(rol.join('').length).padStart(12, '0')}`, username: 'adm', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
 });
 const ADM = auth(['ADMINISTRADOR']);
 const D = (s: string) => new Date(s);

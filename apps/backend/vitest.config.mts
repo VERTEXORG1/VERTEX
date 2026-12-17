@@ -25,9 +25,12 @@ export default defineConfig({
       'src/domains/admin-tablas/tests/**/*.spec.ts',
       'src/domains/retencion/tests/**/*.spec.ts',
       'src/domains/captura/tests/**/*.spec.ts',
+      'src/__tests__/*.spec.ts',
       'src/__tests__/e2e/auth-permissions.e2e.spec.ts'],
     // Test-only signing key; the real one comes from apps/backend/.env
     env: { JWT_SECRET: 'clave-solo-para-pruebas' },
+    // Permisos por pestaña falsos (sin base) para las pruebas de rutas
+    setupFiles: ['src/__tests__/setup-permisos.ts'],
     // bcrypt with 12 rounds: a few hundred ms per hash
     testTimeout: 30_000,
   },

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { authorize } from '../../shared/middleware/authorize';
+import { pestana } from '../../shared/middleware/pestana';
 import { reauthenticate } from '../../shared/middleware/reauthenticate';
 import * as c from './produccion.controller';
 import { getC3, getC3Lote } from './c3.controller';
@@ -8,19 +9,17 @@ import { getC3, getC3Lote } from './c3.controller';
 export const produccionRouter = Router();
 
 /**
- * Programa de producción (diseño E6): el ADMINISTRADOR y el director de producción.
- * Los procedimientos vuelven a comprobar el rol en la base (cada procedimiento sp_vx_produccion_*_v2 lo hace).
+ * Permisos por pestaña: lecturas VER PRODUCCION, escrituras EDITAR PRODUCCION (los procedimientos sp_vx_produccion_*_v2
+ * vuelven a comprobarlo en la base).
  */
-export const ROLES_PRODUCCION = ['ADMINISTRADOR', 'DIRECTOR_PRODUCCION'] as const;
-
-const produccion = [authenticate, authorize(...ROLES_PRODUCCION)];
+const ver = [authenticate, pestana('VER', 'PRODUCCION')];
+const produccion = [authenticate, pestana('EDITAR', 'PRODUCCION')];
 const admin = [authenticate, authorize('ADMINISTRADOR')];
 
-// Solo lectura del C3, para cualquier usuario autenticado (igual que mantenimiento)
-produccionRouter.get('/c3', authenticate, getC3);
-produccionRouter.get('/c3/lote/:loteId', authenticate, getC3Lote);
-produccionRouter.get('/lotes', ...produccion, c.getLotes);
-produccionRouter.get('/lotes/:id', ...produccion, c.getLote);
+produccionRouter.get('/c3', ...ver, getC3);
+produccionRouter.get('/c3/lote/:loteId', ...ver, getC3Lote);
+produccionRouter.get('/lotes', ...ver, c.getLotes);
+produccionRouter.get('/lotes/:id', ...ver, c.getLote);
 produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma);
 // Clave en cada cambio: se valida primero el pedido para no gastar un intento de clave
 produccionRouter.post('/programa', ...produccion, c.validarPrograma, reauthenticate, c.postPrograma);

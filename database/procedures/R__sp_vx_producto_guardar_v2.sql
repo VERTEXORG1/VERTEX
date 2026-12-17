@@ -13,7 +13,7 @@ GO
 -- ESCRITA, SIN APLICAR. Alta o edicion de un producto (v2.ProduccionProductos). @producto_id NULL = alta; con id = edicion.
 --   @nombre obligatorio al crear; unico sin distinguir mayusculas (50409); al editar NULL = sin cambio. @activo baja logica (NULL = sin cambio; al crear NULL = 1).
 --   @motivo opcional: si no llega, texto automatico («Producto creado/editado: nombre»).
--- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403, DENEGADO auditado). Producto inexistente: 50404. Falta nombre al crear: 50400. Audita PROD_PRODUCTO_GUARDAR (antes/despues).
+-- Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088) (50403, DENEGADO auditado). Producto inexistente: 50404. Falta nombre al crear: 50400. Audita PROD_PRODUCTO_GUARDAR (antes/despues).
 -- Sin cambios reales al editar: cambio = 0 y no audita. Devuelve: producto_id, nombre, activo, creado (0/1), cambio (0/1).
 -- CAMBIOS DE FIRMA: QUITADOS @espesor_mm, @esmalte_g_m2 y @absorcion (v2.ProduccionProductos solo tiene nombre y activo; el formulario de admin-tablas solo envia nombre y activo).
 --   Columnas de salida espesor_mm / esmalte_g_m2 / absorcion ya no existen. @nombre NVARCHAR(200) (columna v2). Actor: sp_vx_actor_verificar_v2; auditoria: sp_vx_auditar_v2.
@@ -35,8 +35,8 @@ BEGIN
     SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(400) = ISNULL(@nombre, CAST(@producto_id AS NVARCHAR(100)));
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_PRODUCTO_GUARDAR', 'ProduccionProductos', @id_texto, @ip_origen,
-                                      @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_PRODUCTO_GUARDAR', 'ProduccionProductos', @id_texto, @ip_origen,
+                                      @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     IF @producto_id IS NULL AND @nombre IS NULL
         THROW 50400, N'Para crear un producto indica el nombre.', 1;

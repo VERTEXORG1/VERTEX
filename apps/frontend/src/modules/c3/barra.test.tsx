@@ -1,3 +1,4 @@
+import { construirPermisos, ContextoPermisos } from '../auth/permisos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -17,7 +18,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const montar = () => render(<C3Page onLogout={() => {}} />);
+const PEST = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENTO', 'PRODUCCION', 'ENERGIA', 'RED', 'GRAFICAS', 'ADMINISTRACION'];
+const conPermisos = (ui: React.ReactElement) => {
+  const r = construirPermisos({ esAdmin: admin.valor, verCostos: admin.valor, niveles: Object.fromEntries(PEST.map((p) => [p, admin.valor || (p !== 'GRAFICAS' && p !== 'ADMINISTRACION') ? 'EDITAR' : 'NO'])) as never });
+  return <ContextoPermisos.Provider value={r}>{ui}</ContextoPermisos.Provider>;
+};
+const montar = () => render(conPermisos(<C3Page onLogout={() => {}} />));
 const pestanaDash = () => fireEvent.click(screen.getByRole('button', { name: /Dashboard/ }));
 
 describe('barra superior de C3', () => {
@@ -92,7 +98,7 @@ describe('barra superior de C3', () => {
   it('Cerrar sesión, desde el menú, llama a la salida', () => {
     admin.valor = false;
     const salir = vi.fn();
-    render(<C3Page onLogout={salir} />);
+    render(conPermisos(<C3Page onLogout={salir} />));
     abrirMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }));
     expect(salir).toHaveBeenCalled();
@@ -110,5 +116,56 @@ describe('barra superior de C3', () => {
     montar();
     await screen.findByText('CERO en marcha');
     expect(screen.queryByTestId('fila-espacio')).toBeNull();
+  });
+});
+
+describe('pestañas según permisos (contrato por perfil)', () => {
+  const OP = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'PRODUCCION', 'ENERGIA', 'RED'];
+  const TODO = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENTO', 'PRODUCCION', 'ENERGIA', 'RED', 'GRAFICAS'];
+  const PERFILES: { perfil: string; ver: string[]; editar: string[]; texto: string[] }[] = [
+    { perfil: 'TECNICO_OPERATIVO', ver: OP, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Producción', 'Energía y costos', 'Red y nodos'] },
+    { perfil: 'TECNICO', ver: [...OP, 'MANTENIMIENTO', 'BANDEJA'], editar: ['BANDEJA'], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos'] },
+    { perfil: 'ING_MANTENIMIENTO', ver: TODO, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+    { perfil: 'DIRECTOR_PRODUCCION', ver: ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'ENERGIA', 'RED', 'GRAFICAS', 'BANDEJA', 'PRODUCCION'], editar: ['PRODUCCION'], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+    { perfil: 'GERENTE', ver: TODO, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+  ];
+  const con = (ver: string[], editar: string[] = []) => {
+    const niveles = Object.fromEntries(PEST.map((p) => [p, editar.includes(p) ? 'EDITAR' : ver.includes(p) ? 'VER' : 'NO'])) as never;
+    return render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles })}><C3Page onLogout={() => {}} /></ContextoPermisos.Provider>);
+  };
+  const nombres = () => Array.from(screen.getByRole('navigation', { name: 'Pestañas' }).querySelectorAll('button')).map((b) => b.textContent);
+  const actual = () => screen.getByRole('navigation', { name: 'Pestañas' }).querySelector('[aria-current="page"]')?.textContent;
+
+  for (const { perfil, ver, editar, texto } of PERFILES) {
+    it(`${perfil}: ve solo sus pestañas (sin Administración)`, () => {
+      con(ver, editar);
+      expect(nombres()).toEqual(texto);
+    });
+  }
+
+  it('una pestaña prohibida no se abre con el teclado: la tecla 5 abre la quinta VISIBLE', () => {
+    con(PERFILES[3].ver, PERFILES[3].editar);
+    fireEvent.keyDown(window, { key: '5' });
+    expect(actual()).toBe('Producción');
+    fireEvent.keyDown(window, { key: '9' });
+    expect(actual()).toBe('Producción');
+  });
+
+  it('si Dashboard no está permitido entra a la primera visible', () => {
+    con(['EQUIPOS', 'RED']);
+    expect(nombres()).toEqual(['Equipos', 'Red y nodos']);
+    expect(actual()).toBe('Equipos');
+  });
+
+  it('sin ninguna pestaña: aviso y sin barra', () => {
+    con([]);
+    expect(screen.getByText('Tu usuario no tiene pestañas asignadas.')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Pestañas' })).toBeNull();
+  });
+
+  it('los botones de salto a una pestaña prohibida se ocultan por [data-sin]', () => {
+    const { container } = con(['DASHBOARD', 'BANDEJA']);
+    expect(container.querySelector('[data-sin]')?.getAttribute('data-sin')).toContain('equipos');
+    expect(container.querySelector('[data-sin]')?.getAttribute('data-sin')).not.toContain('bandeja');
   });
 });

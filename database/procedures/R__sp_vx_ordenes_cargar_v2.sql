@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_ordenes_cargar_v2.sql  (F07, esquema v2; version de R__sp_vx_ordenes_cargar.sql)
 -- ESCRITA, SIN APLICAR. Carga de las ordenes que SAP exporta a Excel: nace en BORRADOR (v2.CargasOrdenesMant) y se confirma con sp_vx_ordenes_confirmar_v2.
--- Misma logica, mapeo, formatos y errores (50400/50403/50404/50409) que la vieja (ver su cabecera). Solo ADMINISTRADOR o ING_MANTENIMIENTO. Audita ORDENES_CARGAR.
+-- Misma logica, mapeo, formatos y errores (50400/50403/50404/50409) que la vieja (ver su cabecera). Pestana MANTENIMIENTO con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita ORDENES_CARGAR.
 -- CAMBIOS DE FIRMA (guid -> numero): @planta_id UNIQUEIDENTIFIER -> @planta_num TINYINT. Resto igual (@filas, @mapeo, @columna_tipo, @archivo_hash, @instante, @ip_origen).
 -- Cambios internos: ubicacion -> v2.Ubicaciones (planta_num, codigo o nombre unico; Lugares -> Ubicaciones); equipo -> v2.Equipos por codigo, de la planta por sistema -> seccion
 --   (un equipo sin sistema se acepta); fecha_programada -> fecha_programada_sap y fecha_inicio; las ordenes entran en v2.Intervenciones (intervencion_num IDENTITY, no se
@@ -38,7 +38,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @acc VARCHAR(80) = 'ORDENES_CARGAR';
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,ING_MANTENIMIENTO', @acc, 'CargasOrdenesMant', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, @acc, 'CargasOrdenesMant', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'MANTENIMIENTO';
 
     SET @columna_tipo = NULLIF(LTRIM(RTRIM(@columna_tipo)), N'');
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());

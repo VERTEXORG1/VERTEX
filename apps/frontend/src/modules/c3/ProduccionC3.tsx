@@ -17,6 +17,7 @@ import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
+import { SIN_PERMISO, usePermisos } from '../auth/permisos';
 import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
@@ -28,10 +29,13 @@ const VACIA: RespuestaProduccionC3 = {
 };
 const LINEAS = [1, 2, 3, 4, 5, 6];
 const dis = { disabled: true, title: PENDIENTE } as const;
+/** Botón que exige modificar Producción: con candado y el letrero único para quien solo mira */
+const conCandado = { disabled: true, title: SIN_PERMISO } as const;
 const num = (s: string): number => (s.trim() === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
 
 function Calendario({ R }: { R: RespuestaProduccionC3 }) {
   const html = useMemo(() => calendarioSvg(R), [R]);
+  const puede = usePermisos().editar('PRODUCCION');
   const activas = new Set(R.flujo.filas.filter((f) => f.activa).map((f) => f.linea));
   return (
     <>
@@ -44,7 +48,7 @@ function Calendario({ R }: { R: RespuestaProduccionC3 }) {
           </label>
         ))}
         <input className="prd-inp" type="date" aria-label="Desde" {...dis} /> → <input className="prd-inp" type="date" aria-label="Hasta" {...dis} />
-        <button type="button" className="prd-btn prd-pri" {...dis}>Guardar periodo</button>
+        <button type="button" className="prd-btn prd-pri" {...(puede ? dis : conCandado)}>{puede ? '' : '🔒 '}Guardar periodo</button>
       </div>
     </>
   );
@@ -84,6 +88,7 @@ function CierreLote({ l, dig, setDig, onCerrar }: { l: FilaLote; dig: string[]; 
 }
 
 function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }) {
+  const puede = usePermisos().editar('PRODUCCION');
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
   const [digs, setDigs] = useState<Record<number, string[]>>({});
   const [dialogo, setDialogo] = useState<FilaLote | null>(null);
@@ -103,8 +108,8 @@ function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }
                   <td className="prd-r">{fx(l.m2Censados)}</td><td className="prd-r">{fx(l.m2Digitados)}</td>
                   <td>{l.version == null ? '—' : `v${l.version}${l.corrigeMotivo ? ` · ${l.corrigeMotivo}` : ''}`}</td>
                   <td className="prd-f" style={{ color: 'var(--mute)' }}>{l.codigo} · tent. {l.finTentativo ? formatearDiaMes(l.finTentativo) : '—'}</td>
-                  <td><button type="button" className="prd-btn" disabled={!cerrado && l.tramoAbiertoId == null} title={!cerrado && l.tramoAbiertoId == null ? 'Sin tramo abierto' : undefined}
-                    onClick={() => setAbiertos({ ...abiertos, [l.loteId]: !abiertos[l.loteId] })}>{cerrado ? 'Corregir cierre…' : 'Cerrar lote…'}</button></td>
+                  <td><button type="button" className="prd-btn" {...(puede ? { disabled: !cerrado && l.tramoAbiertoId == null, title: !cerrado && l.tramoAbiertoId == null ? 'Sin tramo abierto' : undefined } : conCandado)}
+                    onClick={() => setAbiertos({ ...abiertos, [l.loteId]: !abiertos[l.loteId] })}>{puede ? '' : '🔒 '}{cerrado ? 'Corregir cierre…' : 'Cerrar lote…'}</button></td>
                 </tr>,
                 abiertos[l.loteId] ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={(v) => setDigs({ ...digs, [l.loteId]: v })} onCerrar={() => setDialogo(l)} /></td></tr> : null,
               ];
@@ -201,6 +206,7 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
 }
 
 function ProgramaMes({ R }: { R: RespuestaProduccionC3 }) {
+  const puede = usePermisos().editar('PRODUCCION');
   const P = R.programa, mods = R.modificaciones.slice(0, MAX_FILAS);
   if (!P) return <p className="prd-nota" role="status">Sin programa para el mes</p>;
   const filas = P.filas.slice(0, MAX_FILAS);
@@ -222,7 +228,7 @@ function ProgramaMes({ R }: { R: RespuestaProduccionC3 }) {
           </tbody>
         </table>
         <div className="prd-row" style={{ marginTop: 10 }}>
-          <button type="button" className="prd-btn prd-pri" {...dis}>Editar programa…</button>
+          <button type="button" className="prd-btn prd-pri" {...(puede ? dis : conCandado)}>{puede ? '' : '🔒 '}Editar programa…</button>
           <span className="prd-nota" style={{ margin: 0 }}>Pide tus credenciales y una nota de motivo; queda registro de quién lo modificó.</span>
         </div>
       </div>
@@ -399,6 +405,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     ro.observe(v ?? el);
     return () => ro.disconnect();
   }, [sub, ajustar]);
+  const puede = usePermisos().editar('PRODUCCION');
   const F = R.flujo, P = R.programa;
   // Sin período global (pruebas aisladas) se toma el mes de la respuesta
   const ymAlt = datos?.desde ? diaCol(Date.parse(datos.desde)).slice(0, 7) : null;
@@ -432,7 +439,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
           </div>
           <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setCajaAb(null)} onRango={(d, h) => { salirDelLote(); onRango?.(d, h); }} />
           <div className="frSubs">
-            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>)}
+            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{k === 'pegar' && !puede ? '🔒 ' : ''}{n}</button>)}
           </div>
         </div>
       </EnFranja>
@@ -443,7 +450,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         {sub === 'flujo' && loteId != null && <Proceso id={loteId} delMes={R.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteId) ?? null} periodo={periodo} cero={cero} onCero={onCero} />}
         {sub === 'cal' && <Calendario R={R} />}
         {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
-        {sub === 'pegar' && <Pegar onHecho={hecho} />}
+        {sub === 'pegar' && (puede ? <Pegar onHecho={hecho} /> : <div className="prd-marco" role="status" style={{ padding: 30, textAlign: 'center', color: 'var(--mute)' }}>🔒 {SIN_PERMISO}</div>)}
         {sub === 'editar' && <ProgramaMes R={R} />}
       </div>
       {sub === 'flujo' && cajaAb && (

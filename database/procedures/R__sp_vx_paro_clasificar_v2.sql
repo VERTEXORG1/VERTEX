@@ -14,8 +14,8 @@ GO
 -- Cambios v2: dbo.Paros -> v2.Paros; CambiosEstado enlazado por paro_id o cambio_num (antes cambio_id guid); la causa que descarta la sedimentacion
 --   apaga v2.Equipos.revisar_antes_uso/revisar_desde (v2.Equipos ya no tiene revisar_cambio_id: se localiza por equipo_num + advertencia POSIBLE_SEDIMENTACION
 --   del catalogo ADVERTENCIA); la interrupcion enlazada (Paros.interrupcion_id) es ahora una fila de v2.EventosRed (evento_red_id).
---   Actor y auditoria: dbo.sp_vx_actor_verificar_v2 / dbo.sp_vx_auditar_v2 (v2.Usuarios, v2.Auditoria). Roles: ADMINISTRADOR, ING_MANTENIMIENTO, TECNICO,
---   TECNICO_ELECTRICO, TECNICO_MECANICO, DIRECTOR_PRODUCCION.
+--   Actor y auditoria: dbo.sp_vx_actor_verificar_v2 / dbo.sp_vx_auditar_v2 (v2.Usuarios, v2.Auditoria). Permiso: pestana BANDEJA con nivel EDITAR
+--   (el ADMINISTRADOR siempre; V088, antes lista fija de roles).
 -- FIRMA: igual que la vieja (@actor_id sigue siendo guid de usuario; @paro_id bigint). Devuelve las mismas columnas.
 -- Requiere R__sp_vx_actor_auditar_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_paro_clasificar_v2;
 -- ============================================================
@@ -36,8 +36,8 @@ BEGIN
     SET @accion = UPPER(LTRIM(RTRIM(@accion)));
     SET @nota = NULLIF(LTRIM(RTRIM(@nota)), N'');
     DECLARE @id_texto NVARCHAR(100) = CAST(@paro_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,ING_MANTENIMIENTO,TECNICO,TECNICO_ELECTRICO,TECNICO_MECANICO,DIRECTOR_PRODUCCION',
-                                      'PARO_CLASIFICAR', 'Paros', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL,
+                                      'PARO_CLASIFICAR', 'Paros', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'BANDEJA';
 
     IF @accion IS NULL OR @accion NOT IN ('CONFIRMAR', 'DESCARTAR')
         THROW 50400, N'Accion no valida: confirmar o descartar.', 1;

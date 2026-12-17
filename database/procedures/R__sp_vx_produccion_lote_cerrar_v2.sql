@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_produccion_lote_cerrar_v2.sql  (F07, esquema v2; version de R__sp_vx_produccion_lote_cerrar.sql)
 -- ESCRITA, SIN APLICAR. Cierre de un lote TERMINADO (m2 censados y digitados, kWh de los CEROS, horas de marcha, CEROS usados; ProduccionLoteCierre inmutable, correccion = version nueva).
--- Mismos parametros, reglas, errores (50400/50403/50404/50409) y 4 resultados. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita PROD_LOTE_CERRAR. Con @fin_real: cierra la corrida abierta,
+-- Mismos parametros, reglas, errores (50400/50403/50404/50409) y 4 resultados. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_LOTE_CERRAR. Con @fin_real: cierra la corrida abierta,
 -- la sella (sp_vx_produccion_horas_confirmar_v2), pasa el lote a TERMINADO y deja las fechas en v2.HistorialPlanes (tipo LOTE).
 -- CAMBIOS: tablas -> v2 (ProduccionTramos+TramoM2 -> CorridasLote; ProduccionLoteFechas -> HistorialPlanes tipo LOTE; CompilacionesMensuales -> v2.ArchivosDetalle tipo COMPILACION;
 --   ProduccionLoteEquipo sin equipo_id guid); linea_id -> sistema_id; modo demo -> dbo.fn_vx_modo_demo_v2(); auditoria -> v2.Auditoria.
@@ -47,7 +47,7 @@ BEGIN
     SET @nota = NULLIF(LTRIM(RTRIM(@nota)), N'');
     SET @corrige_motivo = NULLIF(LTRIM(RTRIM(@corrige_motivo)), N'');
     DECLARE @id_texto NVARCHAR(100) = CAST(@lote_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_LOTE_CERRAR', 'ProduccionLotes', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_LOTE_CERRAR', 'ProduccionLotes', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     SET @fuente = UPPER(LTRIM(RTRIM(ISNULL(@fuente, 'DIGITADO'))));
     IF @fuente = 'DETECTADO'

@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_produccion_programa_cargar_v2.sql  (F07, esquema v2; version de R__sp_vx_produccion_programa_cargar.sql)
 -- ESCRITA, SIN APLICAR. Carga del programa de produccion pegado desde Excel (@filas JSON). Misma logica, reglas de rechazo/aviso, maximo 500 filas, vista previa (@confirmar = 0) y
--- carga atomica (@confirmar = 1); codigo L{linea}-{aamm}-{nn}; mismos 2 resultados. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Audita PROD_PROGRAMA_CARGAR.
+-- carga atomica (@confirmar = 1); codigo L{linea}-{aamm}-{nn}; mismos 2 resultados. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088) (50403). Audita PROD_PROGRAMA_CARGAR.
 -- CAMBIOS DE FIRMA: @planta_id UNIQUEIDENTIFIER -> @planta_num TINYINT. Resultado 1: planta_id -> planta_num. Resultado 2: linea_id -> sistema_id (linea = Sistemas.numero; linea_codigo = codigo).
 --   * Linea = v2.Sistemas de las secciones de la planta (por codigo o numero). Duracion: dbo.fn_vx_produccion_duracion_h_v2.
 -- 13/12/2026: la carga ya no usa sys.sp_sequence_get_range (daba "UPDATE permission was denied" con app_demo_user: no hereda permisos por encadenamiento de propiedad y el DENY de esquema gana al GRANT de V082).
@@ -41,7 +41,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_PROGRAMA_CARGAR', 'ProduccionLotes', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_PROGRAMA_CARGAR', 'ProduccionLotes', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     IF @filas IS NULL OR ISJSON(@filas) = 0
         THROW 50400, N'No llegaron filas para cargar.', 1;

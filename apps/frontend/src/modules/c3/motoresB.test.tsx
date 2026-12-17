@@ -59,7 +59,7 @@ describe('Marca 1M / 2M en las pestañas', () => {
 
   it('Bandeja: el título y el equipo del caso llevan la marca', () => {
     const c = { id: 'PA:1', origen: 'PARO', tipo: 'paro', grupo: 'paro', grafica: 'arranque', instante: '2026-07-10T15:05:00Z', fin: null, titulo: 'Paro sin causa: CERO-015', detalle: 'x', cabecera: 'Sobrecorriente', linea: 2, caja: null, cero: 'CERO-015', posicion_en_caja: null, inversor_num: null, rol: 'BOMBA', resuelto: false, prioridad: null, minutosParo: 1, causaSugeridaId: null, causaId: null, refuerzos: null, frecuencia: null, lote: null, costo: { m2Perdidos: null, precioM2: null, total: null } } as CasoBandeja;
-    const datos = { periodo: { desde: null, hasta: null }, causas: [], casos: [c], pareto: [] } as RespuestaBandeja;
+    const datos = { periodo: { desde: null, hasta: null }, causas: [], casos: [c], pareto: [], verCostos: true } as RespuestaBandeja;
     const { container } = render(<FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={[]} datos={datos} /></FranjaProvider>);
     expect(container.textContent).toContain('Paro sin causa: CERO-015 1M');
   });

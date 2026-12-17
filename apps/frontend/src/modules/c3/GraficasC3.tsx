@@ -1,3 +1,4 @@
+import { usePermisos } from '../auth/permisos';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Ambito, Agregacion, ObjetosGraficas, SeriesGraficas, VariableId, VistaGuardada, VistaJson } from '../../contracts/graficas';
@@ -210,6 +211,7 @@ function descargar(nombre: string, tipo: string, txt: string) {
 /** Centro de la pestaña «Gráficas» (boceto C3 `vistaGraf`) con series de la base */
 export function GraficasC3() {
   const g = useG();
+  const edita = usePermisos().editar('GRAFICAS');
   useMotores();
   const { e, mes, objetos, col, series, vistas, aviso } = g;
   const [nom, setNom] = useState('');
@@ -356,10 +358,10 @@ export function GraficasC3() {
               </div>
               <div className="pl gvis">
                 <div className="plt"><span>Vistas guardadas</span><span>GraficasGuardadas</span></div>
-                <div className="row">
+                {edita && <div className="row">
                   <input className="inp" id="gNom" maxLength={100} placeholder="Nombre de la vista" value={nom} onChange={(ev) => setNom(ev.target.value)} />
                   <button type="button" className="btn pri" data-gguardar="1" onClick={() => { void g.guardar(nom).then((ok) => { if (ok) setNom(''); }); }}>Guardar vista</button>
-                </div>
+                </div>}
                 <p className="nota"><code>GraficasGuardadas.nombre · variables_json · rango_desde · rango_hasta</code> · único por usuario y nombre</p>
                 <table className="tabla">
                   <thead><tr><th>Nombre</th><th>Rango</th><th /></tr></thead>
@@ -370,7 +372,7 @@ export function GraficasC3() {
                       <tr key={w.id} data-vista={w.id}>
                         <td className="f" title={JSON.stringify(w.j)}><b>{w.nombre}</b><br /><small style={{ color: 'var(--mute)' }}>{w.j.v.map((id) => GVI[id]?.n ?? id).join(' · ')} · {GAMB[w.j.amb]} {w.j.obj}</small></td>
                         <td>{w.desde && w.hasta ? `${gDM(w.desde)}→${gDM(w.hasta)}` : 'mes en curso'}<br /><small style={{ color: 'var(--dim)' }}>{fechaHoraColombia(w.creada)}</small></td>
-                        <td className="r"><button type="button" className="btn" data-gabrir={w.id} onClick={() => g.abrir(w)}>Abrir</button> <button type="button" className="btn dan" data-gborrar={w.id} aria-label={`Borrar ${w.nombre}`} onClick={() => { void g.borrar(w); }}>×</button></td>
+                        <td className="r"><button type="button" className="btn" data-gabrir={w.id} onClick={() => g.abrir(w)}>Abrir</button>{edita && <> <button type="button" className="btn dan" data-gborrar={w.id} aria-label={`Borrar ${w.nombre}`} onClick={() => { void g.borrar(w); }}>×</button></>}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -16,7 +16,7 @@ GO
 --   linea_id guid + linea tinyint -> sistema_id SMALLINT (prefijo del codigo del lote nuevo: L<Sistemas.numero>-AAMM-NN).
 --   ProduccionLoteConsecutivo (tabla, UPDATE ultimo+1) -> SEQUENCE v2.ProduccionLoteConsecutivo (NEXT VALUE FOR; un ROLLBACK deja un hueco en la numeracion).
 --   ProduccionTramos -> v2.CorridasLote (linea -> sistema_id). ProduccionLoteFechas -> v2.HistorialPlanes con tipo = 'LOTE'.
---   carga_id (guid, ya no existe) se omite. Roles: dbo.sp_vx_actor_verificar_v2 (ADMINISTRADOR, DIRECTOR_PRODUCCION). Auditoria: dbo.sp_vx_auditar_v2 (PROD_LOTE_SIGUIENTE).
+--   carga_id (guid, ya no existe) se omite. Roles: dbo.sp_vx_actor_verificar_v2 (pestana PRODUCCION con EDITAR; V088). Auditoria: dbo.sp_vx_auditar_v2 (PROD_LOTE_SIGUIENTE).
 -- Requiere R__sp_vx_actor_auditar_v2.sql y V058. REVERSA: DROP PROCEDURE dbo.sp_vx_lote_siguiente_elegir_v2;
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_lote_siguiente_elegir_v2
@@ -41,8 +41,8 @@ BEGIN
     SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
 
     DECLARE @id_texto NVARCHAR(400) = CAST(@lote_cerrado_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_LOTE_SIGUIENTE', 'ProduccionLotes', @id_texto, @ip_origen,
-                                      @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_LOTE_SIGUIENTE', 'ProduccionLotes', @id_texto, @ip_origen,
+                                      @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     IF @modo IS NULL OR @modo NOT IN ('SIGUE', 'ADELANTAR', 'NUEVO')
         THROW 50400, N'Modo no valido: sigue (el del programa), adelantar (uno del mes) o nuevo (fuera de programa).', 1;

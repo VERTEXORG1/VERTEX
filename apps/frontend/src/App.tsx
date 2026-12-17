@@ -4,6 +4,7 @@ import { leerSesion, logout, ROLES_ADMIN_USUARIOS } from './modules/auth/auth.se
 import { UsersRolesPage } from './modules/admin/UsersRolesPage';
 import { C3Page } from './modules/c3/C3Page';
 import { DEMO_MODE } from './shared/api';
+import { ProveedorPermisos } from './modules/auth/permisos';
 
 type View = 'login' | 'cambiar' | 'c3' | 'usuarios';
 
@@ -31,10 +32,14 @@ function App() {
   const puedeAdministrar = !DEMO_MODE && !!leerSesion()?.rol.some((r) => ROLES_ADMIN_USUARIOS.includes(r));
 
   if (view === 'usuarios' && puedeAdministrar) {
-    return <UsersRolesPage onVolver={() => setView('c3')} onLogout={salir} />;
+    return <ProveedorPermisos><UsersRolesPage onVolver={() => setView('c3')} onLogout={salir} /></ProveedorPermisos>;
   }
 
-  return <C3Page onLogout={salir} onUsuarios={puedeAdministrar ? () => setView('usuarios') : undefined} />;
+  return (
+    <ProveedorPermisos>
+      <C3Page onLogout={salir} onUsuarios={puedeAdministrar ? () => setView('usuarios') : undefined} />
+    </ProveedorPermisos>
+  );
 }
 
 export default App;

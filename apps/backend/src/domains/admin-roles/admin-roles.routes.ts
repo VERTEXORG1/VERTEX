@@ -9,4 +9,6 @@ export const adminRolesRouter = Router();
 const admin = [authenticate, authorize('ADMINISTRADOR')];
 
 adminRolesRouter.get('/roles', ...admin, c.getRoles);
+// Antes que /roles/:usuarioId (dos segmentos tras /roles: no chocan, pero queda explícito)
+adminRolesRouter.put('/roles/rol/:codigo', ...admin, c.putRol);
 adminRolesRouter.put('/roles/:usuarioId', ...admin, c.putRoles);

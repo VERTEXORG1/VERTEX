@@ -30,16 +30,31 @@ export interface FilaPermisos {
   rolBase: string | null;          // código del rol (p. ej. TECNICO); null si no tiene
   esAdmin: boolean;                // true → fila de solo lectura, todo EDITAR
   verCostos: boolean;              // columna «Pesos»: ● si true, 🔒 si false
-  niveles: Record<string, NivelPestana>; // clave = PestanaCatalogo.codigo
+  niveles: Record<string, NivelPestana>; // clave = PestanaCatalogo.codigo; nivel EFECTIVO (propio o heredado del rol)
+  propios: string[];               // pestañas con fila propia del usuario; el resto hereda de su rol
+}
+
+/** Un rol con su nivel guardado por pestaña (sin fila = 'NO') */
+export interface FilaRol {
+  codigo: string;
+  nombre: string;
+  esAdmin: boolean;
+  verCostos: boolean;
+  niveles: Record<string, NivelPestana>;
 }
 
 export interface RespuestaRoles {
   pestanas: PestanaCatalogo[];
   filas: FilaPermisos[];
+  roles: FilaRol[];
 }
 
+/** En un usuario, 'HEREDA' borra su fila propia y vuelve a lo que da su rol */
+export type NivelGuardado = NivelPestana | 'HEREDA';
+
+/** PUT /api/admin/roles/:usuarioId (acepta HEREDA) y PUT /api/admin/roles/rol/:codigo (sin HEREDA). Solo se envían las pestañas que cambian. */
 export interface GuardarPermisos {
-  matriz: { pestana: string; nivel: NivelPestana }[];
+  matriz: { pestana: string; nivel: NivelGuardado }[];
   motivo: string;
 }
 

@@ -1,3 +1,4 @@
+import { construirPermisos, ContextoPermisos } from '../../auth/permisos';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ArbolData } from '../../../contracts/arbol';
@@ -26,6 +27,7 @@ const caso = (o: Partial<CasoBandeja>): CasoBandeja => ({
 });
 const CAUSAS = [{ id: 1, codigo: 'ATAS', nombre: 'Atascamiento de bomba' }, { id: 2, codigo: 'SEDI', nombre: 'Sedimentación' }, { id: 3, codigo: 'SOSP', nombre: 'Sospecha de defecto (retirado y reemplazado)' }];
 const DATOS: RespuestaBandeja = {
+  verCostos: true,
   periodo: { desde: null, hasta: null },
   causas: CAUSAS,
   casos: [
@@ -325,5 +327,24 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
   it('tramo: el texto del filtro vacío dice «Tramo 3», no CERO', () => {
     const { container } = montar(DATOS, { cero: 'MT-003', nombreEq: 'Tramo 3' });
     expect(container.textContent).toContain('No hay anomalías de Tramo 3 en este período');
+  });
+});
+
+describe('Bandeja según permisos', () => {
+  const sinProp = (nivel: 'VER' | 'EDITAR', verCostos = true) =>
+    render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos, niveles: { BANDEJA: nivel } })}><FranjaProvider><RanuraFranja /><BandejaVista arbol={ARBOL} equipos={eqs} datos={{ ...DATOS, verCostos }} /></FranjaProvider></ContextoPermisos.Provider>);
+
+  it('con solo «Ver» no hay botones que guarden', () => {
+    const { container } = sinProp('VER');
+    expect(container.querySelector('#bDescartar, [data-form], .btn.pri[data-accion]')).toBeNull();
+    expect(container.textContent).not.toMatch(/Descartar caso|Crear revisión|Asignar CERO/);
+  });
+
+  it('sin permiso de pesos el costo se ve como 🔒 y nunca «$ 0»', () => {
+    const { container } = sinProp('VER', false);
+    const t = container.querySelector('.cad1 .cal div')?.textContent ?? '';
+    expect(t).toContain('🔒');
+    expect(t).not.toMatch(/\$ 0/);
+    expect(container.querySelector('.cad1 .cal')?.textContent).toContain('Tu rol no tiene los permisos necesarios');
   });
 });

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middleware/authenticate';
+import { pestana } from '../../shared/middleware/pestana';
 import { getFicha } from './ficha.controller';
 import { getBateria, getBloques, getEquipo, getEquipos, getMediciones, getResumen } from './equipos.controller';
 
@@ -16,4 +17,4 @@ equiposRouter.get('/:codigo/bloques', getBloques);
 equiposRouter.get('/:codigo/resumen', getResumen);
 equiposRouter.get('/:codigo/mediciones', getMediciones);
 // Ficha del CERO (solo lectura): :cero = codigo o equipo_num
-equiposRouter.get('/:cero/ficha', getFicha);
+equiposRouter.get('/:cero/ficha', pestana('VER', 'EQUIPOS', 'PLANTA', 'DASHBOARD'), getFicha);

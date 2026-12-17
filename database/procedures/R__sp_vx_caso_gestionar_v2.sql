@@ -16,7 +16,7 @@ GO
 --   DESCARTAR (nota de 10+ caracteres; un paro DESCARTADO no se reabre), REVISION (crea una orden INSPECCION/ABIERTA del CERO del caso con
 --   dbo.sp_vx_registrar_intervencion_v2; el caso queda REVISION = sigue pendiente), ASIGNAR (@equipo_destino = codigo del CERO; solo si el caso NO tiene equipo medido; se puede corregir;
 --   no cierra el caso; la auditoria deja el CERO de origen y el de destino).
--- Roles: los de sp_vx_paro_clasificar_v2. Errores: 50400 datos, 50403 rol, 50404 no existe, 50409 estado no permite.
+-- Permiso: pestana BANDEJA con nivel EDITAR (el ADMINISTRADOR siempre; V088). Errores: 50400 datos, 50403 rol, 50404 no existe, 50409 estado no permite.
 -- Para PA se delega en dbo.sp_vx_paro_clasificar_v2 (CONFIRMAR / DESCARTAR); para CE/AV, ANOTAR delega en dbo.sp_vx_cambio_estado_clasificar_v2.
 --   Un caso cerrado solo admite ANOTAR (correccion) y uno descartado no se reabre (50409). DESCARTAR/ASIGNAR/REVISION
 --   de EV, CE y AV solo escriben v2.CasosGestion (v2.CambiosEstado no se toca; la Bandeja debe excluir/etiquetar por CasosGestion).
@@ -49,8 +49,8 @@ BEGIN
     SET @nota = NULLIF(LTRIM(RTRIM(@nota)), N'');
     SET @equipo_destino = NULLIF(LTRIM(RTRIM(@equipo_destino)), '');
     DECLARE @id_texto NVARCHAR(100) = CONCAT(@origen, N':', @clave), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,ING_MANTENIMIENTO,TECNICO,TECNICO_ELECTRICO,TECNICO_MECANICO,DIRECTOR_PRODUCCION',
-                                      'CASO_GESTIONAR', 'CasosGestion', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL,
+                                      'CASO_GESTIONAR', 'CasosGestion', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'BANDEJA';
 
     IF @origen IS NULL OR @origen NOT IN ('EV', 'PA', 'CE', 'AV') OR @clave IS NULL OR @clave <= 0
         THROW 50400, N'Caso no valido: origen EV, PA, CE o AV y clave mayor que cero.', 1;

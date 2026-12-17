@@ -39,9 +39,9 @@ describe('autenticacion y roles de /api/mantenimiento', () => {
     expect(r.status).toBe(401);
     expect(repo.ejecutarCargaSap).not.toHaveBeenCalled();
   });
-  it('cargar: 403 para TECNICO, AUDITOR, sin roles y token con cambio de clave pendiente; la vista previa tambien', async () => {
+  it('cargar: 403 para TECNICO, ING_MANTENIMIENTO (solo VER), AUDITOR, sin roles y token con cambio de clave pendiente; la vista previa tambien', async () => {
     const cuerpo = await xlsx();
-    for (const rol of [['TECNICO'], ['AUDITOR'], []]) {
+    for (const rol of [['TECNICO'], ['ING_MANTENIMIENTO'], ['AUDITOR'], []]) {
       for (const q of ['', '?confirmar=1', '?confirmar=0']) {
         const r = await request(app).post(`/api/mantenimiento/ordenes/sap${q}`).set(auth(rol)).set('Content-Type', XLSX).send(cuerpo);
         expect([rol.join(), q, r.status]).toEqual([rol.join(), q, 403]);
@@ -52,8 +52,8 @@ describe('autenticacion y roles de /api/mantenimiento', () => {
     expect(repo.leerCodigosCero).not.toHaveBeenCalled();
     expect(repo.ejecutarCargaSap).not.toHaveBeenCalled();
   });
-  it('plantilla: 200 xlsx para cualquier usuario con sesion', async () => {
-    const r = await request(app).get('/api/mantenimiento/ordenes/sap/plantilla').set(auth(['TECNICO'])).buffer(true).parse((res, cb) => {
+  it('plantilla: 200 xlsx con EDITAR MANTENIMIENTO; 403 con solo VER', async () => {
+    const r = await request(app).get('/api/mantenimiento/ordenes/sap/plantilla').set(auth(['ADMINISTRADOR'])).buffer(true).parse((res, cb) => {
       const parts: Buffer[] = [];
       res.on('data', (c: Buffer) => parts.push(c));
       res.on('end', () => cb(null, Buffer.concat(parts)));
@@ -66,9 +66,9 @@ describe('autenticacion y roles de /api/mantenimiento', () => {
 });
 
 describe('POST /api/mantenimiento/ordenes/sap con permiso', () => {
-  it('ADMINISTRADOR e ING_MANTENIMIENTO: vista previa (confirmar ausente o 0) no confirma; confirmar=1 y =true confirman', async () => {
+  it('ADMINISTRADOR: vista previa (confirmar ausente o 0) no confirma; confirmar=1 y =true confirman', async () => {
     const cuerpo = await xlsx();
-    for (const rol of ['ADMINISTRADOR', 'ING_MANTENIMIENTO']) {
+    for (const rol of ['ADMINISTRADOR']) {
       repo.ejecutarCargaSap.mockClear();
       for (const q of ['', '?confirmar=0', '?confirmar=1', '?confirmar=true', '?confirmar=si']) {
         const r = await request(app).post(`/api/mantenimiento/ordenes/sap${q}`).set(auth([rol])).set('Content-Type', XLSX).send(cuerpo);

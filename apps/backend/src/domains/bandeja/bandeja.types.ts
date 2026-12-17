@@ -124,6 +124,8 @@ export interface RespuestaBandeja {
   casos: CasoBandeja[];
   /** Minutos de paro por causa en el período (de Paros); vacío si no hay paros minados */
   pareto: FilaPareto[];
+  /** false: el usuario no tiene VER_COSTOS y todo valor en COP (costo.precioM2 y costo.total) va en null */
+  verCostos: boolean;
 }
 
 export interface PuntoSerie {

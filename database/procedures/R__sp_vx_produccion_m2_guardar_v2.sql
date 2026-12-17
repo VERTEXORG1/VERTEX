@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_produccion_m2_guardar_v2.sql  (F07, esquema v2; version de R__sp_vx_produccion_m2_guardar.sql)
 -- ESCRITA, SIN APLICAR. Guarda los m2 de primera, segunda y rotura de una corrida CERRADA. Se escriben una sola vez (50409 si ya estan); nota 10 a 500; valores >= 0; tercera > 0 se rechaza.
--- Solo ADMINISTRADOR o DIRECTOR_PRODUCCION (50403). Corrida inexistente 50404. Audita PROD_M2_GUARDAR. Devuelve la fila guardada (mismas columnas).
+-- Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088) (50403). Corrida inexistente 50404. Audita PROD_M2_GUARDAR. Devuelve la fila guardada (mismas columnas).
 -- CAMBIOS: ProduccionTramos + ProduccionTramoM2 -> v2.CorridasLote (m2_primera, m2_segunda, m2_tercera, m2_rotura, m2_nota, m2_guardado_por, m2_guardado_en en la misma fila):
 --   "ya guardado" = m2_guardado_en NOT NULL, y el INSERT pasa a UPDATE de esa fila. Firma igual (@tramo_id INT). REVERSA: DROP PROCEDURE dbo.sp_vx_produccion_m2_guardar_v2;
 -- ============================================================
@@ -31,7 +31,7 @@ BEGIN
 
     SET @nota = LTRIM(RTRIM(@nota));
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(100) = CAST(@tramo_id AS NVARCHAR(100));
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_M2_GUARDAR', 'CorridasLote', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_M2_GUARDAR', 'CorridasLote', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     IF @m2_primera IS NULL OR @m2_segunda IS NULL OR @m2_rotura IS NULL
        OR @m2_primera < 0 OR @m2_segunda < 0 OR @m2_rotura < 0 OR @m2_tercera < 0

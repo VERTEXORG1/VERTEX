@@ -52,9 +52,9 @@ describe('Energía y costos (boceto con datos reales)', () => {
     const d = { ...BASE, verCostos: false, tarifaVigente: null };
     const { container } = vista({ datos: d });
     fireEvent.click(screen.getByText('Precios'));
-    expect(container.textContent).toContain('no ve pesos');
+    expect(container.textContent).toContain('Tu rol no tiene los permisos necesarios para acceder a esta información.');
     fireEvent.click(screen.getByText('Costo de oportunidad'));
-    expect(container.textContent).toContain('no ve pesos');
+    expect(container.textContent).toContain('Tu rol no tiene los permisos necesarios para acceder a esta información.');
   });
 
   it('con VER_COSTOS los botones que escriben están deshabilitados y la oportunidad vacía sale «—»', () => {

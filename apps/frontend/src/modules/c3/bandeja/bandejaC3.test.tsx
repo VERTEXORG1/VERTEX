@@ -21,7 +21,7 @@ const ARBOL: ArbolData = {
   ] }],
   fuera: [],
 };
-const VACIA = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [] };
+const VACIA = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [], verCostos: true };
 const pidio = (cero: string) => vi.mocked(fetchBandeja).mock.calls.some((a) => a[0] === 2 && a[3] === cero);
 const montar = (inicial: Seleccion) => {
   vi.mocked(fetchBandeja).mockResolvedValue(VACIA);

@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_capacidad_linea_formato_guardar_v2.sql  (F07, esquema v2; version de R__sp_vx_capacidad_linea_formato_guardar.sql)
 -- ESCRITA, SIN APLICAR. Guarda la capacidad (piezas por minuto) de un sistema (antes linea) para un formato, con vigencia. MISMA logica y errores (50400/50403/50404/50409): cierra la vigente anterior del par
--- sistema-formato (vigente_hasta = dia anterior), abre la nueva; mismo valor = no cambia. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita PROD_CAPACIDAD_GUARDAR (entidad CapacidadFormato) en v2.Auditoria.
+-- sistema-formato (vigente_hasta = dia anterior), abre la nueva; mismo valor = no cambia. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_CAPACIDAD_GUARDAR (entidad CapacidadFormato) en v2.Auditoria.
 -- CAMBIOS DE FIRMA (guid -> numero): @linea_id UNIQUEIDENTIFIER -> @sistema_id SMALLINT. Salida: linea_id -> sistema_id, linea_codigo -> sistema_codigo (resto igual: cap_id INT, formato_id INT, formato, piezas_min, vigente_desde, vigente_hasta, cambio).
 --   v2.ProduccionFormatos ya no tiene codigo y area_m2 calculados: al crear un formato (@formato = «60x60») este procedimiento los escribe (codigo = ancho + NCHAR(215) + largo; area_m2 = ancho*largo/10000, como la formula vieja).
 -- Requiere R__sp_vx_actor_auditar_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_capacidad_linea_formato_guardar_v2;
@@ -33,8 +33,8 @@ BEGIN
 
     SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(100) = CAST(@sistema_id AS NVARCHAR(100));
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_CAPACIDAD_GUARDAR', 'CapacidadFormato', @id_texto, @ip_origen,
-                                      @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_CAPACIDAD_GUARDAR', 'CapacidadFormato', @id_texto, @ip_origen,
+                                      @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     DECLARE @sistema_cod VARCHAR(30) = (SELECT codigo FROM v2.Sistemas WHERE sistema_id = @sistema_id);
     IF @sistema_cod IS NULL

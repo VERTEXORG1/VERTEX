@@ -6,7 +6,7 @@ import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, claveMes, consultaFia, ymColombia } from './mantenimiento/datosMant';
 import type { ConsultaFia, MetricaTend, ModoFia } from './mantenimiento/datosMant';
 import { CargaSap } from './mantenimiento/CargaSap';
-import { leerSesion } from '../auth/auth.service';
+import { usePermisos } from '../auth/permisos';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { useMotores } from './motores';
 import { EnFranja } from './franja';
@@ -19,7 +19,6 @@ import './mantenimiento/mant.css';
 
 const VACIA: RespuestaMantenimiento = { corte: '', mesCerrado: false, ceros: [], ordenes: [], repuestos: [], personal: [] };
 const CLAVES = '[data-mant],[data-kmes],[data-kmodo],[data-tmet],[data-eq]';
-const ROLES_CARGA = ['ADMINISTRADOR', 'ING_MANTENIMIENTO'];
 
 /** Índice 0–5 (Jul…Dic) del mes del corte en Colombia; -1 fuera de rango */
 function mesDelCorte(corte: string): number {
@@ -76,7 +75,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const [tablero, setTablero] = useState(false); // lista del botón «Tablero»
   useCierraAfuera(tablero, () => setTablero(false), '[data-endrop]');
   const [causas, setCausas] = useState<RespuestaKpi['causas']>([]);
-  const puedeCargar = useMemo(() => !!leerSesion()?.rol.some((r) => ROLES_CARGA.includes(r)), []);
+  const puedeCargar = usePermisos().editar('MANTENIMIENTO');
   const mesCorte = useMemo(() => mesDelCorte(R.corte), [R.corte]);
   const [kmesSel, setKmesSel] = useState<number | null>(null);
   const anio = useMemo(() => (mesBase ? Number(mesBase.slice(0, 4)) : anioDelCorte(R.corte)), [mesBase, R.corte]);

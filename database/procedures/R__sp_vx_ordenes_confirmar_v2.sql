@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_ordenes_confirmar_v2.sql  (F07, esquema v2; version de R__sp_vx_ordenes_confirmar.sql)
 -- ESCRITA, SIN APLICAR. Confirma una carga de ordenes de SAP: BORRADOR -> CONFIRMADO con su huella, y cruce de control (dec. 109) contra la ultima orden CERRADA del CERO.
--- Misma logica y errores (50400/50403/50404/50409). Solo ADMINISTRADOR o ING_MANTENIMIENTO. Audita ORDENES_CONFIRMAR. @carga_id sigue INT (carga_id conservado: no cambia la firma).
+-- Misma logica y errores (50400/50403/50404/50409). Pestana MANTENIMIENTO con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita ORDENES_CONFIRMAR. @carga_id sigue INT (carga_id conservado: no cambia la firma).
 -- Cambios internos: Intervenciones/CargasOrdenesMant en v2; la tolerancia sale de v2.Parametros (clave PREVENTIVO_TOLERANCIA_DIAS, ambito GLOBAL, vigente; ConfiguracionSistema -> Parametros);
 --   el aviso es una fila de v2.CambiosEstado (equipo_num, tipo CRUCE_SAP, PENDIENTE); «es un CERO» = v2.TiposEquipo.grupo = 'CERO' (vista dbo.EquiposCero eliminada).
 -- Devuelve: carga_id, estado, filas, sin_clasificar, confirmado_en, avisos; y los avisos (equipo, equipo_num, numero_sap, dias_diferencia, detalle).
@@ -29,7 +29,7 @@ BEGIN
 
     DECLARE @id_texto NVARCHAR(100) = CAST(@carga_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
     DECLARE @acc VARCHAR(80) = 'ORDENES_CONFIRMAR';
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,ING_MANTENIMIENTO', @acc, 'CargasOrdenesMant', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, @acc, 'CargasOrdenesMant', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'MANTENIMIENTO';
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
     DECLARE @tol INT = ISNULL((SELECT TOP (1) TRY_CAST(valor AS INT) FROM v2.Parametros

@@ -10,7 +10,7 @@ const repo = vi.hoisted(() => ({
 }));
 vi.mock('../energia.repository', () => repo);
 
-import { leerEnergiaC3, medidorPorMes, puedeVerCostos, segmentosPorMes, tarifaDelDia } from '../energia.service';
+import { leerEnergiaC3, medidorPorMes, segmentosPorMes, tarifaDelDia } from '../energia.service';
 
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-12-10T12:00:00Z');
@@ -231,8 +231,6 @@ describe('validación', () => {
     await expect(leerEnergiaC3(q, true, AHORA)).rejects.toMatchObject({ status: 400 });
   });
   it('helpers', () => {
-    expect(puedeVerCostos(['X'])).toBe(true);
-    expect(puedeVerCostos(undefined)).toBe(false);
     expect(segmentosPorMes(D('2026-07-01T05:00:00Z'), D('2026-08-01T05:00:00Z'))).toHaveLength(1);
     expect(tarifaDelDia([], D('2026-07-01'))).toBeNull();
   });

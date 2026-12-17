@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_programa_modificar_v2.sql  (F07, esquema v2; version de R__sp_vx_programa_modificar.sql)
 -- ESCRITA, SIN APLICAR. Edicion reautenticada de un programa mensual CONFIRMADO (@cambios JSON por lote, @agregar lotes nuevos, variables del programa). Misma logica, reglas, errores
--- (50400/50403/50404/50409), parametros y resultado (lote_id, codigo, cambiados, hist_id). Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita PROD_PROGRAMA_MODIFICAR.
+-- (50400/50403/50404/50409), parametros y resultado (lote_id, codigo, cambiados, hist_id). Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_PROGRAMA_MODIFICAR.
 -- CAMBIOS: ProgramaMensualHistorial -> v2.HistorialPlanes tipo PROGRAMA (hist_id BIGINT IDENTITY; el hash sigue siendo el mismo texto); ProduccionLoteFechas -> HistorialPlanes tipo LOTE
 --   (INICIO_VIGENTE / FIN_VIGENTE al reprogramar); Lineas -> v2.Sistemas (linea del cambio = codigo o numero, dentro de las secciones de la planta); planta_id guid -> planta_num (se toma del programa);
 --   ArchivosMensuales (mes archivado) -> v2.ArchivosDetalle (tipo distinto de COMPILACION); numero de lote nuevo = SEQUENCE v2.ProduccionLoteConsecutivo (NEXT VALUE FOR por lote (ya no sp_sequence_get_range, 13/12/2026: rompia el encadenamiento de propiedad con app_demo_user), bajo
@@ -38,7 +38,7 @@ BEGIN
     SET XACT_ABORT ON;
     SET @motivo = LTRIM(RTRIM(@motivo));
     DECLARE @id_texto NVARCHAR(100) = CAST(@programa_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_PROGRAMA_MODIFICAR', 'ProgramasMensuales', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_PROGRAMA_MODIFICAR', 'ProgramasMensuales', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
     IF @motivo IS NULL OR LEN(@motivo) < 10
         THROW 50400, N'El motivo es obligatorio (minimo 10 caracteres).', 1;
     IF @cambios IS NOT NULL AND ISJSON(@cambios) = 0

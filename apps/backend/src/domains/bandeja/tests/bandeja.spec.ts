@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('leerBandeja: mapeo', () => {
   it('Cambio de estado SIN_DATOS pendiente -> red / adv / nodo', async () => {
     repo.listarCasos.mockResolvedValue([fila()]);
-    const r = await leerBandeja({}, AHORA);
+    const r = await leerBandeja({}, AHORA, true);
     expect(r.casos[0]).toMatchObject({
       id: 'CE:4521', origen: 'CAMBIO_ESTADO', tipo: 'red', grupo: 'adv', grafica: 'nodo',
       titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', posicion_en_caja: 2, rol: 'BOMBA',
@@ -55,7 +55,7 @@ describe('leerBandeja: mapeo', () => {
       fila({ clave: 'c', tipo_raw: 'CORRIENTE' }),
       fila({ clave: 'd', tipo_raw: 'REVISAR' }),
     ]);
-    const c = (await leerBandeja({}, AHORA)).casos;
+    const c = (await leerBandeja({}, AHORA, true)).casos;
     const por = (k: string) => c.find((x) => x.id.endsWith(k))!;
     expect(c.find((x) => x.causaId === 5)!.resuelto).toBe(true);
     expect(por('a')).toMatchObject({ tipo: 'paro', grupo: 'paro' });
@@ -72,7 +72,7 @@ describe('leerBandeja: mapeo', () => {
       ev({ clave: '3', tipo_raw: 'SOBRECARGA' }),
       ev({ clave: '4', tipo_raw: 'ALARMA', falla_sigla: 'oH2', falla_descripcion: 'Alarma de sobretemperatura externa' }),
     ]);
-    const c = Object.fromEntries((await leerBandeja({}, AHORA)).casos.map((x) => [x.id, x]));
+    const c = Object.fromEntries((await leerBandeja({}, AHORA, true)).casos.map((x) => [x.id, x]));
     expect(c['EV:1']).toMatchObject({
       tipo: 'frec', grafica: 'frec', titulo: 'Cambio de frecuencia: CERO-013', detalle: '52,0 → 48,5 Hz · L1-C01 · origen DESCONOCIDO',
       frecuencia: { antesHz: 52, despuesHz: 48.5, origen: 'DESCONOCIDO', motivo: 'Gramaje', caudalLh: 12.5 },
@@ -87,7 +87,7 @@ describe('leerBandeja: mapeo', () => {
     repo.listarCasos.mockResolvedValue([
       fila({ origen: 'AVISO_SIN_IDENTIFICAR', clave: '60', tipo_raw: 'HUERFANA', cero: null, equipo_num: null, resuelto: 1, estado_raw: 'RESUELTO' }),
     ]);
-    const [c] = (await leerBandeja({}, AHORA)).casos;
+    const [c] = (await leerBandeja({}, AHORA, true)).casos;
     expect(c).toMatchObject({ id: 'AV:60', tipo: 'huerf', grafica: 'huerf', cero: null, resuelto: true, titulo: 'Sesión huérfana en L1-C01 · toma 2' });
   });
 
@@ -98,7 +98,7 @@ describe('leerBandeja: mapeo', () => {
       paro({ clave: '2', equipo_num: 166, causa_codigo: 'BAJON_TENSION' }),
       paro({ clave: '3', equipo_num: 167, causa_codigo: 'FALLA_MECANICA', piezas_min: 10, area_m2: 0.36 }),
     ]);
-    const c = Object.fromEntries((await leerBandeja({}, AHORA)).casos.map((x) => [x.id, x]));
+    const c = Object.fromEntries((await leerBandeja({}, AHORA, true)).casos.map((x) => [x.id, x]));
     expect(c['PA:1']).toMatchObject({ tipo: 'corte', grafica: 'corte', grupo: 'paro', minutosParo: 30, causaSugeridaId: 8, causaId: 8 });
     expect(c['PA:1'].costo).toEqual({ m2Perdidos: 108, precioM2: 20000, total: 2_160_000 });
     expect(c['PA:2'].tipo).toBe('tension');
@@ -116,7 +116,7 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
       p('1', 10, { causa_id: 5 }), p('2', 20, { causa_id: 5 }), p('3', 45, { causa_id: 8 }), p('4', 7, { causa_id: null }),
       p('5', 99, { causa_id: 8, estado_raw: 'DESCARTADO' }), p('6', 0, { causa_id: 5 }),
     ]);
-    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA);
+    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true);
     expect(r.pareto).toEqual([
       { causa: 'Corte de energía', minutos: 45 },
       { causa: 'Falla mecánica', minutos: 30 },
@@ -168,18 +168,18 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
   });
 
   it('sin periodo = últimos 15 min; la línea llega al repositorio como número', async () => {
-    await leerBandeja({ linea: '2' }, AHORA);
+    await leerBandeja({ linea: '2' }, AHORA, true);
     expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-12-10T14:45:00Z'), AHORA, 2, null, SOBRECARGA_CORTE_DEFECTO_MIN);
-    await leerBandeja({ cero: 'cero-013' }, AHORA);
+    await leerBandeja({ cero: 'cero-013' }, AHORA, true);
     expect(repo.listarCasos).toHaveBeenLastCalledWith(D('2026-12-10T14:45:00Z'), AHORA, null, 'cero-013', SOBRECARGA_CORTE_DEFECTO_MIN);
-    await expect(leerBandeja({ cero: "x'; DROP" }, AHORA)).rejects.toMatchObject({ status: 400 });
-    await leerBandeja({ linea: 'L3', desde: '2026-07-01', hasta: '2026-08-01T00:00:00Z' }, AHORA);
+    await expect(leerBandeja({ cero: "x'; DROP" }, AHORA, true)).rejects.toMatchObject({ status: 400 });
+    await leerBandeja({ linea: 'L3', desde: '2026-07-01', hasta: '2026-08-01T00:00:00Z' }, AHORA, true);
     expect(repo.listarCasos).toHaveBeenLastCalledWith(D('2026-07-01T00:00:00Z'), D('2026-08-01T00:00:00Z'), 3, null, SOBRECARGA_CORTE_DEFECTO_MIN);
   });
 
   it('sin línea no filtra; los casos salen del más reciente al más antiguo', async () => {
     repo.listarCasos.mockResolvedValue([fila({ clave: 'a', instante: D('2026-07-01T00:00:00Z') }), fila({ clave: 'b', instante: D('2026-07-05T00:00:00Z') })]);
-    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-07-10' }, AHORA);
+    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-07-10' }, AHORA, true);
     expect(repo.listarCasos).toHaveBeenCalledWith(D('2026-07-01T00:00:00Z'), D('2026-07-10T00:00:00Z'), null, null, SOBRECARGA_CORTE_DEFECTO_MIN);
     expect(r.casos.map((c) => c.id)).toEqual(['CE:b', 'CE:a']);
   });
@@ -188,7 +188,7 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
     [{ linea: 'x' }], [{ linea: '0' }], [{ desde: '2026-07-01' }], [{ desde: 'mal', hasta: '2026-07-02' }],
     [{ desde: '2026-07-02', hasta: '2026-07-01' }], [{ desde: '2026-01-01', hasta: '2026-12-01' }],
   ])('400 con parámetros inválidos %j', async (entrada) => {
-    await expect(leerBandeja(entrada, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerBandeja(entrada, AHORA, true)).rejects.toMatchObject({ status: 400 });
     expect(repo.listarCasos).not.toHaveBeenCalled();
   });
 });
@@ -199,7 +199,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
 
   it('dos paros del mismo CERO con igual inicio y fin son un solo caso con « · 2 motores»', async () => {
     repo.listarCasos.mockResolvedValue([paro('10', { causa_id: null }), paro('11', { causa_id: 5 })]);
-    const c = (await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA)).casos;
+    const c = (await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true)).casos;
     expect(c).toHaveLength(1);
     expect(c[0]).toMatchObject({ id: 'PA:11', causaId: 5, detalle: 'Nota · 2 motores' });
   });
@@ -211,7 +211,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
       p('3', 'PROPUESTO', 0, { equipo_num: 166 }), p('4', 'CONFIRMADO', 1, { equipo_num: 166 }),
       p('9', 'CONFIRMADO', 1, { equipo_num: 167 }), p('8', 'CONFIRMADO', 1, { equipo_num: 167 }),
     ]);
-    const c = Object.fromEntries((await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA)).casos.map((x) => [x.id, x]));
+    const c = Object.fromEntries((await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true)).casos.map((x) => [x.id, x]));
     expect(Object.keys(c).sort()).toEqual(['PA:2', 'PA:4', 'PA:8']);
     expect(c['PA:2']!.resuelto).toBe(false);
     expect(c['PA:4']!.resuelto).toBe(true);
@@ -223,7 +223,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
       paro('3', { equipo_num: 170, fin: null }), paro('4', { equipo_num: 170, fin: null }),
       paro('5', { equipo_num: 171, fin: null }), paro('6', { equipo_num: 171 }),
     ]);
-    const c = (await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA)).casos;
+    const c = (await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true)).casos;
     expect(c.map((x) => x.id).sort()).toEqual(['PA:1', 'PA:2', 'PA:3', 'PA:5', 'PA:6']);
     expect(c.find((x) => x.id === 'PA:3')!.detalle).toBe('Nota · 2 motores');
     expect(c.find((x) => x.id === 'PA:1')!.detalle).toBe('Nota');
@@ -231,7 +231,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
 
   it('el pareto se calcula con las filas originales (no con los casos unidos)', async () => {
     repo.listarCasos.mockResolvedValue([paro('1', { causa_id: 5 }), paro('2', { causa_id: 8 })]);
-    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA);
+    const r = await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true);
     expect(r.casos).toHaveLength(1);
     expect(r.pareto).toEqual([{ causa: 'Falla mecánica', minutos: 60 }]); // un solo conteo; gana la causa de menor clave
   });
@@ -244,7 +244,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
       ev('3', { instante: D('2026-07-21T13:00:00Z'), fin: null, ultima_lectura: D('2026-07-21T13:20:00Z'), lecturas: 5 }),
       ev('4', { instante: D('2026-07-21T14:00:00Z') }), // sin agrupar (caso suelto por clave)
     ]);
-    const c = Object.fromEntries((await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA)).casos.map((x) => [x.id, x]));
+    const c = Object.fromEntries((await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true)).casos.map((x) => [x.id, x]));
     expect(c['EV:1']!.detalle).toBe('L1-C01 · toma 2 · 16 lecturas en 75 min');
     expect(c['EV:2']!.detalle).toBe('L1-C01 · toma 2 · 1 lectura');
     expect(c['EV:3']).toMatchObject({ detalle: 'L1-C01 · toma 2 · 5 lecturas en 20 min', fin: null });
@@ -255,7 +255,7 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
     const pedidos: unknown[] = [];
     for (const crudo of [null, 'abc', '4', '1441', '30.5', '-60', '', '120', '5', '1440']) {
       repo.leerCorteSobrecarga.mockResolvedValueOnce(crudo);
-      await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA);
+      await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true);
       pedidos.push(repo.listarCasos.mock.lastCall![4]);
     }
     expect(pedidos).toEqual([60, 60, 60, 60, 60, 60, 60, 120, 5, 1440]);
@@ -405,7 +405,7 @@ describe('armarCaso: cierre, revision, asignado, ultimaLectura', () => {
       fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'SOBRECARGA', clave: '5', lecturas: 3, resuelto: 0, todos_cerrados: 0 }),
       fila({ origen: 'EVENTO_INVERSOR', tipo_raw: 'SOBRECARGA', clave: '6', lecturas: 2, resuelto: 1, todos_cerrados: 1, instante: D('2026-07-20T13:00:00Z') }),
     ]);
-    const r = await leerBandeja({}, AHORA);
+    const r = await leerBandeja({}, AHORA, true);
     expect(r.casos.find((c) => c.id === 'EV:5')?.resuelto).toBe(false);
     expect(r.casos.find((c) => c.id === 'EV:6')?.resuelto).toBe(true);
   });

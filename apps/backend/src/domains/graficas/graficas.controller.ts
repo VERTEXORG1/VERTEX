@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { responderError } from '../identity/responder';
+import { permisosDe } from '../../shared/permisos';
 import * as svc from './graficas.service';
 
 export async function getObjetos(_req: Request, res: Response) {
@@ -12,7 +13,7 @@ export async function getObjetos(_req: Request, res: Response) {
 
 export async function getSeries(req: Request, res: Response) {
   try {
-    res.json(await svc.leerSeries(req.query));
+    res.json(await svc.leerSeries(req.query, (await permisosDe(req.usuario!.userId)).verCostos));
   } catch (err) {
     responderError(res, err, 'series de gráficas');
   }

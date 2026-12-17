@@ -11,7 +11,7 @@ GO
 -- ============================================================
 -- R__sp_vx_calendario_lineas_guardar_v2.sql  (F07, esquema v2; version de R__sp_vx_calendario_lineas_guardar.sql)
 -- ESCRITA, SIN APLICAR. Guarda un periodo de v2.CalendarioSistemas (antes CalendarioLineas; tambien lo llama el minado). MISMA logica y errores (50400/50403/50404/50409), mismo particionado y recortes de periodos,
--- mismo aviso (LINEAS_APAGADAS_PROGRAMA via dbo.fn_vx_parametro_v2) y rotacion. Solo ADMINISTRADOR o DIRECTOR_PRODUCCION. Audita CALENDARIO_LINEA_GUARDAR (entidad CalendarioSistemas) en v2.Auditoria.
+-- mismo aviso (LINEAS_APAGADAS_PROGRAMA via dbo.fn_vx_parametro_v2) y rotacion. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita CALENDARIO_LINEA_GUARDAR (entidad CalendarioSistemas) en v2.Auditoria.
 -- CAMBIOS DE FIRMA (guid -> numero): @linea_id UNIQUEIDENTIFIER -> @sistema_id SMALLINT. Salida: linea_id -> sistema_id, linea_codigo -> sistema_codigo (resto igual: cal_id, desde, hasta, estado, cambio, apagadas_simultaneas, aviso, rotacion).
 --   cal_id sigue INT. Los mensajes dicen «sistema» donde decian «linea». El valor LINEAS_APAGADAS_PROGRAMA cuenta sistemas apagados por programa (igual que antes contaba lineas).
 -- Requiere R__sp_vx_actor_auditar_v2.sql y R__fn_vx_parametro_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_calendario_lineas_guardar_v2;
@@ -34,8 +34,8 @@ BEGIN
     SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     SET @origen = UPPER(ISNULL(@origen, 'MANUAL'));
     DECLARE @id_texto NVARCHAR(100) = CAST(@sistema_id AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'CALENDARIO_LINEA_GUARDAR', 'CalendarioSistemas', @id_texto, @ip_origen,
-                                      @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'CALENDARIO_LINEA_GUARDAR', 'CalendarioSistemas', @id_texto, @ip_origen,
+                                      @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     DECLARE @sistema_cod VARCHAR(30) = (SELECT codigo FROM v2.Sistemas WHERE sistema_id = @sistema_id);
     IF @sistema_cod IS NULL

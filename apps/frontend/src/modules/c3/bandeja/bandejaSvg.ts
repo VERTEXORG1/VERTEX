@@ -9,6 +9,7 @@ import { crearPlanta } from '../planta/plantaSvg';
 import { ETIQUETA_ESTADO, TIPOS, contarCasos, estadoCaso, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
 import { conM } from '../motores';
+import { SIN_PERMISO } from '../../auth/permisos';
 
 export const SUBS_BJ = [['anom', 'Anomalías'], ['hist', 'Historial'], ['pareto', 'Pareto']];
 /** Añade « 1M» / « 2M» tras cada «CERO-nnn» de un texto (solo lo visible) */
@@ -146,15 +147,17 @@ export function crearBandeja(D, R, E) {
       if (!graf) graf = '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">Sin lecturas para este caso</div>';
     }
     h += `<div class="casog"><div class="marco" style="padding:4px">${esc1}</div><div class="casod">${graf}</div></div>`;
-    /* de la señal al costo: m² reales del contrato; el precio y el total quedan «—» (el permiso de costos aún no existe en este frontend) */
+    /* de la señal al costo: m² reales; precio y total solo con permiso de pesos (🔒 sin él; «—» si la base no tiene el dato) */
     const min = it.minutosParo, m2 = it.costo?.m2Perdidos;
-    const calc = !min ? 'sin paro → 0 m² · $ 0' : `${fx(m2)} m² × precio 🔒 (VER_COSTOS) = $ —`;
+    const cc = it.costo, ver = R.verCostos === true;
+    const peso = (n: number | null | undefined) => (!ver ? '🔒' : n == null ? '—' : `$ ${fx(n)}`);
+    const calc = !min ? `sin paro → 0 m² · ${ver ? '$ 0' : '🔒'}` : `${fx(m2)} m² × precio ${peso(cc?.precioM2)} = ${peso(cc?.total)}`;
     h += `<div class="sec cmp">De la señal al costo: qué afecta esta alerta</div><div class="cad1 cmp">
     <div class="es1"><small>${it.grupo === 'paro' ? 'Paro' : 'Señal'}</small><div>${min ? `«Paró ${fx(min)} min»` : `«${esc(it.cabecera)}» · sin paro aún`}</div></div><i></i>
     <div class="es1 causa"><small>Causa ${elegida ? 'elegida' : 'sugerida'}</small><div id="cadCausa">${esc(causa)}</div></div><i></i>
     <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero + conM(it.cero))} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
     <div class="es1"><small>Lote</small><div>${it.lote ? `${esc(it.lote.codigo)} · ${esc(it.lote.producto ?? '—')} ${esc(it.lote.formato ?? '')}` : 'sin lote'}</div></div><i></i>
-    <div class="es1 cal" title="m² perdidos × precio de venta vigente; el precio requiere permiso de costos"><small>m² perdidos × precio vigente = $</small><div>${calc}</div></div></div>`;
+    <div class="es1 cal" title="${ver ? 'm² perdidos × precio de venta vigente' : SIN_PERMISO}"><small>m² perdidos × precio vigente = $</small><div>${calc}</div>${ver ? '' : `<small style="white-space:normal">${SIN_PERMISO}</small>`}</div></div>`;
     const dis = E.guardando ? 'disabled' : '', bo = E.borrador || {};
     const corrige = E.corrigiendo === it.id && it.resuelto && !it.cierre?.descartado;
     const selector = `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><input class="inp" id="bjNotaAnot" maxlength="400" aria-label="Nota" placeholder="Nota (opcional)" value="${esc(bo.notaAnot || '')}">`;

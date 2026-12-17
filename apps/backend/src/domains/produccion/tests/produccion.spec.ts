@@ -21,7 +21,7 @@ vi.mock('../../identity/identity.service', async (importOriginal) => ({
 const app = createApp();
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 const auth = (rol: string[]) => ({
-  Authorization: `Bearer ${jwt.sign({ userId: ACTOR, username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
+  Authorization: `Bearer ${jwt.sign({ userId: rol.includes('DIRECTOR_PRODUCCION') ? ACTOR : `22222222-2222-2222-2222-${String(rol.join('').length).padStart(12, '0')}`, username: 'u', email: null, rol }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`,
 });
 const admin = auth(['ADMINISTRADOR']);
 const director = auth(['DIRECTOR_PRODUCCION']);
@@ -225,7 +225,7 @@ describe('PUT /programa/:id', () => {
   });
 
   it('403 sin rol de producción', async () => {
-    expect((await request(app).put(ruta).set(auth(['OPERADOR'])).send(ok)).status).toBe(403);
+    expect((await request(app).put(ruta).set(auth(['ING_MANTENIMIENTO'])).send(ok)).status).toBe(403);
   });
 
   it('pide la clave y llama al procedimiento con los parámetros', async () => {

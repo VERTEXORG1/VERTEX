@@ -14,7 +14,7 @@ GO
 -- SIN CAMBIO DE FIRMA (formato_id ya era INT; actor_id sigue guid de v2.Usuarios). Misma salida.
 -- CAMBIOS: en v2 codigo y area_m2 son columnas normales (en dbo eran calculadas): el procedimiento las escribe
 --   (codigo = ancho + NCHAR(215) + largo; area_m2 = ancho x largo / 10000). Uso: v2.ProduccionLotes y v2.CapacidadFormato.
---   Roles: dbo.sp_vx_actor_verificar_v2 (ADMINISTRADOR, DIRECTOR_PRODUCCION); auditoria: dbo.sp_vx_auditar_v2 (PROD_FORMATO_GUARDAR).
+--   Roles: dbo.sp_vx_actor_verificar_v2 (pestana PRODUCCION con EDITAR; V088); auditoria: dbo.sp_vx_auditar_v2 (PROD_FORMATO_GUARDAR).
 -- Requiere R__sp_vx_actor_auditar_v2.sql. REVERSA: DROP PROCEDURE dbo.sp_vx_formato_guardar_v2;
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_formato_guardar_v2
@@ -33,8 +33,8 @@ BEGIN
     SET @motivo = NULLIF(LTRIM(RTRIM(@motivo)), N'');
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(400) = ISNULL(CAST(@formato_id AS NVARCHAR(100)), @formato);
-    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, 'ADMINISTRADOR,DIRECTOR_PRODUCCION', 'PROD_FORMATO_GUARDAR', 'ProduccionFormatos', @id_texto, @ip_origen,
-                                      @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @actor_id, NULL, 'PROD_FORMATO_GUARDAR', 'ProduccionFormatos', @id_texto, @ip_origen,
+                                      @username OUTPUT, @contexto OUTPUT, @pestanas = 'PRODUCCION';
 
     -- Medidas desde el texto (60x60; acepta x, *, signo de multiplicar y "cm")
     IF @ancho_cm IS NULL AND @largo_cm IS NULL AND @formato IS NOT NULL

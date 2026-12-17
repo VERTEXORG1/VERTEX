@@ -9,8 +9,8 @@ import type { EquipoArbol } from '../dashboard/equipos.service';
 import { useBackend } from '../dashboard/useBackend';
 import { leerPlanta } from '../consola/planta.service';
 import type { LineaPlanta } from '../consola/planta.types';
-import { leerSesion } from '../auth/auth.service';
 import { puedeVerConsola } from '../consola/puedeVerConsola';
+import { usePermisos } from '../auth/permisos';
 import { construirDatos } from './planta/datosPlanta';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
@@ -61,10 +61,7 @@ interface Props {
 type Borrador = { motivo?: string; nota?: string; destino?: string; notaAnot?: string };
 type FormCaso = 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
 
-const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [] };
-/** Roles que pueden guardar en la Bandeja (en demo se muestran los botones, pero no se llama al servidor) */
-export const ROLES_GESTION_BANDEJA = ['ADMINISTRADOR', 'ING_MANTENIMIENTO', 'TECNICO', 'TECNICO_ELECTRICO', 'TECNICO_MECANICO', 'DIRECTOR_PRODUCCION'];
-const puedeGestionar = () => DEMO_MODE || !!leerSesion()?.rol.some((r) => ROLES_GESTION_BANDEJA.includes(r));
+const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [], verCostos: false };
 const CLAVES = '[data-toast],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
 
 /**
@@ -72,7 +69,9 @@ const CLAVES = '[data-toast],[data-bjg],[data-band],[data-bjf],[data-eq],[data-c
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
 export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, texto = '', caja = null, nombreEq = null, onQuitarEquipo, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
-  const puede = puedeGuardar ?? puedeGestionar();
+  const permisos = usePermisos();
+  // En demo se muestran los botones, pero no se llama al servidor
+  const puede = puedeGuardar ?? (DEMO_MODE || permisos.editar('BANDEJA'));
   const [sub, setSub] = useState('anom');
   const [form, setForm] = useState<FormCaso | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<string | null>(null);

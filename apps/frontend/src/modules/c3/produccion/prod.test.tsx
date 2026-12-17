@@ -9,6 +9,7 @@ vi.mock('../../consola/produccion/produccion.service', () => ({
 import { accionLote, validarPrograma } from '../../consola/produccion/produccion.service';
 import { fetchLoteC3 } from './prod.service';
 import { ProduccionVista as Vista } from '../ProduccionC3';
+import { ContextoPermisos, construirPermisos } from '../../auth/permisos';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { calendarioSvg } from './prodSvg';
 import { hoyEnMes, maxM2 } from './datosProd';
@@ -104,6 +105,20 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.click(screen.getByText('Leer de nuevo'));
     await waitFor(() => expect(screen.getByText('1 filas leídas')).toBeTruthy());
     expect(validarPrograma).toHaveBeenCalled();
+  });
+  it('quien solo mira Producción ve el candado: Pegar programa con el letrero y los demás botones apagados; el programa sí se ve', () => {
+    render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'VER' } })}><ProduccionVista datos={DATOS} /></ContextoPermisos.Provider>);
+    sub('🔒 Pegar programa');
+    expect(screen.getByRole('status').textContent).toBe('🔒 Tu rol no tiene los permisos necesarios para acceder a esta información.');
+    expect(screen.queryByLabelText('Programa')).toBeNull();
+    sub('Lotes y cierre');
+    const bs = screen.getAllByRole('button', { name: /Cerrar lote…|Corregir cierre…/ }) as HTMLButtonElement[];
+    expect(bs.length).toBeGreaterThan(0);
+    for (const b of bs) expect([b.disabled, b.textContent?.startsWith('🔒'), b.title]).toEqual([true, true, 'Tu rol no tiene los permisos necesarios para acceder a esta información.']);
+    sub('Calendario');
+    expect((screen.getByRole('button', { name: '🔒 Guardar periodo' }) as HTMLButtonElement).disabled).toBe(true);
+    sub('Programa del mes');
+    expect(screen.queryByText(/Tu rol no tiene/)).toBeNull();
   });
   it('Programa del mes: null → aviso; con programa, filas y modificaciones vacías', () => {
     const { rerender } = render(<ProduccionVista datos={DATOS} />);

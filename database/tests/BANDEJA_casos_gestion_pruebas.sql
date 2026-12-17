@@ -93,7 +93,7 @@ INSERT @d (eq, ini, fin, k, n)
 SELECT TOP 12 p.equipo_num, p.inicio, p.fin, MIN(CASE WHEN p.estado = 'PROPUESTO' THEN p.paro_id END), COUNT(*) FROM v2.Paros p JOIN v2.Equipos q ON q.equipo_num = p.equipo_num
 WHERE q.codigo LIKE 'CERO-%' AND p.estado <> 'DESCARTADO' GROUP BY p.equipo_num, p.inicio, p.fin
 HAVING SUM(CASE WHEN p.estado = 'PROPUESTO' THEN 1 ELSE 0 END) >= 2 AND COUNT(*) = SUM(CASE WHEN p.estado = 'PROPUESTO' THEN 1 ELSE 0 END) ORDER BY p.equipo_num;
-DECLARE @i INT = 1, @nn INT, @eq SMALLINT, @inv SMALLINT, @k BIGINT, @i1 DATETIME2(3), @h DATETIME2(3), @exp INT, @tot INT, @cer INT, @fuera INT, @acum INT = 0, @ini DATETIME2(3), @fin DATETIME2(3), @acc VARCHAR(10), @cg INT, @pr INT, @otros0 INT, @otros1 INT;
+DECLARE @i INT = 1, @nn INT, @eq SMALLINT, @inv SMALLINT, @k BIGINT, @i1 DATETIME2(3), @h DATETIME2(3), @exp INT, @tot INT, @cer INT, @fuera INT, @acum INT = 0, @ini DATETIME2(3), @fin DATETIME2(3), @acc VARCHAR(10), @cg INT, @pr INT, @otros0 INT, @otros1 INT, @previas INT = (SELECT COUNT(*) FROM v2.CasosGestion); -- @previas: casos reales ya gestionados
 BEGIN TRANSACTION;
 
 
@@ -111,7 +111,7 @@ BEGIN
         SELECT @cer = COUNT(*) FROM v2.CasosGestion g JOIN v2.Eventos e ON g.origen = 'EV' AND e.evento_id = g.clave
           WHERE e.tipo = 'SOBRECARGA' AND e.equipo_num = @eq AND e.inversor_num = @inv AND g.estado = 'CERRADO' AND g.causa_id = @cz AND e.instante >= @i1 AND e.instante <= DATEADD(SECOND, 1, @h);
         SET @acum += @exp;
-        SELECT @fuera = (SELECT COUNT(*) FROM v2.CasosGestion) - @acum;
+        SELECT @fuera = (SELECT COUNT(*) FROM v2.CasosGestion) - @acum - @previas;
         INSERT @r VALUES ('A2 sobrecarga agrupada con @hasta', CONCAT('eq', @eq, '/inv', @inv), CONCAT('EV:', @k), CASE WHEN @cer = @exp AND @fuera = 0 AND @exp >= 2 AND @exp < @tot THEN 1 ELSE 0 END,
                           CONCAT('grupo=', @exp, ' cerrados=', @cer, ' filas fuera=', @fuera, ' lecturas del par=', @tot));
     END TRY
@@ -1321,13 +1321,13 @@ EXEC dbo.sp_vx_caso_gestionar_v2 @actor_id = @u, @origen = 'EV', @clave = @ev, @
   REVERT;
   SET @stage = 3;
   SELECT @ok = CASE WHEN g.estado = 'CERRADO' AND g.usuario_id = @u THEN 1 ELSE 0 END, @det = g.estado FROM v2.CasosGestion g WHERE g.origen = 'EV' AND g.clave = @ev;
-  INSERT @r VALUES ('A7 rol permitido DIRECTOR_PRODUCCION', NULL, NULL, @ok, @det);
+  INSERT @r VALUES ('A7 rol NO permitido DIRECTOR_PRODUCCION -> 50403', NULL, NULL, 0, N'no hubo error (esperado 50403)'); -- V088: solo ve la Bandeja
 END TRY
 BEGIN CATCH
   SET @en = ERROR_NUMBER(); SET @em = ERROR_MESSAGE();
   IF @@TRANCOUNT > 0 ROLLBACK;
   IF USER_NAME() = 'app_demo_user' REVERT;
-  INSERT @r VALUES ('A7 rol permitido DIRECTOR_PRODUCCION', NULL, NULL, CASE WHEN @stage = 2 AND @en = -1 THEN 1 ELSE 0 END, CONCAT(N'etapa ', @stage, N': ', @en, N' ', @em));
+  INSERT @r VALUES ('A7 rol NO permitido DIRECTOR_PRODUCCION -> 50403', NULL, NULL, CASE WHEN @stage = 2 AND @en = 50403 THEN 1 ELSE 0 END, CONCAT(N'etapa ', @stage, N': ', @en, N' ', @em));
 END CATCH
 IF @@TRANCOUNT > 0 ROLLBACK;
 SET @stage = 0; SET @ok = NULL; SET @det = NULL;

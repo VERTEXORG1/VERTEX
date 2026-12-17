@@ -11,7 +11,7 @@ import { crearPlanta } from '../planta/plantaSvg';
 import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, fechaHoraCorta, lugaresDe, modeloMotor, motorDe, num, rolDe, textoFechas } from './datosEquipos';
 
-export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['motores', 'Motores y sondas'], ['toma', 'Baliza, rol y lugar']];
+export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['toma', 'Baliza, rol y lugar']];
 const HILO_EQ = ['Toma 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
 
 export interface EstadoEq {
@@ -90,18 +90,6 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       <div class="row" style="margin-top:10px"><button class="btn" data-pzcerrar="1">← Volver a la subpestaña</button></div>`;
     }
     if (sub === 'componentes') return componentesEq(c);
-    if (sub === 'motores') {
-      const tm = (t) => (c.caja && CAJA[c.caja] ? CAJA[c.caja].tomas[t - 1] : null);
-      const ms = F?.motores || [];
-      const lin2 = (a, b) => [a, b].filter((x) => x && String(x).trim()).map((x) => esc(x)).join('<br>') || '—';
-      const placaH = (placa) => { const p = String(placa || '').split(' · ').map((x) => x.trim()).filter(Boolean), L = []; for (let i = 0; i < p.length; i += 2) L.push(p.slice(i, i + 2).map(esc).join(' · ')); return L.join('<br>') || '—'; };
-      const col = ms.length ? ms.map((m) => ({ fn: m.funcion, caja: m.toma?.cajaCodigo ? esc(m.toma.cajaCodigo) : 'sin caja', inv: m.toma?.inversor ? lin2(m.toma.inversor.modelo, m.toma.inversor.serie) : '—', mod: lin2(m.marca, m.modelo), placa: placaH(m.placa), ver: m.placaVerificada === true, red: '—' }))
-        : (c.doble ? [['IMPELLER', 1], ['ASPAS', 2]] : [['BOMBA', c.tomas[0] || 1]]).map(([fn, t]) => { const x = tm(t); return { fn, caja: esc(c.caja || 'sin caja'), inv: x ? esc(x.inv.serie) : '—', mod: '—', placa: '—', ver: false, red: '—' }; });
-      col.forEach((m, i) => { m.red = c.doble ? (i ? 'caja del aspa' : 'no') : (/ASPA|AGITA/i.test(m.fn) ? '—' : 'sí · 2K'); if (!ms.length) m.red = '—'; });
-      const fila = (n, k) => `<tr><td class="f" style="color:var(--mute)">${n}</td>${col.map((m) => `<td>${m[k]}</td>`).join('')}</tr>`;
-      const filaRed = col.some((m) => m.red !== '—') ? fila('Reductor', 'red') : '';
-      return `<div class="tt">Motores</div><table class="tabla tmot"><thead><tr><th></th>${col.map((m) => `<th>${esc(m.fn)}</th>`).join('')}</tr></thead><tbody>${fila('Caja', 'caja')}${fila('Inversor', 'inv')}${fila('Motor', 'mod')}<tr><td class="f" style="color:var(--mute)">Placa</td>${col.map((m) => `<td>${m.placa}${m.ver ? '<br><span class="chip ok">verificada</span>' : ''}</td>`).join('')}</tr>${filaRed}</tbody></table>${sondasEq()}`;
-    }
     if (sub === 'toma') {
       const L = lugaresDe(F, X.hasta), v = L.vigente;
       const lineaDe = (n) => { const k = /^L(\d+)-/i.exec(n || ''); return k ? 'Línea ' + Number(k[1]) : null; };
@@ -120,27 +108,31 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     }
     return panelResumen(c);
   }
-  function sondasEq() {
-    /* sin historial (respuesta vieja), la sonda de cada motor de la ficha */
-    const hs = F?.sondaHistorial ?? (F?.motores || []).filter((m) => m.sonda).map((m) => ({ motor: m.funcion, numero: m.sonda.codigo, desde: m.sonda.desde, hasta: null }));
-    const f = hs.map((x) => `<tr><td class="f">${esc(x.motor || '—')}</td><td>${esc(x.numero)}</td><td>${fechaCorta(x.desde)}</td><td>${x.hasta ? fechaCorta(x.hasta) : 'hoy'}</td></tr>`).join('');
-    return `<div class="tt">Sondas</div>${f ? `<table class="tabla tson"><thead><tr><th>Motor</th><th>Número de sonda</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>${f}</tbody></table>` : `<p class="nota">${F ? 'Sin sonda registrada.' : '—'}</p>`}`;
-  }
   function componentesEq(c) {
-    /* motores: de Motores (ficha.motores); lo demás, de las piezas asignadas al CERO (componentes[].tipo = nombre del repuesto) */
-    const comp = F?.componentes || [], usados = new Set(), POST = 'Filtro + sensor de volumen (postdata)';
-    const fila = (n, serie, desde) => `<tr><td class="f">${esc(n)}</td><td>${serie ? esc(serie) : F ? '<span class="eqsin">sin registrar</span>' : '—'}</td><td>${fechaCorta(desde)}</td></tr>`;
-    const de = (n) => { const xs = comp.filter((x) => x.tipo === n); xs.forEach((x) => usados.add(x)); return xs.length ? xs.map((x) => fila(n, x.serie, x.desde)).join('') : fila(n); };
-    const motor = (n, rol) => { const m = motorDe(F, rol), p = de(n); return m ? fila(n, m.serie, m.desde) : p; };
-    const tabla = (f) => `<table class="tabla tcomp"><thead><tr><th>Pieza</th><th>Serie</th><th>Desde</th></tr></thead><tbody>${f}</tbody></table>`;
-    const piezas = motor('Motor de la bomba', 'imp') + (c.doble ? motor('Motor del agitador (aspas)', 'aspa') : de('Reductor 2K')) + de('Cuerpo de bomba');
-    const post = de(POST);
-    let rep = ['Impeller', 'Rodamientos', 'Sellos'].map(de).join('');
-    rep += comp.filter((x) => !usados.has(x)).map((x) => fila(x.tipo, x.serie, x.desde)).join('');
+    /* una sola tabla: por cada motor su modelo, placa, caja, inversor y sondas (ficha.motores y sondaHistorial); lo demás, de las piezas
+       asignadas al CERO (componentes[].tipo = nombre del repuesto). La base no tiene serie de fábrica del motor: se muestra su código. */
+    const comp = F?.componentes || [], usados = new Set(), doble = c.doble || !!motorDe(F, 'aspa');
+    const sin = F ? '<span class="eqsin">sin registrar</span>' : '—';
+    const o = (v) => (v != null && String(v).trim() ? esc(v) : sin);
+    const fila = (n, d, cod, desde) => `<tr><td class="f">${esc(n)}</td><td>${d}</td><td>${cod}</td><td>${fechaCorta(desde)}</td></tr>`;
+    const de = (n, d = sin) => { const xs = comp.filter((x) => x.tipo === n); xs.forEach((x) => usados.add(x)); return xs.length ? xs.map((x) => fila(n, d === sin ? '—' : d, o(x.serie), x.desde)).join('') : fila(n, d, sin); };
+    const placaH = (t) => { const q = String(t || '').split(' · ').filter(Boolean); return q.length > 3 ? q.slice(0, 3).map(esc).join(' · ') + '<br>' + q.slice(3).map(esc).join(' · ') : o(t); };
+    const hist = F?.sondaHistorial ?? (F?.motores || []).filter((m) => m.sonda).map((m) => ({ motor: m.funcion, numero: m.sonda.codigo, desde: m.sonda.desde, hasta: null }));
+    const motor = (n, rol) => {
+      const m = motorDe(F, rol), t = m?.toma, inv = t?.inversor, suyas = m ? hist.filter((x) => x.motor === m.funcion || (!doble && !x.motor)) : doble ? [] : hist;
+      const mod = modeloMotor(m);
+      return (m ? fila(n, mod === '—' ? sin : esc(mod), o(m.serie), m.desde) : de(n))
+        + fila('Placa del motor', placaH(m?.placa), m?.placaVerificada === true ? '<span class="chip ok">verificada</span>' : '—')
+        + (rol === 'aspa' ? de('Reductor', 'Caja del aspa') : doble ? '' : de('Reductor 2K', F ? 'Sí · 2K' : '—'))
+        + fila('Caja', t?.cajaCodigo ? `Toma ${esc(t.toma ?? '—')}` : F ? 'sin caja' : '—', t?.cajaCodigo ? esc(t.cajaCodigo) : '—', t?.desde)
+        + fila('Inversor', inv?.modelo ? esc(inv.modelo) : t ? sin : '—', inv ? o(inv.serie) : '—', inv ? t.desde : null)
+        + (suyas.length ? suyas.map((x) => fila(x.hasta ? 'Sonda anterior' : 'Sonda', x.hasta ? 'hasta ' + fechaCorta(x.hasta) : 'actual', esc(x.numero), x.desde)).join('') : fila('Sonda', sin, sin));
+    };
     const tp = F?.cero.tienePostdata;
-    return `<div class="tt">Piezas con serie</div>${tabla(piezas)}
-      <div class="tt">Repuestos</div>${tabla(rep)}<p class="nota">Sin serie: eje, campana, pin elástico, araña, válvulas, manguera y codos de retorno.</p>
-      <div class="tt">Postdata</div>${tp ? tabla(post) + '<button class="btn" data-pz="postdata">Ver pieza «Postdata»</button>' : `<p class="nota">${tp === false ? 'Este CERO no tiene postdata.' : '—'}</p>`}`;
+    let f = motor('Motor de la bomba', 'imp') + (doble ? motor('Motor del agitador (aspas)', 'aspa') : '') + ['Cuerpo de bomba', 'Impeller', 'Rodamientos', 'Sellos'].map((n) => de(n)).join('');
+    f += tp ? de('Filtro + sensor de volumen (postdata)') : fila('Postdata', tp === false ? 'Este CERO no tiene' : '—', '—');
+    f += comp.filter((x) => !usados.has(x)).map((x) => fila(x.tipo, '—', o(x.serie), x.desde)).join('');
+    return `<table class="tabla tcomp"><thead><tr><th>Pieza</th><th>Descripción</th><th>Código</th><th>Desde</th></tr></thead><tbody>${f}</tbody></table>${tp ? '<button class="btn" data-pz="postdata">Ver pieza «Postdata»</button>' : ''}`;
   }
   function panelResumen(c) {
     /* señales del período de la ficha; la mini-serie sale de serie[]; Bus DC e índice de anomalía solo el valor (o «—») */

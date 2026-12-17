@@ -322,7 +322,13 @@ function corteValido(crudo: string | null | undefined): number {
   return n >= 5 && n <= 1440 ? n : SOBRECARGA_CORTE_DEFECTO_MIN;
 }
 
-export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Date()): Promise<RespuestaBandeja> {
+/** Sin VER_COSTOS: todo campo en COP (precio por m² y total de cada caso) va en null; los m² y minutos no son pesos */
+export function sinPesos(c: CasoBandeja): CasoBandeja {
+  return { ...c, costo: { ...c.costo, precioM2: null, total: null } };
+}
+
+/** `verCostos` false (por defecto) recorta los pesos en el servidor */
+export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Date(), verCostos = false): Promise<RespuestaBandeja> {
   const linea = lineaDe(entrada.linea);
   const cero = ceroDe(entrada.cero);
   const { desde, hasta } = resolverPeriodo(entrada, ahora);
@@ -339,8 +345,9 @@ export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Dat
   return {
     periodo: { desde: desde.toISOString(), hasta: hasta.toISOString() },
     causas,
-    casos,
+    casos: verCostos ? casos : casos.map(sinPesos),
     pareto: calcularPareto(filas, causas, desde, hasta, ahora),
+    verCostos,
   };
 }
 

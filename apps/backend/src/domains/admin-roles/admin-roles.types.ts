@@ -18,6 +18,9 @@
 
 export type NivelPestana = 'NO' | 'VER' | 'EDITAR';
 
+/** Nivel que se envía al guardar a un usuario: HEREDA borra su fila propia (vuelve a lo que da su rol) */
+export type NivelGuardar = NivelPestana | 'HEREDA';
+
 export interface PestanaCatalogo {
   codigo: string;   // DASHBOARD, PLANTA, EQUIPOS, BANDEJA, MANTENIMIENTO, PRODUCCION, ENERGIA, RED, GRAFICAS, ADMINISTRACION
   nombre: string;   // texto del catálogo (CatalogosValores.nombre); el frontend puede abreviar como el boceto
@@ -30,16 +33,29 @@ export interface FilaPermisos {
   rolBase: string | null;          // código del rol (p. ej. TECNICO); null si no tiene
   esAdmin: boolean;                // true → fila de solo lectura, todo EDITAR
   verCostos: boolean;              // columna «Pesos»: ● si true, 🔒 si false
-  niveles: Record<string, NivelPestana>; // clave = PestanaCatalogo.codigo
+  /** Nivel EFECTIVO por pestaña (clave = PestanaCatalogo.codigo) */
+  niveles: Record<string, NivelPestana>;
+  /** Pestañas con fila propia del usuario (mandan sobre su rol) */
+  propios: string[];
+}
+
+/** Un rol activo con su nivel guardado por pestaña (sin fila = 'NO') */
+export interface FilaRol {
+  codigo: string;
+  nombre: string;
+  esAdmin: boolean;
+  verCostos: boolean;
+  niveles: Record<string, NivelPestana>;
 }
 
 export interface RespuestaRoles {
   pestanas: PestanaCatalogo[];
   filas: FilaPermisos[];
+  roles: FilaRol[];
 }
 
 export interface GuardarPermisos {
-  matriz: { pestana: string; nivel: NivelPestana }[];
+  matriz: { pestana: string; nivel: NivelGuardar }[];
   motivo: string;
 }
 

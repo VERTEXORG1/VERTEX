@@ -4,7 +4,7 @@ import { leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { fechaHoraColombia } from '../consola/fechaColombia';
-import { puedeVerConsola } from '../consola/puedeVerConsola';
+import { usePermisos } from '../auth/permisos';
 import { guardarTema, useTema } from '../consola/tema';
 import { AnilloBateria, AnilloDisco } from './Anillos';
 import { AdminC3 } from './admin/AdminC3';
@@ -52,6 +52,12 @@ export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
  * Batería: pendiente de que el usuario confirme si hace falta (el nodo hoy se alimenta de 110 V).
  */
 const MOSTRAR_EN_BARRA = false;
+
+/** Código de la matriz de permisos de cada pestaña */
+export const CODIGO_PESTANA: Record<ClavePestana, string> = {
+  dash: 'DASHBOARD', planta: 'PLANTA', equipos: 'EQUIPOS', bandeja: 'BANDEJA', mant: 'MANTENIMIENTO', prod: 'PRODUCCION',
+  energia: 'ENERGIA', red: 'RED', graf: 'GRAFICAS', admin: 'ADMINISTRACION',
+};
 
 /** Pestañas que necesitan un CERO elegido */
 const NECESITAN_CERO: ClavePestana[] = [];
@@ -155,16 +161,22 @@ function useArbolCorte(hasta: string | null) {
 /** `sinFecha`: aún no se sabe el último mes con datos; la barra ya funciona, pero no se pide nada con fecha */
 function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: boolean }) {
   // Entrada siempre en Dashboard; nada se recuerda entre sesiones
-  const [pestana, setPestanaE] = useState<ClavePestana>('dash');
+  const [pestanaE, setPestanaE] = useState<ClavePestana>('dash');
+  // Solo las pestañas permitidas; Administración, solo el administrador. Si la actual no lo es, va la primera visible
+  const perm = usePermisos();
+  const esAdmin = perm.esAdmin;
+  const visibles = useMemo(() => PESTANAS.filter((p) => (p.clave === 'admin' ? esAdmin : perm.ver(CODIGO_PESTANA[p.clave]))), [perm, esAdmin]);
+  const pestana: ClavePestana = visibles.some((p) => p.clave === pestanaE) ? pestanaE : (visibles[0]?.clave ?? 'dash');
   const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, cambiarPestana, periodo, setPeriodo } = useSeleccion();
   // Cambiar de pestaña borra la fecha local en el mismo paso (la nueva pestaña ya ve la del árbol); pulsar la abierta no la borra
   const pestanaAct = useRef(pestana);
   pestanaAct.current = pestana;
   // `conservar` (saltos «Ver equipo» / «Ver caja»): deja la selección local recién puesta y borra solo la fecha
   const setPestana = useCallback((p: ClavePestana, conservar = false) => {
+    if (!visibles.some((v) => v.clave === p)) return;
     if (p !== pestanaAct.current) cambiarPestana(p === 'dash', conservar && p !== 'dash');
     setPestanaE(p);
-  }, [cambiarPestana]);
+  }, [cambiarPestana, visibles]);
   const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
@@ -181,8 +193,6 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
   const claro = useTema() === 'claro';
   // Movimiento: arranca apagado si el sistema pide menos animación; no se recuerda entre sesiones
   const [quieto, setQuieto] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const esAdmin = puedeVerConsola();
-  const visibles = PESTANAS.filter((p) => (p.clave === 'admin' || p.clave === 'graf' ? esAdmin : true));
 
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
@@ -199,11 +209,21 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
   }, [limpiar, visibles, setPestana]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
-  const enGraf = pestana === 'graf' && esAdmin;
+  const enGraf = pestana === 'graf';
   const { sub: subAdmin, abrir: abrirAdmin } = useAdmin();
   useEffect(() => {
     if (enAdmin) abrirAdmin();
   }, [enAdmin, abrirAdmin]);
+  if (visibles.length === 0) {
+    return (
+      <div className={styles.root} role="alert">
+        <p className={styles.vacioCentro}>Tu usuario no tiene pestañas asignadas.</p>
+        <button type="button" className={styles.menuIt} onClick={onLogout}>Cerrar sesión</button>
+      </div>
+    );
+  }
+  // Los botones de salto a una pestaña prohibida se ocultan por CSS (claro.css, [data-sin])
+  const sinAcceso = PESTANAS.filter((p) => !visibles.some((v) => v.clave === p.clave)).map((p) => p.clave).join(' ') || undefined;
   const actual = PESTANAS.find((p) => p.clave === pestana)!;
   const texto = textoSeleccion(seleccion);
 
@@ -226,7 +246,7 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
     contenido = <EnergiaC3 onRango={setRangoLocal} />;
   } else if (pestana === 'red') {
     contenido = <RedC3 onRango={setRangoLocal} />;
-  } else if (pestana === 'graf' && esAdmin) {
+  } else if (pestana === 'graf') {
     contenido = <GraficasC3 />;
   } else if (pestana === 'mant') {
     contenido = <MantenimientoC3 onIrPestana={irPestana} onRango={setRangoLocal} />;
@@ -245,7 +265,7 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
   }
 
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} c3claro` : ''} ${quieto ? styles.quieto : ''}`} data-tema={claro ? 'claro' : 'oscuro'} data-movimiento={quieto ? 'quieto' : 'activo'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} c3claro` : ''} ${quieto ? styles.quieto : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-movimiento={quieto ? 'quieto' : 'activo'}>
       <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
         <span className={styles.emb}>
           <img src={emblema} alt="" />

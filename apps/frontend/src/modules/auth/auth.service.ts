@@ -116,7 +116,7 @@ export async function login(credential: string, password: string): Promise<Ingre
 }
 
 /** Roles that see the user administration (ADR 0007) */
-export const ROLES_ADMIN_USUARIOS = ['ADMINISTRADOR', 'ING_MANTENIMIENTO'];
+export const ROLES_ADMIN_USUARIOS = ['ADMINISTRADOR'];
 
 /** Signed-in user, read from the token of this tab (the backend verifies it) */
 export interface Sesion {

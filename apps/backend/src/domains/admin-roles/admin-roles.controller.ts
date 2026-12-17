@@ -17,3 +17,11 @@ export async function putRoles(req: Request, res: Response) {
     responderError(res, err, 'guardar roles');
   }
 }
+
+export async function putRol(req: Request, res: Response) {
+  try {
+    res.json(await svc.guardarRol(req.usuario!.userId, String(req.params.codigo), req.body, ipDe(req)));
+  } catch (err) {
+    responderError(res, err, 'guardar rol');
+  }
+}

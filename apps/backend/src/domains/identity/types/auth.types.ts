@@ -14,7 +14,7 @@ export interface TokenPayload {
 }
 
 /** Roles that create users and reset passwords (ADR 0007) */
-export const ROLES_ADMIN_USUARIOS = ['ADMINISTRADOR', 'ING_MANTENIMIENTO'] as const;
+export const ROLES_ADMIN_USUARIOS = ['ADMINISTRADOR'] as const;
 
 declare global {
   namespace Express {

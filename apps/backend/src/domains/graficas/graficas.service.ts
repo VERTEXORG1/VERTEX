@@ -39,7 +39,10 @@ export async function leerObjetos(): Promise<ObjetosGraficas> {
   return { mes: { desde: String(mes[0]?.desde ?? ''), hasta: String(mes[0]?.hasta ?? '') }, objetos: objs };
 }
 
-export async function leerSeries(q: Record<string, unknown>): Promise<SeriesGraficas> {
+/** Variables que son pesos (COP): sin VER_COSTOS salen en null */
+export const VARIABLES_COP: readonly VariableId[] = ['cop', 'copop', 'precio'];
+
+export async function leerSeries(q: Record<string, unknown>, verCostos = false): Promise<SeriesGraficas> {
   const amb = q.amb;
   if (typeof amb !== 'string' || !AMBITOS_OK.includes(amb)) throw new ErrorHttp(400, '«amb» debe ser C, K, L, P o T.');
   const obj = q.obj;
@@ -85,7 +88,8 @@ export async function leerSeries(q: Record<string, unknown>): Promise<SeriesGraf
       const ms = (f.t instanceof Date ? f.t : new Date(String(f.t))).getTime();
       let p = mapa.get(ms);
       if (!p) mapa.set(ms, (p = { t: new Date(ms).toISOString(), v: vacio() }));
-      p.v[String(f.var_id) as VariableId] = f.valor === null || f.valor === undefined ? null : Number(f.valor);
+      const id = String(f.var_id) as VariableId;
+      p.v[id] = f.valor === null || f.valor === undefined || (!verCostos && VARIABLES_COP.includes(id)) ? null : Number(f.valor);
     }
   }
   const puntos = [...mapa.entries()].sort((a, b) => a[0] - b[0]).map(([, p]) => p);

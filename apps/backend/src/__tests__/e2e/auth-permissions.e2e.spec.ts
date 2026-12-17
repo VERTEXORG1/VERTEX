@@ -65,10 +65,10 @@ describe('autenticación de las rutas de administración', () => {
 });
 
 describe('crear usuarios', () => {
-  it('ADMINISTRADOR e ING_MANTENIMIENTO crean usuarios con contraseña temporal', async () => {
+  it('el ADMINISTRADOR crea usuarios con contraseña temporal', async () => {
     for (const [actor, username] of [
       ['admin', 'luis.gomez'],
-      ['ing.mant', 'maria.ruiz'],
+      ['admin', 'maria.ruiz'],
     ]) {
       const res = await crear(await tokenDe(actor), { ...NUEVO, username, email: null, password_actual: CLAVE });
       expect(res.status).toBe(201);
@@ -85,7 +85,7 @@ describe('crear usuarios', () => {
   });
 
   it('los demás roles no pueden crear usuarios', async () => {
-    for (const u of ['tec.mec', 'consulta']) {
+    for (const u of ['ing.mant', 'tec.mec', 'consulta']) {
       const res = await crear(await tokenDe(u), { ...NUEVO, password_actual: CLAVE });
       expect(res.status).toBe(403);
     }
@@ -116,8 +116,8 @@ describe('crear usuarios', () => {
 });
 
 describe('restablecer contraseñas', () => {
-  it('ADMINISTRADOR e ING_MANTENIMIENTO restablecen; la clave anterior deja de servir', async () => {
-    for (const actor of ['admin', 'ing.mant']) {
+  it('el ADMINISTRADOR restablece; la clave anterior deja de servir', async () => {
+    for (const actor of ['admin']) {
       fake.reiniciar();
       fake.agregar({ username: 'admin', password: CLAVE, roles: ['ADMINISTRADOR'] });
       fake.agregar({ username: 'ing.mant', password: CLAVE, roles: ['ING_MANTENIMIENTO'] });

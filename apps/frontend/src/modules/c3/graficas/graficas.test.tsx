@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ObjetosGraficas, SeriesGraficas, VistaGuardada } from '../../../contracts/graficas';
+import { construirPermisos, ContextoPermisos } from '../../auth/permisos';
 import { GraficasC3, GraficasCol, GraficasProvider } from '../GraficasC3';
 import { SeleccionProvider, SIN_SELECCION } from '../seleccion';
 import { gCSV, gT, construirSeries, gCorr } from './graficasSvg';
@@ -31,14 +32,16 @@ const SER: SeriesGraficas = {
 };
 const VISTA: VistaGuardada = { id: 5, nombre: 'Mi vista', j: { v: ['corr', 'temp'], amb: 'C', obj: 'CERO-021', agr: 'h', doble: true, eje: { corr: 'I', temp: 'D' } }, desde: '2026-07-02', hasta: '2026-07-03', creada: '2026-07-04T15:00:00Z' };
 
-function montar(cero: string | null = null) {
+function montar(cero: string | null = null, edita = true) {
   return render(
+    <ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: true, niveles: { GRAFICAS: edita ? 'EDITAR' : 'VER' } })}>
     <SeleccionProvider inicial={{ ...SIN_SELECCION, cero }}>
       <GraficasProvider activo>
         <GraficasCol />
         <GraficasC3 />
       </GraficasProvider>
-    </SeleccionProvider>,
+    </SeleccionProvider>
+    </ContextoPermisos.Provider>,
   );
 }
 const esperar = async () => { await waitFor(() => expect(document.querySelector('#gSvg')).not.toBeNull()); };

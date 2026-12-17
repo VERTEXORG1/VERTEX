@@ -1,11 +1,13 @@
 import type { Request, Response } from 'express';
 import { ipDe, responderError } from '../identity/responder';
+import { permisosDe } from '../../shared/permisos';
 import * as svc from './bandeja.service';
 
 export async function getBandeja(req: Request, res: Response) {
   try {
     const { linea, cero, desde, hasta } = req.query;
-    res.json(await svc.leerBandeja({ linea, cero, desde, hasta }));
+    const { verCostos } = await permisosDe(req.usuario!.userId);
+    res.json(await svc.leerBandeja({ linea, cero, desde, hasta }, new Date(), verCostos));
   } catch (err) {
     responderError(res, err, 'bandeja');
   }

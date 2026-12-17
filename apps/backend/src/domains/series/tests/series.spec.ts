@@ -12,7 +12,7 @@ const r = vi.hoisted(() => ({
 vi.mock('../series.repository', () => r);
 
 const app = createApp();
-const token = `Bearer ${jwt.sign({ userId: '1', username: 'u', email: null, rol: ['OPERADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
+const token = `Bearer ${jwt.sign({ userId: '1', username: 'u', email: null, rol: ['GERENTE'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
 const tokenAdmin = `Bearer ${jwt.sign({ userId: '2', username: 'a', email: null, rol: ['ADMINISTRADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
 const d = (s: string) => new Date(s);
 const toma = {

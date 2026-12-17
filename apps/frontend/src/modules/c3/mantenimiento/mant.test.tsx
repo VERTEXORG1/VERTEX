@@ -1,3 +1,4 @@
+import { construirPermisos, ContextoPermisos } from '../../auth/permisos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { CicloCero, OrdenMant, RespuestaCargaSap, RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../../contracts/mantenimiento';
@@ -17,7 +18,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const conFranja = (ui: React.ReactElement) => <FranjaProvider><RanuraFranja />{ui}</FranjaProvider>;
+// Cargar Excel exige EDITAR en Mantenimiento: lo tienen ADMINISTRADOR e ING_MANTENIMIENTO
+const conFranja = (ui: React.ReactElement) => {
+  const rol: string[] = m.leerSesion()?.rol ?? [];
+  const edita = rol.some((r) => ['ADMINISTRADOR', 'ING_MANTENIMIENTO'].includes(r));
+  const permisos = construirPermisos({ esAdmin: false, verCostos: true, niveles: { MANTENIMIENTO: edita ? 'EDITAR' : 'VER' } });
+  return <ContextoPermisos.Provider value={permisos}><FranjaProvider><RanuraFranja />{ui}</FranjaProvider></ContextoPermisos.Provider>;
+};
 const botonTablero = () => screen.getByRole('button', { name: 'Tablero ▾' });
 const abrirTablero = (opcion: string) => { fireEvent.click(botonTablero()); fireEvent.click(screen.getByRole('menuitem', { name: opcion })); };
 

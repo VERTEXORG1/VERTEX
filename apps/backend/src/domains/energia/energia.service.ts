@@ -17,14 +17,6 @@ export class ErrorEnergia extends Error {
   }
 }
 
-/**
- * VER_COSTOS: Bandeja no filtra precios por rol (cualquier usuario autenticado ve precio y total), así que aquí es igual:
- * todo usuario autenticado ve los pesos. Es el único punto a tocar el día que exista el permiso VER_COSTOS.
- */
-export function puedeVerCostos(roles: string[] | undefined): boolean {
-  return Array.isArray(roles);
-}
-
 export interface EntradaEnergia { desde?: unknown; hasta?: unknown; lote?: unknown }
 
 function fechaIso(valor: unknown, nombre: string): Date | null {

@@ -12,6 +12,8 @@ GO
 -- R__sp_vx_grafica_vista_v2.sql  (F07, esquema v2; pestana Graficas; V059 v2.GraficasGuardadas tipo VISTA)
 -- Versiones _v2 de sp_vx_grafica_borrar, sp_vx_grafica_vista_guardar y sp_vx_graficas_listar: las vistas personales viven en v2.GraficasGuardadas con tipo = 'VISTA'
 -- (grafica_id conservado). Misma firma y mismas columnas y errores que las viejas (preferencia personal: no se audita). Solo cambia la tabla y el filtro de tipo.
+-- V088 (16/12/2026): guardar y borrar vista exigen nivel EDITAR en la pestana GRAFICAS (dbo.sp_vx_actor_verificar_v2 @pestanas; ADMINISTRADOR siempre);
+--   sin permiso: DENEGADO en v2.Auditoria y 50403. Requiere antes fn_vx_nivel_pestana_v2 y la nueva sp_vx_actor_verificar_v2. Listar no exige rol (no se toca).
 -- ============================================================
 CREATE OR ALTER PROCEDURE dbo.sp_vx_grafica_borrar_v2
     @usuario_id UNIQUEIDENTIFIER,
@@ -20,6 +22,8 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(400) = CAST(@grafica_id AS NVARCHAR(20));
+    EXEC dbo.sp_vx_actor_verificar_v2 @usuario_id, NULL, 'GRAFICA_VISTA_BORRAR', 'GraficasGuardadas', @id_texto, NULL, @username OUTPUT, @contexto OUTPUT, @pestanas = 'GRAFICAS';
     DELETE FROM v2.GraficasGuardadas WHERE tipo = 'VISTA' AND grafica_id = @grafica_id AND usuario_id = @usuario_id;
     IF @@ROWCOUNT = 0 THROW 50404, N'La vista no existe.', 1;
 END
@@ -37,6 +41,8 @@ BEGIN
     SET XACT_ABORT ON;
     SET @nombre = LTRIM(RTRIM(@nombre));
     IF @usuario_id IS NULL THROW 50400, N'Falta el usuario.', 1;
+    DECLARE @username NVARCHAR(200), @contexto VARCHAR(20);
+    EXEC dbo.sp_vx_actor_verificar_v2 @usuario_id, NULL, 'GRAFICA_VISTA_GUARDAR', 'GraficasGuardadas', NULL, NULL, @username OUTPUT, @contexto OUTPUT, @pestanas = 'GRAFICAS';
     IF @nombre IS NULL OR LEN(@nombre) < 1 OR LEN(@nombre) > 100 THROW 50400, N'El nombre de la vista debe tener entre 1 y 100 caracteres.', 1;
     IF @variables_json IS NULL OR ISJSON(@variables_json) <> 1 THROW 50400, N'variables_json no es un JSON valido.', 1;
     DECLARE @v NVARCHAR(400) = JSON_QUERY(@variables_json, '$.v');

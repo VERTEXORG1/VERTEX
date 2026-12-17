@@ -63,8 +63,8 @@ BEGIN
     SET @clase = UPPER(NULLIF(LTRIM(RTRIM(@clase)), ''));
 
     DECLARE @id_texto NVARCHAR(100) = CAST(@equipo_num AS NVARCHAR(100)), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC dbo.sp_vx_actor_verificar_v2 @registrado_por, 'ADMINISTRADOR,ING_MANTENIMIENTO,TECNICO,TECNICO_ELECTRICO,TECNICO_MECANICO,DIRECTOR_PRODUCCION',
-                                      'REGISTRAR_INTERVENCION', 'Intervenciones', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC dbo.sp_vx_actor_verificar_v2 @registrado_por, NULL,
+                                      'REGISTRAR_INTERVENCION', 'Intervenciones', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'BANDEJA,MANTENIMIENTO';
 
     -- ---- validaciones ----
     IF @tipo_mantenimiento IS NULL OR @tipo_mantenimiento NOT IN ('MECANICO', 'ELECTRICO')

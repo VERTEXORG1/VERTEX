@@ -46,13 +46,13 @@ describe('rolDe', () => {
   });
 });
 
-describe('Motores y sondas', () => {
+describe('Componentes: sondas', () => {
   it('Sondas: la actual y la anterior de cada motor, con sus fechas', () => {
     const arbol = { lineas: [{ numero: 2, ceros: [{ codigo: 'CERO-015', motores: 1, caja_codigo: null, nodo_mac: null, estado: null, lote: null, rssi: null }], tramos: [] }], fuera: [] } as unknown as ArbolData;
     const f = ficha({ sondaHistorial: [{ motor: 'Bomba', numero: '28AA', desde: '2026-10-05T15:00:00Z', hasta: null }, { motor: 'Bomba', numero: '28BB', desde: '2026-07-01T15:00:00Z', hasta: '2026-10-05T15:00:00Z' }] });
     const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={arbol} cero="CERO-015" ficha={f} /></FranjaProvider>);
-    fireEvent.click(screen.getByText('Motores y sondas'));
-    expect([...container.querySelectorAll('.tson tbody tr')].map((r) => [...r.children].map((x) => x.textContent))).toEqual([['Bomba', '28AA', '05/10/2026', 'hoy'], ['Bomba', '28BB', '01/07/2026', '05/10/2026']]);
+    fireEvent.click(screen.getByText('Componentes'));
+    expect([...container.querySelectorAll('.tcomp tbody tr')].map((r) => [...r.children].map((x) => x.textContent)).filter((r) => /^Sonda/.test(r[0] || ''))).toEqual([['Sonda', 'actual', '28AA', '05/10/2026'], ['Sonda anterior', 'hasta 05/10/2026', '28BB', '01/07/2026']]);
   });
 });
 
@@ -86,7 +86,7 @@ describe('lugaresDe', () => {
   });
 });
 
-describe('Equipos: Motores y sondas y Baliza, rol y lugar', () => {
+describe('Equipos: Componentes y Baliza, rol y lugar', () => {
   const ARBOL: ArbolData = { actualizado: '2026-12-11T15:00:00Z', lineas: [{ numero: 6, nombre: 'Línea 6', ceros: [{ codigo: 'CERO-015', caja_codigo: 'L6-C01', nodo_mac: 'm', estado: 'MARCHA', lote: null, rssi: -60, rssi_ts: '2026-12-11T15:00:00Z' }], tramos: [] }], fuera: [] };
   const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '6', caja: 'L6-C01', toma: 1 }];
   const mot = (funcion: string, placa: string, inv: string) => ({ funcion, motorId: 1, serie: null, modelo: 'M1', marca: 'MA', placa, placaVerificada: true, desde: null, sonda: null, toma: { cajaCodigo: 'L6-C01', toma: 1, inversorNum: 1, inversor: { modelo: 'GA500', serie: inv }, desde: null } });
@@ -96,15 +96,18 @@ describe('Equipos: Motores y sondas y Baliza, rol y lugar', () => {
     seriesMotor: [sm('Bomba', 60), sm('Aspas', 0)],
   });
   const ver = () => render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={eqs} ficha={f} rango={{ desde: '2026-12-01', hasta: '2026-12-11' }} /></FranjaProvider>);
-  it('los dos motores salen con su placa, y la tabla es de columnas fijas', () => {
+  it('los dos motores salen con su placa, su caja y su inversor en una sola tabla', () => {
     const { container } = ver();
-    fireEvent.click(screen.getByText('Motores y sondas'));
+    fireEvent.click(screen.getByText('Componentes'));
     const t = container.textContent || '';
     expect(t).toContain('1.32 kW');
     expect(t).toContain('0.5 kW');
-    expect(container.querySelectorAll('.tmot thead th').length).toBe(3);
-    expect(container.querySelector('.tmot .tnw')).toBeNull();
-    expect(t).not.toMatch(/Toma|Perfil/);
+    expect(container.querySelectorAll('.eqder table').length).toBe(1);
+    const nombres = [...container.querySelectorAll('.tcomp tbody tr')].map((r) => r.children[0].textContent);
+    expect(nombres.filter((n) => /^Motor/.test(n || ''))).toEqual(['Motor de la bomba', 'Motor del agitador (aspas)']);
+    expect(t).toContain('GA500-L6C01T1');
+    expect(t).toContain('GA500-L6C01T2');
+    expect(nombres.filter((n) => n === 'Caja').length).toBe(2);
   });
   it('la subpestaña nueva no tiene «Toma» ni «Fuente del dato» y muestra rol, fecha y lugar', () => {
     const { container } = ver();

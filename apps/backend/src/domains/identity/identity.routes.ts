@@ -3,16 +3,19 @@ import { authenticate, authenticateCambioPendiente } from '../../shared/middlewa
 import { authorize } from '../../shared/middleware/authorize';
 import { reauthenticate } from '../../shared/middleware/reauthenticate';
 import { cambiarPassword, login } from './identity.controller';
+import { getPermisos } from './permisos.controller';
 import { ROLES_ADMIN_USUARIOS } from './types/auth.types';
 import { crear, listar, restablecer, roles } from './usuarios.controller';
 
 export const identityRouter = Router();
 
 identityRouter.post('/login', login);
+// Nivel efectivo por pestaña del usuario de la sesión
+identityRouter.get('/permisos', authenticate, getPermisos);
 // Also with a temporary password: it is how the user gets rid of it
 identityRouter.post('/password/cambiar', authenticateCambioPendiente, cambiarPassword);
 
-// User administration (ADR 0007): ADMINISTRADOR and ING_MANTENIMIENTO; the
+// User administration (ADR 0007): only ADMINISTRADOR (16/12/2026); the
 // changes also need the admin's own password
 const admin = [authenticate, authorize(...ROLES_ADMIN_USUARIOS)];
 identityRouter.get('/usuarios', ...admin, listar);

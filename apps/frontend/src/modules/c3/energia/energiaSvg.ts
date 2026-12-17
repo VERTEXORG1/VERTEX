@@ -8,6 +8,7 @@
  */
 import type { EnergiaCero, LoteOpcion, PrecioProducto, RespuestaEnergiaC3 } from '../../../contracts/energia';
 import { conM } from '../motores';
+import { SIN_PERMISO } from '../../auth/permisos';
 import { OFFSET_COLOMBIA_MS } from '../../../shared/hora/horaColombia';
 import {
   LCOLV, MAX_SEGS, MAX_SERIES, MESES_CORTOS, cerosDeLinea, diaCol, diaMes, etiquetaMes, filaInforme, filaOport, lineasDe, mesDePeriodo, mesesMedidores, nombreMes, posMes, suma,
@@ -51,7 +52,7 @@ const TIP_PEND = 'Pendiente: sin ruta en el backend';
 const btnPend = (txt: string, cls = 'btn', extra = ''): string => `<button type="button" class="${cls}" disabled title="${TIP_PEND}" ${extra}>${txt}</button>`;
 
 export function candado(): string {
-  return '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">🔒 Tu rol no ve pesos. Los hechos —kWh, horas, m²— están en las otras vistas. Los pesos solo con el permiso VER_COSTOS.</div>';
+  return '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">🔒 ' + SIN_PERMISO + '</div>';
 }
 
 export function enFan(x: number, y: number, on: boolean, col: string, k = 1): string {

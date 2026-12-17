@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { authenticate } from '../../shared/middleware/authenticate';
-import { authorize } from '../../shared/middleware/authorize';
+import { pestana } from '../../shared/middleware/pestana';
 import * as c from './graficas.controller';
 
 export const graficasRouter = Router();
 
-// Pestaña solo del ADMINISTRADOR (401 sin sesión, 403 otros roles)
-const admin = [authenticate, authorize('ADMINISTRADOR')];
+// Lectura: VER GRAFICAS; guardar o borrar vistas: EDITAR GRAFICAS
+const ver = [authenticate, pestana('VER', 'GRAFICAS')];
+const editar = [authenticate, pestana('EDITAR', 'GRAFICAS')];
 
-graficasRouter.get('/objetos', ...admin, c.getObjetos);
-graficasRouter.get('/series', ...admin, c.getSeries);
-graficasRouter.get('/vistas', ...admin, c.getVistas);
-graficasRouter.post('/vistas', ...admin, c.postVista);
-graficasRouter.delete('/vistas/:id', ...admin, c.deleteVista);
+graficasRouter.get('/objetos', ...ver, c.getObjetos);
+graficasRouter.get('/series', ...ver, c.getSeries);
+graficasRouter.get('/vistas', ...ver, c.getVistas);
+graficasRouter.post('/vistas', ...editar, c.postVista);
+graficasRouter.delete('/vistas/:id', ...editar, c.deleteVista);

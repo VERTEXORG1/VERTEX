@@ -131,6 +131,8 @@ export interface RespuestaBandeja {
   casos: CasoBandeja[];
   /** Minutos de paro por causa en el período (de Paros); vacío si no hay paros minados */
   pareto: FilaPareto[];
+  /** Sin permiso de pesos los campos en COP de los casos llegan en null: la vista muestra 🔒 */
+  verCostos: boolean;
 }
 
 export interface PuntoSerie {

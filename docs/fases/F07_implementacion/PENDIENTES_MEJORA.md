@@ -44,3 +44,5 @@ al terminar el avance se toman uno por uno.
 - ~~Red: plano receptor vacío y títulos viejos~~ — resuelto 13/12 (33.ª): sin receptores sale solo «Sin receptores»; títulos con tablas v2 (`ResumenDiarioCaja`, `LecturasNodo5min`). El receptor de banco sigue sin migrar a v2.
 - ~~Consola: Modbus, Interrupciones, `motor_codigo`~~ — resuelto 13/12 (33.ª): Modbus empieza vacío y es obligatorio (1–247); «Interrupciones» no tenía pestaña en la UI (solo el tipo), nada que ocultar; `motor_codigo` opcional en el POST de inversor (backend y frontend) con aviso ante `MOTOR_REQUERIDO`. Sin probar en vivo el caso de un CERO con varios motores.
 - ~~Equipos: `sistema` «Línea n»~~ — resuelto 13/12 (33.ª): en `v2.Sistemas` el código es `L1`…`L6` y `jerarquiaDemo.ts` ya lo convierte; sin cambios.
+- **Reductor 2K (16/12):** la base (`v2.Motores.tiene_reductor`) dice «no» en los motores de bomba y la pantalla escribe «Sí · 2K» fijo en los CEROS de un motor. Corregir el dato y leerlo de la base.
+- **Serie de fábrica (16/12):** `v2.Motores` no tiene columna de serie; Componentes muestra el código interno. Falta agregarla y registrarla.

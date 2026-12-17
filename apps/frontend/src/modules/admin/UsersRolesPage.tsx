@@ -42,7 +42,7 @@ function Estado({ u }: { u: UsuarioListado }) {
 }
 
 /**
- * User administration (ADR 0007), for ADMINISTRADOR and ING_MANTENIMIENTO:
+ * User administration (ADR 0007), only for ADMINISTRADOR:
  * list, create users and reset passwords. Every change asks for the admin's
  * own password; the temporary password is shown once.
  */

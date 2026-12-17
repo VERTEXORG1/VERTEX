@@ -36,8 +36,12 @@ const ERROR_FILA = { errorId: 7, filaId: 1, codigo: 'X1', tabla: 'Paros', clave:
 const ROLES_RESP = {
   pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
   filas: [
-    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
-    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'NO', ADMINISTRACION: 'NO' } },
+    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' }, propios: [] },
+    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' }, propios: ['DASHBOARD'] },
+  ],
+  roles: [
+    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
+    { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
   ],
 };
 const respuestas: Record<string, unknown> = {
@@ -188,8 +192,16 @@ describe('utilidades', () => {
       expect((screen.getByLabelText('tec.l2 Dashboard') as HTMLSelectElement).value).toBe('VER');
       expect((screen.getByLabelText('admin.demo Producción') as HTMLSelectElement).disabled).toBe(true);
       expect((screen.getByLabelText('admin.demo Producción') as HTMLSelectElement).value).toBe('EDITAR');
-      expect(screen.getByText('●')).toBeTruthy();
-      expect(screen.getByText('🔒')).toBeTruthy();
+      expect(screen.getAllByText('●')).toHaveLength(2);
+      expect(screen.getAllByText('🔒')).toHaveLength(2);
+      expect(screen.getByText('Por rol')).toBeTruthy();
+      expect(screen.getByText('Por usuario')).toBeTruthy();
+      // Sin fila propia: Hereda con el nivel efectivo; ADMINISTRACION va deshabilitada en ambos bloques
+      expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('HEREDA');
+      expect(within(screen.getByLabelText('tec.l2 Producción')).getByText('Hereda (Ver)')).toBeTruthy();
+      expect((screen.getByLabelText('tec.l2 Administración') as HTMLSelectElement).disabled).toBe(true);
+      expect((screen.getByLabelText('TECNICO Administración') as HTMLSelectElement).disabled).toBe(true);
+      expect((screen.getByLabelText('TECNICO Producción') as HTMLSelectElement).value).toBe('VER');
       expect(screen.getByText('Los cambios de permisos quedan en Registros (área Roles).')).toBeTruthy();
       const sel = screen.getByLabelText('Usuario del atajo') as HTMLSelectElement;
       expect(Array.from(sel.options).map((o) => o.text)).toEqual(['tec.l2']);
@@ -203,7 +215,27 @@ describe('utilidades', () => {
       const [ruta, init] = puts()[0];
       expect(ruta).toBe('/api/admin/roles/u2');
       expect(init.body.motivo).toBe('tec.l2: Producción pasa a «Editar»');
-      expect(init.body.matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'VER' }, { pestana: 'PRODUCCION', nivel: 'EDITAR' }, { pestana: 'ADMINISTRACION', nivel: 'NO' }]);
+      expect(init.body.matriz).toEqual([{ pestana: 'PRODUCCION', nivel: 'EDITAR' }]);
+    });
+
+    it('Hereda envía HEREDA solo de esa pestaña', async () => {
+      await abrirRoles();
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(screen.getByLabelText('tec.l2 Dashboard'), { target: { value: 'HEREDA' } });
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      expect(puts()[0][0]).toBe('/api/admin/roles/u2');
+      expect(puts()[0][1].body.matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'HEREDA' }]);
+      expect(puts()[0][1].body.motivo).toBe('tec.l2: Dashboard pasa a «Hereda»');
+    });
+
+    it('cambiar un rol hace PUT por rol con solo la pestaña que cambia', async () => {
+      await abrirRoles();
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(screen.getByLabelText('TECNICO Producción'), { target: { value: 'EDITAR' } });
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      expect(puts()[0][0]).toBe('/api/admin/roles/rol/TECNICO');
+      expect(puts()[0][1].body.matriz).toEqual([{ pestana: 'PRODUCCION', nivel: 'EDITAR' }]);
+      expect(puts()[0][1].body.motivo).toBe('TECNICO: Producción pasa a «Editar»');
     });
 
     it('un atajo guarda toda la matriz del usuario elegido', async () => {
@@ -221,7 +253,7 @@ describe('utilidades', () => {
       llamar.mockImplementationOnce(async () => { throw new Error('rechazado'); });
       fireEvent.change(screen.getByLabelText('tec.l2 Producción'), { target: { value: 'EDITAR' } });
       expect((await screen.findByRole('alert')).textContent).toContain('rechazado');
-      await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('NO'));
+      await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('HEREDA'));
     });
   });
 

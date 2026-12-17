@@ -41,3 +41,6 @@
 .c3claro .vxMant :is(.hitos, .fia) { background: #fff; border: 1px solid #c3cfd9; border-radius: 8px; margin: 12px -12px; padding: 10px 11px; }
 .c3claro .vxMant :is(.hitos, .fia) > .sec:first-child { margin-top: 0; }
 .c3claro .vxMant .kpiM .k { border-color: #c3cfd9; }
+
+/* Saltos a pestañas sin acceso: el botón no se muestra */
+[data-sin~="equipos"] button[data-eq], [data-sin~="equipos"] g.ver[data-eq], [data-sin~="bandeja"] [data-tab="bandeja"] { display: none !important; }
