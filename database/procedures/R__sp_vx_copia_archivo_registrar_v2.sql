@@ -50,18 +50,40 @@ BEGIN
         SET @nota = LEFT(CONCAT(N'SIMULADA. ', ISNULL(@nota, N'')), 300);
     END
     DECLARE @p VARCHAR(8) = CASE @destino WHEN 'USB' THEN 'usb' WHEN 'CORREO_1' THEN 'correo1' WHEN 'CORREO_2' THEN 'correo2' ELSE 'drive' END;
-    DECLARE @c NVARCHAR(40) = N'copia_' + @p + N'_';
-
+    -- 17/12/2026: sin SQL dinamico. sp_executesql rompia el encadenamiento de propiedad y app_demo_user (DENY UPDATE)
+    -- no podia registrar ninguna copia. Una columna por destino con CASE; mismo resultado y misma auditoria.
     BEGIN TRANSACTION;
-    DECLARE @antes NVARCHAR(MAX), @sql NVARCHAR(MAX);
-    SET @sql = N'SELECT @a = (SELECT k.' + @c + N'en AS copiado_en, k.' + @c + N'verificado_en AS verificado_en, k.' + @c + N'huella_ok AS huella_ok
-                              FROM v2.ArchivosDetalle k WITH (UPDLOCK, HOLDLOCK) WHERE k.archivo_id = @id AND k.' + @c + N'en IS NOT NULL FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)';
-    EXEC sys.sp_executesql @sql, N'@id INT, @a NVARCHAR(MAX) OUTPUT', @id = @archivo_id, @a = @antes OUTPUT;
-    SET @sql = N'UPDATE v2.ArchivosDetalle SET ' + @c + N'en = @en, ' + @c + N'verificado_en = @ver, ' + @c + N'huella_ok = @ok,
-                    ' + @c + N'referencia = ISNULL(@ref, ' + @c + N'referencia), ' + @c + N'nota = ISNULL(@nota, ' + @c + N'nota), ' + @c + N'por = @actor
-                 WHERE archivo_id = @id';
-    EXEC sys.sp_executesql @sql, N'@en DATETIME2(3), @ver DATETIME2(3), @ok BIT, @ref NVARCHAR(200), @nota NVARCHAR(300), @actor UNIQUEIDENTIFIER, @id INT',
-         @en = @copiado_en, @ver = @verificado_en, @ok = @huella_ok, @ref = @referencia, @nota = @nota, @actor = @actor_id, @id = @archivo_id;
+    DECLARE @antes NVARCHAR(MAX) = (
+        SELECT CASE @p WHEN 'usb' THEN k.copia_usb_en WHEN 'correo1' THEN k.copia_correo1_en WHEN 'correo2' THEN k.copia_correo2_en WHEN 'drive' THEN k.copia_drive_en END AS copiado_en, CASE @p WHEN 'usb' THEN k.copia_usb_verificado_en WHEN 'correo1' THEN k.copia_correo1_verificado_en WHEN 'correo2' THEN k.copia_correo2_verificado_en WHEN 'drive' THEN k.copia_drive_verificado_en END AS verificado_en, CASE @p WHEN 'usb' THEN k.copia_usb_huella_ok WHEN 'correo1' THEN k.copia_correo1_huella_ok WHEN 'correo2' THEN k.copia_correo2_huella_ok WHEN 'drive' THEN k.copia_drive_huella_ok END AS huella_ok
+        FROM v2.ArchivosDetalle k WITH (UPDLOCK, HOLDLOCK)
+        WHERE k.archivo_id = @archivo_id AND CASE @p WHEN 'usb' THEN k.copia_usb_en WHEN 'correo1' THEN k.copia_correo1_en WHEN 'correo2' THEN k.copia_correo2_en WHEN 'drive' THEN k.copia_drive_en END IS NOT NULL
+        FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+    UPDATE v2.ArchivosDetalle SET
+        copia_usb_en = CASE WHEN @p = 'usb' THEN @copiado_en ELSE copia_usb_en END,
+        copia_usb_verificado_en = CASE WHEN @p = 'usb' THEN @verificado_en ELSE copia_usb_verificado_en END,
+        copia_usb_huella_ok = CASE WHEN @p = 'usb' THEN @huella_ok ELSE copia_usb_huella_ok END,
+        copia_usb_referencia = CASE WHEN @p = 'usb' THEN ISNULL(@referencia, copia_usb_referencia) ELSE copia_usb_referencia END,
+        copia_usb_nota = CASE WHEN @p = 'usb' THEN ISNULL(@nota, copia_usb_nota) ELSE copia_usb_nota END,
+        copia_usb_por = CASE WHEN @p = 'usb' THEN @actor_id ELSE copia_usb_por END,
+        copia_correo1_en = CASE WHEN @p = 'correo1' THEN @copiado_en ELSE copia_correo1_en END,
+        copia_correo1_verificado_en = CASE WHEN @p = 'correo1' THEN @verificado_en ELSE copia_correo1_verificado_en END,
+        copia_correo1_huella_ok = CASE WHEN @p = 'correo1' THEN @huella_ok ELSE copia_correo1_huella_ok END,
+        copia_correo1_referencia = CASE WHEN @p = 'correo1' THEN ISNULL(@referencia, copia_correo1_referencia) ELSE copia_correo1_referencia END,
+        copia_correo1_nota = CASE WHEN @p = 'correo1' THEN ISNULL(@nota, copia_correo1_nota) ELSE copia_correo1_nota END,
+        copia_correo1_por = CASE WHEN @p = 'correo1' THEN @actor_id ELSE copia_correo1_por END,
+        copia_correo2_en = CASE WHEN @p = 'correo2' THEN @copiado_en ELSE copia_correo2_en END,
+        copia_correo2_verificado_en = CASE WHEN @p = 'correo2' THEN @verificado_en ELSE copia_correo2_verificado_en END,
+        copia_correo2_huella_ok = CASE WHEN @p = 'correo2' THEN @huella_ok ELSE copia_correo2_huella_ok END,
+        copia_correo2_referencia = CASE WHEN @p = 'correo2' THEN ISNULL(@referencia, copia_correo2_referencia) ELSE copia_correo2_referencia END,
+        copia_correo2_nota = CASE WHEN @p = 'correo2' THEN ISNULL(@nota, copia_correo2_nota) ELSE copia_correo2_nota END,
+        copia_correo2_por = CASE WHEN @p = 'correo2' THEN @actor_id ELSE copia_correo2_por END,
+        copia_drive_en = CASE WHEN @p = 'drive' THEN @copiado_en ELSE copia_drive_en END,
+        copia_drive_verificado_en = CASE WHEN @p = 'drive' THEN @verificado_en ELSE copia_drive_verificado_en END,
+        copia_drive_huella_ok = CASE WHEN @p = 'drive' THEN @huella_ok ELSE copia_drive_huella_ok END,
+        copia_drive_referencia = CASE WHEN @p = 'drive' THEN ISNULL(@referencia, copia_drive_referencia) ELSE copia_drive_referencia END,
+        copia_drive_nota = CASE WHEN @p = 'drive' THEN ISNULL(@nota, copia_drive_nota) ELSE copia_drive_nota END,
+        copia_drive_por = CASE WHEN @p = 'drive' THEN @actor_id ELSE copia_drive_por END
+    WHERE archivo_id = @archivo_id;
 
     DECLARE @nuevo NVARCHAR(MAX) = (SELECT @copiado_en AS copiado_en, @verificado_en AS verificado_en, @huella_ok AS huella_ok FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @motivo NVARCHAR(300) = LEFT(CONCAT(N'Copia ', @destino, N' del archivo ', @archivo_id, CASE WHEN @simulada = 1 THEN N' (simulada)' ELSE N'' END,

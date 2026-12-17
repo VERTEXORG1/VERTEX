@@ -2,17 +2,19 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import sql from 'mssql';
+import { convertirValor, tipoMssql } from '../carga-masiva';
 import { codificar, comprimir, decodificar, descomprimir, huella, leer, literalSql, serializar } from '../archivo-formato';
 
 type Fila = Record<string, unknown>;
 const res = (...sets: Fila[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
 
-const { ejecutarSp, consultar } = vi.hoisted(() => ({ ejecutarSp: vi.fn(), consultar: vi.fn() }));
+const { ejecutarSp, consultar, cargaMasiva } = vi.hoisted(() => ({ ejecutarSp: vi.fn(), consultar: vi.fn(), cargaMasiva: vi.fn() }));
 vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../admin-planta/admin-planta.db')>()),
   ejecutarSp,
 }));
-vi.mock('../retencion.db', () => ({ consultar }));
+vi.mock('../retencion.db', () => ({ consultar, cargaMasiva, conLoginRetencion: (fn: () => Promise<unknown>) => fn() }));
 
 import { cerrarMes, primerDia, reimportar } from '../retencion.service';
 
@@ -63,8 +65,20 @@ describe('formato del archivo mensual', () => {
   });
 });
 
+
+const col = (name: string, tipo: string, extra: Partial<Record<string, unknown>> = {}) => ({ name, tipo, max_length: 8, precision: 0, scale: 0, is_nullable: 1, ...extra });
+const COLUMNAS_SIM: Record<string, unknown[]> = {
+  LecturasNodo5min: [col('instante', 'datetime2', { scale: 0 }), col('caja_num', 'smallint'), col('bssid', 'binary', { max_length: 6 })],
+  LecturasInversor5min: [col('instante', 'datetime2', { scale: 0 }), col('inversor_num', 'smallint')],
+};
+const respuestaColumnas = (texto: string, params: unknown[][] = []) => {
+  if (!texto.includes('sys.columns')) return null;
+  const tabla = /\.v2\.\[(\w+)\]/.exec(String(params[0]?.[2]))?.[1] ?? '';
+  return { recordset: COLUMNAS_SIM[tabla] ?? [], columnas: [] };
+};
+
 describe('reimportar', () => {
-  beforeEach(() => consultar.mockReset());
+  beforeEach(() => { consultar.mockReset(); cargaMasiva.mockReset(); });
 
   it('no reimporta si la huella no coincide', async () => {
     const gz = comprimir(serializar('2025-02-01', 1, []));
@@ -72,14 +86,18 @@ describe('reimportar', () => {
     expect(consultar).not.toHaveBeenCalled();
   });
 
-  it('inserta en lotes en la base temporal', async () => {
-    consultar.mockResolvedValue({ recordset: [], columnas: [] });
-    const filas = Array.from({ length: 501 }, (_, i) => ({ instante: `2025-02-10T00:00:${i % 60}`, caja_num: 1 }));
+  it('carga en lote masivo en la base temporal', async () => {
+    consultar.mockImplementation(async (t: string, p: unknown[][]) => respuestaColumnas(t, p) ?? { recordset: [], columnas: [] });
+    const filas = Array.from({ length: 501 }, (_, i) => ({ instante: `2025-02-10T00:00:${String(i % 60).padStart(2, '0')}`, caja_num: 1 }));
     const gz = comprimir(serializar('2025-02-01', null, [{ nombre: 'LecturasNodo5min', columnas: ['instante', 'caja_num'], filas }]));
     const r = await reimportar('VERTEX_RESTAURA_X', gz, huella(gz));
     expect(r).toEqual({ linea: null, filas: 501 });
-    expect(consultar).toHaveBeenCalledTimes(2);
-    expect(consultar.mock.calls[0][0]).toMatch(/^INSERT INTO \[VERTEX_RESTAURA_X\]\.v2\.\[LecturasNodo5min\] \(\[instante\], \[caja_num\]\)/);
+    expect(cargaMasiva).toHaveBeenCalledTimes(1);
+    const tabla = cargaMasiva.mock.calls[0][0];
+    expect([tabla.database, tabla.schema, tabla.name]).toEqual(['VERTEX_RESTAURA_X', 'v2', 'LecturasNodo5min']);
+    expect(tabla.create).toBe(false);
+    expect(tabla.rows).toHaveLength(501);
+    expect([...tabla.columns].map((c: { name: string }) => c.name)).toEqual(['instante', 'caja_num']);
   });
 
   it('rechaza tablas que no son de detalle', async () => {
@@ -98,7 +116,14 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
     temporal = {};
     ejecutarSp.mockReset();
     consultar.mockReset();
-    consultar.mockImplementation(async (texto: string) => {
+    cargaMasiva.mockReset();
+    cargaMasiva.mockImplementation(async (t: { name: string; rows: unknown[] }) => {
+      const n = t.name;
+      temporal[n] = (temporal[n] ?? 0) + t.rows.length;
+    });
+    consultar.mockImplementation(async (texto: string, params: unknown[][]) => {
+      const rc = respuestaColumnas(texto, params);
+      if (rc) return rc;
       if (texto === 'SELECT DB_NAME() AS base') return { recordset: [{ base: 'VERTEX_PRUEBA' }], columnas: ['base'] };
       if (texto.startsWith('SELECT DB_ID(')) return { recordset: [{ id: null }], columnas: ['id'] };
       if (texto.includes('CHECKSUM_AGG')) return { recordset: [{ filas: 0, suma: 0 }], columnas: ['filas', 'suma'] };
@@ -106,8 +131,6 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
       if (texto.includes('FROM v2.LecturasInversor5min x') && texto.includes('l.numero = @linea'))
         return { recordset: [{ instante: new Date('2025-02-10T00:00:00Z'), inversor_num: 1 }, { instante: new Date('2025-02-10T00:05:00Z'), inversor_num: 1 }], columnas: ['instante', 'inversor_num'] };
       if (texto.includes('FROM v2.LecturasNodo5min x')) return { recordset: [{ instante: new Date('2025-02-10T00:00:00Z'), caja_num: 7, bssid: Buffer.from('a1b2c3d4e5f6', 'hex') }], columnas: ['instante', 'caja_num', 'bssid'] };
-      const m = /^INSERT INTO \[[^\]]+\]\.v2\.\[(\w+)\][^]*VALUES\n([^]*)$/.exec(texto);
-      if (m) temporal[m[1]] = (temporal[m[1]] ?? 0) + m[2].split('),\n(').length;
       return { recordset: [], columnas: [] };
     });
     let id = 0;
@@ -147,9 +170,14 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
   it('con diferencias no archiva ni purga, y borra la base temporal', async () => {
     ejecutarSp.mockImplementation(async (nombre: string) => {
       if (nombre === 'dbo.sp_vx_archivo_mensual_registrar_v2') return res([{ archivo_id: 1 }]);
-      if (nombre === 'dbo.sp_vx_restauracion_comparar_v2') return res([{ concepto: 'KWH_TOMA', clave: '1', esperado: 1, obtenido: 0.9, diferencia: -0.1 }]);
       return res([]);
     });
+    const original = consultar.getMockImplementation()!;
+    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
+      texto.includes('sp_vx_restauracion_comparar_v2')
+        ? { recordset: [{ concepto: 'KWH_TOMA', clave: '1', esperado: 1, obtenido: 0.9, diferencia: -0.1 }], columnas: [] }
+        : original(texto, ...resto),
+    );
     const r = await cerrarMes(ACTOR, '2025-02', dir);
     expect(r.restauracion.diferencias).toHaveLength(1);
     expect(r.archivado).toBeNull();
@@ -159,18 +187,18 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
 
   it('fuera de VERTEX_PRUEBA no exporta ni purga', async () => {
     const original = consultar.getMockImplementation()!;
-    consultar.mockImplementation(async (texto: string) =>
-      texto === 'SELECT DB_NAME() AS base' ? { recordset: [{ base: 'VERTEX_DEMO' }], columnas: ['base'] } : original(texto));
+    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
+      texto === 'SELECT DB_NAME() AS base' ? { recordset: [{ base: 'VERTEX_DEMO' }], columnas: ['base'] } : original(texto, ...resto));
     await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/solo corre en VERTEX_PRUEBA/);
     expect(ejecutarSp).not.toHaveBeenCalled();
   });
 
   it('una suma de verificación distinta en una tabla cuenta como diferencia y no archiva', async () => {
     const original = consultar.getMockImplementation()!;
-    consultar.mockImplementation(async (texto: string) =>
+    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
       texto.includes('CHECKSUM_AGG') && texto.includes('[VERTEX_RESTAURA_') && texto.includes('[BloquesEstado]')
         ? { recordset: [{ filas: 0, suma: 123 }], columnas: ['filas', 'suma'] }
-        : original(texto));
+        : original(texto, ...resto));
     const r = await cerrarMes(ACTOR, '2025-02', dir);
     expect(r.restauracion.diferencias).toEqual([expect.objectContaining({ concepto: 'TABLA_SUMA', clave: 'BloquesEstado' })]);
     expect(r.archivado).toBeNull();
@@ -178,8 +206,8 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
 
   it('si la base temporal ya existe no la crea ni la borra', async () => {
     const original = consultar.getMockImplementation()!;
-    consultar.mockImplementation(async (texto: string) =>
-      texto.startsWith('SELECT DB_ID(') ? { recordset: [{ id: 9 }], columnas: ['id'] } : original(texto));
+    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
+      texto.startsWith('SELECT DB_ID(') ? { recordset: [{ id: 9 }], columnas: ['id'] } : original(texto, ...resto));
     await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/ya existe/);
     const textos = consultar.mock.calls.map((c) => c[0] as string);
     expect(textos.some((t) => /CREATE DATABASE|DROP DATABASE/.test(t))).toBe(false);
@@ -194,5 +222,44 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
     });
     await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/no coincide/);
     expect(ejecutarSp.mock.calls.some((c) => c[0] === 'dbo.sp_vx_cierre_mes_archivar_v2')).toBe(false);
+  });
+});
+
+describe('carga masiva: conversión por tipo', () => {
+  const c = (tipo: string, extra: Record<string, unknown> = {}) => ({ name: 'x', tipo, max_length: 8, precision: 0, scale: 0, is_nullable: 1, ...extra });
+
+  it('decimal conserva el valor y rechaza lo que cambiaría', () => {
+    expect(convertirValor('12.3', c('decimal', { precision: 12, scale: 1 }))).toBe(12.3);
+    expect(convertirValor('-0.5', c('decimal', { precision: 12, scale: 1 }))).toBe(-0.5);
+    expect(() => convertirValor('12.34', c('decimal', { precision: 12, scale: 1 }))).toThrow(/no convertible/);
+    expect(() => convertirValor('1234567890123456', c('decimal', { precision: 18, scale: 0 }))).toThrow();
+  });
+  it('datetime2 llega como Date UTC sin corrimiento', () => {
+    const d = convertirValor('2026-07-01T05:10:00.000', c('datetime2', { scale: 3 })) as Date;
+    expect(d.toISOString()).toBe('2026-07-01T05:10:00.000Z');
+    expect(convertirValor('2026-07-01T05:10:00.125', c('datetime2', { scale: 3 }))).toEqual(new Date('2026-07-01T05:10:00.125Z'));
+    expect(() => convertirValor('2026-07-01 05:10', c('datetime2', { scale: 0 }))).toThrow();
+    expect(() => convertirValor('2026-07-01T05:10:00.000', c('datetime2', { scale: 7 }))).toThrow(/milisegundos/);
+  });
+  it('NULL solo en columnas que lo admiten', () => {
+    expect(convertirValor(null, c('smallint'))).toBeNull();
+    expect(() => convertirValor(null, c('smallint', { is_nullable: 0 }))).toThrow(/NULL/);
+  });
+  it('bit, enteros, binarios y texto', () => {
+    expect(convertirValor('1', c('bit'))).toBe(true);
+    expect(convertirValor('0', c('bit'))).toBe(false);
+    expect(() => convertirValor('2', c('bit'))).toThrow();
+    expect(convertirValor('-32768', c('smallint'))).toBe(-32768);
+    expect(() => convertirValor('1.5', c('int'))).toThrow();
+    expect(convertirValor({ hex: 'A1B2' }, c('binary', { max_length: 2 }))).toEqual(Buffer.from([0xa1, 0xb2]));
+    expect(() => convertirValor({ hex: 'A1B2' }, c('int'))).toThrow();
+    expect(convertirValor("O'Hara;x", c('varchar'))).toBe("O'Hara;x");
+  });
+  it('tipos de mssql exactos y tipo desconocido falla', () => {
+    expect(tipoMssql(c('datetime2', { scale: 3 }))).toEqual(sql.DateTime2(3));
+    expect(tipoMssql(c('decimal', { precision: 12, scale: 4 }))).toEqual(sql.Decimal(12, 4));
+    expect(tipoMssql(c('nvarchar', { max_length: 400 }))).toEqual(sql.NVarChar(200));
+    expect(tipoMssql(c('varchar', { max_length: -1 }))).toEqual(sql.VarChar(sql.MAX));
+    expect(() => tipoMssql(c('xml'))).toThrow(/sin conversión/);
   });
 });

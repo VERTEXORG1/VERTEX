@@ -19,7 +19,7 @@ GO
 --     el archivo descomprimido (mismas tablas en su esquema v2: LecturasInversor5min, LecturasNodo5min, BloquesEstado); debe existir y llamarse
 --     VERTEX_TEMP* o VERTEX_RESTAURA* (50400 si no). El backend la borra al terminar.
 --   @diferencias OUTPUT: filas con diferencia distinta de 0.
--- Conjunto de resultados (una fila por concepto): concepto ('FILAS_DATOS' | 'SEG_MARCHA_INVERSOR' | 'ARRANQUES_INVERSOR' | 'KWH_INVERSOR' |
+-- Conjunto de resultados (una fila por concepto): concepto ('FILAS_DATOS' | 'SEG_MARCHA_EQUIPO' | 'ARRANQUES_EQUIPO' | 'KWH_EQUIPO' |
 --   'VENTANAS_CAJA'), clave (texto: inversor_num o caja_num; vacio en FILAS_DATOS), esperado (lo guardado), obtenido (lo recalculado desde el detalle),
 --   diferencia = obtenido - esperado. Restauracion correcta = ninguna diferencia (@diferencias = 0).
 -- CAMBIOS RESPECTO DEL VIEJO (nada mas):
@@ -66,9 +66,9 @@ BEGIN
       + (SELECT COUNT_BIG(*) FROM ' + @pref + N'LecturasNodo5min WHERE instante >= @mes AND instante < @sig)
       + (SELECT COUNT_BIG(*) FROM ' + @pref + N'BloquesEstado WHERE clase = ''R'' AND inicio >= @mes AND inicio < @sig);';
     SET @sql = @sql + N'
-    INSERT INTO #o SELECT ''SEG_MARCHA_INVERSOR'', CAST(inversor_num AS NVARCHAR(40)), SUM(CAST(seg_marcha AS BIGINT)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig GROUP BY inversor_num;
-    INSERT INTO #o SELECT ''ARRANQUES_INVERSOR'', CAST(inversor_num AS NVARCHAR(40)), SUM(CAST(arranques AS BIGINT)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig GROUP BY inversor_num;
-    INSERT INTO #o SELECT ''KWH_INVERSOR'', CAST(inversor_num AS NVARCHAR(40)), CAST(SUM(CAST(energia_wh AS BIGINT)) / 1000.0 AS DECIMAL(12, 3)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig GROUP BY inversor_num;
+    INSERT INTO #o SELECT ''SEG_MARCHA_EQUIPO'', CAST(equipo_num AS NVARCHAR(40)), SUM(CAST(seg_marcha AS BIGINT)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig AND equipo_num IS NOT NULL GROUP BY equipo_num;
+    INSERT INTO #o SELECT ''ARRANQUES_EQUIPO'', CAST(equipo_num AS NVARCHAR(40)), SUM(CAST(arranques AS BIGINT)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig AND equipo_num IS NOT NULL GROUP BY equipo_num;
+    INSERT INTO #o SELECT ''KWH_EQUIPO'', CAST(equipo_num AS NVARCHAR(40)), CAST(SUM(CAST(energia_wh AS BIGINT)) / 1000.0 AS DECIMAL(12, 3)) FROM ' + @pref + N'LecturasInversor5min WHERE instante >= @mes AND instante < @sig AND equipo_num IS NOT NULL GROUP BY equipo_num;
     INSERT INTO #o SELECT ''VENTANAS_CAJA'', CAST(caja_num AS NVARCHAR(40)), COUNT(*) FROM ' + @pref + N'LecturasNodo5min WHERE instante >= @mes AND instante < @sig GROUP BY caja_num;';
     EXEC sys.sp_executesql @sql, N'@mes DATE, @sig DATE', @mes = @mes, @sig = @sig;
 
@@ -76,12 +76,14 @@ BEGIN
     IF @conArchivos = 1
         EXEC sys.sp_executesql N'INSERT INTO #e SELECT ''FILAS_DATOS'', N'''', ISNULL(SUM(filas), 0) FROM v2.ArchivosDetalle WHERE mes = @mes AND tipo = ''DATOS_5MIN'';',
              N'@mes DATE', @mes = @mes;
-    INSERT INTO #e SELECT 'SEG_MARCHA_INVERSOR', CAST(inversor_num AS NVARCHAR(40)), SUM(CAST(seg_marcha AS BIGINT)) FROM v2.ResumenDiarioEquipo
-        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL GROUP BY inversor_num;
-    INSERT INTO #e SELECT 'ARRANQUES_INVERSOR', CAST(inversor_num AS NVARCHAR(40)), SUM(CAST(arranques AS BIGINT)) FROM v2.ResumenDiarioEquipo
-        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL GROUP BY inversor_num;
-    INSERT INTO #e SELECT 'KWH_INVERSOR', CAST(inversor_num AS NVARCHAR(40)), SUM(kwh) FROM v2.ResumenDiarioEquipo
-        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL AND kwh IS NOT NULL GROUP BY inversor_num;
+    -- 17/12/2026: por equipo, no por inversor. Un equipo de 2 motores (1M/2M) tiene dos inversores y el resumen diario
+    -- guarda una fila por equipo (con un solo inversor_num): comparar por inversor daba diferencias falsas.
+    INSERT INTO #e SELECT 'SEG_MARCHA_EQUIPO', CAST(equipo_num AS NVARCHAR(40)), SUM(CAST(seg_marcha AS BIGINT)) FROM v2.ResumenDiarioEquipo
+        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL GROUP BY equipo_num;
+    INSERT INTO #e SELECT 'ARRANQUES_EQUIPO', CAST(equipo_num AS NVARCHAR(40)), SUM(CAST(arranques AS BIGINT)) FROM v2.ResumenDiarioEquipo
+        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL GROUP BY equipo_num;
+    INSERT INTO #e SELECT 'KWH_EQUIPO', CAST(equipo_num AS NVARCHAR(40)), SUM(kwh) FROM v2.ResumenDiarioEquipo
+        WHERE fecha >= @mes AND fecha < @sig AND inversor_num IS NOT NULL AND kwh IS NOT NULL GROUP BY equipo_num;
     INSERT INTO #e SELECT 'VENTANAS_CAJA', CAST(caja_num AS NVARCHAR(40)), SUM(CAST(muestras AS BIGINT)) FROM v2.ResumenDiarioCaja
         WHERE fecha >= @mes AND fecha < @sig GROUP BY caja_num;
 

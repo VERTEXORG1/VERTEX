@@ -1,4 +1,6 @@
-import { llamarAdmin } from '../../consola/adminApi';
+import { ErrorAdmin, llamarAdmin } from '../../consola/adminApi';
+import { API_URL } from '../../../shared/api';
+import { getStoredToken } from '../../auth/auth.service';
 import type { Espacio } from '../../consola/espacio/espacio.service';
 import type { GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
 import type { FormularioTabla, NuevaVigencia, RespuestaCatalogoTablas, RespuestaGuardado, RespuestaParametros, RespuestaTabla, ValoresFila } from '../../../contracts/tablas';
@@ -138,3 +140,41 @@ export const guardarFilas = (tabla: string, filas: ValoresFila[], motivo: string
   llamarAdmin<RespuestaGuardado>(`/api/admin/tablas/${encodeURIComponent(tabla)}/filas`, { method: 'POST', body: { filas, motivo } });
 export const editarFila = (tabla: string, id: number | string, valores: ValoresFila, motivo: string) =>
   llamarAdmin<RespuestaGuardado>(`/api/admin/tablas/${encodeURIComponent(tabla)}/filas/${id}`, { method: 'PUT', body: { valores, motivo } });
+
+/** Cierre de mes desde la consola: tarea de fondo con paso en curso (contrato del backend, 17/12/2026) */
+export type PasoCierre = 'EXPORTAR' | 'DRIVE' | 'RESTAURAR' | 'ARCHIVAR';
+export interface EstadoTareaCierre {
+  mes: string;
+  estado: 'EN_CURSO' | 'LISTO' | 'ERROR' | 'SIN_TAREA';
+  paso: PasoCierre | null;
+  mensaje: string | null;
+  actualizado: string;
+}
+const rutaCierre = (mes: string, resto: string) => `/api/admin/cierres/${encodeURIComponent(mes)}${resto}`;
+export const cerrarMes = (mes: string) => llamarAdmin<{ mes: string; estado: string }>(rutaCierre(mes, '/cerrar'), { method: 'POST' });
+export const fetchEstadoCierre = (mes: string) => llamarAdmin<EstadoTareaCierre>(rutaCierre(mes, '/estado'));
+export const reintentarDrive = (mes: string) => llamarAdmin<{ copias: unknown[] }>(rutaCierre(mes, '/copias/drive'), { method: 'POST' });
+export const registrarCopia = (mes: string, destino: 'CORREO_1' | 'CORREO_2' | 'USB') =>
+  llamarAdmin<{ copias: unknown[]; archivado: boolean }>(rutaCierre(mes, '/copias'), { method: 'POST', body: { destino, huellaConfirmada: true } });
+export const purgarMes = (mes: string) => llamarAdmin<object>(rutaCierre(mes, '/purgar'), { method: 'POST', body: { confirmar: 'PURGAR' } });
+
+/** Descarga un archivo del cierre con el token y lo guarda con su nombre */
+export async function descargarArchivoCierre(mes: string, archivoId: number | string, nombre: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${rutaCierre(mes, `/archivos/${encodeURIComponent(String(archivoId))}/descarga`)}`, {
+      headers: { Authorization: `Bearer ${getStoredToken() ?? ''}` },
+    });
+  } catch {
+    throw new ErrorAdmin('No se pudo descargar el archivo. Intenta de nuevo.');
+  }
+  if (!res.ok) throw new ErrorAdmin('No se pudo descargar el archivo.', res.status);
+  const url = URL.createObjectURL(await res.blob());
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  URL.revokeObjectURL(url);
+}

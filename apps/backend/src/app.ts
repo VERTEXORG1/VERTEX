@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { adminEspacioRouter } from './domains/admin-espacio/admin-espacio.routes';
+import { cierreRouter } from './domains/retencion/cierre.routes';
 import { adminModelosRouter } from './domains/admin-modelos/admin-modelos.routes';
 import { adminRolesRouter } from './domains/admin-roles/admin-roles.routes';
 import { adminTablasRouter } from './domains/admin-tablas/admin-tablas.routes';
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/admin', cambiosEstadoRouter);
   app.use('/api/admin', auditoriaRouter);
   app.use('/api/admin', adminEspacioRouter);
+  app.use('/api/admin', cierreRouter);
   app.use('/api/admin', adminModelosRouter);
   app.use('/api/admin', adminRolesRouter);
   app.use('/api/admin', adminTablasRouter);

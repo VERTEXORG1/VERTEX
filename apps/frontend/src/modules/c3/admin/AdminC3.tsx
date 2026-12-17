@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { BotonReintentar } from '../../dashboard/BotonReintentar';
 import { useBackend } from '../../dashboard/useBackend';
 import type { BackendState } from '../../dashboard/useBackend';
@@ -31,12 +32,13 @@ function Carga<T>({ estado, hijos }: { estado: BackendState<T>; hijos: (d: T) =>
 const soloContenido = (_columna: React.ReactNode, cuerpo: React.ReactNode) => cuerpo;
 
 function VistaCierres() {
-  const cierres = useBackend('adm|cierres', () => fetchCierres());
+  const [recarga, setRecarga] = useState(0);
+  const cierres = useBackend('adm|cierres', () => fetchCierres(), recarga);
   const comp = useBackend('adm|compilaciones', () => fetchCompilaciones());
   return (
     <Carga estado={cierres} hijos={(c) => (
       <>
-        <Cierres cierres={c} />
+        <Cierres cierres={c} onCambio={() => setRecarga((n) => n + 1)} />
         <div className={a.sec}>Gráfica guardada del mes</div>
         <div className={a.lista}>
           <table className={a.tabla}>

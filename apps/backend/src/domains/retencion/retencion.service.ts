@@ -3,8 +3,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sql from 'mssql';
 import { ejecutarSp } from '../admin-planta/admin-planta.db';
-import { comprimir, descomprimir, huella, leer, literalSql, serializar, VERSION_FORMATO } from './archivo-formato';
-import { consultar } from './retencion.db';
+import { comprimir, descomprimir, huella, leer, serializar, VERSION_FORMATO } from './archivo-formato';
+import { armarTabla, type ColumnaDestino, SQL_COLUMNAS_DESTINO } from './carga-masiva';
+import { cargaMasiva, conLoginRetencion, consultar } from './retencion.db';
 
 /*
  * Archivo del mes, copias, restauración, cierre y purga (F07 · S2 · etapa 4).
@@ -177,7 +178,7 @@ async function borrarBaseTemporal(nombre: string) {
   await consultar(`IF DB_ID(N'${nombre}') IS NOT NULL BEGIN ALTER DATABASE [${nombre}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${nombre}]; END`);
 }
 
-const LOTE_INSERT = 500;
+const LOTE_CARGA = 50_000;
 
 /** Descomprime, verifica la huella y reimporta un archivo en la base temporal */
 export async function reimportar(base: string, datos: Buffer, huellaEsperada: Buffer) {
@@ -187,10 +188,10 @@ export async function reimportar(base: string, datos: Buffer, huellaEsperada: Bu
   let filas = 0;
   for (const t of contenido.tablas) {
     if (!TABLAS.some((x) => x.nombre === t.nombre)) throw new Error(`Tabla desconocida en el archivo: ${t.nombre}`);
-    const cols = t.columnas.map((c) => `[${c.replace(/]/g, ']]')}]`).join(', ');
-    for (let i = 0; i < t.filas.length; i += LOTE_INSERT) {
-      const valores = t.filas.slice(i, i + LOTE_INSERT).map((f) => `(${f.map(literalSql).join(', ')})`).join(',\n');
-      await consultar(`INSERT INTO [${base}].v2.[${t.nombre}] (${cols}) VALUES\n${valores}`);
+    const nombreCompleto = `[${base}].v2.[${t.nombre}]`;
+    const destino = (await consultar(SQL_COLUMNAS_DESTINO(base), [['obj', sql.NVarChar(300), nombreCompleto]])).recordset as unknown as ColumnaDestino[];
+    for (let i = 0; i < t.filas.length; i += LOTE_CARGA) {
+      await cargaMasiva(armarTabla(nombreCompleto, t.columnas, destino, t.filas.slice(i, i + LOTE_CARGA)));
     }
     filas += t.filas.length;
   }
@@ -203,6 +204,10 @@ export async function reimportar(base: string, datos: Buffer, huellaEsperada: Bu
  * La base temporal se borra siempre al terminar.
  */
 export async function restaurarYComparar(mes: string, archivos: { ruta: string; huella: Buffer; copias?: string[] }[]) {
+  return conLoginRetencion(() => restaurarYCompararEnSesion(mes, archivos));
+}
+
+async function restaurarYCompararEnSesion(mes: string, archivos: { ruta: string; huella: Buffer; copias?: string[] }[]) {
   const base = `VERTEX_RESTAURA_${mes.replace('-', '')}_${randomBytes(3).toString('hex')}`;
   let creada = false;
   try {
@@ -215,7 +220,8 @@ export async function restaurarYComparar(mes: string, archivos: { ruta: string; 
       }
       filas += (await reimportar(base, await readFile(a.copias?.[0] ?? a.ruta), a.huella)).filas;
     }
-    const r = await ejecutarSp('dbo.sp_vx_restauracion_comparar_v2', [
+    // Por `consultar` (no ejecutarSp) para que corra en el login de retención, dueño de la base temporal
+    const r = await consultar('EXEC dbo.sp_vx_restauracion_comparar_v2 @mes = @mes, @base_temporal = @base_temporal', [
       ['mes', sql.Date, primerDia(mes)],
       ['base_temporal', sql.NVarChar(128), base],
     ]);

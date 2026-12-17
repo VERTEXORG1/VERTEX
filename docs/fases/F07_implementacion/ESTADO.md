@@ -5,7 +5,41 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (17/12/2026, 2.ª) · DESPLIEGUE: bloque 4, pasos 6 y 7
+## Siguiente conversación (17/12/2026, 4.ª) · cierre de mes desde la consola: commit y despliegue
+**Hecho el 17/12 (3.ª), todo local, SIN commit** (pedir «aprobado»; incluye también `PROPUESTA_NOMBRES.md` y las notas de la 3.ª):
+- **Backend** (`apps/backend/src/domains/retencion/`): `cierre.service.ts`, `cierre.controller.ts`, `cierre.routes.ts` (montado en `/api/admin`, solo
+  ADMINISTRADOR), `drive.ts` (rclone `copyto` + `hashsum sha256 --download`), `carga-masiva.ts` (reimportación por bulk, lotes de 50 000), `retencion.db.ts`
+  (`conLoginRetencion`: la restauración corre con el login aparte), pruebas `tests/cierre.spec.ts` y `retencion.spec.ts`. 58/58 vitest, `tsc` limpio.
+  Rutas: `POST cierres/:mes/cerrar` (exporta → Drive → restauración → archiva si puede; nunca purga), `GET …/estado`, `POST …/copias/drive`,
+  `POST …/copias` (CORREO_1/CORREO_2/USB a mano, `huellaConfirmada`), `GET …/archivos/:id/descarga`, `POST …/purgar` (`confirmar:'PURGAR'`, solo ARCHIVADO).
+  Variables nuevas: `RETENCION_DIR`, `RCLONE_REMOTO` (def. `vertex-drive:VERTEX_cierres`), `RCLONE_BIN`, `RETENCION_DB_USER`, `RETENCION_DB_PASSWORD`.
+- **Frontend** (`c3/admin/Cierres.tsx`, `adminC3.service.ts`, `AdminC3.tsx`): botones «Cerrar mes», «Reintentar Drive», «Registrar copia» (pendientes),
+  «Descargar» con SHA-256, «Purgar» solo con mes ARCHIVADO. `tsc -b` y 31/31. **El usuario aún no lo vio en `localhost:5173`.**
+- **Base (aplicado solo en `VERTEX_V2` local):** `R__sp_vx_copia_archivo_registrar_v2` sin SQL dinámico (rompía el encadenamiento y `app_demo_user` no
+  podía registrar copias); `R__sp_vx_restauracion_comparar_v2` compara **por equipo** (equipos 1M/2M tienen 2 inversores y el resumen diario es por equipo:
+  daba 96 diferencias falsas). Login `vertex_retencion` (dbcreator + lectura + EXECUTE del comparar): `database/scripts/crear_login_retencion.sql`,
+  contraseña la pone el usuario (`-v CLAVE=`), creado en local.
+- **Prueba local (VERTEX_V2, noviembre, rclone a carpeta local):** 5 archivos, 1 218 708 filas, Drive con huella OK ×5, restauración 0 diferencias,
+  **87 s en total** (antes 17,5 min). Queda COMPILADO «en espera de copias» (CORREO_1, CORREO_2, USB): no se registraron ni archivó ni purgó.
+- Ojo: la huella cambia en cada exportación (no re-exportar un mes con copias: el procedimiento las invalida). La restauración correcta vive en memoria;
+  tras reinicio se rehace con los archivos existentes sin re-exportar.
+**Sigue (cada paso con su «sí»):** 1) «aprobado» → commit local. 2) el usuario mira la pantalla en `localhost:5173`. 3) despliegue al servidor: login
+`vertex_retencion` en `VERTEX_DEMO`, los 2 procedimientos, backend y frontend, variables del `.env`, `RCLONE_REMOTO` real; probar un cierre con Drive real.
+4) probar registro manual de copias → ARCHIVADO → purga (en local primero). 5) luego tareas 2–4 de la lista de abajo.
+
+## (anterior) Siguiente conversación (17/12/2026, 3.ª) · tras el despliegue
+**Hecho el 17/12 (2.ª):** despliegue completo (pasos 6 y 7, V086 y bitácora en el servidor), limpieza del código (commits `9d697cb`, `01c8fee`, push), servidor
+solo con `VERTEX_DEMO` y `VERTEX_REAL` (disco 41 %), copia `VERTEX_DEMO-v2-limpia-20261217.bak.gz` en Drive, retención **mensual** decidida, julio compilado (42 s).
+Detalle en los puntos de abajo. **Sin commit:** `PROPUESTA_NOMBRES.md` y estas notas del `ESTADO.md` (pedir «aprobado»).
+**Elegir con el usuario la tarea siguiente** (cada una con sus cuatro líneas y su «sí»):
+1. **Cierre de mes completo desde la consola:** ruta + botón para archivo comprimido del crudo → Drive real (rclone ya configurado: `vertex-drive:`) →
+   verificación de huella → ARCHIVADO → purga. Hoy solo existe `retencion.service.ts` + `scripts/retencion-cerrar-mes.ts` con copias simuladas y en `VERTEX_PRUEBA`.
+2. **Nombres claros:** revisar `PROPUESTA_NOMBRES.md` con el usuario y aplicarlo en una migración ensayada (Sonnet por capa).
+3. **Emparejar ESP32 desde Administración** (Web Serial: MAC + sondas DS18B20; el servidor guarda caja/CERO/tramo). Primero imagen de la pantalla.
+4. Pendientes en `PENDIENTES_MEJORA.md`: Excel de repuestos, barra y datos de Gráficas, tiempos de 3–4 s, tarea diaria a las 00:00.
+- `respaldo-sinerbyte.timer` (Synerbot) respalda `VERTEX_DEMO` cada domingo y guarda 2 en el servidor: preguntar si se ajusta.
+
+## (anterior) Siguiente conversación (17/12/2026, 2.ª) · DESPLIEGUE: bloque 4, pasos 6 y 7
 **Antes de nada:** cumplir «Protocolo en CADA mensaje» del `CLAUDE.md` del marco (ya viene cargado) en todo pedido nuevo.
 
 **Hecho el 17/12 (pasos 1 a 5, cada uno con «sí»):**
@@ -42,6 +76,15 @@
   Quedan en `database/scripts`: respaldo nocturno, copia semanal a Drive, memoria, `usuarios_prueba.cjs`, bitácora; `retencion` y `retencion-cerrar-mes.ts` se conservan
   (cierre de mes). Compila; pruebas backend 588/588, frontend 486/486. Servidor: borrada `VERTEX_PRUEBA_124`, log de `VERTEX_DEMO` a 256 MB, 19 restos en `/tmp`;
   disco 53 %. Falta: `.bak` antes-V086 (borrar tras la copia a Drive). Las menciones a «minado» en comentarios del backend quedan.
+- **Copia a Drive (17/12, con «sí»):** `vertex-drive:VERTEX-respaldos/VERTEX_DEMO/VERTEX_DEMO-v2-limpia-20261217.bak.gz` (614 MB, `.sha256` al lado, `rclone check` 0 dif.).
+  Borradas (a la papelera de Drive): `VERTEX-respaldos/VERTEX_PRUEBA/` y `drive-cifrado:vertex-demo/2026-12-06` y `2026-12-13` (demo vieja). En el servidor: sin `.bak`; disco 41 %.
+  **Ojo:** `respaldo-sinerbyte.timer` (guion de Synerbot, `/usr/local/sbin/respaldo-sinerbyte.sh`) respalda `VERTEX_DEMO` cada domingo, guarda 2 en
+  `/var/backups/sinerbyte/vertex-demo/` y las sube a `drive-cifrado:vertex-demo/`. Push hecho hasta el commit de pendientes. Retención: **mensual** (decidido).
+  Propuesta de nombres: `PROPUESTA_NOMBRES.md` (sin aplicar).
+- **Compilación de julio en el servidor (17/12):** con `compilarMes` (lo mismo que `POST /api/admin/compilaciones/:mes` de la consola): 42 s
+  (6,4 s el resumen, ~36 s las 6 gráficas); 31 días, 3.576 filas por equipo, 1.107 por caja; estado COMPILADO; detalle crudo intacto (1.768.459 filas).
+  **Falta para el ciclo completo desde la consola:** el archivo comprimido del crudo → Drive/correos/USB → restaurar → ARCHIVADO → purga existe solo en
+  `retencion.service.ts` + `scripts/retencion-cerrar-mes.ts`, con copias **simuladas** y solo en `VERTEX_PRUEBA` (las copias reales eran S11). No hay botón ni ruta.
 - (anterior) Los guiones de desarrollo
   `apps/backend/scripts/*.ts` y `scripts/create_demo_users.ts` usan tablas viejas y ya no funcionan (los usuarios se renuevan con `usuarios_prueba.cjs`).
 - **GitHub lleva solo código y guiones**, nunca el `.bak` (datos privados).

@@ -1,7 +1,8 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { nombreMes } from '../../consola/espacio/formato';
 import { fechaHoraColombia } from '../../consola/fechaColombia';
-import { DESTINOS, estadoDestino } from './adminC3.service';
-import type { Cierre } from './adminC3.service';
+import { cerrarMes, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstadoCierre, purgarMes, registrarCopia, reintentarDrive } from './adminC3.service';
+import type { Cierre, PasoCierre } from './adminC3.service';
 import { fx, tamanoBytes } from './formato';
 import a from './admin.module.css';
 
@@ -76,11 +77,70 @@ function Dibujo({ c, pasos }: { c: Cierre | null; pasos: Paso[] }) {
 }
 
 /** Subvista Cierres mensuales: el mes más reciente en el dibujo de 5 pasos y la lista de meses cerrados */
-export function Cierres({ cierres }: { cierres: Cierre[] }) {
+const PASO_TEXTO: Record<PasoCierre, string> = {
+  EXPORTAR: 'Exportando archivos por línea…',
+  DRIVE: 'Copiando a Drive…',
+  RESTAURAR: 'Restaurando de prueba…',
+  ARCHIVAR: 'Archivando el mes…',
+};
+const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar la operación.');
+
+export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: () => void }) {
   const c = cierres[0] ?? null;
   const pasos = pasosDe(c);
   const bytes = c?.archivos.reduce((s, x) => s + x.tamanoBytes, 0) ?? 0;
   const purgado = !!c && /PURG/i.test(c.estado);
+  const mes = c?.mes ?? null;
+  const [paso, setPaso] = useState<PasoCierre | null>(null);
+  const [enCurso, setEnCurso] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const vivo = useRef(true);
+  const recargar = useCallback(() => onCambio?.(), [onCambio]);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+
+  // Mientras la tarea está EN_CURSO se consulta su estado cada 3 s; se detiene al terminar o al salir
+  useEffect(() => {
+    if (!enCurso || !mes) return;
+    const id = setInterval(() => {
+      fetchEstadoCierre(mes).then((e) => {
+        if (!vivo.current) return;
+        if (e.estado === 'EN_CURSO') { setPaso(e.paso); return; }
+        setEnCurso(false);
+        setPaso(null);
+        if (e.estado === 'ERROR') setError(e.mensaje ?? 'El cierre terminó con error.');
+        recargar();
+      }).catch((er) => { if (vivo.current) { setEnCurso(false); setError(mensajeDe(er)); } });
+    }, 3000);
+    return () => clearInterval(id);
+  }, [enCurso, mes, recargar]);
+
+  const ejecutar = async (accion: () => Promise<unknown>, recarga = true) => {
+    setError(null);
+    setOcupado(true);
+    try {
+      await accion();
+      if (recarga) recargar();
+    } catch (e) {
+      if (vivo.current) setError(mensajeDe(e));
+    } finally {
+      if (vivo.current) setOcupado(false);
+    }
+  };
+  const alCerrar = () => mes && ejecutar(async () => { await cerrarMes(mes); setEnCurso(true); setPaso(null); }, false);
+  const alCopia = (clave: 'CORREO_1' | 'CORREO_2' | 'USB', texto: string) => {
+    if (!mes || !window.confirm(`¿Guardaste el archivo en ${texto} y el SHA-256 coincide?`)) return;
+    void ejecutar(() => registrarCopia(mes, clave));
+  };
+  const alPurgar = () => {
+    if (!mes || window.prompt('Escribe PURGAR para borrar el detalle de 5 min de este mes') !== 'PURGAR') return;
+    void ejecutar(() => purgarMes(mes));
+  };
+  const bloqueado = enCurso || ocupado || !c;
+  const hayArchivos = !!c && c.archivos.length > 0;
+  const driveFalta = hayArchivos && estadoDestino(c, 'DRIVE') !== 'ok';
+  const archivado = c?.estado === 'ARCHIVADO';
+  const pendientes = DESTINOS.filter((d) => d.clave !== 'DRIVE' && c && estadoDestino(c, d.clave) !== 'ok');
   return (
     <>
       <div className={a.strip}>
@@ -95,10 +155,33 @@ export function Cierres({ cierres }: { cierres: Cierre[] }) {
         <Dibujo c={c} pasos={pasos} />
       </div>
       <div className={a.row}>
-        <button type="button" className={a.btn} disabled title="Llega en la tanda 2">Registrar copia en correo 2</button>
-        <button type="button" className={a.btn} disabled title="Llega en la tanda 2">Registrar copia en USB</button>
-        <button type="button" className={`${a.btn} ${a.dan}`} disabled>Purgar (bloqueado)</button>
+        <button type="button" className={a.btn} disabled={bloqueado || purgado} onClick={alCerrar}>Cerrar mes</button>
+        {driveFalta && <button type="button" className={a.btn} disabled={bloqueado} onClick={() => mes && void ejecutar(() => reintentarDrive(mes))}>Reintentar Drive</button>}
+        {hayArchivos && pendientes.map((d) => (
+          <button key={d.clave} type="button" className={a.btn} disabled={bloqueado} onClick={() => alCopia(d.clave as 'CORREO_1' | 'CORREO_2' | 'USB', d.texto)}>
+            Registrar copia en {d.texto.toLowerCase()}
+          </button>
+        ))}
+        <button type="button" className={`${a.btn} ${a.dan}`} disabled={bloqueado || !archivado} onClick={alPurgar}>{archivado ? 'Purgar detalle' : 'Purgar (bloqueado)'}</button>
       </div>
+      {enCurso && <p className={a.nota} role="status">{paso ? PASO_TEXTO[paso] : 'Cierre en curso…'}</p>}
+      {error && <div className={a.err} role="alert"><span>{error}</span></div>}
+      {hayArchivos && (
+        <div className={a.lista}>
+          <table className={a.tabla}>
+            <thead><tr><th>Archivo</th><th>SHA-256</th><th></th></tr></thead>
+            <tbody>
+              {c.archivos.map((f) => (
+                <tr key={String(f.archivoId)}>
+                  <td className={a.mute}>{f.nombreArchivo}</td>
+                  <td title={f.huellaHex ?? ''}>{f.huellaHex ?? '—'}</td>
+                  <td><button type="button" className={a.btn} disabled={ocupado} onClick={() => mes && void ejecutar(() => descargarArchivoCierre(mes, f.archivoId, f.nombreArchivo), false)}>Descargar</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className={a.sec}>Meses cerrados</div>
       <div className={a.lista}>
         <table className={a.tabla}>
