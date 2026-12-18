@@ -83,7 +83,7 @@ async function comparar(password: string, usuario: UsuarioLogin | null): Promise
 /**
  * Checks a credential (email or username) + password against the active
  * users and returns a signed JWT with { userId, email, username, rol,
- * debe_cambiar }. Every attempt is audited by sp_vx_login_registrar_resultado,
+ * debe_cambiar }. Every attempt is audited by seguridad.registrar_resultado_login,
  * which also locks a user for 15 minutes after 5 failures.
  * Throws BloqueoError (429) when the IP is locked and AuthError (401) for any
  * other refusal, a locked user included: the answer never tells whether the
@@ -154,7 +154,7 @@ export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_R
 /**
  * The signed-in user changes their own password (mandatory after a
  * temporary one): checks the current password and the policy, stores the
- * new hash with sp_vx_password_cambiar and returns a new token without
+ * new hash with seguridad.cambiar_contrasena and returns a new token without
  * debe_cambiar.
  */
 export async function cambiarPasswordPropia(

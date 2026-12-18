@@ -157,14 +157,6 @@ export const postAsignarNodo = manejar('asignación de nodo', async (req, res) =
   res.json(await svc.asignarNodo(actor(req), mac, d.caja, d.motivo, confirma(req.body), ipDe(req)));
 });
 
-export const postRetirarNodo = manejar('retiro de nodo', async (req, res) => {
-  const mac = leerMac(req.params.mac);
-  const motivo = texto(req.body?.motivo);
-  if (!mac) return rechazar(res, 'La MAC del nodo no es válida (12 caracteres hexadecimales).');
-  if (!motivo) return rechazar(res, 'El motivo es obligatorio.');
-  res.json(await svc.retirarNodo(actor(req), mac, motivo, ipDe(req)));
-});
-
 // ---------- Tomas e inversores ----------
 
 export const postToma = manejar('configuración de toma', async (req, res) => {

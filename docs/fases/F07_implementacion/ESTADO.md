@@ -5,8 +5,33 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (17/12/2026, 4.ª) · cierre de mes desde la consola: commit y despliegue
-**Hecho el 17/12 (3.ª), todo local, SIN commit** (pedir «aprobado»; incluye también `PROPUESTA_NOMBRES.md` y las notas de la 3.ª):
+## Siguiente conversación (18/12/2026) · NOMBRES CLAROS: terminar en local
+**Hecho el 17/12 (4.ª, cortada por créditos a las 15:56):** commit `bbb6964` del cierre de mes. Lista de nombres revisada objeto por objeto
+(`nombres/grupo1…3`) y tabla final `nombres/equivalencias.csv` (274 objetos + SEQUENCE `produccion.ConsecutivoLote`). **Decisiones cerradas (los 9 puntos):**
+- Se queda `Sistemas`: Planta → Sección → Sistema (transporte = línea; proceso = horno/prensa; almacenamiento = compensador/silo; `alimenta_a`) → tramos, CEROS, equipos.
+- `Tramos` = piezas físicas; las 3 funciones de producción «tramo» pasan a «corrida». `AvisosBandeja` = antes `CambiosEstado` (la vista `Bandeja` junta 4 tablas).
+- Se borran `ZonasPlanta`, `sp_vx_medidor_guardar_v2` y el procedimiento de retirar nodo (y la ruta `POST /nodos/:mac/retirar`).
+- Vistas de ubicación vigente: solo renombrar; unificar después (pendiente 33). Resúmenes diarios y mensuales: todos al esquema `planta`.
+- Criterio: procedimientos con verbo, tablas con sustantivo, abreviaturas comunes (id, min, m2, 5Min); sin `sp_vx_`, `fn_vx_`, `vw_`, `_v2`; un esquema por módulo.
+**Estado al 18/12 (todo local, SIN commit, SIN ejecutar):** backend renombrado (`tsc` limpio, 598/598; `dist/` viejo: recompilar antes de desplegar);
+`V089__nombres_claros.sql` escrita (cita `aplicar_procedimientos.ps1`, que no existe); los 199 `R__` sin renombrar (`database/scripts/aplicar_nombres.py`
+escrito, sin correr). `VERTEX_V2` sigue con los nombres viejos: **localhost no sirve hasta aplicar V089** (backend y base no coinciden).
+**Plan aprobado 18/12:** 1) docs (hecho) · 2) agente 09 renombra `R__`, corrige V089 y su guion de aplicación (sin ejecutar) ‖ agente 02 busca restos sin uso
+(solo informe) · 3) Opus revisa diff y V089 · 4) «sí» → agente 13 ensaya en copia de `VERTEX_V2` (V089, procedimientos, tsc, vitest, 139 rutas, cierre de
+mes de prueba; ~15 min) · 5) aplicar en `VERTEX_V2`, el usuario revisa localhost (todas las pestañas y Administración › Cierres) · 6) «aprobado» → commit.
+Después: despliegue al servidor (cierre de mes + nombres) con su «sí».
+**18/12 (hecho, SIN commit):** agente 09 renombró 196 `R__` (formato `R__<esquema>.<nombre>.sql`), borró 3, creó `database/scripts/aplicar_procedimientos.ps1`
+(guarda: solo bases con `planta.Sistemas` y `v2` vacío; reemplaza la guarda `DB_NAME()='VERTEX_V2'` de cada `R__`). Ensayo del agente 13 en copia: halló 2 fallos
+de V089 (COLLATE en tablas temporales; faltaban `v2.vw_ProduccionLoteMes` → `produccion.LoteMes` (R__ nuevo) y `v2.vw_CorridaCajas` → BORRAR) y
+`c3.repository.ts` con el nombre viejo; corregidos (mapa 277 filas). **Aplicado en `VERTEX_V2` local:** respaldo `C:\Users\Public\vertex\VERTEX_V2-antes-V089-20261218.bak`,
+V089 2,9 s, 197 archivos de procedimientos 13 s, 204 objetos válidos (`sp_refreshsqlmodule` 0 errores), `tsc` limpio, 598/598, **rutas 139/0**.
+**Sigue:** el usuario revisa localhost (`INICIAR_VERTEX.cmd`: todas las pestañas, Producción, Administración › Cierres) → «aprobado» commit →
+V090: borrar lo que no tiene uso (lista del agente 02: ~21 procedimientos, 6 funciones, 6 vistas, 3 constantes, guion `retencion-cerrar-mes.ts`;
+conservar `registrar_paro`, `guardar_repuestos_intervencion` y las 4 rutas de sondas/opción de captura) → despliegue al servidor con «sí».
+Detalles menores: cabeceras de los `R__` aún dicen «esquema v2»; nombres de disparadores conservan el nombre viejo de la tabla (p. ej. `TR_ProduccionLotes_no_borrar`).
+
+## (anterior) Siguiente conversación (17/12/2026, 4.ª) · cierre de mes desde la consola: commit y despliegue
+**Hecho el 17/12 (3.ª), todo local; commit `bbb6964` el 17/12** (pedir «aprobado»; incluye también `PROPUESTA_NOMBRES.md` y las notas de la 3.ª):
 - **Backend** (`apps/backend/src/domains/retencion/`): `cierre.service.ts`, `cierre.controller.ts`, `cierre.routes.ts` (montado en `/api/admin`, solo
   ADMINISTRADOR), `drive.ts` (rclone `copyto` + `hashsum sha256 --download`), `carga-masiva.ts` (reimportación por bulk, lotes de 50 000), `retencion.db.ts`
   (`conLoginRetencion`: la restauración corre con el login aparte), pruebas `tests/cierre.spec.ts` y `retencion.spec.ts`. 58/58 vitest, `tsc` limpio.

@@ -85,7 +85,7 @@ describe('GET /api/admin/auditoria', () => {
   it('convierte los días de Colombia a UTC y pasa los parámetros', async () => {
     const r = await request(app).get(`${RUTA}?desde=2026-12-01&hasta=2026-12-01&area=seg&tam=10&desplazar=20&ingresos=0&usuario=ana`).set(admin);
     expect(r.status).toBe(200);
-    expect(ejecutarSp.mock.calls[0][0]).toBe('dbo.sp_vx_auditoria_listar_v2');
+    expect(ejecutarSp.mock.calls[0][0]).toBe('seguridad.listar_auditoria');
     const v = valores();
     expect((v('desde') as Date).toISOString()).toBe('2026-12-01T05:00:00.000Z');
     expect((v('hasta') as Date).toISOString()).toBe('2026-12-02T05:00:00.000Z');

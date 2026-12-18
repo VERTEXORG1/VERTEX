@@ -19,7 +19,7 @@ export class DbUnavailableError extends Error {
 
 const DB_TIMEOUT = 'La base de datos tardó demasiado en responder';
 
-// v2.Equipos.codigo is VARCHAR(30)
+// planta.Equipos.codigo is VARCHAR(30)
 const MAX_CODIGO_LENGTH = 30;
 
 const CONNECTION_ERROR_CODES = new Set([
@@ -60,18 +60,18 @@ export async function findEquipo(codigo: string): Promise<Equipo | null> {
       .input('codigo', sql.VarChar(MAX_CODIGO_LENGTH), codigo)
       .query<Equipo>(`
         SELECT e.codigo, e.nombre, sc.nombre AS area
-        FROM v2.Equipos e
-        JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+        FROM planta.Equipos e
+        JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
         OUTER APPLY (SELECT TOP (1) COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) AS seccion_id
                      FROM (SELECT 1 AS x) d
-                     LEFT JOIN v2.Sistemas sy ON sy.sistema_id = e.sistema_id
-                     LEFT JOIN v2.MovimientosEquipo mv ON mv.equipo_num = e.equipo_num AND mv.hasta IS NULL
-                     LEFT JOIN v2.Ubicaciones ub ON ub.ubicacion_id = mv.ubicacion_id
-                     LEFT JOIN v2.Inversores iv ON iv.inversor_num = mv.inversor_num
-                     LEFT JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-                     LEFT JOIN v2.Sistemas sc2 ON sc2.sistema_id = cj.sistema_id
+                     LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
+                     LEFT JOIN planta.MovimientosEquipo mv ON mv.equipo_num = e.equipo_num AND mv.hasta IS NULL
+                     LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = mv.ubicacion_id
+                     LEFT JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
+                     LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+                     LEFT JOIN planta.Sistemas sc2 ON sc2.sistema_id = cj.sistema_id
                      ORDER BY CASE WHEN COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) IS NULL THEN 1 ELSE 0 END) sec
-        LEFT JOIN v2.Secciones sc ON sc.seccion_id = sec.seccion_id
+        LEFT JOIN planta.Secciones sc ON sc.seccion_id = sec.seccion_id
         WHERE e.codigo = @codigo AND e.activo = 1
       `);
     return result.recordset[0] ?? null;
@@ -95,10 +95,10 @@ export interface EquipoArbol {
   /** true: in no inverter (the mechanics' bench), listed even without readings */
   disponible?: boolean;
   equipo_num: number;
-  /** v2.TiposEquipo.codigo */
+  /** planta.TiposEquipo.codigo */
   perfil: string;
   rol: string | null;
-  /** Code of the current place (v2.Ubicaciones) */
+  /** Code of the current place (planta.Ubicaciones) */
   lugar: string | null;
   tiene_postdata: boolean;
   inversor_num: number | null;
@@ -107,7 +107,7 @@ export interface EquipoArbol {
 
 /**
  * Active CEROS with at least one reading and their current system, box and
- * inverter (dbo.sp_vx_equipos_listar_v2), only those of the sections the
+ * inverter (planta.listar_ceros), only those of the sections the
  * actor can see. Throws DbUnavailableError when SQL Server cannot be reached
  * or does not answer in time.
  */
@@ -115,7 +115,7 @@ export async function findEquipos(actorId: string): Promise<EquipoArbol[]> {
   try {
     const result = await new sql.Request()
       .input('actor_id', sql.UniqueIdentifier, actorId)
-      .execute<EquipoArbol>('dbo.sp_vx_equipos_listar_v2');
+      .execute<EquipoArbol>('planta.listar_ceros');
     return result.recordset;
   } catch (err) {
     const errorBase = errorDeBase(err);
@@ -176,13 +176,13 @@ export interface ResumenEquipo {
   mantenimientos: MantenimientoDetectado[];
 }
 
-/** RAISERROR text of dbo.sp_vx_resumen_estados_v2 for an unknown equipment */
+/** RAISERROR text of planta.resumen_estados for an unknown equipment */
 const SP_EQUIPO_NO_ENCONTRADO = 'Equipo no encontrado.';
 
 type Fila = Record<string, unknown>;
 
 /**
- * Runs dbo.sp_vx_resumen_estados_v2 (database/procedures), where the state
+ * Runs planta.resumen_estados (database/procedures), where the state
  * calculation lives, over a period.
  * Null when the equipment does not exist. Throws DbUnavailableError when SQL
  * Server cannot be reached or does not answer in time.
@@ -199,7 +199,7 @@ async function ejecutarResumenEstados(
       .input('equipo_codigo', sql.VarChar(MAX_CODIGO_LENGTH), codigo)
       .input('detalle', sql.Bit, detalle)
       .input('ciclos', sql.Bit, ciclos)
-      .execute('dbo.sp_vx_resumen_estados_v2');
+      .execute('planta.resumen_estados');
     return result.recordsets as sql.IRecordSet<Fila>[];
   } catch (err) {
     const errorBase = errorDeBase(err);
@@ -213,7 +213,7 @@ const horasDeMinutos = (min: unknown) => Math.round((Number(min) / 60) * 100) / 
 
 /**
  * Hours in each state over a period, from
- * dbo.sp_vx_resumen_estados_v2 (minutes converted to hours).
+ * planta.resumen_estados (minutes converted to hours).
  * Null when the equipment does not exist.
  */
 export async function findResumen(codigo: string, periodo: Periodo): Promise<ResumenEquipo | null> {
@@ -240,7 +240,7 @@ export async function findResumen(codigo: string, periodo: Periodo): Promise<Res
   return { ...cabeceraResumen(r), ciclos, mantenimientos };
 }
 
-/** First result of dbo.sp_vx_resumen_estados_v2: period, record range, hours and current state */
+/** First result of planta.resumen_estados: period, record range, hours and current state */
 function cabeceraResumen(r: Fila) {
   return {
     fecha_referencia: (r.hasta as Date | null) ?? null,
@@ -312,7 +312,7 @@ export interface BloquesEquipo {
 
 /**
  * Consecutive blocks with the same state over a period, newest first, plus
- * the hours per state of the same execution of dbo.sp_vx_resumen_estados_v2:
+ * the hours per state of the same execution of planta.resumen_estados:
  * the cycles chart and the events table come from a single database query,
  * which also returns the whole cycles touching the period.
  * Null when the equipment does not exist.
@@ -360,19 +360,19 @@ export async function findBloques(codigo: string, periodo: Periodo): Promise<Blo
   return { ...cabeceraResumen(r), bloques, ciclos };
 }
 
-/** Battery of the capture prototype mounted on the CERO (v2.LecturasNodo5min.bateria_pct of its box) */
+/** Battery of the capture prototype mounted on the CERO (red.LecturasNodo5Min.bateria_pct of its box) */
 export interface BateriaEquipo {
   /** Latest reading, 0–100 % (null: the prototype has not sent one yet) */
   nivel: number | null;
   /** instante of that reading (null: none) */
   event_time: Date | null;
-  /** v2.Parametros BATERIA_AVISO_PCT: warn at or below it (null: not configured) */
+  /** sistema.Parametros BATERIA_AVISO_PCT: warn at or below it (null: not configured) */
   aviso_pct: number | null;
 }
 
 /**
- * Battery of a CERO: pila_pct of its current BLE beacon (v2.Balizas via
- * v2.AsignacionesEquipo, dec. 55). The box ESP32 battery belongs to Red.
+ * Battery of a CERO: pila_pct of its current BLE beacon (red.Balizas via
+ * planta.AsignacionesEquipo, dec. 55). The box ESP32 battery belongs to Red.
  * nivel is null while the CERO has no beacon or no reading. Null when the
  * equipment does not exist.
  */
@@ -384,13 +384,13 @@ export async function findBateria(codigo: string): Promise<BateriaEquipo | null>
       .input('codigo', sql.VarChar(MAX_CODIGO_LENGTH), codigo)
       .query<{ nivel: number | null; event_time: Date | null; aviso_pct: number | null }>(`
         SELECT b.pila_pct AS nivel, b.ultima_senal AS event_time,
-               TRY_CAST(dbo.fn_vx_parametro_v2('BATERIA_AVISO_PCT', 'GLOBAL', NULL, NULL) AS DECIMAL(9,4)) AS aviso_pct
-        FROM v2.Equipos e
-        JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+               TRY_CAST(sistema.valor_parametro('BATERIA_AVISO_PCT', 'GLOBAL', NULL, NULL) AS DECIMAL(9,4)) AS aviso_pct
+        FROM planta.Equipos e
+        JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
         -- Pila de la baliza BLE vigente del CERO (dec. 55); la batería del ESP32 de la caja es de Red.
         OUTER APPLY (SELECT TOP (1) bz.pila_pct, bz.ultima_senal
-                     FROM v2.AsignacionesEquipo a
-                     JOIN v2.Balizas bz ON bz.baliza_id = a.baliza_id
+                     FROM planta.AsignacionesEquipo a
+                     JOIN red.Balizas bz ON bz.baliza_id = a.baliza_id
                      WHERE a.equipo_num = e.equipo_num AND a.baliza_id IS NOT NULL AND a.hasta IS NULL
                      ORDER BY a.desde DESC) b
         WHERE e.codigo = @codigo AND e.activo = 1
@@ -406,7 +406,7 @@ export async function findBateria(codigo: string): Promise<BateriaEquipo | null>
   }
 }
 
-/** Variables the trend chart can request (v2.Variables.codigo) */
+/** Variables the trend chart can request (red.Variables.codigo) */
 export const VARIABLES_TENDENCIA = [
   'CORRIENTE_MOTOR',
   'TEMPERATURA_MOT',
@@ -449,8 +449,8 @@ export interface MedicionesEquipo {
 /**
  * Average, minimum and maximum of a variable per interval over a period, with the
  * motor running only. The query lives in
- * dbo.sp_vx_tendencia_variable_v2 (database/procedures), which uses the same
- * "running" rule as dbo.sp_vx_resumen_estados_v2. Null when the equipment does
+ * graficas.obtener_tendencia_variable (database/procedures), which uses the same
+ * "running" rule as planta.resumen_estados. Null when the equipment does
  * not exist.
  */
 export async function findMediciones(
@@ -466,7 +466,7 @@ export async function findMediciones(
       .input('actor_id', sql.UniqueIdentifier, actorId)
       .input('equipo_codigo', sql.VarChar(MAX_CODIGO_LENGTH), codigo)
       .input('variable_codigo', sql.VarChar(50), variable)
-      .execute('dbo.sp_vx_tendencia_variable_v2');
+      .execute('graficas.obtener_tendencia_variable');
 
     const recordsets = result.recordsets as sql.IRecordSet<Fila>[];
     // v2 returns no result set when the equipment does not exist or the actor cannot see it

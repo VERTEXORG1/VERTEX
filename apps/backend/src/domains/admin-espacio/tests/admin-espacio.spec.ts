@@ -38,15 +38,15 @@ const DETALLE = [{ cero: 'CERO-001', variable_codigo: 'TEMPERATURA_MOT', hora: n
 beforeEach(() => {
   ejecutarSp.mockReset();
   ejecutarConsulta.mockReset().mockResolvedValue([
-    { tabla: 'LecturasInversor5min', filas: 100, mb: 177.1 },
-    { tabla: 'Paros', filas: 5, mb: 0.6 },
-    { tabla: 'CambiosEstado', filas: 2, mb: 0.1 },
+    { tabla: 'red.LecturasInversor5Min', filas: 100, mb: 177.1 },
+    { tabla: 'bandeja.Paros', filas: 5, mb: 0.6 },
+    { tabla: 'bandeja.AvisosBandeja', filas: 2, mb: 0.1 },
   ]);
   ejecutarSp.mockImplementation(async (nombre: string) => {
-    if (nombre.endsWith('espacio_obtener_v2')) return res([{ datos_usados_mb: 1000, disco_libre_mb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbral_pct: 80, ultima_compilacion: new Date('2026-10-01T00:00:00Z') }]);
-    if (nombre.endsWith('compilaciones_listar_v2')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 10, graficas: 6 }]);
-    if (nombre.endsWith('compilacion_datos_v2')) return res(HORAS, TRAMOS, DETALLE);
-    if (nombre.endsWith('compilacion_mensual_v2')) return res([{ resultado: 'OK' }]);
+    if (nombre.endsWith('obtener_espacio_disco')) return res([{ datos_usados_mb: 1000, disco_libre_mb: null, porcentaje: 12.5, limite: 'LIMITE_10GB', umbral_pct: 80, ultima_compilacion: new Date('2026-10-01T00:00:00Z') }]);
+    if (nombre.endsWith('listar_compilaciones')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 10, graficas: 6 }]);
+    if (nombre.endsWith('obtener_datos_compilacion')) return res(HORAS, TRAMOS, DETALLE);
+    if (nombre.endsWith('compilar_mes')) return res([{ resultado: 'OK' }]);
     return res([{ resultado: 'OK' }]);
   });
 });
@@ -86,7 +86,7 @@ describe('GET /espacio', () => {
 describe('GET /cierres', () => {
   it('une compilaciones con archivos y copias; sin archivos devuelve lista vacía por mes', async () => {
     ejecutarSp.mockImplementation(async (nombre: string) => {
-      if (nombre.endsWith('compilaciones_listar_v2')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'ARCHIVADO', filas_detalle: 10, archivado_en: new Date('2026-11-05T00:00:00Z') }, { mes: new Date('2026-11-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 4 }]);
+      if (nombre.endsWith('listar_compilaciones')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'ARCHIVADO', filas_detalle: 10, archivado_en: new Date('2026-11-05T00:00:00Z') }, { mes: new Date('2026-11-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 4 }]);
       return res(
         [{ archivo_id: 1, mes: new Date('2026-10-01T00:00:00Z'), linea: 2, linea_codigo: 'L2', tipo: 'DATOS_5MIN', nombre_archivo: 'a.vx', huella_hex: 'ABCD', tamano_bytes: 99, filas: 10, copias_requeridas: 4, copias_verificadas: 1, destinos_faltantes: 'USB,CORREO_2' }],
         [{ archivo_id: 1, destino: 'DRIVE', copiado_en: new Date('2026-11-01T00:00:00Z'), verificado_en: new Date('2026-11-01T00:00:00Z'), huella_ok: true, referencia: 'r', nota: null }],
@@ -106,7 +106,7 @@ describe('PUT /espacio/umbral', () => {
   it('guarda el umbral con el actor y el motivo', async () => {
     const r = await request(app).put('/api/admin/espacio/umbral').set(admin).send({ umbralPct: 80, motivo: ' Más espacio libre ' });
     expect(r.status).toBe(200);
-    expect(llamadas()).toEqual(['dbo.sp_vx_retencion_umbral_guardar_v2', 'dbo.sp_vx_espacio_obtener_v2']);
+    expect(llamadas()).toEqual(['retencion.guardar_umbral_purga', 'retencion.obtener_espacio_disco']);
     expect(parametro(0, 'umbral_pct')).toBe(80);
     expect(parametro(0, 'usuario_id')).toBe(ACTOR);
     expect(parametro(0, 'motivo')).toBe('Más espacio libre');
@@ -149,9 +149,9 @@ describe('compilaciones', () => {
     expect(r.status).toBe(200);
     expect(r.body.graficas).toEqual([1, 2, 3, 4, 5, 6]);
     const l = llamadas();
-    expect(l[0]).toBe('dbo.sp_vx_compilacion_mensual_v2');
-    expect(l.filter((n) => n.endsWith('grafica_guardar_v2'))).toHaveLength(6);
-    const i = l.indexOf('dbo.sp_vx_grafica_guardar_v2');
+    expect(l[0]).toBe('retencion.compilar_mes');
+    expect(l.filter((n) => n.endsWith('guardar_grafica_mensual'))).toHaveLength(6);
+    const i = l.indexOf('graficas.guardar_grafica_mensual');
     expect(String(parametro(i, 'svg'))).toContain('Línea 1 · octubre 2026');
   });
 
@@ -262,15 +262,15 @@ describe('tarea diaria', () => {
     const r = await tareaDiaria(new Date('2026-12-02T12:00:00Z'));
     expect(r).toMatchObject({ mes: '2026-11', compilado: true });
     const l = llamadas();
-    expect(l).toContain('dbo.sp_vx_compilacion_mensual_v2');
-    expect(l.filter((n) => n.endsWith('grafica_guardar_v2'))).toHaveLength(6);
-    expect(l[l.length - 1]).toBe('dbo.sp_vx_purga_ejecutar_v2');
+    expect(l).toContain('retencion.compilar_mes');
+    expect(l.filter((n) => n.endsWith('guardar_grafica_mensual'))).toHaveLength(6);
+    expect(l[l.length - 1]).toBe('retencion.ejecutar_purga');
   });
 
   it('si el mes ya está compilado con sus gráficas, solo purga', async () => {
     const r = await tareaDiaria(new Date('2026-11-05T12:00:00Z'));
     expect(r).toMatchObject({ mes: '2026-10', compilado: false });
-    expect(llamadas()).toEqual(['dbo.sp_vx_compilaciones_listar_v2', 'dbo.sp_vx_purga_ejecutar_v2']);
+    expect(llamadas()).toEqual(['retencion.listar_compilaciones', 'retencion.ejecutar_purga']);
     expect(parametro(1, 'forzar')).toBe(false);
   });
 });

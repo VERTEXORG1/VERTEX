@@ -18,3 +18,7 @@ firmware/**/secrets.h
 database/respaldos/
 *.bak
 *.bak.gz
+
+# Archivos de cierre mensual (datos exportados) y caches de Python
+apps/backend/retencion/
+__pycache__/

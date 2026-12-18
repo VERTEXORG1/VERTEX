@@ -4,11 +4,11 @@ import type { OrigenCaso } from './bandeja.types';
 
 /*
  * Bandeja de casos: solo SELECT, todo parametrizado.
- * Cuatro fuentes con la misma forma de fila: v2.CambiosEstado (tipo distinto de LECT_SIN_IDENT), v2.Eventos (inversor, sin POSTURA),
- * v2.CambiosEstado tipo LECT_SIN_IDENT (los avisos de lecturas sin identificar, antes AvisosLecturasSinIdentificar) y v2.Paros.
- * CERO / caja / sistema (linea) / inversor: dbo.fn_vx_conexion_en_v2(<instante del caso>) (vigente en ese instante).
- * Lote: v2.ProduccionLotes con inicio_real <= instante y fin_real NULL o >= instante (el mas reciente).
- * Costo: piezas_prom y area_m2 de la corrida (v2.CorridasLote) del lote; precio PRIMERA de v2.PreciosProducto vigente ese dia.
+ * Cuatro fuentes con la misma forma de fila: bandeja.AvisosBandeja (tipo distinto de LECT_SIN_IDENT), bandeja.EventosInversor (inversor, sin POSTURA),
+ * bandeja.AvisosBandeja tipo LECT_SIN_IDENT (los avisos de lecturas sin identificar, antes AvisosLecturasSinIdentificar) y bandeja.Paros.
+ * CERO / caja / sistema (linea) / inversor: red.conexion_en_instante(<instante del caso>) (vigente en ese instante).
+ * Lote: produccion.Lotes con inicio_real <= instante y fin_real NULL o >= instante (el mas reciente).
+ * Costo: piezas_prom y area_m2 de la corrida (produccion.CorridasLote) del lote; precio PRIMERA de produccion.PreciosProducto vigente ese dia.
  */
 
 export interface FilaCaso {
@@ -52,11 +52,11 @@ export interface FilaCaso {
   lecturas?: number | null;
   /** Solo sobrecargas agrupadas: ultima lectura del caso (fin puede ser NULL si sigue abierto) */
   ultima_lectura?: Date | null;
-  /** Solo sobrecargas agrupadas: 1 si TODOS los eventos del grupo estan cerrados/descartados en v2.CasosGestion */
+  /** Solo sobrecargas agrupadas: 1 si TODOS los eventos del grupo estan cerrados/descartados en bandeja.CasosGestion */
   todos_cerrados?: boolean | number | null;
   /** 1 si el caso no tenia equipo y un usuario le asigno el CERO desde la Bandeja (caja y linea siguen siendo las medidas) */
   cero_asignado?: boolean | number | null;
-  /** v2.CasosGestion.estado (PENDIENTE|REVISION|CERRADO|DESCARTADO) o null si no hay fila */
+  /** bandeja.CasosGestion.estado (PENDIENTE|REVISION|CERRADO|DESCARTADO) o null si no hay fila */
   g_estado?: string | null;
   g_nota?: string | null;
   /** Autor y fecha del cierre: de CasosGestion o, sin fila, de Paros/CambiosEstado */
@@ -92,30 +92,30 @@ const EXPR_METRICA: Record<Exclude<MetricaSerie, 'nodo'>, string> = {
 
 /** Rol, lote, precio y datos de costo del instante X (alias de la fila base: eq, f, ln). */
 const apply = (x: string) => `
-OUTER APPLY (SELECT TOP 1 r.rol FROM v2.AsignacionesEquipo r
+OUTER APPLY (SELECT TOP 1 r.rol FROM planta.AsignacionesEquipo r
              WHERE r.equipo_num = COALESCE(eq.equipo_num, g.equipo_num_asignado) AND r.rol IS NOT NULL AND r.desde <= ${x} AND (r.hasta IS NULL OR r.hasta > ${x})
              ORDER BY r.desde DESC) rl
 OUTER APPLY (SELECT TOP 1 pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pp.nombre AS producto, pf.codigo AS formato
-             FROM v2.ProduccionLotes pl
-             LEFT JOIN v2.ProduccionProductos pp ON pp.producto_id = pl.producto_id
-             LEFT JOIN v2.ProduccionFormatos pf ON pf.formato_id = pl.formato_id
+             FROM produccion.Lotes pl
+             LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
+             LEFT JOIN produccion.Formatos pf ON pf.formato_id = pl.formato_id
              WHERE pl.sistema_id = ln.sistema_id AND pl.inicio_real IS NOT NULL
                AND pl.inicio_real <= ${x} AND (pl.fin_real IS NULL OR pl.fin_real >= ${x})
              ORDER BY pl.inicio_real DESC) lt
-OUTER APPLY (SELECT TOP 1 tr.piezas_prom, tr.area_m2 FROM v2.CorridasLote tr
+OUTER APPLY (SELECT TOP 1 tr.piezas_prom, tr.area_m2 FROM produccion.CorridasLote tr
              WHERE tr.lote_id = lt.lote_id AND tr.inicio_real <= ${x}
              ORDER BY tr.inicio_real DESC) tc
-OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM v2.PreciosProducto pr
-             JOIN v2.Catalogos cq ON cq.catalogo_id = pr.calidad_catalogo_id AND cq.catalogo = 'CALIDAD_PRODUCTO' AND cq.codigo = 'PRIMERA'
+OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM produccion.PreciosProducto pr
+             JOIN sistema.Catalogos cq ON cq.catalogo_id = pr.calidad_catalogo_id AND cq.catalogo = 'CALIDAD_PRODUCTO' AND cq.codigo = 'PRIMERA'
              WHERE pr.producto_id = lt.producto_id AND (pr.formato_id IS NULL OR pr.formato_id = lt.formato_id)
                AND pr.desde <= CAST(${x} AS DATE) AND (pr.hasta IS NULL OR pr.hasta >= CAST(${x} AS DATE))
              ORDER BY pr.desde DESC) pc`;
 
 /**
  * Conexion (caja, linea, posicion) de cada fila de una fuente, resuelta ANTES de la consulta principal en #f (una fila por clave `k`).
- * Con equipo se usa fn_vx_conexion_en_equipo_v2 (~1 ms). Si la fila se ubica por inversor, basta saber que habia un equipo conectado a ese
+ * Con equipo se usa red.conexion_en_instante_de_equipo (~1 ms). Si la fila se ubica por inversor, basta saber que habia un equipo conectado a ese
  * inversor (la caja, la linea y la posicion son del inversor): se prueba el ultimo que leyo ahi y, si ya no estaba, los equipos cuya ultima lectura a esa hora era de ese inversor.
- * Antes se armaba la foto de toda la planta (fn_vx_conexion_en_v2) por cada fila: ~40 ms por paro.
+ * Antes se armaba la foto de toda la planta (red.conexion_en_instante) por cada fila: ~40 ms por paro.
  */
 interface BaseConexion { tabla: string; alias: string; clave: string; x: string; modo: 'equipo' | 'inversor' }
 const COLS_F = 'c.caja_num, c.caja_codigo, c.sistema_id, c.posicion_en_caja';
@@ -126,41 +126,41 @@ function previaConexion(b: BaseConexion, donde: string): string {
   return `
 SET NOCOUNT ON;
 SELECT ${b.alias}.${b.clave} AS k, CAST(${b.x} AS DATETIME2(3)) AS t, ${b.alias}.equipo_num AS e, ${b.alias}.inversor_num AS i INTO #k
-FROM ${b.tabla} ${b.alias} LEFT JOIN v2.Equipos eq ON eq.equipo_num = ${b.alias}.equipo_num
+FROM ${b.tabla} ${b.alias} LEFT JOIN planta.Equipos eq ON eq.equipo_num = ${b.alias}.equipo_num
 WHERE ${donde};
 SELECT k.k, ${COLS_F} INTO #f
-FROM #k k CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, k.e) c WHERE k.e IS NOT NULL AND ${coincide};
+FROM #k k CROSS APPLY red.conexion_en_instante_de_equipo(k.t, k.e) c WHERE k.e IS NOT NULL AND ${coincide};
 INSERT #f SELECT k.k, ${COLS_F}
 FROM #k k
-CROSS APPLY (SELECT TOP 1 li.equipo_num FROM v2.LecturasInversor5min li
+CROSS APPLY (SELECT TOP 1 li.equipo_num FROM red.LecturasInversor5Min li
              WHERE li.inversor_num = k.i AND li.instante <= k.t AND li.equipo_num IS NOT NULL ORDER BY li.instante DESC) u
-CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, u.equipo_num) c
+CROSS APPLY red.conexion_en_instante_de_equipo(k.t, u.equipo_num) c
 WHERE ${porInversor} AND c.inversor_num = k.i AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
 IF EXISTS (SELECT 1 FROM #k k WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k))
 BEGIN
   SELECT m.t, a.inversor_num AS i, eq.equipo_num AS e INTO #c
   FROM (SELECT DISTINCT k.t FROM #k k WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k)) m
-  CROSS JOIN v2.Equipos eq
-  CROSS APPLY (SELECT TOP 1 li.inversor_num FROM v2.LecturasInversor5min li
+  CROSS JOIN planta.Equipos eq
+  CROSS APPLY (SELECT TOP 1 li.inversor_num FROM red.LecturasInversor5Min li
                WHERE li.equipo_num = eq.equipo_num AND li.instante <= m.t ORDER BY li.instante DESC) a
   WHERE eq.activo = 1;
   INSERT #f SELECT k.k, ${COLS_F}
   FROM #k k
-  CROSS APPLY (SELECT TOP 1 x.* FROM #c q CROSS APPLY dbo.fn_vx_conexion_en_equipo_v2(k.t, q.e) x WHERE q.t = k.t AND q.i = k.i AND x.inversor_num = k.i) c
+  CROSS APPLY (SELECT TOP 1 x.* FROM #c q CROSS APPLY red.conexion_en_instante_de_equipo(k.t, q.e) x WHERE q.t = k.t AND q.i = k.i AND x.inversor_num = k.i) c
   WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
 END;
 `;
 }
 
 /**
- * Gestion del caso (v2.CasosGestion, PK origen+clave: la clave se convierte a BIGINT del lado del caso para que el JOIN use la PK).
+ * Gestion del caso (bandeja.CasosGestion, PK origen+clave: la clave se convierte a BIGINT del lado del caso para que el JOIN use la PK).
  * em = CERO asignado por un usuario a un caso sin equipo (caja y linea no cambian: alli se midio); cu = autor del cierre.
  * `usuarioAlt` = autor de la clasificacion vieja (Paros / CambiosEstado) cuando no hay fila de gestion.
  */
 const gestion = (o2: string, clave: string, x: string, usuarioAlt: string) => `
-LEFT JOIN v2.CasosGestion g ON g.origen = '${o2}' AND g.clave = CAST(${clave} AS BIGINT)
-LEFT JOIN v2.Equipos em ON em.equipo_num = g.equipo_num_asignado
-LEFT JOIN v2.Usuarios cu ON cu.usuario_id = COALESCE(g.usuario_id, ${usuarioAlt})`;
+LEFT JOIN bandeja.CasosGestion g ON g.origen = '${o2}' AND g.clave = CAST(${clave} AS BIGINT)
+LEFT JOIN planta.Equipos em ON em.equipo_num = g.equipo_num_asignado
+LEFT JOIN seguridad.Usuarios cu ON cu.usuario_id = COALESCE(g.usuario_id, ${usuarioAlt})`;
 /** Columnas de gestion/cierre (mismas en las cuatro fuentes); `enAlt` = fecha de la clasificacion vieja. */
 const colsGestion = (usuarioAlt: string, enAlt: string) => `
        g.estado AS g_estado, g.nota AS g_nota, COALESCE(g.gestionado_en, ${enAlt}) AS cierre_en,
@@ -170,7 +170,7 @@ const SIN_FECHA = 'CAST(NULL AS DATETIME2(3))';
 const ESTADOS_CERRADOS = `('CERRADO', 'DESCARTADO')`;
 /** El caso ya fue cerrado/descartado desde la Bandeja (para no arrastrarlo como abierto de periodos anteriores). */
 const gestionCerrada = (o2: string, clave: string) =>
-  `EXISTS (SELECT 1 FROM v2.CasosGestion gx WHERE gx.origen = '${o2}' AND gx.clave = CAST(${clave} AS BIGINT) AND gx.estado IN ${ESTADOS_CERRADOS})`;
+  `EXISTS (SELECT 1 FROM bandeja.CasosGestion gx WHERE gx.origen = '${o2}' AND gx.clave = CAST(${clave} AS BIGINT) AND gx.estado IN ${ESTADOS_CERRADOS})`;
 
 /** Columnas comunes que salen del apply y de eq / f / ln (cada fuente completa las suyas). */
 const COMUNES = `
@@ -181,7 +181,7 @@ const COMUNES = `
        tc.piezas_prom AS piezas_min, tc.area_m2`;
 
 /** Eventos del inversor; `base` y `extra` permiten usar la misma consulta sobre las sobrecargas ya agrupadas. */
-const eventoInversor = (donde: string, base = 'v2.Eventos', extra = '', agrupada = false): string => `
+const eventoInversor = (donde: string, base = 'bandeja.EventosInversor', extra = '', agrupada = false): string => `
 SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, e.instante AS instante, e.fin AS fin,
        e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw,
        CAST(${agrupada ? 'ISNULL(e.todos_cerrados, 0)' : `CASE WHEN g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END`} AS BIT) AS resuelto,
@@ -191,11 +191,11 @@ SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, 
        cf.sigla AS falla_sigla, cf.descripcion AS falla_descripcion,
        e.equipo_num, e.inversor_num, ${COMUNES},${colsGestion(SIN_USUARIO, SIN_FECHA)}${extra}
 FROM ${base} e
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = e.equipo_num${gestion('EV', 'e.evento_id', 'e.instante', SIN_USUARIO)}
-LEFT JOIN v2.CodigosFalla cf ON cf.codigo_falla_id = e.codigo_falla_id
-LEFT JOIN v2.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
+LEFT JOIN planta.Equipos eq ON eq.equipo_num = e.equipo_num${gestion('EV', 'e.evento_id', 'e.instante', SIN_USUARIO)}
+LEFT JOIN red.CodigosFallaInversor cf ON cf.codigo_falla_id = e.codigo_falla_id
+LEFT JOIN sistema.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
 LEFT JOIN #f f ON f.k = e.evento_id
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
+LEFT JOIN planta.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('e.instante')}
 WHERE e.tipo <> 'POSTURA' AND ${donde}`;
 
@@ -210,10 +210,10 @@ SELECT 'CAMBIO_ESTADO' AS origen, CONVERT(VARCHAR(36), ce.cambio_num) AS clave, 
        CAST(NULL AS VARCHAR(16)) AS origen_frecuencia, CAST(NULL AS NVARCHAR(200)) AS motivo, CAST(NULL AS DECIMAL(9,2)) AS caudal_lh,
        CAST(NULL AS NVARCHAR(30)) AS falla_sigla, CAST(NULL AS NVARCHAR(200)) AS falla_descripcion,
        eq.equipo_num, CAST(NULL AS SMALLINT) AS inversor_num, ${COMUNES},${colsGestion('ce.clasificado_usuario_id', 'ce.clasificado_en')}
-FROM v2.CambiosEstado ce
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = ce.equipo_num${gestion('CE', 'ce.cambio_num', 'ce.detectado_en', 'ce.clasificado_usuario_id')}
+FROM bandeja.AvisosBandeja ce
+LEFT JOIN planta.Equipos eq ON eq.equipo_num = ce.equipo_num${gestion('CE', 'ce.cambio_num', 'ce.detectado_en', 'ce.clasificado_usuario_id')}
 LEFT JOIN #f f ON f.k = ce.cambio_num
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = f.sistema_id
+LEFT JOIN planta.Sistemas ln ON ln.sistema_id = f.sistema_id
 ${apply('ce.detectado_en')}
 WHERE ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ${donde}`,
 
@@ -235,11 +235,11 @@ SELECT 'AVISO_SIN_IDENTIFICAR' AS origen, CONVERT(VARCHAR(36), av.cambio_num) AS
        ln.numero AS linea, iv.posicion_en_caja AS posicion_en_caja,
        rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
        tc.piezas_prom AS piezas_min, tc.area_m2,${colsGestion('av.clasificado_usuario_id', 'av.clasificado_en')}
-FROM v2.CambiosEstado av
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = av.equipo_num${gestion('AV', 'av.cambio_num', 'av.desde', 'av.clasificado_usuario_id')}
-LEFT JOIN v2.Cajas cj ON cj.caja_num = av.caja_num
-LEFT JOIN v2.Inversores iv ON iv.inversor_num = av.inversor_num
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id
+FROM bandeja.AvisosBandeja av
+LEFT JOIN planta.Equipos eq ON eq.equipo_num = av.equipo_num${gestion('AV', 'av.cambio_num', 'av.desde', 'av.clasificado_usuario_id')}
+LEFT JOIN red.Cajas cj ON cj.caja_num = av.caja_num
+LEFT JOIN red.Inversores iv ON iv.inversor_num = av.inversor_num
+LEFT JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id
 ${apply('av.desde')}
 WHERE av.tipo = 'LECT_SIN_IDENT' AND ${donde}`,
 
@@ -258,22 +258,22 @@ SELECT 'PARO' AS origen, CONVERT(VARCHAR(36), p.paro_id) AS clave, p.inicio AS i
        COALESCE(f.caja_codigo, cj.codigo) AS caja, ln.numero AS linea,
        f.posicion_en_caja AS posicion_en_caja, rl.rol, lt.codigo AS lote_codigo, lt.producto, lt.formato, pc.cop_m2 AS precio_m2,
        tc.piezas_prom AS piezas_min, tc.area_m2,${colsGestion('p.clasificado_por', 'p.clasificado_en')}
-FROM v2.Paros p
-LEFT JOIN v2.Equipos eq ON eq.equipo_num = p.equipo_num${gestion('PA', 'p.paro_id', 'p.inicio', 'p.clasificado_por')}
-LEFT JOIN v2.CausasParo cz ON cz.causa_id = COALESCE(g.causa_id, p.causa_id, p.causa_sugerida_id)
+FROM bandeja.Paros p
+LEFT JOIN planta.Equipos eq ON eq.equipo_num = p.equipo_num${gestion('PA', 'p.paro_id', 'p.inicio', 'p.clasificado_por')}
+LEFT JOIN bandeja.CausasParo cz ON cz.causa_id = COALESCE(g.causa_id, p.causa_id, p.causa_sugerida_id)
 LEFT JOIN #f f ON f.k = p.paro_id
-LEFT JOIN v2.Cajas cj ON cj.caja_num = p.caja_num
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = COALESCE(f.sistema_id, p.sistema_id, cj.sistema_id)
+LEFT JOIN red.Cajas cj ON cj.caja_num = p.caja_num
+LEFT JOIN planta.Sistemas ln ON ln.sistema_id = COALESCE(f.sistema_id, p.sistema_id, cj.sistema_id)
 ${apply('p.inicio')}
 WHERE ${donde}`,
 };
 
 /** Tabla y reglas de conexion de cada fuente; AVISO_SIN_IDENTIFICAR trae su propia caja y no la necesita. */
 const BASES: Record<OrigenCaso, BaseConexion | null> = {
-  CAMBIO_ESTADO: { tabla: 'v2.CambiosEstado', alias: 'ce', clave: 'cambio_num', x: 'ce.detectado_en', modo: 'inversor' },
-  EVENTO_INVERSOR: { tabla: 'v2.Eventos', alias: 'e', clave: 'evento_id', x: 'e.instante', modo: 'equipo' },
+  CAMBIO_ESTADO: { tabla: 'bandeja.AvisosBandeja', alias: 'ce', clave: 'cambio_num', x: 'ce.detectado_en', modo: 'inversor' },
+  EVENTO_INVERSOR: { tabla: 'bandeja.EventosInversor', alias: 'e', clave: 'evento_id', x: 'e.instante', modo: 'equipo' },
   AVISO_SIN_IDENTIFICAR: null,
-  PARO: { tabla: 'v2.Paros', alias: 'p', clave: 'paro_id', x: 'p.inicio', modo: 'inversor' },
+  PARO: { tabla: 'bandeja.Paros', alias: 'p', clave: 'paro_id', x: 'p.inicio', modo: 'inversor' },
 };
 const previa = (o: OrigenCaso, donde: string): string => (BASES[o] ? previaConexion(BASES[o]!, donde) : '');
 
@@ -292,12 +292,12 @@ const POR_CLAVE: Record<OrigenCaso, string> = {
 };
 const ORIGENES = Object.keys(FUENTES) as OrigenCaso[];
 
-const SQL_CAUSAS = `SELECT causa_id, codigo, nombre FROM v2.CausasParo WHERE activo = 1 ORDER BY causa_id`;
+const SQL_CAUSAS = `SELECT causa_id, codigo, nombre FROM bandeja.CausasParo WHERE activo = 1 ORDER BY causa_id`;
 // Motor montado en el equipo al instante (AsignacionesEquipo con motor_id, antes EquipoMotorHistorial).
 const SQL_NOMINAL = `
 SELECT TOP 1 m.corriente_nominal_a AS nominal
-FROM v2.AsignacionesEquipo h
-JOIN v2.Motores m ON m.motor_id = h.motor_id
+FROM planta.AsignacionesEquipo h
+JOIN mantenimiento.Motores m ON m.motor_id = h.motor_id
 WHERE h.equipo_num = @equipo_num AND h.motor_id IS NOT NULL AND h.desde <= @instante AND (h.hasta IS NULL OR h.hasta > @instante)
 ORDER BY h.desde DESC`;
 
@@ -324,12 +324,12 @@ const SOBRECARGAS_AGRUPADAS = `(
       FROM (
         SELECT v.evento_id, v.instante, v.tipo, v.valor_antes, v.valor_despues, v.origen_frecuencia, v.caudal_lh, v.codigo_falla_id,
                v.motivo_valor_id, v.equipo_num, v.inversor_num,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.CasosGestion gv WHERE gv.origen = 'EV' AND gv.clave = CAST(v.evento_id AS BIGINT)
+               CASE WHEN EXISTS (SELECT 1 FROM bandeja.CasosGestion gv WHERE gv.origen = 'EV' AND gv.clave = CAST(v.evento_id AS BIGINT)
                                    AND gv.estado IN ${ESTADOS_CERRADOS}) THEN 1 ELSE 0 END AS cerrado,
                CASE WHEN LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id) IS NULL
                          OR DATEDIFF(SECOND, LAG(v.instante) OVER (PARTITION BY v.inversor_num, v.equipo_num ORDER BY v.instante, v.evento_id), v.instante) > @corte * 60
                     THEN 1 ELSE 0 END AS nuevo
-        FROM v2.Eventos v
+        FROM bandeja.EventosInversor v
         WHERE v.tipo = 'SOBRECARGA' AND v.instante >= DATEADD(DAY, -1, @desde) AND v.instante < @hasta
       ) s
     ) k
@@ -337,9 +337,9 @@ const SOBRECARGAS_AGRUPADAS = `(
   WHERE g.ord = 1 AND g.ultima >= @desde
 )`;
 const EXTRA_SOBRECARGA = ', e.lecturas, e.ultima_lectura';
-/** Filtro por CERO: el medido o, si no hay, el asignado (o2/clave identifican la fila en v2.CasosGestion). */
+/** Filtro por CERO: el medido o, si no hay, el asignado (o2/clave identifican la fila en bandeja.CasosGestion). */
 const filtroCero = (o2: string, clave: string) =>
-  `COALESCE(eq.codigo, (SELECT TOP 1 em2.codigo FROM v2.CasosGestion g2 JOIN v2.Equipos em2 ON em2.equipo_num = g2.equipo_num_asignado
+  `COALESCE(eq.codigo, (SELECT TOP 1 em2.codigo FROM bandeja.CasosGestion g2 JOIN planta.Equipos em2 ON em2.equipo_num = g2.equipo_num_asignado
             WHERE g2.origen = '${o2}' AND g2.clave = CAST(${clave} AS BIGINT))) = @cero`;
 const CLAVE_CERO: Record<OrigenCaso, [string, string]> = {
   CAMBIO_ESTADO: ['CE', 'ce.cambio_num'],
@@ -387,7 +387,7 @@ export async function leerCorteSobrecarga(): Promise<string | null> {
   try {
     const f = (
       await new sql.Request().query(`
-SELECT TOP 1 valor FROM v2.Parametros
+SELECT TOP 1 valor FROM sistema.Parametros
 WHERE clave = 'SOBRECARGA_CORTE_MIN' AND ambito = 'GLOBAL'
   AND vigente_desde <= SYSUTCDATETIME() AND (vigente_hasta IS NULL OR vigente_hasta > SYSUTCDATETIME())
 ORDER BY vigente_desde DESC, parametro_num DESC`)
@@ -429,7 +429,7 @@ export async function corrienteNominal(equipoNum: number, instante: Date): Promi
   }
 }
 
-/** Puntos de v2.LecturasInversor5min (PK instante, inversor_num) en [desde, hasta]; 'nodo' = lecturas por ventana de la caja. */
+/** Puntos de red.LecturasInversor5Min (PK instante, inversor_num) en [desde, hasta]; 'nodo' = lecturas por ventana de la caja. */
 export async function leerSerie(c: ConsultaSerie): Promise<{ t: Date; v: number | null }[]> {
   try {
     const rq = new sql.Request();
@@ -439,8 +439,8 @@ export async function leerSerie(c: ConsultaSerie): Promise<{ t: Date; v: number 
     if (c.metrica === 'nodo') {
       if (c.cajaNum == null) return [];
       rq.input('caja_num', sql.SmallInt, c.cajaNum);
-      texto = `SELECT l.instante AS t, CAST(COUNT(*) AS FLOAT) AS v FROM v2.LecturasInversor5min l
-               WHERE l.inversor_num IN (SELECT iv.inversor_num FROM v2.Inversores iv WHERE iv.caja_num = @caja_num)
+      texto = `SELECT l.instante AS t, CAST(COUNT(*) AS FLOAT) AS v FROM red.LecturasInversor5Min l
+               WHERE l.inversor_num IN (SELECT iv.inversor_num FROM red.Inversores iv WHERE iv.caja_num = @caja_num)
                  AND l.instante >= @desde AND l.instante <= @hasta
                GROUP BY l.instante ORDER BY l.instante`;
     } else {
@@ -454,7 +454,7 @@ export async function leerSerie(c: ConsultaSerie): Promise<{ t: Date; v: number 
       } else {
         return [];
       }
-      texto = `SELECT l.instante AS t, ${EXPR_METRICA[c.metrica]} AS v FROM v2.LecturasInversor5min l
+      texto = `SELECT l.instante AS t, ${EXPR_METRICA[c.metrica]} AS v FROM red.LecturasInversor5Min l
                WHERE ${filtro} AND l.instante >= @desde AND l.instante <= @hasta ORDER BY l.instante`;
     }
     return (await rq.query(texto)).recordset as unknown as { t: Date; v: number | null }[];
@@ -477,7 +477,7 @@ export interface ParamsGestion {
 }
 
 /**
- * Ejecuta dbo.sp_vx_caso_gestionar_v2. Puede devolver varios resultados: el bueno es la ULTIMA fila del ULTIMO recordset.
+ * Ejecuta bandeja.gestionar_caso. Puede devolver varios resultados: el bueno es la ULTIMA fila del ULTIMO recordset.
  * Los THROW 50400/50403/50404/50409 llegan como sql.RequestError (los traduce el servicio).
  */
 export async function gestionarCaso(p: ParamsGestion): Promise<Record<string, unknown> | null> {
@@ -492,7 +492,7 @@ export async function gestionarCaso(p: ParamsGestion): Promise<Record<string, un
     rq.input('equipo_destino', sql.VarChar(30), p.equipoDestino);
     rq.input('hasta', sql.DateTime2(3), p.hasta);
     rq.input('ip_origen', sql.VarChar(45), p.ip);
-    const r = await rq.execute('dbo.sp_vx_caso_gestionar_v2');
+    const r = await rq.execute('bandeja.gestionar_caso');
     const sets = (r.recordsets as unknown as Record<string, unknown>[][]) ?? [];
     const ultimo = sets.length ? sets[sets.length - 1] : (r.recordset as unknown as Record<string, unknown>[]) ?? [];
     return ultimo && ultimo.length ? ultimo[ultimo.length - 1]! : null;

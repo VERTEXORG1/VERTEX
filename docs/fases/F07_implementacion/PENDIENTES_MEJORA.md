@@ -37,6 +37,7 @@ al terminar el avance se toman uno por uno.
 | 30 | 12/12 | Verificador mensual | Ajustar `verificar_minado_mes.sql` a lo aceptado: CEROS giran en paros de línea, STANDBY abierto legítimo, cruce y correctivo en meses distintos. |
 | 31 | 13/12 | Cálculo de estados › tramos T al recalcular | Al recalcular con @completo=1 cambia el número de tramos T (equipo 154: 35 → 1; 155: 43 → 59), igual en el viejo y en v2: la clasificación de tramos no es estable entre el cálculo incremental y el completo. Revisar la regla. | Verificador v2 13/12 |
 | 32 | 13/12 | cambios_estado_listar v2 | Con @limite=5 la vieja devuelve 96 líneas y la v2 160 (probable historial con LECT_SIN_IDENT y EventosRed); confirmar al pasar el backend el día 4. | Verificador v2 13/12 |
+| 33 | 18/12 | Vistas de ubicación vigente | `EquipoLugarVigente` y `UbicacionCeroVigente` responden lo mismo (dónde está cada CERO: sonda → baliza → anotación → disponibles) por caminos distintos. Decidido 17/12: en el cambio de nombres solo se renombran; después dejar una sola. | Nombres claros (17/12) |
 
 ## Día 5 frontend v2 (13/12/2026, 32.ª) — decidir al final
 - ~~Usuarios: «+ Agregar» con 405~~ — resuelto 13/12 (33.ª): el botón ya no se muestra en Usuarios (`Tablas.tsx`).

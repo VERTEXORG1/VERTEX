@@ -77,7 +77,7 @@ export interface CasoBandeja {
   frecuencia: CambioFrecuencia | null;
   lote: LoteCaso | null;
   costo: CostoCaso;
-  /** El caso esta en revision (v2.CasosGestion.estado REVISION) y no cerrado */
+  /** El caso esta en revision (bandeja.CasosGestion.estado REVISION) y no cerrado */
   enRevision: boolean;
   /** Quien y cuando lo cerro/anoto; null si nadie lo ha tocado */
   cierre: CierreCaso | null;

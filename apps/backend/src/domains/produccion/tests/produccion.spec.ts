@@ -34,9 +34,9 @@ beforeEach(() => {
   verificarPasswordPropia.mockReset();
   verificarPasswordPropia.mockResolvedValue(undefined);
   ejecutarSp.mockImplementation(async (nombre: string) => {
-    if (nombre.endsWith('horas_confirmar_v2')) return res([{ confirmadas: 0, sellados: 0 }]);
-    if (nombre.endsWith('lotes_listar_v2')) return res([{ lote_id: 1, codigo: 'LT-00001' }], [{ m2_programados: 3200 }]);
-    if (nombre.endsWith('lote_detalle_v2'))
+    if (nombre.endsWith('confirmar_horas_corridas')) return res([{ confirmadas: 0, sellados: 0 }]);
+    if (nombre.endsWith('listar_lotes')) return res([{ lote_id: 1, codigo: 'LT-00001' }], [{ m2_programados: 3200 }]);
+    if (nombre.endsWith('obtener_detalle_lote'))
       return res(
         [{ lote_id: 1, codigo: 'LT-00001' }],
         [{ tramo_id: 7, numero: 1 }, { tramo_id: 8, numero: 2 }],
@@ -47,8 +47,8 @@ beforeEach(() => {
         [],
         [{ m2_programados: 4300.5, piezas: 200, m2_primera: 3050 }],
       );
-    if (nombre.endsWith('programa_cargar_v2')) return res([{ filas: 1, validas: 1 }], [{ fila: 2, estado: 'VALIDA' }]);
-    if (nombre.endsWith('config_leer_v2')) return res([{ clave: 'PROD_HUECO_MAX_MIN', valor: '15' }]);
+    if (nombre.endsWith('cargar_programa')) return res([{ filas: 1, validas: 1 }], [{ fila: 2, estado: 'VALIDA' }]);
+    if (nombre.endsWith('leer_umbrales_programa')) return res([{ clave: 'PROD_HUECO_MAX_MIN', valor: '15' }]);
     return res([{ ok: 1 }]);
   });
 });
@@ -78,7 +78,7 @@ describe('GET /lotes', () => {
   it('confirma horas, pasa filtros y devuelve lotes y recuadros', async () => {
     const r = await request(app).get('/api/produccion/lotes?linea=3&estado=en proceso').set(director);
     expect(r.status).toBe(200);
-    expect(llamadas()).toEqual(['dbo.sp_vx_produccion_horas_confirmar_v2', 'dbo.sp_vx_produccion_lotes_listar_v2']);
+    expect(llamadas()).toEqual(['produccion.confirmar_horas_corridas', 'produccion.listar_lotes']);
     expect(parametro(1, 'linea')).toBe(3);
     expect(parametro(1, 'estado')).toBe('EN_PROCESO');
     expect(r.body).toEqual({ lotes: [{ lote_id: 1, codigo: 'LT-00001' }], recuadros: { m2_programados: 3200 } });
@@ -112,7 +112,7 @@ describe('GET /lotes/:id', () => {
 
   it('404 del procedimiento y 400 con id inválido', async () => {
     ejecutarSp.mockImplementation(async (n: string) => {
-      if (n.endsWith('horas_confirmar_v2')) return res([{}]);
+      if (n.endsWith('confirmar_horas_corridas')) return res([{}]);
       throw new PlantaError(404, 'El lote no existe.', null);
     });
     expect((await request(app).get('/api/produccion/lotes/99').set(director)).status).toBe(404);
@@ -162,7 +162,7 @@ describe('POST /lotes/:id/accion', () => {
   it('pide la clave, ejecuta la acción y confirma la hora', async () => {
     const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: '  Arranque del lote  ', password_actual: 'x' });
     expect(r.status).toBe(200);
-    expect(llamadas()).toEqual(['dbo.sp_vx_produccion_lote_accion_v2', 'dbo.sp_vx_produccion_horas_confirmar_v2']);
+    expect(llamadas()).toEqual(['produccion.cambiar_estado_lote', 'produccion.confirmar_horas_corridas']);
     expect(parametro(0, 'accion')).toBe('INICIAR');
     expect(parametro(0, 'nota')).toBe('Arranque del lote');
     expect(parametro(0, 'lote_id')).toBe(5);
@@ -233,7 +233,7 @@ describe('PUT /programa/:id', () => {
     const r = await request(app).put(ruta).set(director).send({ ...ok, cambios, agregar: [{ producto: 'X' }], horas_turno: 8, rendimiento_pct: 85.5 });
     expect(r.status).toBe(200);
     expect(verificarPasswordPropia).toHaveBeenCalled();
-    expect(llamadas()[0]).toBe('dbo.sp_vx_programa_modificar_v2');
+    expect(llamadas()[0]).toBe('produccion.modificar_programa');
     expect(parametro(0, 'actor_id')).toBe(ACTOR);
     expect(parametro(0, 'programa_id')).toBe(5);
     expect(parametro(0, 'motivo')).toBe('Se adelanta el lanzamiento');

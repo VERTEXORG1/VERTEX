@@ -143,7 +143,7 @@ export const ORDEN_ESTADOS: EstadoCero[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'M
 /** `variables`: solo en EVENTO, las que lo causaron */
 export interface Bloque { estado: EstadoCero; inicio: Date; fin: Date; variables?: string[] }
 
-/** Variable que causó el evento, según el grupo de su código (v2.CodigosFalla) */
+/** Variable que causó el evento, según el grupo de su código (red.CodigosFallaInversor) */
 const VARIABLE_GRUPO: Record<string, string> = {
   TERMICA: 'Temperatura', SOBRECORRIENTE: 'Corriente', SOBRECARGA: 'Sobrecarga', TENSION: 'Voltaje', COMUNICACION: 'Comunicación',
 };

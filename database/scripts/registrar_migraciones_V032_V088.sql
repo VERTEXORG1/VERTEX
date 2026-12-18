@@ -1,9 +1,9 @@
--- Registra en v2.schema_migrations las migraciones V032-V088 que se aplicaron sin anotarse (17/12/2026).
+-- Registra en sistema.MigracionesAplicadas las migraciones V032-V088 que se aplicaron sin anotarse (17/12/2026).
 -- Solo bitácora: no cambia esquema ni datos. Idempotente. Requiere V086 aplicada (bitácora en v2).
 -- Uso: sqlcmd ... -d <base> -i database/scripts/registrar_migraciones_V032_V088.sql
 SET NOCOUNT ON; SET XACT_ABORT ON;
 IF DB_NAME() NOT IN (N'VERTEX_V2', N'VERTEX_DEMO') THROW 50900, N'Base no permitida.', 1;
-IF OBJECT_ID(N'v2.schema_migrations', N'U') IS NULL THROW 50901, N'Falta V086: la bitácora no está en v2.', 1;
+IF OBJECT_ID(N'sistema.MigracionesAplicadas', N'U') IS NULL THROW 50901, N'Falta V086: la bitácora no está en v2.', 1;
 
 DECLARE @m TABLE (version NVARCHAR(10) PRIMARY KEY, nombre NVARCHAR(200));
 INSERT INTO @m VALUES
@@ -23,11 +23,11 @@ INSERT INTO @m VALUES
  (N'V088',N'v2_permisos_por_rol');
 
 BEGIN TRAN;
-INSERT INTO v2.schema_migrations (version, description, checksum, execution_ms)
+INSERT INTO sistema.MigracionesAplicadas (version, description, checksum, execution_ms)
 SELECT m.version, m.nombre + N' (aplicada antes del 17/12/2026, registrada después)',
        LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', m.version + N'__' + m.nombre), 2)), 0
-FROM @m m WHERE NOT EXISTS (SELECT 1 FROM v2.schema_migrations s WHERE s.version = m.version);
-IF (SELECT COUNT(*) FROM v2.schema_migrations s JOIN @m m ON m.version = s.version) <> 43
+FROM @m m WHERE NOT EXISTS (SELECT 1 FROM sistema.MigracionesAplicadas s WHERE s.version = m.version);
+IF (SELECT COUNT(*) FROM sistema.MigracionesAplicadas s JOIN @m m ON m.version = s.version) <> 43
     THROW 50902, N'No quedaron las 43 migraciones registradas.', 1;
 COMMIT;
-SELECT COUNT(*) AS total_registradas, MAX(version) AS ultima FROM v2.schema_migrations;
+SELECT COUNT(*) AS total_registradas, MAX(version) AS ultima FROM sistema.MigracionesAplicadas;

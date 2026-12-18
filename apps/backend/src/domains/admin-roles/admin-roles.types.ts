@@ -3,13 +3,13 @@
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html, rolesMatriz() (líneas 2102–2109), atajos (3421), TABS/ROLES/VER_COSTOS (925–938).
  *
  * GET /api/admin/roles            → RespuestaRoles   (solo ADMINISTRADOR; 401 sin sesión, 403 sin rol)
- *   Fuente: sp_vx_permisos_pestana_listar (@usuario_objetivo_id NULL) + UsuarioRoles/Roles (rol base = primer rol por
+ *   Fuente: seguridad.listar_permisos_pestana (@usuario_objetivo_id NULL) + UsuarioRoles/Roles (rol base = primer rol por
  *   prioridad ADMINISTRADOR > resto alfabético) + RolPermisos/Permisos (verCostos = el usuario tiene VER_COSTOS por algún rol,
  *   o es ADMINISTRADOR). Columnas = catálogo PESTANA activo en su `orden` (hoy 10, incluye GRAFICAS).
  *   nivel NULL en la base (sin fila) → 'NO'.
  *
  * PUT /api/admin/roles/:usuarioId → RespuestaRoles   (solo ADMINISTRADOR)
- *   Cuerpo: GuardarPermisos. Llama sp_vx_permisos_pestana_guardar con @matriz_json (todo o nada), @actor_id = usuario de la
+ *   Cuerpo: GuardarPermisos. Llama seguridad.guardar_permisos_pestana con @matriz_json (todo o nada), @actor_id = usuario de la
  *   sesión, @ip_origen. El motivo lo arma el frontend como en el registro del boceto, p. ej.
  *   «tec.l2: Mantenimiento pasa a «Editar»» o «tec.l2: atajo «Solo Producción»» (≥ 10 caracteres; el SP lo exige).
  *   Errores del SP: 50400 → 400, 50404 → 404, con el mensaje del SP en `error`. Un administrador no se edita (el SP lo rechaza):

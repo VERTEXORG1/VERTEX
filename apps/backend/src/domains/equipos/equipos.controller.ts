@@ -114,7 +114,7 @@ export async function getEquipo(req: Request<{ codigo: string }>, res: Response)
 /**
  * GET /api/equipos/:codigo/bloques?dias=N | ?desde=&hasta= →
  * { fecha_referencia, desde, primer_registro, ultimo_registro, horas, estado_actual, bloques, ciclos }
- * (dbo.sp_vx_resumen_estados_v2): one call feeds the cycles chart and the events table.
+ * (planta.resumen_estados): one call feeds the cycles chart and the events table.
  * Without a period, all the data of the equipment.
  */
 export async function getBloques(req: Request<{ codigo: string }>, res: Response) {
@@ -128,7 +128,7 @@ export async function getBloques(req: Request<{ codigo: string }>, res: Response
  * GET /api/equipos/:codigo/resumen?dias=N | ?desde=&hasta= →
  * { fecha_referencia, desde, primer_registro, ultimo_registro,
  *   horas: { ENCENDIDO, APAGADO, EVENTO, MANTENIMIENTO }, estado_actual, ciclos, mantenimientos }
- * (dbo.sp_vx_resumen_estados_v2). A period is required.
+ * (planta.resumen_estados). A period is required.
  */
 export async function getResumen(req: Request<{ codigo: string }>, res: Response) {
   const codigo = req.params.codigo.trim().toUpperCase();
@@ -151,7 +151,7 @@ export async function getBateria(req: Request<{ codigo: string }>, res: Response
  * { variable, unidad, fecha_referencia, desde, minutos_punto, umbral,
  *   puntos: [{ inicio, dia, promedio, minimo, maximo, lecturas, marcas }] }.
  * The interval of each point grows with the period; without a period, all
- * the data (dbo.sp_vx_tendencia_variable_v2).
+ * the data (graficas.obtener_tendencia_variable).
  */
 export async function getMediciones(req: Request<{ codigo: string }>, res: Response) {
   const codigo = req.params.codigo.trim().toUpperCase();

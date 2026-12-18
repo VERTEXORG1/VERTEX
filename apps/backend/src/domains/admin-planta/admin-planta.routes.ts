@@ -26,6 +26,5 @@ adminPlantaRouter.post('/cajas/:codigo/tomas/:numero/inversor', ...confirmable, 
 adminPlantaRouter.get('/nodos', ...admin, c.getNodos);
 adminPlantaRouter.post('/nodos', ...admin, c.postNodo);
 adminPlantaRouter.get('/nodos/:mac/historial', ...admin, c.getNodoHistorial);
-adminPlantaRouter.post('/nodos/:mac/retirar', ...admin, c.postRetirarNodo);
 
 adminPlantaRouter.post('/inversores', ...admin, c.postInversor);

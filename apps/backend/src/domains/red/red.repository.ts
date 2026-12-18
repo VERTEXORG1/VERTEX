@@ -17,13 +17,13 @@ export interface FilaInterrupcion { clase: string; inicio: Date; fin: Date | nul
 
 const SQL_NODOS = `
 SELECT c.caja_num, N'NODO ' + c.codigo AS nombre, 'CAJA' AS tipo, s.numero AS linea, c.codigo AS caja, c.posicion
-FROM v2.Cajas c JOIN v2.Sistemas s ON s.sistema_id = c.sistema_id
+FROM red.Cajas c JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id
 WHERE c.instalada_en IS NULL OR c.instalada_en < @hasta`;
 
 /* El nodo ESP32 es la caja: «asignada» desde instalada_en (sin fecha: desde siempre) y sin fecha de baja. */
 const SQL_ASIGNACIONES = `
 SELECT c.caja_num, COALESCE(c.instalada_en, CAST('2000-01-01' AS datetime2(0))) AS desde, CAST(NULL AS datetime2(0)) AS hasta
-FROM v2.Cajas c
+FROM red.Cajas c
 WHERE COALESCE(c.instalada_en, CAST('2000-01-01' AS datetime2(0))) < @hasta`;
 
 const SQL_AGREGADOS = `
@@ -32,7 +32,7 @@ SELECT l.caja_num, COUNT(*) AS recibidas, AVG(CAST(l.rssi_prom_dbm AS float)) AS
        SUM(CAST(l.reconexiones AS int)) AS reconexiones,
        SUM(CASE WHEN l.causa_reinicio IS NOT NULL THEN 1 ELSE 0 END) AS reinicios,
        SUM(CASE WHEN l.instante >= @hoy THEN 1 ELSE 0 END) AS recibidas_hoy
-FROM v2.LecturasNodo5min l
+FROM red.LecturasNodo5Min l
 WHERE l.instante >= @desde AND l.instante < @hasta
 GROUP BY l.caja_num`;
 
@@ -40,23 +40,23 @@ const SQL_ULTIMAS = `
 SELECT x.caja_num, x.instante, x.rssi_prom_dbm, x.cola
 FROM (SELECT l.caja_num, l.instante, l.rssi_prom_dbm, l.cola,
              ROW_NUMBER() OVER (PARTITION BY l.caja_num ORDER BY l.instante DESC) AS rn
-      FROM v2.LecturasNodo5min l WHERE l.instante >= @desde AND l.instante < @hasta) x
+      FROM red.LecturasNodo5Min l WHERE l.instante >= @desde AND l.instante < @hasta) x
 WHERE x.rn = 1`;
 
 const SQL_BSSID = `
 SELECT l.caja_num, CONVERT(varchar(12), l.bssid, 2) AS bssid, COUNT(*) AS n
-FROM v2.LecturasNodo5min l
+FROM red.LecturasNodo5Min l
 WHERE l.instante >= @desde AND l.instante < @hasta AND l.bssid IS NOT NULL
 GROUP BY l.caja_num, l.bssid`;
 
 const SQL_APS = `
 SELECT p.ap_id, p.nombre, p.bssid, p.lado
-FROM v2.PuntosAcceso p
+FROM red.PuntosAcceso p
 WHERE p.activo = 1 ORDER BY p.ap_id`;
 
 const SQL_INTERRUPCIONES = `
 SELECT i.clase, i.inicio, i.fin, i.duracion_min, s.numero AS linea, i.cajas_afectadas
-FROM v2.EventosRed i LEFT JOIN v2.Sistemas s ON s.sistema_id = i.sistema_id
+FROM red.EventosRed i LEFT JOIN planta.Sistemas s ON s.sistema_id = i.sistema_id
 WHERE i.tipo = 'ENERGIA' AND i.inicio >= @desde AND i.inicio < @hasta ORDER BY i.inicio`;
 
 export interface FilaCalendarioLinea { linea: number; desde: Date; hasta: Date | null; estado: string }
@@ -64,11 +64,11 @@ export interface FilaCalendarioLinea { linea: number; desde: Date; hasta: Date |
 /* Calendario por linea que toca el periodo; activaPorCalendario (periodo.service) decide si lo cubre entero. */
 const SQL_CALENDARIO_LINEAS = `
 SELECT s.numero AS linea, c.desde, c.hasta, c.estado
-FROM v2.CalendarioSistemas c JOIN v2.Sistemas s ON s.sistema_id = c.sistema_id AND s.tipo = 'transporte'
+FROM produccion.CalendarioSistemas c JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id AND s.tipo = 'transporte'
 WHERE s.numero BETWEEN 1 AND 6 AND c.desde <= @hasta AND (c.hasta IS NULL OR c.hasta > @desde)
 ORDER BY s.numero, c.desde`;
 
-const SQL_ULTIMA_LECTURA = `SELECT MAX(instante) AS instante FROM v2.LecturasNodo5min`;
+const SQL_ULTIMA_LECTURA = `SELECT MAX(instante) AS instante FROM red.LecturasNodo5Min`;
 
 type Entradas = Record<string, Date | number | null>;
 

@@ -3,7 +3,7 @@ import { DbUnavailableError, errorDeBase } from '../domains/equipos/equipos.serv
 
 /*
  * Permisos por pestaña de un usuario (contrato 16/12/2026). Lee la base en cada consulta (los roles NO vienen del token):
- * nivel efectivo = dbo.fn_vx_nivel_pestana_v2 (admin EDITAR en todo; fila propia manda; si no, mayor nivel de sus roles activos).
+ * nivel efectivo = seguridad.nivel_pestana (admin EDITAR en todo; fila propia manda; si no, mayor nivel de sus roles activos).
  * verCostos = admin o algún rol activo con la acción VER_COSTOS en nivel EDITAR. Usuario inactivo o inexistente: todo NO.
  */
 
@@ -30,13 +30,13 @@ export const sinPermisos = (): PermisosUsuario => ({ esAdmin: false, verCostos: 
 
 const SQL_PESTANAS = PESTANAS.map((p) => `('${p}')`).join(',');
 const SQL = `
-SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM v2.Usuarios u WHERE u.usuario_id = @u AND u.activo = 1) THEN 1 ELSE 0 END AS BIT) AS activo,
-       CAST(CASE WHEN EXISTS (SELECT 1 FROM v2.UsuarioRoles ur JOIN v2.Roles r ON r.rol_id = ur.rol_id
+SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Usuarios u WHERE u.usuario_id = @u AND u.activo = 1) THEN 1 ELSE 0 END AS BIT) AS activo,
+       CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id
                               WHERE ur.usuario_id = @u AND r.activo = 1 AND r.codigo = 'ADMINISTRADOR') THEN 1 ELSE 0 END AS BIT) AS es_admin,
-       CAST(CASE WHEN EXISTS (SELECT 1 FROM v2.UsuarioRoles ur JOIN v2.Roles r ON r.rol_id = ur.rol_id
-                              JOIN v2.Permisos p ON p.rol_id = r.rol_id
+       CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id
+                              JOIN seguridad.Permisos p ON p.rol_id = r.rol_id
                               WHERE ur.usuario_id = @u AND r.activo = 1 AND p.accion = 'VER_COSTOS' AND p.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos;
-SELECT p.codigo AS pestana, dbo.fn_vx_nivel_pestana_v2(@u, p.codigo) AS nivel FROM (VALUES ${SQL_PESTANAS}) p(codigo);`;
+SELECT p.codigo AS pestana, seguridad.nivel_pestana(@u, p.codigo) AS nivel FROM (VALUES ${SQL_PESTANAS}) p(codigo);`;
 
 async function leer(userId: string): Promise<PermisosUsuario> {
   let r;

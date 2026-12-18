@@ -3,10 +3,10 @@ import { errorDeBase } from '../equipos/equipos.service';
 
 /*
  * Pestaña Energía y costos del C3: solo SELECT, todo parametrizado.
- * - kWh y horas por equipo: misma regla de dbo.fn_vx_energia_linea_v2 (la de ProduccionLoteEquipo): Σ energia_wh/1000 y
- *   seg_marcha de v2.LecturasInversor5min, atribuidas por sonda al sistema (línea). Ventana [desde, hasta).
+ * - kWh y horas por equipo: misma regla de energia.energia_equipos_sistema (la de ProduccionLoteEquipo): Σ energia_wh/1000 y
+ *   seg_marcha de red.LecturasInversor5Min, atribuidas por sonda al sistema (línea). Ventana [desde, hasta).
  * - Caja: misma ruta de la función (lectura -> inversor -> caja), agrupada por caja; manda la que más ventanas tuvo.
- * - «línea» = v2.Sistemas.numero de los sistemas tipo 'transporte'; «tipo» de equipo = v2.TiposEquipo.grupo.
+ * - «línea» = planta.Sistemas.numero de los sistemas tipo 'transporte'; «tipo» de equipo = planta.TiposEquipo.grupo.
  */
 
 // wh_ventana = Σ(pot_prom_w × seg_marcha)/3600: energía que explican los segundos en marcha (sirve para corregir las horas de tramos que reportan cada 20 min)
@@ -35,27 +35,27 @@ export interface FilaOportunidad {
 export interface FilaHorasTecnico { linea: number; horas: number | null }
 export interface FilaRepuestos { linea: number; und: number | null; cop: number | null }
 
-// Misma regla de dbo.fn_vx_energia_linea_v2 (Σ energia_wh; seg_marcha una vez por instante aunque el CERO tenga dos motores), pero todas las líneas y
+// Misma regla de energia.energia_equipos_sistema (Σ energia_wh; seg_marcha una vez por instante aunque el CERO tenga dos motores), pero todas las líneas y
 // todos los equipos en UNA pasada por las lecturas. #iv va en tabla temporal: unida directamente, el plan recorre las lecturas una vez por línea.
 const SQL_ENERGIA = `
 SET NOCOUNT ON;
 SELECT iv.inversor_num, ln.numero AS linea INTO #iv
-FROM v2.Inversores iv
-JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte'
+FROM red.Inversores iv
+JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte'
 WHERE @linea IS NULL OR ln.numero = @linea;
 SELECT x.linea, x.equipo_num, eq.codigo, CAST(CASE WHEN te.grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas, x.wh_ventana
 FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, COUNT(*) AS ventanas,
              CAST(SUM(g.ws) / 3600.0 AS FLOAT) AS wh_ventana
       FROM (SELECT i.linea, li.equipo_num, li.instante, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg,
                    SUM(CAST(ISNULL(li.pot_prom_w, 0) AS BIGINT) * ISNULL(li.seg_marcha, 0)) AS ws
-            FROM v2.LecturasInversor5min li
+            FROM red.LecturasInversor5Min li
             JOIN #iv i ON i.inversor_num = li.inversor_num
             WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
             GROUP BY i.linea, li.equipo_num, li.instante) g
       GROUP BY g.linea, g.equipo_num) x
-JOIN v2.Equipos eq ON eq.equipo_num = x.equipo_num
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
+JOIN planta.Equipos eq ON eq.equipo_num = x.equipo_num
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
 ORDER BY x.linea, eq.codigo
 OPTION (RECOMPILE);`;
 
@@ -63,29 +63,29 @@ OPTION (RECOMPILE);`;
 const SQL_ENERGIA_LOTES = `
 SET NOCOUNT ON;
 SELECT iv.inversor_num, ln.numero AS linea INTO #iv
-FROM v2.Inversores iv
-JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte';
+FROM red.Inversores iv
+JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte';
 SELECT w.lote_id, CAST(SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) / 1000.0 AS DECIMAL(14, 3)) AS kwh
 FROM (SELECT l.lote_id, ln.numero AS linea,
              CASE WHEN COALESCE(l.inicio_real, l.inicio_prog) > @desde THEN COALESCE(l.inicio_real, l.inicio_prog) ELSE @desde END AS ini,
              CASE WHEN COALESCE(l.fin_real, @ahora) < @hasta THEN COALESCE(l.fin_real, @ahora) ELSE @hasta END AS fin
-      FROM v2.ProduccionLotes l JOIN v2.Sistemas ln ON ln.sistema_id = l.sistema_id
+      FROM produccion.Lotes l JOIN planta.Sistemas ln ON ln.sistema_id = l.sistema_id
       WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) IS NOT NULL) w
 JOIN #iv i ON i.linea = w.linea
-JOIN v2.LecturasInversor5min li ON li.inversor_num = i.inversor_num AND li.equipo_num IS NOT NULL AND li.instante >= w.ini AND li.instante < w.fin
+JOIN red.LecturasInversor5Min li ON li.inversor_num = i.inversor_num AND li.equipo_num IS NOT NULL AND li.instante >= w.ini AND li.instante < w.fin
 WHERE w.ini < w.fin
 GROUP BY w.lote_id
 OPTION (RECOMPILE);`;
 
 // Último instante con lectura (va por la PK: inmediata)
-const SQL_ULTIMO_INSTANTE = `SELECT MAX(instante) AS instante FROM v2.LecturasInversor5min`;
+const SQL_ULTIMO_INSTANTE = `SELECT MAX(instante) AS instante FROM red.LecturasInversor5Min`;
 
 const SQL_EQUIPOS = `
 SELECT eq.equipo_num, eq.codigo, eq.nombre, te.grupo AS tipo, ln.numero AS linea
-FROM v2.Equipos eq
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
-LEFT JOIN v2.Sistemas ln ON ln.sistema_id = eq.sistema_id
+FROM planta.Equipos eq
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
+LEFT JOIN planta.Sistemas ln ON ln.sistema_id = eq.sistema_id
 WHERE eq.activo = 1
 ORDER BY eq.codigo`;
 
@@ -93,45 +93,45 @@ ORDER BY eq.codigo`;
 const SQL_CAJAS = `
 SELECT ln.numero AS linea, cj.codigo AS caja, g.equipo_num, SUM(g.n) AS ventanas
 FROM (SELECT li.inversor_num, li.equipo_num, COUNT(*) AS n
-      FROM v2.LecturasInversor5min li
+      FROM red.LecturasInversor5Min li
       WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
       GROUP BY li.inversor_num, li.equipo_num) g
-JOIN v2.Inversores iv ON iv.inversor_num = g.inversor_num
-JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN v2.Sistemas ln ON ln.sistema_id = cj.sistema_id
-JOIN v2.Equipos eq ON eq.equipo_num = g.equipo_num
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
+JOIN red.Inversores iv ON iv.inversor_num = g.inversor_num
+JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id
+JOIN planta.Equipos eq ON eq.equipo_num = g.equipo_num
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
 WHERE @linea IS NULL OR ln.numero = @linea
 GROUP BY ln.numero, cj.codigo, g.equipo_num`;
 
 // Ultima lectura del periodo por CERO: una busqueda por indice por equipo (IX_LectInv5_equipo). Empate de instante (CEROS de dos motores): inversor_num mayor.
 const SQL_ULTIMA = `
 SELECT eq.equipo_num, u.seg_marcha
-FROM v2.Equipos eq
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
-CROSS APPLY (SELECT TOP 1 li.seg_marcha FROM v2.LecturasInversor5min li
+FROM planta.Equipos eq
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
+CROSS APPLY (SELECT TOP 1 li.seg_marcha FROM red.LecturasInversor5Min li
              WHERE li.equipo_num = eq.equipo_num AND li.instante >= @desde AND li.instante < @hasta
              ORDER BY li.instante DESC, li.inversor_num DESC) u`;
 
 const SQL_CONECTADOS = `
 SELECT c.equipo_num, c.equipo_codigo AS codigo, ln.numero AS linea, c.caja_codigo AS caja
-FROM dbo.fn_vx_conexion_en_v2(@hasta) c
-JOIN v2.Sistemas ln ON ln.sistema_id = c.sistema_id
+FROM red.conexion_en_instante(@hasta) c
+JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
 WHERE c.es_cero = 1 AND (@linea IS NULL OR ln.numero = @linea)`;
 
 const SQL_CALENDARIO = `
 SELECT l.numero AS linea, c.desde, c.hasta, c.estado
-FROM v2.CalendarioSistemas c JOIN v2.Sistemas l ON l.sistema_id = c.sistema_id
+FROM produccion.CalendarioSistemas c JOIN planta.Sistemas l ON l.sistema_id = c.sistema_id
 WHERE c.desde < @hasta AND (c.hasta IS NULL OR c.hasta > @desde)
 ORDER BY l.numero, c.desde`;
 
 const COLUMNAS_LOTE = `
 SELECT l.lote_id, l.codigo, ln.numero AS linea, p.nombre AS producto, f.codigo AS formato,
        l.inicio_real, l.fin_real, l.inicio_prog, l.fin_prog
-FROM v2.ProduccionLotes l
-JOIN v2.Sistemas ln ON ln.sistema_id = l.sistema_id
-LEFT JOIN v2.ProduccionProductos p ON p.producto_id = l.producto_id
-LEFT JOIN v2.ProduccionFormatos f ON f.formato_id = l.formato_id`;
+FROM produccion.Lotes l
+JOIN planta.Sistemas ln ON ln.sistema_id = l.sistema_id
+LEFT JOIN produccion.Productos p ON p.producto_id = l.producto_id
+LEFT JOIN produccion.Formatos f ON f.formato_id = l.formato_id`;
 
 const SQL_LOTES = `${COLUMNAS_LOTE}
 WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) < @hasta
@@ -143,58 +143,58 @@ WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) <= @hast
 ORDER BY COALESCE(l.inicio_real, l.inicio_prog) DESC`;
 
 // Tarifas = filas de CostosUnitarios con franja (las de concepto son costos: mano de obra, etc.)
-const SQL_TARIFAS = `SELECT desde, hasta, cop_kwh, es_estimado, fuente FROM v2.CostosUnitarios WHERE franja_catalogo_id IS NOT NULL ORDER BY desde, costo_id`;
+const SQL_TARIFAS = `SELECT desde, hasta, cop_kwh, es_estimado, fuente FROM energia.CostosUnitarios WHERE franja_catalogo_id IS NOT NULL ORDER BY desde, costo_id`;
 
 const SQL_PRECIOS = `
 SELECT p.nombre AS producto, f.codigo AS formato, cv.codigo AS calidad, pr.desde, pr.hasta, pr.cop_m2, pr.es_estimado
-FROM v2.PreciosProducto pr
-LEFT JOIN v2.ProduccionProductos p ON p.producto_id = pr.producto_id
-LEFT JOIN v2.ProduccionFormatos f ON f.formato_id = pr.formato_id
-LEFT JOIN v2.Catalogos cv ON cv.catalogo_id = pr.calidad_catalogo_id
+FROM produccion.PreciosProducto pr
+LEFT JOIN produccion.Productos p ON p.producto_id = pr.producto_id
+LEFT JOIN produccion.Formatos f ON f.formato_id = pr.formato_id
+LEFT JOIN sistema.Catalogos cv ON cv.catalogo_id = pr.calidad_catalogo_id
 ORDER BY p.nombre, f.codigo, pr.desde`;
 
-// v2.LecturasMedidorEnergia absorbe MedidoresEnergia: un medidor = su medidor_codigo
+// energia.LecturasMedidorEnergia absorbe MedidoresEnergia: un medidor = su medidor_codigo
 const SQL_MEDIDORES = `
 SELECT m.medidor_codigo AS codigo, m.alcance, ln.numero AS linea
-FROM v2.LecturasMedidorEnergia m LEFT JOIN v2.Sistemas ln ON ln.sistema_id = m.sistema_id
+FROM energia.LecturasMedidorEnergia m LEFT JOIN planta.Sistemas ln ON ln.sistema_id = m.sistema_id
 GROUP BY m.medidor_codigo, m.alcance, ln.numero ORDER BY m.medidor_codigo`;
 const SQL_LECTURAS_MEDIDOR = `
-SELECT medidor_codigo, desde, hasta, kwh FROM v2.LecturasMedidorEnergia
+SELECT medidor_codigo, desde, hasta, kwh FROM energia.LecturasMedidorEnergia
 WHERE hasta > @mes_desde AND desde < @mes_hasta ORDER BY medidor_codigo, desde`;
 
-// vw_CostoOportunidad_v2: paros con costo. Ponderado por minutos; el formato es el del paro más largo.
+// energia.CostoOportunidad: paros con costo. Ponderado por minutos; el formato es el del paro más largo.
 const SQL_OPORTUNIDAD = `
 SELECT ln.numero AS linea, SUM(v.minutos) AS minutos,
        SUM(v.piezas_min * v.minutos) / NULLIF(SUM(CASE WHEN v.piezas_min IS NOT NULL THEN v.minutos END), 0) AS piezas_min,
        MAX(v.area_m2) AS area_m2, SUM(v.m2_perdidos) AS m2_perdidos, SUM(v.cop) AS cop,
-       (SELECT TOP 1 f.codigo FROM dbo.vw_CostoOportunidad_v2 w JOIN v2.ProduccionFormatos f ON f.formato_id = w.formato_id
+       (SELECT TOP 1 f.codigo FROM energia.CostoOportunidad w JOIN produccion.Formatos f ON f.formato_id = w.formato_id
         WHERE w.sistema_id = v.sistema_id AND w.inicio >= @desde AND w.inicio < @hasta ORDER BY w.minutos DESC) AS formato
-FROM dbo.vw_CostoOportunidad_v2 v JOIN v2.Sistemas ln ON ln.sistema_id = v.sistema_id
+FROM energia.CostoOportunidad v JOIN planta.Sistemas ln ON ln.sistema_id = v.sistema_id
 WHERE v.inicio >= @desde AND v.inicio < @hasta AND (@linea IS NULL OR ln.numero = @linea)
 GROUP BY ln.numero, v.sistema_id`;
 
 const SQL_HORAS_TECNICO = `
 SELECT ln.numero AS linea, SUM(CAST(im.trabajo_min AS FLOAT)) / 60.0 AS horas
-FROM v2.Intervenciones im
-JOIN dbo.fn_vx_conexion_en_v2(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
-JOIN v2.Sistemas ln ON ln.sistema_id = c.sistema_id
+FROM mantenimiento.Intervenciones im
+JOIN red.conexion_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
+JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
 WHERE im.fecha_inicio >= @desde AND im.fecha_inicio < @hasta AND im.trabajo_min IS NOT NULL AND (@linea IS NULL OR ln.numero = @linea)
 GROUP BY ln.numero`;
 
 const SQL_REPUESTOS = `
 SELECT ln.numero AS linea, SUM(ir.cantidad_usada) AS und, SUM(ir.cantidad_usada * pr.cop_unidad) AS cop
-FROM v2.Intervenciones im
-JOIN v2.IntervencionRepuestos ir ON ir.intervencion_num = im.intervencion_num
-JOIN dbo.fn_vx_conexion_en_v2(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
-JOIN v2.Sistemas ln ON ln.sistema_id = c.sistema_id
-OUTER APPLY (SELECT TOP 1 p.cop_unidad FROM v2.PreciosRepuesto p
+FROM mantenimiento.Intervenciones im
+JOIN mantenimiento.RepuestosIntervencion ir ON ir.intervencion_num = im.intervencion_num
+JOIN red.conexion_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
+JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
+OUTER APPLY (SELECT TOP 1 p.cop_unidad FROM mantenimiento.PreciosRepuesto p
              WHERE p.repuesto_id = ir.repuesto_id AND p.desde <= CAST(im.fecha_inicio AS DATE) AND (p.hasta IS NULL OR p.hasta >= CAST(im.fecha_inicio AS DATE))
              ORDER BY p.desde DESC) pr
 WHERE im.fecha_inicio >= @desde AND im.fecha_inicio < @hasta AND (@linea IS NULL OR ln.numero = @linea)
 GROUP BY ln.numero`;
 
 const SQL_PRECIO_HORA = `
-SELECT TOP 1 cu.valor_cop FROM v2.CostosUnitarios cu JOIN v2.Catalogos v ON v.catalogo_id = cu.concepto_catalogo_id
+SELECT TOP 1 cu.valor_cop FROM energia.CostosUnitarios cu JOIN sistema.Catalogos v ON v.catalogo_id = cu.concepto_catalogo_id
 WHERE v.codigo = 'HORA_TECNICO' AND cu.desde <= @fecha AND (cu.hasta IS NULL OR cu.hasta >= @fecha) ORDER BY cu.desde DESC`;
 
 type Entradas = Record<string, Date | number | null>;

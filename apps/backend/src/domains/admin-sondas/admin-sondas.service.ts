@@ -4,7 +4,7 @@ import { ReglaError } from '../identity/identity.repository';
 
 /*
  * Consola de administrador (F04, Etapa 1): sondas y opcion de captura.
- * Las reglas y la auditoria viven en los procedimientos sp_vx_*; Node solo
+ * Las reglas y la auditoria viven en los procedimientos procedimientos de la base; Node solo
  * los ejecuta con el actor y la IP, y traduce sus errores THROW.
  */
 
@@ -75,7 +75,7 @@ function escritura(actorId: string, ip: string | null) {
 
 export function leerOpcion(): Promise<OpcionActiva> {
   return ejecutar(async () => {
-    const r = await new sql.Request().execute('dbo.sp_vx_opcion_captura_leer_v2');
+    const r = await new sql.Request().execute('red.leer_opcion_captura');
     return r.recordset[0] as OpcionActiva;
   });
 }
@@ -85,7 +85,7 @@ export function cambiarOpcion(actorId: string, opcion: Opcion, motivo: string, i
     const r = await escritura(actorId, ip)
       .input('opcion', sql.Char(1), opcion)
       .input('motivo', sql.NVarChar(300), motivo)
-      .execute('dbo.sp_vx_opcion_captura_cambiar_v2');
+      .execute('red.cambiar_opcion_captura');
     return r.recordset[0] as OpcionActiva;
   });
 }
@@ -94,7 +94,7 @@ export function listarSondas(actorId: string): Promise<Sonda[]> {
   return ejecutar(async () => {
     const r = await new sql.Request()
       .input('actor_id', sql.UniqueIdentifier, actorId)
-      .input('incluir_baja', sql.Bit, 1).execute('dbo.sp_vx_sondas_listar_v2');
+      .input('incluir_baja', sql.Bit, 1).execute('red.listar_sondas');
     return r.recordset as Sonda[];
   });
 }
@@ -104,7 +104,7 @@ export function registrarSonda(actorId: string, rom: string, alias: string | nul
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
       .input('alias', sql.NVarChar(100), alias)
-      .execute('dbo.sp_vx_sonda_registrar_v2');
+      .execute('red.registrar_sonda');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -125,7 +125,7 @@ export function asignarSonda(
       .input('motivo', sql.NVarChar(300), motivo)
       .input('confirmar_traslado', sql.Bit, confirmarTraslado)
       .input('funcion_codigo', sql.VarChar(20), funcion)
-      .execute('dbo.sp_vx_sonda_asignar_v2');
+      .execute('red.asignar_sonda');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -135,7 +135,7 @@ export function desasignarSonda(actorId: string, rom: string, motivo: string, ip
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
       .input('motivo', sql.NVarChar(300), motivo)
-      .execute('dbo.sp_vx_sonda_desasignar_v2');
+      .execute('red.desasignar_sonda');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -145,7 +145,7 @@ export function bajaSonda(actorId: string, rom: string, motivo: string, ip: stri
     const r = await escritura(actorId, ip)
       .input('rom', sql.VarChar(16), rom)
       .input('motivo', sql.NVarChar(300), motivo)
-      .execute('dbo.sp_vx_sonda_baja_v2');
+      .execute('red.dar_de_baja_sonda');
     return r.recordset[0] as Record<string, unknown>;
   });
 }
@@ -154,7 +154,7 @@ export function historialSonda(actorId: string, rom: string): Promise<Record<str
   return ejecutar(async () => {
     const r = await new sql.Request()
       .input('actor_id', sql.UniqueIdentifier, actorId)
-      .input('rom', sql.VarChar(16), rom).execute('dbo.sp_vx_sonda_historial_v2');
+      .input('rom', sql.VarChar(16), rom).execute('red.sonda_historial');
     return r.recordset as Record<string, unknown>[];
   });
 }

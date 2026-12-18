@@ -3,10 +3,10 @@ import { errorDeBase } from '../equipos/equipos.service';
 
 /*
  * Momento del periodo de una linea: solo SELECT, todo parametrizado.
- * - Lecturas: v2.LecturasInversor5min (PK instante, inversor_num). Se filtra por rango de `instante` (sin funciones sobre la
+ * - Lecturas: red.LecturasInversor5Min (PK instante, inversor_num). Se filtra por rango de `instante` (sin funciones sobre la
  *   columna) con un colchon hacia atras (margenAtrasoMin) y luego se afina por llegada = instante + atraso_min.
  * - El equipo de cada lectura es el que la sonda identifico (equipo_num; NULL = huerfana, no cuenta).
- * - Conexion CERO <-> caja <-> sistema (linea): dbo.fn_vx_conexion_en_v2(@hasta), la vigente al cierre del periodo.
+ * - Conexion CERO <-> caja <-> sistema (linea): red.conexion_en_instante(@hasta), la vigente al cierre del periodo.
  */
 
 export interface FilaLinea {
@@ -52,18 +52,18 @@ export interface DatosMomento {
 /** Colchon (min) para el filtro por instante: atraso maximo esperado de una lectura (24 h). */
 export const MARGEN_ATRASO_MIN = 1440;
 
-// Linea = v2.Sistemas de tipo transporte (antes dbo.Lineas); se busca por codigo o por numero (Sistemas.numero).
-const SQL_LINEA = `SELECT TOP 1 sistema_id, codigo FROM v2.Sistemas WHERE tipo = 'transporte' AND (codigo = @ref OR numero = @num) ORDER BY codigo`;
+// Linea = planta.Sistemas de tipo transporte (antes dbo.Lineas); se busca por codigo o por numero (Sistemas.numero).
+const SQL_LINEA = `SELECT TOP 1 sistema_id, codigo FROM planta.Sistemas WHERE tipo = 'transporte' AND (codigo = @ref OR numero = @num) ORDER BY codigo`;
 
 const SQL_CALENDARIO = `
 SELECT c.desde, c.hasta, c.estado
-FROM v2.CalendarioSistemas c
+FROM produccion.CalendarioSistemas c
 WHERE c.sistema_id = @sistema_id AND c.desde <= @hasta AND (c.hasta IS NULL OR c.hasta > @desde)
 ORDER BY c.desde`;
 
 const SQL_CAJAS = `
 SELECT cj.caja_num, cj.codigo, cj.posicion, cj.sensor_piezas AS es_sensor_piezas
-FROM v2.Cajas cj
+FROM red.Cajas cj
 WHERE cj.sistema_id = @sistema_id
 ORDER BY cj.posicion`;
 
@@ -72,17 +72,17 @@ ORDER BY cj.posicion`;
 const SQL_CEROS = `
 SET NOCOUNT ON;
 SELECT x.equipo_num, x.equipo_codigo, x.caja_num, x.caja_codigo, x.caja_posicion INTO #cx
-FROM dbo.fn_vx_conexion_en_v2(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1;
+FROM red.conexion_en_instante(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1;
 SELECT c.equipo_num, c.equipo_codigo AS codigo, c.caja_num, c.caja_codigo,
        a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada, mc.en_marcha_cierre
 FROM #cx c
 -- Estado al cierre (regla de la ficha, SQL_ULTIMAS): ultimo instante del CERO en [desde, hasta]; en marcha si algun inversor que reporto en los 15 min
 -- finales tiene seg_marcha > 0 en SU ultima lectura. Primero se busca el ultimo instante (un seek) y solo se leen esos 15 min.
-OUTER APPLY (SELECT MAX(li.instante) AS ultimo FROM v2.LecturasInversor5min li
+OUTER APPLY (SELECT MAX(li.instante) AS ultimo FROM red.LecturasInversor5Min li
              WHERE li.equipo_num = c.equipo_num AND li.instante >= @desde AND li.instante <= @hasta) u
 OUTER APPLY (SELECT MAX(CASE WHEN z.seg_marcha > 0 THEN 1 ELSE 0 END) AS en_marcha_cierre
              FROM (SELECT li.seg_marcha, ROW_NUMBER() OVER (PARTITION BY li.inversor_num ORDER BY li.instante DESC) AS orden
-                   FROM v2.LecturasInversor5min li
+                   FROM red.LecturasInversor5Min li
                    WHERE li.equipo_num = c.equipo_num AND li.instante >= DATEADD(MINUTE, -15, u.ultimo) AND li.instante <= u.ultimo) z
              WHERE z.orden = 1) mc
 LEFT JOIN (
@@ -93,7 +93,7 @@ LEFT JOIN (
            MAX(l.llegada) AS ultima_llegada
     -- Una fila por instante: en un CERO de doble motor la máquina marcha lo que marcha el motor que más marchó (no la suma).
     FROM (SELECT li.equipo_num, li.instante, MAX(li.seg_marcha) AS seg_marcha, MAX(DATEADD(MINUTE, li.atraso_min, li.instante)) AS llegada
-    FROM v2.LecturasInversor5min li
+    FROM red.LecturasInversor5Min li
     WHERE li.instante >= @instante_min AND li.instante <= @hasta
       AND li.equipo_num IN (SELECT x.equipo_num FROM #cx x)
       AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @desde
@@ -106,8 +106,8 @@ ORDER BY c.caja_posicion, c.equipo_codigo`;
 // Lotes de la linea cuyo intervalo real [inicio_real, fin_real] se cruza con el periodo (fin_real NULL = abierto).
 const SQL_LOTES = `
 SELECT pl.codigo, pp.nombre AS producto, pl.inicio_real, pl.fin_real
-FROM v2.ProduccionLotes pl
-LEFT JOIN v2.ProduccionProductos pp ON pp.producto_id = pl.producto_id
+FROM produccion.Lotes pl
+LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
 WHERE pl.sistema_id = @sistema_id AND pl.inicio_real IS NOT NULL
   AND pl.inicio_real <= @hasta AND (pl.fin_real IS NULL OR pl.fin_real >= @desde)
 ORDER BY pl.inicio_real`;
@@ -161,52 +161,52 @@ export interface FilaTrabajo {
 
 const SQL_CERO = `
 SELECT e.equipo_num, e.codigo
-FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
 WHERE e.codigo = @codigo`;
 
 // Ultima ventana en marcha de toda la historia (indice IX_LectInv5_equipo: equipo_num, instante). Linea = la del inversor de esa lectura.
 const SQL_ULTIMO = `
 SELECT TOP 1 s.numero AS linea, li.instante
-FROM v2.LecturasInversor5min li
-JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
-JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+FROM red.LecturasInversor5Min li
+JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
+JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0
 ORDER BY li.instante DESC, li.inversor_num`;
 
 // Por linea, la ultima ventana en marcha dentro de (desde, hasta] (instante = fin de la ventana).
 const SQL_EN_PERIODO = `
 SELECT s.numero AS linea, MAX(li.instante) AS instante
-FROM v2.LecturasInversor5min li
-JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
-JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+FROM red.LecturasInversor5Min li
+JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
+JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0 AND li.instante > @desde AND li.instante <= @hasta
 GROUP BY s.numero`;
 
-// Mismo criterio que el arbol (domains/arbol, LUGAR_EN / vw_EquipoLugarVigente_v2): ubicacion al cierre del periodo.
-const SQL_LUGAR_HOY = `SELECT lv.ubicacion_codigo AS lugar FROM dbo.vw_EquipoLugarVigente_v2 lv WHERE lv.equipo_num = @equipo_num`;
+// Mismo criterio que el arbol (domains/arbol, LUGAR_EN / planta.EquipoUbicacionVigente): ubicacion al cierre del periodo.
+const SQL_LUGAR_HOY = `SELECT lv.ubicacion_codigo AS lugar FROM planta.EquipoUbicacionVigente lv WHERE lv.equipo_num = @equipo_num`;
 const SQL_LUGAR_EN = `
 SELECT lv.ubicacion_codigo AS lugar
 FROM (SELECT @equipo_num AS equipo_num) e
 OUTER APPLY (SELECT TOP 1 cj2.sistema_id
-             FROM v2.MovimientosEquipo mv
-             JOIN v2.Inversores iv ON iv.inversor_num = mv.inversor_num
-             JOIN v2.Cajas cj2 ON cj2.caja_num = iv.caja_num
+             FROM planta.MovimientosEquipo mv
+             JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
+             JOIN red.Cajas cj2 ON cj2.caja_num = iv.caja_num
              WHERE mv.equipo_num = e.equipo_num AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
              ORDER BY mv.desde DESC, mv.inversor_num) tm
 OUTER APPLY (SELECT TOP 1 mv.ubicacion_id
-             FROM v2.MovimientosEquipo mv
+             FROM planta.MovimientosEquipo mv
              WHERE mv.equipo_num = e.equipo_num AND mv.ubicacion_id IS NOT NULL AND mv.fuente IN ('MANUAL', 'BALIZA')
                AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
              ORDER BY mv.desde DESC) ub
-OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM v2.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
-    (SELECT TOP 1 x.ubicacion_id FROM v2.Ubicaciones x
+OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM planta.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
+    (SELECT TOP 1 x.ubicacion_id FROM planta.Ubicaciones x
      WHERE x.sistema_id = tm.sistema_id AND x.activa = 1
      ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
     ub.ubicacion_id,
-    (SELECT TOP 1 d.ubicacion_id FROM v2.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
+    (SELECT TOP 1 d.ubicacion_id FROM planta.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
 
 export async function buscarCero(codigo: string): Promise<FilaCeroBase | null> {
   try {

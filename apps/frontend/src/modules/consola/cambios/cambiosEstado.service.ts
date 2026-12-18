@@ -45,7 +45,7 @@ export interface CorteEnergia {
   ceros: string | null;
 }
 
-/** Interrupción de energía o red (v2.EventosRed tipo ENERGIA) */
+/** Interrupción de energía o red (red.EventosRed tipo ENERGIA) */
 export interface Interrupcion {
   evento_red_id: number;
   sistema: string | null;

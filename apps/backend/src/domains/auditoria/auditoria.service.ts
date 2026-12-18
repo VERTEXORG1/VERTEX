@@ -3,7 +3,7 @@ import { ejecutarSp } from '../admin-planta/admin-planta.db';
 
 /*
  * Registro de cambios (F04): Auditoria + cambios de estado del sistema.
- * Las reglas viven en dbo.sp_vx_auditoria_listar_v2; aquí solo se llama.
+ * Las reglas viven en seguridad.listar_auditoria; aquí solo se llama.
  */
 
 export const AREAS = ['SEG', 'PLA', 'AJU', 'PRO', 'MAN'] as const;
@@ -27,7 +27,7 @@ const texto = (v: unknown) => (v == null ? null : String(v));
 const n = (v: unknown) => Number(v ?? 0);
 
 export async function listar(f: FiltroAuditoria) {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_auditoria_listar_v2', [
+  const { recordsets } = await ejecutarSp('seguridad.listar_auditoria', [
     ['desde', sql.DateTime2(3), f.desde],
     ['hasta', sql.DateTime2(3), f.hasta],
     ['area', sql.Char(3), f.area],

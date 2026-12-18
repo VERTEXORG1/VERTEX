@@ -187,7 +187,6 @@ describe('escrituras: validación (400)', () => {
       ['patch', '/api/admin/cajas/L1-C01', { observaciones: 'x' }],
       ['post', '/api/admin/nodos', { mac: MAC }],
       ['post', '/api/admin/cajas/L1-C01/nodo', { mac: MAC }],
-      ['post', '/api/admin/nodos/AABBCCDDEEFF/retirar', {}],
       ['post', '/api/admin/cajas/L1-C01/tomas', { accion: 'AGREGAR' }],
       ['post', '/api/admin/inversores', { modelo: 'GA500', serie: 'S1' }],
       ['post', '/api/admin/cajas/L1-C01/tomas/1/inversor', { serie: 'S1' }],
@@ -226,7 +225,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     };
     const [s1, p1] = await llamar({ motor_codigo: '  M-01 ' });
     expect(s1).toBe(200);
-    expect(ejecutarSp.mock.calls[0][0]).toBe('dbo.sp_vx_inversor_asignar_toma_v2');
+    expect(ejecutarSp.mock.calls[0][0]).toBe('red.asignar_inversor_toma');
     expect(p1.motor_codigo).toBe('M-01');
     expect((await llamar({ motor_codigo: '   ' }))[1].motor_codigo).toBeNull();
     expect((await llamar({}))[1].motor_codigo).toBeNull();
@@ -237,7 +236,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     impl = async () => res([{ caja: 'L1-C01', activa: true, cambio: true }]);
     const r = await request(app).post('/api/admin/cajas/l1-c01/activar').set(admin).send({ motivo: 'arranque' });
     expect(r.status).toBe(200);
-    expect(ejecutarSp.mock.calls[0][0]).toBe('dbo.sp_vx_caja_activar_v2');
+    expect(ejecutarSp.mock.calls[0][0]).toBe('red.activar_caja');
     const p = Object.fromEntries(ejecutarSp.mock.calls[0][1].map(([n, , v]: [string, unknown, unknown]) => [n, v]));
     expect(p).toMatchObject({ actor_id: '1', caja_codigo: 'L1-C01', motivo: 'arranque' });
     expect('ip_origen' in p).toBe(true);
@@ -288,15 +287,6 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     expect(b.body.codigo).toBe('CERO_EN_OTRA_TOMA');
   });
 
-  it('404 de nodo inexistente', async () => {
-    impl = async () => {
-      throw new PlantaError(404, 'El nodo no está registrado.', null);
-    };
-    const r = await request(app).post('/api/admin/nodos/AABBCCDDEEFF/retirar').set(admin).send({ motivo: 'm' });
-    expect(r.status).toBe(404);
-    expect(r.body.codigo).toBeUndefined();
-  });
-
   it('editar nodo (v2): siempre 200; normaliza la MAC y la fecha', async () => {
     impl = async () => res([{ mac: 'AABBCCDDEEFF', creado: false, cambio: true }]);
     const c = await request(app)
@@ -306,7 +296,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     expect(c.status).toBe(200);
     const p = Object.fromEntries(ejecutarSp.mock.calls[0][1].map(([n, , v]: [string, unknown, unknown]) => [n, v]));
     expect(p).toMatchObject({ mac: 'AABBCCDDEEFF', intervalo_envio_min: 5 });
-    expect(ejecutarSp.mock.calls[0][0]).toBe('dbo.sp_vx_nodo_registrar_editar_v2');
+    expect(ejecutarSp.mock.calls[0][0]).toBe('red.editar_nodo');
     expect((p.fecha_instalacion as Date).toISOString()).toBe(hoy);
     expect((await request(app).post('/api/admin/nodos').set(admin).send({ mac: MAC, motivo: 'm' })).status).toBe(200);
   });
@@ -326,7 +316,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     impl = async () => res([{ caja: 'L1-C01', cambio: true }]);
     const r = await request(app).patch('/api/admin/cajas/L1-C01').set(admin).send({ observaciones: 'nueva', motivo: 'm' });
     expect(r.status).toBe(200);
-    const llamada = ejecutarSp.mock.calls.find((c) => c[0] === 'dbo.sp_vx_caja_editar_v2')!;
+    const llamada = ejecutarSp.mock.calls.find((c) => c[0] === 'red.editar_caja')!;
     const p = Object.fromEntries(llamada[1].map(([n, , v]: [string, unknown, unknown]) => [n, v]));
     expect(p).toMatchObject({ observaciones: 'nueva' });
     expect('ubicacion' in p).toBe(false);

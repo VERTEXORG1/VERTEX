@@ -1,7 +1,7 @@
 /*
  * Siete usuarios de prueba, uno por rol (decisión del usuario, 16/12/2026). SOLO base local VERTEX_V2 (localhost, cuenta de Windows).
  * Uso, desde 06_PROYECTO/database, con V088 aplicada:  node scripts/usuarios_prueba.cjs
- * Crea con sp_vx_usuario_crear_v2; si ya existen, solo les pone clave nueva. Las claves quedan en respaldos/usuarios_prueba.txt (fuera de git).
+ * Crea con seguridad.crear_usuario; si ya existen, solo les pone clave nueva. Las claves quedan en respaldos/usuarios_prueba.txt (fuera de git).
  */
 const { randomInt } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
@@ -26,14 +26,14 @@ const filas = USUARIOS.map(([u, n, r]) => ({ u, n, r, c: clave() }));
 const sql = [
   "SET NOCOUNT ON; SET XACT_ABORT ON; SET QUOTED_IDENTIFIER ON;",
   "IF DB_NAME() <> N'VERTEX_V2' THROW 50000, N'Solo en VERTEX_V2 local.', 1;",
-  "DECLARE @adm UNIQUEIDENTIFIER = (SELECT usuario_id FROM v2.Usuarios WHERE username = 'admin');",
+  "DECLARE @adm UNIQUEIDENTIFIER = (SELECT usuario_id FROM seguridad.Usuarios WHERE username = 'admin');",
   ...filas.map(({ u, n, r, c }) => {
     const h = bcrypt.hashSync(c, 12);
-    return `IF NOT EXISTS (SELECT 1 FROM v2.Usuarios WHERE username = '${u}')
-  EXEC dbo.sp_vx_usuario_crear_v2 @actor_id = @adm, @username = '${u}', @nombre = N'${n}', @rol_codigo = '${r}', @password_hash = N'${h}';
-UPDATE v2.Usuarios SET password_hash = N'${h}', debe_cambiar_password = 0, intentos_fallidos = 0, bloqueado_hasta = NULL, password_cambiada_en = SYSUTCDATETIME() WHERE username = '${u}';`;
+    return `IF NOT EXISTS (SELECT 1 FROM seguridad.Usuarios WHERE username = '${u}')
+  EXEC seguridad.crear_usuario @actor_id = @adm, @username = '${u}', @nombre = N'${n}', @rol_codigo = '${r}', @password_hash = N'${h}';
+UPDATE seguridad.Usuarios SET password_hash = N'${h}', debe_cambiar_password = 0, intentos_fallidos = 0, bloqueado_hasta = NULL, password_cambiada_en = SYSUTCDATETIME() WHERE username = '${u}';`;
   }),
-  `SELECT u.username, r.codigo FROM v2.Usuarios u JOIN v2.UsuarioRoles ur ON ur.usuario_id = u.usuario_id JOIN v2.Roles r ON r.rol_id = ur.rol_id WHERE u.username IN (${filas.map((f) => `'${f.u}'`).join(',')});`,
+  `SELECT u.username, r.codigo FROM seguridad.Usuarios u JOIN seguridad.UsuarioRoles ur ON ur.usuario_id = u.usuario_id JOIN seguridad.Roles r ON r.rol_id = ur.rol_id WHERE u.username IN (${filas.map((f) => `'${f.u}'`).join(',')});`,
 ].join('\n');
 
 const tmp = path.join(require('node:os').tmpdir(), `vx_usuarios_${process.pid}.sql`);

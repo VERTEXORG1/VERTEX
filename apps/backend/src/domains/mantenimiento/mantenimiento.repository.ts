@@ -4,11 +4,11 @@ import { traducir } from '../admin-planta/admin-planta.db';
 
 /*
  * Mantenimiento: solo SELECT, todo parametrizado.
- * - CEROS = v2.Equipos de un tipo con TiposEquipo.grupo = 'CERO'. Ciclo calculado al corte (no usa vw_CicloEquipo_v2, que fija el inicio en «ahora»).
- * - Horas: v2.LecturasInversor5min.seg_marcha atribuidas por sonda (equipo_num); llegada = instante + atraso_min.
+ * - CEROS = planta.Equipos de un tipo con TiposEquipo.grupo = 'CERO'. Ciclo calculado al corte (no usa mantenimiento.CicloEquipo, que fija el inicio en «ahora»).
+ * - Horas: red.LecturasInversor5Min.seg_marcha atribuidas por sonda (equipo_num); llegada = instante + atraso_min.
  *   Se filtra por `instante` con un colchon hacia atras (MARGEN_ATRASO_MIN) y luego se afina por llegada.
- * - Ubicacion al corte: v2.MovimientosEquipo con ubicacion_id (ubicacion) y dbo.fn_vx_conexion_en_v2(@corte) (sistema/caja).
- * - Plan: v2.PlanesMantenimiento tiene una fila por base; los dias salen del plan CALENDARIO y las horas del plan HORAS (equipo manda sobre tipo).
+ * - Ubicacion al corte: planta.MovimientosEquipo con ubicacion_id (ubicacion) y red.conexion_en_instante(@corte) (sistema/caja).
+ * - Plan: mantenimiento.PlanesMantenimiento tiene una fila por base; los dias salen del plan CALENDARIO y las horas del plan HORAS (equipo manda sobre tipo).
  */
 
 export const MARGEN_ATRASO_MIN = 1440;
@@ -120,23 +120,23 @@ export interface FilaPreventivo {
 const OFFSET_COLOMBIA_H = 5;
 const SQL_CICLOS = `
 SET NOCOUNT ON;
-DECLARE @tol INT = ISNULL((SELECT TOP 1 TRY_CAST(valor AS INT) FROM v2.Parametros
+DECLARE @tol INT = ISNULL((SELECT TOP 1 TRY_CAST(valor AS INT) FROM sistema.Parametros
                            WHERE clave = 'PREVENTIVO_TOLERANCIA_DIAS' AND ambito = 'GLOBAL' AND vigente_desde <= @corte AND (vigente_hasta IS NULL OR vigente_hasta > @corte)
                            ORDER BY vigente_desde DESC), 7);
 -- #p0: primera lectura y ultima con atraso 0 (dos busquedas por indice por CERO). #p1: ultima llegada de las lecturas con atraso <> 0, que solo importan
 -- si su llegada supera a u0, o sea instante >= u0 - 32768 min (atraso_min es smallint); en un solo grupo para que el plan sea paralelo.
 SELECT e.equipo_num,
-       (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte ORDER BY l.instante) AS primera,
-       (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
+       (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte ORDER BY l.instante) AS primera,
+       (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
 INTO #p0
-FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/;
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/;
 
 SELECT p0.equipo_num, x.u1
 INTO #p1
 FROM #p0 p0
 CROSS APPLY (SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
-             FROM v2.LecturasInversor5min l
+             FROM red.LecturasInversor5Min l
              WHERE l.equipo_num = p0.equipo_num AND l.instante < @corte AND l.atraso_min <> 0
                AND l.instante >= ISNULL(DATEADD(MINUTE, -32768, p0.u0), '20000101')
                AND DATEADD(MINUTE, l.atraso_min, l.instante) < @corte) x
@@ -144,8 +144,8 @@ OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'));
 
 WITH eq AS (
   SELECT e.equipo_num, e.codigo, e.tipo_equipo_num
-  FROM v2.Equipos e
-  JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/
+  FROM planta.Equipos e
+  JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/
 ), base AS (
   SELECT eq.equipo_num, eq.codigo,
          pv.ultimo AS prev_ultimo, ISNULL(pv.n, 0) AS n_reinicios,
@@ -156,15 +156,15 @@ WITH eq AS (
          CASE WHEN sp.ultima < @corte AND sp.abierta = 1 THEN sp.prog END AS sap_abierta_prog
   FROM eq
   OUTER APPLY (SELECT MAX(COALESCE(i.fecha_corte_ciclo, i.fecha_fin)) AS ultimo, COUNT(*) AS n
-               FROM v2.Intervenciones i
+               FROM mantenimiento.Intervenciones i
                WHERE i.equipo_num = eq.equipo_num AND i.clase = 'PREVENTIVO' AND i.reinicia_ciclo = 1
                  AND COALESCE(i.fecha_corte_ciclo, i.fecha_fin) < @corte) pv
   -- Orden SAP del CERO con carga CONFIRMADA (sin anuladas): la abierta que vence primero; sin abiertas, la cerrada mas reciente.
   -- S = su fecha_ultima_sap, a medianoche de Colombia (05:00Z).
   OUTER APPLY (SELECT TOP 1 DATEADD(HOUR, ${OFFSET_COLOMBIA_H}, CAST(i.fecha_ultima_sap AS DATETIME2(3))) AS ultima,
                             DATEADD(HOUR, ${OFFSET_COLOMBIA_H}, CAST(i.fecha_programada_sap AS DATETIME2(3))) AS prog, o.abierta
-               FROM v2.Intervenciones i
-               JOIN v2.CargasOrdenesMant cg ON cg.carga_id = i.carga_id AND cg.estado = 'CONFIRMADO'
+               FROM mantenimiento.Intervenciones i
+               JOIN mantenimiento.CargasOrdenesMantenimiento cg ON cg.carga_id = i.carga_id AND cg.estado = 'CONFIRMADO'
                CROSS APPLY (SELECT CASE WHEN i.estado = 'CERRADA' THEN 0 ELSE 1 END AS abierta) o
                WHERE i.equipo_num = eq.equipo_num AND i.fecha_programada_sap IS NOT NULL AND i.estado <> 'ANULADA'
                  AND DATEADD(HOUR, ${OFFSET_COLOMBIA_H}, CAST(i.fecha_ultima_sap AS DATETIME2(3))) < @corte
@@ -175,11 +175,11 @@ WITH eq AS (
                       CASE WHEN p0.u0 IS NULL THEN p1.u1 WHEN p1.u1 IS NULL THEN p0.u0 WHEN p1.u1 > p0.u0 THEN p1.u1 ELSE p0.u0 END AS ultima
                FROM #p0 p0 LEFT JOIN #p1 p1 ON p1.equipo_num = p0.equipo_num
                WHERE p0.equipo_num = eq.equipo_num) pr
-  OUTER APPLY (SELECT TOP 1 p.cada_dias, p.vigente_desde FROM v2.PlanesMantenimiento p
+  OUTER APPLY (SELECT TOP 1 p.cada_dias, p.vigente_desde FROM mantenimiento.PlanesMantenimiento p
                WHERE p.base = 'CALENDARIO' AND (p.equipo_num = eq.equipo_num OR (p.equipo_num IS NULL AND p.tipo_equipo_num = eq.tipo_equipo_num))
                  AND p.vigente_desde <= CAST(@corte AS DATE) AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= CAST(@corte AS DATE))
                ORDER BY CASE WHEN p.equipo_num IS NOT NULL THEN 0 ELSE 1 END, p.vigente_desde DESC) pc
-  OUTER APPLY (SELECT TOP 1 p.cada_horas, p.vigente_desde FROM v2.PlanesMantenimiento p
+  OUTER APPLY (SELECT TOP 1 p.cada_horas, p.vigente_desde FROM mantenimiento.PlanesMantenimiento p
                WHERE p.base = 'HORAS' AND (p.equipo_num = eq.equipo_num OR (p.equipo_num IS NULL AND p.tipo_equipo_num = eq.tipo_equipo_num))
                  AND p.vigente_desde <= CAST(@corte AS DATE) AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= CAST(@corte AS DATE))
                ORDER BY CASE WHEN p.equipo_num IS NOT NULL THEN 0 ELSE 1 END, p.vigente_desde DESC) ph
@@ -222,15 +222,15 @@ OUTER APPLY (
            -- Ultimos 7 dias con datos: mismo colchon de atraso, por llegada.
            CASE WHEN g.instante >= i.desde_7d AND DATEADD(MINUTE, g.atr, g.instante) > i.ult7_ini AND DATEADD(MINUTE, g.atr, g.instante) <= i.ult7_fin THEN 1 ELSE 0 END AS f7
     FROM (SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr
-          FROM v2.LecturasInversor5min l
+          FROM red.LecturasInversor5Min l
           WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect
           GROUP BY l.instante) g
   ) f
 ) a
 -- Casos PENDIENTES de la bandeja (CambiosEstado sin cerrar, mismo criterio que domains/bandeja) detectados antes del corte.
-OUTER APPLY (SELECT COUNT(*) AS n FROM v2.CambiosEstado ce
+OUTER APPLY (SELECT COUNT(*) AS n FROM bandeja.AvisosBandeja ce
              WHERE ce.equipo_num = i.equipo_num AND ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL
-               AND NOT EXISTS (SELECT 1 FROM v2.CasosGestion g WHERE g.origen = 'CE' AND g.clave = CAST(ce.cambio_num AS BIGINT) AND g.estado IN ('CERRADO', 'DESCARTADO'))
+               AND NOT EXISTS (SELECT 1 FROM bandeja.CasosGestion g WHERE g.origen = 'CE' AND g.clave = CAST(ce.cambio_num AS BIGINT) AND g.estado IN ('CERRADO', 'DESCARTADO'))
                AND ce.tipo NOT IN ('LECT_SIN_IDENT', 'CONTROL_RESUMEN') AND ce.detectado_en < @corte) pd
 ORDER BY i.codigo
 OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
@@ -238,23 +238,23 @@ OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 const SQL_UBICACIONES = `
 SELECT e.equipo_num, e.codigo, lg.nombre AS lugar_nombre, sx.numero AS lugar_linea, c.sistema_codigo AS conn_linea_codigo,
        c.caja_codigo, rl.rol
-FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-OUTER APPLY (SELECT TOP 1 u.ubicacion_id FROM v2.MovimientosEquipo u
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+OUTER APPLY (SELECT TOP 1 u.ubicacion_id FROM planta.MovimientosEquipo u
              WHERE u.equipo_num = e.equipo_num AND u.ubicacion_id IS NOT NULL
                AND u.desde <= @corte AND (u.hasta IS NULL OR u.hasta > @corte)
              ORDER BY u.desde DESC) u
-LEFT JOIN v2.Ubicaciones lg ON lg.ubicacion_id = u.ubicacion_id
-LEFT JOIN v2.Sistemas sx ON sx.sistema_id = lg.sistema_id
-LEFT JOIN dbo.fn_vx_conexion_en_v2(@corte) c ON c.equipo_num = e.equipo_num AND c.es_cero = 1
-OUTER APPLY (SELECT TOP 1 r.rol FROM v2.AsignacionesEquipo r
+LEFT JOIN planta.Ubicaciones lg ON lg.ubicacion_id = u.ubicacion_id
+LEFT JOIN planta.Sistemas sx ON sx.sistema_id = lg.sistema_id
+LEFT JOIN red.conexion_en_instante(@corte) c ON c.equipo_num = e.equipo_num AND c.es_cero = 1
+OUTER APPLY (SELECT TOP 1 r.rol FROM planta.AsignacionesEquipo r
              WHERE r.equipo_num = e.equipo_num AND r.rol IS NOT NULL AND r.desde <= @corte AND (r.hasta IS NULL OR r.hasta > @corte)
              ORDER BY r.desde DESC) rl`;
 
-// Mes cerrado = el mes ya tiene su fila COMPILACION en v2.ArchivosDetalle (antes: CompilacionesMensuales archivado o ResumenMensualEquipo con filas;
+// Mes cerrado = el mes ya tiene su fila COMPILACION en retencion.ArchivosMensuales (antes: CompilacionesMensuales archivado o ResumenMensualEquipo con filas;
 // el resumen diario de v2 se llena siempre, por eso ya no sirve de señal de cierre).
 const SQL_MES_CERRADO = `
-SELECT CASE WHEN EXISTS (SELECT 1 FROM v2.ArchivosDetalle a WHERE a.tipo = 'COMPILACION' AND a.mes = @mes)
+SELECT CASE WHEN EXISTS (SELECT 1 FROM retencion.ArchivosMensuales a WHERE a.tipo = 'COMPILACION' AND a.mes = @mes)
             THEN 1 ELSE 0 END AS cerrado`;
 
 // Todas las ordenes (las mas recientes primero), no solo las del periodo: en_periodo marca las que tocan [desde, hasta). Una orden de una carga que no esta CONFIRMADA no sale.
@@ -265,10 +265,10 @@ SELECT TOP (500) i.intervencion_num, i.numero_sap, i.equipo_num, e.codigo AS cer
        i.especialidad, i.fecha_programada_sap, i.fecha_ultima_sap, i.horas_reales_al_ejecutar,
        CASE WHEN COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) < @hasta
              AND (COALESCE(i.fecha_fin, i.regreso_en) IS NULL OR COALESCE(i.fecha_fin, i.regreso_en) >= @desde) THEN 1 ELSE 0 END AS en_periodo
-FROM v2.Intervenciones i
-LEFT JOIN v2.CargasOrdenesMant cg ON cg.carga_id = i.carga_id
-LEFT JOIN v2.Equipos e ON e.equipo_num = i.equipo_num
-LEFT JOIN v2.Ubicaciones lg ON lg.ubicacion_id = i.ubicacion_id
+FROM mantenimiento.Intervenciones i
+LEFT JOIN mantenimiento.CargasOrdenesMantenimiento cg ON cg.carga_id = i.carga_id
+LEFT JOIN planta.Equipos e ON e.equipo_num = i.equipo_num
+LEFT JOIN planta.Ubicaciones lg ON lg.ubicacion_id = i.ubicacion_id
 WHERE i.carga_id IS NULL OR cg.estado = 'CONFIRMADO'
 ORDER BY COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) DESC`;
 
@@ -278,7 +278,7 @@ SELECT j.idx, SUM(t.seg) AS seg
 FROM OPENJSON(@items) WITH (idx INT '$.idx', equipo_num SMALLINT '$.equipo_num', desde DATETIME2(3) '$.desde', hasta DATETIME2(3) '$.hasta') j
 CROSS APPLY (
   SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM v2.LecturasInversor5min l
+  FROM red.LecturasInversor5Min l
   WHERE l.equipo_num = j.equipo_num
     AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, j.desde) AND l.instante < j.hasta
     AND DATEADD(MINUTE, l.atraso_min, l.instante) >= j.desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < j.hasta
@@ -290,49 +290,49 @@ OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 // tipo_componente: el repuesto generico del que es variante (Repuestos absorbio TiposComponente); sin generico, su propio nombre.
 const SQL_REPUESTOS = `
 SELECT r.codigo, r.nombre, COALESCE(g.nombre, r.nombre) AS tipo_componente, u.usados, u.sin_existencia, m.n AS intervenciones_mes
-FROM v2.Repuestos r
-LEFT JOIN v2.Repuestos g ON g.repuesto_id = r.generico_id
+FROM mantenimiento.Repuestos r
+LEFT JOIN mantenimiento.Repuestos g ON g.repuesto_id = r.generico_id
 LEFT JOIN (SELECT ir.repuesto_id, SUM(ir.cantidad_usada) AS usados, SUM(CASE WHEN ir.sin_existencia = 1 THEN 1 ELSE 0 END) AS sin_existencia
-           FROM v2.IntervencionRepuestos ir
-           JOIN v2.Intervenciones i ON i.intervencion_num = ir.intervencion_num
+           FROM mantenimiento.RepuestosIntervencion ir
+           JOIN mantenimiento.Intervenciones i ON i.intervencion_num = ir.intervencion_num
            WHERE COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) >= @mes_desde AND COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) < @mes_hasta
            GROUP BY ir.repuesto_id) u ON u.repuesto_id = r.repuesto_id
-CROSS JOIN (SELECT COUNT(*) AS n FROM v2.Intervenciones i
+CROSS JOIN (SELECT COUNT(*) AS n FROM mantenimiento.Intervenciones i
             WHERE COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) >= @mes_desde AND COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) < @mes_hasta) m
 WHERE r.activo = 1
 ORDER BY r.codigo`;
 
-// Personal se fundio en v2.Usuarios (personal_codigo; rol y especialidad = v2.Catalogos ROL_PERSONAL / ESPECIALIDAD).
+// Personal se fundio en seguridad.Usuarios (personal_codigo; rol y especialidad = sistema.Catalogos ROL_PERSONAL / ESPECIALIDAD).
 const SQL_PERSONAL = `
 SELECT p.personal_codigo AS codigo, rv.nombre AS rol, ev.nombre AS especialidad
-FROM v2.Usuarios p
-LEFT JOIN v2.Catalogos rv ON rv.catalogo_id = p.rol_personal_id AND rv.catalogo = 'ROL_PERSONAL'
-LEFT JOIN v2.Catalogos ev ON ev.catalogo_id = p.especialidad_id AND ev.catalogo = 'ESPECIALIDAD'
+FROM seguridad.Usuarios p
+LEFT JOIN sistema.Catalogos rv ON rv.catalogo_id = p.rol_personal_id AND rv.catalogo = 'ROL_PERSONAL'
+LEFT JOIN sistema.Catalogos ev ON ev.catalogo_id = p.especialidad_id AND ev.catalogo = 'ESPECIALIDAD'
 WHERE p.personal_codigo IS NOT NULL AND p.activo = 1
 ORDER BY p.personal_codigo`;
 
 const SQL_HORAS_MES = `
 SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(t.seg) AS seg
-FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
 -- Una vez por instante: si dos inversores reportan el mismo CERO a la vez, MAX(seg_marcha). Una busqueda por CERO: casi no pide memoria (ver SQL_CICLOS).
 CROSS APPLY (
   SELECT l.instante, MIN(l.inversor_num) AS inversor_num, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM v2.LecturasInversor5min l
+  FROM red.LecturasInversor5Min l
   WHERE l.equipo_num = e.equipo_num
     AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
     AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
   GROUP BY l.instante
 ) t
-LEFT JOIN v2.Inversores iv ON iv.inversor_num = t.inversor_num
-LEFT JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+LEFT JOIN red.Inversores iv ON iv.inversor_num = t.inversor_num
+LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 GROUP BY e.equipo_num, e.codigo, s.numero
 OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 /** Ultimo instante del mes leido sin atraso (una busqueda por indice): casi siempre ya es la ultima llegada. */
 const SQL_ULTIMA_SIN_ATRASO = `
-SELECT TOP 1 l.instante AS ultima FROM v2.LecturasInversor5min l
+SELECT TOP 1 l.instante AS ultima FROM red.LecturasInversor5Min l
 WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC`;
 
 /** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
@@ -340,60 +340,60 @@ const SQL_ULTIMA_LLEGADA = `
 -- Las lecturas con atraso_min = 0 (llegada = instante) dan u0 con una sola busqueda por indice; las de atraso_min <> 0 solo pueden superarla
 -- si su instante >= u0 - 32768 min (atraso_min es smallint). Sin lecturas atraso 0 en el mes se revisan todas. En dos pasos para que el plan sea paralelo.
 SET NOCOUNT ON;
-DECLARE @u0 DATETIME2(3) = (SELECT TOP 1 l.instante FROM v2.LecturasInversor5min l
+DECLARE @u0 DATETIME2(3) = (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l
                             WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC);
 DECLARE @ini DATETIME2(3) = DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde);
 IF @u0 IS NOT NULL AND DATEADD(MINUTE, -32768, @u0) > @ini SET @ini = DATEADD(MINUTE, -32768, @u0);
 SELECT MAX(t.v) AS ultima
 FROM (SELECT @u0 AS v
       UNION ALL
-      SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) FROM v2.LecturasInversor5min l
+      SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) FROM red.LecturasInversor5Min l
       WHERE l.atraso_min <> 0 AND l.instante >= @ini AND l.instante < @mes_hasta
         AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) t
 OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
-// Mes sin lecturas (purgado): v2.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
+// Mes sin lecturas (purgado): planta.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
 const SQL_HORAS_RESUMEN = `
 SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
-FROM v2.ResumenDiarioEquipo r
-JOIN v2.Equipos e ON e.equipo_num = r.equipo_num
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-LEFT JOIN v2.Inversores iv ON iv.inversor_num = r.inversor_num
-LEFT JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+FROM planta.ResumenDiarioEquipo r
+JOIN planta.Equipos e ON e.equipo_num = r.equipo_num
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+LEFT JOIN red.Inversores iv ON iv.inversor_num = r.inversor_num
+LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE r.fecha >= CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_desde) AS DATE) AND r.fecha < CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_hasta) AS DATE)
 GROUP BY e.equipo_num, e.codigo, s.numero`;
 
-// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que dbo.fn_vx_conexion_en_v2);
+// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que red.conexion_en_instante);
 // paro sin equipo (para la linea completa): la linea del propio paro.
 const SQL_FALLAS = `
 SELECT p.equipo_num, COALESCE(z.numero, sp.numero) AS linea, COUNT(*) AS fallas
-FROM v2.Paros p
-JOIN v2.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
+FROM bandeja.Paros p
+JOIN bandeja.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
 OUTER APPLY (SELECT TOP 1 s.numero
-             FROM v2.LecturasInversor5min li
-             JOIN v2.Inversores iv ON iv.inversor_num = li.inversor_num
-             JOIN v2.Cajas cj ON cj.caja_num = iv.caja_num
-             LEFT JOIN v2.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+             FROM red.LecturasInversor5Min li
+             JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
+             JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+             LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
              WHERE li.equipo_num = p.equipo_num AND li.instante <= p.inicio
              ORDER BY li.instante DESC) z
-LEFT JOIN v2.Sistemas sp ON p.equipo_num IS NULL AND sp.sistema_id = p.sistema_id AND sp.tipo = 'transporte'
+LEFT JOIN planta.Sistemas sp ON p.equipo_num IS NULL AND sp.sistema_id = p.sistema_id AND sp.tipo = 'transporte'
 WHERE p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta AND (@causa IS NULL OR c.codigo = @causa)
 GROUP BY p.equipo_num, COALESCE(z.numero, sp.numero)`;
 
 // Sin regreso_en (la mayoria de los correctivos) cuenta fecha_fin.
 const SQL_MTTR = `
 SELECT i.equipo_num, DATEDIFF(MINUTE, i.retirado_en, COALESCE(i.regreso_en, i.fecha_fin)) / 60.0 AS horas, COALESCE(i.regreso_en, i.fecha_fin) AS fin
-FROM v2.Intervenciones i
+FROM mantenimiento.Intervenciones i
 WHERE i.clase = 'CORRECTIVO' AND i.estado = 'CERRADA' AND i.retirado_en IS NOT NULL AND COALESCE(i.regreso_en, i.fecha_fin) IS NOT NULL
   AND COALESCE(i.regreso_en, i.fecha_fin) >= @mes_desde AND COALESCE(i.regreso_en, i.fecha_fin) < @mes_hasta`;
 
-const SQL_CAUSA_EXISTE = `SELECT 1 AS ok FROM v2.CausasParo WHERE codigo = @causa AND es_falla = 1`;
+const SQL_CAUSA_EXISTE = `SELECT 1 AS ok FROM bandeja.CausasParo WHERE codigo = @causa AND es_falla = 1`;
 
 const SQL_CAUSAS = `
 SELECT c.codigo, c.nombre, COUNT(p.paro_id) AS fallas
-FROM v2.CausasParo c
-LEFT JOIN v2.Paros p ON p.causa_id = c.causa_id AND p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta
+FROM bandeja.CausasParo c
+LEFT JOIN bandeja.Paros p ON p.causa_id = c.causa_id AND p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta
 WHERE c.es_falla = 1 AND c.activo = 1
 GROUP BY c.codigo, c.nombre
 ORDER BY COUNT(p.paro_id) DESC, c.nombre`;
@@ -401,11 +401,11 @@ ORDER BY COUNT(p.paro_id) DESC, c.nombre`;
 // Tendencia: horas de TODOS los CEROS por mes de Colombia en una sola consulta (una busqueda por CERO sobre el rango; el mes sale de la llegada - 5 h).
 const SQL_HORAS_TENDENCIA = `
 SELECT t.mes, SUM(t.seg) AS seg
-FROM v2.Equipos e
-JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
 CROSS APPLY (
   SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, DATEADD(MINUTE, MIN(l.atraso_min), l.instante)), 23) AS mes, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM v2.LecturasInversor5min l
+  FROM red.LecturasInversor5Min l
   WHERE l.equipo_num = e.equipo_num
     AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
     AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
@@ -416,20 +416,20 @@ OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 const SQL_FALLAS_MESES = `
 SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, p.inicio), 23) AS mes, COUNT(*) AS fallas
-FROM v2.Paros p
-JOIN v2.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
+FROM bandeja.Paros p
+JOIN bandeja.CausasParo c ON c.causa_id = p.causa_id AND c.es_falla = 1
 WHERE p.estado = 'CONFIRMADO' AND p.inicio >= @mes_desde AND p.inicio < @mes_hasta AND (@causa IS NULL OR c.codigo = @causa)
 GROUP BY CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, p.inicio), 23)`;
 
 const SQL_PREVENTIVOS = `
 SELECT i.equipo_num, i.fecha_fin, i.fecha_programada_sap AS fecha_programada, i.fecha_ultima_sap, pv.prev_fin, pl.cada_dias,
        CAST(pl.vigente_desde AS DATETIME2(3)) AS plan_desde
-FROM v2.Intervenciones i
-LEFT JOIN v2.Equipos e ON e.equipo_num = i.equipo_num
-OUTER APPLY (SELECT MAX(COALESCE(j.fecha_corte_ciclo, j.fecha_fin)) AS prev_fin FROM v2.Intervenciones j
+FROM mantenimiento.Intervenciones i
+LEFT JOIN planta.Equipos e ON e.equipo_num = i.equipo_num
+OUTER APPLY (SELECT MAX(COALESCE(j.fecha_corte_ciclo, j.fecha_fin)) AS prev_fin FROM mantenimiento.Intervenciones j
              WHERE j.equipo_num = i.equipo_num AND j.clase = 'PREVENTIVO' AND j.reinicia_ciclo = 1
                AND j.intervencion_num <> i.intervencion_num AND COALESCE(j.fecha_corte_ciclo, j.fecha_fin) < i.fecha_fin) pv
-OUTER APPLY (SELECT TOP 1 p.cada_dias, p.vigente_desde FROM v2.PlanesMantenimiento p
+OUTER APPLY (SELECT TOP 1 p.cada_dias, p.vigente_desde FROM mantenimiento.PlanesMantenimiento p
              WHERE p.base = 'CALENDARIO' AND (p.equipo_num = i.equipo_num OR (p.equipo_num IS NULL AND p.tipo_equipo_num = e.tipo_equipo_num))
                AND p.vigente_desde <= CAST(i.fecha_fin AS DATE) AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= CAST(i.fecha_fin AS DATE))
              ORDER BY CASE WHEN p.equipo_num IS NOT NULL THEN 0 ELSE 1 END, p.vigente_desde DESC) pl
@@ -437,7 +437,7 @@ WHERE i.clase = 'PREVENTIVO' AND i.reinicia_ciclo = 1 AND i.estado = 'CERRADA' A
   AND i.fecha_fin >= @mes_desde AND i.fecha_fin < @mes_hasta`;
 
 const SQL_TOLERANCIA = `
-SELECT TOP 1 valor FROM v2.Parametros
+SELECT TOP 1 valor FROM sistema.Parametros
 WHERE clave = 'PREVENTIVO_TOLERANCIA_DIAS' AND ambito = 'GLOBAL' AND vigente_desde <= @hasta AND (vigente_hasta IS NULL OR vigente_hasta > @hasta)
 ORDER BY vigente_desde DESC`;
 
@@ -478,7 +478,7 @@ export async function mesCerrado(mes: string): Promise<boolean> {
 export const leerOrdenes = (desde: Date, hasta: Date) => consulta<FilaOrden>(SQL_ORDENES, { desde, hasta });
 export const leerRepuestos = (mesDesde: Date, mesHasta: Date) => consulta<FilaRepuestoBd>(SQL_REPUESTOS, { mes_desde: mesDesde, mes_hasta: mesHasta });
 export const leerPersonal = () => consulta<FilaPersonalBd>(SQL_PERSONAL, {});
-/** Horas de marcha del rango por CERO: de las lecturas; si ya no estan (purgadas), de v2.ResumenDiarioEquipo por rango de fechas (hora de Colombia). */
+/** Horas de marcha del rango por CERO: de las lecturas; si ya no estan (purgadas), de planta.ResumenDiarioEquipo por rango de fechas (hora de Colombia). */
 export async function leerHorasMes(mesDesde: Date, mesHasta: Date): Promise<FilaHorasMes[]> {
   const f = await consulta<FilaHorasMes>(SQL_HORAS_MES, { mes_desde: mesDesde, mes_hasta: mesHasta });
   return f.length ? f : consulta<FilaHorasMes>(SQL_HORAS_RESUMEN, { mes_desde: mesDesde, mes_hasta: mesHasta });
@@ -511,22 +511,22 @@ export async function leerToleranciaDias(hasta: Date): Promise<number | null> {
 
 // ---------------------------------------------------------------- Carga del Excel de SAP
 
-/** Codigos de los CEROS (v2.Equipos de un tipo con grupo = 'CERO'). */
+/** Codigos de los CEROS (planta.Equipos de un tipo con grupo = 'CERO'). */
 export async function leerCodigosCero(): Promise<Set<string>> {
   const f = await consulta<{ codigo: string }>(
-    `SELECT e.codigo FROM v2.Equipos e JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'`, {});
+    `SELECT e.codigo FROM planta.Equipos e JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'`, {});
   return new Set(f.map((r) => String(r.codigo).toUpperCase()));
 }
-/** Numeros SAP (de la lista) que ya existen en v2.Intervenciones. */
+/** Numeros SAP (de la lista) que ya existen en mantenimiento.Intervenciones. */
 export async function leerNumerosSapExistentes(numeros: string[]): Promise<Set<string>> {
   if (!numeros.length) return new Set();
   const f = await consulta<{ numero_sap: string }>(
-    `SELECT i.numero_sap FROM v2.Intervenciones i WHERE i.numero_sap IN (SELECT j.value COLLATE DATABASE_DEFAULT FROM OPENJSON(@items) j)`, { items: JSON.stringify(numeros) });
+    `SELECT i.numero_sap FROM mantenimiento.Intervenciones i WHERE i.numero_sap IN (SELECT j.value COLLATE DATABASE_DEFAULT FROM OPENJSON(@items) j)`, { items: JSON.stringify(numeros) });
   return new Set(f.map((r) => String(r.numero_sap)));
 }
 
 /**
- * Ejecuta sp_vx_ordenes_cargar_v2 (y, con confirmar, sp_vx_ordenes_confirmar_v2) en UNA transaccion; sin confirmar siempre se deshace.
+ * Ejecuta mantenimiento.cargar_ordenes_sap (y, con confirmar, mantenimiento.confirmar_carga_ordenes) en UNA transaccion; sin confirmar siempre se deshace.
  * Los procedimientos usan XACT_ABORT: tras un error la transaccion ya esta abortada y rollback() puede lanzar (se ignora).
  * Los THROW 50400/50403/50404/50409 salen como PlantaError (status 400/403/404/409).
  */
@@ -541,7 +541,7 @@ export async function ejecutarCargaSap(p: { filasJson: string; hash: Buffer; act
       .input('columna_tipo', sql.NVarChar(100), 'tipo')
       .input('archivo_hash', sql.VarBinary(32), p.hash)
       .input('ip_origen', sql.VarChar(45), p.ip)
-      .execute('dbo.sp_vx_ordenes_cargar_v2');
+      .execute('mantenimiento.cargar_ordenes_sap');
     const cargaId = Number((r1.recordsets as unknown as { carga_id: number }[][])[0][0].carga_id);
     let avisos: { cero: string; detalle: string }[] = [];
     if (p.confirmar) {
@@ -549,7 +549,7 @@ export async function ejecutarCargaSap(p: { filasJson: string; hash: Buffer; act
         .input('actor_id', sql.UniqueIdentifier, p.actorId)
         .input('carga_id', sql.Int, cargaId)
         .input('ip_origen', sql.VarChar(45), p.ip)
-        .execute('dbo.sp_vx_ordenes_confirmar_v2');
+        .execute('mantenimiento.confirmar_carga_ordenes');
       avisos = ((r2.recordsets as unknown as { equipo: string; detalle: string }[][])[1] ?? []).map((a) => ({ cero: a.equipo, detalle: a.detalle }));
       await tx.commit();
     } else {

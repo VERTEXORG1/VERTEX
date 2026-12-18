@@ -18,6 +18,6 @@ GO
 USE [$(BASE)];
 IF USER_ID(N'vertex_retencion') IS NULL CREATE USER vertex_retencion FOR LOGIN vertex_retencion;
 ALTER ROLE db_datareader ADD MEMBER vertex_retencion;
-GRANT EXECUTE ON dbo.sp_vx_restauracion_comparar_v2 TO vertex_retencion;
+GRANT EXECUTE ON retencion.comparar_restauracion TO vertex_retencion;
 SELECT N'vertex_retencion listo en ' + DB_NAME() AS resultado;
 GO

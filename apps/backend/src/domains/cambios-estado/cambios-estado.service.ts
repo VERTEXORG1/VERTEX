@@ -11,14 +11,14 @@ type Fila = Record<string, unknown>;
 export const MOTIVOS = ['RETIRADO', 'SONDA_DANADA', 'MANTENIMIENTO', 'APAGADO', 'OTRO'] as const;
 export type Motivo = (typeof MOTIVOS)[number];
 
-/** Revisa todas las tomas (sp_vx_cambios_estado_detectar_v2): avisos nuevos, cierres, reemplazos y cortes */
+/** Revisa todas las tomas (bandeja.detectar_cambios_estado): avisos nuevos, cierres, reemplazos y cortes */
 export async function detectar(): Promise<Fila | undefined> {
-  return (await ejecutarSp('dbo.sp_vx_cambios_estado_detectar_v2', [])).recordset[0];
+  return (await ejecutarSp('bandeja.detectar_cambios_estado', [])).recordset[0];
 }
 
 /** Resumen, pendientes, historial y cortes */
 export async function listar() {
-  const { recordsets } = await ejecutarSp('dbo.sp_vx_cambios_estado_listar_v2', []);
+  const { recordsets } = await ejecutarSp('bandeja.listar_consola_bandeja', []);
   const [resumen, pendientes, historial, cortes, interrupciones] = recordsets;
   const r = resumen?.[0] ?? {};
   return {
@@ -33,7 +33,7 @@ export async function listar() {
 }
 
 export async function clasificar(actorId: string, cambioNum: number, motivo: Motivo, nota: string | null, ip: string | null) {
-  const r = await ejecutarSp('dbo.sp_vx_cambio_estado_clasificar_v2', [
+  const r = await ejecutarSp('bandeja.clasificar_cambio_estado', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['cambio_num', sql.Int, cambioNum],
     ['motivo', sql.VarChar(15), motivo],
@@ -45,14 +45,14 @@ export async function clasificar(actorId: string, cambioNum: number, motivo: Mot
 
 /**
  * Vuelta periódica (F07 · S2): sesiones de marcha → cambios de estado (que ya llama a
- * sp_vx_interrupciones_revisar, V022) → paros propuestos. Cada paso sigue aunque el
+ * red.detectar_interrupciones, V022) → paros propuestos. Cada paso sigue aunque el
  * anterior falle; los fallos se devuelven para anotarlos.
  */
 export async function revisarTodo() {
   const pasos: [string, () => Promise<Fila | undefined>][] = [
-    ['sesiones', async () => (await ejecutarSp('dbo.sp_vx_sesiones_revisar_v2', [])).recordset[0]],
+    ['sesiones', async () => (await ejecutarSp('bandeja.actualizar_sesiones_marcha', [])).recordset[0]],
     ['cambios', detectar],
-    ['paros', async () => (await ejecutarSp('dbo.sp_vx_paros_revisar_v2', [])).recordset[0]],
+    ['paros', async () => (await ejecutarSp('bandeja.detectar_paros_y_advertencias', [])).recordset[0]],
   ];
   const salida: Record<string, Fila | undefined> = {};
   const fallos: string[] = [];

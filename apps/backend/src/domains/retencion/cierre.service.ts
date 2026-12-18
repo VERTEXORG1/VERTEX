@@ -43,7 +43,7 @@ export async function obtenerCierre(mes: string, permitidos: string[] = ['COMPIL
 const archivosDatos = (c: CierreMes): ArchivoCierre[] => c.archivos.filter((a) => a.tipo === 'DATOS_5MIN');
 
 async function registrar(actorId: string, archivoId: number, destino: Destino, huellaOk: boolean, nota: string | null) {
-  await ejecutarSp('dbo.sp_vx_copia_archivo_registrar_v2', [
+  await ejecutarSp('retencion.registrar_copia_archivo', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['archivo_id', sql.Int, archivoId],
     ['destino', sql.VarChar(8), destino],

@@ -9,7 +9,7 @@ import { getC3, getC3Lote } from './c3.controller';
 export const produccionRouter = Router();
 
 /**
- * Permisos por pestaña: lecturas VER PRODUCCION, escrituras EDITAR PRODUCCION (los procedimientos sp_vx_produccion_*_v2
+ * Permisos por pestaña: lecturas VER PRODUCCION, escrituras EDITAR PRODUCCION (los procedimientos schema produccion
  * vuelven a comprobarlo en la base).
  */
 const ver = [authenticate, pestana('VER', 'PRODUCCION')];

@@ -2,7 +2,7 @@
  * Texto pegado desde Excel (TSV) → filas del programa de producción.
  * No se sube ningún archivo (riesgo de malware): el usuario copia las filas en
  * Excel y las pega en la página. Aquí solo se parte en celdas; las reglas
- * (fechas, formato, línea, m², avisos) viven en sp_vx_produccion_programa_cargar_v2.
+ * (fechas, formato, línea, m², avisos) viven en produccion.cargar_programa.
  */
 
 export const MAX_FILAS = 500;

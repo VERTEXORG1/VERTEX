@@ -25,7 +25,7 @@ async function main() {
     user: requireEnv('DB_USER'),
     password: requireEnv('DB_PASSWORD'),
     database: requireEnv('DB_NAME'),
-    // Default 15 s. sp_vx_resumen_estados_v2 over all the data takes ~2 s, but
+    // Default 15 s. planta.resumen_estados over all the data takes ~2 s, but
     // the first call after SQL Server restarts (empty cache) can take ~10 s
     requestTimeout: 30_000,
     // Conexiones siempre abiertas: con min 0 (por defecto) se cierran a los 30 s sin uso y la siguiente pestaña tarda ~0,6 s más en reabrirlas

@@ -2,9 +2,9 @@ import sql from 'mssql';
 import { errorDeBase } from '../equipos/equipos.service';
 
 /*
- * Contrato de series (boceto C3): solo SELECT, parametrizado. Las lecturas de inversor (v2.LecturasInversor5min) ya traen
+ * Contrato de series (boceto C3): solo SELECT, parametrizado. Las lecturas de inversor (red.LecturasInversor5Min) ya traen
  * equipo_num (el CERO atribuido por sonda en ese instante), asi que se filtra por (equipo_num, instante).
- * La «toma» vieja es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): v2.LecturasNodo5min por
+ * La «toma» vieja es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): red.LecturasNodo5Min por
  * (instante, caja_num) acotado con recibido_en.
  */
 
@@ -63,9 +63,9 @@ async function consulta<T>(texto: string, params: Record<string, [sql.ISqlTypeFa
 export async function buscarCero(codigo: string) {
   const f = await consulta<FilaCero>(
     `SELECT TOP 1 e.equipo_num, e.codigo, e.nombre, lv.ubicacion_codigo, lv.ubicacion_nombre
-     FROM v2.Equipos e
-     JOIN v2.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-     LEFT JOIN dbo.vw_EquipoLugarVigente_v2 lv ON lv.equipo_num = e.equipo_num
+     FROM planta.Equipos e
+     JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+     LEFT JOIN planta.EquipoUbicacionVigente lv ON lv.equipo_num = e.equipo_num
      WHERE e.codigo = @codigo AND e.activo = 1`,
     { codigo: [sql.VarChar(20), codigo] },
   );
@@ -79,13 +79,13 @@ export async function tomasDelCero(equipoNum: number) {
             sx.codigo AS sistema_codigo, sx.numero AS sistema_numero, i.serie AS inversor_serie,
             mo.funcion_motor_id, fm.codigo AS funcion_codigo,
             i.corriente_programada_ca, i.kw AS potencia_kw, i.modelo_inversor_id
-     FROM v2.MovimientosEquipo mv
-     JOIN v2.Equipos eq ON eq.equipo_num = mv.equipo_num
-     JOIN v2.Inversores i ON i.inversor_num = mv.inversor_num
-     JOIN v2.Cajas cj ON cj.caja_num = i.caja_num
-     LEFT JOIN v2.Sistemas sx ON sx.sistema_id = cj.sistema_id
-     LEFT JOIN v2.Motores mo ON mo.motor_id = mv.motor_id
-     LEFT JOIN v2.FuncionesMotor fm ON fm.funcion_motor_id = mo.funcion_motor_id AND fm.tipo_equipo_num = eq.tipo_equipo_num
+     FROM planta.MovimientosEquipo mv
+     JOIN planta.Equipos eq ON eq.equipo_num = mv.equipo_num
+     JOIN red.Inversores i ON i.inversor_num = mv.inversor_num
+     JOIN red.Cajas cj ON cj.caja_num = i.caja_num
+     LEFT JOIN planta.Sistemas sx ON sx.sistema_id = cj.sistema_id
+     LEFT JOIN mantenimiento.Motores mo ON mo.motor_id = mv.motor_id
+     LEFT JOIN mantenimiento.FuncionesMotor fm ON fm.funcion_motor_id = mo.funcion_motor_id AND fm.tipo_equipo_num = eq.tipo_equipo_num
      WHERE mv.equipo_num = @e AND mv.inversor_num IS NOT NULL AND mv.hasta IS NULL
      ORDER BY i.posicion_en_caja, i.inversor_num`,
     { e: [sql.SmallInt, equipoNum] },
@@ -99,7 +99,7 @@ export async function puntosInversor(equipoNum: number, inversorNum: number, var
   return consulta<FilaPunto>(
     `SELECT DATEADD(MINUTE, (DATEDIFF(MINUTE, '2000-01-01', instante) / @paso) * @paso, '2000-01-01') AS t,
             MAX(${col}) AS v
-     FROM v2.LecturasInversor5min
+     FROM red.LecturasInversor5Min
      WHERE equipo_num = @eq AND inversor_num = @inv AND instante >= @d AND instante < @h AND seg_marcha > 0 AND ${col} IS NOT NULL
      GROUP BY (DATEDIFF(MINUTE, '2000-01-01', instante) / @paso)
      ORDER BY t`,
@@ -111,7 +111,7 @@ export async function puntosInversor(equipoNum: number, inversorNum: number, var
 export async function bateriaNodo(cajaNum: number, hasta: Date) {
   const f = await consulta<{ pct: number; instante: Date }>(
     `SELECT TOP 1 bateria_pct AS pct, instante
-     FROM v2.LecturasNodo5min
+     FROM red.LecturasNodo5Min
      WHERE caja_num = @caja AND instante <= @h AND instante >= DATEADD(DAY, -35, @h)
        AND recibido_en >= DATEADD(DAY, -36, @h) AND recibido_en <= DATEADD(DAY, 1, @h) AND bateria_pct IS NOT NULL
      ORDER BY instante DESC`,
@@ -126,7 +126,7 @@ export async function puntosNodo(cajaNum: number, desde: Date, hasta: Date, paso
   return consulta<FilaPunto>(
     `SELECT DATEADD(MINUTE, (DATEDIFF(MINUTE, '2000-01-01', instante) / @paso) * @paso, '2000-01-01') AS t,
             MIN(rssi_min_dbm) AS v
-     FROM v2.LecturasNodo5min
+     FROM red.LecturasNodo5Min
      WHERE caja_num = @caja AND recibido_en >= @rd AND recibido_en < @rh AND instante >= @d AND instante < @h AND rssi_min_dbm IS NOT NULL
      GROUP BY (DATEDIFF(MINUTE, '2000-01-01', instante) / @paso)
      ORDER BY t`,
@@ -141,17 +141,17 @@ const TIPOS_MARCA = `('FALLA','SOBRECARGA','ALARMA','REARME')`;
 export function eventosDelCero(equipoNum: number, desde: Date, hasta: Date) {
   return consulta<FilaEvento>(
     `SELECT e.instante, e.fin, e.tipo, e.codigo_falla_id, f.grupo
-     FROM v2.Eventos e LEFT JOIN v2.CodigosFalla f ON f.codigo_falla_id = e.codigo_falla_id
+     FROM bandeja.EventosInversor e LEFT JOIN red.CodigosFallaInversor f ON f.codigo_falla_id = e.codigo_falla_id
      WHERE e.equipo_num = @eq AND e.instante >= @d AND e.instante < @h AND e.tipo IN ${TIPOS_MARCA} ORDER BY e.instante`,
     { eq: [sql.SmallInt, equipoNum], d: [DT, desde], h: [DT, hasta] },
   );
 }
 
-/** Nominal/umbral configurados: v2.Umbrales (por inversor, si no por modelo) y los ajustes JSON de v2.Variables (antes ConfiguracionVariables) */
+/** Nominal/umbral configurados: red.Umbrales (por inversor, si no por modelo) y los ajustes JSON de red.Variables (antes ConfiguracionVariables) */
 export async function umbralesDe(codigoVariable: string, inversorNum: number | null, modeloId: number | null) {
   const u = await consulta<{ umbral_min: number | null; umbral_max: number | null }>(
     `SELECT TOP 1 u.umbral_min, u.umbral_max
-     FROM v2.Umbrales u JOIN v2.Variables v ON v.variable_num = u.variable_num
+     FROM red.Umbrales u JOIN red.Variables v ON v.variable_num = u.variable_num
      WHERE v.codigo = @cod AND u.habilitado = 1 AND u.vigente_hasta IS NULL
        AND ((u.ambito = 'MODELO' AND u.modelo_inversor_id = @mod) OR (u.ambito <> 'MODELO' AND u.inversor_num = @inv))
      ORDER BY CASE WHEN u.ambito = 'MODELO' THEN 1 ELSE 0 END`,
@@ -161,7 +161,7 @@ export async function umbralesDe(codigoVariable: string, inversorNum: number | n
     `SELECT CASE WHEN ISJSON(v.ajustes) = 1 THEN JSON_VALUE(v.ajustes, '$.NOMINAL') END AS nominal,
             CASE WHEN ISJSON(v.ajustes) = 1 THEN JSON_VALUE(v.ajustes, '$.UMBRAL_MIN') END AS umbral_min,
             CASE WHEN ISJSON(v.ajustes) = 1 THEN JSON_VALUE(v.ajustes, '$.UMBRAL_MAX') END AS umbral_max
-     FROM v2.Variables v WHERE v.codigo = @cod`,
+     FROM red.Variables v WHERE v.codigo = @cod`,
     { cod: [sql.VarChar(50), codigoVariable] },
   );
   const num = (x: string | null | undefined) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
@@ -170,7 +170,7 @@ export async function umbralesDe(codigoVariable: string, inversorNum: number | n
 
 export async function rssiDebil() {
   const f = await consulta<{ valor: string | number }>(
-    `SELECT TOP 1 valor FROM v2.Parametros WHERE clave = 'RSSI_DEBIL_DBM' AND ambito = 'GLOBAL' AND vigente_hasta IS NULL ORDER BY vigente_desde DESC`);
+    `SELECT TOP 1 valor FROM sistema.Parametros WHERE clave = 'RSSI_DEBIL_DBM' AND ambito = 'GLOBAL' AND vigente_hasta IS NULL ORDER BY vigente_desde DESC`);
   return f[0] ? Number(f[0].valor) : null;
 }
 
@@ -178,7 +178,7 @@ export async function rssiDebil() {
 
 export function sesionesDelCero(equipoNum: number, desde: Date, hasta: Date) {
   return consulta<FilaIntervalo>(
-    `SELECT inicio, COALESCE(fin, ultima_lectura) AS fin FROM v2.SesionesMarcha
+    `SELECT inicio, COALESCE(fin, ultima_lectura) AS fin FROM bandeja.SesionesMarcha
      WHERE equipo_num = @eq AND estado <> 'DESCARTADA' AND inicio < @h AND COALESCE(fin, ultima_lectura) > @d ORDER BY inicio`,
     { eq: [sql.SmallInt, equipoNum], d: [DT, desde], h: [DT, hasta] },
   );
@@ -189,7 +189,7 @@ export function mantenimientosDelCero(equipoNum: number, hasta: Date) {
   return consulta<FilaMtto>(
     `SELECT COALESCE(retirado_en, fecha_inicio) AS inicio, COALESCE(regreso_en, fecha_fin) AS fin,
             reinicia_ciclo, fecha_corte_ciclo AS corte, subtipo
-     FROM v2.Intervenciones
+     FROM mantenimiento.Intervenciones
      WHERE equipo_num = @e AND estado <> 'ANULADA' AND COALESCE(retirado_en, fecha_inicio) < @h ORDER BY 1`,
     { e: [sql.SmallInt, equipoNum], h: [DT, hasta] },
   );
@@ -197,16 +197,16 @@ export function mantenimientosDelCero(equipoNum: number, hasta: Date) {
 
 export async function primerDato(equipoNum: number) {
   const f = await consulta<{ t: Date | null }>(
-    `SELECT MIN(instante) AS t FROM v2.LecturasInversor5min WHERE equipo_num = @eq`, { eq: [sql.SmallInt, equipoNum] });
+    `SELECT MIN(instante) AS t FROM red.LecturasInversor5Min WHERE equipo_num = @eq`, { eq: [sql.SmallInt, equipoNum] });
   return f[0]?.t ?? null;
 }
 
 export function sondasDelCero(equipoNum: number, hasta: Date) {
   return consulta<FilaSonda>(
     `SELECT s.alias, s.estado, fm.codigo AS funcion_codigo, a.desde, a.hasta
-     FROM v2.AsignacionesEquipo a JOIN v2.Sondas s ON s.sonda_id = a.sonda_id
-     JOIN v2.Equipos eq ON eq.equipo_num = a.equipo_num
-     LEFT JOIN v2.FuncionesMotor fm ON fm.funcion_motor_id = a.funcion_motor_id AND fm.tipo_equipo_num = eq.tipo_equipo_num
+     FROM planta.AsignacionesEquipo a JOIN red.Sondas s ON s.sonda_id = a.sonda_id
+     JOIN planta.Equipos eq ON eq.equipo_num = a.equipo_num
+     LEFT JOIN mantenimiento.FuncionesMotor fm ON fm.funcion_motor_id = a.funcion_motor_id AND fm.tipo_equipo_num = eq.tipo_equipo_num
      WHERE a.equipo_num = @e AND a.sonda_id IS NOT NULL AND a.desde <= @h AND (a.hasta IS NULL OR a.hasta > @h) ORDER BY a.funcion_motor_id`,
     { e: [sql.SmallInt, equipoNum], h: [DT, hasta] },
   );
@@ -216,9 +216,9 @@ export function sondasDelCero(equipoNum: number, hasta: Date) {
 export async function loteDe(linea: number, hasta: Date) {
   const f = await consulta<FilaLote>(
     `SELECT TOP 1 pl.codigo, pp.nombre AS producto, pl.inicio_real, pl.fin_real
-     FROM v2.ProduccionLotes pl
-     JOIN v2.Sistemas sx ON sx.sistema_id = pl.sistema_id AND sx.tipo = 'transporte'
-     LEFT JOIN v2.ProduccionProductos pp ON pp.producto_id = pl.producto_id
+     FROM produccion.Lotes pl
+     JOIN planta.Sistemas sx ON sx.sistema_id = pl.sistema_id AND sx.tipo = 'transporte'
+     LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
      WHERE sx.numero = @l AND pl.estado IN ('EN_PROCESO','TERMINADO') AND pl.inicio_real < @h
        AND (pl.fin_real IS NULL OR pl.fin_real >= @h)
      ORDER BY pl.inicio_real DESC`,

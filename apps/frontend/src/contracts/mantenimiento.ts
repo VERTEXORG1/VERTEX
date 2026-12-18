@@ -103,7 +103,7 @@ export interface FilaRepuesto {
 
 export interface RespuestaMantenimiento {
   corte: string;
-  /** El mes del corte está cerrado (fila COMPILACION en v2.ArchivosDetalle) */
+  /** El mes del corte está cerrado (fila COMPILACION en retencion.ArchivosMensuales) */
   mesCerrado: boolean;
   ceros: CicloCero[];
   ordenes: OrdenMant[];

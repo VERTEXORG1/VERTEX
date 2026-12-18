@@ -1,5 +1,10 @@
 # F07 · Propuesta de nombres claros (17/12/2026, sin aplicar)
 
+> **Revisada el 17/12 (4.ª) leyendo el código de cada objeto:** la lista vigente está en `nombres/grupo1_bandeja_energia_graficas.md`,
+> `nombres/grupo2_mantenimiento_planta_produccion.md` y `nombres/grupo3_red_retencion_seguridad.md` (actual · qué hace · propuesto o «igual»).
+> Criterio del usuario: solo cambia lo que no dice qué hace; procedimientos con verbo, tablas con sustantivo; abreviaturas comunes (id, min, m2, 5Min) se
+> conservan. Las tablas de abajo son la propuesta automática vieja: **no usarlas**. Decisiones pendientes: ver el ESTADO.md.
+
 **Reglas propuestas**
 1. Un esquema por módulo, en lugar de `dbo` y `v2`: `planta`, `red`, `produccion`, `mantenimiento`, `energia`, `bandeja`, `graficas`, `retencion`, `seguridad`.
 2. Sin prefijos ni sufijos técnicos: fuera `sp_vx_`, `fn_vx_`, `vw_` y `_v2`. El tipo (procedimiento, función, vista) ya lo dice SQL Server.

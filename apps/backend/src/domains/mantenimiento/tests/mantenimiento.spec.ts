@@ -144,9 +144,9 @@ describe('SQL: un CERO cuenta una vez por instante (dos inversores)', () => {
   it('SQL_CICLOS y SQL_HORAS_MES usan CROSS APPLY/subconsulta con MAX(seg_marcha) por l.instante', async () => {
     const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../mantenimiento.repository.ts', import.meta.url), 'utf8'));
     // ciclos: subconsulta por CERO (i.equipo_num) agrupada por instante, MAX de segundos y MIN de atraso
-    expect(src).toMatch(/SELECT l\.instante, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, MIN\(l\.atraso_min\) AS atr\s+FROM v2\.LecturasInversor5min l\s+WHERE l\.equipo_num = i\.equipo_num[\s\S]*?GROUP BY l\.instante/);
+    expect(src).toMatch(/SELECT l\.instante, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, MIN\(l\.atraso_min\) AS atr\s+FROM red\.LecturasInversor5Min l\s+WHERE l\.equipo_num = i\.equipo_num[\s\S]*?GROUP BY l\.instante/);
     // horas del mes: CROSS APPLY por CERO, MAX por instante
-    expect(src).toMatch(/CROSS APPLY \(\s+SELECT l\.instante, MIN\(l\.inversor_num\) AS inversor_num, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM v2\.LecturasInversor5min l\s+WHERE l\.equipo_num = e\.equipo_num[\s\S]*?GROUP BY l\.instante/);
+    expect(src).toMatch(/CROSS APPLY \(\s+SELECT l\.instante, MIN\(l\.inversor_num\) AS inversor_num, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM red\.LecturasInversor5Min l\s+WHERE l\.equipo_num = e\.equipo_num[\s\S]*?GROUP BY l\.instante/);
     // nunca se suma seg_marcha sin agrupar por instante
     expect(src).not.toMatch(/SUM\(CAST\(l\.seg_marcha/);
   });

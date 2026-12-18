@@ -215,7 +215,7 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   }
   ceros.sort((a, b) => a.linea - b.linea || (a.caja ?? '').localeCompare(b.caja ?? '') || a.cero.localeCompare(b.cero));
 
-  // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (fn_vx_energia_linea_v2 es_cero = 0)
+  // --- Selector de equipos: todos los activos; kWh de CEROS (porCero) y de los demás (energia.energia_equipos_sistema es_cero = 0)
   const kwhOtros = new Map<number, number>();
   for (const f of otrosSegs.flat()) kwhOtros.set(f.equipo_num, (kwhOtros.get(f.equipo_num) ?? 0) + Number(f.kwh ?? 0));
   // Horas por equipo y línea (por fila: línea × segmento de mes). TRAMO/OTRO reportan cada 20 min con energía de 20 min aunque seg_marcha diga 300:

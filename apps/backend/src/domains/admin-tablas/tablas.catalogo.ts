@@ -1,6 +1,6 @@
 /* Lista blanca de Administración › Tablas: las 66 tablas del esquema v2 (docs/fases/F07_implementacion/ESQUEMA_67_TABLAS.md).
    Se conservan los 8 sectores del boceto C3; las tablas nuevas (lecturas, eventos, retención) se reparten entre ellos.
-   [tabla, qué guarda, edición, vacía permitida]. Solo estas tablas se pueden leer (todas viven en el esquema v2). */
+   [tabla, qué guarda, edición, vacía permitida]. Solo estas tablas se pueden leer (esquema real: ver tablas.nombres.ts). */
 import type { Edicion } from "./admin-tablas.types";
 
 export type TablaDef = [tabla: string, queGuarda: string, edicion: Edicion, vacia: number];

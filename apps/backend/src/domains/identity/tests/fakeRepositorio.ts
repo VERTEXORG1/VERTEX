@@ -4,7 +4,7 @@ import type * as Repo from '../identity.repository';
 
 /*
  * In-memory stand-in for identity.repository with the same rules as the
- * sp_vx_* procedures (V007): 5 failures lock a user for 15 minutes, 5
+ * stored procedures (V007): 5 failures lock a user for 15 minutes, 5
  * failures from one IP in 15 minutes lock the IP, only ADMINISTRADOR and
  * ING_MANTENIMIENTO create users or reset passwords, and only ADMINISTRADOR
  * touches another ADMINISTRADOR. The procedures themselves are checked

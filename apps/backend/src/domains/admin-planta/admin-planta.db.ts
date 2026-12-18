@@ -3,7 +3,7 @@ import { errorDeBase } from '../equipos/equipos.service';
 import { ReglaError } from '../identity/identity.repository';
 
 /*
- * Ejecucion de procedimientos sp_vx_* de la consola de planta (F04, Etapa 2) y
+ * Ejecucion de procedimientos de la consola de planta (F04, Etapa 2) y
  * traduccion de sus THROW 50400/50403/50404/50409 a errores HTTP. Los mensajes
  * de los procedimientos empiezan por un codigo ("CAJA_CON_NODO: ...") que el
  * frontend usa para pedir la confirmacion.

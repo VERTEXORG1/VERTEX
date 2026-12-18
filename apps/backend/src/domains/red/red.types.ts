@@ -13,7 +13,7 @@ export interface NodoRed {
   linea: number | null; // por Sistemas.numero de la caja
   caja: string | null; // Cajas.codigo (p. ej. L2-C03)
   cajaPosicion: number | null; // 1–10 en la línea (para el orden del dibujo)
-  ap: string | null; // v2.PuntosAcceso.nombre según el bssid más frecuente de sus lecturas; null si no hay
+  ap: string | null; // red.PuntosAcceso.nombre según el bssid más frecuente de sus lecturas; null si no hay
   /** Última lectura del período */
   rssiAhora: number | null;
   ultimaLectura: string | null;

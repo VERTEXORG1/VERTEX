@@ -17,7 +17,7 @@ export interface EquipoEnergia {
   nombre: string;
   /** CERO: línea donde estuvo conectado en el período (null si sin toma); TRAMO/OTRO: línea de su ubicación (null si no tiene) */
   linea: number | null;
-  /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (fn_vx_energia_linea_v2); null si no hay corriente minada */
+  /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (energia.energia_equipos_sistema); null si no hay corriente minada */
   kwh: number | null;
   /** Horas encendido en el período (2 decimales). TRAMO/OTRO corrigen los 20 min de cada lectura; null si no hay lecturas */
   horas: number | null;
@@ -75,7 +75,7 @@ export interface FilaOportunidad {
   linea: number;
   activa: boolean;
   lote: string | null; // código · producto del lote del período
-  minParados: number | null; // Σ vw_CostoOportunidad.minutos
+  minParados: number | null; // Σ energia.CostoOportunidad.minutos
   piezasMin: number | null;
   areaM2: number | null;
   formato: string | null;
@@ -117,7 +117,7 @@ export interface RespuestaEnergiaC3 {
   lotes: LoteOpcion[]; // lotes que tocan los meses del período (selector «Por lote»)
   medidores: Medidor[]; // [] si la base no tiene medidores
   precios: { tarifas: Tarifa[]; productos: PrecioProducto[] }; // productos [] (PreciosProducto vacía hoy)
-  oportunidad: FilaOportunidad[]; // siempre 1–6; vw_CostoOportunidad vacía → campos null
+  oportunidad: FilaOportunidad[]; // siempre 1–6; energia.CostoOportunidad vacía → campos null
   informe: FilaInforme[]; // siempre 1–6
   /** Selector de equipos por tipo: todos los equipos activos (CERO, TRAMO, OTRO), kWh del período o null sin corriente minada */
   equipos?: EquipoEnergia[];

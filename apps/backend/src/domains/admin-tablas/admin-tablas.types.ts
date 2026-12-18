@@ -18,11 +18,11 @@
  *   uniqueidentifier → texto. Nombre de tabla y columnas siempre con QUOTENAME, nunca concatenados desde la petición.
  *
  * GET /api/admin/parametros?ambito=&ambitoId=&todos=0 → RespuestaParametros
- *   v2.Parametros: por defecto solo vigentes (vigente_hasta IS NULL); todos=1 trae el historial. Filtro por ámbito opcional.
+ *   sistema.Parametros: por defecto solo vigentes (vigente_hasta IS NULL); todos=1 trae el historial. Filtro por ámbito opcional.
  *   Orden: clave, ambito, ambito_id, vigente_desde DESC.
  *
  * POST /api/admin/parametros → RespuestaParametros (vigentes, tras guardar)
- *   Cuerpo NuevaVigencia. Llama sp_vx_parametro_guardar_v2 (@clave, @ambito, @ambito_id NULL si GLOBAL, @valor, @motivo,
+ *   Cuerpo NuevaVigencia. Llama sistema.guardar_parametro (@clave, @ambito, @ambito_id NULL si GLOBAL, @valor, @motivo,
  *   @usuario_id = sesión, @vigente_desde (NULL → ahora), @ip_origen, @sin_auditoria = 0). La fila nueva cierra la vigente.
  *   THROW 50400 → 400, 50403 → 403, 50404 → 404, con { error } = mensaje del SP.
  */
@@ -60,7 +60,7 @@ export const AMBITOS = ['GLOBAL', 'PLANTA', 'LINEA', 'TIPO_EQUIPO', 'EQUIPO', 'N
 export type Ambito = (typeof AMBITOS)[number];
 
 export interface ParametroFila {
-  id: number;            // parametro_num (v2.Parametros)
+  id: number;            // parametro_num (sistema.Parametros)
   clave: string;
   valor: string;
   ambito: string;

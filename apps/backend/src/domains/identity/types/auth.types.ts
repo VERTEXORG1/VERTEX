@@ -7,7 +7,7 @@ export interface TokenPayload {
   /** Reservado: correo visible en el menú; vacío (null) hasta que se decida mostrarlo */
   correo?: string | null;
   username: string;
-  /** Role codes from dbo.Roles (e.g. ADMINISTRADOR); a user may have several */
+  /** Role codes from seguridad.Roles (e.g. ADMINISTRADOR); a user may have several */
   rol: string[];
   /** Signed in with a temporary password: only the password change is allowed */
   debe_cambiar: boolean;

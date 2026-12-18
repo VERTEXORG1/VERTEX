@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { DbUnavailableError } from '../equipos/equipos.service';
 
-/** Caller's address for the lockout and the audit (dbo.Auditoria.ip_origen) */
+/** Caller's address for the lockout and the audit (seguridad.Auditoria.ip_origen) */
 export function ipDe(req: Request): string | null {
   const ip = req.ip ?? req.socket.remoteAddress;
   return ip ? ip.slice(0, 45) : null;

@@ -8,7 +8,7 @@ import type {
 
 /** Tope del periodo pedido (dias), igual que /api/periodo. */
 export const MAX_DIAS = 366;
-/** Tolerancia de preventivo (dias) si v2.Parametros no trae PREVENTIVO_TOLERANCIA_DIAS. */
+/** Tolerancia de preventivo (dias) si sistema.Parametros no trae PREVENTIVO_TOLERANCIA_DIAS. */
 export const TOLERANCIA_DEFECTO_DIAS = 7;
 /** Sin periodo («ahora»), las ordenes cerradas se buscan en esta ventana (las abiertas salen siempre). */
 export const VENTANA_ORDENES_AHORA_DIAS = 30;

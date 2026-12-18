@@ -84,12 +84,12 @@ export function armarArbol(filas: Fila[]) {
 }
 
 export async function leerDistribucion(linea: number | null) {
-  const r = await ejecutarSp('dbo.sp_vx_distribucion_obtener_v2', [['linea', sql.TinyInt, linea]]);
+  const r = await ejecutarSp('red.obtener_distribucion_cajas', [['linea', sql.TinyInt, linea]]);
   return armarDistribucion(r.recordsets[0] ?? [], r.recordsets[1] ?? []);
 }
 
 export async function leerArbol(linea: number | null, soloActivas: boolean) {
-  const r = await ejecutarSp('dbo.sp_vx_arbol_obtener_v2', [
+  const r = await ejecutarSp('planta.obtener_arbol', [
     ['linea', sql.TinyInt, linea],
     ['solo_activas', sql.Bit, soloActivas],
   ]);
@@ -97,18 +97,18 @@ export async function leerArbol(linea: number | null, soloActivas: boolean) {
 }
 
 export async function leerCaja(codigo: string) {
-  const r = await ejecutarSp('dbo.sp_vx_caja_detalle_obtener_v2', [['caja_codigo', sql.VarChar(8), codigo]]);
+  const r = await ejecutarSp('red.obtener_detalle_caja', [['caja_codigo', sql.VarChar(8), codigo]]);
   const [caja, nodo, tomas, historial] = r.recordsets;
   return { caja: caja?.[0] ?? null, nodo: nodo?.[0] ?? null, tomas: (tomas ?? []).map(tomaDe), historial: historial ?? [] };
 }
 
 export async function listarNodos() {
-  const r = await ejecutarSp('dbo.sp_vx_nodos_listar_v2', []);
+  const r = await ejecutarSp('red.listar_nodos', []);
   return r.recordset;
 }
 
 export async function historialNodo(mac: string) {
-  const r = await ejecutarSp('dbo.sp_vx_nodo_historial_v2', [['mac', sql.VarChar(17), mac]]);
+  const r = await ejecutarSp('red.nodo_historial', [['mac', sql.VarChar(17), mac]]);
   return r.recordset;
 }
 
@@ -122,10 +122,10 @@ const motivo = (m: string): Parametro => ['motivo', sql.NVarChar(300), m];
 const caja = (c: string): Parametro => ['caja_codigo', sql.VarChar(8), c];
 
 export const activarCaja = (a: string, c: string, m: string, ip: string | null) =>
-  escribir('dbo.sp_vx_caja_activar_v2', a, ip, [caja(c), motivo(m)]);
+  escribir('red.activar_caja', a, ip, [caja(c), motivo(m)]);
 
 export const desactivarCaja = (a: string, c: string, m: string, ip: string | null) =>
-  escribir('dbo.sp_vx_caja_desactivar_v2', a, ip, [caja(c), motivo(m)]);
+  escribir('red.desactivar_caja', a, ip, [caja(c), motivo(m)]);
 
 /** v2: la caja ya no tiene ubicacion; el procedimiento reemplaza las observaciones */
 export const editarCaja = (
@@ -135,7 +135,7 @@ export const editarCaja = (
   m: string,
   ip: string | null,
 ) =>
-  escribir('dbo.sp_vx_caja_editar_v2', a, ip, [
+  escribir('red.editar_caja', a, ip, [
     caja(c),
     ['observaciones', sql.NVarChar(500), observaciones],
     motivo(m),
@@ -149,7 +149,7 @@ export interface DatosNodo {
 }
 
 export const registrarNodo = (a: string, d: DatosNodo, m: string, ip: string | null) =>
-  escribir('dbo.sp_vx_nodo_registrar_editar_v2', a, ip, [
+  escribir('red.editar_nodo', a, ip, [
     ['mac', sql.VarChar(17), d.mac],
     ['fecha_instalacion', sql.Date, d.fecha_instalacion],
     ['intervalo_envio_min', sql.Int, d.intervalo_envio_min],
@@ -157,15 +157,12 @@ export const registrarNodo = (a: string, d: DatosNodo, m: string, ip: string | n
   ]);
 
 export const asignarNodo = (a: string, mac: string, c: string, m: string, confirmar: boolean, ip: string | null) =>
-  escribir('dbo.sp_vx_nodo_asignar_caja_v2', a, ip, [
+  escribir('red.asignar_nodo_caja', a, ip, [
     ['mac', sql.VarChar(17), mac],
     caja(c),
     motivo(m),
     ['confirmar_traslado', sql.Bit, confirmar],
   ]);
-
-export const retirarNodo = (a: string, mac: string, m: string, ip: string | null) =>
-  escribir('dbo.sp_vx_nodo_retirar_caja_v2', a, ip, [['mac', sql.VarChar(17), mac], motivo(m)]);
 
 export const configurarToma = (
   a: string,
@@ -175,7 +172,7 @@ export const configurarToma = (
   m: string,
   ip: string | null,
 ) =>
-  escribir('dbo.sp_vx_toma_configurar_v2', a, ip, [
+  escribir('red.configurar_toma', a, ip, [
     caja(c),
     ['accion', sql.VarChar(10), accion],
     ['numero', sql.TinyInt, numero],
@@ -198,7 +195,7 @@ export interface DatosInversor {
 }
 
 export const registrarInversor = (a: string, d: DatosInversor, m: string, ip: string | null) =>
-  escribir('dbo.sp_vx_inversor_registrar_v2', a, ip, [
+  escribir('red.registrar_inversor', a, ip, [
     ['modelo', sql.NVarChar(100), d.modelo],
     ['serie', sql.VarChar(50), d.serie],
     ['perfil_codigo', sql.VarChar(120), d.perfil],
@@ -224,7 +221,7 @@ export const asignarInversor = (
   ip: string | null,
   motor: string | null = null,
 ) =>
-  escribir('dbo.sp_vx_inversor_asignar_toma_v2', a, ip, [
+  escribir('red.asignar_inversor_toma', a, ip, [
     ['serie', sql.VarChar(50), serie],
     caja(c),
     ['toma_numero', sql.TinyInt, toma],

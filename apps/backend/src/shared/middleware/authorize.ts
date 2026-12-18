@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 /**
  * After authenticate: lets through users with at least one of the roles
- * (codes of dbo.Roles); 403 otherwise. The procedures check the roles again
+ * (codes of seguridad.Roles); 403 otherwise. The procedures check the roles again
  * against the database.
  */
 export function authorize(...roles: readonly string[]) {

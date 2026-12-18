@@ -47,10 +47,10 @@ export const GV: VarGraf[] = [
   { id: 'pzmin', g: 'prod', n: 'Velocidad nominal', u: 'pz/min', col: 'CapacidadLineaFormato.piezas_min', a: 'avg', amb: 'LP' },
   { id: 'cop', g: 'cos', n: 'Costo de la energía', u: 'COP', col: 'energia_wh × TarifasEnergia.cop_kwh', a: 'sum', amb: 'CKLP' },
   { id: 'paromin', g: 'cos', n: 'Minutos de paro', u: 'min', col: 'Paros (fin − inicio)', a: 'sum', amb: 'LP' },
-  { id: 'copop', g: 'cos', n: 'Costo de oportunidad (estimado)', u: 'COP', col: 'vw_CostoOportunidad', a: 'sum', amb: 'LP', est: true },
+  { id: 'copop', g: 'cos', n: 'Costo de oportunidad (estimado)', u: 'COP', col: 'energia.CostoOportunidad', a: 'sum', amb: 'LP', est: true },
   { id: 'precio', g: 'cos', n: 'Precio de venta vigente (sin IVA)', u: 'COP/m²', col: 'PreciosProducto.cop_m2', a: 'avg', amb: 'LP' },
-  { id: 'hmar', g: 'mant', n: 'Horas de marcha desde la orden', u: 'h', col: 'vw_CicloEquipo (Σ SesionesMarcha.seg_marcha)', a: 'last', amb: 'C', ref: [[2160, 'HORAS_CICLO_OBJETIVO']] },
-  { id: 'hcal', g: 'mant', n: 'Horas calendario (días SAP × 24)', u: 'h', col: 'vw_CicloEquipo · PlanesMantenimiento.cada_dias', a: 'last', amb: 'C', ref: [[2160, 'SAP 90 d × 24 h']] },
+  { id: 'hmar', g: 'mant', n: 'Horas de marcha desde la orden', u: 'h', col: 'mantenimiento.CicloEquipo (Σ SesionesMarcha.seg_marcha)', a: 'last', amb: 'C', ref: [[2160, 'HORAS_CICLO_OBJETIVO']] },
+  { id: 'hcal', g: 'mant', n: 'Horas calendario (días SAP × 24)', u: 'h', col: 'mantenimiento.CicloEquipo · PlanesMantenimiento.cada_dias', a: 'last', amb: 'C', ref: [[2160, 'SAP 90 d × 24 h']] },
   { id: 'hh', g: 'mant', n: 'Horas-hombre', u: 'h', col: 'IntervencionPersonal.horas', a: 'sum', amb: 'CKLP' },
 ];
 export const GVI: Record<string, VarGraf> = Object.fromEntries(GV.map((v) => [v.id, v]));

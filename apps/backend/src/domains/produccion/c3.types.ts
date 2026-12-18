@@ -14,7 +14,7 @@ export interface LoteFlujo {
   avancePct: number | null;
   /** Parte de `avancePct` hecha antes de empezar el período (gris en la dona) */
   avancePrevioPct?: number | null;
-  /** CEROS que trabajaron en el lote en los meses del período (fn_vx_lote_equipo_mes_v2, solo es_cero = 1), por kWh desc.
+  /** CEROS que trabajaron en el lote en los meses del período (produccion.lote_equipo_mes, solo es_cero = 1), por kWh desc.
    *  Sirve para: resaltar el lote del CERO elegido en el árbol y la lista clicable del detalle */
   ceros: { cero: string; kwh: number | null; horas: number | null }[];
 }

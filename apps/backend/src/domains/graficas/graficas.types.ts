@@ -15,7 +15,7 @@ export type VariableId =
   | 'anom' | 'temp' | 'rssi' | 'perd' | 'recon' | 'cola' | 'mberr' | 'tnodo' | 'bat' | 'vel' | 'enc' | 'evt' | 'cambios'
   | 'm2' | 'kwhtr' | 'kwhm2' | 'pzmin' | 'cop' | 'paromin' | 'copop' | 'precio' | 'hmar' | 'hcal' | 'hh';
 
-/** Ámbitos donde aplica cada variable (columna `amb` del catálogo del contrato / de sp_vx_graficas_series) */
+/** Ámbitos donde aplica cada variable (columna `amb` del catálogo del contrato / de graficas.obtener_series_grafica) */
 export const VARIABLES_AMB: Record<VariableId, string> = {
   corr: 'CKLPT', corrp: 'CKLP', frec: 'CKLPT', fref: 'CKLP', pot: 'CKLP', volt: 'CKLP', busdc: 'CKLP', par: 'CKLP',
   sobre: 'CKLP', tdis: 'CKLP', kwh: 'CKLP', marcha: 'CKLP', arr: 'CKLP', anom: 'CKLP', temp: 'CKLPT', rssi: 'CKLP',

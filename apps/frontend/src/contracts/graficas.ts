@@ -11,8 +11,8 @@
  * POST   /api/graficas/vistas   body VistaNueva       → VistaGuardada     (mismo nombre del usuario = reemplaza, sin distinguir mayúsculas)
  * DELETE /api/graficas/vistas/:id                     → 204               (solo si es del usuario; si no, 404)
  *
- * Base (agente 09): sp_vx_graficas_objetos, sp_vx_graficas_series, sp_vx_graficas_bandas, sp_vx_grafica_vista_guardar,
- * sp_vx_graficas_listar, sp_vx_grafica_borrar (tabla GraficasGuardadas de V027; sin migración nueva).
+ * Base (agente 09): graficas.listar_objetos_grafica, graficas.obtener_series_grafica, graficas.obtener_bandas_grafica, graficas.guardar_vista_grafica,
+ * graficas.listar_vistas_grafica, graficas.borrar_vista_grafica (tabla GraficasGuardadas de V027; sin migración nueva).
  */
 
 /** C=CERO, K=Caja, L=Línea, P=Planta, T=Tramo (GAMB del boceto) */
@@ -51,10 +51,10 @@ export type Operacion = 'avg' | 'max' | 'min' | 'sum' | 'last';
  *  pzmin   CapacidadLineaFormato.piezas_min vigente del formato del lote en curso, avg LP
  *  cop     energia_wh/1000 × TarifasEnergia.cop_kwh vigente (planta), sum CKLP
  *  paromin minutos de Paros con detiene_linea = 1 solapados al intervalo, sum LP
- *  copop   vw_CostoOportunidad.cop repartido por minutos del paro, sum LP (estimada)
+ *  copop   energia.CostoOportunidad.cop repartido por minutos del paro, sum LP (estimada)
  *  precio  PreciosProducto.cop_m2 vigente (calidad PRIMERA) del producto/formato del lote en curso, avg LP
- *  hmar    vw_CicloEquipo.horas_ciclo (valor actual, mismo en todo el rango), last C (ref 2160 HORAS_CICLO_OBJETIVO)
- *  hcal    vw_CicloEquipo.dias_ciclo × 24, last C (ref 2160 «SAP 90 d × 24 h»)
+ *  hmar    mantenimiento.CicloEquipo.horas_ciclo (valor actual, mismo en todo el rango), last C (ref 2160 HORAS_CICLO_OBJETIVO)
+ *  hcal    mantenimiento.CicloEquipo.dias_ciclo × 24, last C (ref 2160 «SAP 90 d × 24 h»)
  *  hh      IntervencionPersonal.horas por la fecha de su intervención, sum CKLP
  * Pertenencia de equipos/nodos al ámbito (en cada lectura, no la foto de hoy):
  *  C: LI5.equipo_num = el del CERO; sus variables de nodo = nodo de la caja de la toma donde se leyó.
