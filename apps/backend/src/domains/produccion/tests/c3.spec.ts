@@ -37,6 +37,7 @@ const cal = (linea: number, estado: string, desde = '2026-07-01T05:00:00Z', hast
 const CEROS_LOTE = [
   { lote_id: 158, cero: 'CERO-033', kwh: 395.369, seg_marcha: 7200 }, { lote_id: 158, cero: 'CERO-010', kwh: 442.591, seg_marcha: 3600 },
   { lote_id: 158, cero: 'CERO-099', kwh: null, seg_marcha: null },
+  { lote_id: 158, cero: 'CERO-098', kwh: 0, seg_marcha: 0 },
 ];
 const lecturasCon = (lotes: { lote_id: number; kwh: number }[]) => ({ lineas: [{ linea: 2, kwh: 2500 }], lotes, ceros: CEROS_LOTE });
 
@@ -212,12 +213,12 @@ describe('período por defecto y ceros', () => {
     repo.leerInicioUltimoLote.mockResolvedValue(null);
     expect((await leerProduccionC3({}, D('2026-12-10T12:00:00Z'))).meses).toEqual(['2026-12']);
   });
-  it('ceros del lote por kWh desc, horas = seg/3600', async () => {
+  it('ceros del lote que marcharon (sin 0 h ni nulos), por kWh desc, horas = seg/3600', async () => {
     expect(cerosDe(CEROS_LOTE, 158)).toEqual([
-      { cero: 'CERO-010', kwh: 442.591, horas: 1 }, { cero: 'CERO-033', kwh: 395.369, horas: 2 }, { cero: 'CERO-099', kwh: null, horas: null },
+      { cero: 'CERO-010', kwh: 442.591, horas: 1 }, { cero: 'CERO-033', kwh: 395.369, horas: 2 },
     ]);
     const l2 = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).flujo.filas[1];
-    expect(l2.lote?.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033', 'CERO-099']);
+    expect(l2.lote?.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033']);
   });
   it('la lista pide los CEROS solo de los lotes elegidos por línea', async () => {
     await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
@@ -259,6 +260,17 @@ describe('kWh de CEROS del mes y traslado entre meses', () => {
     expect(repo.leerLecturasPeriodo).toHaveBeenCalledTimes(1);
     expect(repo.leerDetalleCeros).not.toHaveBeenCalled();
   });
+  it('CERO con lectura y 0 h no se lista ni cambia kwhMes/kwhTraslado', async () => {
+    repo.leerLotes.mockResolvedValue([cruzado]);
+    repo.leerCierres.mockResolvedValue([cierre210]);
+    const conCero = [...cerosSep, { lote_id: 210, cero: 'CERO-001', kwh: 0, seg_marcha: 0 }];
+    repo.leerLecturasPeriodo.mockResolvedValue({ lineas: [{ linea: 2, kwh: 3000 }], lotes: [{ lote_id: 210, kwh: 3229.039 }], ceros: conCero });
+    const l = (await leerProduccionC3({ desde: SEP_D, hasta: SEP_H }, AHORA)).lotes[0];
+    expect(l.kwhMes).toBeCloseTo(713.943, 3);
+    expect(l.kwhTraslado).toBeCloseTo(211.963, 3);
+    const fila = (await leerProduccionC3({ desde: SEP_D, hasta: SEP_H }, AHORA)).flujo.filas.find((f) => f.lote?.codigo === 'L2-2608-04');
+    if (fila) expect(fila.lote!.ceros.map((c) => c.cero)).not.toContain('CERO-001');
+  });
   it('lote que cruza sin cierre: el total sale de lote_equipo_mes (una consulta por ese lote)', async () => {
     repo.leerLotes.mockResolvedValue([{ ...cruzado, estado: 'EN_CURSO', fin_real: null }]);
     repo.leerCierres.mockResolvedValue([]);
@@ -276,8 +288,8 @@ describe('detalle de lote', () => {
     const d = await leerDetalleLoteC3('158', { desde: DESDE, hasta: HASTA }, AHORA);
     expect(d.lote).toMatchObject({ loteId: 158, linea: 2, inicio: '2026-07-01T19:05:00.000Z', m2Programados: 180000, avancePct: 100 });
     expect(d.tramos).toEqual([{ numero: 1, formato: '60×60', inicio: '2026-07-01T19:05:00.000Z', fin: null }]);
-    expect(d.ceros[0]).toEqual({ cero: 'CERO-B', caja: null, kwh: 5, horas: null, arranques: null });
-    expect(d.ceros[1]).toEqual({ cero: 'CERO-A', caja: 'L2-C01', kwh: 1, horas: 2, arranques: 2 });
+    // CERO-B no tiene horas de marcha: no se lista (solo cuentan los CEROS que marcharon)
+    expect(d.ceros).toEqual([{ cero: 'CERO-A', caja: 'L2-C01', kwh: 1, horas: 2, arranques: 2 }]);
     expect(d.dias).toEqual([
       { dia: '2026-07-01', piezas: 100, m2: 36, kwh: 2, ppm: 2 },
       { dia: '2026-07-02', piezas: null, m2: null, kwh: 0.5, ppm: null },
@@ -288,7 +300,7 @@ describe('detalle de lote', () => {
     // una sola evaluación de las funciones de SQL para los tres resultados de CEROS
     expect(repo.leerDetalleCeros).toHaveBeenCalledTimes(1);
     expect(repo.leerDetalleCeros.mock.calls[0][5]).toEqual({ desde: D('2026-07-01T19:05:00Z'), hasta: D('2026-07-21T13:00:00Z') });
-    expect(d.lote.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033', 'CERO-099']);
+    expect(d.lote.ceros.map((c) => c.cero)).toEqual(['CERO-010', 'CERO-033']);
   });
   it('404 sin lote; 400 con id o período inválido; lote fuera del período sin días', async () => {
     repo.leerLote.mockResolvedValue(null);
@@ -397,7 +409,7 @@ describe('lotes del período, m² repartidos y kWh de la línea', () => {
     expect(repo.leerDetalleCeros).not.toHaveBeenCalled();
     const parcial = await leerProduccionC3({ desde: '2026-07-22T05:00:00Z', hasta: '2026-07-30T05:00:00Z', lote: '159' }, AHORA2);
     expect(repo.leerDetalleCeros).toHaveBeenCalledWith(159, expect.anything(), expect.anything(), expect.anything(), expect.anything(), { desde: D('2026-07-22T05:00:00Z'), hasta: D('2026-07-30T05:00:00Z') });
-    expect(parcial.flujo.filas[1].lote?.ceros.map((c) => c.cero)).toEqual(['CERO-B', 'CERO-A']);
+    expect(parcial.flujo.filas[1].lote?.ceros.map((c) => c.cero)).toEqual(['CERO-A']);
   });
 
   it('lote: 400 si no es entero válido o no se cruza con el período; 404 si no existe', async () => {

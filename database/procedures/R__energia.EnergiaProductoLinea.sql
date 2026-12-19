@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
+-- 18/12: cuenta solo los que marcharon (seg_marcha > 0)
 -- ============================================================
 -- R__energia.EnergiaProductoLinea.sql  (F07, esquema v2; version de dbo.vw_EnergiaProductoLinea de V034)
 -- ESCRITA, SIN APLICAR. Por producto, formato, sistema (antes linea) y MES DEL CORTE: lotes, lotes corregidos (cierre version > 1), kWh de los CEROS, horas de marcha de los CEROS,
@@ -14,7 +15,7 @@ WITH base AS (
     SELECT pe.lote_id, pe.mes,
            SUM(pe.kwh)                                                        AS kwh,
            CAST(SUM(CAST(pe.seg_marcha AS BIGINT)) / 3600.0 AS DECIMAL(10, 2)) AS horas_marcha,
-           COUNT(*)                                                           AS ceros
+           COUNT(CASE WHEN pe.seg_marcha > 0 THEN 1 END)                         AS ceros
     FROM produccion.LoteEquipoMes pe
     JOIN planta.Equipos eq ON eq.equipo_num = pe.equipo_num
     JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.codigo LIKE 'CERO%'

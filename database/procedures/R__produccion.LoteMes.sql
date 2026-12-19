@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
+-- 18/12: cuenta solo los que marcharon (seg_marcha > 0)
 -- ============================================================
 -- R__produccion.LoteMes.sql   (F07 nombres claros, 18/12/2026; antes v2.vw_ProduccionLoteMes, definida en V058 y V080)
 -- Produccion de cada lote por mes: equipos, kWh, horas de marcha y arranques (de produccion.LoteEquipoMes) y m2 del mes
@@ -9,7 +10,7 @@ GO
 -- ============================================================
 CREATE OR ALTER VIEW produccion.LoteMes AS
 SELECT e.lote_id, e.mes,
-       COUNT(*)                              AS equipos,
+       SUM(CASE WHEN e.seg_marcha > 0 THEN 1 ELSE 0 END) AS equipos,
        SUM(e.kwh)                            AS kwh,
        SUM(e.seg_marcha)                     AS seg_marcha,
        CAST(SUM(e.seg_marcha) / 3600.0 AS decimal(12, 2)) AS horas_marcha,

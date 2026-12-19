@@ -107,11 +107,15 @@ export function recortarCalendario(filas: FilaCalendario[], iniMes: Date, finMes
     .map((c) => ({ ...c, desde: c.desde.toISOString(), hasta: c.hasta.toISOString() }));
 }
 
-/** CEROS del lote por kWh descendente (nulos al final); horas = seg_marcha / 3600. */
+/** Un CERO cuenta en el lote solo si marchó (horas > 0): los que solo tienen lectura en 0 h no se listan ni se cuentan. */
+const marchó = (c: { horas: number | null }): boolean => c.horas !== null && c.horas > 0;
+
+/** CEROS del lote que marcharon, por kWh descendente (nulos al final); horas = seg_marcha / 3600. */
 export function cerosDe(filas: FilaCeroLote[], loteId: number): { cero: string; kwh: number | null; horas: number | null }[] {
   return filas
     .filter((c) => c.lote_id === loteId)
     .map((c) => ({ cero: c.cero, kwh: num(c.kwh), horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600 }))
+    .filter(marchó)
     .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity) || a.cero.localeCompare(b.cero));
 }
 
@@ -171,14 +175,14 @@ function segmentosMes(desde: Date, hasta: Date): { ini: Date; fin: Date }[] {
   return r;
 }
 
-/** CEROS del lote dentro de su ventana exacta (lecturas del período); los que no tienen lecturas ahí se omiten. */
+/** CEROS del lote dentro de su ventana exacta (lecturas del período); los que no marcharon ahí (sin lecturas o 0 h) se omiten. */
 async function cerosVentana(l: FilaLoteC3, w: { a: Date; b: Date }): Promise<CeroSimple[]> {
   const iniM = inicioMes(w.a);
   const ultimo = inicioMes(new Date(w.b.getTime() - 1));
   const det = await repo.leerDetalleCeros(l.lote_id, fechaMes(iniM), fechaMes(ultimo), iniM, sumarMes(ultimo), { desde: w.a, hasta: w.b });
   return det.ceros
     .map((c) => ({ cero: c.cero, kwh: c.energia_wh === null ? null : Number(c.energia_wh) / 1000, horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600 }))
-    .filter((c) => c.kwh !== null || c.horas !== null)
+    .filter(marchó)
     .sort((x, y) => (y.kwh ?? -Infinity) - (x.kwh ?? -Infinity) || x.cero.localeCompare(y.cero));
 }
 
@@ -517,6 +521,7 @@ export async function leerDetalleLoteC3(loteIdEntrada: unknown, entrada: { desde
         cero: c.cero, caja: c.caja, kwh: c.energia_wh === null ? null : Number(c.energia_wh) / 1000,
         horas: c.seg_marcha === null ? null : Number(c.seg_marcha) / 3600, arranques: num(c.arranques),
       }))
+      .filter(marchó)
       .sort((x, y) => (y.kwh ?? -Infinity) - (x.kwh ?? -Infinity) || x.cero.localeCompare(y.cero)),
     dias: claves.map((dia) => {
       const p = piezasDia.get(dia);

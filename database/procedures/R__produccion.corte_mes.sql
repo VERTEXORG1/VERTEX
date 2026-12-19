@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
+-- 18/12: cuenta solo los que marcharon (seg_marcha > 0)
 
 -- ============================================================
 -- R__produccion.corte_mes.sql  (F07, esquema v2; version de R__sp_vx_produccion_corte_mes.sql)
@@ -95,9 +96,9 @@ BEGIN
     OUTER APPLY (SELECT SUM(CASE WHEN e.es_cero = 1 THEN e.kwh END) AS kwh_ceros,
                         SUM(e.kwh) AS kwh_total,
                         SUM(CASE WHEN e.es_cero = 1 THEN CAST(e.seg_marcha AS BIGINT) END) AS seg_marcha_ceros,
-                        SUM(CASE WHEN e.ventanas > 0 THEN 1 ELSE 0 END) AS equipos,
-                        SUM(CASE WHEN e.ventanas > 0 AND e.es_cero = 1 THEN 1 ELSE 0 END) AS ceros,
-                        STRING_AGG(CASE WHEN e.ventanas > 0 THEN CAST(e.equipo_codigo AS NVARCHAR(60)) END, N',') WITHIN GROUP (ORDER BY e.equipo_codigo) AS lista
+                        SUM(CASE WHEN e.seg_marcha > 0 THEN 1 ELSE 0 END) AS equipos,
+                        SUM(CASE WHEN e.seg_marcha > 0 AND e.es_cero = 1 THEN 1 ELSE 0 END) AS ceros,
+                        STRING_AGG(CASE WHEN e.seg_marcha > 0 THEN CAST(e.equipo_codigo AS NVARCHAR(60)) END, N',') WITHIN GROUP (ORDER BY e.equipo_codigo) AS lista
                  FROM #cm_eq e WHERE e.lote_id = g.lote_id) q
     OUTER APPLY (SELECT TOP (1) cu.cop_kwh FROM energia.CostosUnitarios cu
                  JOIN sistema.Catalogos cv ON cv.catalogo_id = cu.franja_catalogo_id AND cv.catalogo = 'FRANJA_TARIFA' AND cv.codigo = 'UNICA'

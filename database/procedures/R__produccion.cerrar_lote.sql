@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
+-- 18/12: cuenta solo los que marcharon (seg_marcha > 0)
 
 -- ============================================================
 -- R__produccion.cerrar_lote.sql  (F07, esquema v2; version de R__sp_vx_produccion_lote_cerrar.sql)
@@ -147,8 +148,8 @@ BEGIN
     SELECT @kwh = SUM(t.kwh) FROM produccion.CorridasLote t WHERE t.lote_id = @lote_id;
     SELECT @kwh = ISNULL(SUM(lm.kwh), @kwh) FROM #corte_mes lm WHERE lm.lote_id = @lote_id;   -- total = suma de sus meses
     -- Horas de marcha y CEROS usados: EXACTOS por CERO en la ventana real de cada corrida (produccion.calcular_corrida_por_cero)
-    -- horas = marcha del equipo por corrida y caja (el maximo entre sus roles BOMBA/AGITADOR, que marchan juntos: no se suman); ceros = CEROS distintos
-    SELECT @horas = CAST(SUM(m.seg) / 3600.0 AS DECIMAL(10, 2)), @ceros = COUNT(DISTINCT m.equipo_num)
+    -- horas = marcha del equipo por corrida y caja (el maximo entre sus roles BOMBA/AGITADOR, que marchan juntos: no se suman); ceros = CEROS distintos que marcharon (seg > 0)
+    SELECT @horas = CAST(SUM(m.seg) / 3600.0 AS DECIMAL(10, 2)), @ceros = COUNT(DISTINCT CASE WHEN m.seg > 0 THEN m.equipo_num END)
     FROM (SELECT c.tramo_id, c.equipo_num, c.caja_num, MAX(c.seg_marcha) AS seg
           FROM produccion.CorridasLote t CROSS APPLY produccion.calcular_corrida_por_cero(t.tramo_id) c WHERE t.lote_id = @lote_id
           GROUP BY c.tramo_id, c.equipo_num, c.caja_num) m;
@@ -217,7 +218,7 @@ BEGIN
         SELECT @fin_real AS desde, @ahora AS hasta,
                CAST(SUM(li.energia_wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh,
                CAST(SUM(CAST(li.seg_marcha AS BIGINT)) / 3600.0 AS DECIMAL(10, 2)) AS horas_marcha,
-               COUNT(DISTINCT li.equipo_num) AS ceros,
+               COUNT(DISTINCT CASE WHEN li.seg_marcha > 0 THEN li.equipo_num END) AS ceros,
                COUNT(*) AS ventanas
         FROM red.LecturasInversor5Min li
         JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
