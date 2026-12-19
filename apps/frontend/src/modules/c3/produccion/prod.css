@@ -59,6 +59,9 @@
 .prd-frm3{display:grid;grid-template-columns:repeat(4,minmax(0,150px));justify-content:start;gap:8px 14px;font-size:12px;align-items:end}
 .prd-frm3 label{display:flex;flex-direction:column;gap:3px;color:var(--mute)}
 .prd-frm3 .prd-inp{width:100%}
+.prd-frm-fila{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 10px;font-size:12px;align-items:end}
+.prd-frm-fila label{display:flex;flex-direction:column;gap:3px;color:var(--mute);white-space:nowrap}
+.prd-frm-fila .prd-inp{width:100%}
 .prd-un{position:relative;display:block}
 .prd-un .prd-inp{padding-right:30px}
 .prd-mk{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--mute);opacity:.55;font-size:11px;pointer-events:none}

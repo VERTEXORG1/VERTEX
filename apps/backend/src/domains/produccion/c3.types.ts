@@ -127,6 +127,12 @@ export interface FilaLote {
   /** Digitados por calidad del cierre (para el formulario de corrección); null sin cierre */
   digitado: M2Calidades | null;
   kwhCeros: number | null; // ProduccionLoteCierre.kwh_ceros
+  /** kWh de CEROS del lote dentro de los meses del período (misma fuente que el Flujo); null sin lecturas */
+  kwhMes: number | null;
+  /** kWh de CEROS del lote fuera de esos meses (cierre − kwhMes, o total del lote − kwhMes); null si no cruza de mes */
+  kwhTraslado: number | null;
+  /** Meses 'AAAA-MM' fuera del período que tocó el lote; [] si no cruza */
+  trasladoMeses: string[];
   version: number | null;
   corrigeMotivo: string | null;
   cerradoEn: string | null;

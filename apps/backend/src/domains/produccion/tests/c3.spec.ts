@@ -229,6 +229,48 @@ describe('período por defecto y ceros', () => {
   });
 });
 
+describe('kWh de CEROS del mes y traslado entre meses', () => {
+  const SEP_D = '2026-09-01T05:00:00Z';
+  const SEP_H = '2026-10-01T05:00:00Z';
+  const cruzado = lote({
+    lote_id: 210, codigo: 'L2-2608-04', inicio_prog: D('2026-08-30T11:45:00Z'), fin_prog: D('2026-09-07T11:45:00Z'),
+    inicio_real: D('2026-08-30T11:45:00Z'), fin_real: D('2026-09-07T11:45:00Z'),
+  });
+  const cierre210 = { ...cierre, lote_id: 210, kwh_ceros: 925.906 };
+  const cerosSep = [
+    { lote_id: 210, cero: 'CERO-029', kwh: 181.933, seg_marcha: 1 }, { lote_id: 210, cero: 'CERO-053', kwh: 213.972, seg_marcha: 1 },
+    { lote_id: 210, cero: 'CERO-060', kwh: 139.872, seg_marcha: 1 }, { lote_id: 210, cero: 'CERO-069', kwh: 178.166, seg_marcha: 1 },
+  ];
+  it('lote de un solo mes: kwhMes = Σ CEROS; sin traslado', async () => {
+    const l = (await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA)).lotes[0];
+    expect(l.kwhMes).toBeCloseTo(837.96, 3);
+    expect(l.kwhTraslado).toBeNull();
+    expect(l.trasladoMeses).toEqual([]);
+  });
+  it('lote que cruza de mes con cierre: kwhMes + kwhTraslado = kwh_ceros, y mes anterior', async () => {
+    repo.leerLotes.mockResolvedValue([cruzado]);
+    repo.leerCierres.mockResolvedValue([cierre210]);
+    repo.leerLecturasPeriodo.mockResolvedValue({ lineas: [{ linea: 2, kwh: 3000 }], lotes: [{ lote_id: 210, kwh: 3229.039 }], ceros: cerosSep });
+    const l = (await leerProduccionC3({ desde: SEP_D, hasta: SEP_H }, AHORA)).lotes[0];
+    expect(l.kwhMes).toBeCloseTo(713.943, 3);
+    expect(l.kwhTraslado).toBeCloseTo(211.963, 3);
+    expect(l.kwhMes! + l.kwhTraslado!).toBeCloseTo(925.906, 3);
+    expect(l.trasladoMeses).toEqual(['2026-08']);
+    expect(repo.leerLecturasPeriodo).toHaveBeenCalledTimes(1);
+    expect(repo.leerDetalleCeros).not.toHaveBeenCalled();
+  });
+  it('lote que cruza sin cierre: el total sale de lote_equipo_mes (una consulta por ese lote)', async () => {
+    repo.leerLotes.mockResolvedValue([{ ...cruzado, estado: 'EN_CURSO', fin_real: null }]);
+    repo.leerCierres.mockResolvedValue([]);
+    repo.leerLecturasPeriodo.mockResolvedValue({ lineas: [], lotes: [], ceros: cerosSep });
+    repo.leerDetalleCeros.mockResolvedValue({ cerosLote: [{ lote_id: 210, cero: 'X', kwh: 900, seg_marcha: 1 }], ceros: [], diasKwh: [] });
+    const l = (await leerProduccionC3({ desde: SEP_D, hasta: SEP_H }, D('2026-09-05T12:00:00Z'))).lotes[0];
+    expect(l.kwhTraslado).toBeCloseTo(900 - 713.943, 3);
+    expect(l.trasladoMeses).toEqual(['2026-08']);
+    expect(l.kwhCeros).toBeNull();
+  });
+});
+
 describe('detalle de lote', () => {
   it('tramos, ceros, días (kWh = Wh/1000, ppm)', async () => {
     const d = await leerDetalleLoteC3('158', { desde: DESDE, hasta: HASTA }, AHORA);

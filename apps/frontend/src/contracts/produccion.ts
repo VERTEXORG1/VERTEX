@@ -139,7 +139,11 @@ export interface FilaLote {
   censado: number | null;
   /** Calidades digitadas del cierre (para el formulario de corrección); null sin cierre */
   digitado: M2Calidades | null;
-  kwhCeros: number | null; // ProduccionLoteCierre.kwh_ceros
+  kwhCeros: number | null; // ProduccionLoteCierre.kwh_ceros (total del lote)
+  /** kWh del mes consultado; kWh que se trasladan de otros meses y cuáles ('AAAA-MM'); solo hay traslado si el lote cruza de mes */
+  kwhMes: number | null;
+  kwhTraslado: number | null;
+  trasladoMeses: string[];
   version: number | null;
   corrigeMotivo: string | null;
   cerradoEn: string | null;

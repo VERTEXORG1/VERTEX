@@ -59,13 +59,23 @@ interface EdCierre { dig: string[]; fin: string }
 const borCierre = (l: FilaLote): EdCierre => ({ dig: (l.digitado ?? [null, null, null]).map((x) => (x == null ? '' : String(x))), fin: isoDia(l.cerradoEn) });
 const numONull = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
 
+const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** «agosto», «ago y oct» (dos meses) u «otros meses» (más de dos) a partir de 'AAAA-MM' */
+function etiquetaMeses(ms: string[]): string {
+  const n = (m: string) => Number(m.slice(5, 7)) - 1;
+  if (ms.length === 1) return MES_ES[n(ms[0])] ?? 'otro mes';
+  if (ms.length === 2) return `${(MES_ES[n(ms[0])] ?? '').slice(0, 3)} y ${(MES_ES[n(ms[1])] ?? '').slice(0, 3)}`;
+  return 'otros meses';
+}
+
 /** Recuadro de cierre: lote abierto → cerrar con m² digitados; lote cerrado → corregir (editable solo con `ed`) */
 function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void; ed?: EdCierre | null; setEd?: (v: EdCierre) => void }) {
   const cerrado = l.version != null;
   const dg = l.digitado ?? [null, null, null];
-  const cas = (n: string, v: string | number, unidad: string, extra: { onChange?: (s: string) => void; off?: boolean }) => (
+  const cruza = (l.trasladoMeses ?? []).length > 0;
+  const cas = (n: string, v: string | number, unidad: string, extra: { onChange?: (s: string) => void; off?: boolean; texto?: boolean }) => (
     <label key={n}>{n}<span className="prd-un">
-      <input className="prd-inp" type="number" style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={!extra.onChange} disabled={extra.off}
+      <input className="prd-inp" type={extra.texto ? 'text' : 'number'} style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={!extra.onChange} tabIndex={extra.onChange ? undefined : -1} disabled={extra.off}
         title={extra.off ? PENDIENTE : undefined} onChange={(e) => extra.onChange?.(e.target.value)} />
       <span className="prd-mk" aria-hidden="true">{unidad}</span>
     </span></label>
@@ -75,15 +85,16 @@ function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig:
   return (
     <section className="prd-marco" style={{ padding: '16px 12px 12px', margin: '10px 0' }}>
       <span className="prd-mt">Cierre del lote {l.codigo} · L{l.linea}</span>
-      <div className="prd-frm3">
-        {cas('Censados (m²)', l.censado ?? '', 'm²', {})}
-        <label>kWh de CEROS (calculado)<span className="prd-un"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /><span className="prd-mk" aria-hidden="true">kWh</span></span></label>
-        {editable
-          ? <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={ed.fin} readOnly title="La fecha de fin de un lote terminado no se corrige" /></label>
-          : <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={isoDia(l.cerradoEn)} readOnly {...(cerrado ? {} : dis)} /></label>}
+      <div className="prd-frm-fila">
+        {cas('Censados (m²)', l.censado ?? l.m2Censados ?? '', 'm²', {})}
         {nom.map((n, k) => cerrado
           ? (editable ? cas(`Digitados · ${n}`, ed.dig[k], 'm²', { onChange: (s) => setEd({ ...ed, dig: ed.dig.map((x, j) => (j === k ? s : x)) }) }) : cas(`Digitados · ${n}`, dg[k] ?? '', 'm²', {}))
           : cas(`Digitados · ${n}`, dig[k], 'm²', { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
+        {cruza && cas(`kWh de ${etiquetaMeses(l.trasladoMeses)}`, l.kwhTraslado == null ? '' : fx(l.kwhTraslado), 'kWh', { texto: true })}
+        <label>kWh de CEROS<span className="prd-un"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /><span className="prd-mk" aria-hidden="true">kWh</span></span></label>
+        {editable
+          ? <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={ed.fin} readOnly title="La fecha de fin de un lote terminado no se corrige" /></label>
+          : <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={isoDia(l.cerradoEn)} readOnly {...(cerrado ? {} : dis)} /></label>}
       </div>
       <div className="prd-row" style={{ marginTop: 10 }}>
         {!cerrado && <button type="button" className="prd-btn prd-pri" onClick={onCerrar}>Cerrar lote</button>}

@@ -33,8 +33,8 @@ const DATOS: RespuestaProduccionC3 = {
     { linea: 3, desde: '2026-07-01T05:00:00Z', hasta: '2026-07-16T05:00:00Z', estado: 'APAGADA_PROGRAMA', motivo: 'X<b>' },
   ] },
   lotes: [
-    { loteId: 7, codigo: 'L2-2607-01', linea: 2, producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', m2Censados: 180000, m2Digitados: null, censado: null, digitado: null, kwhCeros: null, version: null, corrigeMotivo: null, cerradoEn: null, finTentativo: null, tramoAbiertoId: 3 },
-    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: 18420, digitado: [1, 2, 3], kwhCeros: 9840, version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
+    { loteId: 7, codigo: 'L2-2607-01', linea: 2, producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', m2Censados: 180000, m2Digitados: null, censado: null, digitado: null, kwhCeros: null, kwhMes: null, kwhTraslado: null, trasladoMeses: [], version: null, corrigeMotivo: null, cerradoEn: null, finTentativo: null, tramoAbiertoId: 3 },
+    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: 18420, digitado: [1, 2, 3], kwhCeros: 9840, kwhMes: 6000, kwhTraslado: 3840, trasladoMeses: ['2026-08'], version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
   ],
   programa: null, modificaciones: [],
 };
@@ -96,7 +96,13 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.click(screen.getByLabelText('Modificar cierre'));
     expect(screen.queryByText('Guardar versión nueva')).toBeNull();
     expect(screen.queryByLabelText('Versión')).toBeNull();
-    expect((screen.getByLabelText('Censados (m²)') as HTMLInputElement).readOnly).toBe(true);
+    const cen = screen.getByLabelText('Censados (m²)') as HTMLInputElement;
+    expect(cen.readOnly).toBe(true);
+    expect(cen.value).toBe('18420');
+    expect(screen.getByLabelText('kWh de agosto')).toBeTruthy();
+    expect((screen.getByLabelText('kWh de agosto') as HTMLInputElement).value).toBe('3.840');
+    expect((screen.getByLabelText('kWh de agosto') as HTMLInputElement).readOnly).toBe(true);
+    expect(screen.queryByText(/calculado/)).toBeNull();
     expect((screen.getByLabelText('Digitados · primera') as HTMLInputElement).readOnly).toBe(false);
     fireEvent.click(screen.getByLabelText('Modificar cierre'));
     expect(screen.queryByLabelText('Digitados · primera')).toBeNull();
@@ -104,6 +110,13 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.change(screen.getByLabelText('Digitados · primera'), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar lote' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('Lote de un mes: sin casilla de traslado', () => {
+    const d = { ...DATOS, lotes: [{ ...DATOS.lotes[1], trasladoMeses: [], kwhTraslado: null }] };
+    render(<ProduccionVista datos={d} />);
+    sub('Lotes y cierre');
+    fireEvent.click(screen.getByLabelText('Modificar cierre'));
+    expect(screen.queryByLabelText(/^kWh de (?!CEROS)/)).toBeNull();
   });
   it('Corregir cierre: disquete apagado sin cambios; con cambio pide motivo y envía el cuerpo', async () => {
     vi.mocked(corregirCierreLote).mockResolvedValue({ version: 3 });

@@ -236,6 +236,15 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     const mesFinAncho = fechaMes(inicioMes(new Date(finMax.getTime() - 1)));
     const piezasLote = new Map<number, Awaited<ReturnType<typeof repo.leerPiezasLote>>>();
     const cerosLote = new Map<number, CeroSimple[]>();
+    // kWh de CEROS de cada lote dentro de los meses del período (misma fuente que los CEROS del Flujo: lecturas recortadas a las corridas)
+    const idsMes = ls.filter((l) => l.linea >= 1 && l.linea <= 6 && ventanaDe(l, iniPrimero, finUltimo) !== null).map((l) => l.lote_id);
+    const kwhCerosMes = new Map<number, number | null>();
+    const llenarKwhMes = (filas: FilaCeroLote[]) => {
+      for (const id of idsMes) {
+        const propias = filas.filter((c) => c.lote_id === id && c.kwh !== null);
+        kwhCerosMes.set(id, propias.length ? redondeo3(propias.reduce((a, c) => a + Number(c.kwh), 0)) : null);
+      }
+    };
     const [loteMesAncho, tramosAncho, m2Abiertos, , lecturas] = await Promise.all([
       repo.leerLoteMes(mesIniAncho, mesFinAncho),
       repo.leerTramosM2(iniMin, finMax),
@@ -248,13 +257,18 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
       })),
       // Período alineado a meses: CEROS y energía salen juntos de una sola pasada por las lecturas; si no, ventana exacta (la energía se pide aparte).
       alineado
-        ? repo.leerLecturasPeriodo(desde, hasta, ahora, paraCeros.map((x) => x.l.lote_id)).then((r) => {
+        ? repo.leerLecturasPeriodo(desde, hasta, ahora, [...new Set([...paraCeros.map((x) => x.l.lote_id), ...idsMes])]).then((r) => {
           for (const x of paraCeros) cerosLote.set(x.l.lote_id, cerosDe(r.ceros, x.l.lote_id));
+          llenarKwhMes(r.ceros);
           return r;
         })
-        : Promise.all(paraCeros.map(async ({ l, w }) => cerosLote.set(l.lote_id, await cerosVentana(l, w)))).then(() => null),
+        // Período no alineado: una pasada más, por los meses completos, solo para el kWh de CEROS del mes de cada lote
+        : Promise.all([
+          Promise.all(paraCeros.map(async ({ l, w }) => cerosLote.set(l.lote_id, await cerosVentana(l, w)))),
+          repo.leerLecturasPeriodo(iniPrimero, finUltimo, ahora, idsMes).then((r) => llenarKwhMes(r.ceros)),
+        ]).then(() => null),
     ]);
-    return { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote, lecturas };
+    return { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote, lecturas, kwhCerosMes };
   });
   const [lotes, deLotes, cierres, calendario, piezas, programaFila, cerrados, energiaSegs, kwhLotesRaw] = await Promise.all([
     pLotes,
@@ -267,7 +281,27 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     alineado ? Promise.resolve([]) : Promise.all(segmentosMes(desde, hasta).map((s) => energia.leerEnergia(s.ini, s.fin, null))),
     alineado ? Promise.resolve([]) : energia.leerEnergiaLotes(desde, hasta, ahora),
   ]);
-  const { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote, lecturas } = deLotes;
+  const { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote, lecturas, kwhCerosMes } = deLotes;
+  // Traslado entre meses: kWh de CEROS del lote fuera de los meses del período. Con cierre = kwh_ceros − kwhMes; sin cierre, el total del lote
+  // (lote_equipo_mes, una consulta solo por cada lote abierto que cruza de mes) − kwhMes.
+  const cierreTmp = new Map(cierres.map((c) => [c.lote_id, c]));
+  const trasladoMeses = (l: FilaLoteC3): string[] => {
+    if (!l.inicio_real) return [];
+    const ultimoMs = (l.fin_real ?? ahora).getTime() - 1;
+    if (ultimoMs < l.inicio_real.getTime()) return [];
+    const r: string[] = [];
+    for (let m = inicioMes(l.inicio_real); m.getTime() <= ultimoMs; m = sumarMes(m)) if (m.getTime() < iniPrimero.getTime() || m.getTime() >= finUltimo.getTime()) r.push(claveMes(m));
+    return r;
+  };
+  const trasladoKwh = new Map<number, number | null>();
+  await Promise.all(lotes.filter((l) => l.linea >= 1 && l.linea <= 6 && trasladoMeses(l).length > 0 && (kwhCerosMes.get(l.lote_id) ?? null) !== null).map(async (l) => {
+    const mes = kwhCerosMes.get(l.lote_id)!;
+    const c = cierreTmp.get(l.lote_id);
+    if (c && c.kwh_ceros !== null) { trasladoKwh.set(l.lote_id, Math.max(0, redondeo3(Number(c.kwh_ceros) - mes))); return; }
+    const det = await repo.leerDetalleCeros(l.lote_id, fechaMes(inicioMes(l.inicio_real!)), fechaMes(inicioMes(new Date((l.fin_real ?? ahora).getTime() - 1))), inicioMes(l.inicio_real!), sumarMes(inicioMes(new Date((l.fin_real ?? ahora).getTime() - 1))), null);
+    const total = det.cerosLote.reduce((a, x) => a + Number(x.kwh ?? 0), 0);
+    trasladoKwh.set(l.lote_id, Math.max(0, redondeo3(total - mes)));
+  }));
   const m2EnCurso = new Map(m2Abiertos.map((x) => [x.lote_id, num(x.m2)]));
 
   const cierreDe = new Map(cierres.map((c) => [c.lote_id, c]));
@@ -395,6 +429,9 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
       censado: c ? num(c.m2_censado) : null,
       digitado: c ? digitado(c) : null,
       kwhCeros: c ? num(c.kwh_ceros) : null,
+      kwhMes: kwhCerosMes.get(l.lote_id) ?? null,
+      kwhTraslado: trasladoKwh.get(l.lote_id) ?? null,
+      trasladoMeses: trasladoKwh.has(l.lote_id) ? trasladoMeses(l) : [],
       version: c ? c.version : null,
       corrigeMotivo: c?.corrige_motivo ?? null,
       cerradoEn: iso(c?.cerrado_en),
