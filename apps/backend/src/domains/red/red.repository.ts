@@ -1,7 +1,7 @@
 import sql from 'mssql';
 import { errorDeBase } from '../equipos/equipos.service';
 
-/* Pestaña Red y nodos del C3: solo SELECT (esquema v2), todo parametrizado. */
+/* Pestaña Red y nodos de la vista: solo SELECT (esquema v2), todo parametrizado. */
 
 export interface FilaNodo { caja_num: number; nombre: string | null; tipo: string | null; linea: number | null; caja: string | null; posicion: number | null }
 export interface FilaAsignacion { caja_num: number; desde: Date; hasta: Date | null }

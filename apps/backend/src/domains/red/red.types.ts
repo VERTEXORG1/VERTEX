@@ -46,7 +46,7 @@ export interface Interrupcion {
   cajasAfectadas: number | null;
 }
 
-export interface RespuestaRedC3 {
+export interface RespuestaRed {
   /** Líneas (1-6) con calendario no ACTIVA cubriendo todo el período */
   lineasApagadas: number[];
   desde: string;

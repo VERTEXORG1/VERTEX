@@ -1,5 +1,5 @@
 /**
- * Contrato de Administración › Tablas del C3, tanda 2b (fijado por el orquestador, 10/12/2026). El backend lo copia tal cual.
+ * Contrato de Administración › Tablas de la vista, tanda 2b (fijado por el orquestador, 10/12/2026). El backend lo copia tal cual.
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html — TAB_SEC (2111–2142: 8 sectores), tabT (2143), configAdmin (2245–2256),
  * Parametros (antes ParametrosHistorial) (2228–2229, «Ámbito» + «Parámetros vigentes»).
  * 2b = SOLO LECTURA de todas las tablas + «+ Agregar vigencia» en Parametros (así PORCENTAJE_EVENTO es editable).

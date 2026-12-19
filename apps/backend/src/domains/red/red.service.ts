@@ -1,7 +1,7 @@
 import { inicioMes, sumarMeses, MAX_DIAS } from '../energia/energia.service';
 import * as repo from './red.repository';
 import { activaPorCalendario } from '../periodo/periodo.service';
-import { RSSI_DEBIL, type EstadoNodo, type Interrupcion, type NodoRed, type PuntoAcceso, type RespuestaRedC3 } from './red.types';
+import { RSSI_DEBIL, type EstadoNodo, type Interrupcion, type NodoRed, type PuntoAcceso, type RespuestaRed } from './red.types';
 
 const H = 3_600_000;
 const DIA_MS = 86_400_000;
@@ -58,7 +58,7 @@ function ventanasEsperadas(asigs: { desde: Date; hasta: Date | null }[], a: Date
   return Math.floor(ms / VENTANA_MS);
 }
 
-export async function leerRedC3(entrada: EntradaRed, ahora: Date = new Date()): Promise<RespuestaRedC3> {
+export async function leerRed(entrada: EntradaRed, ahora: Date = new Date()): Promise<RespuestaRed> {
   const { desde, hasta } = await resolverPeriodo(entrada, ahora);
   // Referencia = fin de los datos: min(hasta, ahora, última lectura del período). Sin lecturas: min(hasta, ahora).
   const ultimas = await repo.leerUltimas(desde, hasta);

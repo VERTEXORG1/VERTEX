@@ -1,0 +1,46 @@
+/* Modo claro de las pestañas de las pantallas (overrides body.claro del boceto B:64-101). Se activa con .temaClaro (PantallasPage). */
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) :is(.pl, .marco, .strip, .lista, .caso, .prd-marco, .prd-strip, .prd-lista) {
+  background: #fff; border-color: transparent; border-radius: 8px; box-shadow: 0 2px 12px rgba(46, 117, 182, 0.35);
+}
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .pl::before,
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .pl::after { display: none; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .mini > div { background: #f5f5f5; border-color: #e0e0e0; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .narr { background: #eef5fb; border-color: #d3dde6; }
+.temaClaro .tipz { background: #fff; color: #0d2b38; border-color: #1c7088; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .sel { background: var(--pan2); }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) .seg button.on { background: #d6e4f0; color: #1f3864; }
+.temaClaro .prd-raiz .prd-subc { background: #fff; }
+.temaClaro .prd-raiz .prd-subc.prd-on { color: #fff; background: #1f3864; border-color: #1f3864; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .ed { color: #8a5a00; border-bottom-color: #c9a54a; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .ed:focus { background: #fff6da; }
+/* dibujos técnicos: trazos pensados para fondo oscuro, se mantienen como «pantalla» oscura */
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) :is(svg.esc, .marco > svg.sheet, .prd-marco > svg.prd-sheet) {
+  background: #0e1a20; border-radius: 3px; box-shadow: 3px 3px 0 #9fb4c4;
+}
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxEne, .vxRed, .vxGraf) .plano,
+.temaClaro .prd-raiz .prd-plano { border-color: #e68a00; background: rgba(255, 152, 0, 0.06); }
+.temaClaro .plToast { background: #fff; color: #0d2b38; }
+/* Mantenimiento: franja fija (fuera de .vxMant) */
+.temaClaro .mtCajas { border-color: #d3dde6; background: #fff; }
+.temaClaro .mtCajas small, .temaClaro .mtCajas em, .temaClaro .mtCajas i { color: #4a5b69; }
+.temaClaro .vxMant .mes { background: #efe9ff; color: #0d2b38; }
+.temaClaro .vxMant .tres .sap b { color: #8a5a00; }
+.temaClaro .vxMant .tres .hor b { color: #0a7a45; }
+.temaClaro .mtCajas b { color: #0d2b38; }
+/* Dentro de las «pantallas» oscuras valen los colores del modo oscuro */
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf, .prd-raiz) :is(svg.esc, .marco > svg.sheet, .prd-marco > svg.prd-sheet) {
+  --bg: #0a1013; --bg2: #0d161a; --pan: #111c21; --pan2: #16242a; --ln: #1f3038; --ln2: #2a3f48; --ink: #dce6e2; --mute: #86999a; --dim: #7b9096; --dat: #2be0f0; --qry: #f6b83c;
+  --ok: #5fe29a; --warn: #f6b83c; --err: #ff5468; --pow: #ff8a4c; --off: #7b8d93; --net: #a98bff; --yel: #f2c94c; color: #dce6e2;
+}
+/* Botones: el elegido, azul con letra blanca; el que no se puede usar, gris legible */
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn { background: #fff; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn:is(.pri, .on),
+.temaClaro .prd-raiz .prd-btn.prd-pri { background: #1f3864; border-color: #1f3864; color: #fff; }
+.temaClaro :is(.vxPlanta, .vxBandeja, .vxEquipos, .vxMant, .vxEne, .vxRed, .vxGraf) .btn[disabled] { opacity: 1; background: #eef2f5; border-color: #d3dde6; color: #566873; }
+/* Mantenimiento: los bloques sueltos van en tarjeta blanca */
+.temaClaro .vxMant :is(.hitos, .fia) { background: #fff; border: 1px solid #c3cfd9; border-radius: 8px; margin: 12px -12px; padding: 10px 11px; }
+.temaClaro .vxMant :is(.hitos, .fia) > .sec:first-child { margin-top: 0; }
+.temaClaro .vxMant .kpiM .k { border-color: #c3cfd9; }
+
+/* Saltos a pestañas sin acceso: el botón no se muestra */
+[data-sin~="equipos"] button[data-eq], [data-sin~="equipos"] g.ver[data-eq], [data-sin~="bandeja"] [data-tab="bandeja"] { display: none !important; }

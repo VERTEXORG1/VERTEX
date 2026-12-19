@@ -9,7 +9,7 @@ const repo = vi.hoisted(() => ({
 }));
 vi.mock('../red.repository', () => repo);
 
-import { leerRedC3 } from '../red.service';
+import { leerRed } from '../red.service';
 
 const D = (s: string) => new Date(s);
 const AHORA = D('2026-07-10T12:00:00Z');
@@ -43,7 +43,7 @@ beforeEach(() => {
   repo.leerUltimaLectura.mockResolvedValue(D('2026-07-21T13:00:00Z'));
 });
 
-describe('leerRedC3', () => {
+describe('leerRed', () => {
   it('lineasApagadas: solo las que el calendario no-ACTIVA cubre entero', async () => {
     repo.leerCalendarioLineas.mockResolvedValue([
       { linea: 1, desde: D('2026-06-01T00:00:00Z'), hasta: null, estado: 'APAGADA_PROGRAMA' },
@@ -52,17 +52,17 @@ describe('leerRedC3', () => {
       { linea: 3, desde: D('2026-07-20T00:00:00Z'), hasta: null, estado: 'PARO_PROGRAMADO' },
       { linea: 4, desde: D('2026-06-01T00:00:00Z'), hasta: null, estado: 'ACTIVA' },
     ]);
-    const r = await leerRedC3(P, AHORA);
+    const r = await leerRed(P, AHORA);
     expect(r.lineasApagadas).toEqual([1, 3]);
     expect(repo.leerCalendarioLineas).toHaveBeenCalledWith(D(P.desde), D(P.hasta));
   });
 
   it('lineasApagadas vacio sin calendario', async () => {
-    expect((await leerRedC3(P, AHORA)).lineasApagadas).toEqual([]);
+    expect((await leerRed(P, AHORA)).lineasApagadas).toEqual([]);
   });
 
   it('estado sin/debil/ok, orden y resumen', async () => {
-    const r = await leerRedC3(P, AHORA);
+    const r = await leerRed(P, AHORA);
     expect(r.nodos.map((n) => n.nodoNum)).toEqual([2, 3, 5, 4]); // línea, posición
     const por = Object.fromEntries(r.nodos.map((n) => [n.nodoNum, n]));
     expect(por[2]).toMatchObject({ estado: 'ok', rssiAhora: -60, cola: 4, ap: 'AP-1', linea: 1, caja: 'L1-C01', cajaPosicion: 1, nombre: 'ND-2', rssiProm: -70, rssiMin: -82 });
@@ -75,13 +75,13 @@ describe('leerRedC3', () => {
 
   it('ref = fin de los datos: período ya cerrado no deja todo en sin', async () => {
     repo.leerUltimas.mockResolvedValue([{ caja_num: 2, instante: D('2026-07-21T13:00:00Z'), rssi_prom_dbm: -60, cola: 0 }, { caja_num: 3, instante: D('2026-07-21T12:55:00Z'), rssi_prom_dbm: -80, cola: 0 }]);
-    const r = await leerRedC3(P, D('2026-12-10T00:00:00Z'));
+    const r = await leerRed(P, D('2026-12-10T00:00:00Z'));
     expect(r.resumen).toMatchObject({ conSenal: 2, debiles: 1, sinSenal: 2 });
     expect(r.dias7[6]).toBe('2026-07-21');
   });
 
   it('ventanas esperadas y ventanasHoyPct', async () => {
-    const r = await leerRedC3(P, AHORA);
+    const r = await leerRed(P, AHORA);
     // período hasta la última lectura (10/07 11:55): 9 d 6 h 55 min
     expect(r.nodos.find((n) => n.nodoNum === 2)!.ventanasEsperadas).toBe(Math.floor((D('2026-07-10T11:55:00Z').getTime() - D('2026-07-01T05:00:00Z').getTime()) / 300_000));
     // último día: 288 esperadas por nodo × 4 nodos asignados = 1152; recibidas hoy 288+100+0
@@ -90,11 +90,11 @@ describe('leerRedC3', () => {
 
   it('ventanasHoyPct null sin esperadas', async () => {
     repo.leerAsignaciones.mockResolvedValue([]);
-    expect((await leerRedC3(P, AHORA)).resumen.ventanasHoyPct).toBeNull();
+    expect((await leerRed(P, AHORA)).resumen.ventanasHoyPct).toBeNull();
   });
 
   it('APs con sus líneas, receptores, interrupciones y dias7', async () => {
-    const r = await leerRedC3(P, AHORA);
+    const r = await leerRed(P, AHORA);
     expect(r.aps).toEqual([
       { nombre: 'AP-1', bssid: '02A0B1000001', lado: 'Lado del banco mecanico', lineas: [1] },
       { nombre: 'AP-2', bssid: '02A0B1000002', lado: null, lineas: [2] },
@@ -105,16 +105,16 @@ describe('leerRedC3', () => {
   });
 
   it('sin período: mes de la última lectura', async () => {
-    const r = await leerRedC3({}, AHORA);
+    const r = await leerRed({}, AHORA);
     expect(r.desde).toBe('2026-07-01T05:00:00.000Z');
     expect(r.hasta).toBe('2026-08-01T05:00:00.000Z');
   });
 
   it('400 en español', async () => {
-    await expect(leerRedC3({ desde: 'x', hasta: 'y' }, AHORA)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/ISO/) });
-    await expect(leerRedC3({ desde: P.hasta, hasta: P.desde }, AHORA)).rejects.toMatchObject({ status: 400 });
-    await expect(leerRedC3({ desde: '2026-01-01', hasta: '2026-06-01' }, AHORA)).rejects.toMatchObject({ status: 400 });
-    await expect(leerRedC3({ desde: P.desde }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerRed({ desde: 'x', hasta: 'y' }, AHORA)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/ISO/) });
+    await expect(leerRed({ desde: P.hasta, hasta: P.desde }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerRed({ desde: '2026-01-01', hasta: '2026-06-01' }, AHORA)).rejects.toMatchObject({ status: 400 });
+    await expect(leerRed({ desde: P.desde }, AHORA)).rejects.toMatchObject({ status: 400 });
   });
 });
 
@@ -122,13 +122,13 @@ describe('HTTP', () => {
   const app = createApp();
   const token = jwt.sign({ userId: '11111111-1111-1111-1111-111111111111', username: 'u', email: null, rol: ['TECNICO'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' });
   it('401 sin sesión', async () => {
-    expect((await request(app).get('/api/red/c3')).status).toBe(401);
+    expect((await request(app).get('/api/red/vista')).status).toBe(401);
   });
   it('200 y 400 con sesión', async () => {
-    const ok = await request(app).get('/api/red/c3').query(P).set('Authorization', `Bearer ${token}`);
+    const ok = await request(app).get('/api/red/vista').query(P).set('Authorization', `Bearer ${token}`);
     expect(ok.status).toBe(200);
     expect(ok.body.nodos).toHaveLength(4);
-    const mal = await request(app).get('/api/red/c3').query({ desde: 'x', hasta: 'y' }).set('Authorization', `Bearer ${token}`);
+    const mal = await request(app).get('/api/red/vista').query({ desde: 'x', hasta: 'y' }).set('Authorization', `Bearer ${token}`);
     expect(mal.status).toBe(400);
     expect(mal.body.error).toMatch(/ISO/);
   });

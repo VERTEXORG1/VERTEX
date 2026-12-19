@@ -28,7 +28,7 @@ interface ConsolaPageProps {
   cajaInicial?: string | null;
   /** Sección con la que abre (botones de la consola en el dashboard); por defecto Distribución */
   seccionInicial?: SeccionConsola;
-  /** Dentro de la pestaña Administración de C3: sin logo ni barra propios (los da C3); solo un selector de sección */
+  /** Dentro de la pestaña Administración de las pantallas: sin logo ni barra propios (los da la pantalla principal); solo un selector de sección */
   embebida?: boolean;
   /** Gestión de usuarios (solo administrador): botón en el selector de secciones de la pestaña Administración */
   onUsuarios?: () => void;

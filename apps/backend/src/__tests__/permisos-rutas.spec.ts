@@ -18,9 +18,9 @@ vi.mock('../domains/mantenimiento/mantenimiento.controller', () => mockControlad
 vi.mock('../domains/produccion/produccion.controller', () =>
   mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'validarM2', 'validarCierre', 'validarConfig',
     'postPrograma', 'putPrograma', 'postAccion', 'postCierre', 'putM2', 'getConfig', 'putConfig']));
-vi.mock('../domains/produccion/c3.controller', () => mockControlador(['getC3', 'getC3Lote']));
-vi.mock('../domains/energia/energia.controller', () => mockControlador(['getEnergiaC3', 'putPrecioProducto', 'putTarifa']));
-vi.mock('../domains/red/red.controller', () => mockControlador(['getRedC3']));
+vi.mock('../domains/produccion/vista.controller', () => mockControlador(['getVistaProduccion', 'getDetalleLote']));
+vi.mock('../domains/energia/energia.controller', () => mockControlador(['getVistaEnergia', 'putPrecioProducto', 'putTarifa']));
+vi.mock('../domains/red/red.controller', () => mockControlador(['getVistaRed']));
 vi.mock('../domains/graficas/graficas.controller', () => mockControlador(['getObjetos', 'getSeries', 'getVistas', 'postVista', 'deleteVista']));
 vi.mock('../domains/series/series.controller', () => mockControlador(['getSeries', 'getResumen']));
 vi.mock('../domains/equipos/ficha.controller', () => mockControlador(['getFicha']));
@@ -46,8 +46,8 @@ const RUTAS: [string, string, string[]][] = [
   ['get', '/api/mantenimiento/kpi/tendencia', [A, G, I, T]],
   ['get', '/api/mantenimiento/ordenes/sap/plantilla', [A, I]],
   ['post', '/api/mantenimiento/ordenes/sap', [A, I]],
-  ['get', '/api/produccion/c3', VEN_OPERATIVO],
-  ['get', '/api/produccion/c3/lote/1', VEN_OPERATIVO],
+  ['get', '/api/produccion/vista', VEN_OPERATIVO],
+  ['get', '/api/produccion/vista/lote/1', VEN_OPERATIVO],
   ['get', '/api/produccion/lotes', VEN_OPERATIVO],
   ['get', '/api/produccion/lotes/1', VEN_OPERATIVO],
   ['post', '/api/produccion/programa/validar', [A, D]],
@@ -56,8 +56,8 @@ const RUTAS: [string, string, string[]][] = [
   ['post', '/api/produccion/lotes/1/accion', [A, D]],
   ['put', '/api/produccion/tramos/1/m2', [A, D]],
   ['get', '/api/produccion/config', [A]],
-  ['get', '/api/energia/c3', VEN_OPERATIVO],
-  ['get', '/api/red/c3', VEN_OPERATIVO],
+  ['get', '/api/energia/vista', VEN_OPERATIVO],
+  ['get', '/api/red/vista', VEN_OPERATIVO],
   ['get', '/api/graficas/objetos', [A, G, I, D]],
   ['get', '/api/graficas/series', [A, G, I, D]],
   ['get', '/api/graficas/vistas', [A, G, I, D]],
@@ -91,8 +91,8 @@ describe('excepción del usuario sobre el rol y fallo de la base', () => {
   it('fila propia que gana al rol: el GERENTE sin ENERGIA recibe 403 y el operativo con BANDEJA EDITAR pasa', async () => {
     const g = token(['GERENTE']);
     estado.propios.set(ID, { ENERGIA: 'NO' });
-    expect((await llamar('get', '/api/energia/c3', g)).status).toBe(403);
-    expect((await llamar('get', '/api/red/c3', g)).status).toBe(200);
+    expect((await llamar('get', '/api/energia/vista', g)).status).toBe(403);
+    expect((await llamar('get', '/api/red/vista', g)).status).toBe(200);
     const o = token(['TECNICO_OPERATIVO']);
     estado.propios.set(ID, { BANDEJA: 'EDITAR' });
     expect((await llamar('post', '/api/bandeja/caso/1/gestionar', o)).status).toBe(200);
@@ -109,7 +109,7 @@ describe('excepción del usuario sobre el rol y fallo de la base', () => {
   it('si la base falla: 503 y nunca pasa, ni siquiera el administrador', async () => {
     estado.falla = true;
     for (const rol of ['ADMINISTRADOR', 'GERENTE']) {
-      for (const [m, u] of [['get', '/api/energia/c3'], ['post', '/api/bandeja/caso/1/gestionar'], ['get', '/api/graficas/objetos']]) {
+      for (const [m, u] of [['get', '/api/energia/vista'], ['post', '/api/bandeja/caso/1/gestionar'], ['get', '/api/graficas/objetos']]) {
         const r = await llamar(m, u, token([rol]));
         expect([rol, u, r.status]).toEqual([rol, u, 503]);
         expect(r.body.ok).toBeUndefined();

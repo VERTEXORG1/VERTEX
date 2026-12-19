@@ -5,7 +5,7 @@ import { createApp } from '../app';
 
 /* Pesos (COP) por rol: sin verCostos el servidor los manda en null (Energía, Bandeja, Gráficas) */
 
-const energia = vi.hoisted(() => ({ leerEnergiaC3: vi.fn() }));
+const energia = vi.hoisted(() => ({ leerEnergia: vi.fn() }));
 vi.mock('../domains/energia/energia.service', async (orig) => ({ ...(await orig<object>()), ...energia }));
 const repo = vi.hoisted(() => ({ listarCasos: vi.fn(), listarCausas: vi.fn(), leerCorteSobrecarga: vi.fn() }));
 vi.mock('../domains/bandeja/bandeja.repository', async (orig) => ({ ...(await orig<object>()), ...repo }));
@@ -31,7 +31,7 @@ const fila = {
 };
 
 beforeEach(() => {
-  energia.leerEnergiaC3.mockReset().mockResolvedValue({ ok: true });
+  energia.leerEnergia.mockReset().mockResolvedValue({ ok: true });
   repo.listarCasos.mockReset().mockResolvedValue([fila]);
   repo.listarCausas.mockReset().mockResolvedValue([]);
   repo.leerCorteSobrecarga.mockReset().mockResolvedValue(null);
@@ -46,9 +46,9 @@ beforeEach(() => {
 
 describe('pesos por rol', () => {
   it.each(ROLES)('Energía %s: verCostos=%s llega al servicio', async (rol, ver) => {
-    const r = await request(app).get('/api/energia/c3').set('Authorization', token([rol]));
+    const r = await request(app).get('/api/energia/vista').set('Authorization', token([rol]));
     expect(r.status).toBe(200);
-    expect(energia.leerEnergiaC3).toHaveBeenCalledWith(expect.anything(), ver);
+    expect(energia.leerEnergia).toHaveBeenCalledWith(expect.anything(), ver);
   });
 
   it.each(ROLES.filter(([r]) => r !== 'TECNICO_OPERATIVO'))('Bandeja %s: precio y total en COP solo con verCostos', async (rol, ver) => {

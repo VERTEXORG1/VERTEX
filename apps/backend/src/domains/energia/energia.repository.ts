@@ -2,7 +2,7 @@ import sql from 'mssql';
 import { errorDeBase } from '../equipos/equipos.service';
 
 /*
- * Pestaña Energía y costos del C3: solo SELECT, todo parametrizado.
+ * Pestaña Energía y costos de la vista: solo SELECT, todo parametrizado.
  * - kWh y horas por equipo: misma regla de energia.energia_equipos_sistema (la de ProduccionLoteEquipo): Σ energia_wh/1000 y
  *   seg_marcha de red.LecturasInversor5Min, atribuidas por sonda al sistema (línea). Ventana [desde, hasta).
  * - Caja: misma ruta de la función (lectura -> inversor -> caja), agrupada por caja; manda la que más ventanas tuvo.

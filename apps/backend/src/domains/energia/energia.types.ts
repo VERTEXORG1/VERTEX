@@ -1,4 +1,4 @@
-/** Contrato de la pestaña Energía y costos del C3: copia literal de apps/frontend/src/contracts/energia.ts (no se cambia aquí). */
+/** Contrato de la pestaña Energía y costos de la vista: copia literal de apps/frontend/src/contracts/energia.ts (no se cambia aquí). */
 export interface EnergiaCero {
   cero: string;
   linea: number; // línea donde estuvo (caja por sonda) la mayor parte del período
@@ -101,7 +101,7 @@ export interface FilaInforme {
   oportunidadCop: number | null;
 }
 
-export interface RespuestaEnergiaC3 {
+export interface RespuestaEnergia {
   desde: string;
   hasta: string;
   modo: 'mes' | 'lote';

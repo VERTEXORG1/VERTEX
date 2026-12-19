@@ -1,5 +1,5 @@
 /**
- * Contrato de Administración › Roles del C3 (fijado por el orquestador, 10/12/2026). El backend lo copia tal cual.
+ * Contrato de Administración › Roles de la vista (fijado por el orquestador, 10/12/2026). El backend lo copia tal cual.
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html, rolesMatriz() (líneas 2102–2109), atajos (3421), TABS/ROLES/VER_COSTOS (925–938).
  *
  * GET /api/admin/roles            → RespuestaRoles   (solo ADMINISTRADOR; 401 sin sesión, 403 sin rol)

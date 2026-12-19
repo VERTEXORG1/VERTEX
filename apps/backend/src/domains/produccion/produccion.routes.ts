@@ -4,7 +4,7 @@ import { authorize } from '../../shared/middleware/authorize';
 import { pestana } from '../../shared/middleware/pestana';
 import { reauthenticate } from '../../shared/middleware/reauthenticate';
 import * as c from './produccion.controller';
-import { getC3, getC3Lote } from './c3.controller';
+import { getVistaProduccion, getDetalleLote } from './vista.controller';
 
 export const produccionRouter = Router();
 
@@ -16,8 +16,8 @@ const ver = [authenticate, pestana('VER', 'PRODUCCION')];
 const produccion = [authenticate, pestana('EDITAR', 'PRODUCCION')];
 const admin = [authenticate, authorize('ADMINISTRADOR')];
 
-produccionRouter.get('/c3', ...ver, getC3);
-produccionRouter.get('/c3/lote/:loteId', ...ver, getC3Lote);
+produccionRouter.get('/vista', ...ver, getVistaProduccion);
+produccionRouter.get('/vista/lote/:loteId', ...ver, getDetalleLote);
 produccionRouter.get('/lotes', ...ver, c.getLotes);
 produccionRouter.get('/lotes/:id', ...ver, c.getLote);
 produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma);

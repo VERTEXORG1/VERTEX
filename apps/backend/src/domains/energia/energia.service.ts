@@ -3,7 +3,7 @@ import { ejecutarSp, escritura } from '../admin-planta/admin-planta.db';
 import * as repo from './energia.repository';
 import type { FilaCajaCero, FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
 import type {
-  EnergiaCero, EnergiaLinea, EquipoEnergia, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergiaC3, Tarifa,
+  EnergiaCero, EnergiaLinea, EquipoEnergia, FilaInforme, FilaOportunidad, LoteOpcion, Medidor, PrecioProducto, RespuestaEnergia, Tarifa,
 } from './energia.types';
 
 export const MAX_DIAS = 62;
@@ -154,7 +154,7 @@ function unirCajas(filas: FilaCajaCero[]): FilaCajaCero[] {
   return [...m.values()];
 }
 
-export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean, ahora: Date = new Date()): Promise<RespuestaEnergiaC3> {
+export async function leerEnergia(entrada: EntradaEnergia, verCostos: boolean, ahora: Date = new Date()): Promise<RespuestaEnergia> {
   const { desde, hasta, modo, loteId, soloLinea } = await resolverPeriodo(entrada, ahora);
   const segs = segmentosPorMes(desde, hasta);
   const ventanaMeses = { ini: inicioMes(desde), fin: sumarMeses(inicioMes(new Date(hasta.getTime() - 1)), 1) };

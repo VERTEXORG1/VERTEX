@@ -1,7 +1,7 @@
 import sql from 'mssql';
 import { ejecutarSp } from '../admin-planta/admin-planta.db';
 
-/* Pestaña Gráficas del C3: solo procedimientos graficas.guardar_vista_grafica / graficas.borrar_vista_grafica. */
+/* Pestaña Gráficas de la vista: solo procedimientos graficas.guardar_vista_grafica / graficas.borrar_vista_grafica. */
 
 type Fila = Record<string, unknown>;
 

@@ -1,5 +1,5 @@
 /**
- * Contrato de la pestaña Gráficas del C3 (fijado por el orquestador, 11/12/2026). El backend lo copia tal cual.
+ * Contrato de la pestaña Gráficas de las pantallas (fijado por el orquestador, 11/12/2026). El backend lo copia tal cual.
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html, `vistaGraf` (3117–) y catálogos GV/GAMB/GAGR/GOPN/GC (2924–2990).
  * Solo ADMINISTRADOR (403 para otros roles; 401 sin sesión). Horas UTC ISO; la interfaz muestra hora de Colombia.
  * Lo que la base no tiene → null → «—» (nunca inventar). Período: «solo el mes en curso» del boceto = el mes Colombia

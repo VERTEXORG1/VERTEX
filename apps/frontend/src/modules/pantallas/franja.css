@@ -1,0 +1,43 @@
+/* Franja fija de arriba (portal EnFranja): regla ÚNICA para todas las pestañas.
+   Misma altura (--altoCaja), letra, esquinas y botones; cada pestaña solo aporta su contenido. */
+
+/* Fila de la franja: una sola línea, 12 px entre grupos */
+.frFila{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  display:flex;align-items:center;flex-wrap:nowrap;gap:12px;flex:1;min-width:0;font-family:var(--f);
+  /* Ancho único de los botones en todas las pestañas: el que deja caber los cinco de Producción con su caja (16vw) y la fecha larga */
+  --frBtn:clamp(84px,calc((84vw - var(--colw,320px) - 290px) / 5),132px)}
+.frFila,.frFila *{box-sizing:border-box}
+
+/* Bandeja y Equipos: mismas columnas que la cabecera del Dashboard (.dbtop), para que la caja fecha › línea › equipo mida igual en las tres */
+.frFila.bjFranja,.frFila.eqFranja{display:grid;grid-template-columns:minmax(max-content,5fr) minmax(0,7fr)}
+.frFila>.bjCaja,.frFila>.eqCaja{min-width:0}
+
+/* Contenedores de datos (cajas): mismo alto, borde y esquinas */
+.frFila :where(.mtCajas,.prdCajas,.enCajas){display:flex;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;background:none;overflow:hidden}
+.frFila :where(.mtCajas,.prdCajas,.enCajas) small{display:block;font-size:9.5px;letter-spacing:.08em;line-height:12px;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frFila :where(.mtCajas,.prdCajas,.enCajas) b{display:block;font:600 15px/1.2 var(--m);white-space:nowrap}
+
+/* Fecha y «Agregar equipos»: mismo alto, esquinas y letra; 6 px entre ellos */
+.frFila .btnFechas{height:var(--altoCaja,40px);border-radius:6px;font-size:13px}
+.frFila .enSel{gap:6px}
+.frFila .enSel .enBtn{height:var(--altoCaja,40px);border-radius:6px;padding:0 12px;font:600 13px var(--f)}
+
+/* Subpestañas: grupo pegado a la derecha, botones separados del mismo ancho; ceden todos por igual */
+.frSubs{display:flex;flex:none;flex-wrap:nowrap;gap:6px;min-width:0;margin:0 0 0 auto;height:var(--altoCaja,40px)}
+.frSubs .frSub{flex:0 1 var(--frBtn);width:var(--frBtn);min-width:0;height:var(--altoCaja,40px);padding:0 2px;border:1px solid var(--ln2);border-radius:6px;
+  background:var(--bg2);color:var(--mute);font-family:var(--f);font-weight:400;font-size:clamp(9.4px,calc((var(--frBtn) - 6px) / 9.65),13px);line-height:calc(var(--altoCaja,40px) - 2px);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.frSub:hover{color:var(--ink,#DCE6E2)}
+.frSub.on{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+/* «Tablero ▾» de Mantenimiento: botón con lista, igual a los demás */
+.frSubs .enDd{flex:0 1 var(--frBtn);min-width:0}
+
+/* Modo claro (clase raíz .temaClaro de PantallasPage) */
+.temaClaro .frSubs .frSub{background:#fff;color:#3d4f5c;border-color:#c3cfd9}
+.temaClaro .frSubs .frSub:hover{color:#0d2b38}
+.temaClaro .frSubs .frSub.on{color:#fff;background:#1f3864;border-color:#1f3864}
+
+/* Botón con lista abierta: queda resaltado y el seleccionado se apaga mientras la lista está abierta */
+.frFila .frSub[aria-expanded="true"]{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+.frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:var(--mute);background:var(--bg2);border-color:var(--ln2);font-weight:400}
+.temaClaro .frFila .frSub[aria-expanded="true"]{color:#fff;background:#1f3864;border-color:#1f3864}
+.temaClaro .frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:#3d4f5c;background:#fff;border-color:#c3cfd9}

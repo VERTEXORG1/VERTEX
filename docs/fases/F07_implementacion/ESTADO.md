@@ -17,6 +17,16 @@
   `CierresLote.ceros_usados` recalculadas (65 cambiaron; rango 4–9; lote 210 = 4). Auditoría: resumen mensual por línea, Flujo, Mantenimiento,
   Red y Planta ya estaban bien. tsc limpio; backend 639/639, frontend 496/496.
 - Falta que el usuario mire en `localhost:5173` el recuadro de cierre (reiniciar antes el servidor dev del puerto 3100).
+**Hecho el 19/12 (preparado con `git add`, falta «aprobado» para el commit):** renombrado sin cambio de lógica, fuera «C3» del código
+(2 agentes Sonnet, revisado por Opus; tsc limpio, backend 639/639, frontend 496/496). Frontend `modules/c3` → `modules/pantallas`
+(`PantallasPage`, `Pantalla{Dashboard,Produccion,Energia,Equipos,Mantenimiento,Planta,Red,Bandeja,Admin}`, `ArbolPlanta`, `GraficasConsola`,
+`temaClaro`, clave del navegador `vx.pantallas.`); backend `produccion/c3.*` → `vista.*`; rutas `/api/{produccion,energia,red}/vista` y
+`/api/produccion/vista/lote/:loteId`. `modules/consola` (otro módulo) intacto. Citas a `boceto_C3_aprobado.html` se conservan.
+**Plan aprobado para la carga del programa (sigue tras el commit):** «Pegar ejemplo» → «Cargar archivo» (selector de archivos + arrastrar);
+acepta `.xlsx` (1.ª hoja), `.docx` (1.ª tabla), `.csv`, `.txt` con `jszip` en `leerArchivoPrograma.ts` (agente Sonnet); «Leer de nuevo» →
+«Verificar programa»; se quita «Aún sin filas»; recuadro del mismo tamaño con scroll; tabla al verificar con el aspecto de «Ver / editar»
+(selector de línea, casillas, lápiz y disquete) más Estado y Mensaje; sin columna Piezas/min en ambas tablas; selector de línea más ancho.
+Después: carpeta `PROGRAMA_ENERO_2027` en el escritorio con un `.xlsx` por línea (productos y formatos ya usados por cada línea).
 **Análisis del programa del mes (sin código; el usuario dará orientaciones nuevas que cambiarán bastante cómo se cargan y modifican los programas):**
 - Cada fila de «Ver / editar programa del mes» es un lote (`produccion.Lotes`); el código L{línea}-{aamm}-{nn} lo pone la base sola.
   `cargar_programa` ya tiene vista previa (`@confirmar = 0`) y carga.

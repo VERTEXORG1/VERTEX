@@ -1,6 +1,6 @@
 /**
- * Contrato de la pestaña Producción del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
- * GET /api/produccion/c3?desde=<ISO>&hasta=<ISO>[&lote=<id>]   (período ≤ 62 días; `lote` solo cambia la fila de la línea de ese lote)
+ * Contrato de la pestaña Producción de las pantallas (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
+ * GET /api/produccion/vista?desde=<ISO>&hasta=<ISO>[&lote=<id>]   (período ≤ 62 días; `lote` solo cambia la fila de la línea de ese lote)
  * Sin período (corrección 12/12): el mes Colombia del último lote con inicio_real (o inicio_prog) ≤ ahora; si no hay lotes,
  * el mes en curso. Así la pestaña nunca abre vacía cuando hay datos minados (julio 2026).
  * El frontend aplica la selección global (línea, CERO, período) igual que las pestañas anteriores: línea elegida → solo
@@ -34,9 +34,9 @@ export interface LoteFlujo {
 
 /**
  * Detalle del lote para la interactividad del proceso (clic en la fila del Flujo):
- * GET /api/produccion/c3/lote/:loteId?desde&hasta   (mismo período que la vista; recortado al período)
+ * GET /api/produccion/vista/lote/:loteId?desde&hasta   (mismo período que la vista; recortado al período)
  */
-export interface DetalleLoteC3 {
+export interface DetalleLote {
   lote: LoteFlujo & { linea: number; inicio: string | null; fin: string | null; m2Programados: number | null };
   /** Tramos del lote (ProduccionTramos): formato y horas reales; fin null = abierto */
   tramos: { numero: number; formato: string; inicio: string | null; fin: string | null }[];
@@ -182,7 +182,7 @@ export interface Programa {
   filas: FilaPrograma[];
 }
 
-export interface RespuestaProduccionC3 {
+export interface RespuestaProduccion {
   desde: string;
   hasta: string;
   meses: string[]; // 'AAAA-MM' de los meses que toca el período

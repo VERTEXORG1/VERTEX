@@ -1,0 +1,127 @@
+/* Mantenimiento (pantallas): reglas de «04 · MANTENIMIENTO» del boceto (líneas 160–195, 376–378, 394); todo bajo .vxMant o .mtFranja; @keyframes con prefijo vxm- */
+.vxMant *{box-sizing:border-box}
+.vxMant{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  position:relative;padding:14px 20px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
+.vxMant svg text{font-family:var(--f)}
+.vxMant svg.sheet text{font-family:var(--f)}
+.vxMant .mono{font-family:var(--m)}
+.vxMant .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ln2);border-radius:2px;padding:1px 6px;font:10.5px var(--m);color:var(--mute)}
+.vxMant .chip.w{color:var(--warn);border-color:rgba(246,184,60,.5)}
+.vxMant .chip.c{color:var(--dat);border-color:rgba(43,224,240,.45)}
+.vxMant .btn{background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;cursor:pointer;font-size:12px;white-space:nowrap}
+.vxMant .btn:hover{border-color:var(--dat)}
+.vxMant .btn.pri{background:rgba(43,224,240,.12);border-color:var(--dat);color:var(--dat)}
+.vxMant .btn[disabled]{opacity:.4;cursor:not-allowed}
+.vxMant .btn[disabled]:hover{border-color:var(--ln2)}
+.vxMant .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vxMant .sheet{width:100%;height:auto;display:block}
+.vxMant .lbl{font-size:9.5px;fill:var(--mute);letter-spacing:.08em}
+.vxMant .tm{cursor:pointer}
+.vxMant .tmv{transform-box:fill-box;transform-origin:center;pointer-events:none}
+.vxMant .tm:hover .tmv{animation:vxm-tmPop .9s cubic-bezier(.3,1.4,.5,1) forwards}
+.vxMant .tm:hover .sweep{animation:vxm-tmRecoge .9s ease-in-out}
+.vxMant .tm:hover text{fill:#2BE0F0}
+@keyframes vxm-pend{0%,100%{opacity:.35}50%{opacity:1}}
+.vxMant .vxm-pend{animation:vxm-pend 2s ease-in-out infinite;pointer-events:none}
+@keyframes vxm-tmRecoge{40%{stroke-dasharray:0 999}}
+@keyframes vxm-tmPop{40%{transform:scale(.85) rotate(-25deg)}75%{transform:scale(1.18)}100%{transform:scale(1.08)}}
+.vxMant .sweep{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)}
+.vxMant .sec{margin:18px 0 6px;font-size:10px;letter-spacing:.22em;color:var(--mute);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.vxMant .sec::after{content:"";flex:1;height:1px;background:var(--ln)}
+.vxMant .marco{border:1px solid var(--ln2);background:rgba(13,22,26,.72);border-radius:3px;position:relative;min-width:0}
+.vxMant .marco>.mt{position:absolute;top:-8px;left:10px;background:var(--bg);padding:0 6px;font-size:10px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase;white-space:nowrap}
+.vxMant .lista{border:1px solid var(--ln2);border-radius:3px;background:rgba(13,22,26,.72)}
+.vxMant .tabla{width:100%;border-collapse:collapse;font-size:12px}
+.vxMant .tabla th{font-size:9.5px;letter-spacing:.15em;color:var(--mute);text-transform:uppercase;text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln2)}
+.vxMant .tabla td{padding:4px 8px;line-height:14px;border-bottom:1px solid var(--ln);font-family:var(--m);font-size:10.5px}
+.vxMant .tabla td.f{font-family:var(--f)}
+.vxMant .tabla td.r,
+.vxMant .tabla th.r{text-align:right}
+.vxMant .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
+.vxMant .plToast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--pan2,#16242A);border:1px solid var(--dat,#2BE0F0);border-radius:4px;padding:8px 14px;font-size:12px;z-index:50}
+.vxMant .mes{display:none;background:rgba(169,139,255,.12);border:1px solid var(--net);color:var(--ink,#DCE6E2);padding:6px 12px;border-radius:3px;margin-bottom:10px;font-size:12px}
+.vxMant .mes.on{display:block}
+.vxMant .kpiM{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.vxMant .kpiM .k{border:1px solid var(--ln);border-radius:4px;padding:8px 10px;min-width:0}
+.vxMant .kpiM .k small{display:block;color:var(--mute);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.vxMant .kpiM .k b{display:block;font:700 20px var(--m)}
+.vxMant .kpiM .k b.nd{font:500 13px var(--f);color:var(--mute);padding:4px 0}
+.vxMant .kpiM .k p{margin:2px 0 0;color:var(--mute);font-size:11px}
+.vxMant .sl{background:var(--pan2);color:var(--ink);border:1px solid var(--ln2);border-radius:3px;padding:4px 6px;font:12px var(--f);max-width:100%}
+.vxMant .sl option{background:var(--pan);color:var(--ink)}
+.vxMant .sepv{width:1px;height:18px;background:var(--ln2);margin:0 4px}
+.vxMant .fiaDos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:1099px){.vxMant .fiaDos{grid-template-columns:minmax(0,1fr)}}
+.vxMant .tabla.fijo{table-layout:fixed}
+.vxMant .tabla.fijo th,.vxMant .tabla.fijo td{white-space:nowrap;overflow:hidden;padding-left:4px;padding-right:4px}
+.vxMant svg.tend{width:100%;max-width:520px;height:auto;display:block}
+.vxMant .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.vxMant .tres .t{border:1px solid var(--ln2);border-radius:3px;padding:6px 8px;min-width:0}
+.vxMant .tres small{display:block;color:var(--mute);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.vxMant .tres b{display:block;font:600 15px var(--m);white-space:nowrap}
+.vxMant .tres .sap b{color:#F6B83C}
+.vxMant .tres .hor b{color:#5FE29A}
+.vxMant .tres .rit b{color:var(--dat)}
+.vxMant g.ver{cursor:pointer}
+.vxMant g.ver:hover text,.vxMant g.ver:focus text{text-decoration:underline}
+.vxMant g.ver:focus{outline:none}
+.vxMant .hitos{margin:10px 0}
+.vxMant .ruta{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+.vxMant .ruta::before{content:"";position:absolute;left:10%;right:10%;top:5px;height:2px;background:var(--ln2)}
+.vxMant .ruta li{position:relative;text-align:center;padding:0 4px;min-width:0}
+.vxMant .ruta i{display:block;width:12px;height:12px;border-radius:50%;background:var(--dat);margin:0 auto 6px;position:relative}
+.vxMant .ruta small{display:block;color:var(--mute);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.vxMant .ruta b{display:block;font:600 12px var(--m)}
+.vxMant .ruta li.off i{background:var(--ln2)}
+.vxMant .ruta li.off b{color:var(--mute);font-weight:400;font-family:var(--f)}
+.vxMant .ord{border:1px solid var(--ln2);border-left:3px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);margin:8px 0;font-size:11.5px}
+.vxMant .ord small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
+.vxMant .ord .ordm{color:var(--mute);font-size:11px}
+.vxMant .cnt{font:11px var(--m);margin-left:6px;opacity:.8}
+.vxMant .sepa{margin:10px 0 0;font-size:10px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;border-top:1px dashed var(--ln2);padding-top:6px}
+.vxMant .csap{font-size:12.5px}
+/* La ventana toma el ancho de la tabla del Excel */
+.vxMant [role=dialog]:has(.csap){width:min(760px,100%)}
+.vxMant .csPie{display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;font-size:12px;color:var(--mute)}
+.vxMant .csLink{background:none;border:0;padding:0;color:var(--dat);cursor:pointer;font:12px var(--f);text-decoration:underline}
+.vxMant .csDrop{display:block;border:1px dashed var(--ln2);border-radius:3px;padding:12px;text-align:center;cursor:pointer;color:var(--mute);margin:6px 0}
+.vxMant .csDrop.on,.vxMant .csDrop:hover,.vxMant .csDrop:focus-within{border-color:var(--dat);color:var(--ink)}
+.vxMant .csDrop input{position:absolute;opacity:0;width:1px;height:1px}
+.vxMant .csMal{color:var(--err);margin:6px 0}
+.vxMant .csMal p{margin:2px 0}
+.vxMant .csBien{color:var(--ok);margin:6px 0}
+.vxMant .csErr{margin:4px 0;padding:6px 6px 6px 22px;max-height:160px;overflow:auto;border:1px solid var(--ln2);border-radius:3px;font-size:11.5px}
+.vxMant .csTabla{max-height:220px;overflow:auto;border:1px solid var(--ln2);border-radius:3px}
+.vxMant .csTabla .tabla th{position:sticky;top:0;background:var(--pan2);color:var(--dat);font-size:12px;letter-spacing:0;text-transform:none;font-weight:600;padding:8px 10px;white-space:nowrap}
+.vxMant .csTabla .tabla td{font-size:12px;padding:8px 10px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.vxMant .csTabla .tabla :is(th,td)+:is(th,td){border-left:1px solid var(--ln)}
+.vxMant .csTabla .tabla tbody tr:last-child td{border-bottom:0}
+.vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.vxMant .mes + .grid2{margin-top:0}
+@media (max-width:1440px){.vxMant .grid2{gap:10px}}
+@media (prefers-reduced-motion:reduce){.vxMant *,.vxMant *::before,.vxMant *::after{animation:none!important;transition:none!important}}
+
+/* Órdenes y Repuestos: la pantalla no se mueve; cada contenedor lleva su scroll, igual al del árbol (.colsc) */
+.vxMant.alto{height:100%;display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
+.vxMant.alto>.mtCuerpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.vxMant .scr{min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.vxMant .lista.scr .tabla th{position:sticky;top:0;background:var(--bg2);z-index:1}
+.vxMant .ordCols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:14px}
+.vxMant .ordCols>div{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vxMant .ordCols .sec{flex:none}
+.vxMant .ordCols .scr{flex:1;padding-right:6px}
+.vxMant .ordCols .scr:focus{outline:none}
+
+/* ---- Franja fija de arriba (portal fuera de .vxMant): caja de horas, fecha y subpestañas, en una fila sin salto ---- */
+/* Caja de horas: del ancho de su texto, con 5 mm libres tras la X de VERTEX; mismo alto que la fecha y los botones */
+.mtCajas{flex:none}
+.mtFranja.frFila{gap:8px}
+.mtCajas>div{display:flex;align-items:center;padding:0 5mm 0 10px;white-space:nowrap}
+.frFila .mtCajas b{font-size:13px}
+.mtCajas em{font-style:normal;font-weight:400;color:var(--mute)}
+.mtCajas .mtSin{display:block;font-style:normal;font-size:13px;line-height:1.2;color:var(--mute)}
+
+.mtFecha{display:flex;flex:none}
+.vxMant .crTit{margin:12px 0 4px;font-weight:600;color:var(--dat)}
+.vxMant .crSube{color:var(--warn)}
+.vxMant .crBaja{color:var(--ok)}

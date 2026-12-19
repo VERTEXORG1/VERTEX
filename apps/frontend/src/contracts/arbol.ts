@@ -1,4 +1,4 @@
-/** GET /api/arbol: líneas, tramos y CEROS fuera de línea (contrato S4, árbol único de C3) */
+/** GET /api/arbol: líneas, tramos y CEROS fuera de línea (contrato S4, árbol único de las pantallas) */
 export interface CeroArbol {
   codigo: string;
   /** Motores del equipo: 1 (sencillo) o 2 (doble motor); opcional: el backend puede no enviarlo */

@@ -1,6 +1,6 @@
 /**
- * Contrato de la pestaña Red y nodos del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
- * GET /api/red/c3?desde=<ISO>&hasta=<ISO>   (≤ 62 días; sin período = mes Colombia de la última LecturasNodo5min)
+ * Contrato de la pestaña Red y nodos de las pantallas (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
+ * GET /api/red/vista?desde=<ISO>&hasta=<ISO>   (≤ 62 días; sin período = mes Colombia de la última LecturasNodo5min)
  * Solo lectura. Horas UTC ISO. Lo que la base no tiene → null → «—».
  * Fuentes: Nodos (+ AsignacionNodoCaja vigente al `hasta` → CajasInversores, Lineas), PuntosAcceso, LecturasNodo5min
  * (rssi_prom_dbm, rssi_min_dbm, bssid, reconexiones, seg_sin_red, causa_reinicio, cola), ResumenMensualNodo (vacía hoy:
@@ -55,7 +55,7 @@ export interface Interrupcion {
   cajasAfectadas: number | null;
 }
 
-export interface RespuestaRedC3 {
+export interface RespuestaRed {
   desde: string;
   hasta: string;
   resumen: {

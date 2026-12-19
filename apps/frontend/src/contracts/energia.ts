@@ -1,6 +1,6 @@
 /**
- * Contrato de la pestaña Energía y costos del C3 (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
- * GET /api/energia/c3?desde=<ISO>&hasta=<ISO>[&lote=<loteId>]
+ * Contrato de la pestaña Energía y costos de las pantallas (fijado por el orquestador, 12/12/2026). El backend lo copia tal cual.
+ * GET /api/energia/vista?desde=<ISO>&hasta=<ISO>[&lote=<loteId>]
  *   - Sin período: igual que Producción (mes Colombia del último lote ≤ ahora; si no hay, mes en curso). Período ≤ 62 días.
  *   - Con `lote` (+ `desde`/`hasta` del período global): el lote se recorta a ese período (su intersección con el mes) y solo
  *     cuenta su línea (soloLinea). Se elige desde la caja de cada línea del dibujo (lista: Todos · lotes · «Sin lote»).
@@ -112,7 +112,7 @@ export interface FilaInforme {
   oportunidadCop: number | null;
 }
 
-export interface RespuestaEnergiaC3 {
+export interface RespuestaEnergia {
   desde: string;
   hasta: string;
   modo: 'mes' | 'lote';

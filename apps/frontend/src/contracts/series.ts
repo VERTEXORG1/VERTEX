@@ -1,4 +1,4 @@
-/** GET /api/series y GET /api/dashboard/resumen (pestaña Dashboard de C3). Todos los instantes son ISO UTC. */
+/** GET /api/series y GET /api/dashboard/resumen (pestaña Dashboard de las pantallas). Todos los instantes son ISO UTC. */
 export interface InversorSerie { inversor_num: number; posicion_en_caja: number; inversor_serie: string; funcion: string | null; caja_num: number | null }
 export type Inversores = InversorSerie[];
 export type VariableSerie = 'corr' | 'frec' | 'pot' | 'volt' | 'temp' | 'sobre' | 'rssi';

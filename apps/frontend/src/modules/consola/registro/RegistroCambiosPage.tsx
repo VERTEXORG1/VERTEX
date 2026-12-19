@@ -98,7 +98,7 @@ function Detalle({ f }: { f: FilaRegistro }) {
  * por una persona o en automático. Árbol de áreas y acciones y filtro de días en la columna; horas en Colombia. Solo lectura.
  */
 export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefined, registro, embebido = false }: { marco?: Marco; onLogout?: () => void; registro?: ReturnType<typeof useRegistro>; embebido?: boolean }) {
-  // `registro`: lo trae quien ya lo administra (C3: el árbol lleva áreas y fechas); sin él, la página usa el suyo
+  // `registro`: lo trae quien ya lo administra (pantallas: el árbol lleva áreas y fechas); sin él, la página usa el suyo
   const propio = useRegistro(!registro);
   const r = registro ?? propio;
   const [abierta, setAbierta] = useState<string | null>(null);
