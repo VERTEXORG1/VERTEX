@@ -17,6 +17,7 @@ GO
 --   * Se conserva el nombre de la restriccion del umbral: DF_v2_ProduccionLotes_umbral. Producto/formato nuevos se crean solos como antes.
 -- Requiere produccion.duracion_estimada_horas. REVERSA: DROP PROCEDURE produccion.cargar_programa;
 -- ============================================================
+-- 19/12/2026 (dec. 121): m2 a producir (m2_esp) = necesidad x (1 + umbral/100), sin m2_stock; piezas = m2 / area del formato.
 CREATE OR ALTER PROCEDURE produccion.cargar_programa
     @actor_id  UNIQUEIDENTIFIER,
     @filas     NVARCHAR(MAX),
@@ -201,8 +202,8 @@ BEGIN
     FROM sys.default_constraints dc WHERE dc.name = 'DF_v2_ProduccionLotes_umbral';
     UPDATE #f SET umbral = ISNULL(umbral, @umbral_def) WHERE rechazo IS NULL;
     UPDATE f
-    SET m2_esp = CAST((f.m2_nec + f.m2_stock) * (1 + f.umbral / 100.0) AS DECIMAL(14, 2)),
-        dur_h  = produccion.duracion_estimada_horas(f.sistema_id, f.formato_id, CAST((f.m2_nec + f.m2_stock) * (1 + f.umbral / 100.0) AS DECIMAL(14, 2)),
+    SET m2_esp = CAST(f.m2_nec * (1 + f.umbral / 100.0) AS DECIMAL(14, 2)),
+        dur_h  = produccion.duracion_estimada_horas(f.sistema_id, f.formato_id, CAST(f.m2_nec * (1 + f.umbral / 100.0) AS DECIMAL(14, 2)),
                                                     f.inicio, f.fin, @rendimiento_pct)
     FROM #f f
     WHERE f.rechazo IS NULL;

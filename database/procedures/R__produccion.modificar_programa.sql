@@ -12,6 +12,7 @@ GO
 --   sp_getapplock; DUDA DE DISENO: la SEQUENCE no revierte en ROLLBACK, puede dejar huecos en `numero`); carga_id ya no existe; origen_lote = DEFAULT 'PROGRAMA'; produccion.duracion_estimada_horas.
 --   La firma no cambia. Mantiene SESSION_CONTEXT 'vx_programa_modificar' = 1 durante la edicion: el trigger v2 de plan inmutable (TR_ProdLotes_plan_inmutable_v2, otro agente) debe leer la misma llave.
 -- HUECOS DE LA SEQUENCE: aceptados por el orquestador (12/12/2026); el codigo visible L{linea}-{aamm}-{nn} no tiene huecos.
+-- 19/12/2026 (dec. 121): solo cambia m2_necesidad (m2 a producir) y umbral_pct; rechaza producto/formato/linea/fechas/m2_programados/stock, @agregar y variables del programa (50400). m2_esperados = necesidad x (1+umbral/100) sin stock. Un lote EN_PROCESO conserva su fin_tentativo (lo recalcula la hora). Firma igual.
 -- REVERSA: DROP PROCEDURE produccion.modificar_programa;
 -- ============================================================
 CREATE OR ALTER PROCEDURE produccion.modificar_programa
@@ -45,6 +46,17 @@ BEGIN
                                       OR @rendimiento_pct IS NOT NULL THEN 1 ELSE 0 END;
     IF (@cambios IS NULL OR NOT EXISTS (SELECT 1 FROM OPENJSON(@cambios))) AND (@agregar IS NULL OR NOT EXISTS (SELECT 1 FROM OPENJSON(@agregar))) AND @hay_prog = 0
         THROW 50400, N'No llego ningun cambio.', 1;
+    -- Decision 121 (19/12/2026): solo se cambian los m2 a producir (m2_necesidad) y el umbral (m2_esperados y piezas se recalculan; el stock ya no cuenta).
+    IF @agregar IS NOT NULL AND EXISTS (SELECT 1 FROM OPENJSON(@agregar))
+        THROW 50400, N'Ya no se agregan lotes aqui: solo se cambian los m2 a producir y el umbral.', 1;
+    IF @hay_prog = 1
+        THROW 50400, N'Ya no se cambian las variables del programa aqui: solo los m2 a producir y el umbral.', 1;
+    IF @cambios IS NOT NULL AND EXISTS (SELECT 1 FROM OPENJSON(@cambios) WITH (producto NVARCHAR(100) '$.producto', formato NVARCHAR(30) '$.formato', linea NVARCHAR(30) '$.linea',
+                                                                       inicio NVARCHAR(40) '$.inicio', fin NVARCHAR(40) '$.fin', m2_programados NVARCHAR(30) '$.m2_programados',
+                                                                       m2_stock NVARCHAR(30) '$.m2_stock') j
+                                         WHERE NULLIF(LTRIM(RTRIM(j.producto)), N'') IS NOT NULL OR NULLIF(LTRIM(RTRIM(j.formato)), N'') IS NOT NULL OR NULLIF(LTRIM(RTRIM(j.linea)), N'') IS NOT NULL
+                                            OR j.inicio IS NOT NULL OR j.fin IS NOT NULL OR j.m2_programados IS NOT NULL OR j.m2_stock IS NOT NULL)
+        THROW 50400, N'Solo se pueden cambiar los m2 a producir (m2_necesidad) y el umbral (umbral_pct).', 1;
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
     DECLARE @estado VARCHAR(10), @planta_num TINYINT, @rend_actual DECIMAL(5, 2);
     CREATE TABLE #c (
@@ -175,8 +187,8 @@ BEGIN
             UPDATE l
             SET duracion_estimada_h = produccion.duracion_estimada_horas(l.sistema_id, l.formato_id, l.m2_esperados, l.inicio_prog, l.fin_prog,
                                                                          ISNULL(@rendimiento_pct, @rend_actual)),
-                fin_tentativo = DATEADD(MINUTE, CAST(ROUND(ISNULL(produccion.duracion_estimada_horas(l.sistema_id, l.formato_id, l.m2_esperados, l.inicio_prog,
-                                                                                                     l.fin_prog, ISNULL(@rendimiento_pct, @rend_actual)), 0) * 60, 0) AS INT), l.inicio_prog)
+                fin_tentativo = CASE WHEN l.estado = 'EN_PROCESO' THEN l.fin_tentativo ELSE DATEADD(MINUTE, CAST(ROUND(ISNULL(produccion.duracion_estimada_horas(l.sistema_id, l.formato_id, l.m2_esperados, l.inicio_prog,
+                                                                                                     l.fin_prog, ISNULL(@rendimiento_pct, @rend_actual)), 0) * 60, 0) AS INT), l.inicio_prog) END
             FROM produccion.Lotes l WHERE l.lote_id = @lote_id;
             SET @despues = (SELECT l.codigo, p.nombre AS producto, f.codigo AS formato, ln.codigo AS linea, l.inicio_prog, l.fin_prog, l.m2_programados,
                                    l.m2_necesidad, l.m2_stock, l.umbral_pct, l.duracion_estimada_h, l.fin_tentativo
@@ -290,7 +302,7 @@ BEGIN
                                         programa_id, m2_necesidad, m2_stock, umbral_pct, duracion_estimada_h, fin_tentativo)
         SELECT v.numero, v.codigo, v.producto_id, v.formato_id, v.sistema_id, v.inicio, v.fin, v.m2, 'PROGRAMADO', @actor_id, @ahora, @programa_id, v.nec, v.stock, v.umbral,
                d.dur, DATEADD(MINUTE, CAST(ROUND(d.dur * 60, 0) AS INT), v.inicio)
-        FROM #nv v CROSS APPLY (SELECT produccion.duracion_estimada_horas(v.sistema_id, v.formato_id, CAST((v.nec + v.stock) * (1 + v.umbral / 100.0) AS DECIMAL(14, 2)), v.inicio, v.fin,
+        FROM #nv v CROSS APPLY (SELECT produccion.duracion_estimada_horas(v.sistema_id, v.formato_id, CAST(v.nec * (1 + v.umbral / 100.0) AS DECIMAL(14, 2)), v.inicio, v.fin,
                                                                           ISNULL(@rendimiento_pct, @rend_actual)) AS dur) d;
         UPDATE v SET lote_id = l.lote_id FROM #nv v JOIN produccion.Lotes l ON l.numero = v.numero AND l.codigo = v.codigo;
         INSERT INTO produccion.HistorialPlanes (tipo, programa_id, lote_id, cambiado_en, cambiado_por, motivo, antes_json, despues_json, hash_sha256)

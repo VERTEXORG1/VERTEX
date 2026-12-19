@@ -6,7 +6,7 @@ const ENC = 'Producto\tFormato\tLínea\tInicio\tFin\tm²';
 async function archivo(nombre: string, ficheros: Record<string, string>) {
   const z = new JSZip();
   for (const [k, v] of Object.entries(ficheros)) z.file(k, v);
-  const buf = await z.generateAsync({ type: 'uint8array' });
+  const buf = await z.generateAsync({ type: 'arraybuffer' });
   return new File([buf], nombre);
 }
 

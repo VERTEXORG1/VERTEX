@@ -21,6 +21,13 @@ export interface VistaFilaLote {
   m2_esperados: number | null;
   duracion_estimada_h: number | null;
   tramo_abierto_id: number | null;
+  m2_necesidad: number | null;
+  producto_id: number | null;
+  formato_id: number | null;
+  inicio_vigente: Date | null;
+  fin_vigente: Date | null;
+  /** Solo EN_PROCESO: hay piezas > 0 en la línea en los últimos 15 min */
+  produciendo: boolean | number | null;
 }
 export interface FilaLoteMes { lote_id: number; mes: Date; m2: number | null; kwh: number | null }
 export interface FilaCierre {
@@ -50,7 +57,12 @@ const COLUMNAS_LOTE = `
 SELECT l.lote_id, l.codigo, s.numero AS linea, p.nombre AS producto, f.codigo AS formato, l.estado,
        l.inicio_prog, l.fin_prog, l.inicio_real, l.fin_real, l.m2_programados, l.fin_tentativo,
        l.m2_stock, l.umbral_pct, l.m2_esperados, l.duracion_estimada_h,
-       (SELECT TOP 1 t.tramo_id FROM produccion.CorridasLote t WHERE t.lote_id = l.lote_id AND t.fin_real IS NULL ORDER BY t.numero DESC) AS tramo_abierto_id
+       (SELECT TOP 1 t.tramo_id FROM produccion.CorridasLote t WHERE t.lote_id = l.lote_id AND t.fin_real IS NULL ORDER BY t.numero DESC) AS tramo_abierto_id,
+       l.inicio_vigente, l.fin_vigente, l.m2_necesidad, l.producto_id, l.formato_id,
+       CASE WHEN l.estado = 'EN_PROCESO' THEN CASE WHEN EXISTS (
+         SELECT 1 FROM red.LecturasNodo5Min lp
+         JOIN red.Cajas cj ON cj.caja_num = lp.caja_num AND cj.sensor_piezas = 1 AND cj.sistema_id = l.sistema_id
+         WHERE lp.instante >= DATEADD(MINUTE, -15, SYSUTCDATETIME()) AND lp.piezas > 0) THEN 1 ELSE 0 END END AS produciendo
 FROM produccion.Lotes l
 JOIN planta.Sistemas s ON s.sistema_id = l.sistema_id
 LEFT JOIN produccion.Productos p ON p.producto_id = l.producto_id
@@ -63,8 +75,22 @@ WHERE l.cancelado_en IS NULL
 ORDER BY s.numero, COALESCE(l.inicio_real, l.inicio_prog)`;
 
 const SQL_LOTES_PROGRAMA = `${COLUMNAS_LOTE}
-WHERE l.programa_id = @programa_id AND l.cancelado_en IS NULL
-ORDER BY s.numero, l.inicio_prog`;
+WHERE l.cancelado_en IS NULL
+  AND (l.programa_id = @programa_id
+       OR (l.origen_lote = 'FUERA_PROGRAMA' AND COALESCE(l.inicio_vigente, l.inicio_real, l.inicio_prog) >= @mes
+           AND COALESCE(l.inicio_vigente, l.inicio_real, l.inicio_prog) < DATEADD(MONTH, 1, @mes)))
+ORDER BY s.numero, COALESCE(l.inicio_vigente, l.inicio_prog)`;
+
+const SQL_PRODUCTOS = `SELECT producto_id AS id, nombre FROM produccion.Productos WHERE activo = 1 ORDER BY nombre`;
+const SQL_PRODUCTO_FORMATOS = `
+SELECT producto_id, formato_id FROM produccion.PreciosProducto WHERE formato_id IS NOT NULL
+UNION SELECT producto_id, formato_id FROM produccion.Lotes WHERE producto_id IS NOT NULL AND formato_id IS NOT NULL`;
+// Lotes PROGRAMADO de todas las líneas que arrancan en [@ini, @fin) (mes siguiente al del programa)
+const SQL_SIGUIENTES_MES = `${COLUMNAS_LOTE}
+WHERE l.cancelado_en IS NULL AND l.estado = 'PROGRAMADO'
+  AND l.inicio_prog >= @ini AND l.inicio_prog < @fin
+ORDER BY s.numero, COALESCE(l.inicio_vigente, l.inicio_prog)`;
+const SQL_FORMATOS = `SELECT formato_id AS id, codigo AS nombre, area_m2 AS area FROM produccion.Formatos ORDER BY ancho_cm, largo_cm`;
 
 const SQL_LOTE_MES = `
 SELECT lote_id, mes, m2, kwh FROM produccion.LoteMes WHERE mes >= @mes_desde AND mes <= @mes_hasta`;
@@ -317,11 +343,28 @@ export async function leerPiezasLote(lote_id: number, linea: number, ini: Date, 
   return (await consulta<FilaPiezasLote>(SQL_PIEZAS_LOTE, { lote_id, linea, ini, fin, desde, hasta }))[0] ?? { piezas_lote: null, piezas_ventana: null, piezas_hasta: null, lecturas_ventana: null };
 }
 export const leerLotes = (ini: Date, fin: Date) => consulta<VistaFilaLote>(SQL_LOTES, { ini, fin });
-export const leerLotesPrograma = (programa_id: number) => consulta<VistaFilaLote>(SQL_LOTES_PROGRAMA, { programa_id });
+/** Lotes del programa más los FUERA_PROGRAMA que arrancan en el mes (mes = primer día, Date UTC) */
+export const leerLotesPrograma = (programa_id: number, mes: Date) => consulta<VistaFilaLote>(SQL_LOTES_PROGRAMA, { programa_id, mes });
+export async function leerCatalogo(): Promise<{ productos: { id: number; nombre: string; formatos: number[] }[]; formatos: { id: number; nombre: string; area: number | null }[] }> {
+  const [prods, pf, formatos] = await Promise.all([
+    consulta<{ id: number; nombre: string }>(SQL_PRODUCTOS, {}),
+    consulta<{ producto_id: number; formato_id: number }>(SQL_PRODUCTO_FORMATOS, {}),
+    consulta<{ id: number; nombre: string; area: number | null }>(SQL_FORMATOS, {}),
+  ]);
+  const productos = prods.map((p) => ({ ...p, formatos: pf.filter((x) => x.producto_id === p.id).map((x) => x.formato_id) }));
+  return { productos, formatos };
+}
+/** Lotes PROGRAMADO de todas las líneas que arrancan en [ini, fin) */
+export const leerSiguientesMes = (ini: Date, fin: Date) => consulta<VistaFilaLote>(SQL_SIGUIENTES_MES, { ini, fin });
 export const leerLoteMes = (mes_desde: Date, mes_hasta: Date) => consulta<FilaLoteMes>(SQL_LOTE_MES, { mes_desde, mes_hasta });
 export const leerCierres = () => consulta<FilaCierre>(SQL_CIERRES, {});
 export const leerM2Abiertos = () => consulta<{ lote_id: number; m2: number | null }>(SQL_M2_ABIERTOS, {});
 export const leerTramosM2 = (ini: Date, fin: Date) => consulta<FilaTramoM2>(SQL_TRAMOS_M2, { ini, fin });
+// m² digitados al cerrar (■), guardados en la corrida; por lote, sin ventana de fechas (un cierre sin piezas no tiene inicio real)
+const SQL_M2_CORRIDAS = `
+SELECT t.lote_id, SUM(t.m2_primera) AS primera, SUM(t.m2_segunda) AS segunda, SUM(t.m2_rotura) AS rotura
+FROM produccion.CorridasLote t WHERE t.m2_guardado_en IS NOT NULL GROUP BY t.lote_id`;
+export const leerM2Corridas = () => consulta<FilaTramoM2>(SQL_M2_CORRIDAS, {});
 export const leerCalendario = (ini: Date, fin: Date) => consulta<FilaCalendario>(SQL_CALENDARIO, { ini, fin });
 export const leerPiezas = (desde: Date, hasta: Date) => consulta<FilaPiezas>(SQL_PIEZAS, { desde, hasta });
 export async function leerPrograma(mes: Date): Promise<FilaPrograma | null> {

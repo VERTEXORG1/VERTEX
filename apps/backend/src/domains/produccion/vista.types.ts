@@ -138,6 +138,15 @@ export interface FilaLote {
   cerradoEn: string | null;
   finTentativo: string | null; // ProduccionLotes.fin_tentativo
   finReal: string | null; // ProduccionLotes.fin_real (UTC ISO); null si no ha terminado
+  /** m² de primera / segunda / rotura del cierre vigente (CierresLote.m2_digitado_*); null sin cierre */
+  m2Primera: number | null;
+  m2Segunda: number | null;
+  m2Rotura: number | null;
+  inicioReal: string | null;
+  inicioVigente: string | null;
+  finVigente: string | null;
+  /** Solo EN_PROCESO: hay piezas > 0 en la línea en los últimos 15 min; null en los demás estados */
+  produciendo: boolean | null;
   /** Tramo abierto (para «Cerrar lote…» con m² del tramo); null si no hay */
   tramoAbiertoId: number | null;
 }
@@ -145,6 +154,11 @@ export interface FilaLote {
 /** Fila de «Programa del mes»: un lote del programa del mes de `hasta` */
 export interface FilaPrograma {
   loteId: number;
+  codigo: string;
+  estado: string; // Lotes.estado
+  m2Necesidad: number | null;
+  productoId: number | null;
+  formatoId: number | null;
   linea: number;
   producto: string;
   formato: string;
@@ -157,6 +171,15 @@ export interface FilaPrograma {
   m2Esperados: number | null;
   duracionEstimadaH: number | null;
   finTentativo: string | null;
+  finReal: string | null;
+  /** m² de primera / segunda / rotura del cierre vigente; null sin cierre */
+  m2Primera: number | null;
+  m2Segunda: number | null;
+  m2Rotura: number | null;
+  inicioReal: string | null;
+  inicioVigente: string | null;
+  finVigente: string | null;
+  produciendo: boolean | null;
 }
 
 export interface Programa {
@@ -181,6 +204,10 @@ export interface RespuestaProduccion {
   lotes: FilaLote[];
   /** Programa del mes de `hasta`; null si no hay */
   programa: Programa | null;
+  /** Productos activos y formatos para los desplegables */
+  catalogo: { productos: { id: number; nombre: string; formatos: number[] }[]; formatos: { id: number; nombre: string; areaM2: number | null }[] };
+  /** Lotes PROGRAMADO del mes siguiente al del programa, de todas las líneas (para elegir con qué sigue la línea al cerrar) */
+  siguientesMes: { loteId: number; codigo: string | null; linea: number; producto: string; formato: string; desde: string }[];
   /** Registro de modificaciones del programa: la base no lo guarda aún → siempre [] (pantalla: «Sin modificaciones») */
   modificaciones: { cuando: string; quien: string; motivo: string; cambio: string }[];
 }

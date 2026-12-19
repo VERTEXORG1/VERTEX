@@ -1,7 +1,7 @@
 import type { FilaFlujo, RespuestaProduccion } from '../../../contracts/produccion';
 
 export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
-export const SUBS_PROD: [string, string][] = [['flujo', 'Flujo'], ['cal', 'Calendario'], ['lotes', 'Cerrar lotes del mes'], ['pegar', 'Pegar programa'], ['editar', 'Programa del mes']];
+export const SUBS_PROD: [string, string][] = [['flujo', 'Flujo'], ['cal', 'Calendario'], ['lotes', 'Cerrar lotes del mes'], ['pegar', 'Pegar programa'], ['editar', 'Programación por mes']];
 export const PENDIENTE = 'Pendiente: sin ruta en el backend';
 export const MAX_FILAS = 500;
 const MESES_NOMBRE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

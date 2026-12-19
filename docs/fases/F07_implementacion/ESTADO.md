@@ -5,7 +5,95 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (19/12/2026, 3.ª) · PROGRAMA DEL MES: correcciones de la carga
+## Siguiente conversación (19/12/2026, 6.ª) · PROGRAMA DEL MES: lote cerrado bloqueado y columnas m² proyectados / m² reales
+
+**Hecho en la 5.ª (sin commit):**
+- `R__produccion.cambiar_estado_lote.sql` (aplicado en VERTEX_V2):
+  - El lote que arranca al cerrar toma `inicio_vigente` = instante del cierre, sin hueco. Antes, al adelantar un lote con OTRO+APLAZAR, se quedaba con el inicio del lote saltado.
+  - Cerrar sin piezas ya no falla: el lote queda TERMINADO con `fin_real` NULL, y la corrida también, por `CK_v2_ProduccionLotes_real` y `CK_v2_CorridasLote_fin`.
+  - `@fin_lote` se calcula aunque no haya `inicio_real`.
+  - Verificado con ROLLBACK en L1 y L5, con y sin piezas, en modos PROGRAMADO y OTRO: OK. Guiones `t.sql`, `t3.sql` y `t4.sql` en el scratchpad.
+- Prueba del usuario deshecha: lotes 1279–1282 (L1, enero) en PROGRAMADO, sin inicio ni cierre real y sin corridas.
+- Pantalla, tabla «Progreso del mes» (`PantallaProduccion.tsx`, `produccion/prod.css`):
+  - Columna Estado entre Umbral y Acción: Programado, En curso, Finalizado, Detenido o Cancelado.
+  - «Desde» = inicio real, vigente o programado, con fecha y hora. «Fin» = fin real si lo hay; si no, el tentativo o el vigente.
+  - ▶ en verde y ■ en rojo cuando se pueden usar; en gris punteado cuando no.
+- Backend: `finReal` en las filas del programa (`vista.service.ts`, `vista.types.ts` y `contracts/produccion.ts`).
+- Pruebas: tsc limpio en los dos; frontend 402/402; backend produccion 72/72.
+- El usuario aprobó la imagen de la tabla. El commit queda pendiente de su revisión de la pantalla.
+
+**Hecho en la 6.ª (sin commit; imagen aprobada):**
+- Base: sin cambios; `modificar_programa` ya rechaza lotes TERMINADO, CANCELADO o con cierre.
+- Backend (08): `m2Primera`, `m2Segunda` y `m2Rotura` en `FilaLote` y `FilaPrograma`, del cierre vigente (`CierresLote.m2_digitado_*`; null sin cierre). tsc limpio; produccion 73/73.
+- Frontend (07): lote Finalizado/Cancelado sin lápiz y con m² y umbral fijos; columnas «m² proy.» = m² a producir × (1 + umbral/100), «m² reales» = 1ª + 2ª + rotura, «Dif.» = reales − proy. (+, 0, −; «—» sin cierre); encabezados con title. Tooltips flotantes (`CeldaTip`, position fixed) en filas: Producción/Umbral/Total y 1ª/2ª/Rotura/Total. tsc limpio; 505/505.
+- Correcciones del usuario (agente 07, «Progreso del mes»): producto de dos palabras en dos renglones; fechas en 4 columnas «Ini. pro.» (desde), «Ini. real», «Fin pro.» (hasta), «Fin real», fecha arriba y hora abajo; encabezados cortos en un renglón con title («m² req.», «Umbral», «m² proy.», «m² reales», «Dif.»); Estado solo con ícono: ▶ verde En curso, ✓ Finalizado (también DETENIDO/CANCELADO), vacío si PROGRAMADO; Acción = botón ⋯ con menú flotante (Modificar, Guardar, Iniciar, Cerrar; lo no disponible en gris con not-allowed; Modificar no disponible en lote cerrado; el lápiz suelto ya no existe). tsc limpio; 506/506.
+- Ajuste (Opus): fechas completas dd/mm/aaaa + hora; encabezados «Inicio prog.», «Inicio real», «Fin prog.», «Fin real»; reloj gris «Programado» para lotes sin arrancar; cajas de m² req. 60 px y umbral 36 px. tsc limpio; 506/506.
+- Ventana de ■, paso 1 (agentes 08 y 07): una sola lista con «Lotes programados de L<n>» (del mes y del mes siguiente, `siguientesMes`, filtrado por `inicio_prog`; corregido por Opus, el agente filtraba por inicio vigente y dejaba fuera L2/L3-2701-01 y -02) y «Producto nuevo» (catálogo); sin «Otro» ni lápiz; formato filtrado por `catalogo.productos[].formatos` (PreciosProducto ∪ Lotes; solo 4 de 8 productos tienen formatos: los demás muestran todos) y autoseleccionado si hay uno; nota automática «Agregado al cerrar <código>». El SP acepta un siguiente de otro programa (misma línea). Backend 74/74; frontend tsc limpio, 508/508.
+- Prueba (19/12): inicio de L5-2701-04 deshecho (corrida 16191 borrada, L5-2701-01…04 con fechas programadas). L1-2701-01 (Servino Blanco) sigue EN_PROCESO, sin inicio real (espera paquete del ESP32). Para probar cierre con cronología: cerrar L2-2612-01 o L3-2612-01 en diciembre y elegir el lote de enero.
+- Corregido (Opus): `prod.service.ts` del frontend descartaba `catalogo` y `siguientesMes` (lista vacía en ■). m² reales: el cierre (■) guarda 1ª/2ª/rotura en `CorridasLote`, no en `CierresLote` (solo correcciones del administrador); la fila los toma de `CierresLote` si hay corrección y si no de las corridas (`leerM2Corridas`). Estado Finalizado = ■ gris (el ✓ se confundía con el reloj). Backend 74/74; frontend 508/508.
+- Prueba de cierre del usuario (L2-2612-01 → eligió L2-2701-02, la -01 quedó aplazada; la cascada sí se movió en la base) deshecha: L2-2612-01 EN_PROCESO, corrida 16193 borrada, L2-2701-01…04 PROGRAMADO en orden y cadena recalculada.
+- Decidido (usuario, 19/12): inicio real = primer paquete del ESP32 (se deja así; se pule con datos reales). «Inicio prog.» y «Fin prog.» se quedan (programa cargado frente a lo real). Producción queda así hasta la regulación final.
+- Pendiente: revisión del usuario en localhost:5173 (reiniciar backend) → «aprobado» → commit de la 3.ª a la 6.ª.
+
+**Tarea de la 6.ª (pedido del usuario; primero cuatro líneas e imagen, luego «sí»):**
+1. Lote TERMINADO o CANCELADO: sin lápiz ni edición de m² y umbral en la pantalla. Revisar que `modificar_programa` lo rechace en la base y, si no, agregar la guarda.
+2. Dos columnas nuevas después de Umbral en «Progreso del mes»:
+   - **m² proyectados** = m² a producir × (1 + umbral/100). Tooltip: «64.600 a producir + 6.460 de umbral».
+   - **m² reales** = primera + segunda del cierre. Tooltip: «X de primera · Y de segunda». «—» si no hay cierre.
+   - El backend añade a cada fila los m² de primera y de segunda (leer `CierresLote` y `CorridasLote`) y `m2Esperados`, que ya existe.
+3. Reparto: agente 08 en el backend y agente 07 en el frontend (Sonnet, en paralelo); Opus revisa el diff.
+4. Después: revisión del usuario en localhost:5173 → «aprobado» → commit de la 3.ª a la 6.ª conversación. Despliegue y push solo con orden.
+
+## Siguiente conversación (19/12/2026, 5.ª, anterior) · PROGRAMA DEL MES: revisión del usuario, commit y despliegue
+**Hecho el 19/12 (4.ª, sin commit; pendiente «aprobado» junto con lo de la 3.ª):** dec. 121 completa.
+- Pantalla (agente 07): «Programación del mes de <mes>» solo lectura; «Progreso del mes de <mes>» con m² y umbral editables y ▶/■. Ventana de ■
+  por pasos: (1) con piezas en la línea, aviso «La línea está en producción en este momento» + «¿A qué producto corresponde lo que corre ahora?»;
+  sin piezas, «¿Con qué producto sigue la línea?»; desplegable con los lotes programados de la línea + «Otro» (lote manual: producto, formato, m²,
+  umbral, nota de validación; toma el siguiente lugar y corre los demás); (2) m² de primera y de segunda (rotura calculada); (3) clave.
+  ■ = cerrar siempre (también sin piezas); no hay cancelación aparte; el lote saltado se aplaza solo.
+- Backend (agente 08): clave solo en INICIAR y FINALIZAR; nota automática; tarea horaria `recalcular_fin_tentativo`; vista con campos nuevos,
+  lotes FUERA_PROGRAMA y `catalogo`. tsc limpio, 72/72; front 55/55.
+- Base (agente 09 + revisión Opus): V093 y 4 procedimientos aplicados en `VERTEX_V2`. Corregidos: `inicio_fuente` = 'PAQUETE' (la restricción no
+  admite 'NODO'); variables que pasaban de un lote a otro; sin capacidad ni piezas la cadena usa el fin programado del lote en curso.
+  Pruebas (verificador): 26/26 OK, `database/scripts/pruebas_dec121_enero.sql`.
+**Siguiente:** el usuario mira Producción en `localhost:5173` (reiniciar backend); «aprobado» → commit; despliegue con «sí» (V091, V092, V093,
+procedimientos, renombrado de rutas). `produciendo` no se probó con un lote en curso real.
+
+## (anterior) Siguiente conversación (19/12/2026, 4.ª) · PROGRAMA DEL MES: tablas, ■ cierre y fin tentativo por hora
+**Hecho el 19/12 (3.ª, sin commit; pendiente «aprobado»):** `PantallaProduccion.tsx`, `prod.css`, `prod.test.tsx`, `flujoLote.test.tsx`,
+`leerArchivoPrograma.test.ts`. Pegar: título «Pegar programa (.xlsx · .docx · .csv · .txt)», íconos 24 px carpeta/✓/borrador arriba a la izquierda
+dentro del cuadro, texto de fondo centrado; verificación: título en el borde «Verificación del programa · <mes>», ▶ lanzar y ✕ descartar en el
+borde, sin Estado/Mensaje (fila rechazada roja / aviso ámbar según tema, titila 3 veces cada ~33 s, motivo en `title`), solo las filas se
+desplazan; lanzar vacía el cuadro. «Programación por mes» con selector ◀ mes ▶ propio (ve meses futuros; backend ya los acepta). Enero 2027
+lanzado en `VERTEX_V2` (programa 47; el backend local usa VERTEX_V2 aunque `.env` diga VERTEX_PRUEBA). Front 502/502 + tsc limpio.
+- Normas nuevas: sin letreros de ayuda sin preguntar; en cambios solo de pantalla no correr pruebas (memoria).
+
+**Tarea A · pantalla (Opus, `PantallaProduccion.tsx` función `ProgramaMes`/`ProgramacionPorMes`):**
+1. Tabla 1: título «Programación del mes de <mes>» (selector ◀ ▶ sigue), solo lectura, sin columna Acción.
+2. Tabla 2: reemplaza «Proyección del programa» (se van sus columnas) por la tabla 1 tal cual con Acción; título «Progreso del mes de <mes>».
+   Editables solo m² a producir y umbral. Por fila: ▶ iniciar (o reanudar) y ■ detener (cuadrado, no pausa), con `title`.
+3. ■ abre UNA ventana con todo: (a) si la línea aún cuenta piezas (lecturas del nodo recientes): aviso «la línea aún está produciendo» +
+   «¿ya se hizo el cambio de formato?»; No → «¿a qué producto corresponde lo que corre ahora?» (texto) + «¿aún así deseas cerrar?»; sin piezas,
+   no pregunta; (b) m² de primera y m² de segunda (sin tercera; rotura por diferencia); (c) «¿el siguiente es <lote B programado>?»; No → elegir
+   otro lote de la línea (C) o «Nuevo lote» a mano; si elige C: B se **cancela** (cerrado sin ejecutar) o se **aplaza** (C toma la fecha de B y
+   B arranca al terminar C); (d) clave (auditoría). Ningún texto de ayuda extra sin preguntar.
+
+**Tarea B · datos (agente 09 base, Sonnet; luego agente 08 backend):** dec. 121.
+- Inicio real = primer paquete con piezas tras ▶ o tras el cierre del anterior; inmutable. Hasta el cierre, piezas y kWh son del lote que
+  cierra; desde el cierre, del siguiente.
+- m² a producir = necesidad × (1 + umbral/100) (quitar `m2_stock` de la fórmula de `cargar_programa`, línea ~204). Piezas = m² ÷ área formato.
+- Fin tentativo cada hora: faltan = piezas a producir − piezas hechas (acumuladas desde el inicio real); horas = faltan ÷ piezas de la última
+  hora con piezas; hora sin piezas: misma tasa, el fin se corre esa hora. Antes de la primera pieza: piezas/min de `CapacidadFormato`.
+  Ejemplo aprobado (10.500 piezas, inicio 02/01 14:00): 15:00 1.200 → 9.300 ÷ 1.200 = 7,75 h → 22:45; 16:00 +2.400 (3.600) → 6.900 ÷ 2.400
+  = 2,88 h → 18:52; 17:00 parada → 19:52; 18:00 +1.800 (5.400) → 5.100 ÷ 1.800 = 2,83 h → 20:50.
+- Cadena: los lotes no iniciados de esa línea corren inicio y fin conservando su duración, aunque pasen de mes.
+- Cambio de estado: `cambiar_estado_lote` (acciones INICIAR/FINALIZAR; DETENER/REANUDAR quedan sin uso en pantalla); `modificar_programa`
+  solo m² y umbral; tarea horaria en el backend. Probar en `VERTEX_V2` con enero: hora buena, mala, sin piezas, cadena de 4 lotes, cancelar y
+  aplazar. Revisión de Opus antes de correr; «sí» antes de ejecutar.
+Siguen pendientes: defectos de `modificar_programa`, despliegue (V091, V092, procedimientos, renombrado de rutas) con «sí», V090, borrar
+respaldo viejo `VERTEX_V2_20261217_antes-bloque4.bak` (confirmar), prueba intermitente `pantallas.test.tsx` «1–9 cambian de pestaña».
+
+## (anterior) Siguiente conversación (19/12/2026, 3.ª) · PROGRAMA DEL MES: correcciones de la carga
 **Hecho el 19/12 (commits locales, sin push):** `a075950` renombrado sin «C3» (`modules/pantallas`, `Pantalla*`, backend `produccion/vista.*`,
 rutas `/api/{produccion,energia,red}/vista`). Siguiente commit: carga del programa en «Pegar programa» (`PantallaProduccion.tsx`, función
 `Pegar`): «Cargar archivo» (selector múltiple, soltar archivos o carpeta, Ctrl+V de archivos), «Verificar programa», «Limpiar»; lector

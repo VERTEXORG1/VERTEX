@@ -3,9 +3,9 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repo = vi.hoisted(() => ({
-  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(),
+  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(), leerM2Corridas: vi.fn(),
   leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerLecturasPeriodo: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
-  leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(),
+  leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(), leerCatalogo: vi.fn(), leerSiguientesMes: vi.fn(),
 }));
 vi.mock('../vista.repository', () => repo);
 const energiaRepo = vi.hoisted(() => ({ leerEnergia: vi.fn(), leerEnergiaLotes: vi.fn() }));
@@ -45,6 +45,8 @@ beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
   repo.leerLotes.mockResolvedValue([lote()]);
   repo.leerLotesPrograma.mockResolvedValue([lote()]);
+  repo.leerSiguientesMes.mockResolvedValue([]);
+  repo.leerCatalogo.mockResolvedValue({ productos: [{ id: 1, nombre: 'P', formatos: [2] }], formatos: [{ id: 2, nombre: '60x60', area: 0.36 }] });
   repo.leerLoteMes.mockResolvedValue([mes]);
   repo.leerCierres.mockResolvedValue([cierre]);
   repo.leerTramosM2.mockResolvedValue([]);
@@ -150,6 +152,17 @@ describe('cálculos', () => {
     expect(r.flujo.mesCerrado).toBe(false);
   });
 
+  it('catálogo con formatos por producto y siguientesMes (mes siguiente, todas las líneas)', async () => {
+    repo.leerSiguientesMes.mockResolvedValue([lote({ lote_id: 200, codigo: 'L-200', linea: 3, estado: 'PROGRAMADO', inicio_vigente: D('2026-08-02T00:00:00Z'), inicio_prog: D('2026-08-05T00:00:00Z') })]);
+    const r = await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(r.catalogo.productos[0]).toEqual({ id: 1, nombre: 'P', formatos: [2] });
+    expect(r.siguientesMes).toEqual([{ loteId: 200, codigo: 'L-200', linea: 3, producto: expect.any(String), formato: expect.any(String), desde: '2026-08-02T00:00:00.000Z' }]);
+    const [ini, fin] = repo.leerSiguientesMes.mock.calls[0] as Date[];
+    expect([ini.toISOString(), fin.toISOString()]).toEqual(['2026-08-01T05:00:00.000Z', '2026-09-01T05:00:00.000Z']);
+    repo.leerSiguientesMes.mockResolvedValue([]);
+    expect((await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA)).siguientesMes).toEqual([]);
+  });
+
   it('lote de «Lotes y cierre» y programa', async () => {
     const r = await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA);
     expect(r.lotes[0]).toMatchObject({ loteId: 158, linea: 2, m2Censados: 180000, m2Digitados: 180000, censado: 180000, digitado: [162000, 16200, 1800], version: 1, kwhCeros: 2435.803 });
@@ -157,6 +170,19 @@ describe('cálculos', () => {
     expect(r.programa?.filas[0]).toMatchObject({ loteId: 158, m2Meta: 180000, ppm: null });
     repo.leerPrograma.mockResolvedValue(null);
     expect((await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA)).programa).toBeNull();
+  });
+
+  it('m² de primera, segunda y rotura del cierre en lotes y programa (null sin cierre)', async () => {
+    const r = await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(r.lotes[0]).toMatchObject({ m2Primera: 162000, m2Segunda: 16200, m2Rotura: 1800 });
+    expect(r.programa?.filas[0]).toMatchObject({ m2Primera: 162000, m2Segunda: 16200, m2Rotura: 1800, m2Esperados: 198000, umbralPct: 10 });
+    repo.leerCierres.mockResolvedValue([]);
+    const s = await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(s.lotes[0]).toMatchObject({ m2Primera: null, m2Segunda: null, m2Rotura: null });
+    expect(s.programa?.filas[0]).toMatchObject({ m2Primera: null, m2Segunda: null, m2Rotura: null });    repo.leerM2Corridas.mockResolvedValue([{ lote_id: s.programa!.filas[0].loteId, primera: 65000, segunda: 680, rotura: 0 }]);
+    const t = await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA);
+    expect(t.programa?.filas[0]).toMatchObject({ m2Primera: 65000, m2Segunda: 680, m2Rotura: 0 });
+    repo.leerM2Corridas.mockResolvedValue([]);
   });
 });
 

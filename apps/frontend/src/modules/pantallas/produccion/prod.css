@@ -108,7 +108,29 @@
 .prd-ico{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-right:4px;background:var(--bg2);color:var(--ink,#DCE6E2);border:1px solid var(--ln2);border-radius:3px;cursor:pointer;padding:0}
 .prd-ico:disabled{opacity:.4;cursor:not-allowed}
 .prd-ico.on{border-color:#2BE0F0;color:#2BE0F0}
+/* Íconos de acción sobre el borde del marco, a la altura del título (.prd-mt) */
+.prd-marco>.prd-mi{position:absolute;top:-14px;right:10px;display:flex;gap:4px;background:var(--bg);padding:0 4px}
+.prd-marco>.prd-mi .prd-ico{margin:0}
+.prd-msel{align-items:center}
+.prd-msel .prd-ico{width:24px;height:24px;font-size:10px}
+.prd-msn{min-width:110px;text-align:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink,#DCE6E2)}
+/* Pegar programa: íconos grandes arriba a la izquierda dentro del cuadro y texto de fondo centrado */
+.prd-pg{position:relative}
+.prd-pgi{position:absolute;top:8px;left:8px;display:flex;gap:4px;z-index:1}
+.prd-pgi .prd-ico{width:24px;height:24px;margin:0;color:#fff;border-color:rgba(255,255,255,.45)}
+.prd-pgi .prd-ico svg{width:16px;height:16px;stroke-width:1.8}
+.prd-pgi .prd-ico:not(:disabled):hover{border-color:#2BE0F0;color:#2BE0F0}
+.prd-pgt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:var(--mute);font-size:12px}
+.prd-marco>.prd-mi .prd-ico:not(:disabled):hover{border-color:#2BE0F0;color:#2BE0F0}
 .prd-tabla tr.prd-fed td{background:rgba(43,224,240,.08)}
+/* Verificación: fila rechazada (rojo) o con aviso (ámbar); titila 3 veces y descansa ~30 s. Tonos por tema. */
+.prd-tabla tr.prd-frech{--fc:#FF5A5A}
+.prd-tabla tr.prd-faviso{--fc:#FFB020}
+.temaClaro .prd-tabla tr.prd-frech{--fc:#C62828}
+.temaClaro .prd-tabla tr.prd-faviso{--fc:#B26A00}
+.prd-tabla tr:is(.prd-frech,.prd-faviso) td{background:color-mix(in srgb,var(--fc) 16%,transparent);color:var(--fc);animation:prd-titila 33s infinite}
+.prd-tabla tr:is(.prd-frech,.prd-faviso) td:first-child{box-shadow:inset 3px 0 0 var(--fc)}
+@keyframes prd-titila{0%,2%,4%,6%{background:color-mix(in srgb,var(--fc) 16%,transparent)}1%,3%,5%{background:color-mix(in srgb,var(--fc) 45%,transparent)}6.1%,100%{background:color-mix(in srgb,var(--fc) 16%,transparent)}}
 .prd-pm .prd-nota{margin:6px 0 0}
 /* Ventana flotante (registro de modificaciones) */
 .prd-raiz{position:relative}
@@ -122,3 +144,49 @@
 .prd-mod-det{padding:4px 8px 8px 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--ln)}
 .prd-scroll .prd-tabla thead th{position:sticky;top:0;z-index:2;background:var(--bg,#0B1418)}
 .prd-selth{font:inherit;letter-spacing:inherit;text-transform:uppercase;padding:2px 4px}
+
+.prd-ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.prd-md{width:min(460px,92vw);background:var(--pan);border:1px solid var(--dat,#2BE0F0);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.prd-md label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.prd-md-amb{padding:6px 8px;border:1px solid #E8A33D;color:#E8A33D;border-radius:3px;font-size:12px}
+.prd-md-pie{display:flex;justify-content:flex-end;gap:6px}
+/* 19/12: botones de acción visibles (▶ verde, ■ rojo) y estado del lote */
+.prd-tabla .prd-ico:disabled{opacity:1;color:#5E6B67;border-style:dashed;background:transparent}
+.prd-ico.prd-go:not(:disabled){background:#E1F5EE;border-color:#0F6E56;color:#085041}
+.prd-ico.prd-st:not(:disabled){background:#FCEBEB;border-color:#A32D2D;color:#791F1F}
+.prd-est{font-size:11px;padding:2px 8px;border-radius:3px;white-space:nowrap}
+.prd-est.prog{background:#EFEFEF;color:#444}
+.prd-est.curso{background:#EAF3DE;color:#27500A}
+.prd-est.fin{background:#E6F1FB;color:#0C447C}
+.prd-est.det{background:#FAEEDA;color:#633806}
+.prd-est.canc{background:#FCEBEB;color:#791F1F}
+
+/* ---- m² proyectados / reales: tooltip flotante en mini-tabla ---- */
+.prd-tabla td.prd-r,.prd-tabla th.prd-r{white-space:nowrap;font-variant-numeric:tabular-nums}
+.prd-tipc{cursor:default}
+.prd-tip{position:fixed;transform:translate(-100%,-100%);z-index:60;min-width:150px;padding:6px 10px;background:var(--pan);border:1px solid var(--dat,#2BE0F0);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.45);color:var(--ink,#DCE6E2);font:11px/1.5 var(--m);text-align:left;pointer-events:none}
+.prd-tip-f{display:flex;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.prd-tip-f span:last-child{text-align:right}
+.prd-tip-t{margin-top:3px;padding-top:3px;border-top:1px solid var(--mute);font-weight:500}
+
+/* Progreso del mes: encabezados en un renglón, fechas fecha/hora, estado en ícono, menú de acciones flotante */
+.prd-scroll .prd-tabla thead th{white-space:nowrap;letter-spacing:.06em;padding:6px 5px}
+.prd-scroll .prd-tabla td{padding:4px 5px}
+.prd-tabla th.prd-c,.prd-tabla td.prd-c{text-align:center}
+.prd-tabla td.prd-fh{white-space:nowrap}
+.prd-tabla td.prd-fh span,.prd-tabla td.prd-fh small{display:block}
+.prd-tabla td.prd-fh small{color:var(--mute);font-size:9.5px}
+.prd-prod{display:inline-flex;flex-direction:column;line-height:13px}
+.prd-ie{display:inline-flex;align-items:center;justify-content:center}
+.prd-ie.curso{color:#2E9E4F}
+.prd-ie.fin{color:#8A9692}
+.prd-ie.prog{color:#8A9692}
+.prd-tabla td.prd-acc{text-align:center}
+.prd-tabla td.prd-acc .prd-ico{margin-right:0}
+.prd-menu{position:fixed;transform:translateX(-100%);z-index:200;min-width:130px;padding:4px;background:var(--pan);border:1px solid var(--ln2);border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px}
+.prd-mop{display:flex;align-items:center;gap:8px;padding:5px 8px;background:transparent;border:0;border-radius:3px;color:var(--ink,#DCE6E2);font:12px var(--f);text-align:left;cursor:pointer}
+.prd-mop:hover:not(.off){background:var(--bg2)}
+.prd-mop svg{width:16px;height:16px;flex:none}
+.prd-mop.prd-go:not(.off){color:#2E9E4F}
+.prd-mop.prd-st:not(.off){color:#D34040}
+.prd-mop.off{color:#5E6B67;cursor:not-allowed}

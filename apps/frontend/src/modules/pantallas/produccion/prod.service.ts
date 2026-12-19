@@ -32,6 +32,8 @@ export async function fetchProduccion(periodo: PeriodoUtc | null, lote: number |
     lotes: b.lotes ?? [],
     programa: b.programa ?? null,
     modificaciones: b.modificaciones ?? [],
+    catalogo: b.catalogo,
+    siguientesMes: b.siguientesMes ?? [],
   };
 }
 

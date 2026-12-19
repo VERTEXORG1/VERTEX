@@ -41,7 +41,7 @@ const DATOS: RespuestaProduccion = {
 type PV = Parameters<typeof Vista>[0];
 const ProduccionVista = (p: PV) => <FranjaProvider><RanuraFranja /><Vista {...p} /></FranjaProvider>;
 const sub = (n: string) => {
-  const menu: Record<string, RegExp> = { 'Programa del mes': /Ver programa del mes/, 'Pegar programa': /^Pegar programa del mes/, '🔒 Pegar programa': /^🔒 Pegar programa del mes/, 'Lotes y cierre': /Cerrar lotes del mes/ };
+  const menu: Record<string, RegExp> = { 'Programa del mes': /Programación por mes/, 'Pegar programa': /^Pegar programa del mes/, '🔒 Pegar programa': /^🔒 Pegar programa del mes/, 'Lotes y cierre': /Cerrar lotes del mes/ };
   if (menu[n]) { fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ })); fireEvent.click(screen.getByRole('menuitem', { name: menu[n] })); return; }
   fireEvent.click(screen.getByRole('button', { name: n }));
 };
@@ -163,22 +163,23 @@ describe('Producción (boceto con datos reales)', () => {
     sub('Pegar programa');
     expect(screen.queryByText('Pegar ejemplo')).toBeNull();
     expect(screen.queryByText('Aún sin filas')).toBeNull();
-    expect(screen.getByText('Cargar archivo')).toBeTruthy();
-    const verificar = screen.getByText('Verificar programa') as HTMLButtonElement;
+    expect(screen.getByRole('button', { name: 'Cargar archivo' })).toBeTruthy();
+    const verificar = screen.getByRole('button', { name: 'Verificar programa' }) as HTMLButtonElement;
     expect(verificar.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Programa'), { target: { value: 'Producto\tFormato\tLínea\tInicio\tFin\tm²\nKalahari\t60×60\t1\t01/12/2026\t20/12/2026\t25350' } });
     fireEvent.click(verificar);
-    await waitFor(() => expect(screen.getByText('1 filas leídas')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText('Filas leídas')).toBeTruthy());
+    expect(screen.queryByText(/filas leídas/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Lanzar programa' })).toBeTruthy();
     const tabla = screen.getByLabelText('Filas leídas');
     expect((tabla.querySelector('select[aria-label="Línea"]') as HTMLSelectElement).value).toBe('1');
     expect(tabla.querySelector('[aria-label="Piezas/min"]')).toBeNull();
-    expect(screen.getByText('Válida')).toBeTruthy();
     fireEvent.click(within(tabla).getByRole('button', { name: 'Modificar fila' }));
     fireEvent.change(tabla.querySelector('input[aria-label="m² meta"]') as HTMLInputElement, { target: { value: '30000' } });
     fireEvent.click(within(tabla).getByRole('button', { name: 'Guardar fila' }));
     await waitFor(() => expect(validarPrograma).toHaveBeenCalledTimes(2));
     expect(vi.mocked(validarPrograma).mock.calls[1][0]).toContain('Kalahari\t60×60\t1\t01/12/2026\t20/12/2026\t30000');
-    fireEvent.click(screen.getByText('Limpiar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
     expect((screen.getByLabelText('Programa') as HTMLTextAreaElement).value).toBe('');
     expect(screen.queryByLabelText('Filas leídas')).toBeNull();
   });
@@ -210,54 +211,162 @@ describe('Producción (boceto con datos reales)', () => {
   const PROG = { programaId: 5, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
     filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: 10, umbralPct: 5, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] };
   const conEditar = (ui: React.ReactElement) => <ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'EDITAR' } })}>{ui}</ContextoPermisos.Provider>;
-  it('Programa del mes: columna Acción solo con permiso de editar, en las dos tablas', () => {
+  it('Programa del mes: columna Acción solo con permiso de editar, solo en la tabla de progreso', () => {
     const { unmount } = render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} />));
     sub('Programa del mes');
-    expect(screen.getAllByRole('columnheader', { name: 'Acción' })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Modificar fila' })).toHaveLength(2);
+    expect(screen.getAllByRole('columnheader', { name: 'Acción' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Acciones' })).toHaveLength(1);
     unmount();
     render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'VER' } })}><ProduccionVista datos={{ ...DATOS, programa: PROG }} /></ContextoPermisos.Provider>);
     sub('Programa del mes');
     expect(screen.queryByRole('columnheader', { name: 'Acción' })).toBeNull();
   });
-  it('Programa del mes: lápiz habilita la fila, guardar sin cambios está apagado y con cambios manda solo lo cambiado con motivo', async () => {
+  it('Progreso: solo m² a producir y umbral se editan y se guardan; la tabla 1 es de solo lectura', async () => {
     vi.mocked(modificarPrograma).mockResolvedValue({});
     const alHecho = vi.fn();
     render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} onHecho={alHecho} />));
     sub('Programa del mes');
-    const tabla = screen.getByLabelText('Programa del mes');
-    const meta = tabla.querySelector('input[aria-label="m² meta"]') as HTMLInputElement;
-    expect(meta.readOnly).toBe(true);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Modificar fila' })[0]);
-    expect(meta.readOnly).toBe(false);
-    expect(tabla.querySelector('[aria-label="Piezas/min"]')).toBeNull();
-    const guardar = screen.getAllByRole('button', { name: 'Guardar fila' })[0] as HTMLButtonElement;
-    expect(guardar.disabled).toBe(true);
-    fireEvent.change(meta, { target: { value: '120' } });
-    expect(guardar.disabled).toBe(false);
-    fireEvent.click(guardar);
+    expect(screen.getByLabelText('Programa del mes').querySelector('input')).toBeNull();
+    const tabla = screen.getByLabelText('Progreso del mes');
+    const nec = tabla.querySelector('input[aria-label="m² requeridos"]') as HTMLInputElement;
+    expect(nec.readOnly).toBe(true);
+    abrirMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Modificar' }));
+    expect(nec.readOnly).toBe(false);
+    abrirMenu();
+    expect(screen.getByRole('menuitem', { name: 'Guardar' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.change(nec, { target: { value: '120' } });
+    abrirMenu();
+    expect(screen.getByRole('menuitem', { name: 'Guardar' }).getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Guardar' }));
     fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'secreta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(screen.getByRole('alert').textContent).toContain('nota');
     expect(modificarPrograma).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'cambio de pedido' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(modificarPrograma).toHaveBeenCalledWith(5, 'cambio de pedido', 'secreta', [{ lote_id: 7, m2_programados: 120 }]));
+    await waitFor(() => expect(modificarPrograma).toHaveBeenCalledWith(5, 'cambio de pedido', 'secreta', [{ lote_id: 7, m2_necesidad: 120 }]));
     await waitFor(() => expect(alHecho).toHaveBeenCalled());
-    expect(meta.readOnly).toBe(true);
+    expect(nec.readOnly).toBe(true);
   });
-  it('Proyección: solo m² stock y umbral se editan y se guardan', async () => {
-    vi.mocked(modificarPrograma).mockResolvedValue({});
-    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} />));
+  const progCon = (o: Record<string, unknown>) => ({ ...PROG, filas: [{ ...PROG.filas[0], m2Necesidad: 64600, umbralPct: 10, ...o }] });
+  const abrirMenu = (i = 0) => fireEvent.click(screen.getAllByRole('button', { name: 'Acciones' })[i]);
+  const celdas = () => Array.from(screen.getByLabelText('Progreso del mes').querySelectorAll('tbody tr td')).map((t) => t.textContent);
+  it('Progreso: lote TERMINADO sin lápiz y con m² / umbral como texto fijo', () => {
+    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: progCon({ estado: 'TERMINADO' }) }} />));
     sub('Programa del mes');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Modificar fila' })[1]);
-    const st = screen.getByLabelText('Proyección del programa').querySelector('input[aria-label="m² stock"]') as HTMLInputElement;
-    fireEvent.change(st, { target: { value: '25' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar fila' })[1]);
-    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'x' } });
-    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'ajuste de stock' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(modificarPrograma).toHaveBeenCalledWith(5, 'ajuste de stock', 'x', [{ lote_id: 7, m2_stock: 25 }]));
+    abrirMenu();
+    expect(screen.getByRole('menuitem', { name: 'Modificar' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByLabelText('Progreso del mes').querySelector('input')).toBeNull();
+  });
+  it('Progreso: m² proy., m² reales y Dif. (positivo, cero, negativo y sin cierre)', () => {
+    const casos: [Record<string, unknown>, string[]][] = [
+      [{ m2Primera: 29800, m2Segunda: 1400, m2Rotura: 600 }, ['71.060', '31.800', '−39.260']],
+      [{ m2Primera: 71000, m2Segunda: 360, m2Rotura: 0 }, ['71.060', '71.360', '+300']],
+      [{ m2Primera: 70000, m2Segunda: 1060, m2Rotura: 0 }, ['71.060', '71.060', '0']],
+      [{}, ['71.060', '—', '—']],
+    ];
+    for (const [o, esp] of casos) {
+      const { unmount } = render(<ProduccionVista datos={{ ...DATOS, programa: progCon(o) }} />);
+      sub('Programa del mes');
+      expect(celdas().slice(9, 12)).toEqual(esp);
+      unmount();
+    }
+  });
+  it('Progreso: tooltip flotante de m² proy. y m² reales con filas y total', () => {
+    render(<ProduccionVista datos={{ ...DATOS, programa: progCon({ m2Primera: 29800, m2Segunda: 1400, m2Rotura: 600 }) }} />);
+    sub('Programa del mes');
+    const [proy, reales] = [screen.getByText('71.060'), screen.getByText('31.800')];
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.mouseEnter(proy);
+    expect(screen.getByRole('tooltip').textContent).toBe('Producción64.600Umbral6.460Total71.060');
+    fireEvent.mouseLeave(proy);
+    fireEvent.mouseEnter(reales);
+    expect(screen.getByRole('tooltip').textContent).toBe('1a29.8002a1.400Rotura600Total31.800');
+  });
+  it('Progreso: cuatro columnas de fecha (— si falta), estado como ícono y producto en dos renglones', () => {
+    const P3 = { ...PROG, filas: [
+      { ...PROG.filas[0], producto: 'Servino blanco', estado: 'EN_PROCESO', inicioReal: '2026-07-02T15:30:00Z', finReal: null },
+      { ...PROG.filas[0], loteId: 8, estado: 'TERMINADO', inicioReal: '2026-07-02T15:30:00Z', finReal: '2026-07-20T20:00:00Z' },
+      { ...PROG.filas[0], loteId: 9, estado: 'PROGRAMADO' },
+    ] };
+    render(<ProduccionVista datos={{ ...DATOS, programa: P3 }} />);
+    sub('Programa del mes');
+    const t = screen.getByLabelText('Progreso del mes');
+    const ths = Array.from(t.querySelectorAll('thead th')).map((h) => h.textContent);
+    expect(ths.slice(3, 7)).toEqual(['Inicio prog.', 'Inicio real', 'Fin prog.', 'Fin real']);
+    const f = t.querySelectorAll('tbody tr');
+    const c0 = Array.from(f[0].querySelectorAll('td')).map((x) => x.textContent);
+    expect(c0[1]).toBe('Servinoblanco');
+    expect(c0.slice(3, 7)).toEqual(['01/07/202600:00', '02/07/202610:30', '31/07/202600:00', '—']);
+    expect(f[0].querySelector('[title="En curso"]')).toBeTruthy();
+    expect(f[1].querySelector('[title="Finalizado"]')).toBeTruthy();
+    expect(f[2].querySelector('[title="En curso"],[title="Finalizado"]')).toBeNull();
+    expect(f[2].querySelector('[title="Programado"]')).toBeTruthy();
+  });
+  it('Progreso: ■ cierra por pasos y llama FINALIZAR con m² de primera/segunda y el siguiente en orden', async () => {
+    vi.mocked(accionLote).mockResolvedValue({ estado: 'TERMINADO', tramo_numero: 1 });
+    const P2 = { ...PROG, filas: [{ ...PROG.filas[0], estado: 'EN_PROCESO', codigo: 'L2-01' }, { ...PROG.filas[0], loteId: 8, estado: 'PROGRAMADO', codigo: 'L2-02', producto: 'Z' }] };
+    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: P2 }} />));
+    sub('Programa del mes');
+    abrirMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cerrar' }));
+    expect(screen.queryByText('La línea está en producción en este momento')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('m² de primera'), { target: { value: '90' } });
+    fireEvent.change(screen.getByLabelText('m² de segunda'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'k' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cerrar lote' }).pop()!);
+    await waitFor(() => expect(accionLote).toHaveBeenCalledWith(7, 'FINALIZAR', expect.any(String), 'k', { m2_primera: 90, m2_segunda: 8, clave: 'k', siguiente_modo: 'PROGRAMADO' }));
+  });
+
+  const abrirCierre = (extra: Record<string, unknown>) => {
+    const P2 = { ...PROG, filas: [{ ...PROG.filas[0], estado: 'EN_PROCESO', codigo: 'L2-01' }, { ...PROG.filas[0], loteId: 8, estado: 'PROGRAMADO', codigo: 'L2-02', producto: 'Z' }] };
+    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: P2, ...extra } as RespuestaProduccion} />));
+    sub('Programa del mes');
+    abrirMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cerrar' }));
+  };
+  it('Cierre: una lista con grupos «Lotes programados» y «Producto nuevo», lote del mes siguiente elegible', async () => {
+    vi.mocked(accionLote).mockResolvedValue({ estado: 'TERMINADO', tramo_numero: 1 });
+    abrirCierre({ catalogo: { productos: [{ id: 5, nombre: 'Beta' }, { id: 4, nombre: 'Alfa' }], formatos: [{ id: 1, nombre: '60x60' }] },
+      siguientesMes: [{ loteId: 99, codigo: 'L2-09', linea: 2, producto: 'W', formato: 'F', desde: '2026-08-01T05:00:00Z' }, { loteId: 98, codigo: 'L3-01', linea: 3, producto: 'X', formato: 'F', desde: '2026-08-01T05:00:00Z' }] });
+    const sel = screen.getByLabelText('Producto siguiente') as HTMLSelectElement;
+    const grupos = Array.from(sel.querySelectorAll('optgroup'));
+    expect(grupos.map((g) => g.label)).toEqual(['Lotes programados de L2', 'Producto nuevo']);
+    expect(Array.from(grupos[0].querySelectorAll('option')).map((o) => o.textContent)).toEqual(['L2-02 · Z ' + PROG.filas[0].formato, 'L2-09 · W F (agosto)']);
+    expect(Array.from(grupos[1].querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Alfa', 'Beta']);
+    expect(screen.queryByText('Otro')).toBeNull();
+    fireEvent.change(sel, { target: { value: '99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('m² de primera'), { target: { value: '90' } });
+    fireEvent.change(screen.getByLabelText('m² de segunda'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'k' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cerrar lote' }).pop()!);
+    await waitFor(() => expect(accionLote).toHaveBeenCalledWith(7, 'FINALIZAR', '', 'k', { m2_primera: 90, m2_segunda: 8, clave: 'k', siguiente_modo: 'OTRO', siguiente_lote_id: 99 }));
+  });
+  it('Cierre: producto nuevo filtra formatos, autoselecciona el único y llena la nota sola', async () => {
+    vi.mocked(accionLote).mockResolvedValue({ estado: 'TERMINADO', tramo_numero: 1 });
+    abrirCierre({ catalogo: { productos: [{ id: 4, nombre: 'Alfa', formatos: [2] }, { id: 5, nombre: 'Beta', formatos: [1, 2] }], formatos: [{ id: 1, nombre: '60x60' }, { id: 2, nombre: '30x60' }, { id: 3, nombre: '90x90' }] } });
+    fireEvent.change(screen.getByLabelText('Producto siguiente'), { target: { value: 'P:5' } });
+    expect((screen.getByLabelText('Producto nuevo') as HTMLSelectElement).value).toBe('5');
+    expect(Array.from((screen.getByLabelText('Formato nuevo') as HTMLSelectElement).options).map((o) => o.textContent).filter(Boolean)).toEqual(['60x60', '30x60']);
+    expect(screen.queryByLabelText('Nota de validación')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Producto siguiente'), { target: { value: 'P:4' } });
+    expect((screen.getByLabelText('Formato nuevo') as HTMLSelectElement).value).toBe('2');
+    fireEvent.change(screen.getByLabelText('m² nuevo'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Umbral nuevo'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('m² de primera'), { target: { value: '90' } });
+    fireEvent.change(screen.getByLabelText('m² de segunda'), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'k' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cerrar lote' }).pop()!);
+    await waitFor(() => expect(accionLote).toHaveBeenCalledWith(7, 'FINALIZAR', 'Agregado al cerrar L2-01', 'k', expect.objectContaining({ siguiente_modo: 'NUEVO', nuevo_producto_id: 4, nuevo_formato_id: 2, nuevo_m2: 500, nuevo_umbral: 5, nota: 'Agregado al cerrar L2-01' })));
   });
 
   it('Programa del mes: desplegable con registro flotante, detalle por fila y cierre', () => {
@@ -265,7 +374,7 @@ describe('Producción (boceto con datos reales)', () => {
       modificaciones: [{ cuando: '2026-07-05T15:00:00Z', quien: 'ing.perez', motivo: 'cambio de pedido', cambio: 'L2 Kalahari: m² meta 100 → 120' }] } as RespuestaProduccion;
     render(<ProduccionVista datos={D} />);
     fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace('🔒 ', ''))).toEqual(['Pegar programa del mes', 'Ver programa del mes', 'Cerrar lotes del mes', 'Registro de modificaciones del programa']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace('🔒 ', ''))).toEqual(['Pegar programa del mes', 'Programación por mes', 'Cerrar lotes del mes', 'Registro de modificaciones del programa']);
     expect(screen.queryByRole('button', { name: 'Pegar programa' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: /Registro de modificaciones/ }));
     const fila = screen.getByRole('button', { name: /m² meta 100 → 120/ });

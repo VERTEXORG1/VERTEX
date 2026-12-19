@@ -18,6 +18,11 @@ vi.mock('../../identity/identity.service', async (importOriginal) => ({
   verificarPasswordPropia,
 }));
 
+vi.mock('../vista.repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../vista.repository')>()),
+  leerLote: vi.fn(async (id: number) => ({ codigo: id === 9 ? 'L2-2612-03' : 'L1-2612-01' })),
+}));
+
 const app = createApp();
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 const auth = (rol: string[]) => ({
@@ -151,46 +156,82 @@ describe('programa pegado desde Excel', () => {
 
 describe('POST /lotes/:id/accion', () => {
   const ruta = '/api/produccion/lotes/5/accion';
+  const nota = 'Cierre del lote completo';
 
-  it('valida acción y nota antes de pedir la clave', async () => {
-    expect((await request(app).post(ruta).set(director).send({ accion: 'BORRAR', nota: 'una nota larga', password_actual: 'x' })).status).toBe(400);
-    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'corta', password_actual: 'x' })).status).toBe(400);
+  it('valida la acción y los m² antes de pedir la clave; la nota ya no es obligatoria', async () => {
+    expect((await request(app).post(ruta).set(director).send({ accion: 'BORRAR', clave: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', m2_primera: 10, clave: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', m2_primera: 10, m2_segunda: 1, siguiente_modo: 'OTRO', clave: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', m2_primera: 10, m2_segunda: 1, siguiente_modo: 'NUEVO', nuevo_producto_id: 3, clave: 'x' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', siguiente_modo: 'PROGRAMADO', clave: 'x' })).status).toBe(400);
     expect(verificarPasswordPropia).not.toHaveBeenCalled();
-    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'Arranque del lote' })).status).toBe(400);
+    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar' })).status).toBe(400); // sin clave
+    expect(ejecutarSp).not.toHaveBeenCalled();
   });
 
-  it('pide la clave, ejecuta la acción y confirma la hora', async () => {
-    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: '  Arranque del lote  ', password_actual: 'x' });
+  it('INICIAR: verifica la clave, compone la nota y confirma la hora', async () => {
+    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', clave: 'x' });
     expect(r.status).toBe(200);
+    expect(verificarPasswordPropia).toHaveBeenCalledWith(ACTOR, 'x', expect.anything(), 'REAUTENTICAR');
     expect(llamadas()).toEqual(['produccion.cambiar_estado_lote', 'produccion.confirmar_horas_corridas']);
     expect(parametro(0, 'accion')).toBe('INICIAR');
-    expect(parametro(0, 'nota')).toBe('Arranque del lote');
+    expect(String(parametro(0, 'nota'))).toBe('Inicio de lote L1-2612-01');
     expect(parametro(0, 'lote_id')).toBe(5);
     expect(parametro(0, 'actor_id')).toBe(ACTOR);
+    expect(parametro(0, 'siguiente_modo')).toBeNull();
+  });
+
+  it('nota corta o ausente: el backend la compone (≥ 10); nota válida: se respeta; password_actual sigue sirviendo', async () => {
+    await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'corta', password_actual: 'x' });
+    expect(String(parametro(0, 'nota')).length).toBeGreaterThanOrEqual(10);
+    ejecutarSp.mockClear();
+    await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: '  Arranque del lote  ', clave: 'x' });
+    expect(parametro(0, 'nota')).toBe('Arranque del lote');
+  });
+
+  it('clave errónea → 401 sin llamar al procedimiento', async () => {
+    verificarPasswordPropia.mockRejectedValueOnce(Object.assign(new Error('La contraseña actual no es correcta.'), { status: 403 }));
+    const r = await request(app).post(ruta).set(director).send({ accion: 'finalizar', m2_primera: 10, m2_segunda: 1, clave: 'mala' });
+    expect(r.status).toBe(401);
+    expect(ejecutarSp).not.toHaveBeenCalled();
   });
 
   it('sin m², el procedimiento los recibe en NULL', async () => {
-    await request(app).post(ruta).set(director).send({ accion: 'reanudar', nota: 'Se reanuda el lote', password_actual: 'x' });
+    await request(app).post(ruta).set(director).send({ accion: 'reanudar', clave: 'x' });
     expect(parametro(0, 'm2_primera')).toBeNull();
     expect(parametro(0, 'm2_rotura')).toBeNull();
   });
 
-  it('m² con pausar, cerrar o cancelar: los tres o ninguno, antes de pedir la clave', async () => {
-    const nota = 'Cierre del lote completo';
-    expect((await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: 10, password_actual: 'x' })).status).toBe(400);
-    expect((await request(app).post(ruta).set(director).send({ accion: 'reanudar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
-    expect((await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota, m2_primera: 1, m2_segunda: 1, m2_rotura: 1, password_actual: 'x' })).status).toBe(400);
-    expect(verificarPasswordPropia).not.toHaveBeenCalled();
-    const r = await request(app).post(ruta).set(director).send({ accion: 'finalizar', nota, m2_primera: '3050', m2_segunda: 60, m2_rotura: '4,5', password_actual: 'x' });
+  it('FINALIZAR: primera y segunda, rotura NULL, y los datos del siguiente lote', async () => {
+    const r = await request(app).post(ruta).set(director).send({
+      accion: 'finalizar', nota, m2_primera: '3050', m2_segunda: '60,5', m2_rotura: 99, clave: 'x',
+      siguiente_modo: 'otro', siguiente_lote_id: 9, accion_b: 'cancelar',
+    });
     expect(r.status).toBe(200);
     expect(parametro(0, 'accion')).toBe('FINALIZAR');
     expect(parametro(0, 'm2_primera')).toBe(3050);
-    expect(parametro(0, 'm2_segunda')).toBe(60);
-    expect(parametro(0, 'm2_rotura')).toBe(4.5);
+    expect(parametro(0, 'm2_segunda')).toBe(60.5);
+    expect(parametro(0, 'm2_rotura')).toBeNull();
+    expect(parametro(0, 'siguiente_modo')).toBe('OTRO');
+    expect(parametro(0, 'siguiente_lote_id')).toBe(9);
+    expect(parametro(0, 'accion_b')).toBe('CANCELAR');
+  });
+
+  it('FINALIZAR con lote nuevo', async () => {
+    await request(app).post(ruta).set(director).send({
+      accion: 'finalizar', m2_primera: 1, m2_segunda: 0, clave: 'x', siguiente_modo: 'NUEVO',
+      nuevo_producto_id: 3, nuevo_formato_id: 2, nuevo_m2: 5000, nuevo_umbral: 10,
+    });
+    expect(parametro(0, 'siguiente_modo')).toBe('NUEVO');
+    expect(parametro(0, 'nuevo_producto_id')).toBe(3);
+    expect(parametro(0, 'nuevo_formato_id')).toBe(2);
+    expect(parametro(0, 'nuevo_m2')).toBe(5000);
+    expect(parametro(0, 'nuevo_umbral')).toBe(10);
+    expect(String(parametro(0, 'nota'))).toContain('lote nuevo');
   });
 
   it('cancelar con m²: los envía al procedimiento en la misma llamada', async () => {
-    const r = await request(app).post(ruta).set(director).send({ accion: 'cancelar', nota: 'Se cancela el lote', m2_primera: 120, m2_segunda: '5', m2_rotura: 0, password_actual: 'x' });
+    const r = await request(app).post(ruta).set(director).send({ accion: 'cancelar', nota: 'Se cancela el lote', m2_primera: 120, m2_segunda: '5', m2_rotura: 0, clave: 'x' });
     expect(r.status).toBe(200);
     expect(parametro(0, 'accion')).toBe('CANCELAR');
     expect(parametro(0, 'm2_primera')).toBe(120);
@@ -200,7 +241,7 @@ describe('POST /lotes/:id/accion', () => {
 
   it('409 del procedimiento (otro lote EN PROCESO)', async () => {
     ejecutarSp.mockRejectedValueOnce(new PlantaError(409, 'Hay un lote EN PROCESO en la linea 3', null));
-    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', nota: 'Arranque del lote', password_actual: 'x' });
+    const r = await request(app).post(ruta).set(director).send({ accion: 'iniciar', clave: 'x' });
     expect(r.status).toBe(409);
     expect(r.body.mensaje).toContain('EN PROCESO');
   });
@@ -208,15 +249,15 @@ describe('POST /lotes/:id/accion', () => {
 
 describe('PUT /programa/:id', () => {
   const ruta = '/api/produccion/programa/5';
-  const ok = { motivo: 'Se adelanta el lanzamiento', fecha_lanzamiento: '2026-12-20', turnos_dia: 2, password_actual: 'x' };
+  const cambios = [{ lote_id: 3, m2_necesidad: 9000, umbral_pct: 8 }];
+  const ok = { motivo: 'Se ajustan los m² a producir', cambios, password_actual: 'x' };
 
   it('valida antes de pedir la clave', async () => {
     for (const b of [
       { ...ok, motivo: 'corto' },
       { motivo: 'Motivo suficiente', password_actual: 'x' },
-      { ...ok, fecha_lanzamiento: '20/12/2026' },
-      { ...ok, rendimiento_pct: 120 },
       { ...ok, cambios: 'texto' },
+      { ...ok, cambios: [] },
     ])
       expect((await request(app).put(ruta).set(director).send(b)).status).toBe(400);
     expect((await request(app).put('/api/produccion/programa/abc').set(director).send(ok)).status).toBe(400);
@@ -228,28 +269,20 @@ describe('PUT /programa/:id', () => {
     expect((await request(app).put(ruta).set(auth(['ING_MANTENIMIENTO'])).send(ok)).status).toBe(403);
   });
 
-  it('pide la clave y llama al procedimiento con los parámetros', async () => {
-    const cambios = [{ lote_id: 3, linea: 2 }];
-    const r = await request(app).put(ruta).set(director).send({ ...ok, cambios, agregar: [{ producto: 'X' }], horas_turno: 8, rendimiento_pct: 85.5 });
+  it('pide la clave y solo envía motivo y cambios (m2_necesidad / umbral_pct)', async () => {
+    const r = await request(app).put(ruta).set(director).send({ ...ok, fecha_lanzamiento: '2026-12-20', turnos_dia: 2, agregar: [{ producto: 'X' }] });
     expect(r.status).toBe(200);
     expect(verificarPasswordPropia).toHaveBeenCalled();
     expect(llamadas()[0]).toBe('produccion.modificar_programa');
     expect(parametro(0, 'actor_id')).toBe(ACTOR);
     expect(parametro(0, 'programa_id')).toBe(5);
-    expect(parametro(0, 'motivo')).toBe('Se adelanta el lanzamiento');
+    expect(parametro(0, 'motivo')).toBe('Se ajustan los m² a producir');
     expect(parametro(0, 'cambios')).toBe(JSON.stringify(cambios));
-    expect(parametro(0, 'agregar')).toBe(JSON.stringify([{ producto: 'X' }]));
-    expect(parametro(0, 'fecha_lanzamiento')).toBe('2026-12-20');
-    expect(parametro(0, 'turnos_dia')).toBe(2);
-    expect(parametro(0, 'horas_turno')).toBe(8);
-    expect(parametro(0, 'rendimiento_pct')).toBe(85.5);
+    const nombres = (ejecutarSp.mock.calls[0][1] as [string][]).map((p) => p[0]);
+    expect(nombres).toEqual(['actor_id', 'programa_id', 'motivo', 'cambios', 'ip_origen']);
   });
 
-  it('sin cambios por lote, van en NULL; los THROW pasan como HTTP', async () => {
-    await request(app).put(ruta).set(director).send(ok);
-    expect(parametro(0, 'cambios')).toBeNull();
-    expect(parametro(0, 'agregar')).toBeNull();
-    expect(parametro(0, 'rendimiento_pct')).toBeNull();
+  it('los THROW del procedimiento pasan como HTTP', async () => {
     ejecutarSp.mockRejectedValueOnce(new PlantaError(404, 'El programa no existe', null));
     expect((await request(app).put(ruta).set(director).send(ok)).status).toBe(404);
   });

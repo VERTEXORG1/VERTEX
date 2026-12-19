@@ -1,7 +1,7 @@
 import { createApp } from './app';
 import { iniciarTareaDiaria } from './domains/admin-espacio/admin-espacio.service';
 import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
-import { iniciarConfirmadorHoras } from './domains/produccion/produccion.service';
+import { iniciarConfirmadorHoras, iniciarRecalculoFinTentativo } from './domains/produccion/produccion.service';
 import { conectarConReintentos } from './shared/db';
 
 // 3000 on the PC; the server sets PORT because Synerbot already uses 3000
@@ -54,6 +54,9 @@ async function main() {
 
   // Programa de producción (V015): confirma horas reales y sella tramos cada 5 min
   iniciarConfirmadorHoras();
+
+  // Fin tentativo de los lotes (dec. 121): recalcula al inicio de cada hora
+  iniciarRecalculoFinTentativo();
 
   // Retención (V016): al arrancar y cada 24 h compila el mes anterior y purga
   iniciarTareaDiaria();

@@ -81,12 +81,8 @@ export async function cargarPrograma(actorId: string, filas: FilaPegada[], confi
 
 export interface CambiosPrograma {
   motivo: string;
+  /** JSON por lote: solo m2_necesidad y umbral_pct (el procedimiento rechaza el resto, dec. 121) */
   cambios: string | null;
-  agregar: string | null;
-  fecha_lanzamiento: string | null;
-  turnos_dia: number | null;
-  horas_turno: number | null;
-  rendimiento_pct: number | null;
 }
 
 /** Edición reautenticada de un programa confirmado; devuelve lo que devuelve el procedimiento */
@@ -97,17 +93,25 @@ export async function modificarPrograma(actorId: string, programaId: number, d: 
     ['motivo', sql.NVarChar(300), d.motivo],
     ['cambios', sql.NVarChar(sql.MAX), d.cambios],
     ['ip_origen', sql.VarChar(45), ip],
-    ['fecha_lanzamiento', sql.Date, d.fecha_lanzamiento],
-    ['turnos_dia', sql.TinyInt, d.turnos_dia],
-    ['horas_turno', sql.TinyInt, d.horas_turno],
-    ['rendimiento_pct', sql.Decimal(5, 2), d.rendimiento_pct],
-    ['agregar', sql.NVarChar(sql.MAX), d.agregar],
   ]);
   return r.recordsets.length > 1 ? r.recordsets : r.recordset;
 }
 
-/** Cambio de estado; con DETENER o FINALIZAR puede llevar los m² del tramo (misma transacción) */
-export async function accion(actorId: string, loteId: number, a: Accion, nota: string, ip: string | null, m2: M2 | null = null) {
+export interface Siguiente {
+  modo: 'PROGRAMADO' | 'OTRO' | 'NUEVO' | null;
+  lote_id: number | null;
+  accion_b: 'CANCELAR' | 'APLAZAR' | null;
+  nuevo_producto_id: number | null;
+  nuevo_formato_id: number | null;
+  nuevo_m2: number | null;
+  nuevo_umbral: number | null;
+  producto_en_curso: string | null;
+}
+
+/** Cambio de estado; con DETENER, FINALIZAR o CANCELAR puede llevar los m² del tramo; FINALIZAR puede arrancar el siguiente lote (misma transacción) */
+export async function accion(
+  actorId: string, loteId: number, a: Accion, nota: string, ip: string | null, m2: M2 | null = null, sig: Siguiente | null = null,
+) {
   const r = await ejecutarSp('produccion.cambiar_estado_lote', [
     ['actor_id', sql.UniqueIdentifier, actorId],
     ['lote_id', sql.Int, loteId],
@@ -117,6 +121,14 @@ export async function accion(actorId: string, loteId: number, a: Accion, nota: s
     ['m2_primera', sql.Decimal(12, 2), m2?.m2_primera ?? null],
     ['m2_segunda', sql.Decimal(12, 2), m2?.m2_segunda ?? null],
     ['m2_rotura', sql.Decimal(12, 2), m2?.m2_rotura ?? null],
+    ['siguiente_modo', sql.VarChar(12), sig?.modo ?? null],
+    ['siguiente_lote_id', sql.Int, sig?.lote_id ?? null],
+    ['accion_b', sql.VarChar(10), sig?.accion_b ?? null],
+    ['nuevo_producto_id', sql.Int, sig?.nuevo_producto_id ?? null],
+    ['nuevo_m2', sql.Decimal(12, 2), sig?.nuevo_m2 ?? null],
+    ['nuevo_umbral', sql.Decimal(5, 2), sig?.nuevo_umbral ?? null],
+    ['nuevo_formato_id', sql.Int, sig?.nuevo_formato_id ?? null],
+    ['producto_en_curso', sql.NVarChar(200), sig?.producto_en_curso ?? null],
   ]);
   return r.recordset[0];
 }
@@ -124,7 +136,8 @@ export async function accion(actorId: string, loteId: number, a: Accion, nota: s
 export interface M2 {
   m2_primera: number;
   m2_segunda: number;
-  m2_rotura: number;
+  /** En FINALIZAR la base la calcula e ignora este valor */
+  m2_rotura: number | null;
 }
 
 export async function guardarM2(actorId: string, tramoId: number, m2: M2, nota: string, ip: string | null) {
@@ -167,6 +180,32 @@ export function iniciarConfirmadorHoras(intervaloMs = CINCO_MIN): NodeJS.Timeout
     }
   };
   const t = setInterval(vuelta, intervaloMs);
+  t.unref();
+  return t;
+}
+
+const UNA_HORA = 60 * 60 * 1000;
+
+/** Recalcula fin_tentativo de los lotes (dec. 121) */
+export async function recalcularFinTentativo(): Promise<Fila | undefined> {
+  return (await ejecutarSp('produccion.recalcular_fin_tentativo', [])).recordset[0];
+}
+
+/** Tarea horaria: corre al inicio de cada hora (próximo :00 y luego cada 1 h). VX_FIN_TENTATIVO=0 la desactiva; no corre en pruebas */
+export function iniciarRecalculoFinTentativo(): NodeJS.Timeout | null {
+  if (process.env.VX_FIN_TENTATIVO === '0' || process.env.NODE_ENV === 'test' || process.env.VITEST) return null;
+  const vuelta = async () => {
+    try {
+      await recalcularFinTentativo();
+    } catch (err) {
+      console.warn(`Producción: recálculo de fin tentativo fallido (${err instanceof Error ? err.message : String(err)})`);
+    }
+  };
+  const espera = UNA_HORA - (Date.now() % UNA_HORA);
+  const t = setTimeout(() => {
+    void vuelta();
+    setInterval(() => void vuelta(), UNA_HORA).unref();
+  }, espera);
   t.unref();
   return t;
 }

@@ -176,6 +176,7 @@ export interface CambioLotePrograma {
   fin?: string;
   m2_programados?: number;
   m2_stock?: number;
+  m2_necesidad?: number;
   umbral_pct?: number;
 }
 
@@ -200,10 +201,10 @@ export interface M2Tramo {
 }
 
 /** Cambio de estado; con DETENER o FINALIZAR puede llevar los m² del tramo (se graban juntos, todo o nada) */
-export const accionLote = (id: number, accion: AccionLote, nota: string, password_actual: string, m2?: M2Tramo) =>
+export const accionLote = (id: number, accion: AccionLote, nota: string, password_actual: string, m2?: M2Tramo | Record<string, unknown>) =>
   llamarAdmin<{ estado: EstadoLote; tramo_numero: number | null }>(`/api/produccion/lotes/${id}/accion`, {
     method: 'POST',
-    body: { accion, nota, password_actual, ...(m2 ?? {}) },
+    body: { accion, ...(nota ? { nota } : {}), ...(m2 && 'clave' in m2 ? {} : { password_actual }), ...(m2 ?? {}) },
   });
 
 /** Solo tramos cerrados (p. ej. un lote detenido que aún no los tiene) */

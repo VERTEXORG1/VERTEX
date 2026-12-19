@@ -309,6 +309,14 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
   const m2EnCurso = new Map(m2Abiertos.map((x) => [x.lote_id, num(x.m2)]));
 
   const cierreDe = new Map(cierres.map((c) => [c.lote_id, c]));
+  // m² reales de la fila: corrección del administrador (CierresLote) si la hay; si no, lo digitado al cerrar (corridas)
+  const m2Cor = new Map(((await repo.leerM2Corridas?.()) ?? []).map((t) => [t.lote_id, t]));
+  const m2Real = (id: number) => {
+    const c = cierreDe.get(id);
+    if (c) return { m2Primera: num(c.m2_digitado_primera), m2Segunda: num(c.m2_digitado_segunda), m2Rotura: num(c.m2_digitado_rotura) };
+    const t = m2Cor.get(id);
+    return t ? { m2Primera: num(t.primera), m2Segunda: num(t.segunda), m2Rotura: num(t.rotura) } : { m2Primera: null, m2Segunda: null, m2Rotura: null };
+  };
   const tramoDe = new Map(tramosAncho.map((t) => [t.lote_id, t]));
   const mesesAnchoDe = (id: number) => loteMesAncho.filter((m) => m.lote_id === id);
   // Meses del período (para «Lotes y cierre», que sigue mostrando los meses del período)
@@ -441,13 +449,15 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
       cerradoEn: iso(c?.cerrado_en),
       finTentativo: iso(l.fin_tentativo),
       finReal: iso(l.fin_real),
+      ...m2Real(l.lote_id),
+      inicioReal: iso(l.inicio_real), inicioVigente: iso(l.inicio_vigente), finVigente: iso(l.fin_vigente), produciendo: l.produciendo == null ? null : Boolean(l.produciendo),
       tramoAbiertoId: l.tramo_abierto_id,
     };
   });
 
   let programa: Programa | null = null;
   if (programaFila) {
-    const delPrograma = await repo.leerLotesPrograma(programaFila.programa_id);
+    const delPrograma = await repo.leerLotesPrograma(programaFila.programa_id, mesHasta);
     programa = {
       programaId: programaFila.programa_id,
       mes: claveMes(iniUltimo),
@@ -458,16 +468,28 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
       horasTurno: num(programaFila.horas_turno),
       rendimientoPct: num(programaFila.rendimiento_pct),
       m2Total: num(programaFila.m2_total),
-      filas: delPrograma.map((l): FilaPrograma => ({
-        loteId: l.lote_id, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
+      filas: delPrograma.map((l): FilaPrograma => {
+        const c = cierreDe.get(l.lote_id);
+        return {
+        ...m2Real(l.lote_id),
+        loteId: l.lote_id, codigo: l.codigo, estado: l.estado, m2Necesidad: num(l.m2_necesidad), productoId: l.producto_id, formatoId: l.formato_id,
+        linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
         desde: iso(l.inicio_prog) ?? '', hasta: iso(l.fin_prog) ?? '',
         m2Meta: num(l.m2_programados), ppm: null, m2Stock: num(l.m2_stock), umbralPct: num(l.umbral_pct),
         m2Esperados: num(l.m2_esperados), duracionEstimadaH: num(l.duracion_estimada_h), finTentativo: iso(l.fin_tentativo),
-      })),
+        finReal: iso(l.fin_real), inicioReal: iso(l.inicio_real), inicioVigente: iso(l.inicio_vigente), finVigente: iso(l.fin_vigente), produciendo: l.produciendo == null ? null : Boolean(l.produciendo),
+        };
+      }),
     };
   }
 
-  return { desde: desde.toISOString(), hasta: hasta.toISOString(), meses, flujo, calendario: cal, lotes: filasLote, programa, modificaciones: [] };
+  const [cat, sigMes] = await Promise.all([repo.leerCatalogo(), repo.leerSiguientesMes(finUltimo, sumarMes(finUltimo))]);
+  const siguientesMes = sigMes.filter((l) => l.linea >= 1 && l.linea <= 6).map((l) => ({
+    loteId: l.lote_id, codigo: l.codigo, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '', desde: iso(l.inicio_vigente ?? l.inicio_prog) ?? '',
+  }));
+  const catalogo = { productos: cat.productos, formatos: cat.formatos.map((f) => ({ id: f.id, nombre: f.nombre, areaM2: num(f.area) })) };
+
+  return { desde: desde.toISOString(), hasta: hasta.toISOString(), meses, flujo, calendario: cal, lotes: filasLote, programa, catalogo, siguientesMes, modificaciones: [] };
 }
 
 /** Detalle del lote para la interactividad de la vista (clic en la fila del Flujo). */

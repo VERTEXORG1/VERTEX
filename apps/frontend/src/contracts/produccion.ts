@@ -167,6 +167,21 @@ export interface FilaPrograma {
   m2Esperados: number | null;
   duracionEstimadaH: number | null;
   finTentativo: string | null;
+  /** Opcionales: los añade el backend (fin vigente, estado del lote, código, m² a producir, línea produciendo, ids de catálogo) */
+  finVigente?: string | null;
+  finReal?: string | null;
+  inicioReal?: string | null;
+  inicioVigente?: string | null;
+  estado?: string;
+  codigo?: string;
+  m2Necesidad?: number | null;
+  /** m² del cierre del lote (1.ª, 2.ª y rotura); null sin cierre */
+  m2Primera?: number | null;
+  m2Segunda?: number | null;
+  m2Rotura?: number | null;
+  produciendo?: boolean | null;
+  productoId?: number;
+  formatoId?: number;
 }
 
 export interface Programa {
@@ -193,4 +208,8 @@ export interface RespuestaProduccion {
   programa: Programa | null;
   /** Registro de modificaciones del programa: la base no lo guarda aún → siempre [] (pantalla: «Sin modificaciones») */
   modificaciones: { cuando: string; quien: string; motivo: string; cambio: string }[];
+  /** Catálogo para el lote nuevo del cierre (opcional) */
+  catalogo?: { productos: { id: number; nombre: string; formatos?: number[] }[]; formatos: { id: number; nombre: string; areaM2?: number | null }[] };
+  /** Lotes PROGRAMADO del mes siguiente (elegibles como siguiente al cerrar) */
+  siguientesMes?: { loteId: number; codigo: string | null; linea: number; producto: string; formato: string; desde: string }[];
 }

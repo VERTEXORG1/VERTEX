@@ -1,8 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import { PlantaError } from '../admin-planta/admin-planta.db';
+import { verificarPasswordPropia } from '../identity/identity.service';
 import { ipDe, responderError } from '../identity/responder';
 import { filasDelTexto, MAX_FILAS, type FilaPegada } from './programa';
 import * as svc from './produccion.service';
+import { leerLote } from './vista.repository';
 
 function responder(res: Response, err: unknown, contexto: string) {
   if (err instanceof PlantaError) {
@@ -56,41 +58,103 @@ export function validarPrograma(req: Request, res: Response, next: NextFunction)
   if (filasDe(req, res)) next();
 }
 
-/** Edición de un programa confirmado: motivo y al menos un cambio; todo se valida antes de pedir la clave */
+/** Edición de un programa confirmado (dec. 121): motivo y cambios por lote con solo m2_necesidad y umbral_pct; todo se valida antes de pedir la clave */
 export function validarModificarPrograma(req: Request, res: Response, next: NextFunction) {
   const b = req.body ?? {};
   if (idDe(req) == null) return rechazar(res, 'El programa no es válido.');
   const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
   if (motivo.length < 10 || motivo.length > 300) return rechazar(res, 'El motivo es obligatorio (de 10 a 300 caracteres).');
-  const json = (v: unknown) => v === undefined || v === null || (typeof v === 'object');
-  if (!json(b.cambios)) return rechazar(res, 'Los cambios no tienen el formato esperado.');
-  if (!json(b.agregar)) return rechazar(res, 'Los lotes a agregar no tienen el formato esperado.');
-  const vacio = (v: unknown) => v == null || (Array.isArray(v) ? v.length === 0 : Object.keys(v as object).length === 0);
-  const f = b.fecha_lanzamiento;
-  if (f != null && f !== '' && !(typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f)))
-    return rechazar(res, 'La fecha de lanzamiento debe tener el formato AAAA-MM-DD.');
-  const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
-  const turnos = num(b.turnos_dia);
-  const horas = num(b.horas_turno);
-  const rend = num(b.rendimiento_pct);
-  if (turnos !== null && !(Number.isInteger(turnos) && turnos >= 1 && turnos <= 255)) return rechazar(res, 'Los turnos por día no son válidos.');
-  if (horas !== null && !(Number.isInteger(horas) && horas >= 1 && horas <= 24)) return rechazar(res, 'Las horas por turno no son válidas.');
-  if (rend !== null && !(Number.isFinite(rend) && rend > 0 && rend <= 100)) return rechazar(res, 'El rendimiento esperado debe estar entre 0 y 100 %.');
-  if (vacio(b.cambios) && vacio(b.agregar) && !(f != null && f !== '') && turnos === null && horas === null && rend === null)
+  const c = b.cambios;
+  if (c == null || typeof c !== 'object' || (Array.isArray(c) ? c.length === 0 : Object.keys(c).length === 0))
     return rechazar(res, 'No llegó ningún cambio.');
   next();
+}
+
+const MODOS = ['PROGRAMADO', 'OTRO', 'NUEVO'] as const;
+const num = (v: unknown): number | null | undefined => {
+  if (v == null || v === '') return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(',', '.')) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+const idOpc = (v: unknown): number | null | undefined => {
+  const n = num(v);
+  return n === undefined || (n !== null && !(Number.isInteger(n) && n > 0)) ? undefined : n;
+};
+
+/** Datos del siguiente lote (solo con FINALIZAR); string = mensaje de error */
+function siguienteDe(b: Record<string, unknown>): svc.Siguiente | string {
+  const modo = typeof b.siguiente_modo === 'string' && b.siguiente_modo.trim() ? b.siguiente_modo.trim().toUpperCase() : null;
+  if (modo != null && !MODOS.includes(modo as (typeof MODOS)[number])) return 'El modo del siguiente lote no es válido (programado, otro o nuevo).';
+  const loteId = idOpc(b.siguiente_lote_id), prod = idOpc(b.nuevo_producto_id), fmt = idOpc(b.nuevo_formato_id);
+  const m2 = num(b.nuevo_m2), umbral = num(b.nuevo_umbral);
+  if (loteId === undefined || prod === undefined || fmt === undefined) return 'Los identificadores del siguiente lote no son válidos.';
+  if (m2 === undefined || (m2 !== null && !(m2 > 0 && m2 < MAX_M2))) return 'Los m² del lote nuevo deben ser mayores que cero.';
+  if (umbral === undefined || (umbral !== null && !(umbral >= 0 && umbral <= 100))) return 'El umbral debe estar entre 0 y 100 %.';
+  const ab = typeof b.accion_b === 'string' && b.accion_b.trim() ? b.accion_b.trim().toUpperCase() : null;
+  if (ab != null && ab !== 'CANCELAR' && ab !== 'APLAZAR') return 'Lo que se hace con el lote programado debe ser cancelar o aplazar.';
+  if (modo === 'OTRO' && loteId == null) return 'Elige el lote que sigue.';
+  if (modo === 'NUEVO' && (prod == null || m2 == null)) return 'Para un lote nuevo indica el producto y los m² a producir.';
+  const pc = typeof b.producto_en_curso === 'string' && b.producto_en_curso.trim() ? b.producto_en_curso.trim().slice(0, 200) : null;
+  return { modo: modo as svc.Siguiente['modo'], lote_id: loteId, accion_b: ab as svc.Siguiente['accion_b'], nuevo_producto_id: prod, nuevo_formato_id: fmt, nuevo_m2: m2, nuevo_umbral: umbral, producto_en_curso: pc };
+}
+
+/** Nota del cuerpo si es válida; si falta o es corta, la compone el backend (≥ 10 caracteres) */
+function notaDe(b: Record<string, unknown>, accion: string, loteId: number, cod: string, codSig: string | null): string {
+  const n = typeof b.nota === 'string' ? b.nota.trim() : '';
+  if (n.length >= 10) return n.slice(0, 500);
+  const sig = siguienteDe(b);
+  const sigTxt = typeof sig === 'string' || !sig.modo ? 'sin siguiente lote'
+    : sig.modo === 'NUEVO' ? 'sigue un lote nuevo'
+      : sig.modo === 'OTRO' ? `sigue ${codSig ?? `el lote #${sig.lote_id}`}` : 'sigue el siguiente programado';
+  const base = accion === 'FINALIZAR' ? `Cierre de lote ${cod} · ${sigTxt}`
+    : accion === 'INICIAR' ? `Inicio de lote ${cod}`
+      : `${accion.charAt(0)}${accion.slice(1).toLowerCase()} de lote ${cod}`;
+  return base.padEnd(10, '.');
 }
 
 export function validarAccion(req: Request, res: Response, next: NextFunction) {
   const accion = typeof req.body?.accion === 'string' ? req.body.accion.trim().toUpperCase() : '';
   if (idDe(req) == null) return rechazar(res, 'El lote no es válido.');
   if (!svc.ACCIONES.includes(accion as svc.Accion)) return rechazar(res, 'Acción no válida: iniciar, detener, reanudar, finalizar o cancelar.');
-  const e = errorDeNota(req.body?.nota);
-  if (e) return rechazar(res, e);
-  // m² opcionales: los tres o ninguno, solo al pausar (DETENER), cerrar (FINALIZAR) o cancelar (CANCELAR)
-  if (hayM2(req.body)) {
-    if (accion !== 'DETENER' && accion !== 'FINALIZAR' && accion !== 'CANCELAR') return rechazar(res, 'Los m² solo se graban al pausar, cerrar o cancelar el lote.');
+  // La nota es opcional: si falta o es corta la compone el backend; solo se limita el máximo
+  if (typeof req.body?.nota === 'string' && req.body.nota.trim().length > 500) return rechazar(res, 'La nota admite hasta 500 caracteres.');
+  if (accion === 'FINALIZAR') {
+    // primera y segunda obligatorias; la rotura la calcula la base
+    const p = num(req.body?.m2_primera), s = num(req.body?.m2_segunda);
+    if (p == null || s == null || p < 0 || s < 0 || p >= MAX_M2 || s >= MAX_M2) return rechazar(res, 'Digita los m² de primera y de segunda (cero o más).');
+  } else if (hayM2(req.body)) {
+    // m² opcionales: los tres o ninguno, solo al pausar (DETENER) o cancelar (CANCELAR)
+    if (accion !== 'DETENER' && accion !== 'CANCELAR') return rechazar(res, 'Los m² solo se graban al pausar, cerrar o cancelar el lote.');
     if (!m2De(req.body)) return rechazar(res, 'Digita los tres valores de m² (cero o más).');
+  }
+  const sig = siguienteDe(req.body ?? {});
+  if (typeof sig === 'string') return rechazar(res, sig);
+  if (accion !== 'FINALIZAR' && sig.modo) return rechazar(res, 'El siguiente lote solo se indica al finalizar.');
+  next();
+}
+
+/**
+ * Clave del usuario autenticado (cuerpo: clave, o password_actual por compatibilidad), con el mismo mecanismo del login
+ * (verificarPasswordPropia: bcrypt + bloqueo por intentos). Obligatoria en todas las acciones (INICIAR y FINALIZAR incluidas);
+ * clave errónea → 401 sin llamar al procedimiento.
+ */
+export async function exigirClave(req: Request, res: Response, next: NextFunction) {
+  // 19/12 (usuario): la clave solo se pide al iniciar y al cerrar
+  const accion = typeof req.body?.accion === 'string' ? req.body.accion.trim().toUpperCase() : '';
+  if (accion !== 'INICIAR' && accion !== 'FINALIZAR') return next();
+  const b = (req.body ?? {}) as { clave?: unknown; password_actual?: unknown };
+  const clave = typeof b.clave === 'string' && b.clave ? b.clave : b.password_actual;
+  if (!req.usuario) return void res.status(401).json({ error: 'Inicia sesión para continuar.' });
+  if (typeof clave !== 'string' || !clave) return rechazar(res, 'Confirma tu contraseña para continuar.');
+  try {
+    await verificarPasswordPropia(req.usuario.userId, clave, ipDe(req), 'REAUTENTICAR');
+  } catch (err) {
+    if ((err as { status?: unknown } | null)?.status === 403) {
+      res.status(401).json({ error: 'La contraseña no es correcta.', mensaje: 'La contraseña no es correcta.' });
+      return;
+    }
+    responderError(res, err, 'clave de la acción del lote');
+    return;
   }
   next();
 }
@@ -199,29 +263,28 @@ export async function postPrograma(req: Request, res: Response) {
 export async function putPrograma(req: Request, res: Response) {
   try {
     const b = req.body;
-    const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
-    const json = (v: unknown) => (v == null ? null : JSON.stringify(v));
-    res.json(
-      await svc.modificarPrograma(req.usuario!.userId, idDe(req)!, {
-        motivo: String(b.motivo).trim(),
-        cambios: json(b.cambios),
-        agregar: json(b.agregar),
-        fecha_lanzamiento: typeof b.fecha_lanzamiento === 'string' && b.fecha_lanzamiento ? b.fecha_lanzamiento : null,
-        turnos_dia: num(b.turnos_dia),
-        horas_turno: num(b.horas_turno),
-        rendimiento_pct: num(b.rendimiento_pct),
-      }, ipDe(req)),
-    );
+    res.json(await svc.modificarPrograma(req.usuario!.userId, idDe(req)!, { motivo: String(b.motivo).trim(), cambios: JSON.stringify(b.cambios) }, ipDe(req)));
   } catch (err) {
     responder(res, err, 'modificación del programa');
   }
 }
 
+/** Nota del cuerpo o compuesta con el código del lote (consulta ligera; si falla, queda el id) */
+async function notaCompuesta(b: Record<string, unknown>, accion: string, id: number): Promise<string> {
+  if (typeof b.nota === 'string' && b.nota.trim().length >= 10) return notaDe(b, accion, id, '', null);
+  const codigo = async (x: number) => { try { return (await leerLote(x))?.codigo ?? null; } catch { return null; } };
+  const sigId = accion === 'FINALIZAR' && typeof b.siguiente_modo === 'string' && b.siguiente_modo.toUpperCase() === 'OTRO' ? idOpc(b.siguiente_lote_id) : null;
+  return notaDe(b, accion, id, (await codigo(id)) ?? `#${id}`, sigId ? await codigo(sigId) : null);
+}
+
 export async function postAccion(req: Request, res: Response) {
   try {
     const accion = String(req.body.accion).trim().toUpperCase() as svc.Accion;
-    const m2 = hayM2(req.body) ? m2De(req.body) : null;
-    const r = await svc.accion(req.usuario!.userId, idDe(req)!, accion, String(req.body.nota).trim(), ipDe(req), m2);
+    const id = idDe(req)!;
+    let m2: svc.M2 | null = hayM2(req.body) ? m2De(req.body) : null;
+    if (accion === 'FINALIZAR') m2 = { m2_primera: num(req.body.m2_primera)!, m2_segunda: num(req.body.m2_segunda)!, m2_rotura: null };
+    const sig = accion === 'FINALIZAR' ? (siguienteDe(req.body) as svc.Siguiente) : null;
+    const r = await svc.accion(req.usuario!.userId, id, accion, await notaCompuesta(req.body, accion, id), ipDe(req), m2, sig);
     // La hora real: si la línea no envía datos, queda la del clic enseguida
     await svc.confirmarHorasSinFallar();
     res.json(r);

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { FilaLote, FilaPrograma, RespuestaProduccion } from '../../contracts/produccion';
-import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../shared/hora/horaColombia';
+import { formatearDiaMes, formatearFecha, formatearFechaHora, formatearHora } from '../../shared/hora/horaColombia';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
@@ -14,7 +14,7 @@ import { BotonFechas, fechasDe } from './BotonFechas';
 import { diaCol } from './energia/datosEnergia';
 import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
+import { MAX_FILAS, lineaResaltada, mesNombre, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
 import { VentanaFlotante } from './produccion/VentanaFlotante';
 import { aTextoCanonico, leerArchivoPrograma, unirProgramas } from './produccion/leerArchivoPrograma';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
@@ -191,8 +191,20 @@ function Lotes({ R, onHecho, lineaSel = null, onLineaSel }: { R: RespuestaProduc
 /** Fila de la tabla de verificación, en texto tal como irá al backend */
 interface FilaVer { linea: string; producto: string; formato: string; desde: string; hasta: string; m2: string }
 const ENC_PROG = 'Producto\tFormato\tLínea\tInicio\tFin\tm²';
-const ESTADO_FILA: Record<FilaCarga['estado'], string> = { VALIDA: 'Válida', AVISO: 'Aviso', RECHAZADA: 'Rechazada' };
+/** Fila con problema: rojo si se rechazó, ámbar si tiene aviso; el motivo va en el title de la fila. */
+const CLASE_FILA: Record<FilaCarga['estado'], string> = { VALIDA: '', AVISO: 'prd-faviso', RECHAZADA: 'prd-frech' };
 const esDia = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** Mes que más se repite en «Desde» (aaaa-mm-dd o dd/mm/aaaa), como 'AAAA-MM'; '' si ninguna fecha se entiende. */
+function mesDeFilas(fs: FilaVer[]): string {
+  const n = new Map<string, number>();
+  for (const { desde } of fs) {
+    const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(desde) ?? /^\d{1,2}\/(\d{1,2})\/(\d{4})$/.exec(desde);
+    if (!m) continue;
+    const k = m[1].length === 4 ? `${m[1]}-${m[2]}` : `${m[2]}-${m[1].padStart(2, '0')}`;
+    n.set(k, (n.get(k) ?? 0) + 1);
+  }
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
 const filaVerDe = (f: FilaCarga): FilaVer => ({
   linea: (f.linea_txt ?? '').replace(/\D/g, ''), producto: f.producto ?? '', formato: f.formato ?? '',
   desde: f.inicio ? f.inicio.slice(0, 10) : f.inicio_txt ?? '', hasta: f.fin ? f.fin.slice(0, 10) : f.fin_txt ?? '',
@@ -249,42 +261,51 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
     setTxt(t); void verificar(t);
   };
   const pon = (k: keyof FilaVer) => (ev: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const v = ev.target.value; setBor((b) => (b ? { ...b, [k]: v } : b)); };
+  // Solo las filas se desplazan: la lista llena el alto que queda en la ventana (márgenes debajo ≈ 40 px).
+  const lista = useRef<HTMLDivElement>(null);
+  const [altoLista, setAltoLista] = useState<number>();
+  useLayoutEffect(() => {
+    const medir = () => { const el = lista.current; if (el) setAltoLista(Math.max(160, window.innerHeight - el.getBoundingClientRect().top - 40)); };
+    medir(); window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [carga, error]);
+  const mes = mesDeFilas(filas);
   return (
     <>
-      <div className="prd-marco" style={{ padding: 14 }}>
-        <span className="prd-mt">Pegar programa</span>
-        <p className="prd-nota" style={{ margin: '0 0 8px' }}>Busca el archivo (.xlsx, .docx, .csv o .txt), arrástralo aquí (también una carpeta) o pega las filas con Ctrl+V. Columnas: línea, producto, formato, desde, hasta y m² meta.</p>
-        <textarea className="prd-inp" rows={6} style={{ width: '100%', fontFamily: 'var(--m)', resize: 'none', overflowY: 'auto' }} placeholder="Pega aquí el programa (Ctrl+V) o suelta el archivo…" aria-label="Programa" value={txt}
+      <div className="prd-marco" style={{ padding: '18px 14px 14px' }}>
+        <span className="prd-mt">Pegar programa (.xlsx · .docx · .csv · .txt)</span>
+        <div className="prd-pg">
+        <span className="prd-pgi">
+          <button type="button" className="prd-ico" aria-label="Cargar archivo" title="Cargar archivo" disabled={leyendo} onClick={() => selector.current?.click()}><IcoCargar /></button>
+          <button type="button" className="prd-ico" aria-label="Verificar programa" title="Verificar programa" disabled={!txt.trim() || leyendo} onClick={() => void verificar(aTextoCanonico(txt))}><IcoVerificar /></button>
+          <button type="button" className="prd-ico" aria-label="Limpiar" title="Limpiar" disabled={(!txt.trim() && !carga && !error) || leyendo} onClick={() => { setTxt(''); setCarga(null); setFilas([]); setEd(null); setBor(null); setError(''); }}><IcoBorrar /></button>
+        </span>
+        {!txt && <span className="prd-pgt" aria-hidden="true">Pega aquí (Ctrl+V) o suelta el archivo</span>}
+        <textarea className="prd-inp" rows={7} style={{ width: '100%', fontFamily: 'var(--m)', resize: 'none', overflowY: 'auto', paddingTop: 40 }} aria-label="Programa" value={txt}
           onChange={(e) => setTxt(e.target.value)}
           onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
           onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); void archivosDe(e.dataTransfer).then(agregar); }}
           onPaste={(e) => { if (!e.clipboardData.files.length) return; e.preventDefault(); void agregar(Array.from(e.clipboardData.files)); }} />
+        </div>
         <input ref={selector} type="file" multiple hidden accept=".xlsx,.docx,.csv,.txt" aria-label="Archivo del programa"
           onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void agregar(fs); }} />
-        <div className="prd-row" style={{ marginTop: 8 }}>
-          <button type="button" className="prd-btn" disabled={leyendo} onClick={() => selector.current?.click()}>Cargar archivo</button>
-          <button type="button" className="prd-btn" disabled={!txt.trim() || leyendo} onClick={() => void verificar(aTextoCanonico(txt))}>Verificar programa</button>
-          <button type="button" className="prd-btn" disabled={(!txt.trim() && !carga && !error) || leyendo} onClick={() => { setTxt(''); setCarga(null); setFilas([]); setEd(null); setBor(null); setError(''); }}>Limpiar</button>
-          {(leyendo || carga) && <span className="prd-nota" style={{ margin: 0 }}>{leyendo ? 'Leyendo archivo…' : `${carga?.resumen.filas ?? 0} filas leídas`}</span>}
-        </div>
         {error && <p className="prd-err" role="alert">{error}</p>}
       </div>
       {carga && (
         <>
-          <div className="prd-sec">Variables editables antes de lanzar</div>
-          <div className="prd-marco" style={{ padding: 12 }}>
-            <div className="prd-row" style={{ marginBottom: 10, gap: 14 }}>
-              {['Mes del programa', 'Fecha de lanzamiento', 'Turnos por día', 'Horas por turno', 'Rendimiento esperado (%)'].map((n) => (
-                <label key={n} className="prd-nota" style={{ margin: 0 }}>{n} <input className="prd-inp" aria-label={n} {...dis} /></label>
-              ))}
-            </div>
-            <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Filas leídas">
-              <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th>Estado</th><th>Mensaje</th><th>Acción</th></tr></thead>
+          <div className="prd-marco" style={{ padding: '18px 12px 12px', marginTop: 20 }}>
+            <span className="prd-mt">Verificación del programa{mes ? ` · ${mesNombre(mes)}` : ''}</span>
+            <span className="prd-mi">
+              <button type="button" className="prd-ico" aria-label="Lanzar programa" title="Lanzar programa" disabled={carga.resumen.validas + carga.resumen.con_aviso === 0} onClick={() => setDialogo(true)}><IcoLanzar /></button>
+              <button type="button" className="prd-ico" aria-label="Descartar programa" title="Descartar programa" onClick={() => { setCarga(null); setFilas([]); setTxt(''); }}><IcoDescartar /></button>
+            </span>
+            <div ref={lista} className="prd-lista prd-scroll" style={altoLista ? { maxHeight: altoLista } : undefined}><table className="prd-tabla" aria-label="Filas leídas">
+              <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th>Acción</th></tr></thead>
               <tbody>
                 {filas.slice(0, MAX_FILAS).map((f, i) => {
                   const e = ed === i && bor != null, v = e ? (bor as FilaVer) : f, c = carga.filas[i];
                   return (
-                    <tr key={c?.fila ?? i} className={e ? 'prd-fed' : undefined}>
+                    <tr key={c?.fila ?? i} className={(e ? 'prd-fed' : c ? CLASE_FILA[c.estado] : '') || undefined} title={!e && c?.mensaje ? c.mensaje : undefined}>
                       <td><select className="prd-inp" disabled={!e} aria-label="Línea" value={v.linea} onChange={pon('linea')}>
                         {!LINEAS.some((n) => String(n) === v.linea) && <option value={v.linea}>{v.linea || '—'}</option>}
                         {LINEAS.map((n) => <option key={n} value={String(n)}>L{n}</option>)}
@@ -294,8 +315,6 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
                       <td><input className="prd-inp" type={esDia(v.desde) ? 'date' : 'text'} readOnly={!e} value={v.desde} onChange={pon('desde')} aria-label="Desde" /></td>
                       <td><input className="prd-inp" type={esDia(v.hasta) ? 'date' : 'text'} readOnly={!e} value={v.hasta} onChange={pon('hasta')} aria-label="Hasta" /></td>
                       <td><input className="prd-inp" readOnly={!e} value={v.m2} onChange={pon('m2')} style={{ textAlign: 'right' }} aria-label="m² meta" /></td>
-                      <td>{c ? ESTADO_FILA[c.estado] : '—'}</td>
-                      <td className="prd-f">{c?.mensaje ?? ''}</td>
                       <td className="prd-acc">
                         <button type="button" className={`prd-ico${e ? ' on' : ''}`} aria-label="Modificar fila" title="Modificar fila" aria-pressed={e} onClick={() => { if (e) { setEd(null); setBor(null); } else { setEd(i); setBor(f); } }}><IcoLapiz /></button>
                         <button type="button" className="prd-ico" aria-label="Guardar fila" title="Guardar fila" disabled={!e} onClick={guardarFila}><IcoDisquete /></button>
@@ -305,57 +324,279 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
                 })}
               </tbody>
             </table></div>
-            <div className="prd-row" style={{ marginTop: 10 }}>
-              <button type="button" className="prd-btn prd-pri" disabled={carga.resumen.validas + carga.resumen.con_aviso === 0} onClick={() => setDialogo(true)}>Lanzar programa</button>
-              <button type="button" className="prd-btn" onClick={() => { setCarga(null); setFilas([]); setTxt(''); }}>Descartar</button>
-              <span className="prd-nota" style={{ margin: 0 }}>Valida solapes con el calendario de líneas antes de confirmar. Las variables se editan cuando exista la ruta del backend.</span>
-            </div>
           </div>
         </>
       )}
       {dialogo && (
         <DialogoClave titulo="Lanzar el programa" textoBoton="Lanzar programa" onCerrar={() => setDialogo(false)}
-          onConfirmar={async (clave) => { await cargarPrograma(aTextoCanonico(txt), clave); setDialogo(false); setCarga(null); setFilas([]); onHecho(); }} />
+          onConfirmar={async (clave) => { await cargarPrograma(aTextoCanonico(txt), clave); setDialogo(false); setCarga(null); setFilas([]); setTxt(''); setEd(null); setBor(null); setError(''); onHecho(); }} />
       )}
     </>
   );
 }
 
-interface Borrador { linea: string; producto: string; formato: string; desde: string; hasta: string; m2Meta: string; m2Stock: string; umbral: string }
+interface Borrador { linea: string; producto: string; formato: string; desde: string; hasta: string; m2Meta: string; m2Nec: string; umbral: string }
 const txt = (v: number | null): string => (v == null ? '' : String(v));
-const borradorDe = (r: FilaPrograma): Borrador => ({ linea: String(r.linea), producto: r.producto, formato: r.formato, desde: isoDia(r.desde), hasta: isoDia(r.hasta), m2Meta: txt(r.m2Meta), m2Stock: txt(r.m2Stock), umbral: txt(r.umbralPct) });
+const borradorDe = (r: FilaPrograma): Borrador => ({ linea: String(r.linea), producto: r.producto, formato: r.formato, desde: isoDia(r.desde), hasta: isoDia(r.hasta), m2Meta: txt(r.m2Meta), m2Nec: txt(r.m2Necesidad ?? r.m2Meta), umbral: txt(r.umbralPct) });
 /** Solo los campos que cambiaron de esa fila (null si nada cambió) */
 /** Cambia solo el día y conserva la hora original (UTC, 'AAAA-MM-DDTHH:MM:SS' como lo lee el procedimiento) */
 function moverDia(original: string, diaAntes: string, diaNuevo: string): string {
   const dias = Math.round((Date.parse(`${diaNuevo}T00:00:00Z`) - Date.parse(`${diaAntes}T00:00:00Z`)) / 86400000);
   return new Date(Date.parse(original) + dias * 86400000).toISOString().slice(0, 19);
 }
-function cambiosDe(r: FilaPrograma, b: Borrador, tabla: 'prog' | 'proy'): CambioLotePrograma | null {
+function cambiosDe(r: FilaPrograma, b: Borrador): CambioLotePrograma | null {
   const o = borradorDe(r), c: CambioLotePrograma = { lote_id: r.loteId };
   let n = 0;
-  const hay = (k: keyof Borrador) => { const d = b[k] !== o[k]; if (d) n++; return d; };
-  if (tabla === 'prog') {
-    if (hay('linea')) c.linea = b.linea;
-    if (hay('producto')) c.producto = b.producto.trim();
-    if (hay('formato')) c.formato = b.formato.trim();
-    if (hay('desde')) c.inicio = moverDia(r.desde, o.desde, b.desde);
-    if (hay('hasta')) c.fin = moverDia(r.hasta, o.hasta, b.hasta);
-    if (hay('m2Meta')) c.m2_programados = num(b.m2Meta);
-  } else {
-    if (hay('m2Stock')) c.m2_stock = num(b.m2Stock);
-    if (hay('umbral')) c.umbral_pct = num(b.umbral);
-  }
+  if (b.m2Nec !== o.m2Nec) { c.m2_necesidad = num(b.m2Nec); n++; }
+  if (b.umbral !== o.umbral) { c.umbral_pct = num(b.umbral); n++; }
   return n ? c : null;
 }
 const IcoLapiz = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8-4 1z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
+const ico = (d: string) => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const IcoCargar = () => ico('M2 6V3h4l1.5 1.5H14V13H2z M8 11.5V7 M6 9l2-2 2 2');
+const IcoVerificar = () => ico('M3 8.5l3 3 7-7');
+const IcoBorrar = () => ico('M6.5 13.5 2.5 9.5 9 3l4.5 4.5-6 6z M5 7l4.5 4.5 M6.5 13.5H14');
+const IcoLanzar = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11L13 8z" fill="currentColor" /></svg>;
+const IcoDetener = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" fill="currentColor" /></svg>;
+const IcoDescartar = () => ico('M4 4l8 8 M12 4l-8 8');
 const IcoDisquete = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h9l3 3v9H2z M5 2v4h6V2 M5 14v-5h6v5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
 
-function ProgramaMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProduccion; verReg: boolean; onCerrarReg: () => void; onHecho: () => void }) {
+const periodoMes = (ym: string): PeriodoUtc => {
+  const [a, m] = ym.split('-').map(Number), sig = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 7);
+  return { desde: `${ym}-01T05:00:00Z`, hasta: `${sig}-01T05:00:00Z` };
+};
+const sumarMes = (ym: string, d: number) => { const [a, m] = ym.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + d, 1)).toISOString().slice(0, 7); };
+
+const numOk = (s: string): number | null => { const v = s.trim().replace(',', '.'); return v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null; };
+
+/** Cierre del lote en curso por pasos: 1 siguiente producto · 2 m² de primera y segunda · 3 clave */
+function CierreProgreso({ fila, filas, catalogo, siguientesMes, onCerrar, onHecho }: { fila: FilaPrograma; filas: FilaPrograma[]; catalogo?: RespuestaProduccion['catalogo']; siguientesMes?: RespuestaProduccion['siguientesMes']; onCerrar: () => void; onHecho: () => void }) {
+  const sig = filas.filter((f) => f.linea === fila.linea && f.estado === 'PROGRAMADO').sort((a, b) => a.desde.localeCompare(b.desde));
+  const [paso, setPaso] = useState(1);
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const lotesMes = sig.map((f) => ({ id: f.loteId, txt: `${f.codigo ?? `L${f.linea}`} · ${f.producto} ${f.formato}` }));
+  const lotesSig = (siguientesMes ?? []).filter((f) => f.linea === fila.linea).sort((a, b) => a.desde.localeCompare(b.desde))
+    .map((f) => ({ id: f.loteId, txt: `${f.codigo ?? `L${f.linea}`} · ${f.producto} ${f.formato} (${MESES[Number(f.desde.slice(5, 7)) - 1] ?? f.desde.slice(0, 7)})` }));
+  const lotesProg = [...lotesMes, ...lotesSig];
+  const [elige, setElige] = useState<string>(sig[0] ? String(sig[0].loteId) : '');
+  const [nv, setNv] = useState({ producto: '', formato: '', m2: '', umbral: '', nota: '' });
+  const [p1, setP1] = useState(''), [p2, setP2] = useState('');
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState('');
+  const [env, setEnv] = useState(false);
+  const produce = fila.produciendo === true;
+  const nombre = `${fila.codigo ?? `L${fila.linea}`} · ${fila.producto} ${fila.formato}`;
+  const esNuevo = elige.startsWith('P:');
+  const prodSel = esNuevo ? (catalogo?.productos ?? []).find((x) => String(x.id) === nv.producto) : undefined;
+  const formatosOpc = (catalogo?.formatos ?? []).filter((x) => !prodSel?.formatos?.length || prodSel.formatos.includes(x.id));
+  const ponerProducto = (id: string, nvBase = nv) => {
+    const pr = (catalogo?.productos ?? []).find((x) => String(x.id) === id);
+    const fs = (catalogo?.formatos ?? []).filter((x) => !pr?.formatos?.length || pr.formatos.includes(x.id));
+    setNv({ ...nvBase, producto: id, formato: fs.length === 1 ? String(fs[0].id) : fs.some((x) => String(x.id) === nvBase.formato) ? nvBase.formato : '' });
+  };
+  const pn = (k: keyof typeof nv) => (ev: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setNv({ ...nv, [k]: ev.target.value });
+  const avanzar1 = () => {
+    if (!elige) return setError('Elige el producto siguiente.');
+    if (esNuevo) {
+      if (!nv.producto || !nv.formato) return setError('Elige producto y formato.');
+      if (numOk(nv.m2) == null || numOk(nv.umbral) == null) return setError('m² y umbral deben ser números.');
+    }
+    setError(''); setPaso(2);
+  };
+  const avanzar2 = () => {
+    if (numOk(p1) == null || numOk(p2) == null) return setError('Digita los m² de primera y de segunda.');
+    setError(''); setPaso(3);
+  };
+  const confirmar = async () => {
+    if (!clave) return setError('Falta la clave.');
+    const cuerpo: Record<string, unknown> = { m2_primera: numOk(p1), m2_segunda: numOk(p2), clave };
+    let nota = '';
+    if (esNuevo) {
+      nota = `Agregado al cerrar ${fila.codigo ?? `L${fila.linea}`}`;
+      Object.assign(cuerpo, { siguiente_modo: 'NUEVO', nuevo_producto_id: Number(nv.producto), nuevo_formato_id: Number(nv.formato), nuevo_m2: numOk(nv.m2), nuevo_umbral: numOk(nv.umbral), nota });
+    } else if (sig[0] && String(sig[0].loteId) === elige) cuerpo.siguiente_modo = 'PROGRAMADO';
+    else Object.assign(cuerpo, { siguiente_modo: 'OTRO', siguiente_lote_id: Number(elige) });
+    setEnv(true); setError('');
+    try { await accionLote(fila.loteId, 'FINALIZAR', nota, clave, cuerpo); onHecho(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo cerrar el lote.'); setClave(''); setEnv(false); }
+  };
+  const dis = paso === 1 ? 'Siguiente' : paso === 2 ? 'Siguiente' : 'Cerrar lote';
+  return (
+    <div className="prd-ov" role="dialog" aria-label="Cerrar lote">
+      <div className="prd-md">
+        {paso === 1 && (
+          <>
+            {produce && <div className="prd-md-amb" role="status">La línea está en producción en este momento</div>}
+            <b>{produce ? '¿A qué producto corresponde lo que corre ahora?' : '¿Con qué producto sigue la línea?'}</b>
+            <select className="prd-inp" aria-label="Producto siguiente" value={elige} onChange={(ev) => { const v = ev.target.value; setElige(v); setError(''); if (v.startsWith('P:')) ponerProducto(v.slice(2), { ...nv, formato: '' }); }}>
+              {!elige && <option value="" />}
+              {lotesProg.length > 0 && <optgroup label={`Lotes programados de L${fila.linea}`}>{lotesProg.map((l) => <option key={l.id} value={String(l.id)}>{l.txt}</option>)}</optgroup>}
+              <optgroup label="Producto nuevo">{[...(catalogo?.productos ?? [])].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((x) => <option key={x.id} value={`P:${x.id}`}>{x.nombre}</option>)}</optgroup>
+            </select>
+            {esNuevo && (
+              <>
+                <label>Producto<select className="prd-inp" value={nv.producto} onChange={(ev) => ponerProducto(ev.target.value)} aria-label="Producto nuevo"><option value="" />{(catalogo?.productos ?? []).map((x) => <option key={x.id} value={String(x.id)}>{x.nombre}</option>)}</select></label>
+                <label>Formato<select className="prd-inp" value={nv.formato} onChange={pn('formato')} aria-label="Formato nuevo"><option value="" />{formatosOpc.map((x) => <option key={x.id} value={String(x.id)}>{x.nombre}</option>)}</select></label>
+                <label>m²<input className="prd-inp" value={nv.m2} onChange={pn('m2')} aria-label="m² nuevo" /></label>
+                <label>Umbral %<input className="prd-inp" value={nv.umbral} onChange={pn('umbral')} aria-label="Umbral nuevo" /></label>
+              </>
+            )}
+          </>
+        )}
+        {paso === 2 && (
+          <>
+            <b>Antes debemos cerrar el producto que está corriendo</b>
+            <span>{nombre}</span>
+            <label>m² de primera<input className="prd-inp" value={p1} onChange={(ev) => setP1(ev.target.value)} aria-label="m² de primera" /></label>
+            <label>m² de segunda<input className="prd-inp" value={p2} onChange={(ev) => setP2(ev.target.value)} aria-label="m² de segunda" /></label>
+          </>
+        )}
+        {paso === 3 && (
+          <label>Clave<input className="prd-inp" type="password" autoComplete="current-password" value={clave} onChange={(ev) => setClave(ev.target.value)} aria-label="Clave" autoFocus /></label>
+        )}
+        {error && <p className="prd-err" role="alert">{error}</p>}
+        <div className="prd-md-pie">
+          {paso < 3
+            ? <button type="button" className="prd-ico" aria-label={dis} title="Guardar y continuar" onClick={paso === 1 ? avanzar1 : avanzar2}><IcoDisquete /></button>
+            : <button type="button" className="prd-ico" aria-label="Cerrar lote" title="Cerrar lote" disabled={env} onClick={() => void confirmar()}><IcoVerificar /></button>}
+          <button type="button" className="prd-ico" aria-label="Descartar" title="Descartar" onClick={onCerrar}><IcoDescartar /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+const cerrada = (r: FilaPrograma) => r.estado === 'TERMINADO' || r.estado === 'CANCELADO';
+const nm = (n: number) => String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** Celda con tooltip flotante (position:fixed calculado: no lo corta el overflow de la tabla ni empuja filas) */
+function CeldaTip({ filas, total, children }: { filas: [ReactNode, number][]; total: number; children: ReactNode }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const abrir = (ev: MouseEvent<HTMLTableCellElement>) => { const c = ev.currentTarget.getBoundingClientRect(); setPos({ x: c.right, y: c.top }); };
+  return (
+    <td className="prd-r prd-tipc" onMouseEnter={abrir} onMouseLeave={() => setPos(null)}>
+      {children}
+      {pos && (
+        <div className="prd-tip" role="tooltip" style={{ left: pos.x, top: pos.y }}>
+          {filas.map(([k, v], i) => <div key={i} className="prd-tip-f"><span>{k}</span><span>{nm(v)}</span></div>)}
+          <div className="prd-tip-f prd-tip-t"><span>Total</span><span>{nm(total)}</span></div>
+        </div>
+      )}
+    </td>
+  );
+}
+
+/** m² proyectados, m² reales y diferencia de una fila del progreso */
+function CeldasM2({ r }: { r: FilaPrograma }) {
+  const base = r.m2Necesidad ?? r.m2Meta;
+  const proy = base == null ? null : Math.round(base * (1 + (r.umbralPct ?? 0) / 100));
+  const sinCierre = r.m2Primera == null && r.m2Segunda == null && r.m2Rotura == null;
+  const p1 = r.m2Primera ?? 0, p2 = r.m2Segunda ?? 0, ro = r.m2Rotura ?? 0;
+  const reales = sinCierre ? null : p1 + p2 + ro;
+  const dif = reales == null || proy == null ? null : reales - proy;
+  return (
+    <>
+      {proy == null || base == null ? <td className="prd-r">—</td> : <CeldaTip filas={[['Producción', base], ['Umbral', proy - base]]} total={proy}>{nm(proy)}</CeldaTip>}
+      {reales == null ? <td className="prd-r">—</td> : <CeldaTip filas={[[<>1<sup>a</sup></>, p1], [<>2<sup>a</sup></>, p2], ['Rotura', ro]]} total={reales}>{nm(reales)}</CeldaTip>}
+      <td className="prd-r">{dif == null ? '—' : dif > 0 ? `+${nm(dif)}` : dif < 0 ? `−${nm(dif)}` : '0'}</td>
+    </>
+  );
+}
+
+/** Programación por mes: ◀ mes ▶ propio, sin el límite de hoy del calendario general (ve meses futuros lanzados).
+ *  El mes del período usa la respuesta R; otro mes se pide aparte con ese mes completo. */
+function ProgramacionPorMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProduccion; verReg: boolean; onCerrarReg: () => void; onHecho: () => void }) {
+  const base = R.calendario.mes;
+  const [sel, setSel] = useState<{ base: string; mes: string }>({ base, mes: base });
+  const mes = sel.base === base ? sel.mes : base;
+  const [k, setK] = useState(0);
+  const otro = mes !== base;
+  const est = useBackend(otro ? `progmes|${mes}|${k}` : null, (s) => fetchProduccion(periodoMes(mes), null, s));
+  const Rm = !otro ? R : est.status === 'data' ? est.data : null;
+  const mover = (d: number) => setSel({ base, mes: sumarMes(mes, d) });
+  const selector = (
+    <span className="prd-mi prd-msel">
+      <button type="button" className="prd-ico" aria-label="Mes anterior" title="Mes anterior" onClick={() => mover(-1)}>◀</button>
+      <span className="prd-msn">{mesNombre(mes)}</span>
+      <button type="button" className="prd-ico" aria-label="Mes siguiente" title="Mes siguiente" onClick={() => mover(1)}>▶</button>
+    </span>
+  );
+  if (!Rm) {
+    return (
+      <div className="prd-marco" style={{ padding: 12 }}>
+        <span className="prd-mt">Programación del mes de {mesNombre(mes)}</span>{selector}
+        {est.status === 'error' ? <p className="prd-err" role="alert">{est.message}</p> : <p className="prd-nota" role="status">Cargando…</p>}
+      </div>
+    );
+  }
+  return <ProgramaMes R={Rm} selector={selector} verReg={verReg} onCerrarReg={onCerrarReg} onHecho={() => { setK((x) => x + 1); onHecho(); }} />;
+}
+
+/** Fecha (dd/mm) arriba y hora (HH:MM) abajo, atenuada; «—» si no hay. Sin hora en el dato (solo aaaa-mm-dd): solo la fecha. */
+function CeldaFecha({ v }: { v: string | null | undefined }) {
+  if (!v) return <td>—</td>;
+  const soloFecha = v.length <= 10;
+  return <td className="prd-fh"><span>{formatearFecha(v)}</span>{!soloFecha && <small>{formatearHora(v)}</small>}</td>;
+}
+
+/** Producto de dos palabras o más: la primera arriba y el resto debajo */
+function CeldaProducto({ nombre }: { nombre: string }) {
+  const t = nombre.trim(), i = t.indexOf(' ');
+  return <td>{i < 0 ? t : <span className="prd-prod"><span>{t.slice(0, i)}</span><span>{t.slice(i + 1)}</span></span>}</td>;
+}
+
+function IcoEstado({ estado }: { estado: string | null | undefined }) {
+  if (estado === 'EN_PROCESO') return <span role="img" aria-label="En curso" title="En curso" className="prd-ie curso"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg></span>;
+  if (estado === 'TERMINADO' || estado === 'CANCELADO' || estado === 'DETENIDO') return <span role="img" aria-label="Finalizado" title="Finalizado" className="prd-ie fin"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor" /></svg></span>;
+  if (estado === 'PROGRAMADO') return <span role="img" aria-label="Programado" title="Programado" className="prd-ie prog"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="8" cy="8" r="6.5" /><path d="M8 4.5V8l2.5 1.5" /></svg></span>;
+  return null;
+}
+
+type OpcionAcc = { clave: string; texto: string; ico: ReactNode; cls?: string; ok: boolean; on: () => void };
+/** Botón «⋯» con menú flotante (position:fixed, no desplaza columnas ni lo corta el overflow) */
+function MenuAcciones({ opciones }: { opciones: OpcionAcc[] }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const fuera = (ev: globalThis.MouseEvent) => { if (!ref.current?.contains(ev.target as Node) && !btn.current?.contains(ev.target as Node)) setPos(null); };
+    const tecla = (ev: globalThis.KeyboardEvent) => { if (ev.key === 'Escape') setPos(null); };
+    const cerrar = () => setPos(null);
+    document.addEventListener('mousedown', fuera); document.addEventListener('keydown', tecla);
+    window.addEventListener('scroll', cerrar, true); window.addEventListener('resize', cerrar);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); window.removeEventListener('scroll', cerrar, true); window.removeEventListener('resize', cerrar); };
+  }, [pos]);
+  const abrir = () => {
+    if (pos) { setPos(null); return; }
+    const c = btn.current!.getBoundingClientRect();
+    setPos({ x: c.right, y: c.bottom + 2 });
+  };
+  return (
+    <>
+      <button ref={btn} type="button" className="prd-ico" aria-label="Acciones" title="Acciones" aria-haspopup="menu" aria-expanded={pos != null} onClick={abrir}>⋯</button>
+      {pos && (
+        <div ref={ref} className="prd-menu" role="menu" style={{ left: pos.x, top: pos.y }}>
+          {opciones.map((o) => (
+            <button key={o.clave} type="button" role="menuitem" className={`prd-mop${o.cls ? ` ${o.cls}` : ''}${o.ok ? '' : ' off'}`} aria-disabled={!o.ok} onClick={() => { if (!o.ok) return; setPos(null); o.on(); }}>
+              {o.ico}<span>{o.texto}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function ProgramaMes({ R, selector, verReg, onCerrarReg, onHecho }: { R: RespuestaProduccion; selector?: ReactNode; verReg: boolean; onCerrarReg: () => void; onHecho: () => void }) {
   const puede = usePermisos().editar('PRODUCCION');
   const P = R.programa, mods = R.modificaciones.slice(0, MAX_FILAS);
   const [abierta, setAbierta] = useState<number | null>(null);
-  // Una sola fila en edición a la vez (en cualquiera de las dos tablas)
-  const [ed, setEd] = useState<{ tabla: 'prog' | 'proy'; id: number } | null>(null);
+  // Una sola fila en edición a la vez
+  const [ed, setEd] = useState<{ id: number } | null>(null);
+  const [ini, setIni] = useState<FilaPrograma | null>(null);
+  const [cierre, setCierre] = useState<FilaPrograma | null>(null);
   const [bor, setBor] = useState<Borrador | null>(null);
   const [dlg, setDlg] = useState(false);
   const registro = verReg && (
@@ -370,71 +611,74 @@ function ProgramaMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProducci
       )) : <p className="prd-nota">Sin modificaciones en el mes</p>}
     </VentanaFlotante>
   );
-  if (!P) return <>{registro}<p className="prd-nota" role="status">Sin programa para el mes</p></>;
+  if (!P) return <>{registro}<div className="prd-marco" style={{ padding: 12 }}><span className="prd-mt">Programación por mes</span>{selector}<p className="prd-nota" role="status">Sin programa para el mes</p></div></>;
   const filas = P.filas.slice(0, MAX_FILAS);
   const filaEd = ed ? filas.find((f) => f.loteId === ed.id) ?? null : null;
-  const cambio = filaEd && bor && ed ? cambiosDe(filaEd, bor, ed.tabla) : null;
-  const alLapiz = (tabla: 'prog' | 'proy', r: FilaPrograma) => {
-    if (ed && ed.tabla === tabla && ed.id === r.loteId) { setEd(null); setBor(null); return; }
-    setEd({ tabla, id: r.loteId }); setBor(borradorDe(r));
+  const cambio = filaEd && bor ? cambiosDe(filaEd, bor) : null;
+  const alLapiz = (r: FilaPrograma) => {
+    if (ed && ed.id === r.loteId) { setEd(null); setBor(null); return; }
+    setEd({ id: r.loteId }); setBor(borradorDe(r));
   };
-  const enEd = (tabla: 'prog' | 'proy', r: FilaPrograma) => ed != null && bor != null && ed.tabla === tabla && ed.id === r.loteId;
+  const enEd = (r: FilaPrograma) => ed != null && bor != null && ed.id === r.loteId;
   const poner = (k: keyof Borrador, v: string) => setBor((b) => (b ? { ...b, [k]: v } : b));
-  const acciones = (tabla: 'prog' | 'proy', r: FilaPrograma) => {
-    const e = enEd(tabla, r);
+  const mesTxt = mesNombre(P.mes);
+  const acciones = (r: FilaPrograma) => {
+    const e = enEd(r);
     return (
       <td className="prd-acc">
-        <button type="button" className={`prd-ico${e ? ' on' : ''}`} aria-label="Modificar fila" title="Modificar fila" aria-pressed={e} onClick={() => alLapiz(tabla, r)}><IcoLapiz /></button>
-        <button type="button" className="prd-ico" aria-label="Guardar fila" title="Guardar fila" disabled={!e || !cambio} onClick={() => setDlg(true)}><IcoDisquete /></button>
+        <MenuAcciones opciones={[
+          { clave: 'mod', texto: 'Modificar', ico: <IcoLapiz />, ok: !cerrada(r), on: () => alLapiz(r) },
+          { clave: 'gua', texto: 'Guardar', ico: <IcoDisquete />, ok: e && !!cambio, on: () => setDlg(true) },
+          { clave: 'ini', texto: 'Iniciar', ico: <IcoLanzar />, cls: 'prd-go', ok: r.estado === 'PROGRAMADO', on: () => setIni(r) },
+          { clave: 'cer', texto: 'Cerrar', ico: <IcoDetener />, cls: 'prd-st', ok: r.estado === 'EN_PROCESO', on: () => setCierre(r) },
+        ]} />
       </td>
     );
   };
-  const rc = (tabla: 'prog' | 'proy', r: FilaPrograma) => (enEd(tabla, r) ? 'prd-fed' : undefined);
   return (
     <div className="prd-pm">
       {registro}
       <div className="prd-marco" style={{ padding: 12 }}>
-        <span className="prd-mt">Ver / editar programa del mes</span>
+        <span className="prd-mt">Programación del mes de {mesTxt}</span>{selector}
         <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Programa del mes">
-          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th>{puede && <th>Acción</th>}</tr></thead>
+          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th></tr></thead>
           <tbody>
-            {filas.map((r) => {
-              const e = enEd('prog', r), b = bor as Borrador;
-              return (
-                <tr key={r.loteId} className={rc('prog', r)}>
-                  <td><select className="prd-inp" disabled={!e} aria-label="Línea" value={e ? b.linea : String(r.linea)} onChange={(ev) => poner('linea', ev.target.value)}>{LINEAS.map((n) => <option key={n} value={String(n)}>L{n}</option>)}</select></td>
-                  <td><input className="prd-inp" readOnly={!e} value={e ? b.producto : r.producto} onChange={(ev) => poner('producto', ev.target.value)} aria-label="Producto" /></td>
-                  <td><input className="prd-inp" readOnly={!e} value={e ? b.formato : r.formato} onChange={(ev) => poner('formato', ev.target.value)} aria-label="Formato" /></td>
-                  <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.desde : isoDia(r.desde)} onChange={(ev) => poner('desde', ev.target.value)} aria-label="Desde" /></td>
-                  <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.hasta : isoDia(r.hasta)} onChange={(ev) => poner('hasta', ev.target.value)} aria-label="Hasta" /></td>
-                  <td><input className="prd-inp" readOnly={!e} value={e ? b.m2Meta : fx(r.m2Meta)} onChange={(ev) => poner('m2Meta', ev.target.value)} style={{ textAlign: 'right' }} aria-label="m² meta" /></td>
-                  {puede && acciones('prog', r)}
-                </tr>
-              );
-            })}
+            {filas.map((r) => (
+              <tr key={r.loteId}>
+                <td>L{r.linea}</td><td>{r.producto}</td><td>{r.formato}</td><td>{formatearFecha(r.desde)}</td><td>{formatearFecha(r.hasta)}</td><td className="prd-r">{fx(r.m2Meta)}</td>
+              </tr>
+            ))}
           </tbody>
         </table></div>
       </div>
       <section className="prd-marco" style={{ padding: '16px 12px 12px' }}>
-        <span className="prd-mt">Proyección del programa</span>
-        <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Proyección del programa">
-          <thead><tr><th>Línea</th><th>Producto</th><th className="prd-r">m² stock</th><th className="prd-r">Umbral %</th><th className="prd-r">m² esperados</th><th className="prd-r">Duración estimada</th><th>Fin tentativo</th>{puede && <th>Acción</th>}</tr></thead>
+        <span className="prd-mt">Progreso del mes de {mesTxt}</span>
+        <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Progreso del mes">
+          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th title="Inicio programado">Inicio prog.</th><th title="Inicio real">Inicio real</th><th title="Fin programado">Fin prog.</th><th title="Fin real">Fin real</th><th className="prd-r" title="m² requeridos">m² req.</th><th className="prd-r" title="Umbral (%)">Umbral</th><th className="prd-r" title="m² proyectados">m² proy.</th><th className="prd-r" title="m² reales">m² reales</th><th className="prd-r" title="Diferencia">Dif.</th><th className="prd-c">Estado</th>{puede && <th className="prd-c">Acción</th>}</tr></thead>
           <tbody>
             {filas.map((r) => {
-              const e = enEd('proy', r), b = bor as Borrador;
+              const e = enEd(r), b = bor as Borrador;
               return (
-                <tr key={r.loteId} className={rc('proy', r)}>
-                  <td>L{r.linea}</td><td className="prd-f">{r.producto} {r.formato}</td>
-                  <td className="prd-r"><input className="prd-inp" readOnly={!e} value={e ? b.m2Stock : fx(r.m2Stock)} onChange={(ev) => poner('m2Stock', ev.target.value)} style={{ width: 90, textAlign: 'right' }} aria-label="m² stock" /></td>
-                  <td className="prd-r"><input className="prd-inp" readOnly={!e} value={e ? b.umbral : fx(r.umbralPct)} onChange={(ev) => poner('umbral', ev.target.value)} style={{ width: 60, textAlign: 'right' }} aria-label="Umbral" /></td>
-                  <td className="prd-r">{fx(r.m2Esperados)}</td><td className="prd-r">{r.duracionEstimadaH == null ? '—' : `${fx(r.duracionEstimadaH, 1)} h`}</td><td>{r.finTentativo ? formatearFechaHora(r.finTentativo) : '—'}</td>
-                  {puede && acciones('proy', r)}
+                <tr key={r.loteId} className={e ? 'prd-fed' : undefined}>
+                  <td>L{r.linea}</td><CeldaProducto nombre={r.producto} /><td>{r.formato}</td>
+                  <CeldaFecha v={r.desde} /><CeldaFecha v={r.inicioReal} /><CeldaFecha v={r.hasta} /><CeldaFecha v={r.finReal} />
+                  <td className="prd-r">{cerrada(r) ? fx(r.m2Necesidad ?? r.m2Meta) : <input className="prd-inp" readOnly={!e} value={e ? b.m2Nec : fx(r.m2Necesidad ?? r.m2Meta)} onChange={(ev) => poner('m2Nec', ev.target.value)} style={{ width: 60, textAlign: 'right' }} aria-label="m² requeridos" />}</td>
+                  <td className="prd-r">{cerrada(r) ? fx(r.umbralPct) : <input className="prd-inp" readOnly={!e} value={e ? b.umbral : fx(r.umbralPct)} onChange={(ev) => poner('umbral', ev.target.value)} style={{ width: 36, textAlign: 'right' }} aria-label="Umbral" />}</td>
+                  <CeldasM2 r={r} />
+                  <td className="prd-c"><IcoEstado estado={r.estado} /></td>
+                  {puede && acciones(r)}
                 </tr>
               );
             })}
           </tbody>
         </table></div>
       </section>
+      {ini && (
+        <DialogoClave titulo={`Iniciar el lote ${ini.codigo ?? `L${ini.linea}`}`} textoBoton="Iniciar" conNota={false}
+          onCerrar={() => setIni(null)}
+          onConfirmar={async (clave) => { await accionLote(ini.loteId, 'INICIAR', '', clave, { clave }); setIni(null); onHecho(); }} />
+      )}
+      {cierre && <CierreProgreso fila={cierre} filas={filas} catalogo={R.catalogo} siguientesMes={R.siguientesMes} onCerrar={() => setCierre(null)} onHecho={() => { setCierre(null); onHecho(); }} />}
       {dlg && cambio && (
         <DialogoClave titulo="Guardar cambios de la fila" textoBoton="Guardar"
           onCerrar={() => setDlg(false)}
@@ -630,7 +874,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
           <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setCajaAb(null)} onRango={(d, h) => { salirDelLote(); onRango?.(d, h); }} />
           <Desplegable abierto={pmAb} onAbrir={() => setPmAb((v) => !v)} etiqueta="Programa mes" clase={`frSub${sub === 'pegar' || sub === 'editar' || sub === 'lotes' ? ' on' : ''}`}>
             <button type="button" role="menuitem" className={`enIt${sub === 'pegar' ? ' x' : ''}`} onClick={() => { cambiarSub('pegar'); setPmAb(false); }}>{sub === 'pegar' ? '✓ ' : ''}{puede ? '' : '🔒 '}Pegar programa del mes</button>
-            <button type="button" role="menuitem" className={`enIt${sub === 'editar' ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setPmAb(false); }}>{sub === 'editar' ? '✓ ' : ''}Ver programa del mes</button>
+            <button type="button" role="menuitem" className={`enIt${sub === 'editar' ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setPmAb(false); }}>{sub === 'editar' ? '✓ ' : ''}Programación por mes</button>
             <button type="button" role="menuitem" className={`enIt${sub === 'lotes' ? ' x' : ''}`} onClick={() => { cambiarSub('lotes'); setPmAb(false); }}>{sub === 'lotes' ? '✓ ' : ''}Cerrar lotes del mes</button>
             <button type="button" role="menuitem" className={`enIt${verReg ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setVerReg((v) => !v); setPmAb(false); }}>{verReg ? '✓ ' : ''}Registro de modificaciones del programa</button>
           </Desplegable>
@@ -647,7 +891,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         {sub === 'cal' && <Calendario R={R} lineaSel={lineaProd} />}
         {sub === 'lotes' && <Lotes R={R} onHecho={hecho} lineaSel={lineaProd} onLineaSel={setLineaProd} />}
         {sub === 'pegar' && (puede ? <Pegar onHecho={hecho} /> : <div className="prd-marco" role="status" style={{ padding: 30, textAlign: 'center', color: 'var(--mute)' }}>🔒 {SIN_PERMISO}</div>)}
-        {sub === 'editar' && <ProgramaMes R={R} onHecho={hecho} verReg={verReg} onCerrarReg={() => setVerReg(false)} />}
+        {sub === 'editar' && <ProgramacionPorMes R={R} onHecho={hecho} verReg={verReg} onCerrarReg={() => setVerReg(false)} />}
       </div>
       {sub === 'flujo' && cajaAb && (
         <ListaFlotante caja={cajaAb} etiqueta={`Lotes de la línea ${cajaAb.n}`} dep={lotesCaja.length}>
