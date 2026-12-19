@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
-import type { FilaLote, FilaPrograma, RespuestaProduccion } from '../../contracts/produccion';
-import { formatearDiaMes, formatearFecha, formatearFechaHora, formatearHora } from '../../shared/hora/horaColombia';
+import type { FilaPrograma, RespuestaProduccion } from '../../contracts/produccion';
+import { formatearFecha, formatearFechaHora, formatearHora } from '../../shared/hora/horaColombia';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
-import { accionLote, cargarPrograma, corregirCierreLote, modificarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
+import { accionLote, cargarPrograma, modificarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
 import type { Carga, CambioLotePrograma, FilaCarga } from '../consola/produccion/produccion.service';
 import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
@@ -56,137 +56,6 @@ function Calendario({ R, lineaSel = null }: { R: RespuestaProduccion; lineaSel?:
   );
 }
 
-interface EdCierre { dig: string[]; fin: string }
-const borCierre = (l: FilaLote): EdCierre => ({ dig: (l.digitado ?? [null, null, null]).map((x) => (x == null ? '' : String(x))), fin: isoDia(l.cerradoEn) });
-const numONull = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
-
-const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-/** «agosto», «ago y oct» (dos meses) u «otros meses» (más de dos) a partir de 'AAAA-MM' */
-function etiquetaMeses(ms: string[]): string {
-  const n = (m: string) => Number(m.slice(5, 7)) - 1;
-  if (ms.length === 1) return MES_ES[n(ms[0])] ?? 'otro mes';
-  if (ms.length === 2) return `${(MES_ES[n(ms[0])] ?? '').slice(0, 3)} y ${(MES_ES[n(ms[1])] ?? '').slice(0, 3)}`;
-  return 'otros meses';
-}
-
-/** Recuadro de cierre: lote abierto → cerrar con m² digitados; lote cerrado → corregir (editable solo con `ed`) */
-function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void; ed?: EdCierre | null; setEd?: (v: EdCierre) => void }) {
-  const cerrado = l.version != null;
-  const dg = l.digitado ?? [null, null, null];
-  const cruza = (l.trasladoMeses ?? []).length > 0;
-  const cas = (n: string, v: string | number, unidad: string, extra: { onChange?: (s: string) => void; off?: boolean; texto?: boolean }) => (
-    <label key={n}>{n}<span className="prd-un">
-      <input className="prd-inp" type={extra.texto ? 'text' : 'number'} style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={!extra.onChange} tabIndex={extra.onChange ? undefined : -1} disabled={extra.off}
-        title={extra.off ? PENDIENTE : undefined} onChange={(e) => extra.onChange?.(e.target.value)} />
-      <span className="prd-mk" aria-hidden="true">{unidad}</span>
-    </span></label>
-  );
-  const nom = ['primera', 'segunda', 'rotura'];
-  const editable = cerrado && ed != null && setEd != null;
-  return (
-    <section className="prd-marco" style={{ padding: '16px 12px 12px', margin: '10px 0' }}>
-      <span className="prd-mt">Cierre del lote {l.codigo} · L{l.linea}</span>
-      <div className="prd-frm-fila">
-        {cas('Censados (m²)', l.censado ?? l.m2Censados ?? '', 'm²', {})}
-        {nom.map((n, k) => cerrado
-          ? (editable ? cas(`Digitados · ${n}`, ed.dig[k], 'm²', { onChange: (s) => setEd({ ...ed, dig: ed.dig.map((x, j) => (j === k ? s : x)) }) }) : cas(`Digitados · ${n}`, dg[k] ?? '', 'm²', {}))
-          : cas(`Digitados · ${n}`, dig[k], 'm²', { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
-        {cruza && cas(`kWh de ${etiquetaMeses(l.trasladoMeses)}`, l.kwhTraslado == null ? '' : fx(l.kwhTraslado), 'kWh', { texto: true })}
-        <label>kWh de CEROS<span className="prd-un"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /><span className="prd-mk" aria-hidden="true">kWh</span></span></label>
-        {editable
-          ? <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={ed.fin} readOnly title="La fecha de fin de un lote terminado no se corrige" /></label>
-          : <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={isoDia(l.cerradoEn)} readOnly {...(cerrado ? {} : dis)} /></label>}
-      </div>
-      <div className="prd-row" style={{ marginTop: 10 }}>
-        {!cerrado && <button type="button" className="prd-btn prd-pri" onClick={onCerrar}>Cerrar lote</button>}
-        <span className="prd-nota" style={{ margin: 0 }}>{cerrado ? 'Cada corrección guarda una versión nueva; la anterior queda consultable.' : 'Calidades que no se digiten quedan en NULL.'}</span>
-      </div>
-    </section>
-  );
-}
-
-function Lotes({ R, onHecho, lineaSel = null, onLineaSel }: { R: RespuestaProduccion; onHecho: () => void; lineaSel?: number | null; onLineaSel?: (n: number | null) => void }) {
-  const puede = usePermisos().editar('PRODUCCION');
-  const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
-  const [digs, setDigs] = useState<Record<number, string[]>>({});
-  const [dialogo, setDialogo] = useState<FilaLote | null>(null);
-  // Corrección de un cierre: una sola fila en edición a la vez
-  const [edId, setEdId] = useState<number | null>(null);
-  const [bor, setBor] = useState<EdCierre | null>(null);
-  const [dlgG, setDlgG] = useState(false);
-  const lotes = R.lotes.filter((l) => lineaSel == null || l.linea === lineaSel).slice(0, MAX_FILAS);
-  const lineasDatos = [...new Set(R.lotes.map((l) => l.linea))].sort((a, b) => a - b);
-  const digDe = (l: FilaLote) => digs[l.loteId] ?? ['0', '0', '0'];
-  const filaEd = edId != null ? R.lotes.find((x) => x.loteId === edId) ?? null : null;
-  const orig = filaEd ? borCierre(filaEd) : null;
-  const cambio = !!(orig && bor && (bor.dig.some((x, k) => x !== orig.dig[k])));
-  const alLapiz = (l: FilaLote) => {
-    if (edId === l.loteId) { setEdId(null); setBor(null); return; }
-    setEdId(l.loteId); setBor(borCierre(l));
-  };
-  return (
-    <>
-      <div className="prd-lista prd-scroll">
-        <table className="prd-tabla">
-          <thead><tr><th>Lote</th><th>{onLineaSel ? (
-            <select className="prd-inp prd-selth" aria-label="Línea" value={lineaSel ?? ''} onChange={(e) => onLineaSel(e.target.value === '' ? null : Number(e.target.value))}>
-              <option value="">Línea: todas</option>
-              {lineasDatos.map((n) => <option key={n} value={n}>Línea {n}</option>)}
-            </select>
-          ) : 'Línea'}</th><th>Producto</th><th>Estado</th><th className="prd-r">m² censados</th><th className="prd-r">m² digitados</th><th>Versión del cierre</th><th>Código · tentativa</th><th>Acción</th></tr></thead>
-          <tbody>
-            {lotes.map((l) => {
-              const cerrado = l.version != null;
-              return [
-                <tr key={l.loteId} className={edId === l.loteId ? 'prd-fed' : undefined}>
-                  <td>{l.codigo}</td><td>L{l.linea}</td><td className="prd-f">{l.producto} {l.formato}</td><td>{l.estado}</td>
-                  <td className="prd-r">{fx(l.m2Censados)}</td><td className="prd-r">{fx(l.m2Digitados)}</td>
-                  <td>{l.version == null ? '—' : `v${l.version}${l.corrigeMotivo ? ` · ${l.corrigeMotivo}` : ''}`}</td>
-                  <td className="prd-f" style={{ color: 'var(--mute)' }}>{l.codigo} · tent. {l.finTentativo ? formatearDiaMes(l.finTentativo) : '—'}</td>
-                  <td className="prd-acc">{cerrado ? (
-                    <>
-                      <button type="button" className={`prd-ico${edId === l.loteId ? ' on' : ''}`} aria-label="Modificar cierre" aria-pressed={edId === l.loteId} {...(puede ? { title: 'Modificar cierre' } : conCandado)} onClick={() => alLapiz(l)}><IcoLapiz /></button>
-                      <button type="button" className="prd-ico" aria-label="Guardar cierre" {...(puede ? { title: 'Guardar cierre', disabled: edId !== l.loteId || !cambio } : conCandado)} onClick={() => setDlgG(true)}><IcoDisquete /></button>
-                    </>
-                  ) : (
-                    <button type="button" className="prd-btn" {...(puede ? { disabled: l.tramoAbiertoId == null, title: l.tramoAbiertoId == null ? 'Sin tramo abierto' : undefined } : conCandado)}
-                      onClick={() => setAbiertos({ ...abiertos, [l.loteId]: !abiertos[l.loteId] })}>{puede ? '' : '🔒 '}Cerrar lote…</button>
-                  )}</td>
-                </tr>,
-                cerrado
-                  ? (edId === l.loteId && bor ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={() => {}} onCerrar={() => {}} ed={bor} setEd={setBor} /></td></tr> : null)
-                  : (abiertos[l.loteId] ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={(v) => setDigs({ ...digs, [l.loteId]: v })} onCerrar={() => setDialogo(l)} /></td></tr> : null),
-              ];
-            })}
-            {!lotes.length && <tr><td colSpan={9} className="prd-f" style={{ color: 'var(--mute)' }}>Sin lotes en el período.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {dlgG && filaEd && bor && cambio && (
-        <DialogoClave titulo={`Corregir el cierre del lote ${filaEd.codigo}`} textoBoton="Guardar"
-          onCerrar={() => setDlgG(false)}
-          onConfirmar={async (clave, nota) => {
-            await corregirCierreLote(filaEd.loteId, {
-              digitadoPrimera: numONull(bor.dig[0]), digitadoSegunda: numONull(bor.dig[1]), digitadoRotura: numONull(bor.dig[2]),
-              finReal: null, // el SP no corrige el fin de un lote TERMINADO
-            }, nota, clave);
-            setDlgG(false); setEdId(null); setBor(null);
-            onHecho();
-          }} />
-      )}
-      {dialogo && (
-        <DialogoClave titulo={`Cerrar el lote ${dialogo.codigo}`} textoBoton="Cerrar lote"
-          onCerrar={() => setDialogo(null)}
-          onConfirmar={async (clave, nota) => {
-            const d = digDe(dialogo);
-            await accionLote(dialogo.loteId, 'FINALIZAR', nota, clave, { m2_primera: num(d[0]), m2_segunda: num(d[1]), m2_rotura: num(d[2]) });
-            setDialogo(null);
-            onHecho();
-          }} />
-      )}
-    </>
-  );
-}
 
 /** Fila de la tabla de verificación, en texto tal como irá al backend */
 interface FilaVer { linea: string; producto: string; formato: string; desde: string; hasta: string; m2: string }
@@ -339,11 +208,6 @@ interface Borrador { linea: string; producto: string; formato: string; desde: st
 const txt = (v: number | null): string => (v == null ? '' : String(v));
 const borradorDe = (r: FilaPrograma): Borrador => ({ linea: String(r.linea), producto: r.producto, formato: r.formato, desde: isoDia(r.desde), hasta: isoDia(r.hasta), m2Meta: txt(r.m2Meta), m2Nec: txt(r.m2Necesidad ?? r.m2Meta), umbral: txt(r.umbralPct) });
 /** Solo los campos que cambiaron de esa fila (null si nada cambió) */
-/** Cambia solo el día y conserva la hora original (UTC, 'AAAA-MM-DDTHH:MM:SS' como lo lee el procedimiento) */
-function moverDia(original: string, diaAntes: string, diaNuevo: string): string {
-  const dias = Math.round((Date.parse(`${diaNuevo}T00:00:00Z`) - Date.parse(`${diaAntes}T00:00:00Z`)) / 86400000);
-  return new Date(Date.parse(original) + dias * 86400000).toISOString().slice(0, 19);
-}
 function cambiosDe(r: FilaPrograma, b: Borrador): CambioLotePrograma | null {
   const o = borradorDe(r), c: CambioLotePrograma = { lote_id: r.loteId };
   let n = 0;
@@ -872,14 +736,13 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
             </div>
           </div>
           <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setCajaAb(null)} onRango={(d, h) => { salirDelLote(); onRango?.(d, h); }} />
-          <Desplegable abierto={pmAb} onAbrir={() => setPmAb((v) => !v)} etiqueta="Programa mes" clase={`frSub${sub === 'pegar' || sub === 'editar' || sub === 'lotes' ? ' on' : ''}`}>
+          <Desplegable abierto={pmAb} onAbrir={() => setPmAb((v) => !v)} etiqueta="Programa mes" clase={`frSub${sub === 'pegar' || sub === 'editar' ? ' on' : ''}`}>
             <button type="button" role="menuitem" className={`enIt${sub === 'pegar' ? ' x' : ''}`} onClick={() => { cambiarSub('pegar'); setPmAb(false); }}>{sub === 'pegar' ? '✓ ' : ''}{puede ? '' : '🔒 '}Pegar programa del mes</button>
             <button type="button" role="menuitem" className={`enIt${sub === 'editar' ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setPmAb(false); }}>{sub === 'editar' ? '✓ ' : ''}Programación por mes</button>
-            <button type="button" role="menuitem" className={`enIt${sub === 'lotes' ? ' x' : ''}`} onClick={() => { cambiarSub('lotes'); setPmAb(false); }}>{sub === 'lotes' ? '✓ ' : ''}Cerrar lotes del mes</button>
             <button type="button" role="menuitem" className={`enIt${verReg ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setVerReg((v) => !v); setPmAb(false); }}>{verReg ? '✓ ' : ''}Registro de modificaciones del programa</button>
           </Desplegable>
           <div className="frSubs">
-            {SUBS_PROD.filter(([k]) => k !== 'pegar' && k !== 'editar' && k !== 'lotes').map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>)}
+            {SUBS_PROD.filter(([k]) => k !== 'pegar' && k !== 'editar').map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>)}
           </div>
         </div>
       </EnFranja>
@@ -889,7 +752,6 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         {sub === 'flujo' && <div onClick={alClic} onKeyDown={alTecla} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
         {sub === 'flujo' && loteId != null && <Proceso id={loteId} delMes={R.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteId) ?? null} periodo={periodo} cero={cero} onCero={onCero} />}
         {sub === 'cal' && <Calendario R={R} lineaSel={lineaProd} />}
-        {sub === 'lotes' && <Lotes R={R} onHecho={hecho} lineaSel={lineaProd} onLineaSel={setLineaProd} />}
         {sub === 'pegar' && (puede ? <Pegar onHecho={hecho} /> : <div className="prd-marco" role="status" style={{ padding: 30, textAlign: 'center', color: 'var(--mute)' }}>🔒 {SIN_PERMISO}</div>)}
         {sub === 'editar' && <ProgramacionPorMes R={R} onHecho={hecho} verReg={verReg} onCerrarReg={() => setVerReg(false)} />}
       </div>

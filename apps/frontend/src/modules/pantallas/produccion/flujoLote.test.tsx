@@ -39,10 +39,10 @@ describe('Flujo: cajetín, botones y flecha', () => {
     expect(f.textContent).toContain('Todas las líneas');
     expect(f.querySelectorAll('.prdCajas > div')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /^Fechas: julio 2026/ }).textContent).toBe('julio 2026 ▾');
-    for (const n of ['Calendario', 'Lotes y cierre', 'Pegar programa', 'Programa del mes', 'Flujo']) {
-      const enMenu = n === 'Programa del mes' || n === 'Pegar programa' || n === 'Lotes y cierre';
+    for (const n of ['Calendario', 'Pegar programa', 'Programa del mes', 'Flujo']) {
+      const enMenu = n === 'Programa del mes' || n === 'Pegar programa';
       fireEvent.click(screen.getByRole('button', { name: enMenu ? /^Programa mes/ : n }));
-      if (enMenu) fireEvent.click(screen.getByRole('menuitem', { name: n === 'Programa del mes' ? /Programación por mes/ : n === 'Lotes y cierre' ? /Cerrar lotes del mes/ : /Pegar programa del mes/ }));
+      if (enMenu) fireEvent.click(screen.getByRole('menuitem', { name: n === 'Programa del mes' ? /Programación por mes/ : /Pegar programa del mes/ }));
       expect(norm(f.innerHTML).replace(/ aria-expanded="(true|false)"/g, '').replace(/ ▾/g, '')).toBe(norm(igual).replace(/ aria-expanded="(true|false)"/g, '').replace(/ ▾/g, ''));
       expect(f.textContent).not.toMatch(/Confirmado|Nuevo|Abrir lote|Programa\s*Filas|Modificaciones|Abierto|Cerrado/);
     }

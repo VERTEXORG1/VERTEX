@@ -8,6 +8,8 @@
 ## Siguiente conversación (19/12/2026, 7.ª) · después de Producción
 - Producción quedó cerrada hasta la regulación final (usuario, 19/12). Commit `0fa8b16` (3.ª a 6.ª conversación), **sin push ni despliegue**.
 - Pendiente con orden expresa: push y despliegue al servidor (antes, revisar en localhost:5173 lo que afecta a Cloudflare: `apps/frontend`; la base del servidor necesita V093 y los procedimientos de dec. 121, con «sí»).
+- 19/12 (7.ª): retirada la vista «Cerrar lotes del mes» del menú «Programa mes» (frontend; sin commit). Cierre único: ■ de «Progreso del mes». Se perdió la corrección de cierres antiguos (lápiz); la ruta `/lotes/:id/cierre` sigue. Pruebas de pantallas 404/404.
+- `moverDia` (sin uso desde `0fa8b16`) borrada: `tsc -b` pasa de nuevo.
 - Tarea: preguntar al usuario qué sigue (otra pestaña del plan S4/S5 o el despliegue); primero cuatro líneas y esperar «sí».
 
 ## Siguiente conversación (19/12/2026, 6.ª, anterior) · PROGRAMA DEL MES: lote cerrado bloqueado y columnas m² proyectados / m² reales

@@ -6,7 +6,7 @@ vi.mock('./prod.service', async (o) => ({ ...(await o<typeof import('./prod.serv
 vi.mock('../../consola/produccion/produccion.service', () => ({
   validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn(), modificarPrograma: vi.fn(), corregirCierreLote: vi.fn(),
 }));
-import { accionLote, corregirCierreLote, modificarPrograma, validarPrograma } from '../../consola/produccion/produccion.service';
+import { accionLote, modificarPrograma, validarPrograma } from '../../consola/produccion/produccion.service';
 import { fetchLote } from './prod.service';
 import { ProduccionVista as Vista } from '../PantallaProduccion';
 import { ContextoPermisos, construirPermisos } from '../../auth/permisos';
@@ -41,7 +41,7 @@ const DATOS: RespuestaProduccion = {
 type PV = Parameters<typeof Vista>[0];
 const ProduccionVista = (p: PV) => <FranjaProvider><RanuraFranja /><Vista {...p} /></FranjaProvider>;
 const sub = (n: string) => {
-  const menu: Record<string, RegExp> = { 'Programa del mes': /Programación por mes/, 'Pegar programa': /^Pegar programa del mes/, '🔒 Pegar programa': /^🔒 Pegar programa del mes/, 'Lotes y cierre': /Cerrar lotes del mes/ };
+  const menu: Record<string, RegExp> = { 'Programa del mes': /Programación por mes/, 'Pegar programa': /^Pegar programa del mes/, '🔒 Pegar programa': /^🔒 Pegar programa del mes/ };
   if (menu[n]) { fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ })); fireEvent.click(screen.getByRole('menuitem', { name: menu[n] })); return; }
   fireEvent.click(screen.getByRole('button', { name: n }));
 };
@@ -85,78 +85,6 @@ describe('Producción (boceto con datos reales)', () => {
     sub('Calendario');
     expect(screen.getByText('Guardar periodo').hasAttribute('disabled')).toBe(true);
   });
-  it('Lotes y cierre: filas reales, botones pendientes y Cerrar lote con los m² digitados', async () => {
-    vi.mocked(accionLote).mockResolvedValue({ estado: 'TERMINADO', tramo_numero: 1 });
-    render(<ProduccionVista datos={DATOS} />);
-    sub('Lotes y cierre');
-    expect(screen.getByText('L2-2606-09')).toBeTruthy();
-    expect(screen.getByText('v2 · corrige rotura')).toBeTruthy();
-    expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Abrir lote');
-    expect(screen.queryByText('Corregir cierre…')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Modificar cierre'));
-    expect(screen.queryByText('Guardar versión nueva')).toBeNull();
-    expect(screen.queryByLabelText('Versión')).toBeNull();
-    const cen = screen.getByLabelText('Censados (m²)') as HTMLInputElement;
-    expect(cen.readOnly).toBe(true);
-    expect(cen.value).toBe('18420');
-    expect(screen.getByLabelText('kWh de agosto')).toBeTruthy();
-    expect((screen.getByLabelText('kWh de agosto') as HTMLInputElement).value).toBe('3.840');
-    expect((screen.getByLabelText('kWh de agosto') as HTMLInputElement).readOnly).toBe(true);
-    expect(screen.queryByText(/calculado/)).toBeNull();
-    expect((screen.getByLabelText('Digitados · primera') as HTMLInputElement).readOnly).toBe(false);
-    fireEvent.click(screen.getByLabelText('Modificar cierre'));
-    expect(screen.queryByLabelText('Digitados · primera')).toBeNull();
-    fireEvent.click(screen.getByText('Cerrar lote…'));
-    fireEvent.change(screen.getByLabelText('Digitados · primera'), { target: { value: '150' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar lote' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-  });
-  it('Lote de un mes: sin casilla de traslado', () => {
-    const d = { ...DATOS, lotes: [{ ...DATOS.lotes[1], trasladoMeses: [], kwhTraslado: null }] };
-    render(<ProduccionVista datos={d} />);
-    sub('Lotes y cierre');
-    fireEvent.click(screen.getByLabelText('Modificar cierre'));
-    expect(screen.queryByLabelText(/^kWh de (?!CEROS)/)).toBeNull();
-  });
-  it('Corregir cierre: disquete apagado sin cambios; con cambio pide motivo y envía el cuerpo', async () => {
-    vi.mocked(corregirCierreLote).mockResolvedValue({ version: 3 });
-    render(<ProduccionVista datos={DATOS} />);
-    sub('Lotes y cierre');
-    const disq = screen.getByLabelText('Guardar cierre') as HTMLButtonElement;
-    expect(disq.disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('Modificar cierre'));
-    expect(disq.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Digitados · segunda'), { target: { value: '9' } });
-    fireEvent.change(screen.getByLabelText('Fecha fin'), { target: { value: '2026-07-12' } });
-    expect(disq.disabled).toBe(false);
-    fireEvent.click(disq);
-    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'secreta' } });
-    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'corrige segunda' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(corregirCierreLote).toHaveBeenCalledWith(8,
-      { digitadoPrimera: 1, digitadoSegunda: 9, digitadoRotura: 3, finReal: null }, 'corrige segunda', 'secreta'));
-  });
-  it('La línea elegida en Flujo llega filtrada a Lotes y cierre (con desplegable) y resaltada en Calendario', () => {
-    const D2: RespuestaProduccion = { ...DATOS, lotes: [...DATOS.lotes, { ...DATOS.lotes[0], loteId: 9, codigo: 'L3-2607-01', linea: 3 }] };
-    const { container } = render(<ProduccionVista datos={D2} />);
-    sub('Lotes y cierre');
-    expect(screen.getByText('L3-2607-01')).toBeTruthy(); // sin línea elegida, todo se ve
-    sub('Flujo');
-    fireEvent.click(container.querySelector('[data-linea="2"]') as Element);
-    sub('Calendario');
-    expect(container.querySelector('.prd-lsel')).toBeTruthy();
-    expect(container.querySelector('[data-cal-linea="3"]')?.getAttribute('opacity')).toBe('.3');
-    sub('Lotes y cierre');
-    expect(screen.queryByText('L3-2607-01')).toBeNull();
-    expect(screen.getByText('L2-2606-09')).toBeTruthy();
-    const sel = screen.getByLabelText('Línea') as HTMLSelectElement;
-    expect(sel.value).toBe('2');
-    fireEvent.change(sel, { target: { value: '3' } });
-    expect(screen.getByText('L3-2607-01')).toBeTruthy();
-    expect(screen.queryByText('L2-2606-09')).toBeNull();
-    fireEvent.change(sel, { target: { value: '' } });
-    expect(screen.getByText('L2-2606-09')).toBeTruthy();
-  });
   it('Pegar programa: sin «Pegar ejemplo» ni «Aún sin filas»; Verificar programa arma la tabla y el disquete re-verifica con fechas dd/mm/aaaa', async () => {
     vi.mocked(validarPrograma).mockResolvedValue({ resumen: { filas: 1, validas: 1, con_aviso: 0, rechazadas: 0, codigo_desde: null, codigo_hasta: null, cargadas: 0 }, filas: [{ fila: 1, producto: 'Kalahari', formato: '60×60', linea_txt: '1', inicio: null, fin: null, inicio_txt: '2026-12-01', fin_txt: '2026-12-20', m2: 25350, m2_txt: null, estado: 'VALIDA', mensaje: null, codigo: null }] });
     render(<ProduccionVista datos={DATOS} />);
@@ -188,10 +116,6 @@ describe('Producción (boceto con datos reales)', () => {
     sub('🔒 Pegar programa');
     expect(screen.getByRole('status').textContent).toBe('🔒 Tu rol no tiene los permisos necesarios para acceder a esta información.');
     expect(screen.queryByLabelText('Programa')).toBeNull();
-    sub('Lotes y cierre');
-    const bs = screen.getAllByRole('button', { name: /Cerrar lote…|Modificar cierre|Guardar cierre/ }) as HTMLButtonElement[];
-    expect(bs.length).toBeGreaterThan(0);
-    for (const b of bs) expect([b.disabled, b.textContent === '' || b.textContent?.startsWith('🔒'), b.title]).toEqual([true, true, 'Tu rol no tiene los permisos necesarios para acceder a esta información.']);
     sub('Calendario');
     expect((screen.getByRole('button', { name: '🔒 Guardar periodo' }) as HTMLButtonElement).disabled).toBe(true);
     sub('Programa del mes');
@@ -374,7 +298,7 @@ describe('Producción (boceto con datos reales)', () => {
       modificaciones: [{ cuando: '2026-07-05T15:00:00Z', quien: 'ing.perez', motivo: 'cambio de pedido', cambio: 'L2 Kalahari: m² meta 100 → 120' }] } as RespuestaProduccion;
     render(<ProduccionVista datos={D} />);
     fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace('🔒 ', ''))).toEqual(['Pegar programa del mes', 'Programación por mes', 'Cerrar lotes del mes', 'Registro de modificaciones del programa']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace('🔒 ', ''))).toEqual(['Pegar programa del mes', 'Programación por mes', 'Registro de modificaciones del programa']);
     expect(screen.queryByRole('button', { name: 'Pegar programa' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: /Registro de modificaciones/ }));
     const fila = screen.getByRole('button', { name: /m² meta 100 → 120/ });
