@@ -105,7 +105,7 @@ BEGIN
 
     -- 6) cierres del lote; la version mas alta es la que vale
     SELECT c.version, c.corrige_motivo,
-           c.m2_censado_primera, c.m2_censado_segunda, c.m2_censado_tercera, c.m2_censado_rotura,
+           c.m2_censado,
            c.m2_digitado_primera, c.m2_digitado_segunda, c.m2_digitado_tercera, c.m2_digitado_rotura,
            c.kwh_ceros, c.horas_marcha_ceros, c.ceros_usados, c.nota, u.username AS cerrado_por, c.cerrado_en
     FROM produccion.CierresLote c

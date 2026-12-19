@@ -49,7 +49,7 @@ export interface FilaFlujo {
   /** Lote de la línea con mayor solape con el período (inicio_real/fin_real; si no hay real, inicio_prog/fin_prog);
    *  null si ninguno */
   lote: LoteFlujo | null;
-  /** m² por calidad del lote en los meses del período: cierre censado (última versión) si está cerrado;
+  /** m² por calidad del lote en los meses del período: m² digitados del cierre (última versión) si está cerrado;
    *  si no, ProduccionTramoM2 sumado; si ninguno, [m2 de ProduccionLoteMes, null, null, null]; null sin lote */
   m2: M2Calidades | null;
   /** m² totales (Σ m2 no nulos); null sin lote o si todos son null */
@@ -118,12 +118,13 @@ export interface FilaLote {
   producto: string;
   formato: string;
   estado: string;
-  /** Σ m² censados de la última versión del cierre; si no hay cierre, Σ ProduccionLoteMes.m2 de los meses; null si nada */
+  /** m² censados (total del sensor) de la última versión del cierre; si no hay cierre, Σ ProduccionLoteMes.m2 de los meses; null si nada */
   m2Censados: number | null;
   /** Σ m² digitados de la última versión del cierre; null sin cierre */
   m2Digitados: number | null;
-  /** Calidades del cierre (para el formulario de corrección); null sin cierre */
-  censado: M2Calidades | null;
+  /** Total censado del cierre (m2_censado, sin calidad); null sin cierre */
+  censado: number | null;
+  /** Digitados por calidad del cierre (para el formulario de corrección); null sin cierre */
   digitado: M2Calidades | null;
   kwhCeros: number | null; // ProduccionLoteCierre.kwh_ceros
   version: number | null;

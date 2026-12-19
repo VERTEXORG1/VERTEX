@@ -27,8 +27,8 @@ const lote = (extra: object = {}) => ({
 const mes = { lote_id: 158, mes: D('2026-07-01T00:00:00Z'), m2: 180000, kwh: 2435.803 };
 const cierre = {
   lote_id: 158, version: 1, corrige_motivo: null,
-  m2_censado_primera: 162000, m2_censado_segunda: 16200, m2_censado_rotura: 1800,
-  m2_digitado_primera: 162000, m2_digitado_segunda: null, m2_digitado_rotura: 1800,
+  m2_censado: 180000,
+  m2_digitado_primera: 162000, m2_digitado_segunda: 16200, m2_digitado_rotura: 1800,
   kwh_ceros: 2435.803, cerrado_en: D('2026-07-21T14:00:00Z'),
 };
 const cal = (linea: number, estado: string, desde = '2026-07-01T05:00:00Z', hasta: string | null = null) =>
@@ -151,7 +151,7 @@ describe('cálculos', () => {
 
   it('lote de «Lotes y cierre» y programa', async () => {
     const r = await leerProduccionC3({ desde: DESDE, hasta: HASTA }, AHORA);
-    expect(r.lotes[0]).toMatchObject({ loteId: 158, linea: 2, m2Censados: 180000, m2Digitados: 163800, censado: [162000, 16200, 1800], version: 1, kwhCeros: 2435.803 });
+    expect(r.lotes[0]).toMatchObject({ loteId: 158, linea: 2, m2Censados: 180000, m2Digitados: 180000, censado: 180000, digitado: [162000, 16200, 1800], version: 1, kwhCeros: 2435.803 });
     expect(r.programa).toMatchObject({ programaId: 25, mes: '2026-07', fechaLanzamiento: '2026-06-26', turnosDia: 3 });
     expect(r.programa?.filas[0]).toMatchObject({ loteId: 158, m2Meta: 180000, ppm: null });
     repo.leerPrograma.mockResolvedValue(null);

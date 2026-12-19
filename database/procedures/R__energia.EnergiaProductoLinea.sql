@@ -4,7 +4,7 @@ GO
 -- ============================================================
 -- R__energia.EnergiaProductoLinea.sql  (F07, esquema v2; version de dbo.vw_EnergiaProductoLinea de V034)
 -- ESCRITA, SIN APLICAR. Por producto, formato, sistema (antes linea) y MES DEL CORTE: lotes, lotes corregidos (cierre version > 1), kWh de los CEROS, horas de marcha de los CEROS,
--- m2 por calidad (lo censado del cierre repartido por la parte de m2 que cayo en el mes), m2_total, kwh_por_m2 y ceros_usados. Mismas columnas; linea_id -> sistema_id.
+-- m2 por calidad (lo DIGITADO del cierre (V092: el censado es un solo total) repartido por la parte de m2 que cayo en el mes), m2_total, kwh_por_m2 y ceros_usados. Mismas columnas; linea_id -> sistema_id.
 -- CAMBIO: ProduccionLoteMes ya no es tabla. kwh, horas_marcha y ceros salen de produccion.LoteEquipoMes (solo equipos CERO; hay fila por lote x mes x equipo con lecturas);
 --   m2 del mes = piezas del nodo con sensor (red.LecturasNodo5Min, instante > inicio y <= fin del trozo de cada corrida dentro del mes 05:00 UTC a 05:00 UTC) x area_m2, igual que produccion.corte_mes.
 --   El m2 se calcula al consultar (puede ser pesado en meses largos). Incluye lotes aun abiertos. REVERSA: DROP VIEW energia.EnergiaProductoLinea;
@@ -42,10 +42,10 @@ SELECT l.producto_id, pr.nombre AS producto, l.formato_id, f.codigo AS formato, 
        lotes_corregidos = SUM(CASE WHEN c.version > 1 THEN 1 ELSE 0 END),
        kwh              = SUM(lm.kwh),
        horas_marcha     = SUM(lm.horas_marcha),
-       m2_primera       = SUM(c.m2_censado_primera * s.parte),
-       m2_segunda       = SUM(c.m2_censado_segunda * s.parte),
-       m2_tercera       = SUM(c.m2_censado_tercera * s.parte),
-       m2_rotura        = SUM(c.m2_censado_rotura * s.parte),
+       m2_primera       = SUM(c.m2_digitado_primera * s.parte),
+       m2_segunda       = SUM(c.m2_digitado_segunda * s.parte),
+       m2_tercera       = SUM(c.m2_digitado_tercera * s.parte),
+       m2_rotura        = SUM(c.m2_digitado_rotura * s.parte),
        m2_total         = SUM(lm.m2),
        kwh_por_m2       = CAST(SUM(lm.kwh) / NULLIF(SUM(lm.m2), 0) AS DECIMAL(12, 4)),
        ceros_usados     = SUM(CAST(lm.ceros AS INT))

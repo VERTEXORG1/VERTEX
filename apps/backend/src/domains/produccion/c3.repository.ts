@@ -27,7 +27,7 @@ export interface FilaCierre {
   lote_id: number;
   version: number;
   corrige_motivo: string | null;
-  m2_censado_primera: number | null; m2_censado_segunda: number | null; m2_censado_rotura: number | null;
+  m2_censado: number | null;
   m2_digitado_primera: number | null; m2_digitado_segunda: number | null; m2_digitado_rotura: number | null;
   kwh_ceros: number | null;
   cerrado_en: Date | null;
@@ -71,7 +71,7 @@ SELECT lote_id, mes, m2, kwh FROM produccion.LoteMes WHERE mes >= @mes_desde AND
 
 const SQL_CIERRES = `
 SELECT lote_id, version, corrige_motivo,
-       m2_censado_primera, m2_censado_segunda, m2_censado_rotura,
+       m2_censado,
        m2_digitado_primera, m2_digitado_segunda, m2_digitado_rotura,
        kwh_ceros, cerrado_en
 FROM (SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.lote_id ORDER BY c.version DESC) AS rn FROM produccion.CierresLote c) x

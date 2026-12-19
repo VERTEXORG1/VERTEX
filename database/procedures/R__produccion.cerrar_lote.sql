@@ -5,7 +5,7 @@ GO
 -- ============================================================
 -- R__produccion.cerrar_lote.sql  (F07, esquema v2; version de R__sp_vx_produccion_lote_cerrar.sql)
 -- ESCRITA, SIN APLICAR. Cierre de un lote TERMINADO (m2 censados y digitados, kWh de los CEROS, horas de marcha, CEROS usados; ProduccionLoteCierre inmutable, correccion = version nueva).
--- Mismos parametros, reglas, errores (50400/50403/50404/50409) y 4 resultados. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_LOTE_CERRAR. Con @fin_real: cierra la corrida abierta,
+-- V092: UN SOLO m2_censado (sin parametros censados por calidad; sale del conteo del sensor en el corte). Mismos demas parametros, reglas, errores (50400/50403/50404/50409) y 4 resultados. Pestana PRODUCCION con nivel EDITAR (el ADMINISTRADOR siempre; V088). Audita PROD_LOTE_CERRAR. Con @fin_real: cierra la corrida abierta,
 -- la sella (produccion.confirmar_horas_corridas), pasa el lote a TERMINADO y deja las fechas en produccion.HistorialPlanes (tipo LOTE).
 -- CAMBIOS: tablas -> v2 (ProduccionTramos+TramoM2 -> CorridasLote; ProduccionLoteFechas -> HistorialPlanes tipo LOTE; CompilacionesMensuales -> retencion.ArchivosMensuales tipo COMPILACION;
 --   ProduccionLoteEquipo sin equipo_id guid); linea_id -> sistema_id; modo demo -> sistema.modo_demo_activo(); auditoria -> seguridad.Auditoria.
@@ -19,10 +19,6 @@ GO
 CREATE OR ALTER PROCEDURE produccion.cerrar_lote
     @actor_id             UNIQUEIDENTIFIER,
     @lote_id              INT,
-    @m2_censado_primera   DECIMAL(12, 2),
-    @m2_censado_segunda   DECIMAL(12, 2),
-    @m2_censado_rotura    DECIMAL(12, 2),
-    @m2_censado_tercera   DECIMAL(12, 2) = NULL,
     @nota                 NVARCHAR(500) = NULL,
     @corrige_motivo       NVARCHAR(300) = NULL,
     @ip_origen            VARCHAR(45) = NULL,
@@ -48,11 +44,9 @@ BEGIN
         THROW 50400, N'La fuente DETECTADO esta reservada: por ahora la hora real se digita (DIGITADO).', 1;
     IF @fuente <> 'DIGITADO'
         THROW 50400, N'Fuente de la hora real no valida: DIGITADO.', 1;
-    IF @m2_censado_primera IS NULL OR @m2_censado_segunda IS NULL OR @m2_censado_rotura IS NULL
-       OR @m2_censado_primera < 0 OR @m2_censado_segunda < 0 OR @m2_censado_rotura < 0 OR @m2_censado_tercera < 0
-       OR @m2_digitado_primera < 0 OR @m2_digitado_segunda < 0 OR @m2_digitado_rotura < 0 OR @m2_digitado_tercera < 0
-        THROW 50400, N'Digita los m2 censados de primera, segunda y rotura (cero o mas).', 1;
-    IF @m2_censado_tercera > 0 OR @m2_digitado_tercera > 0
+    IF @m2_digitado_primera < 0 OR @m2_digitado_segunda < 0 OR @m2_digitado_rotura < 0 OR @m2_digitado_tercera < 0
+        THROW 50400, N'Los m2 digitados de primera, segunda y rotura deben ser cero o mas.', 1;
+    IF @m2_digitado_tercera > 0
         THROW 50400, N'La calidad tercera no existe: solo primera, segunda y rotura.', 1;
 
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());
@@ -159,13 +153,16 @@ BEGIN
           FROM produccion.CorridasLote t CROSS APPLY produccion.calcular_corrida_por_cero(t.tramo_id) c WHERE t.lote_id = @lote_id
           GROUP BY c.tramo_id, c.equipo_num, c.caja_num) m;
 
+    -- Censado = un solo total: lo que conto el sensor de piezas x area (suma de m2 del corte de cada mes del lote); el sensor no conoce la calidad. NULL si no hay conteo.
+    DECLARE @m2_censado DECIMAL(12, 2) = (SELECT CAST(SUM(lm.m2) AS DECIMAL(12, 2)) FROM #corte_mes lm WHERE lm.lote_id = @lote_id);
+
     INSERT INTO produccion.CierresLote
-        (lote_id, version, corrige_motivo, m2_censado_primera, m2_censado_segunda, m2_censado_tercera, m2_censado_rotura,
+        (lote_id, version, corrige_motivo, m2_censado,
          m2_digitado_primera, m2_digitado_segunda, m2_digitado_tercera, m2_digitado_rotura,
          kwh_ceros, horas_marcha_ceros, ceros_usados, nota, cerrado_por, cerrado_en)
     VALUES
-        (@lote_id, @version, CASE WHEN @prev IS NULL THEN NULL ELSE @corrige_motivo END, @m2_censado_primera, @m2_censado_segunda,
-         @m2_censado_tercera, @m2_censado_rotura, @m2_digitado_primera, @m2_digitado_segunda, @m2_digitado_tercera, @m2_digitado_rotura,
+        (@lote_id, @version, CASE WHEN @prev IS NULL THEN NULL ELSE @corrige_motivo END, @m2_censado,
+         @m2_digitado_primera, @m2_digitado_segunda, @m2_digitado_tercera, @m2_digitado_rotura,
          @kwh, @horas, @ceros, @nota, @actor_id, @ahora);
 
     -- Sello lote x mes x equipo (los meses ya archivados los sello el cierre de mes)
@@ -181,8 +178,7 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM produccion.LoteEquipoMes pe
                       WHERE pe.lote_id = @lote_id AND pe.mes = x.mes AND pe.equipo_num = x.equipo_num);
 
-    DECLARE @despues NVARCHAR(MAX) = (SELECT @version AS version, @m2_censado_primera AS censado_primera, @m2_censado_segunda AS censado_segunda,
-                                             @m2_censado_tercera AS censado_tercera, @m2_censado_rotura AS censado_rotura,
+    DECLARE @despues NVARCHAR(MAX) = (SELECT @version AS version, @m2_censado AS m2_censado,
                                              @kwh AS kwh_ceros, @horas AS horas_marcha_ceros, @ceros AS ceros_usados
                                       FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     IF @fin_real IS NOT NULL
@@ -193,13 +189,13 @@ BEGIN
     COMMIT TRANSACTION;
 
     SELECT c.lote_id, @codigo AS codigo, c.version,
-           c.m2_censado_primera, c.m2_censado_segunda, c.m2_censado_tercera, c.m2_censado_rotura,
+           c.m2_censado,
            c.m2_digitado_primera, c.m2_digitado_segunda, c.m2_digitado_tercera, c.m2_digitado_rotura,
-           CAST(100.0 * ((c.m2_censado_primera + c.m2_censado_segunda + ISNULL(c.m2_censado_tercera, 0))
-                         - (c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0)))
-                / NULLIF(c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0), 0) AS DECIMAL(9, 2)) AS diferencia_pct,
+           CAST(100.0 * (c.m2_censado
+                         - (c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0) + c.m2_digitado_rotura))
+                / NULLIF(c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0) + c.m2_digitado_rotura, 0) AS DECIMAL(9, 2)) AS diferencia_pct,
            c.kwh_ceros, c.horas_marcha_ceros, c.ceros_usados,
-           CAST(c.kwh_ceros / NULLIF(c.m2_censado_primera + c.m2_censado_segunda + ISNULL(c.m2_censado_tercera, 0), 0) AS DECIMAL(12, 4)) AS kwh_por_m2,
+           CAST(c.kwh_ceros / NULLIF(c.m2_censado, 0) AS DECIMAL(12, 4)) AS kwh_por_m2,
            c.cerrado_en,
            mc.m2_corte_total,
            CAST(c.m2_digitado_primera + c.m2_digitado_segunda + ISNULL(c.m2_digitado_tercera, 0) AS DECIMAL(14, 2)) AS m2_clasificado,

@@ -296,7 +296,7 @@ describe('texto pegado (TSV)', () => {
 
 describe('POST /lotes/:id/cierre', () => {
   const ruta = '/api/produccion/lotes/9/cierre';
-  const ok = { censadoPrimera: 100.5, censadoSegunda: 20, censadoRotura: 0, digitadoPrimera: 90, digitadoSegunda: null, digitadoRotura: 1, finReal: null, motivo: 'Se corrige el conteo de primera', password_actual: 'x' };
+  const ok = { digitadoPrimera: 90, digitadoSegunda: null, digitadoRotura: 1, finReal: null, motivo: 'Se corrige el conteo de primera', password_actual: 'x' };
 
   it('401 sin token y 403 sin EDITAR', async () => {
     expect((await request(app).post(ruta).send(ok)).status).toBe(401);
@@ -306,8 +306,7 @@ describe('POST /lotes/:id/cierre', () => {
   it('400 con cuerpo malo, sin gastar la clave', async () => {
     for (const b of [
       { ...ok, motivo: 'corto' },
-      { ...ok, censadoPrimera: -1 },
-      { ...ok, censadoRotura: undefined },
+      { ...ok, digitadoPrimera: -1 },
       { ...ok, digitadoSegunda: 'x' },
       { ...ok, finReal: '18/12/2026' },
     ])
@@ -332,9 +331,7 @@ describe('POST /lotes/:id/cierre', () => {
     expect(llamadas()[0]).toBe('produccion.cerrar_lote');
     expect(parametro(0, 'actor_id')).toBe(ACTOR);
     expect(parametro(0, 'lote_id')).toBe(9);
-    expect(parametro(0, 'm2_censado_primera')).toBe(100.5);
-    expect(parametro(0, 'm2_censado_segunda')).toBe(20);
-    expect(parametro(0, 'm2_censado_rotura')).toBe(0);
+    expect(parametro(0, 'm2_censado_primera')).toBeUndefined();
     expect(parametro(0, 'm2_digitado_primera')).toBe(90);
     expect(parametro(0, 'm2_digitado_segunda')).toBeNull();
     expect(parametro(0, 'm2_digitado_rotura')).toBe(1);

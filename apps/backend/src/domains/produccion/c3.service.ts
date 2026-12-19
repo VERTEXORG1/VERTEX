@@ -115,12 +115,11 @@ export function cerosDe(filas: FilaCeroLote[], loteId: number): { cero: string; 
     .sort((a, b) => (b.kwh ?? -Infinity) - (a.kwh ?? -Infinity) || a.cero.localeCompare(b.cero));
 }
 
-const censado = (c: FilaCierre): M2Calidades => [num(c.m2_censado_primera), num(c.m2_censado_segunda), num(c.m2_censado_rotura)];
 const digitado = (c: FilaCierre): M2Calidades => [num(c.m2_digitado_primera), num(c.m2_digitado_segunda), num(c.m2_digitado_rotura)];
 
-/** m² por calidad: cierre censado; si no, tramos; si no, [m2 de LoteMes, null, null]. */
+/** m² por calidad: cierre (digitados; el sensor no conoce la calidad); si no, tramos; si no, [m2 de LoteMes, null, null]. */
 export function m2DelLote(cierre: FilaCierre | undefined, tramos: FilaTramoM2 | undefined, meses: FilaLoteMes[], enCurso: number | null = null): M2Calidades {
-  if (cierre) return censado(cierre);
+  if (cierre) return digitado(cierre);
   if (tramos) {
     const q: M2Calidades = [num(tramos.primera), num(tramos.segunda), num(tramos.rotura)];
     if (q.some((x) => x !== null)) return q;
@@ -391,9 +390,9 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
     const c = cierreDe.get(l.lote_id);
     return {
       loteId: l.lote_id, codigo: l.codigo, linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '', estado: l.estado,
-      m2Censados: c ? suma(censado(c)) : (ini(l)! >= mesDesde ? m2EnCurso.get(l.lote_id) : null) ?? suma(mesesDe(l.lote_id).map((m) => num(m.m2))),
+      m2Censados: c ? num(c.m2_censado) : (ini(l)! >= mesDesde ? m2EnCurso.get(l.lote_id) : null) ?? suma(mesesDe(l.lote_id).map((m) => num(m.m2))),
       m2Digitados: c ? suma(digitado(c)) : null,
-      censado: c ? censado(c) : null,
+      censado: c ? num(c.m2_censado) : null,
       digitado: c ? digitado(c) : null,
       kwhCeros: c ? num(c.kwh_ceros) : null,
       version: c ? c.version : null,

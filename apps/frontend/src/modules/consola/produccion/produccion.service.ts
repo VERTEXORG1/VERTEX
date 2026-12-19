@@ -183,11 +183,8 @@ export interface CambioLotePrograma {
 export const modificarPrograma = (programaId: number, motivo: string, password_actual: string, cambios: CambioLotePrograma[]) =>
   llamarAdmin<unknown>(`/api/produccion/programa/${programaId}`, { method: 'PUT', body: { motivo, password_actual, cambios } });
 
-/** Corrección de un cierre de lote: crea una versión nueva (censados tal cual del cierre vigente; motivo 10–300 caracteres) */
+/** Corrección de un cierre de lote: crea una versión nueva (solo digitados y fecha; el censado es un total del sensor; motivo 10–300 caracteres) */
 export interface CuerpoCierre {
-  censadoPrimera: number | null;
-  censadoSegunda: number | null;
-  censadoRotura: number | null;
   digitadoPrimera: number | null;
   digitadoSegunda: number | null;
   digitadoRotura: number | null;

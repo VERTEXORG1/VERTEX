@@ -267,8 +267,6 @@ function m2Cierre(v: unknown, obligatorio: boolean): number | null | undefined {
 }
 
 function leerCierre(b: Record<string, unknown>): svc.DatosCierre | string {
-  const cp = m2Cierre(b.censadoPrimera, true), cs = m2Cierre(b.censadoSegunda, true), cr = m2Cierre(b.censadoRotura, true);
-  if (cp == null || cs == null || cr == null) return 'Los m² censados de primera, segunda y rotura son obligatorios (cero o más).';
   const dp = m2Cierre(b.digitadoPrimera, false), ds = m2Cierre(b.digitadoSegunda, false), dr = m2Cierre(b.digitadoRotura, false);
   if (dp === undefined || ds === undefined || dr === undefined) return 'Los m² digitados deben ser números de cero o más.';
   let finReal: string | null = null;
@@ -279,7 +277,7 @@ function leerCierre(b: Record<string, unknown>): svc.DatosCierre | string {
   }
   const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
   if (motivo.length < 10 || motivo.length > 300) return 'El motivo es obligatorio (de 10 a 300 caracteres).';
-  return { censadoPrimera: cp, censadoSegunda: cs, censadoRotura: cr, digitadoPrimera: dp, digitadoSegunda: ds, digitadoRotura: dr, finReal, motivo };
+  return { digitadoPrimera: dp, digitadoSegunda: ds, digitadoRotura: dr, finReal, motivo };
 }
 
 export function validarCierre(req: Request, res: Response, next: NextFunction) {

@@ -34,7 +34,7 @@ const DATOS: RespuestaProduccionC3 = {
   ] },
   lotes: [
     { loteId: 7, codigo: 'L2-2607-01', linea: 2, producto: 'Kalahari Beige', formato: '60×60', estado: 'EN_PROCESO', m2Censados: 180000, m2Digitados: null, censado: null, digitado: null, kwhCeros: null, version: null, corrigeMotivo: null, cerradoEn: null, finTentativo: null, tramoAbiertoId: 3 },
-    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: [1, 2, 3], digitado: [1, 2, 3], kwhCeros: 9840, version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
+    { loteId: 8, codigo: 'L2-2606-09', linea: 2, producto: 'Travertino', formato: '45×90', estado: 'TERMINADO', m2Censados: 18420, m2Digitados: 18395, censado: 18420, digitado: [1, 2, 3], kwhCeros: 9840, version: 2, corrigeMotivo: 'corrige rotura', cerradoEn: '2026-07-10T05:00:00Z', finTentativo: null, tramoAbiertoId: null },
   ],
   programa: null, modificaciones: [],
 };
@@ -96,7 +96,7 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.click(screen.getByLabelText('Modificar cierre'));
     expect(screen.queryByText('Guardar versión nueva')).toBeNull();
     expect(screen.queryByLabelText('Versión')).toBeNull();
-    expect((screen.getByLabelText('Censados · primera') as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText('Censados (m²)') as HTMLInputElement).readOnly).toBe(true);
     expect((screen.getByLabelText('Digitados · primera') as HTMLInputElement).readOnly).toBe(false);
     fireEvent.click(screen.getByLabelText('Modificar cierre'));
     expect(screen.queryByLabelText('Digitados · primera')).toBeNull();
@@ -121,7 +121,7 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'corrige segunda' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(corregirCierreLote).toHaveBeenCalledWith(8,
-      { censadoPrimera: 1, censadoSegunda: 2, censadoRotura: 3, digitadoPrimera: 1, digitadoSegunda: 9, digitadoRotura: 3, finReal: null }, 'corrige segunda', 'secreta'));
+      { digitadoPrimera: 1, digitadoSegunda: 9, digitadoRotura: 3, finReal: null }, 'corrige segunda', 'secreta'));
   });
   it('La línea elegida en Flujo llega filtrada a Lotes y cierre (con desplegable) y resaltada en Calendario', () => {
     const D2: RespuestaProduccionC3 = { ...DATOS, lotes: [...DATOS.lotes, { ...DATOS.lotes[0], loteId: 9, codigo: 'L3-2607-01', linea: 3 }] };

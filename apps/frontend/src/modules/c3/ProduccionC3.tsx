@@ -62,7 +62,7 @@ const numONull = (s: string): number | null => (s.trim() === '' || Number.isNaN(
 /** Recuadro de cierre: lote abierto → cerrar con m² digitados; lote cerrado → corregir (editable solo con `ed`) */
 function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void; ed?: EdCierre | null; setEd?: (v: EdCierre) => void }) {
   const cerrado = l.version != null;
-  const cen = l.censado ?? [null, null, null], dg = l.digitado ?? [null, null, null];
+  const dg = l.digitado ?? [null, null, null];
   const cas = (n: string, v: string | number, unidad: string, extra: { onChange?: (s: string) => void; off?: boolean }) => (
     <label key={n}>{n}<span className="prd-un">
       <input className="prd-inp" type="number" style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={!extra.onChange} disabled={extra.off}
@@ -76,14 +76,14 @@ function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig:
     <section className="prd-marco" style={{ padding: '16px 12px 12px', margin: '10px 0' }}>
       <span className="prd-mt">Cierre del lote {l.codigo} · L{l.linea}</span>
       <div className="prd-frm3">
-        {nom.map((n, k) => cas(`Censados · ${n}`, cen[k] ?? '', 'm²', {}))}
-        {nom.map((n, k) => cerrado
-          ? (editable ? cas(`Digitados · ${n}`, ed.dig[k], 'm²', { onChange: (s) => setEd({ ...ed, dig: ed.dig.map((x, j) => (j === k ? s : x)) }) }) : cas(`Digitados · ${n}`, dg[k] ?? '', 'm²', {}))
-          : cas(`Digitados · ${n}`, dig[k], 'm²', { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
+        {cas('Censados (m²)', l.censado ?? '', 'm²', {})}
         <label>kWh de CEROS (calculado)<span className="prd-un"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /><span className="prd-mk" aria-hidden="true">kWh</span></span></label>
         {editable
           ? <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={ed.fin} readOnly title="La fecha de fin de un lote terminado no se corrige" /></label>
           : <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={isoDia(l.cerradoEn)} readOnly {...(cerrado ? {} : dis)} /></label>}
+        {nom.map((n, k) => cerrado
+          ? (editable ? cas(`Digitados · ${n}`, ed.dig[k], 'm²', { onChange: (s) => setEd({ ...ed, dig: ed.dig.map((x, j) => (j === k ? s : x)) }) }) : cas(`Digitados · ${n}`, dg[k] ?? '', 'm²', {}))
+          : cas(`Digitados · ${n}`, dig[k], 'm²', { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
       </div>
       <div className="prd-row" style={{ marginTop: 10 }}>
         {!cerrado && <button type="button" className="prd-btn prd-pri" onClick={onCerrar}>Cerrar lote</button>}
@@ -154,9 +154,7 @@ function Lotes({ R, onHecho, lineaSel = null, onLineaSel }: { R: RespuestaProduc
         <DialogoClave titulo={`Corregir el cierre del lote ${filaEd.codigo}`} textoBoton="Guardar"
           onCerrar={() => setDlgG(false)}
           onConfirmar={async (clave, nota) => {
-            const c = filaEd.censado ?? [null, null, null];
             await corregirCierreLote(filaEd.loteId, {
-              censadoPrimera: c[0], censadoSegunda: c[1], censadoRotura: c[2],
               digitadoPrimera: numONull(bor.dig[0]), digitadoSegunda: numONull(bor.dig[1]), digitadoRotura: numONull(bor.dig[2]),
               finReal: null, // el SP no corrige el fin de un lote TERMINADO
             }, nota, clave);
