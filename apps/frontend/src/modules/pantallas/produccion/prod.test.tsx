@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { FilaFlujo, RespuestaProduccion } from '../../../contracts/produccion';
 
 vi.mock('./prod.service', async (o) => ({ ...(await o<typeof import('./prod.service')>()), fetchLote: vi.fn() }));
@@ -157,15 +157,30 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.change(sel, { target: { value: '' } });
     expect(screen.getByText('L2-2606-09')).toBeTruthy();
   });
-  it('Pegar programa: ejemplo y lectura con el servicio simulado', async () => {
+  it('Pegar programa: sin «Pegar ejemplo» ni «Aún sin filas»; Verificar programa arma la tabla y el disquete re-verifica con fechas dd/mm/aaaa', async () => {
     vi.mocked(validarPrograma).mockResolvedValue({ resumen: { filas: 1, validas: 1, con_aviso: 0, rechazadas: 0, codigo_desde: null, codigo_hasta: null, cargadas: 0 }, filas: [{ fila: 1, producto: 'Kalahari', formato: '60×60', linea_txt: '1', inicio: null, fin: null, inicio_txt: '2026-12-01', fin_txt: '2026-12-20', m2: 25350, m2_txt: null, estado: 'VALIDA', mensaje: null, codigo: null }] });
     render(<ProduccionVista datos={DATOS} />);
     sub('Pegar programa');
-    fireEvent.click(screen.getByText('Pegar ejemplo'));
-    expect((screen.getByLabelText('Programa') as HTMLTextAreaElement).value).toContain('Kalahari Beige');
-    fireEvent.click(screen.getByText('Leer de nuevo'));
+    expect(screen.queryByText('Pegar ejemplo')).toBeNull();
+    expect(screen.queryByText('Aún sin filas')).toBeNull();
+    expect(screen.getByText('Cargar archivo')).toBeTruthy();
+    const verificar = screen.getByText('Verificar programa') as HTMLButtonElement;
+    expect(verificar.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Programa'), { target: { value: 'Producto\tFormato\tLínea\tInicio\tFin\tm²\nKalahari\t60×60\t1\t01/12/2026\t20/12/2026\t25350' } });
+    fireEvent.click(verificar);
     await waitFor(() => expect(screen.getByText('1 filas leídas')).toBeTruthy());
-    expect(validarPrograma).toHaveBeenCalled();
+    const tabla = screen.getByLabelText('Filas leídas');
+    expect((tabla.querySelector('select[aria-label="Línea"]') as HTMLSelectElement).value).toBe('1');
+    expect(tabla.querySelector('[aria-label="Piezas/min"]')).toBeNull();
+    expect(screen.getByText('Válida')).toBeTruthy();
+    fireEvent.click(within(tabla).getByRole('button', { name: 'Modificar fila' }));
+    fireEvent.change(tabla.querySelector('input[aria-label="m² meta"]') as HTMLInputElement, { target: { value: '30000' } });
+    fireEvent.click(within(tabla).getByRole('button', { name: 'Guardar fila' }));
+    await waitFor(() => expect(validarPrograma).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(validarPrograma).mock.calls[1][0]).toContain('Kalahari\t60×60\t1\t01/12/2026\t20/12/2026\t30000');
+    fireEvent.click(screen.getByText('Limpiar'));
+    expect((screen.getByLabelText('Programa') as HTMLTextAreaElement).value).toBe('');
+    expect(screen.queryByLabelText('Filas leídas')).toBeNull();
   });
   it('quien solo mira Producción ve el candado: Pegar programa con el letrero y los demás botones apagados; el programa sí se ve', () => {
     render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'VER' } })}><ProduccionVista datos={DATOS} /></ContextoPermisos.Provider>);
@@ -215,7 +230,7 @@ describe('Producción (boceto con datos reales)', () => {
     expect(meta.readOnly).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: 'Modificar fila' })[0]);
     expect(meta.readOnly).toBe(false);
-    expect((tabla.querySelector('input[aria-label="Piezas/min"]') as HTMLInputElement).readOnly).toBe(true);
+    expect(tabla.querySelector('[aria-label="Piezas/min"]')).toBeNull();
     const guardar = screen.getAllByRole('button', { name: 'Guardar fila' })[0] as HTMLButtonElement;
     expect(guardar.disabled).toBe(true);
     fireEvent.change(meta, { target: { value: '120' } });

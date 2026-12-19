@@ -37,6 +37,7 @@
 .prd-tabla td.prd-f{font-family:var(--f)}
 .prd-tabla td.prd-r,.prd-tabla th.prd-r{text-align:right}
 .prd-tabla .prd-inp{width:100%}
+.prd-tabla select.prd-inp{min-width:62px}
 .prd-btn{color:var(--ink,#DCE6E2);background:var(--pan2);border:1px solid var(--ln2);border-radius:3px;padding:6px 11px;cursor:pointer;font-size:12px;white-space:nowrap}
 .prd-btn:hover{border-color:var(--dat)}
 .prd-btn.prd-pri{background:rgba(43,224,240,.12);border-color:var(--dat);color:var(--dat)}

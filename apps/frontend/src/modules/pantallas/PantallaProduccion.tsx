@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { FilaLote, FilaPrograma, RespuestaProduccion } from '../../contracts/produccion';
 import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../shared/hora/horaColombia';
@@ -7,15 +7,16 @@ import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
 import { accionLote, cargarPrograma, corregirCierreLote, modificarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
-import type { Carga, CambioLotePrograma } from '../consola/produccion/produccion.service';
+import type { Carga, CambioLotePrograma, FilaCarga } from '../consola/produccion/produccion.service';
 import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
 import { BotonFechas, fechasDe } from './BotonFechas';
 import { diaCol } from './energia/datosEnergia';
 import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
+import { MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
 import { VentanaFlotante } from './produccion/VentanaFlotante';
+import { aTextoCanonico, leerArchivoPrograma, unirProgramas } from './produccion/leerArchivoPrograma';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLote, fetchProduccion } from './produccion/prod.service';
 import { SIN_PERMISO, usePermisos } from '../auth/permisos';
@@ -187,26 +188,84 @@ function Lotes({ R, onHecho, lineaSel = null, onLineaSel }: { R: RespuestaProduc
   );
 }
 
+/** Fila de la tabla de verificación, en texto tal como irá al backend */
+interface FilaVer { linea: string; producto: string; formato: string; desde: string; hasta: string; m2: string }
+const ENC_PROG = 'Producto\tFormato\tLínea\tInicio\tFin\tm²';
+const ESTADO_FILA: Record<FilaCarga['estado'], string> = { VALIDA: 'Válida', AVISO: 'Aviso', RECHAZADA: 'Rechazada' };
+const esDia = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const filaVerDe = (f: FilaCarga): FilaVer => ({
+  linea: (f.linea_txt ?? '').replace(/\D/g, ''), producto: f.producto ?? '', formato: f.formato ?? '',
+  desde: f.inicio ? f.inicio.slice(0, 10) : f.inicio_txt ?? '', hasta: f.fin ? f.fin.slice(0, 10) : f.fin_txt ?? '',
+  m2: f.m2_txt ?? (f.m2 == null ? '' : String(f.m2).replace('.', ',')),
+});
+/** El procedimiento lee fechas dd/mm/aaaa (estilo 103) y la coma como decimal */
+const diaDmy = (v: string) => (esDia(v) ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : v);
+const textoDeFilas = (fs: FilaVer[]) => [ENC_PROG, ...fs.map((f) => [f.producto, f.formato, f.linea, diaDmy(f.desde), diaDmy(f.hasta), f.m2].join('\t'))].join('\n');
+
+/** Archivos soltados en el recuadro; una carpeta se recorre entera. Las entradas se toman antes del primer await. */
+async function archivosDe(dt: DataTransfer): Promise<File[]> {
+  const entradas = Array.from(dt.items ?? []).map((i) => i.webkitGetAsEntry?.() ?? null).filter((e): e is FileSystemEntry => e != null);
+  if (!entradas.length) return Array.from(dt.files);
+  const salida: File[] = [];
+  const recorrer = async (e: FileSystemEntry): Promise<void> => {
+    if (e.isFile) { salida.push(await new Promise<File>((ok, mal) => (e as FileSystemFileEntry).file(ok, mal))); return; }
+    const lector = (e as FileSystemDirectoryEntry).createReader();
+    for (;;) {
+      const lote = await new Promise<FileSystemEntry[]>((ok, mal) => lector.readEntries(ok, mal));
+      if (!lote.length) break;
+      for (const h of lote) await recorrer(h);
+    }
+  };
+  for (const e of entradas) await recorrer(e);
+  return salida.filter((f) => /\.(xlsx|docx|csv|txt)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 function Pegar({ onHecho }: { onHecho: () => void }) {
   const [txt, setTxt] = useState('');
   const [carga, setCarga] = useState<Carga | null>(null);
+  const [filas, setFilas] = useState<FilaVer[]>([]);
+  const [ed, setEd] = useState<number | null>(null);
+  const [bor, setBor] = useState<FilaVer | null>(null);
   const [error, setError] = useState('');
+  const [leyendo, setLeyendo] = useState(false);
   const [dialogo, setDialogo] = useState(false);
-  const leer = async () => {
-    setError('');
-    try { setCarga(await validarPrograma(txt)); } catch (e) { setCarga(null); setError(e instanceof Error ? e.message : 'No se pudo leer el programa'); }
+  const selector = useRef<HTMLInputElement>(null);
+  const verificar = async (texto: string) => {
+    setError(''); setEd(null); setBor(null);
+    try { const c = await validarPrograma(texto); setCarga(c); setFilas(c.filas.map(filaVerDe)); } catch (e) { setCarga(null); setFilas([]); setError(e instanceof Error ? e.message : 'No se pudo leer el programa'); }
   };
-  const filas = (carga?.filas ?? []).slice(0, MAX_FILAS);
+  const agregar = async (archivos: File[]) => {
+    if (!archivos.length) return;
+    setError(''); setLeyendo(true);
+    try {
+      const textos = await Promise.all(archivos.map(leerArchivoPrograma));
+      setTxt((t) => unirProgramas([...(t.trim() ? [aTextoCanonico(t)] : []), ...textos]));
+      setCarga(null); setFilas([]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo leer el archivo'); } finally { setLeyendo(false); }
+  };
+  const guardarFila = () => {
+    if (ed == null || !bor) return;
+    const t = textoDeFilas(filas.map((f, i) => (i === ed ? bor : f)));
+    setTxt(t); void verificar(t);
+  };
+  const pon = (k: keyof FilaVer) => (ev: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { const v = ev.target.value; setBor((b) => (b ? { ...b, [k]: v } : b)); };
   return (
     <>
       <div className="prd-marco" style={{ padding: 14 }}>
         <span className="prd-mt">Pegar programa</span>
-        <p className="prd-nota" style={{ margin: '0 0 8px' }}>Copia las filas desde la hoja de cálculo del programa (línea, producto, formato, desde, hasta, m² meta, piezas/min) y pégalas aquí. Debajo aparecen todas las variables para revisarlas y editarlas antes de lanzarlo.</p>
-        <textarea className="prd-inp" rows={6} style={{ width: '100%', fontFamily: 'var(--m)', resize: 'vertical' }} placeholder="Pega aquí el programa (Ctrl+V)…" aria-label="Programa" value={txt} onChange={(e) => setTxt(e.target.value)} />
+        <p className="prd-nota" style={{ margin: '0 0 8px' }}>Busca el archivo (.xlsx, .docx, .csv o .txt), arrástralo aquí (también una carpeta) o pega las filas con Ctrl+V. Columnas: línea, producto, formato, desde, hasta y m² meta.</p>
+        <textarea className="prd-inp" rows={6} style={{ width: '100%', fontFamily: 'var(--m)', resize: 'none', overflowY: 'auto' }} placeholder="Pega aquí el programa (Ctrl+V) o suelta el archivo…" aria-label="Programa" value={txt}
+          onChange={(e) => setTxt(e.target.value)}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+          onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); void archivosDe(e.dataTransfer).then(agregar); }}
+          onPaste={(e) => { if (!e.clipboardData.files.length) return; e.preventDefault(); void agregar(Array.from(e.clipboardData.files)); }} />
+        <input ref={selector} type="file" multiple hidden accept=".xlsx,.docx,.csv,.txt" aria-label="Archivo del programa"
+          onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void agregar(fs); }} />
         <div className="prd-row" style={{ marginTop: 8 }}>
-          <button type="button" className="prd-btn" onClick={() => setTxt(EJEMPLO_PROG)}>Pegar ejemplo</button>
-          <button type="button" className="prd-btn" disabled={!txt.trim()} onClick={leer}>Leer de nuevo</button>
-          <span className="prd-nota" style={{ margin: 0 }}>{carga ? `${carga.resumen.filas} filas leídas` : 'Aún sin filas'}</span>
+          <button type="button" className="prd-btn" disabled={leyendo} onClick={() => selector.current?.click()}>Cargar archivo</button>
+          <button type="button" className="prd-btn" disabled={!txt.trim() || leyendo} onClick={() => void verificar(aTextoCanonico(txt))}>Verificar programa</button>
+          <button type="button" className="prd-btn" disabled={(!txt.trim() && !carga && !error) || leyendo} onClick={() => { setTxt(''); setCarga(null); setFilas([]); setEd(null); setBor(null); setError(''); }}>Limpiar</button>
+          {(leyendo || carga) && <span className="prd-nota" style={{ margin: 0 }}>{leyendo ? 'Leyendo archivo…' : `${carga?.resumen.filas ?? 0} filas leídas`}</span>}
         </div>
         {error && <p className="prd-err" role="alert">{error}</p>}
       </div>
@@ -219,17 +278,36 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
                 <label key={n} className="prd-nota" style={{ margin: 0 }}>{n} <input className="prd-inp" aria-label={n} {...dis} /></label>
               ))}
             </div>
-            <table className="prd-tabla" aria-label="Filas leídas">
-              <thead><tr><th>Fila</th><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th><th>Estado</th><th>Mensaje</th></tr></thead>
+            <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Filas leídas">
+              <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th>Estado</th><th>Mensaje</th><th>Acción</th></tr></thead>
               <tbody>
-                {filas.map((f) => (
-                  <tr key={f.fila}><td>{f.fila}</td><td>{f.linea_txt ?? '—'}</td><td className="prd-f">{f.producto ?? '—'}</td><td>{f.formato ?? '—'}</td><td>{f.inicio ? formatearFecha(f.inicio) : f.inicio_txt ?? '—'}</td><td>{f.fin ? formatearFecha(f.fin) : f.fin_txt ?? '—'}</td><td className="prd-r">{fx(f.m2)}</td><td className="prd-r">—</td><td>{f.estado}</td><td className="prd-f">{f.mensaje ?? ''}</td></tr>
-                ))}
+                {filas.slice(0, MAX_FILAS).map((f, i) => {
+                  const e = ed === i && bor != null, v = e ? (bor as FilaVer) : f, c = carga.filas[i];
+                  return (
+                    <tr key={c?.fila ?? i} className={e ? 'prd-fed' : undefined}>
+                      <td><select className="prd-inp" disabled={!e} aria-label="Línea" value={v.linea} onChange={pon('linea')}>
+                        {!LINEAS.some((n) => String(n) === v.linea) && <option value={v.linea}>{v.linea || '—'}</option>}
+                        {LINEAS.map((n) => <option key={n} value={String(n)}>L{n}</option>)}
+                      </select></td>
+                      <td><input className="prd-inp" readOnly={!e} value={v.producto} onChange={pon('producto')} aria-label="Producto" /></td>
+                      <td><input className="prd-inp" readOnly={!e} value={v.formato} onChange={pon('formato')} aria-label="Formato" /></td>
+                      <td><input className="prd-inp" type={esDia(v.desde) ? 'date' : 'text'} readOnly={!e} value={v.desde} onChange={pon('desde')} aria-label="Desde" /></td>
+                      <td><input className="prd-inp" type={esDia(v.hasta) ? 'date' : 'text'} readOnly={!e} value={v.hasta} onChange={pon('hasta')} aria-label="Hasta" /></td>
+                      <td><input className="prd-inp" readOnly={!e} value={v.m2} onChange={pon('m2')} style={{ textAlign: 'right' }} aria-label="m² meta" /></td>
+                      <td>{c ? ESTADO_FILA[c.estado] : '—'}</td>
+                      <td className="prd-f">{c?.mensaje ?? ''}</td>
+                      <td className="prd-acc">
+                        <button type="button" className={`prd-ico${e ? ' on' : ''}`} aria-label="Modificar fila" title="Modificar fila" aria-pressed={e} onClick={() => { if (e) { setEd(null); setBor(null); } else { setEd(i); setBor(f); } }}><IcoLapiz /></button>
+                        <button type="button" className="prd-ico" aria-label="Guardar fila" title="Guardar fila" disabled={!e} onClick={guardarFila}><IcoDisquete /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
-            </table>
+            </table></div>
             <div className="prd-row" style={{ marginTop: 10 }}>
               <button type="button" className="prd-btn prd-pri" disabled={carga.resumen.validas + carga.resumen.con_aviso === 0} onClick={() => setDialogo(true)}>Lanzar programa</button>
-              <button type="button" className="prd-btn" onClick={() => { setCarga(null); setTxt(''); }}>Descartar</button>
+              <button type="button" className="prd-btn" onClick={() => { setCarga(null); setFilas([]); setTxt(''); }}>Descartar</button>
               <span className="prd-nota" style={{ margin: 0 }}>Valida solapes con el calendario de líneas antes de confirmar. Las variables se editan cuando exista la ruta del backend.</span>
             </div>
           </div>
@@ -237,7 +315,7 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
       )}
       {dialogo && (
         <DialogoClave titulo="Lanzar el programa" textoBoton="Lanzar programa" onCerrar={() => setDialogo(false)}
-          onConfirmar={async (clave) => { await cargarPrograma(txt, clave); setDialogo(false); setCarga(null); onHecho(); }} />
+          onConfirmar={async (clave) => { await cargarPrograma(aTextoCanonico(txt), clave); setDialogo(false); setCarga(null); setFilas([]); onHecho(); }} />
       )}
     </>
   );
@@ -318,7 +396,7 @@ function ProgramaMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProducci
       <div className="prd-marco" style={{ padding: 12 }}>
         <span className="prd-mt">Ver / editar programa del mes</span>
         <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Programa del mes">
-          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th>{puede && <th>Acción</th>}</tr></thead>
+          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th>{puede && <th>Acción</th>}</tr></thead>
           <tbody>
             {filas.map((r) => {
               const e = enEd('prog', r), b = bor as Borrador;
@@ -330,7 +408,6 @@ function ProgramaMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProducci
                   <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.desde : isoDia(r.desde)} onChange={(ev) => poner('desde', ev.target.value)} aria-label="Desde" /></td>
                   <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.hasta : isoDia(r.hasta)} onChange={(ev) => poner('hasta', ev.target.value)} aria-label="Hasta" /></td>
                   <td><input className="prd-inp" readOnly={!e} value={e ? b.m2Meta : fx(r.m2Meta)} onChange={(ev) => poner('m2Meta', ev.target.value)} style={{ textAlign: 'right' }} aria-label="m² meta" /></td>
-                  <td><input className="prd-inp" readOnly value={fx(r.ppm)} style={{ textAlign: 'right' }} aria-label="Piezas/min" /></td>
                   {puede && acciones('prog', r)}
                 </tr>
               );

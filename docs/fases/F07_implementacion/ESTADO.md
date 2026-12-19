@@ -5,7 +5,22 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (19/12/2026, 2.ª) · PROGRAMA DEL MES: carga, edición y acciones del lote
+## Siguiente conversación (19/12/2026, 3.ª) · PROGRAMA DEL MES: correcciones de la carga
+**Hecho el 19/12 (commits locales, sin push):** `a075950` renombrado sin «C3» (`modules/pantallas`, `Pantalla*`, backend `produccion/vista.*`,
+rutas `/api/{produccion,energia,red}/vista`). Siguiente commit: carga del programa en «Pegar programa» (`PantallaProduccion.tsx`, función
+`Pegar`): «Cargar archivo» (selector múltiple, soltar archivos o carpeta, Ctrl+V de archivos), «Verificar programa», «Limpiar»; lector
+`pantallas/produccion/leerArchivoPrograma.ts` (`jszip`): `.xlsx` 1.ª hoja, `.docx` 1.ª tabla, `.csv`/`.txt`; columnas por encabezado → TSV
+canónico del backend (Producto, Formato, Línea, Inicio, Fin, m²; fechas dd/mm/aaaa por el estilo 103 de `cargar_programa`; coma decimal);
+tabla verificada con aspecto de Ver/editar + Estado y Mensaje; lápiz/disquete re-verifica; sin Piezas/min en ambas tablas. Front 502/502.
+- Carpeta de prueba `Escritorio\PROGRAMA_ENERO_2027` (`L1…L6_enero_2027.xlsx`, 4 lotes encadenados por línea del 01/01 al 31/01, productos y
+  metas de `VERTEX_V2`; L1 sin historia: productos como L4). Generador: guion de un solo uso (no versionado).
+- Prueba intermitente: `pantallas.test.tsx` «1–9 cambian de pestaña…» a veces pasa de 5 s en la suite completa; sola pasa.
+**Tarea:** el usuario dará las correcciones de la carga tras probar la carpeta de enero; cuatro líneas, imagen si es diseño, y ejecutar.
+Siguen pendientes de la sección anterior: acciones del lote (cancelar con motivo, corrimiento en cadena, renumerar al cambiar de línea, botón
+INICIAR), defectos de `modificar_programa`, despliegue (V091, V092, procedimientos, renombrado de rutas: frontend y backend juntos) con «sí»,
+V090, borrar respaldo viejo `VERTEX_V2_20261217_antes-bloque4.bak` (confirmar).
+
+## (anterior) Siguiente conversación (19/12/2026, 2.ª) · PROGRAMA DEL MES: carga, edición y acciones del lote
 **Hecho el 18/12 (todo en `VERTEX_V2` local; commits locales, sin push):**
 - `3ff0bab` V092: `CierresLote.m2_censado` único (sale del conteo del sensor; se borraron las 4 columnas por calidad); `cerrar_lote` sin
   parámetros censados; diferencia % contra primera+segunda+tercera+rotura digitadas; `EnergiaProductoLinea` reparte calidad con digitados.
