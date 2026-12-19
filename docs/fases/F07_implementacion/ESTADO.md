@@ -5,7 +5,12 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (19/12/2026, 6.ª) · PROGRAMA DEL MES: lote cerrado bloqueado y columnas m² proyectados / m² reales
+## Siguiente conversación (19/12/2026, 7.ª) · después de Producción
+- Producción quedó cerrada hasta la regulación final (usuario, 19/12). Commit `0fa8b16` (3.ª a 6.ª conversación), **sin push ni despliegue**.
+- Pendiente con orden expresa: push y despliegue al servidor (antes, revisar en localhost:5173 lo que afecta a Cloudflare: `apps/frontend`; la base del servidor necesita V093 y los procedimientos de dec. 121, con «sí»).
+- Tarea: preguntar al usuario qué sigue (otra pestaña del plan S4/S5 o el despliegue); primero cuatro líneas y esperar «sí».
+
+## Siguiente conversación (19/12/2026, 6.ª, anterior) · PROGRAMA DEL MES: lote cerrado bloqueado y columnas m² proyectados / m² reales
 
 **Hecho en la 5.ª (sin commit):**
 - `R__produccion.cambiar_estado_lote.sql` (aplicado en VERTEX_V2):
