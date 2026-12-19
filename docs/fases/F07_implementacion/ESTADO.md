@@ -5,7 +5,24 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (18/12/2026) · NOMBRES CLAROS: terminar en local
+## Siguiente conversación (19/12/2026) · CENSADOS: un solo total por cierre (V092)
+**Hecho el 18/12 (commits locales, sin push):** `ec7d1a8` nombres claros; `9e6697c` pulido C3 (menú «Programa mes» con Pegar/Ver/Cerrar lotes del mes/
+Registro flotante; lápiz y disquete en Programa, Proyección, Precios de Energía y Cerrar lotes; `POST /api/produccion/lotes/:id/cierre`;
+`PUT /api/energia/precios-producto` y `/tarifas` (solo admin); hoja de repuestos (admin + ING mecánico/eléctrico, 5 MB); permiso `CARGAR_ORDENES_MANT`
+(V091 + `seguridad.tiene_accion`/`guardar_permiso_accion`, aplicados solo en `VERTEX_V2` local); scroll fino; desplegable abierto resaltado).
+Regla nueva: toda edición en pantalla con lápiz y disquete por fila (memoria `editar-con-lapiz-y-disquete`).
+**Hallazgo:** `produccion.CierresLote.m2_censado_primera/segunda/rotura` son inventados por el minado (68/68 = copia de los digitados con % redondos).
+El sensor solo cuenta piezas; no conoce la calidad. La fecha fin de un lote TERMINADO no se corrige (`cerrar_lote` solo acepta `@fin_real` EN_PROCESO).
+**Tarea (propuesta aceptada, falta ejecutar):** 1) agente 09: `V092` deja un solo `m2_censado` en `CierresLote` (lleno con la suma actual; quita las
+columnas por calidad); `cerrar_lote` lo toma del conteo del sensor (`m2_corte_total`), sin parámetros censados; ajustar lectores (`obtener_detalle_lote`,
+`EnergiaProductoLinea`, disparadores, registro de minado V033) · 2) Opus revisa el guion · respaldo local · «sí» → aplicar en `VERTEX_V2` · 3) en paralelo:
+agente 08 (ruta de cierre/corrección sin censados; GET con un solo `censado`) y agente 07 (recuadro: «Censados (m²)» solo lectura + digitados
+primera/segunda/rotura + kWh + fecha fin, dos filas) · 4) agente verificador distinto prueba datos (cierre nuevo, corrección v2, energía por producto) ·
+5) «aprobado» → commit. Pendientes: V090 (borrar sin uso), despliegue al servidor con «sí» (V091, V092 y procedimientos), borrar el respaldo viejo
+`VERTEX_V2_20261217_antes-bloque4.bak` (confirmar), revisión general de botones grandes «Guardar» → lápiz y disquete.
+El servidor dev del puerto 3100 debe reiniciarse para tener las rutas nuevas.
+
+## (anterior) Siguiente conversación (18/12/2026) · NOMBRES CLAROS: terminar en local
 **Hecho el 17/12 (4.ª, cortada por créditos a las 15:56):** commit `bbb6964` del cierre de mes. Lista de nombres revisada objeto por objeto
 (`nombres/grupo1…3`) y tabla final `nombres/equivalencias.csv` (274 objetos + SEQUENCE `produccion.ConsecutivoLote`). **Decisiones cerradas (los 9 puntos):**
 - Se queda `Sistemas`: Planta → Sección → Sistema (transporte = línea; proceso = horno/prensa; almacenamiento = compensador/silo; `alimenta_a`) → tramos, CEROS, equipos.
