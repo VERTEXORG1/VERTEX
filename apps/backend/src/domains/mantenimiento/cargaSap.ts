@@ -88,7 +88,7 @@ function reconocer(titulos: string[]): Map<number, CampoSap> {
 type Valor = string | number | boolean | Date | null;
 
 /** Valor simple de una celda: formulas -> su resultado, texto enriquecido -> texto, hipervinculo -> texto. */
-function valorCelda(v: unknown): Valor {
+export function valorCelda(v: unknown): Valor {
   if (v === null || v === undefined) return null;
   if (v instanceof Date || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'object') {
@@ -101,7 +101,7 @@ function valorCelda(v: unknown): Valor {
   }
   return null;
 }
-const textoDe = (v: Valor): string => {
+export const textoDe = (v: Valor): string => {
   if (v === null) return '';
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === 'number') return Number.isInteger(v) ? v.toFixed(0) : String(v);

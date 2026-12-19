@@ -122,3 +122,6 @@
 .mtCajas .mtSin{display:block;font-style:normal;font-size:13px;line-height:1.2;color:var(--mute)}
 
 .mtFecha{display:flex;flex:none}
+.vxMant .crTit{margin:12px 0 4px;font-weight:600;color:var(--dat)}
+.vxMant .crSube{color:var(--warn)}
+.vxMant .crBaja{color:var(--ok)}

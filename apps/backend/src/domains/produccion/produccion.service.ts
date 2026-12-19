@@ -170,3 +170,30 @@ export function iniciarConfirmadorHoras(intervaloMs = CINCO_MIN): NodeJS.Timeout
   t.unref();
   return t;
 }
+
+export interface DatosCierre {
+  censadoPrimera: number; censadoSegunda: number; censadoRotura: number;
+  digitadoPrimera: number | null; digitadoSegunda: number | null; digitadoRotura: number | null;
+  finReal: string | null; // 'AAAA-MM-DDTHH:MM:SS' (UTC) o null
+  motivo: string;
+}
+
+/** Cierre o corrección (versión nueva) de un lote terminado: produccion.cerrar_lote; devuelve su primer resultado (cabecera, con version) */
+export async function cerrarLote(actorId: string, loteId: number, d: DatosCierre, ip: string | null) {
+  const r = await ejecutarSp('produccion.cerrar_lote', [
+    ['actor_id', sql.UniqueIdentifier, actorId],
+    ['lote_id', sql.Int, loteId],
+    ['m2_censado_primera', sql.Decimal(12, 2), d.censadoPrimera],
+    ['m2_censado_segunda', sql.Decimal(12, 2), d.censadoSegunda],
+    ['m2_censado_rotura', sql.Decimal(12, 2), d.censadoRotura],
+    ['nota', sql.NVarChar(500), d.motivo],
+    ['corrige_motivo', sql.NVarChar(300), d.motivo],
+    ['ip_origen', sql.VarChar(45), ip],
+    ['m2_digitado_primera', sql.Decimal(12, 2), d.digitadoPrimera],
+    ['m2_digitado_segunda', sql.Decimal(12, 2), d.digitadoSegunda],
+    ['m2_digitado_rotura', sql.Decimal(12, 2), d.digitadoRotura],
+    ['fin_real', sql.DateTime2(3), d.finReal ? new Date(`${d.finReal}Z`) : null],
+    ['fuente', sql.VarChar(9), 'DIGITADO'],
+  ]);
+  return (r.recordsets[0] ?? r.recordset)?.[0] ?? null;
+}

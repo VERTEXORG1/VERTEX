@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
-import type { FilaLote, RespuestaProduccionC3 } from '../../contracts/produccion';
+import type { FilaLote, FilaPrograma, RespuestaProduccionC3 } from '../../contracts/produccion';
 import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../shared/hora/horaColombia';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { DialogoClave } from '../consola/produccion/DialogoClave';
-import { accionLote, cargarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
-import type { Carga } from '../consola/produccion/produccion.service';
-import { ListaFlotante } from './desplegable';
+import { accionLote, cargarPrograma, corregirCierreLote, modificarPrograma, validarPrograma } from '../consola/produccion/produccion.service';
+import type { Carga, CambioLotePrograma } from '../consola/produccion/produccion.service';
+import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
 import { BotonFechas, fechasDe } from './BotonFechas';
 import { diaCol } from './energia/datosEnergia';
 import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
 import { EJEMPLO_PROG, MAX_FILAS, lineaResaltada, PENDIENTE, SUBS_PROD, fx, isoDia, respuestaProvisional } from './produccion/datosProd';
+import { VentanaFlotante } from './produccion/VentanaFlotante';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLoteC3, fetchProduccionC3 } from './produccion/prod.service';
 import { SIN_PERMISO, usePermisos } from '../auth/permisos';
@@ -33,8 +34,8 @@ const dis = { disabled: true, title: PENDIENTE } as const;
 const conCandado = { disabled: true, title: SIN_PERMISO } as const;
 const num = (s: string): number => (s.trim() === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
 
-function Calendario({ R }: { R: RespuestaProduccionC3 }) {
-  const html = useMemo(() => calendarioSvg(R), [R]);
+function Calendario({ R, lineaSel = null }: { R: RespuestaProduccionC3; lineaSel?: number | null }) {
+  const html = useMemo(() => calendarioSvg(R, Date.now(), lineaSel), [R, lineaSel]);
   const puede = usePermisos().editar('PRODUCCION');
   const activas = new Set(R.flujo.filas.filter((f) => f.activa).map((f) => f.linea));
   return (
@@ -54,78 +55,115 @@ function Calendario({ R }: { R: RespuestaProduccionC3 }) {
   );
 }
 
-function CierreLote({ l, dig, setDig, onCerrar }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void }) {
+interface EdCierre { dig: string[]; fin: string }
+const borCierre = (l: FilaLote): EdCierre => ({ dig: (l.digitado ?? [null, null, null]).map((x) => (x == null ? '' : String(x))), fin: isoDia(l.cerradoEn) });
+const numONull = (s: string): number | null => (s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s));
+
+/** Recuadro de cierre: lote abierto → cerrar con m² digitados; lote cerrado → corregir (editable solo con `ed`) */
+function CierreLote({ l, dig, setDig, onCerrar, ed, setEd }: { l: FilaLote; dig: string[]; setDig: (v: string[]) => void; onCerrar: () => void; ed?: EdCierre | null; setEd?: (v: EdCierre) => void }) {
   const cerrado = l.version != null;
   const cen = l.censado ?? [null, null, null], dg = l.digitado ?? [null, null, null];
-  const q = (n: string, c: string, v: string | number, extra: { readOnly?: boolean; onChange?: (s: string) => void; off?: boolean }) => (
-    <label key={n}>{n}<span className="prd-row">
-      <input className="prd-inp" type="number" style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={extra.readOnly ?? !extra.onChange} disabled={extra.off}
-        title={extra.off ? PENDIENTE : undefined} onChange={(e) => extra.onChange?.(e.target.value)} /> m²
-    </span><code className="prd-cod">{c}</code></label>
+  const cas = (n: string, v: string | number, unidad: string, extra: { onChange?: (s: string) => void; off?: boolean }) => (
+    <label key={n}>{n}<span className="prd-un">
+      <input className="prd-inp" type="number" style={{ textAlign: 'right' }} value={v} aria-label={n} readOnly={!extra.onChange} disabled={extra.off}
+        title={extra.off ? PENDIENTE : undefined} onChange={(e) => extra.onChange?.(e.target.value)} />
+      <span className="prd-mk" aria-hidden="true">{unidad}</span>
+    </span></label>
   );
   const nom = ['primera', 'segunda', 'rotura'];
+  const editable = cerrado && ed != null && setEd != null;
   return (
-    <section className="prd-plano">
-      <div className="prd-plt"><span>Cierre del lote {l.codigo} · L{l.linea}</span><span>ProduccionLoteCierre</span></div>
+    <section className="prd-marco" style={{ padding: '16px 12px 12px', margin: '10px 0' }}>
+      <span className="prd-mt">Cierre del lote {l.codigo} · L{l.linea}</span>
       <div className="prd-frm3">
-        {nom.map((n, k) => q(`Censados · ${n}`, `ProduccionLoteCierre.m2_censado_${n}`, cen[k] ?? '', {}))}
+        {nom.map((n, k) => cas(`Censados · ${n}`, cen[k] ?? '', 'm²', {}))}
         {nom.map((n, k) => cerrado
-          ? q(`Digitados · ${n}`, `ProduccionLoteCierre.m2_digitado_${n}`, dg[k] ?? '', { off: true })
-          : q(`Digitados · ${n}`, `ProduccionLoteCierre.m2_digitado_${n}`, dig[k], { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
-        <label>kWh de CEROS (calculado)<span className="prd-row"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /> kWh</span><code className="prd-cod">ProduccionLoteCierre.kwh_ceros</code></label>
-        <label>Fecha fin<input className="prd-inp" type="date" value={isoDia(l.cerradoEn)} readOnly {...dis} /><code className="prd-cod">ProduccionLoteCierre.fecha_fin</code></label>
-        <label>Versión<input className="prd-inp" value={l.version == null ? 'v1' : `v${l.version}`} readOnly aria-label="Versión" /><code className="prd-cod">ProduccionLoteCierre.version</code></label>
-        <label>Motivo (obligatorio desde v2)<input className="prd-inp" value={l.corrigeMotivo ?? ''} readOnly {...dis} /><code className="prd-cod">ProduccionLoteCierre.motivo</code></label>
+          ? (editable ? cas(`Digitados · ${n}`, ed.dig[k], 'm²', { onChange: (s) => setEd({ ...ed, dig: ed.dig.map((x, j) => (j === k ? s : x)) }) }) : cas(`Digitados · ${n}`, dg[k] ?? '', 'm²', {}))
+          : cas(`Digitados · ${n}`, dig[k], 'm²', { onChange: (s) => setDig(dig.map((x, j) => (j === k ? s : x))) }))}
+        <label>kWh de CEROS (calculado)<span className="prd-un"><input className="prd-inp" value={l.kwhCeros == null ? 'al cerrar' : fx(l.kwhCeros)} readOnly style={{ textAlign: 'right' }} aria-label="kWh de CEROS" /><span className="prd-mk" aria-hidden="true">kWh</span></span></label>
+        {editable
+          ? <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={ed.fin} readOnly title="La fecha de fin de un lote terminado no se corrige" /></label>
+          : <label>Fecha fin<input className="prd-inp" type="date" aria-label="Fecha fin" value={isoDia(l.cerradoEn)} readOnly {...(cerrado ? {} : dis)} /></label>}
       </div>
       <div className="prd-row" style={{ marginTop: 10 }}>
-        {cerrado
-          ? <button type="button" className="prd-btn prd-pri" {...dis}>Guardar versión nueva</button>
-          : <button type="button" className="prd-btn prd-pri" onClick={onCerrar}>Cerrar lote</button>}
-        <span className="prd-nota" style={{ margin: 0 }}>Inmutable: cada corrección abre vN+1 con motivo y deja la anterior consultable. Calidades que no se digiten quedan en NULL.</span>
+        {!cerrado && <button type="button" className="prd-btn prd-pri" onClick={onCerrar}>Cerrar lote</button>}
+        <span className="prd-nota" style={{ margin: 0 }}>{cerrado ? 'Cada corrección guarda una versión nueva; la anterior queda consultable.' : 'Calidades que no se digiten quedan en NULL.'}</span>
       </div>
     </section>
   );
 }
 
-function Lotes({ R, onHecho }: { R: RespuestaProduccionC3; onHecho: () => void }) {
+function Lotes({ R, onHecho, lineaSel = null, onLineaSel }: { R: RespuestaProduccionC3; onHecho: () => void; lineaSel?: number | null; onLineaSel?: (n: number | null) => void }) {
   const puede = usePermisos().editar('PRODUCCION');
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
   const [digs, setDigs] = useState<Record<number, string[]>>({});
   const [dialogo, setDialogo] = useState<FilaLote | null>(null);
-  const lotes = R.lotes.slice(0, MAX_FILAS);
+  // Corrección de un cierre: una sola fila en edición a la vez
+  const [edId, setEdId] = useState<number | null>(null);
+  const [bor, setBor] = useState<EdCierre | null>(null);
+  const [dlgG, setDlgG] = useState(false);
+  const lotes = R.lotes.filter((l) => lineaSel == null || l.linea === lineaSel).slice(0, MAX_FILAS);
+  const lineasDatos = [...new Set(R.lotes.map((l) => l.linea))].sort((a, b) => a - b);
   const digDe = (l: FilaLote) => digs[l.loteId] ?? ['0', '0', '0'];
+  const filaEd = edId != null ? R.lotes.find((x) => x.loteId === edId) ?? null : null;
+  const orig = filaEd ? borCierre(filaEd) : null;
+  const cambio = !!(orig && bor && (bor.dig.some((x, k) => x !== orig.dig[k])));
+  const alLapiz = (l: FilaLote) => {
+    if (edId === l.loteId) { setEdId(null); setBor(null); return; }
+    setEdId(l.loteId); setBor(borCierre(l));
+  };
   return (
     <>
-      <div className="prd-lista">
+      <div className="prd-lista prd-scroll">
         <table className="prd-tabla">
-          <thead><tr><th>Lote</th><th>Línea</th><th>Producto</th><th>Estado</th><th className="prd-r">m² censados</th><th className="prd-r">m² digitados</th><th>Versión del cierre</th><th>Código · tentativa</th><th /></tr></thead>
+          <thead><tr><th>Lote</th><th>{onLineaSel ? (
+            <select className="prd-inp prd-selth" aria-label="Línea" value={lineaSel ?? ''} onChange={(e) => onLineaSel(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">Línea: todas</option>
+              {lineasDatos.map((n) => <option key={n} value={n}>Línea {n}</option>)}
+            </select>
+          ) : 'Línea'}</th><th>Producto</th><th>Estado</th><th className="prd-r">m² censados</th><th className="prd-r">m² digitados</th><th>Versión del cierre</th><th>Código · tentativa</th><th>Acción</th></tr></thead>
           <tbody>
             {lotes.map((l) => {
               const cerrado = l.version != null;
               return [
-                <tr key={l.loteId}>
+                <tr key={l.loteId} className={edId === l.loteId ? 'prd-fed' : undefined}>
                   <td>{l.codigo}</td><td>L{l.linea}</td><td className="prd-f">{l.producto} {l.formato}</td><td>{l.estado}</td>
                   <td className="prd-r">{fx(l.m2Censados)}</td><td className="prd-r">{fx(l.m2Digitados)}</td>
                   <td>{l.version == null ? '—' : `v${l.version}${l.corrigeMotivo ? ` · ${l.corrigeMotivo}` : ''}`}</td>
                   <td className="prd-f" style={{ color: 'var(--mute)' }}>{l.codigo} · tent. {l.finTentativo ? formatearDiaMes(l.finTentativo) : '—'}</td>
-                  <td><button type="button" className="prd-btn" {...(puede ? { disabled: !cerrado && l.tramoAbiertoId == null, title: !cerrado && l.tramoAbiertoId == null ? 'Sin tramo abierto' : undefined } : conCandado)}
-                    onClick={() => setAbiertos({ ...abiertos, [l.loteId]: !abiertos[l.loteId] })}>{puede ? '' : '🔒 '}{cerrado ? 'Corregir cierre…' : 'Cerrar lote…'}</button></td>
+                  <td className="prd-acc">{cerrado ? (
+                    <>
+                      <button type="button" className={`prd-ico${edId === l.loteId ? ' on' : ''}`} aria-label="Modificar cierre" aria-pressed={edId === l.loteId} {...(puede ? { title: 'Modificar cierre' } : conCandado)} onClick={() => alLapiz(l)}><IcoLapiz /></button>
+                      <button type="button" className="prd-ico" aria-label="Guardar cierre" {...(puede ? { title: 'Guardar cierre', disabled: edId !== l.loteId || !cambio } : conCandado)} onClick={() => setDlgG(true)}><IcoDisquete /></button>
+                    </>
+                  ) : (
+                    <button type="button" className="prd-btn" {...(puede ? { disabled: l.tramoAbiertoId == null, title: l.tramoAbiertoId == null ? 'Sin tramo abierto' : undefined } : conCandado)}
+                      onClick={() => setAbiertos({ ...abiertos, [l.loteId]: !abiertos[l.loteId] })}>{puede ? '' : '🔒 '}Cerrar lote…</button>
+                  )}</td>
                 </tr>,
-                abiertos[l.loteId] ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={(v) => setDigs({ ...digs, [l.loteId]: v })} onCerrar={() => setDialogo(l)} /></td></tr> : null,
+                cerrado
+                  ? (edId === l.loteId && bor ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={() => {}} onCerrar={() => {}} ed={bor} setEd={setBor} /></td></tr> : null)
+                  : (abiertos[l.loteId] ? <tr key={`c${l.loteId}`}><td colSpan={9}><CierreLote l={l} dig={digDe(l)} setDig={(v) => setDigs({ ...digs, [l.loteId]: v })} onCerrar={() => setDialogo(l)} /></td></tr> : null),
               ];
             })}
             {!lotes.length && <tr><td colSpan={9} className="prd-f" style={{ color: 'var(--mute)' }}>Sin lotes en el período.</td></tr>}
           </tbody>
         </table>
       </div>
-      <section className="prd-plano" style={{ marginTop: 14 }}>
-        <div className="prd-plt"><span>Datos opcionales del lote (se llenan al abrir o después; NULL no bloquea)</span><span>ProduccionLotes</span></div>
-        <div className="prd-frm3">
-          {[['Código de lote', 'codigo_lote'], ['m² en stock', 'm2_stock'], ['Umbral', 'umbral_pct'], ['m² esperados', 'm2_esperados'], ['Duración estimada', 'duracion_estimada_h'], ['Fecha tentativa de cierre', 'fecha_tentativa']].map(([n, c]) => (
-            <label key={c}>{n}<input className="prd-inp" aria-label={n} {...dis} /><code className="prd-cod">ProduccionLotes.{c}</code></label>
-          ))}
-        </div>
-      </section>
+      {dlgG && filaEd && bor && cambio && (
+        <DialogoClave titulo={`Corregir el cierre del lote ${filaEd.codigo}`} textoBoton="Guardar"
+          onCerrar={() => setDlgG(false)}
+          onConfirmar={async (clave, nota) => {
+            const c = filaEd.censado ?? [null, null, null];
+            await corregirCierreLote(filaEd.loteId, {
+              censadoPrimera: c[0], censadoSegunda: c[1], censadoRotura: c[2],
+              digitadoPrimera: numONull(bor.dig[0]), digitadoSegunda: numONull(bor.dig[1]), digitadoRotura: numONull(bor.dig[2]),
+              finReal: null, // el SP no corrige el fin de un lote TERMINADO
+            }, nota, clave);
+            setDlgG(false); setEdId(null); setBor(null);
+            onHecho();
+          }} />
+      )}
       {dialogo && (
         <DialogoClave titulo={`Cerrar el lote ${dialogo.codigo}`} textoBoton="Cerrar lote"
           onCerrar={() => setDialogo(null)}
@@ -172,15 +210,6 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
                 <label key={n} className="prd-nota" style={{ margin: 0 }}>{n} <input className="prd-inp" aria-label={n} {...dis} /></label>
               ))}
             </div>
-            <section className="prd-plano" data-pend="enlazar estos valores a los de arriba (hoy son los mismos campos)">
-              <div className="prd-plt"><span>Variables que alimentan el programa</span><span>ProgramasMensuales</span></div>
-              <div className="prd-frm3" style={{ gridTemplateColumns: 'repeat(5,minmax(0,1fr))' }}>
-                {[['Mes del programa', 'mes'], ['Fecha de lanzamiento', 'fecha_lanzamiento'], ['Turnos por día', 'turnos_dia'], ['Horas por turno', 'horas_turno'], ['Rendimiento esperado (%)', 'rendimiento_pct']].map(([n, c]) => (
-                  <label key={c}>{n}<input className="prd-inp" value="—" readOnly aria-label={`${n} (programa)`} /><code className="prd-cod">ProgramasMensuales.{c}</code></label>
-                ))}
-              </div>
-              <p className="prd-nota" style={{ margin: '6px 0 0' }}>Horas efectivas del mes = turnos × horas × días × rendimiento; sirve para validar las m² meta antes de lanzar.</p>
-            </section>
             <table className="prd-tabla" aria-label="Filas leídas">
               <thead><tr><th>Fila</th><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th><th>Estado</th><th>Mensaje</th></tr></thead>
               <tbody>
@@ -205,62 +234,131 @@ function Pegar({ onHecho }: { onHecho: () => void }) {
   );
 }
 
-function ProgramaMes({ R }: { R: RespuestaProduccionC3 }) {
+interface Borrador { linea: string; producto: string; formato: string; desde: string; hasta: string; m2Meta: string; m2Stock: string; umbral: string }
+const txt = (v: number | null): string => (v == null ? '' : String(v));
+const borradorDe = (r: FilaPrograma): Borrador => ({ linea: String(r.linea), producto: r.producto, formato: r.formato, desde: isoDia(r.desde), hasta: isoDia(r.hasta), m2Meta: txt(r.m2Meta), m2Stock: txt(r.m2Stock), umbral: txt(r.umbralPct) });
+/** Solo los campos que cambiaron de esa fila (null si nada cambió) */
+/** Cambia solo el día y conserva la hora original (UTC, 'AAAA-MM-DDTHH:MM:SS' como lo lee el procedimiento) */
+function moverDia(original: string, diaAntes: string, diaNuevo: string): string {
+  const dias = Math.round((Date.parse(`${diaNuevo}T00:00:00Z`) - Date.parse(`${diaAntes}T00:00:00Z`)) / 86400000);
+  return new Date(Date.parse(original) + dias * 86400000).toISOString().slice(0, 19);
+}
+function cambiosDe(r: FilaPrograma, b: Borrador, tabla: 'prog' | 'proy'): CambioLotePrograma | null {
+  const o = borradorDe(r), c: CambioLotePrograma = { lote_id: r.loteId };
+  let n = 0;
+  const hay = (k: keyof Borrador) => { const d = b[k] !== o[k]; if (d) n++; return d; };
+  if (tabla === 'prog') {
+    if (hay('linea')) c.linea = b.linea;
+    if (hay('producto')) c.producto = b.producto.trim();
+    if (hay('formato')) c.formato = b.formato.trim();
+    if (hay('desde')) c.inicio = moverDia(r.desde, o.desde, b.desde);
+    if (hay('hasta')) c.fin = moverDia(r.hasta, o.hasta, b.hasta);
+    if (hay('m2Meta')) c.m2_programados = num(b.m2Meta);
+  } else {
+    if (hay('m2Stock')) c.m2_stock = num(b.m2Stock);
+    if (hay('umbral')) c.umbral_pct = num(b.umbral);
+  }
+  return n ? c : null;
+}
+const IcoLapiz = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8-4 1z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
+const IcoDisquete = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h9l3 3v9H2z M5 2v4h6V2 M5 14v-5h6v5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
+
+function ProgramaMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProduccionC3; verReg: boolean; onCerrarReg: () => void; onHecho: () => void }) {
   const puede = usePermisos().editar('PRODUCCION');
   const P = R.programa, mods = R.modificaciones.slice(0, MAX_FILAS);
-  if (!P) return <p className="prd-nota" role="status">Sin programa para el mes</p>;
+  const [abierta, setAbierta] = useState<number | null>(null);
+  // Una sola fila en edición a la vez (en cualquiera de las dos tablas)
+  const [ed, setEd] = useState<{ tabla: 'prog' | 'proy'; id: number } | null>(null);
+  const [bor, setBor] = useState<Borrador | null>(null);
+  const [dlg, setDlg] = useState(false);
+  const registro = verReg && (
+    <VentanaFlotante titulo="Registro de modificaciones del programa" onCerrar={onCerrarReg}>
+      {mods.length ? mods.map((m, i) => (
+        <div key={i}>
+          <button type="button" className="prd-mod" aria-expanded={abierta === i} onClick={() => setAbierta(abierta === i ? null : i)}>
+            <span>{m.cambio}</span><span style={{ color: 'var(--mute)', whiteSpace: 'nowrap' }}>{formatearFecha(m.cuando)}</span>
+          </button>
+          {abierta === i && <div className="prd-mod-det">Modificado por {m.quien}<br />{formatearFechaHora(m.cuando)}<br />Motivo: {m.motivo}</div>}
+        </div>
+      )) : <p className="prd-nota">Sin modificaciones en el mes</p>}
+    </VentanaFlotante>
+  );
+  if (!P) return <>{registro}<p className="prd-nota" role="status">Sin programa para el mes</p></>;
   const filas = P.filas.slice(0, MAX_FILAS);
+  const filaEd = ed ? filas.find((f) => f.loteId === ed.id) ?? null : null;
+  const cambio = filaEd && bor && ed ? cambiosDe(filaEd, bor, ed.tabla) : null;
+  const alLapiz = (tabla: 'prog' | 'proy', r: FilaPrograma) => {
+    if (ed && ed.tabla === tabla && ed.id === r.loteId) { setEd(null); setBor(null); return; }
+    setEd({ tabla, id: r.loteId }); setBor(borradorDe(r));
+  };
+  const enEd = (tabla: 'prog' | 'proy', r: FilaPrograma) => ed != null && bor != null && ed.tabla === tabla && ed.id === r.loteId;
+  const poner = (k: keyof Borrador, v: string) => setBor((b) => (b ? { ...b, [k]: v } : b));
+  const acciones = (tabla: 'prog' | 'proy', r: FilaPrograma) => {
+    const e = enEd(tabla, r);
+    return (
+      <td className="prd-acc">
+        <button type="button" className={`prd-ico${e ? ' on' : ''}`} aria-label="Modificar fila" title="Modificar fila" aria-pressed={e} onClick={() => alLapiz(tabla, r)}><IcoLapiz /></button>
+        <button type="button" className="prd-ico" aria-label="Guardar fila" title="Guardar fila" disabled={!e || !cambio} onClick={() => setDlg(true)}><IcoDisquete /></button>
+      </td>
+    );
+  };
+  const rc = (tabla: 'prog' | 'proy', r: FilaPrograma) => (enEd(tabla, r) ? 'prd-fed' : undefined);
   return (
-    <>
+    <div className="prd-pm">
+      {registro}
       <div className="prd-marco" style={{ padding: 12 }}>
         <span className="prd-mt">Ver / editar programa del mes</span>
-        <table className="prd-tabla" aria-label="Programa del mes">
-          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th></tr></thead>
+        <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Programa del mes">
+          <thead><tr><th>Línea</th><th>Producto</th><th>Formato</th><th>Desde</th><th>Hasta</th><th className="prd-r">m² meta</th><th className="prd-r">Piezas/min</th>{puede && <th>Acción</th>}</tr></thead>
           <tbody>
-            {filas.map((r) => (
-              <tr key={r.loteId}>
-                <td><select className="prd-inp" disabled aria-label="Línea" value={r.linea} onChange={() => undefined}>{LINEAS.map((n) => <option key={n} value={n}>L{n}</option>)}</select></td>
-                <td><input className="prd-inp" readOnly value={r.producto} aria-label="Producto" /></td><td><input className="prd-inp" readOnly value={r.formato} aria-label="Formato" /></td>
-                <td><input className="prd-inp" type="date" readOnly value={isoDia(r.desde)} aria-label="Desde" /></td><td><input className="prd-inp" type="date" readOnly value={isoDia(r.hasta)} aria-label="Hasta" /></td>
-                <td><input className="prd-inp" readOnly value={fx(r.m2Meta)} style={{ textAlign: 'right' }} aria-label="m² meta" /></td><td><input className="prd-inp" readOnly value={fx(r.ppm)} style={{ textAlign: 'right' }} aria-label="Piezas/min" /></td>
-              </tr>
-            ))}
+            {filas.map((r) => {
+              const e = enEd('prog', r), b = bor as Borrador;
+              return (
+                <tr key={r.loteId} className={rc('prog', r)}>
+                  <td><select className="prd-inp" disabled={!e} aria-label="Línea" value={e ? b.linea : String(r.linea)} onChange={(ev) => poner('linea', ev.target.value)}>{LINEAS.map((n) => <option key={n} value={String(n)}>L{n}</option>)}</select></td>
+                  <td><input className="prd-inp" readOnly={!e} value={e ? b.producto : r.producto} onChange={(ev) => poner('producto', ev.target.value)} aria-label="Producto" /></td>
+                  <td><input className="prd-inp" readOnly={!e} value={e ? b.formato : r.formato} onChange={(ev) => poner('formato', ev.target.value)} aria-label="Formato" /></td>
+                  <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.desde : isoDia(r.desde)} onChange={(ev) => poner('desde', ev.target.value)} aria-label="Desde" /></td>
+                  <td><input className="prd-inp" type="date" readOnly={!e} value={e ? b.hasta : isoDia(r.hasta)} onChange={(ev) => poner('hasta', ev.target.value)} aria-label="Hasta" /></td>
+                  <td><input className="prd-inp" readOnly={!e} value={e ? b.m2Meta : fx(r.m2Meta)} onChange={(ev) => poner('m2Meta', ev.target.value)} style={{ textAlign: 'right' }} aria-label="m² meta" /></td>
+                  <td><input className="prd-inp" readOnly value={fx(r.ppm)} style={{ textAlign: 'right' }} aria-label="Piezas/min" /></td>
+                  {puede && acciones('prog', r)}
+                </tr>
+              );
+            })}
           </tbody>
-        </table>
-        <div className="prd-row" style={{ marginTop: 10 }}>
-          <button type="button" className="prd-btn prd-pri" {...(puede ? dis : conCandado)}>{puede ? '' : '🔒 '}Editar programa…</button>
-          <span className="prd-nota" style={{ margin: 0 }}>Pide tus credenciales y una nota de motivo; queda registro de quién lo modificó.</span>
-        </div>
+        </table></div>
       </div>
-      <section className="prd-plano">
-        <div className="prd-plt"><span>Proyección del programa</span><span>ProduccionLotes.m2_stock · umbral_pct · m2_esperados · duracion_estimada_h · fin_tentativo</span></div>
-        <table className="prd-tabla" aria-label="Proyección del programa">
-          <thead><tr><th>Línea</th><th>Producto</th><th className="prd-r">m² stock</th><th className="prd-r">Umbral %</th><th className="prd-r">m² esperados</th><th className="prd-r">Duración estimada</th><th>Fin tentativo</th></tr></thead>
+      <section className="prd-marco" style={{ padding: '16px 12px 12px' }}>
+        <span className="prd-mt">Proyección del programa</span>
+        <div className="prd-lista prd-scroll"><table className="prd-tabla" aria-label="Proyección del programa">
+          <thead><tr><th>Línea</th><th>Producto</th><th className="prd-r">m² stock</th><th className="prd-r">Umbral %</th><th className="prd-r">m² esperados</th><th className="prd-r">Duración estimada</th><th>Fin tentativo</th>{puede && <th>Acción</th>}</tr></thead>
           <tbody>
-            {filas.map((r) => (
-              <tr key={r.loteId}>
-                <td>L{r.linea}</td><td className="prd-f">{r.producto} {r.formato}</td>
-                <td className="prd-r"><input className="prd-inp" readOnly value={fx(r.m2Stock)} style={{ width: 90, textAlign: 'right' }} aria-label="m² stock" /></td>
-                <td className="prd-r"><input className="prd-inp" readOnly value={fx(r.umbralPct)} style={{ width: 60, textAlign: 'right' }} aria-label="Umbral" /></td>
-                <td className="prd-r">{fx(r.m2Esperados)}</td><td className="prd-r">{r.duracionEstimadaH == null ? '—' : `${fx(r.duracionEstimadaH, 1)} h`}</td><td>{r.finTentativo ? formatearFechaHora(r.finTentativo) : '—'}</td>
-              </tr>
-            ))}
+            {filas.map((r) => {
+              const e = enEd('proy', r), b = bor as Borrador;
+              return (
+                <tr key={r.loteId} className={rc('proy', r)}>
+                  <td>L{r.linea}</td><td className="prd-f">{r.producto} {r.formato}</td>
+                  <td className="prd-r"><input className="prd-inp" readOnly={!e} value={e ? b.m2Stock : fx(r.m2Stock)} onChange={(ev) => poner('m2Stock', ev.target.value)} style={{ width: 90, textAlign: 'right' }} aria-label="m² stock" /></td>
+                  <td className="prd-r"><input className="prd-inp" readOnly={!e} value={e ? b.umbral : fx(r.umbralPct)} onChange={(ev) => poner('umbral', ev.target.value)} style={{ width: 60, textAlign: 'right' }} aria-label="Umbral" /></td>
+                  <td className="prd-r">{fx(r.m2Esperados)}</td><td className="prd-r">{r.duracionEstimadaH == null ? '—' : `${fx(r.duracionEstimadaH, 1)} h`}</td><td>{r.finTentativo ? formatearFechaHora(r.finTentativo) : '—'}</td>
+                  {puede && acciones('proy', r)}
+                </tr>
+              );
+            })}
           </tbody>
-        </table>
-        <p className="prd-nota">m² esperados = (m² meta + stock) × (1 + umbral/100); duración = m² esperados ÷ (piezas/min × m²/pieza × 60); fin tentativo = inicio + duración.</p>
+        </table></div>
       </section>
-      <div className="prd-sec">Registro de modificaciones del programa</div>
-      <div className="prd-lista">
-        <table className="prd-tabla">
-          <thead><tr><th>Cuándo</th><th>Quién</th><th>Motivo</th><th>Qué cambió</th></tr></thead>
-          <tbody>
-            {mods.length
-              ? mods.map((m, i) => <tr key={i}><td>{formatearFechaHora(m.cuando)}</td><td>{m.quien}</td><td className="prd-f">{m.motivo}</td><td className="prd-f">{m.cambio}</td></tr>)
-              : <tr><td colSpan={4} className="prd-f" style={{ color: 'var(--mute)' }}>Sin modificaciones registradas.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </>
+      {dlg && cambio && (
+        <DialogoClave titulo="Guardar cambios de la fila" textoBoton="Guardar"
+          onCerrar={() => setDlg(false)}
+          onConfirmar={async (clave, nota) => {
+            await modificarPrograma(P.programaId, nota, clave, [cambio]);
+            setDlg(false); setEd(null); setBor(null);
+            onHecho();
+          }} />
+      )}
+    </div>
   );
 }
 
@@ -326,11 +424,15 @@ interface Props {
 export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero, loteSel = null, base = null, onLote, onLinea, onRango }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('flujo');
+  // Línea elegida en Flujo; local de Producción (no toca la selección del árbol)
+  const [lineaProd, setLineaProd] = useState<number | null>(null);
   // Fila pulsada para el detalle; vale solo mientras no cambie el lote elegido (al elegir otro, manda el elegido)
   const [clicE, setClicE] = useState<{ id: number; sel: number | null } | null>(null);
   const clic = clicE && clicE.sel === loteSel ? clicE.id : null;
   const setClic = (id: number | null) => setClicE(id == null ? null : { id, sel: loteSel });
   const [cajaAb, setCajaAb] = useState<CajaAbierta | null>(null);
+  const [pmAb, setPmAb] = useState(false);
+  const [verReg, setVerReg] = useState(false);
   const [rh, setRh] = useState(98.5);
   const raiz = useRef<HTMLDivElement>(null);
   const res = lineaResaltada(R, linea, cero);
@@ -346,6 +448,7 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     window.addEventListener('resize', c);
     return () => window.removeEventListener('resize', c);
   }, [cajaAb]);
+  useCierraAfuera(pmAb, () => setPmAb(false), '[data-endrop]');
   const cambiarSub = (k: string) => { setSub(k); setCajaAb(null); };
   const salirDelLote = () => { setCajaAb(null); setClic(null); onLote?.(null); };
   const alClic = (ev: MouseEvent<HTMLDivElement>) => {
@@ -369,11 +472,12 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     if (g?.dataset.linea && !(linea != null && t.closest('.prd-fondo'))) {
       const n = Number(g.dataset.linea);
       setClic(null);
+      setLineaProd(n);
       if (n !== linea) onLinea?.(n);
       return;
     }
     // Clic en una parte vacía del dibujo: vuelve a todas las líneas y sale del lote
-    if (linea != null || loteSel != null || clic != null) { salirDelLote(); onLinea?.(null); }
+    if (linea != null || loteSel != null || clic != null) { salirDelLote(); setLineaProd(null); onLinea?.(null); }
   };
   const alTecla = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -438,8 +542,14 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
             </div>
           </div>
           <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setCajaAb(null)} onRango={(d, h) => { salirDelLote(); onRango?.(d, h); }} />
+          <Desplegable abierto={pmAb} onAbrir={() => setPmAb((v) => !v)} etiqueta="Programa mes" clase={`frSub${sub === 'pegar' || sub === 'editar' || sub === 'lotes' ? ' on' : ''}`}>
+            <button type="button" role="menuitem" className={`enIt${sub === 'pegar' ? ' x' : ''}`} onClick={() => { cambiarSub('pegar'); setPmAb(false); }}>{sub === 'pegar' ? '✓ ' : ''}{puede ? '' : '🔒 '}Pegar programa del mes</button>
+            <button type="button" role="menuitem" className={`enIt${sub === 'editar' ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setPmAb(false); }}>{sub === 'editar' ? '✓ ' : ''}Ver programa del mes</button>
+            <button type="button" role="menuitem" className={`enIt${sub === 'lotes' ? ' x' : ''}`} onClick={() => { cambiarSub('lotes'); setPmAb(false); }}>{sub === 'lotes' ? '✓ ' : ''}Cerrar lotes del mes</button>
+            <button type="button" role="menuitem" className={`enIt${verReg ? ' x' : ''}`} onClick={() => { cambiarSub('editar'); setVerReg((v) => !v); setPmAb(false); }}>{verReg ? '✓ ' : ''}Registro de modificaciones del programa</button>
+          </Desplegable>
           <div className="frSubs">
-            {SUBS_PROD.map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{k === 'pegar' && !puede ? '🔒 ' : ''}{n}</button>)}
+            {SUBS_PROD.filter(([k]) => k !== 'pegar' && k !== 'editar' && k !== 'lotes').map(([k, n]) => <button key={k} type="button" className={`frSub${sub === k ? ' on' : ''}`} onClick={() => cambiarSub(k)}>{n}</button>)}
           </div>
         </div>
       </EnFranja>
@@ -448,14 +558,14 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
         {sub === 'flujo' && <div onClick={alClic} onKeyDown={alTecla} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
         {sub === 'flujo' && loteId != null && <Proceso id={loteId} delMes={R.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteId) ?? null} periodo={periodo} cero={cero} onCero={onCero} />}
-        {sub === 'cal' && <Calendario R={R} />}
-        {sub === 'lotes' && <Lotes R={R} onHecho={hecho} />}
+        {sub === 'cal' && <Calendario R={R} lineaSel={lineaProd} />}
+        {sub === 'lotes' && <Lotes R={R} onHecho={hecho} lineaSel={lineaProd} onLineaSel={setLineaProd} />}
         {sub === 'pegar' && (puede ? <Pegar onHecho={hecho} /> : <div className="prd-marco" role="status" style={{ padding: 30, textAlign: 'center', color: 'var(--mute)' }}>🔒 {SIN_PERMISO}</div>)}
-        {sub === 'editar' && <ProgramaMes R={R} />}
+        {sub === 'editar' && <ProgramaMes R={R} onHecho={hecho} verReg={verReg} onCerrarReg={() => setVerReg(false)} />}
       </div>
       {sub === 'flujo' && cajaAb && (
         <ListaFlotante caja={cajaAb} etiqueta={`Lotes de la línea ${cajaAb.n}`} dep={lotesCaja.length}>
-          <button type="button" role="menuitem" className={`enIt${loteSel == null ? ' x' : ''}`} onClick={() => { const n = cajaAb.n; salirDelLote(); if (n !== linea) onLinea?.(n); }}>
+          <button type="button" role="menuitem" className={`enIt${loteSel == null ? ' x' : ''}`} onClick={() => { const n = cajaAb.n; salirDelLote(); setLineaProd(n); if (n !== linea) onLinea?.(n); }}>
             <span>{loteSel == null ? '✓ ' : ''}Todos los lotes</span>
             <b>{fx(filaTodos?.m2Total)} m² · {fx(filaTodos?.kwh)} kWh</b>
           </button>

@@ -108,13 +108,15 @@ export function flujoHtml(R: RespuestaProduccionC3, S: SelFlujo = { linea: null,
   return `${F.mesCerrado ? '<div class="prd-mes">Mes cerrado: m² y kWh salen de ProduccionLoteCierre y ResumenMensualLinea.</div>' : ''}<div class="prd-marco" style="padding:8px">${s}</div>`;
 }
 
-export function calendarioSvg(R: RespuestaProduccionC3, ahora = Date.now()): string {
+export function calendarioSvg(R: RespuestaProduccionC3, ahora = Date.now(), lineaSel: number | null = null): string {
   const C = R.calendario, dm = Math.min(31, Math.max(0, C.diasMes || 0)), W = 1500, x0 = 90, dw = (W - x0 - 20) / Math.max(1, dm);
   const hoy = hoyEnMes(C.mes, ahora);
   let s = `<svg class="prd-sheet" viewBox="0 0 ${W} 300" role="img" aria-label="Calendario de líneas">`;
   for (let d = 1; d <= dm; d++) s += `<text x="${x0 + (d - .5) * dw}" y="18" text-anchor="middle" class="prd-lblm" fill="${d === hoy ? '#2BE0F0' : '#86999A'}">${d}</text>`;
   for (let n = 1; n <= 6; n++) {
     const y = 34 + (n - 1) * 42;
+    s += `<g data-cal-linea="${n}"${lineaSel != null && lineaSel !== n ? ' opacity=".3"' : ''}>`;
+    if (lineaSel === n) s += `<rect class="prd-lsel" x="2" y="${y - 4}" width="${W - 4}" height="36" fill="none" stroke="#2BE0F0" stroke-width="2" rx="3"/>`;
     s += `<text x="10" y="${y + 20}" font-family="Consolas,monospace" font-size="16" font-weight="700" fill="${LCOLV[n]}">L${n}</text>`;
     C.tramos.slice(0, MAX_FILAS).filter((t) => t.linea === n).forEach((t) => {
       const a = diaEnMes(t.desde, C.mes, dm), b = diaEnMes(new Date((Date.parse(t.hasta) || 0) - 1).toISOString(), C.mes, dm);
@@ -122,6 +124,7 @@ export function calendarioSvg(R: RespuestaProduccionC3, ahora = Date.now()): str
       const x = x0 + (a - 1) * dw, w = (b - a + 1) * dw - 2, ty = t.estado;
       s += `<rect x="${x}" y="${y}" width="${w}" height="28" fill="${ty === 'ACTIVA' ? 'rgba(95,226,154,.18)' : ty === 'PARO_PROGRAMADO' ? 'url(#hatchA)' : 'url(#hatch)'}" stroke="${ty === 'ACTIVA' ? '#3E8A62' : ty === 'PARO_PROGRAMADO' ? '#F6B83C' : '#3A4A50'}"><title>${esc(t.motivo ?? '')}</title></rect><text x="${x + 6}" y="${y + 18}" font-size="10.5" fill="#DCE6E2">${ty === 'ACTIVA' ? 'ACTIVA' : ty === 'PARO_PROGRAMADO' ? 'PARO PROGRAMADO' : 'APAGADA POR PROGRAMA'}</text>`;
     });
+    s += '</g>';
   }
   if (hoy != null) s += `<path d="M${x0 + (hoy - .5) * dw} 26V290" stroke="#2BE0F0" stroke-width="2"/><text x="${x0 + (hoy - .5) * dw + 4}" y="296" class="prd-lblm" fill="#2BE0F0">hoy</text>`;
   return `<div class="prd-marco" style="padding:10px"><span class="prd-mt">Calendario de líneas · ${esc(mesNombre(C.mes))} · sin solapes</span>${s}</svg></div>`;

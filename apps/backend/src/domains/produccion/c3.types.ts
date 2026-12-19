@@ -130,6 +130,7 @@ export interface FilaLote {
   corrigeMotivo: string | null;
   cerradoEn: string | null;
   finTentativo: string | null; // ProduccionLotes.fin_tentativo
+  finReal: string | null; // ProduccionLotes.fin_real (UTC ISO); null si no ha terminado
   /** Tramo abierto (para «Cerrar lote…» con m² del tramo); null si no hay */
   tramoAbiertoId: number | null;
 }

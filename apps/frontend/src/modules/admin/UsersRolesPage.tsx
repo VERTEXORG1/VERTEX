@@ -132,7 +132,7 @@ export function UsersRolesPage({ onVolver, onLogout }: UsersRolesPageProps) {
         </span>
         <h1 className={styles.headerTitle}>Usuarios</h1>
         <button type="button" className={styles.botonSecundario} onClick={onVolver}>
-          Volver al dashboard
+          Volver a Administración
         </button>
         <button type="button" className={styles.iconButton} onClick={onLogout} aria-label="Cerrar sesión" title="Cerrar sesión">
           <LogoutIcon />

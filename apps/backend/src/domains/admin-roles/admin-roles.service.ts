@@ -1,6 +1,7 @@
 import { ReglaError } from '../identity/identity.repository';
 import { vaciarCachePermisos } from '../../shared/permisos';
-import type { FilaPermisos, FilaRol, GuardarPermisos, NivelGuardar, NivelPestana, RespuestaRoles } from './admin-roles.types';
+import { ACCIONES_PERMITIDAS } from './admin-roles.types';
+import type { FilaPermisos, FilaRol, GuardarAccion, GuardarPermisos, NivelGuardar, NivelPestana, RespuestaRoles } from './admin-roles.types';
 import * as repo from './admin-roles.repository';
 
 const NIVELES: readonly string[] = ['NO', 'VER', 'EDITAR'];
@@ -16,6 +17,8 @@ export async function listarRoles(): Promise<RespuestaRoles> {
     repo.leerMatriz(), repo.leerPestanas(), repo.leerRolesUsuarios(), repo.leerEfectivos(), repo.leerRoles(),
   ]);
   const efectivoDe = new Map<string, { nivel: NivelPestana; propio: boolean }>();
+  const cargaDe = new Set<string>();
+  for (const e of efectivos) if (e.cargar_ordenes) cargaDe.add(String(e.usuario_id).toLowerCase());
   for (const e of efectivos) efectivoDe.set(`${String(e.usuario_id).toLowerCase()}|${String(e.pestana)}`, { nivel: aNivel(e.nivel), propio: Boolean(e.propio) });
 
   const rolesDe = new Map<string, { rol: string; verCostos: boolean }[]>();
@@ -40,6 +43,7 @@ export async function listarRoles(): Promise<RespuestaRoles> {
         rolBase: base ? base.rol : null,
         esAdmin,
         verCostos: esAdmin || rs.some((x) => x.verCostos),
+        cargarOrdenes: esAdmin || cargaDe.has(usuarioId.toLowerCase()),
         niveles: {},
         propios: [],
       };
@@ -56,7 +60,7 @@ export async function listarRoles(): Promise<RespuestaRoles> {
     const codigo = String(r.codigo);
     let fr = catRoles.get(codigo);
     if (!fr) {
-      fr = { codigo, nombre: String(r.nombre), esAdmin: codigo === 'ADMINISTRADOR', verCostos: codigo === 'ADMINISTRADOR' || Boolean(r.ver_costos), niveles: {} };
+      fr = { codigo, nombre: String(r.nombre), esAdmin: codigo === 'ADMINISTRADOR', verCostos: codigo === 'ADMINISTRADOR' || Boolean(r.ver_costos), cargarOrdenes: codigo === 'ADMINISTRADOR' || Boolean(r.cargar_ordenes), niveles: {} };
       for (const p of pestanas) fr.niveles[String(p.codigo)] = fr.esAdmin ? 'EDITAR' : 'NO';
       catRoles.set(codigo, fr);
     }
@@ -113,6 +117,31 @@ export async function guardarRol(actorId: string, codigo: string, cuerpo: unknow
   const { matriz, motivo } = validarGuardarRol(codigo, cuerpo);
   try {
     await repo.guardarMatrizRol(actorId, codigo.toUpperCase(), motivo, JSON.stringify(matriz), ip);
+  } finally {
+    vaciarCachePermisos();
+  }
+  return listarRoles();
+}
+
+/** Valida el cuerpo del PUT de una acción: rol O usuario, acción de la lista blanca, permitido booleano; lanza ReglaError 400 */
+export function validarAccion(cuerpo: unknown): GuardarAccion {
+  const c = (cuerpo ?? {}) as { rolCodigo?: unknown; usuarioId?: unknown; accion?: unknown; permitido?: unknown };
+  const rol = typeof c.rolCodigo === 'string' && c.rolCodigo.trim() ? c.rolCodigo.trim().toUpperCase() : undefined;
+  const usuario = typeof c.usuarioId === 'string' && c.usuarioId.trim() ? c.usuarioId.trim() : undefined;
+  if ((rol ? 1 : 0) + (usuario ? 1 : 0) !== 1) throw new ReglaError(400, 'Indica el rol o el usuario (solo uno).');
+  if (rol && !/^[A-Z0-9_]{1,50}$/.test(rol)) throw new ReglaError(400, 'El código del rol no es válido.');
+  if (usuario && !UUID.test(usuario)) throw new ReglaError(400, 'El identificador del usuario no es válido.');
+  const accion = typeof c.accion === 'string' ? c.accion.trim().toUpperCase() : '';
+  if (!(ACCIONES_PERMITIDAS as readonly string[]).includes(accion)) throw new ReglaError(400, 'La acción no es válida.');
+  if (typeof c.permitido !== 'boolean') throw new ReglaError(400, 'Indica si la acción queda permitida.');
+  return { rolCodigo: rol, usuarioId: usuario, accion: accion as GuardarAccion['accion'], permitido: c.permitido };
+}
+
+/** PUT /api/admin/roles/accion → marca o desmarca una acción por rol o usuario y devuelve el GET completo */
+export async function guardarAccion(actorId: string, cuerpo: unknown, ip: string | null): Promise<RespuestaRoles> {
+  const a = validarAccion(cuerpo);
+  try {
+    await repo.guardarPermisoAccion(actorId, a.rolCodigo ?? null, a.usuarioId ?? null, a.accion, a.permitido, ip);
   } finally {
     vaciarCachePermisos();
   }

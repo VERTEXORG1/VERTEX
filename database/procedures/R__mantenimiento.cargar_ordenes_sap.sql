@@ -15,6 +15,7 @@ GO
 -- CAMBIOS 16/12/2026 (ESCRITO, SIN APLICAR): obligatorias numero_sap, equipo, fecha_programada y fecha_ultima_sap, mas la columna del tipo (@columna_tipo); si faltan varias, el mensaje
 --   las nombra TODAS. `ubicacion` ya no se pide: si viene en el mapeo se busca como antes, pero una ubicacion vacia o inexistente queda NULL sin error. El equipo debe ser un CERO
 --   (planta.TiposEquipo.grupo = 'CERO'). fecha_ultima_sap no puede ser posterior a fecha_programada. Firma, salidas, permisos, auditoria y codigos de error no cambian.
+-- CAMBIO 18/12/2026 (ESCRITO, SIN APLICAR): tambien puede quien tenga la accion CARGAR_ORDENES_MANT (seguridad.tiene_accion). Requiere R__seguridad.tiene_accion.sql.
 -- Requiere R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE mantenimiento.cargar_ordenes_sap;
 -- ============================================================
 CREATE OR ALTER PROCEDURE mantenimiento.cargar_ordenes_sap
@@ -32,7 +33,16 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @acc VARCHAR(80) = 'ORDENES_CARGAR';
-    EXEC seguridad.verificar_actor @actor_id, NULL, @acc, 'CargasOrdenesMant', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'MANTENIMIENTO';
+    -- Permiso: EDITAR en MANTENIMIENTO, o la accion CARGAR_ORDENES_MANT (seguridad.tiene_accion). Con la accion se valida contra los roles activos del usuario
+    -- (verificar_actor no cambia); si no tiene ninguno de los dos caminos, verificar_actor por pestana deja DENEGADO auditado y lanza 50403.
+    DECLARE @roles_actor VARCHAR(400) = NULL;
+    IF seguridad.tiene_accion(@actor_id, 'CARGAR_ORDENES_MANT') = 1
+        SELECT @roles_actor = STRING_AGG(CAST(r.codigo AS VARCHAR(50)), ',')
+          FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id AND r.activo = 1 WHERE ur.usuario_id = @actor_id;
+    IF @roles_actor IS NOT NULL
+        EXEC seguridad.verificar_actor @actor_id, @roles_actor, @acc, 'CargasOrdenesMant', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    ELSE
+        EXEC seguridad.verificar_actor @actor_id, NULL, @acc, 'CargasOrdenesMant', NULL, @ip_origen, @username OUTPUT, @contexto OUTPUT, @pestanas = 'MANTENIMIENTO';
 
     SET @columna_tipo = NULLIF(LTRIM(RTRIM(@columna_tipo)), N'');
     DECLARE @ahora DATETIME2(3) = ISNULL(@instante, SYSUTCDATETIME());

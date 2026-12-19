@@ -10,16 +10,16 @@ const P: Pestana[] = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENT
 const OPERATIVO: Pestana[] = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'PRODUCCION', 'ENERGIA', 'RED'];
 const TODO_MENOS_ADMIN: Pestana[] = P.filter((p) => p !== 'ADMINISTRACION');
 
-interface Perfil { ver: Pestana[]; editar: Pestana[]; verCostos: boolean }
+interface Perfil { ver: Pestana[]; editar: Pestana[]; verCostos: boolean; cargarOrdenes?: boolean }
 export const PERFILES: Record<string, Perfil> = {
   TECNICO_OPERATIVO: { ver: OPERATIVO, editar: [], verCostos: false },
   TECNICO_OPERATIVO_PASTA: { ver: OPERATIVO, editar: [], verCostos: false },
   TECNICO: { ver: [...OPERATIVO, 'MANTENIMIENTO'], editar: ['BANDEJA'], verCostos: false },
   TECNICO_MECANICO: { ver: [...OPERATIVO, 'MANTENIMIENTO'], editar: ['BANDEJA'], verCostos: false },
   TECNICO_ELECTRICO: { ver: [...OPERATIVO, 'MANTENIMIENTO'], editar: ['BANDEJA'], verCostos: false },
-  ING_MANTENIMIENTO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true },
-  ING_MANT_MECANICO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true },
-  ING_MANT_ELECTRICO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true },
+  ING_MANTENIMIENTO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true, cargarOrdenes: true },
+  ING_MANT_MECANICO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true, cargarOrdenes: true },
+  ING_MANT_ELECTRICO: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true, cargarOrdenes: true },
   DIRECTOR_PRODUCCION: { ver: ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'ENERGIA', 'RED', 'GRAFICAS', 'BANDEJA'], editar: ['PRODUCCION'], verCostos: true },
   GERENTE: { ver: TODO_MENOS_ADMIN, editar: [], verCostos: true },
 };
@@ -42,19 +42,21 @@ export function permisosDeRoles(roles: string[], propios: Partial<Record<Pestana
   const niveles = Object.fromEntries(P.map((p) => [p, 'NO'])) as Record<Pestana, NivelPestana>;
   if (roles.includes('ADMINISTRADOR')) {
     for (const p of P) niveles[p] = 'EDITAR';
-    return { esAdmin: true, verCostos: true, niveles };
+    return { esAdmin: true, verCostos: true, cargarOrdenes: true, niveles };
   }
   let verCostos = false;
+  let cargarOrdenes = false;
   for (const r of roles) {
     const f = PERFILES[r];
     if (!f) continue;
     verCostos ||= f.verCostos;
+    cargarOrdenes ||= f.cargarOrdenes === true;
     for (const p of f.ver) if (niveles[p] === 'NO') niveles[p] = 'VER';
     for (const p of f.editar) niveles[p] = 'EDITAR';
   }
   for (const [p, n] of Object.entries(propios)) niveles[p as Pestana] = n as NivelPestana;
   niveles.ADMINISTRACION = 'NO';
-  return { esAdmin: false, verCostos, niveles };
+  return { esAdmin: false, verCostos, cargarOrdenes, niveles };
 }
 
 export async function permisosDeFalso(userId: string): Promise<PermisosUsuario> {

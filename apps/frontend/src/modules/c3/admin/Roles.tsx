@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ATAJOS } from '../../../contracts/roles';
-import type { GuardarPermisos, NivelGuardado, NivelPestana, RespuestaRoles } from '../../../contracts/roles';
-import { fetchRoles, guardarRoles, guardarRolesRol } from './adminC3.service';
+import type { GuardarAccion, GuardarPermisos, NivelGuardado, NivelPestana, RespuestaRoles } from '../../../contracts/roles';
+import { ReauthModal } from '../../auth/ReauthModal';
+import { fetchRoles, guardarAccionRol, guardarRoles, guardarRolesRol } from './adminC3.service';
 import a from './admin.module.css';
 
 const TEXTO: Record<NivelPestana, string> = { NO: '—', VER: 'Ver', EDITAR: 'Editar' };
@@ -15,6 +16,7 @@ interface FilaVista {
   sub: string;
   esAdmin: boolean;
   verCostos: boolean;
+  cargarOrdenes: boolean;
   niveles: Record<string, NivelPestana>;
   propios: string[] | null; // null: es un rol (no hereda)
 }
@@ -24,6 +26,7 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
   const [d, setD] = useState(datos);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [pendiente, setPendiente] = useState<{ clave: string; esRol: boolean; titulo: string; permitido: boolean } | null>(null);
   const editables = d.filas.filter((f) => !f.esAdmin);
   const [elegido, setElegido] = useState(editables[0]?.usuarioId ?? '');
 
@@ -62,12 +65,24 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     void guardar(() => guardarRoles(f.usuarioId, cuerpo));
   }
 
+  /** Casilla «Cargar órdenes»: pide la clave del administrador y guarda la acción por rol o por usuario */
+  async function confirmarAccion(password: string) {
+    if (!pendiente) return;
+    try {
+      const cuerpo: GuardarAccion = { accion: 'CARGAR_ORDENES_MANT', permitido: pendiente.permitido, password_actual: password, ...(pendiente.esRol ? { rolCodigo: pendiente.clave } : { usuarioId: pendiente.clave }) };
+      setD(await guardarAccionRol(cuerpo));
+      setPendiente(null);
+    } catch (e) {
+      throw new Error(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   function tabla(filas: FilaVista[], cabecera: string, onCambio: (clave: string, pestana: string, nivel: NivelGuardado) => void) {
     return (
       <div className={a.lista}>
         <table className={a.tabla}>
           <thead>
-            <tr><th>{cabecera}</th>{d.pestanas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}<th>Pesos</th></tr>
+            <tr><th>{cabecera}</th>{d.pestanas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}<th>Pesos</th><th>Cargar órdenes</th></tr>
           </thead>
           <tbody>
             {filas.map((f) => (
@@ -92,6 +107,15 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
                   );
                 })}
                 <td className={a.cen}>{f.verCostos ? '●' : '🔒'}</td>
+                <td className={a.cen}>
+                  <input
+                    type="checkbox"
+                    aria-label={`${f.titulo} Cargar órdenes`}
+                    checked={f.cargarOrdenes}
+                    disabled={f.esAdmin || ocupado}
+                    onChange={(e) => setPendiente({ clave: f.clave, esRol: f.propios === null, titulo: f.titulo, permitido: e.target.checked })}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -100,8 +124,8 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     );
   }
 
-  const filasRol: FilaVista[] = (d.roles ?? []).map((r) => ({ clave: r.codigo, titulo: r.codigo, sub: r.nombre, esAdmin: r.esAdmin, verCostos: r.verCostos, niveles: r.niveles, propios: null }));
-  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, niveles: f.niveles, propios: f.propios ?? [] }));
+  const filasRol: FilaVista[] = (d.roles ?? []).map((r) => ({ clave: r.codigo, titulo: r.codigo, sub: r.nombre, esAdmin: r.esAdmin, verCostos: r.verCostos, cargarOrdenes: r.cargarOrdenes === true, niveles: r.niveles, propios: null }));
+  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, cargarOrdenes: f.cargarOrdenes === true, niveles: f.niveles, propios: f.propios ?? [] }));
 
   return (
     <>
@@ -120,6 +144,14 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
       </div>
       {tabla(filasUsuario, 'Usuario', cambiarUsuario)}
       <p className={a.nota}>Los cambios de permisos quedan en Registros (área Roles).</p>
+      {pendiente && (
+        <ReauthModal
+          titulo={pendiente.permitido ? 'Permitir cargar órdenes' : 'Quitar cargar órdenes'}
+          descripcion={`${pendiente.titulo}: ${pendiente.permitido ? 'podrá' : 'ya no podrá'} cargar órdenes de mantenimiento. Confirma tu contraseña.`}
+          onConfirmar={confirmarAccion}
+          onCancelar={() => setPendiente(null)}
+        />
+      )}
     </>
   );
 }

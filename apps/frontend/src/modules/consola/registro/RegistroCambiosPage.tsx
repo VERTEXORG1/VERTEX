@@ -97,7 +97,7 @@ function Detalle({ f }: { f: FilaRegistro }) {
  * Pestaña "Registro de cambios" de la consola (boceto R8, sin clave): todo lo que se modificó en el sistema,
  * por una persona o en automático. Árbol de áreas y acciones y filtro de días en la columna; horas en Colombia. Solo lectura.
  */
-export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefined, registro }: { marco?: Marco; onLogout?: () => void; registro?: ReturnType<typeof useRegistro> }) {
+export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefined, registro, embebido = false }: { marco?: Marco; onLogout?: () => void; registro?: ReturnType<typeof useRegistro>; embebido?: boolean }) {
   // `registro`: lo trae quien ya lo administra (C3: el árbol lleva áreas y fechas); sin él, la página usa el suyo
   const propio = useRegistro(!registro);
   const r = registro ?? propio;
@@ -188,9 +188,9 @@ export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefi
 
   return marco(
     columna,
-    <main className={styles.reg} style={{ ['--thh' as string]: `${altoCabeza}px` }}>
+    <main className={`${styles.reg} ${embebido ? styles.regLleno : ''}`} style={{ ['--thh' as string]: `${altoCabeza}px` }}>
       <div className={styles.cab}>
-        <h1>Registro de cambios</h1>
+        <h1>{embebido && r.area ? `Registro de cambios de ${NOMBRE_AREA[r.area]}` : 'Registro de cambios'}</h1>
       </div>
       <p className={styles.sub}>Todo lo que se modificó en el sistema, por una persona o en automático.</p>
 

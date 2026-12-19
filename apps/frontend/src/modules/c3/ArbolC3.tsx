@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
-import { CalendarioArbol, MESES_ARBOL, diasDelMes, idDia } from './CalendarioArbol';
+import { MESES_ARBOL, diasDelMes, idDia } from './CalendarioArbol';
 import { diaColombia } from './dash.service';
 import { nodosAtencion } from './red/datosRed';
 import { Senales } from './Senales';
@@ -109,7 +109,6 @@ function AtencionRed() {
 export function ArbolC3({ arbol }: { arbol: ArbolData }) {
   const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, rangoArbol: rango, setRango, lineaElegida, irAArbol, limpiar, enFechaInicial, setCajaTramo } = useSeleccion();
   const [semAbierto, setSemAbierto] = useState<Record<number, boolean>>({ 1: false, 2: false });
-  const [calMes, setCalMes] = useState<number | null>(null);
   // Siempre hay fechas (las de la casilla de arriba), así que la guía solo pide la línea cuando falta
   const guia = !lineaElegida && !semAbierto[1] && !semAbierto[2];
   // El foco pasa al paso siguiente solo si el paso anterior se dio en el árbol (no desde una pestaña)
@@ -157,10 +156,10 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
     setSemAbierto({ 1: false, 2: false });
     llevarFoco.current = !lineaElegida;
   };
-  const cerrarCal = (volver: boolean) => {
-    const m = calMes;
-    setCalMes(null);
-    if (volver && m != null) columna.current?.querySelector<HTMLElement>(`[data-mes="${m}"]`)?.focus();
+  // Clic en un mes: queda elegido el mes completo (el mes en curso, hasta hoy); las fechas finas van en cada pestaña
+  const elegirMes = (m: number) => {
+    const fin = idDia(anio, m, diasDelMes(anio, m));
+    alElegirFechas(idDia(anio, m, 1), fin > hoy ? hoy : fin);
   };
   const textoMes = (m: number): string | null => {
     const lo = rango.desde > idDia(anio, m, 1) ? rango.desde : idDia(anio, m, 1);
@@ -207,21 +206,9 @@ export function ArbolC3({ arbol }: { arbol: ArbolData }) {
                           texto={MESES_ARBOL[m]}
                           cuenta={t}
                           activo={t != null}
-                          abierto={calMes === m}
-                          expande
                           desactivado={futuro}
-                          onClick={() => (calMes === m ? cerrarCal(true) : setCalMes(m))}
-                        />
-                        {calMes === m && (
-                          <CalendarioArbol
-                            anio={anio}
-                            mes={m}
-                            rango={rango}
-                            hoy={hoy}
-                            onElegir={alElegirFechas}
-                            onCerrar={cerrarCal}
-                          />
-                        )}
+                          onClick={() => elegirMes(m)}
+                        />
                       </div>
                     );
                   })}

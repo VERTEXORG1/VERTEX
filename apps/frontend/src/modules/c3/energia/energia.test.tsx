@@ -5,8 +5,8 @@ import { EnergiaC3, EnergiaVista } from '../EnergiaC3';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { SeleccionProvider, useSeleccion } from '../seleccion';
 
-vi.mock('./energia.service', () => ({ fetchEnergia: vi.fn() }));
-import { fetchEnergia } from './energia.service';
+vi.mock('./energia.service', () => ({ fetchEnergia: vi.fn(), guardarPrecioProducto: vi.fn(), guardarTarifa: vi.fn() }));
+import { fetchEnergia, guardarPrecioProducto, guardarTarifa } from './energia.service';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -60,11 +60,11 @@ describe('Energía y costos (boceto con datos reales)', () => {
   it('con VER_COSTOS los botones que escriben están deshabilitados y la oportunidad vacía sale «—»', () => {
     const { container } = vista();
     fireEvent.click(screen.getByText('Precios'));
-    expect((screen.getByText('Guardar vigencia') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByText('Guardar vigencias') as HTMLButtonElement).title).toBe('Pendiente: sin ruta en el backend');
+    expect(screen.queryByText('Guardar vigencia')).toBeNull();
+    expect(container.textContent).not.toContain('Precios editables con vigencia');
     expect(container.textContent).toContain('Sin precios por producto registrados en la base');
     fireEvent.click(screen.getByText('Costo de oportunidad'));
-    expect((screen.getByText('Exportar PDF') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Descargar Excel (CSV)').getAttribute('href')).toMatch(/^data:text\/csv/);
     expect(container.querySelector('.tlin')!.textContent).toContain('—');
   });
 
@@ -72,7 +72,7 @@ describe('Energía y costos (boceto con datos reales)', () => {
     const { container, rerender } = vista();
     fireEvent.click(screen.getByText('Medidores'));
     expect(container.textContent).toContain('Sin contadores registrados en la base');
-    expect((screen.getByText('+ Lectura del mes') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText('+ Lectura del mes')).toBeNull();
     const d = { ...BASE, medidores: [
       { codigo: 'MED-L2', nombre: 'Contador <línea> 2', ambito: 'LINEA', linea: 2, lecturas: [{ mes: '2026-11', kwh: 10000 }] },
       { codigo: 'MED-PLANTA', nombre: 'General', ambito: 'PLANTA', linea: null, lecturas: [{ mes: '2026-11', kwh: 20000 }] },
@@ -82,8 +82,8 @@ describe('Energía y costos (boceto con datos reales)', () => {
     expect(container.textContent).toContain('Contador <línea> 2');
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(cajas()).toContain('1 de línea + 1 de planta');
-    expect(container.textContent).toContain('Alta y edición de contadores en Administración › Tablas › Energía.');
-    expect((screen.getByText('Contadores → Tablas') as HTMLButtonElement).disabled).toBe(true);
+    expect(container.textContent).toContain('Contadores y lecturas se registran en Administración › Tablas › Energía.');
+    expect(screen.queryByText('Contadores → Tablas')).toBeNull();
   });
 
   it('línea elegida: su fila con borde cian y las demás al 30 %; CERO elegido con aro; clic en ventilador elige el CERO', () => {
@@ -538,5 +538,62 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
     expect(t).not.toContain('total en');
     expect(t).not.toContain('Red del operador');
     expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('—');
+  });
+});
+
+describe('Precios editables (lápiz y disquete)', () => {
+  const b64 = (o: unknown) => btoa(JSON.stringify(o));
+  const sesion = (rol: string[]) => sessionStorage.setItem('vx_token', `${b64({ alg: 'none' })}.${b64({ userId: '1', username: 'u', rol, exp: Math.floor(Date.now() / 1000) + 3600 })}.x`);
+  const D: RespuestaEnergiaC3 = {
+    ...BASE,
+    precios: {
+      tarifas: [{ desde: '2026-11-01', hasta: null, copKwh: 812, esEstimado: false, fuente: 'factura', costoId: 5, franja: 'UNICA' }],
+      productos: [{ producto: 'Serpino', formato: '60×60', calidad: 'Primera', calidadCodigo: 'PRIMERA', desde: '2026-11-01', hasta: null, copM2: 40000, esEstimado: false, precioId: 9, productoId: 3, formatoId: 4 }],
+    },
+  };
+  const abrir = () => { vista({ datos: D }); fireEvent.click(screen.getByText('Precios')); };
+  afterEach(() => sessionStorage.clear());
+
+  it('solo el administrador ve la columna Acción', () => {
+    sesion(['OPERADOR']);
+    abrir();
+    expect(screen.queryByText('Acción')).toBeNull();
+    cleanup(); sesion(['ADMINISTRADOR']);
+    abrir();
+    expect(screen.getAllByText('Acción')).toHaveLength(2);
+  });
+
+  it('el lápiz habilita la fila, el disquete va apagado sin cambios y con cambio pide motivo y envía el cuerpo', async () => {
+    sesion(['ADMINISTRADOR']);
+    vi.mocked(guardarPrecioProducto).mockResolvedValue({});
+    const onRec = vi.fn();
+    render(envol(<EnergiaVista datos={D} modo="mes" loteSel={null} lotes={BASE.lotes} onRecarga={onRec} />));
+    fireEvent.click(screen.getByText('Precios'));
+    const lapices = screen.getAllByLabelText('Modificar fila');
+    fireEvent.click(lapices[1]);
+    const guardar = screen.getAllByLabelText('Guardar fila')[1] as HTMLButtonElement;
+    expect(guardar.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('$/m² sin IVA'), { target: { value: '42000' } });
+    expect(screen.getByText('$ 49.980')).toBeTruthy();
+    expect(guardar.disabled).toBe(false);
+    fireEvent.click(guardar);
+    fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: 'Clave123' } });
+    fireEvent.change(document.querySelector('textarea, input[type="text"]')!, { target: { value: 'Ajuste de lista diciembre' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(guardarPrecioProducto).toHaveBeenCalledWith({ productoId: 3, formatoId: 4, calidad: 'PRIMERA', copM2: 42000, desde: '2026-11-01', hasta: null, motivo: 'Ajuste de lista diciembre', password_actual: 'Clave123' }));
+    await waitFor(() => expect(onRec).toHaveBeenCalled());
+  });
+
+  it('el valor del kWh se guarda en PUT tarifas', async () => {
+    sesion(['ADMINISTRADOR']);
+    vi.mocked(guardarTarifa).mockResolvedValue({});
+    abrir();
+    fireEvent.click(screen.getAllByLabelText('Modificar fila')[0]);
+    fireEvent.change(screen.getByLabelText('$/kWh'), { target: { value: '830' } });
+    fireEvent.click(screen.getAllByLabelText('Guardar fila')[0]);
+    fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: 'Clave123' } });
+    fireEvent.change(document.querySelector('textarea, input[type="text"]')!, { target: { value: 'Nueva tarifa del operador' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(guardarTarifa).toHaveBeenCalledWith({ copKwh: 830, desde: '2026-11-01', hasta: null, franja: 'UNICA', motivo: 'Nueva tarifa del operador', password_actual: 'Clave123' }));
   });
 });

@@ -8,6 +8,8 @@ export type NivelPermiso = 'NO' | 'VER' | 'EDITAR';
 export interface RespuestaPermisos {
   esAdmin: boolean;
   verCostos: boolean;
+  /** Acción CARGAR_ORDENES_MANT (puede faltar en respuestas viejas) */
+  cargarOrdenes?: boolean;
   niveles: Record<string, NivelPermiso>;
 }
 
@@ -15,6 +17,8 @@ export interface Permisos {
   ver: (pestana: string) => boolean;
   editar: (pestana: string) => boolean;
   verCostos: boolean;
+  /** Puede subir órdenes de mantenimiento (SAP) aunque no edite la pestaña */
+  cargarOrdenes: boolean;
   esAdmin: boolean;
 }
 
@@ -26,6 +30,7 @@ const DEMO: Permisos = {
   ver: (p) => p !== 'GRAFICAS' && p !== 'ADMINISTRACION',
   editar: (p) => p !== 'GRAFICAS' && p !== 'ADMINISTRACION',
   verCostos: true,
+  cargarOrdenes: true,
   esAdmin: false,
 };
 
@@ -34,6 +39,7 @@ export function construirPermisos(r: RespuestaPermisos): Permisos {
     ver: (p) => (r.niveles[p] ?? 'NO') !== 'NO',
     editar: (p) => r.niveles[p] === 'EDITAR',
     verCostos: r.verCostos === true,
+    cargarOrdenes: r.cargarOrdenes === true || r.esAdmin === true,
     esAdmin: r.esAdmin === true,
   };
 }

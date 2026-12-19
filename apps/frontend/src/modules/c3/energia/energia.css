@@ -48,7 +48,8 @@
 .vxEne .tt{font-size:10px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin:14px 0 6px}
 .vxEne .nota{color:var(--mute);font-size:11.5px;margin:8px 0 0}
 .vxEne code.col{font:10px var(--m);color:var(--mute);margin-left:6px;white-space:nowrap}
-.vxEne .plano{position:relative;border:1px dashed #E6A23C;border-radius:6px;padding:10px;margin:10px 0;min-width:0}
+.vxEne .plano{position:relative;border:1px solid var(--ln2);border-radius:3px;padding:10px;margin:10px 0;min-width:0}
+.vxEne .plt span+span{display:none}
 .vxEne .plano .plano{margin:8px 0}
 .vxEne .pk{font:11.5px var(--m);margin:0;padding:0;list-style:none}
 .vxEne .pk li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--ln)}
@@ -105,3 +106,10 @@
 .c3claro .enDrop .entipo b,.c3claro .enDrop .entot b{color:#8a5a00}
 
 @media (prefers-reduced-motion:reduce){.vxEne *{animation:none!important}}
+.vxEne .eneAcc{white-space:nowrap;width:1%}
+.vxEne .eneIco{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-right:4px;background:var(--bg2);color:var(--ink,#DCE6E2);border:1px solid var(--ln2);border-radius:3px;cursor:pointer;padding:0}
+.vxEne .eneIco:disabled{opacity:.4;cursor:not-allowed}
+.vxEne .eneIco.on{border-color:#2BE0F0;color:#2BE0F0}
+.vxEne .tabla tr.eneFed td{background:rgba(43,224,240,.08)}
+.vxEne .tabla.pr td.r input.inp{width:110px}
+.vxEne .tabla.pr td input.inp[type=date]{width:130px}

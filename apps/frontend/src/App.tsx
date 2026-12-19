@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthFlow } from './modules/auth/AuthFlow';
 import { leerSesion, logout, ROLES_ADMIN_USUARIOS } from './modules/auth/auth.service';
+import { pedirVolverAUsuarios } from './modules/c3/admin/adminContext';
 import { UsersRolesPage } from './modules/admin/UsersRolesPage';
 import { C3Page } from './modules/c3/C3Page';
 import { DEMO_MODE } from './shared/api';
@@ -32,7 +33,7 @@ function App() {
   const puedeAdministrar = !DEMO_MODE && !!leerSesion()?.rol.some((r) => ROLES_ADMIN_USUARIOS.includes(r));
 
   if (view === 'usuarios' && puedeAdministrar) {
-    return <ProveedorPermisos><UsersRolesPage onVolver={() => setView('c3')} onLogout={salir} /></ProveedorPermisos>;
+    return <ProveedorPermisos><UsersRolesPage onVolver={() => { pedirVolverAUsuarios(); setView('c3'); }} onLogout={salir} /></ProveedorPermisos>;
   }
 
   return (

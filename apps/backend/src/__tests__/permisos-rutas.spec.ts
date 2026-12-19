@@ -14,12 +14,12 @@ const { mockControlador } = vi.hoisted(() => {
   return { mockControlador: (nombres: string[]) => Object.fromEntries(nombres.map((n) => [n, ok])) };
 });
 vi.mock('../domains/bandeja/bandeja.controller', () => mockControlador(['getBandeja', 'getSerie', 'postGestionar']));
-vi.mock('../domains/mantenimiento/mantenimiento.controller', () => mockControlador(['getMantenimiento', 'getKpi', 'getKpiTendencia', 'getPlantillaSap', 'postOrdenesSap']));
+vi.mock('../domains/mantenimiento/mantenimiento.controller', () => mockControlador(['getMantenimiento', 'getKpi', 'getKpiTendencia', 'getPlantillaSap', 'postOrdenesSap', 'postValidarHojaRepuestos', 'postHojaRepuestos']));
 vi.mock('../domains/produccion/produccion.controller', () =>
-  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'validarM2', 'validarConfig',
-    'postPrograma', 'putPrograma', 'postAccion', 'putM2', 'getConfig', 'putConfig']));
+  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'validarM2', 'validarCierre', 'validarConfig',
+    'postPrograma', 'putPrograma', 'postAccion', 'postCierre', 'putM2', 'getConfig', 'putConfig']));
 vi.mock('../domains/produccion/c3.controller', () => mockControlador(['getC3', 'getC3Lote']));
-vi.mock('../domains/energia/energia.controller', () => mockControlador(['getEnergiaC3']));
+vi.mock('../domains/energia/energia.controller', () => mockControlador(['getEnergiaC3', 'putPrecioProducto', 'putTarifa']));
 vi.mock('../domains/red/red.controller', () => mockControlador(['getRedC3']));
 vi.mock('../domains/graficas/graficas.controller', () => mockControlador(['getObjetos', 'getSeries', 'getVistas', 'postVista', 'deleteVista']));
 vi.mock('../domains/series/series.controller', () => mockControlador(['getSeries', 'getResumen']));
@@ -44,8 +44,8 @@ const RUTAS: [string, string, string[]][] = [
   ['get', '/api/mantenimiento', [A, G, I, T]],
   ['get', '/api/mantenimiento/kpi', [A, G, I, T]],
   ['get', '/api/mantenimiento/kpi/tendencia', [A, G, I, T]],
-  ['get', '/api/mantenimiento/ordenes/sap/plantilla', [A]],
-  ['post', '/api/mantenimiento/ordenes/sap', [A]],
+  ['get', '/api/mantenimiento/ordenes/sap/plantilla', [A, I]],
+  ['post', '/api/mantenimiento/ordenes/sap', [A, I]],
   ['get', '/api/produccion/c3', VEN_OPERATIVO],
   ['get', '/api/produccion/c3/lote/1', VEN_OPERATIVO],
   ['get', '/api/produccion/lotes', VEN_OPERATIVO],
@@ -79,7 +79,9 @@ describe('rol × ruta: 200 / 403', () => {
       for (const [nombre, roles] of Object.entries(PERFILES)) {
         const r = await llamar(metodo, url, token(roles));
         expect([nombre, r.status]).toEqual([nombre, permitidos.includes(nombre) ? 200 : 403]);
-        if (r.status === 403 && !url.endsWith('/config')) expect(r.body).toEqual({ error: 'No tienes permiso para esta pestaña.' });
+        if (r.status === 403 && !url.endsWith('/config')) {
+          expect(r.body).toEqual({ error: url.includes('/ordenes/sap') ? 'No tienes permiso para cargar órdenes de mantenimiento.' : 'No tienes permiso para esta pestaña.' });
+        }
       }
     });
   }

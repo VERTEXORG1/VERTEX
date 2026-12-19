@@ -79,6 +79,5 @@ export const GC: Cruce[] = [
 /** Aviso del boceto, con el mes real con datos (dd/mm → dd/mm) */
 export const avisoPeriodo = (desdeDM: string, hastaDM: string): string =>
   `Solo el mes en curso (${desdeDM} → ${hastaDM}; el detalle de 5 min vive en la base hasta el cierre). Los meses cerrados se ven solo como totales en el Dashboard; nunca se baja el detalle desde Drive. Pesos con tarifa y precios vigentes sin IVA (IVA_PCT = 19 %), estimados.`;
-export const PEND = 'Borrador del boceto: pulir colores, ejes y lectura del cruce. Series reales de la base por ámbito; en Tramo la base solo tiene lo que lea el inversor del equipo del tramo.';
 export const COLORES_OSCURO = ['#2BE0F0', '#F6B83C', '#A98BFF', '#5FE29A'];
 export const COLORES_CLARO = ['#0A8FA0', '#B7791F', '#6B4FD8', '#1E9E5A'];

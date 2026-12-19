@@ -39,9 +39,9 @@ describe('autenticacion y roles de /api/mantenimiento', () => {
     expect(r.status).toBe(401);
     expect(repo.ejecutarCargaSap).not.toHaveBeenCalled();
   });
-  it('cargar: 403 para TECNICO, ING_MANTENIMIENTO (solo VER), AUDITOR, sin roles y token con cambio de clave pendiente; la vista previa tambien', async () => {
+  it('cargar: 403 para TECNICO, AUDITOR, sin roles y token con cambio de clave pendiente; la vista previa tambien', async () => {
     const cuerpo = await xlsx();
-    for (const rol of [['TECNICO'], ['ING_MANTENIMIENTO'], ['AUDITOR'], []]) {
+    for (const rol of [['TECNICO'], ['AUDITOR'], []]) {
       for (const q of ['', '?confirmar=1', '?confirmar=0']) {
         const r = await request(app).post(`/api/mantenimiento/ordenes/sap${q}`).set(auth(rol)).set('Content-Type', XLSX).send(cuerpo);
         expect([rol.join(), q, r.status]).toEqual([rol.join(), q, 403]);

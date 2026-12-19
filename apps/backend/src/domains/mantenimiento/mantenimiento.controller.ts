@@ -63,3 +63,19 @@ export async function getPlantillaSap(_req: Request, res: Response) {
     responderError(res, err, 'plantilla SAP');
   }
 }
+
+export async function postValidarHojaRepuestos(req: Request, res: Response) {
+  try {
+    res.json(await svc.validarHojaRepuestos(req.body));
+  } catch (err) {
+    responderError(res, err, 'validación de la hoja de repuestos');
+  }
+}
+
+export async function postHojaRepuestos(req: Request, res: Response) {
+  try {
+    res.json(await svc.guardarHojaRepuestos(req.body, req.usuario!.userId, ipDe(req)));
+  } catch (err) {
+    responderError(res, err, 'carga de la hoja de repuestos');
+  }
+}

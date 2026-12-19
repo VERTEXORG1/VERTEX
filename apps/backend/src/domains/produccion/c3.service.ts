@@ -400,6 +400,7 @@ export async function leerProduccionC3(entrada: { desde?: unknown; hasta?: unkno
       corrigeMotivo: c?.corrige_motivo ?? null,
       cerradoEn: iso(c?.cerrado_en),
       finTentativo: iso(l.fin_tentativo),
+      finReal: iso(l.fin_real),
       tramoAbiertoId: l.tramo_abierto_id,
     };
   });

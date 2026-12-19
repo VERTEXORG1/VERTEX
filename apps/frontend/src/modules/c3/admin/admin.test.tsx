@@ -34,12 +34,12 @@ const USUARIOS = { usuarios: [{ usuario_id: 'u1', username: 'admin.demo', nombre
 const ROLES_RESP = {
   pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
   filas: [
-    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' }, propios: [] },
-    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' }, propios: ['DASHBOARD'] },
+    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' }, propios: [] },
+    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' }, propios: ['DASHBOARD'] },
   ],
   roles: [
-    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
-    { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
+    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
+    { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
   ],
 };
 const respuestas: Record<string, unknown> = {
@@ -90,7 +90,7 @@ describe('Administración del C3', () => {
     expect(nombres.slice(0, 5)).toEqual(['Cierres mensuales', 'Espacio (copias de seguridad)', 'Modelos', 'Usuarios', 'Roles']);
     const i = nombres.findIndex((n) => n?.startsWith('▶Registros'));
     expect(i).toBe(5);
-    expect(nombres[nombres.length - 1]).toBe('Tablas');
+    expect(nombres[nombres.length - 1]).toMatch(/Tablas$/);
   });
 
   it('Cierres mensuales vacío: aviso, 5 pasos en gris y nada inventado', async () => {
@@ -120,15 +120,6 @@ describe('Administración del C3', () => {
     expect(screen.queryByText('FRECUENCIA_SALIDA')).toBeNull();
     expect(screen.getByText('por confirmar')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Dar de alta' }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('Usuarios: lista y «Crear usuario» abre la gestión existente', async () => {
-    const abrir = vi.fn();
-    montar(undefined, abrir);
-    fireEvent.click(screen.getByRole('tree').querySelectorAll('button')[3]);
-    expect(await screen.findByText('admin.demo')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Crear usuario' }));
-    expect(abrir).toHaveBeenCalledTimes(1);
   });
 
   it('Usuarios: «Gestionar usuarios» arriba de la lista abre la gestión', async () => {
@@ -198,6 +189,25 @@ describe('utilidades', () => {
       expect(ruta).toBe('/api/admin/roles/u2');
       expect(init.body.motivo).toBe('tec.l2: Producción pasa a «Editar»');
       expect(init.body.matriz).toEqual([{ pestana: 'PRODUCCION', nivel: 'EDITAR' }]);
+    });
+
+    it('«Cargar órdenes»: la casilla pide la clave y hace PUT /roles/accion por usuario y por rol', async () => {
+      await abrirRoles();
+      expect((screen.getByLabelText('admin.demo Cargar órdenes') as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText('tec.l2 Cargar órdenes') as HTMLInputElement).checked).toBe(false);
+      fireEvent.click(screen.getByLabelText('tec.l2 Cargar órdenes'));
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(screen.getByLabelText('Tu contraseña'), { target: { value: 'mi-clave' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      await waitFor(() => expect(puts()).toHaveLength(1));
+      expect(puts()[0][0]).toBe('/api/admin/roles/accion');
+      expect(puts()[0][1].body).toEqual({ accion: 'CARGAR_ORDENES_MANT', permitido: true, password_actual: 'mi-clave', usuarioId: 'u2' });
+      fireEvent.click(screen.getByLabelText('TECNICO Cargar órdenes'));
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(await screen.findByLabelText('Tu contraseña'), { target: { value: 'mi-clave' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      await waitFor(() => expect(puts()).toHaveLength(2));
+      expect(puts()[1][1].body).toEqual({ accion: 'CARGAR_ORDENES_MANT', permitido: true, password_actual: 'mi-clave', rolCodigo: 'TECNICO' });
     });
 
     it('Hereda envía HEREDA solo de esa pestaña', async () => {

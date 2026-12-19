@@ -4,9 +4,9 @@ import type { FilaFlujo, RespuestaProduccionC3 } from '../../../contracts/produc
 
 vi.mock('./prod.service', async (o) => ({ ...(await o<typeof import('./prod.service')>()), fetchLoteC3: vi.fn() }));
 vi.mock('../../consola/produccion/produccion.service', () => ({
-  validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn(),
+  validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn(), modificarPrograma: vi.fn(), corregirCierreLote: vi.fn(),
 }));
-import { accionLote, validarPrograma } from '../../consola/produccion/produccion.service';
+import { accionLote, corregirCierreLote, modificarPrograma, validarPrograma } from '../../consola/produccion/produccion.service';
 import { fetchLoteC3 } from './prod.service';
 import { ProduccionVista as Vista } from '../ProduccionC3';
 import { ContextoPermisos, construirPermisos } from '../../auth/permisos';
@@ -40,7 +40,11 @@ const DATOS: RespuestaProduccionC3 = {
 };
 type PV = Parameters<typeof Vista>[0];
 const ProduccionVista = (p: PV) => <FranjaProvider><RanuraFranja /><Vista {...p} /></FranjaProvider>;
-const sub = (n: string) => fireEvent.click(screen.getByRole('button', { name: n }));
+const sub = (n: string) => {
+  const menu: Record<string, RegExp> = { 'Programa del mes': /Ver programa del mes/, 'Pegar programa': /^Pegar programa del mes/, '🔒 Pegar programa': /^🔒 Pegar programa del mes/, 'Lotes y cierre': /Cerrar lotes del mes/ };
+  if (menu[n]) { fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ })); fireEvent.click(screen.getByRole('menuitem', { name: menu[n] })); return; }
+  fireEvent.click(screen.getByRole('button', { name: n }));
+};
 
 describe('Producción (boceto con datos reales)', () => {
   it('Flujo: L2 con datos, L1/L4 apagadas, L3 activa sin lote', () => {
@@ -88,13 +92,57 @@ describe('Producción (boceto con datos reales)', () => {
     expect(screen.getByText('L2-2606-09')).toBeTruthy();
     expect(screen.getByText('v2 · corrige rotura')).toBeTruthy();
     expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Abrir lote');
-    fireEvent.click(screen.getByText('Corregir cierre…'));
-    expect(screen.getByText('Guardar versión nueva').hasAttribute('disabled')).toBe(true);
-    fireEvent.click(screen.getByText('Corregir cierre…'));
+    expect(screen.queryByText('Corregir cierre…')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Modificar cierre'));
+    expect(screen.queryByText('Guardar versión nueva')).toBeNull();
+    expect(screen.queryByLabelText('Versión')).toBeNull();
+    expect((screen.getByLabelText('Censados · primera') as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText('Digitados · primera') as HTMLInputElement).readOnly).toBe(false);
+    fireEvent.click(screen.getByLabelText('Modificar cierre'));
+    expect(screen.queryByLabelText('Digitados · primera')).toBeNull();
     fireEvent.click(screen.getByText('Cerrar lote…'));
     fireEvent.change(screen.getByLabelText('Digitados · primera'), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar lote' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+  it('Corregir cierre: disquete apagado sin cambios; con cambio pide motivo y envía el cuerpo', async () => {
+    vi.mocked(corregirCierreLote).mockResolvedValue({ version: 3 });
+    render(<ProduccionVista datos={DATOS} />);
+    sub('Lotes y cierre');
+    const disq = screen.getByLabelText('Guardar cierre') as HTMLButtonElement;
+    expect(disq.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Modificar cierre'));
+    expect(disq.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Digitados · segunda'), { target: { value: '9' } });
+    fireEvent.change(screen.getByLabelText('Fecha fin'), { target: { value: '2026-07-12' } });
+    expect(disq.disabled).toBe(false);
+    fireEvent.click(disq);
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'secreta' } });
+    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'corrige segunda' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(corregirCierreLote).toHaveBeenCalledWith(8,
+      { censadoPrimera: 1, censadoSegunda: 2, censadoRotura: 3, digitadoPrimera: 1, digitadoSegunda: 9, digitadoRotura: 3, finReal: null }, 'corrige segunda', 'secreta'));
+  });
+  it('La línea elegida en Flujo llega filtrada a Lotes y cierre (con desplegable) y resaltada en Calendario', () => {
+    const D2: RespuestaProduccionC3 = { ...DATOS, lotes: [...DATOS.lotes, { ...DATOS.lotes[0], loteId: 9, codigo: 'L3-2607-01', linea: 3 }] };
+    const { container } = render(<ProduccionVista datos={D2} />);
+    sub('Lotes y cierre');
+    expect(screen.getByText('L3-2607-01')).toBeTruthy(); // sin línea elegida, todo se ve
+    sub('Flujo');
+    fireEvent.click(container.querySelector('[data-linea="2"]') as Element);
+    sub('Calendario');
+    expect(container.querySelector('.prd-lsel')).toBeTruthy();
+    expect(container.querySelector('[data-cal-linea="3"]')?.getAttribute('opacity')).toBe('.3');
+    sub('Lotes y cierre');
+    expect(screen.queryByText('L3-2607-01')).toBeNull();
+    expect(screen.getByText('L2-2606-09')).toBeTruthy();
+    const sel = screen.getByLabelText('Línea') as HTMLSelectElement;
+    expect(sel.value).toBe('2');
+    fireEvent.change(sel, { target: { value: '3' } });
+    expect(screen.getByText('L3-2607-01')).toBeTruthy();
+    expect(screen.queryByText('L2-2606-09')).toBeNull();
+    fireEvent.change(sel, { target: { value: '' } });
+    expect(screen.getByText('L2-2606-09')).toBeTruthy();
   });
   it('Pegar programa: ejemplo y lectura con el servicio simulado', async () => {
     vi.mocked(validarPrograma).mockResolvedValue({ resumen: { filas: 1, validas: 1, con_aviso: 0, rechazadas: 0, codigo_desde: null, codigo_hasta: null, cargadas: 0 }, filas: [{ fila: 1, producto: 'Kalahari', formato: '60×60', linea_txt: '1', inicio: null, fin: null, inicio_txt: '2026-12-01', fin_txt: '2026-12-20', m2: 25350, m2_txt: null, estado: 'VALIDA', mensaje: null, codigo: null }] });
@@ -112,9 +160,9 @@ describe('Producción (boceto con datos reales)', () => {
     expect(screen.getByRole('status').textContent).toBe('🔒 Tu rol no tiene los permisos necesarios para acceder a esta información.');
     expect(screen.queryByLabelText('Programa')).toBeNull();
     sub('Lotes y cierre');
-    const bs = screen.getAllByRole('button', { name: /Cerrar lote…|Corregir cierre…/ }) as HTMLButtonElement[];
+    const bs = screen.getAllByRole('button', { name: /Cerrar lote…|Modificar cierre|Guardar cierre/ }) as HTMLButtonElement[];
     expect(bs.length).toBeGreaterThan(0);
-    for (const b of bs) expect([b.disabled, b.textContent?.startsWith('🔒'), b.title]).toEqual([true, true, 'Tu rol no tiene los permisos necesarios para acceder a esta información.']);
+    for (const b of bs) expect([b.disabled, b.textContent === '' || b.textContent?.startsWith('🔒'), b.title]).toEqual([true, true, 'Tu rol no tiene los permisos necesarios para acceder a esta información.']);
     sub('Calendario');
     expect((screen.getByRole('button', { name: '🔒 Guardar periodo' }) as HTMLButtonElement).disabled).toBe(true);
     sub('Programa del mes');
@@ -127,11 +175,79 @@ describe('Producción (boceto con datos reales)', () => {
     expect(screen.getByTestId('franja-ranura').textContent).not.toContain('Modificaciones');
     rerender(<ProduccionVista datos={{ ...DATOS, programa: { programaId: 1, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
       filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: null, umbralPct: null, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] } }} />);
-    expect(screen.getByText('Sin modificaciones registradas.')).toBeTruthy();
     expect(screen.getByLabelText('Programa del mes').querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(screen.getByText('Editar programa…').hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByText('Editar programa…')).toBeNull();
+    expect(screen.queryByText(/m² esperados =/)).toBeNull();
+  });
+  const PROG = { programaId: 5, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
+    filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: 10, umbralPct: 5, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] };
+  const conEditar = (ui: React.ReactElement) => <ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'EDITAR' } })}>{ui}</ContextoPermisos.Provider>;
+  it('Programa del mes: columna Acción solo con permiso de editar, en las dos tablas', () => {
+    const { unmount } = render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} />));
+    sub('Programa del mes');
+    expect(screen.getAllByRole('columnheader', { name: 'Acción' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Modificar fila' })).toHaveLength(2);
+    unmount();
+    render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'VER' } })}><ProduccionVista datos={{ ...DATOS, programa: PROG }} /></ContextoPermisos.Provider>);
+    sub('Programa del mes');
+    expect(screen.queryByRole('columnheader', { name: 'Acción' })).toBeNull();
+  });
+  it('Programa del mes: lápiz habilita la fila, guardar sin cambios está apagado y con cambios manda solo lo cambiado con motivo', async () => {
+    vi.mocked(modificarPrograma).mockResolvedValue({});
+    const alHecho = vi.fn();
+    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} onHecho={alHecho} />));
+    sub('Programa del mes');
+    const tabla = screen.getByLabelText('Programa del mes');
+    const meta = tabla.querySelector('input[aria-label="m² meta"]') as HTMLInputElement;
+    expect(meta.readOnly).toBe(true);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Modificar fila' })[0]);
+    expect(meta.readOnly).toBe(false);
+    expect((tabla.querySelector('input[aria-label="Piezas/min"]') as HTMLInputElement).readOnly).toBe(true);
+    const guardar = screen.getAllByRole('button', { name: 'Guardar fila' })[0] as HTMLButtonElement;
+    expect(guardar.disabled).toBe(true);
+    fireEvent.change(meta, { target: { value: '120' } });
+    expect(guardar.disabled).toBe(false);
+    fireEvent.click(guardar);
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'secreta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByRole('alert').textContent).toContain('nota');
+    expect(modificarPrograma).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'cambio de pedido' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(modificarPrograma).toHaveBeenCalledWith(5, 'cambio de pedido', 'secreta', [{ lote_id: 7, m2_programados: 120 }]));
+    await waitFor(() => expect(alHecho).toHaveBeenCalled());
+    expect(meta.readOnly).toBe(true);
+  });
+  it('Proyección: solo m² stock y umbral se editan y se guardan', async () => {
+    vi.mocked(modificarPrograma).mockResolvedValue({});
+    render(conEditar(<ProduccionVista datos={{ ...DATOS, programa: PROG }} />));
+    sub('Programa del mes');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Modificar fila' })[1]);
+    const st = screen.getByLabelText('Proyección del programa').querySelector('input[aria-label="m² stock"]') as HTMLInputElement;
+    fireEvent.change(st, { target: { value: '25' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Guardar fila' })[1]);
+    fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByLabelText(/Nota/), { target: { value: 'ajuste de stock' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(modificarPrograma).toHaveBeenCalledWith(5, 'ajuste de stock', 'x', [{ lote_id: 7, m2_stock: 25 }]));
   });
 
+  it('Programa del mes: desplegable con registro flotante, detalle por fila y cierre', () => {
+    const D = { ...DATOS, programa: { programaId: 1, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null, filas: [] },
+      modificaciones: [{ cuando: '2026-07-05T15:00:00Z', quien: 'ing.perez', motivo: 'cambio de pedido', cambio: 'L2 Kalahari: m² meta 100 → 120' }] } as RespuestaProduccionC3;
+    render(<ProduccionVista datos={D} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Programa mes/ }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace('🔒 ', ''))).toEqual(['Pegar programa del mes', 'Ver programa del mes', 'Cerrar lotes del mes', 'Registro de modificaciones del programa']);
+    expect(screen.queryByRole('button', { name: 'Pegar programa' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Registro de modificaciones/ }));
+    const fila = screen.getByRole('button', { name: /m² meta 100 → 120/ });
+    expect(fila.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(fila);
+    expect(screen.getByText(/Modificado por ing\.perez/)).toBeTruthy();
+    expect(screen.getByText(/Motivo: cambio de pedido/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   it('animación: L2 con ppm 17,58 deja las clases de movimiento y existen en prod.css', async () => {
     const d = { ...DATOS, flujo: { ...DATOS.flujo, filas: DATOS.flujo.filas.map((f) => (f.linea === 2 ? { ...f, ppm: 17.58 } : f)) } };
     const { container } = render(<ProduccionVista datos={d} />);

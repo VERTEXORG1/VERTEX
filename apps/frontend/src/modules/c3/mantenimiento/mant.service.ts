@@ -89,3 +89,43 @@ export async function descargarPlantillaSap(): Promise<void> {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export interface RepNuevo { fila: number; codigo: string; nombre: string; precio: number; unidad?: string }
+export interface RepCambiado { fila: number; codigo: string; nombre: string; precioActual: number; precioNuevo: number }
+export interface RespuestaHojaRepuestos {
+  nuevos: RepNuevo[];
+  cambiados: RepCambiado[];
+  iguales: number;
+  errores: { fila: number; mensaje: string }[];
+}
+
+/** POST del Excel de repuestos tal cual: compara con el catálogo sin guardar nada */
+export async function validarHojaRepuestos(archivo: File): Promise<RespuestaHojaRepuestos> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/mantenimiento/repuestos/hoja/validar`, { method: 'POST', headers: { ...cabeceraAuth(), 'Content-Type': XLSX }, body: archivo });
+  } catch {
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const b = (await res.json().catch(() => null)) as (Partial<RespuestaHojaRepuestos> & { mensaje?: string; error?: string }) | null;
+  if (!res.ok || !b) throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo leer el archivo');
+  return { nuevos: b.nuevos ?? [], cambiados: b.cambiados ?? [], iguales: b.iguales ?? 0, errores: b.errores ?? [] };
+}
+
+/** POST JSON con la clave del usuario; 401/403 = clave incorrecta (se puede reintentar) */
+export async function guardarHojaRepuestos(password_actual: string, nuevos: RepNuevo[], cambiados: RepCambiado[]): Promise<{ creados: number; actualizados: number }> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/mantenimiento/repuestos/hoja`, {
+      method: 'POST',
+      headers: { ...cabeceraAuth(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password_actual, nuevos, cambiados }),
+    });
+  } catch {
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const b = (await res.json().catch(() => null)) as { creados?: number; actualizados?: number; mensaje?: string; error?: string } | null;
+  if (res.status === 401 || res.status === 403) throw new Error(b?.mensaje || b?.error || 'Clave incorrecta');
+  if (!res.ok || !b) throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo guardar');
+  return { creados: b.creados ?? 0, actualizados: b.actualizados ?? 0 };
+}

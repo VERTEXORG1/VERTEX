@@ -12,6 +12,7 @@ R__produccion.lote_equipo_mes.sql
 R__produccion.lote_equipo_total.sql
 R__mantenimiento.motor_vigente.sql
 R__seguridad.nivel_pestana.sql
+R__seguridad.tiene_accion.sql
 R__sistema.valor_parametro.sql
 R__planta.planta_por_codigo.sql
 R__produccion.duracion_estimada_horas.sql
@@ -180,6 +181,7 @@ R__seguridad.asignar_usuario_seccion.sql
 R__seguridad.cambiar_contrasena.sql
 R__seguridad.crear_usuario.sql
 R__seguridad.guardar_permiso.sql
+R__seguridad.guardar_permiso_accion.sql
 R__seguridad.guardar_permisos_pestana.sql
 R__seguridad.guardar_permisos_rol.sql
 R__seguridad.guardar_rol.sql

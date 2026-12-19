@@ -1,3 +1,5 @@
+import sql from 'mssql';
+import { ejecutarSp, escritura } from '../admin-planta/admin-planta.db';
 import * as repo from './energia.repository';
 import type { FilaCajaCero, FilaCalendario, FilaLote, FilaTarifa } from './energia.repository';
 import type {
@@ -270,10 +272,12 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
   // --- Tarifas
   const tarifaFin = tarifaDelDia(tarifas, diaColombia(new Date(hasta.getTime() - 1)));
   const tarifasOut: Tarifa[] = tarifas.map((t) => ({
+    costoId: t.costo_id ?? null, franja: t.franja ?? null,
     desde: fecha(t.desde) as string, hasta: fecha(t.hasta), copKwh: verCostos ? num(t.cop_kwh) : null,
     esEstimado: Boolean(t.es_estimado), fuente: t.fuente,
   }));
   const productosOut: PrecioProducto[] = productos.map((p) => ({
+    precioId: p.precio_id ?? null, productoId: p.producto_id ?? null, formatoId: p.formato_id ?? null,
     producto: p.producto ?? '', formato: p.formato ?? '', calidad: p.calidad ?? '', desde: fecha(p.desde) as string, hasta: fecha(p.hasta),
     copM2: verCostos ? num(p.cop_m2) : null, esEstimado: Boolean(p.es_estimado),
   }));
@@ -376,4 +380,42 @@ export async function leerEnergiaC3(entrada: EntradaEnergia, verCostos: boolean,
     ...(sinLote ? { sinLote } : {}),
     lotes, medidores, precios: { tarifas: tarifasOut, productos: productosOut }, oportunidad, informe, equipos: equiposOut,
   };
+}
+
+// ---------- Escritura de precios (solo ADMINISTRADOR; los procedimientos vuelven a verificar el rol) ----------
+const FUENTE = 'Energía › Precios';
+
+export interface GuardarPrecioProducto { productoId: number | null; formatoId: number | null; calidad: string; copM2: number; desde: string; hasta: string | null; motivo: string }
+export interface GuardarTarifa { copKwh: number; desde: string; hasta: string | null; franja: string; motivo: string }
+
+export async function guardarPrecioProducto(actorId: string, ip: string | null, b: GuardarPrecioProducto) {
+  const r = await ejecutarSp('produccion.guardar_precio_producto', [
+    ...escritura(actorId, ip),
+    ['calidad', sql.VarChar(30), b.calidad],
+    ['desde', sql.Date, b.desde],
+    ['cop_m2', sql.Decimal(12, 2), b.copM2],
+    ['fuente', sql.NVarChar(300), FUENTE],
+    ['planta_num', sql.TinyInt, null],
+    ['producto_id', sql.Int, b.productoId],
+    ['formato_id', sql.Int, b.formatoId],
+    ['hasta', sql.Date, b.hasta],
+    ['es_estimado', sql.Bit, 0],
+    ['motivo', sql.NVarChar(300), b.motivo],
+  ]);
+  return r.recordset[0] ?? null;
+}
+
+export async function guardarTarifa(actorId: string, ip: string | null, b: GuardarTarifa) {
+  const r = await ejecutarSp('energia.guardar_tarifa_energia', [
+    ...escritura(actorId, ip),
+    ['desde', sql.Date, b.desde],
+    ['cop_kwh', sql.Decimal(10, 2), b.copKwh],
+    ['fuente', sql.NVarChar(300), FUENTE],
+    ['planta_num', sql.TinyInt, null],
+    ['franja', sql.VarChar(30), b.franja],
+    ['hasta', sql.Date, b.hasta],
+    ['es_estimado', sql.Bit, 0],
+    ['motivo', sql.NVarChar(300), b.motivo],
+  ]);
+  return r.recordset[0] ?? null;
 }

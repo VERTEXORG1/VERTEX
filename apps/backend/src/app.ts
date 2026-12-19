@@ -12,7 +12,7 @@ import { auditoriaRouter } from './domains/auditoria/auditoria.routes';
 import { arbolRouter } from './domains/arbol/arbol.routes';
 import { bandejaRouter } from './domains/bandeja/bandeja.routes';
 import { periodoRouter } from './domains/periodo/periodo.routes';
-import { mantenimientoRouter } from './domains/mantenimiento/mantenimiento.routes';
+import { mantenimientoRouter, RUTA_HOJA } from './domains/mantenimiento/mantenimiento.routes';
 import { energiaRouter } from './domains/energia/energia.routes';
 import { redRouter } from './domains/red/red.routes';
 import { graficasRouter } from './domains/graficas/graficas.routes';
@@ -38,7 +38,9 @@ export function createApp() {
     .map((o) => o.trim());
 
   app.use(cors({ origin: origins }));
-  app.use(express.json({ limit: '100kb' }));
+  // La hoja de repuestos (JSON de varios cientos de filas) trae su propio parser de 5 MB en la ruta
+  const json100 = express.json({ limit: '100kb' });
+  app.use((req, res, next) => (req.path === RUTA_HOJA ? next() : json100(req, res, next)));
 
   // The backend answers; `db` is the real state of SQL Server (SELECT 1)
   app.get('/health', async (_req, res) => {

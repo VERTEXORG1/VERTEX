@@ -33,6 +33,7 @@ export interface FilaPermisos {
   rolBase: string | null;          // código del rol (p. ej. TECNICO); null si no tiene
   esAdmin: boolean;                // true → fila de solo lectura, todo EDITAR
   verCostos: boolean;              // columna «Pesos»: ● si true, 🔒 si false
+  cargarOrdenes: boolean;          // columna «Cargar órdenes»: seguridad.tiene_accion(usuario, 'CARGAR_ORDENES_MANT')
   /** Nivel EFECTIVO por pestaña (clave = PestanaCatalogo.codigo) */
   niveles: Record<string, NivelPestana>;
   /** Pestañas con fila propia del usuario (mandan sobre su rol) */
@@ -45,6 +46,7 @@ export interface FilaRol {
   nombre: string;
   esAdmin: boolean;
   verCostos: boolean;
+  cargarOrdenes: boolean;          // fila de rol con CARGAR_ORDENES_MANT en EDITAR
   niveles: Record<string, NivelPestana>;
 }
 
@@ -65,3 +67,15 @@ export const ATAJOS = {
   pye: (p: string): NivelPestana => (['DASHBOARD', 'PLANTA', 'EQUIPOS'].includes(p) ? 'VER' : 'NO'),
   prod: (p: string): NivelPestana => (p === 'PRODUCCION' ? 'EDITAR' : 'NO'),
 } as const;
+
+/** Acciones marcables por rol o por usuario (lista blanca de PUT /api/admin/roles/accion) */
+export const ACCIONES_PERMITIDAS = ['CARGAR_ORDENES_MANT'] as const;
+export type AccionPermiso = (typeof ACCIONES_PERMITIDAS)[number];
+
+/** Cuerpo de PUT /api/admin/roles/accion: rolCodigo O usuarioId (uno solo) + password_actual (reauthenticate) */
+export interface GuardarAccion {
+  rolCodigo?: string;
+  usuarioId?: string;
+  accion: AccionPermiso;
+  permitido: boolean;
+}

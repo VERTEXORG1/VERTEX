@@ -35,3 +35,9 @@
 .c3claro .frSubs .frSub{background:#fff;color:#3d4f5c;border-color:#c3cfd9}
 .c3claro .frSubs .frSub:hover{color:#0d2b38}
 .c3claro .frSubs .frSub.on{color:#fff;background:#1f3864;border-color:#1f3864}
+
+/* Botón con lista abierta: queda resaltado y el seleccionado se apaga mientras la lista está abierta */
+.frFila .frSub[aria-expanded="true"]{color:#05201d;background:#2EE6D6;border-color:#2EE6D6;font-weight:600}
+.frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:var(--mute);background:var(--bg2);border-color:var(--ln2);font-weight:400}
+.c3claro .frFila .frSub[aria-expanded="true"]{color:#fff;background:#1f3864;border-color:#1f3864}
+.c3claro .frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:#3d4f5c;background:#fff;border-color:#c3cfd9}

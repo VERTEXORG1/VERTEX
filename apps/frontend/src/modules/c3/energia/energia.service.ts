@@ -1,3 +1,4 @@
+import { llamarAdmin } from '../../consola/adminApi';
 import { cabeceraAuth } from '../../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../../shared/api';
 import type { PeriodoUtc } from '../../../contracts/momento';
@@ -41,3 +42,13 @@ export async function fetchEnergia(periodo: PeriodoUtc | null, lote: number | nu
     equipos: (b.equipos ?? []).map((q) => ({ ...q, horas: q.horas ?? null, porLinea: q.porLinea ?? [] })),
   };
 }
+
+export interface CuerpoVigencia { desde: string; hasta: string | null; motivo: string; password_actual: string }
+
+/** PUT /api/energia/precios-producto: abre una vigencia nueva desde `desde` y cierra la anterior (solo ADMINISTRADOR) */
+export const guardarPrecioProducto = (c: CuerpoVigencia & { productoId: number | null; formatoId: number | null; calidad: string; copM2: number }) =>
+  llamarAdmin<unknown>('/api/energia/precios-producto', { method: 'PUT', body: c });
+
+/** PUT /api/energia/tarifas: valor del kWh con vigencia (solo ADMINISTRADOR) */
+export const guardarTarifa = (c: CuerpoVigencia & { copKwh: number; franja: string | null }) =>
+  llamarAdmin<unknown>('/api/energia/tarifas', { method: 'PUT', body: c });

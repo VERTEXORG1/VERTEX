@@ -1,6 +1,6 @@
 /*
  * Reproducción fiel de la pestaña «06 · ENERGÍA Y COSTOS» del boceto C3 (boceto_C3_trabajo.html, líneas 1860–1995):
- * candado, enFan, vistaEnergia, precios (+ preciosCalidadPlano), medidoresEnergia, informeCostosPlano y costoOportunidad.
+ * candado, enFan, vistaEnergia, precios (gráfica; las tablas editables son PreciosEditables.tsx), medidoresEnergia, informeCostosPlano y costoOportunidad.
  * Mismas cadenas HTML/SVG; solo cambian los datos (contrato src/contracts/energia.ts). Lo que falta es «—».
  * Las 3 cajas y las subpestañas van a la franja (las dibuja EnergiaC3 por portal): aquí se devuelven aparte del cuerpo.
  * Menú «Agregar equipos» (enPanel): CEROS de flujo.ceros o de R.equipos; tramos y otros solo si R.equipos los trae.
@@ -48,8 +48,6 @@ interface EquipoResp { tipo: TipoEq; codigo: string; nombre: string; linea: numb
 const TIPOS_EQ: [TipoEq, string, string, string][] = [['CERO', 'CEROS', 'CERO', 'CEROS'], ['TRAMO', 'Tramos de correa', 'tramo', 'tramos'], ['OTRO', 'Otros equipos', 'otro', 'otros']];
 const VACIO: ReadonlySet<string> = new Set();
 
-const TIP_PEND = 'Pendiente: sin ruta en el backend';
-const btnPend = (txt: string, cls = 'btn', extra = ''): string => `<button type="button" class="${cls}" disabled title="${TIP_PEND}" ${extra}>${txt}</button>`;
 
 export function candado(): string {
   return '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">🔒 ' + SIN_PERMISO + '</div>';
@@ -216,33 +214,9 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     return { cajas: [], html, panelEq: panelEquipos(linSel) };
   }
 
-  /* Precio por producto × formato × calidad (preciosCalidadPlano) con los PreciosProducto reales */
-  function preciosCalidadPlano(): string {
-    const orden: Record<string, number> = { PRIMERA: 0, SEGUNDA: 1 };
-    const grupos = new Map<string, PrecioProducto[]>();
-    R.precios.productos.slice(0, 300).forEach((p) => {
-      const k = `${p.producto}\u0000${p.formato}`;
-      grupos.set(k, [...(grupos.get(k) ?? []), p]);
-    });
-    const fil: string[] = [];
-    Array.from(grupos.values()).slice(0, 60).forEach((g) => {
-      g.sort((a, b) => (orden[a.calidad] ?? 9) - (orden[b.calidad] ?? 9)).slice(0, 8).forEach((p, i, arr) => {
-        const b = p.copM2;
-        fil.push(`<tr>${i === 0 ? `<td class="f" rowspan="${arr.length}"><b>${esc(p.producto)}</b> ${esc(p.formato)}</td>` : ''}<td>${esc(p.calidad)}${p.esEstimado ? ' · estimado' : ''}</td><td class="r">${b == null ? '<input class="inp" type="number" value="" placeholder="sin precio · por definir" style="width:150px" disabled>' : `<input class="inp" type="number" value="${b}" disabled>`}</td><td class="r" style="color:var(--mute)">${b == null ? '—' : fx(Math.round(b * 1.19))}</td><td><input class="inp" type="date" value="${esc(p.desde)}" disabled></td><td><input class="inp" type="date" value="${esc(p.hasta ?? '')}" disabled></td></tr>`);
-      });
-    });
-    const cuerpo = fil.length ? fil.join('') : '<tr><td class="f" colspan="6" style="color:var(--mute)">Sin precios por producto registrados en la base</td></tr>';
-    return `<section class="plano"><div class="plt"><span>Precio por producto × formato × calidad · sin IVA · IVA 19 %</span><span>PreciosProducto · IVA_PCT</span></div>
-  <table class="tabla pr"><thead><tr><th>Producto · formato</th><th>Calidad</th><th class="r">$/m² sin IVA</th><th class="r">Con IVA 19 %</th><th>Vigente desde</th><th>hasta</th></tr></thead><tbody>${cuerpo}</tbody></table>
-  <div class="row" style="margin-top:8px">${btnPend('Guardar vigencias', 'btn pri')}<span class="nota" style="margin:0">Editables cuando exista la ruta de escritura; el IVA (19 %) es un parámetro, no un precio.</span></div></section>`;
-  }
-
   function precios(): string {
     const W = 1500, x0 = 230, x1 = W - 30, d = (m: number) => x0 + (m / 6) * (x1 - x0);
     const tarifas = R.precios.tarifas.slice(0, MAX_SEGS);
-    const vig = tarifas[0] ?? null;
-    const lsel = E.linea ?? LS.find((l) => l.activa)?.linea ?? 1;
-    const op = filaOport(R, lsel);
     // Series: kWh y, por producto y formato, la calidad PRIMERA (o la primera que haya)
     type Seg = [number, number, string, boolean];
     const series: [string, Seg[]][] = [['Valor del kWh (COP)', tarifas.map((t): Seg => [posMes(t.desde, 0), posMes(t.hasta, 6), `${t.copKwh == null ? '—' : fx(t.copKwh)} · ${t.esEstimado ? 'estimado' : t.fuente ?? 'confirmado'}`, t.esEstimado])]];
@@ -261,17 +235,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
       segs.forEach(([a, b, t, e], k) => { s += `<path d="M${d(a)} ${y + 24 - k * 8}H${d(b)}" stroke="${e ? '#F6B83C' : '#5FE29A'}" stroke-width="3" ${e ? 'stroke-dasharray="8 5"' : ''}/><circle cx="${d(a)}" cy="${y + 24 - k * 8}" r="4" fill="#0A1013" stroke="#DCE6E2"/><text x="${d(a) + 8}" y="${y + 16 - k * 8}" class="lblm" fill="#DCE6E2">${esc(t)}</text>`; });
     });
     s += '</svg>';
-    const lis = tarifas.length
-      ? tarifas.map((t) => `<li><span>kWh · ${peso(t.copKwh)} · ${esc(t.desde)} → ${esc(t.hasta ?? '—')}</span><span class="v">${t.esEstimado ? 'estimado' : esc(t.fuente ?? 'confirmado')}</span></li>`).join('')
-      : '<li><span>Sin tarifas registradas en la base</span><span></span></li>';
-    return `<div><div class="pl"><div class="plt"><span>Precios editables con vigencia</span><span>PreciosProducto · TarifasEnergia</span></div>
-      <div class="frm"><label>Precio de venta por m²</label><div class="row"><span>$</span><input class="inp" type="number" value="${op?.copM2 ?? ''}" style="width:130px;text-align:right" disabled></div>
-      <label>Vigente desde · hasta</label><div class="row"><span style="visibility:hidden">$</span><input class="inp" type="date" value="" style="width:130px" disabled><input class="inp" type="date" value="" style="width:130px" disabled></div>
-      <label>Valor del kWh</label><div class="row"><span>$</span><input class="inp" type="number" value="${vig?.copKwh ?? R.tarifaVigente ?? ''}" style="width:130px;text-align:right" disabled></div>
-      <label>Vigente desde · hasta</label><div class="row"><span style="visibility:hidden">$</span><input class="inp" type="date" value="${esc(vig?.desde ?? '')}" style="width:130px" disabled><input class="inp" type="date" value="${esc(vig?.hasta ?? '')}" style="width:130px" disabled></div></div>
-      <div class="row" style="margin-top:10px">${btnPend('Guardar vigencia', 'btn pri')}<span class="nota" style="margin:0">Nunca se borra: cada cambio abre una vigencia nueva y se aplica hacia atrás cuando llega el dato.</span></div>
-      <div class="tt">Vigencias registradas</div><ul class="pk">${lis}</ul></div></div>
-    ${preciosCalidadPlano()}${hay ? `<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Precios con vigencia · estimado punteado, confirmado sólido</span>${s}</div>` : ''}`;
+    return hay ? `<div class="marco" style="padding:10px;margin-top:16px"><span class="mt">Precios con vigencia · estimado punteado, confirmado sólido</span>${s}</div>` : '';
   }
 
   function medidores(): { cajas: CajaEnergia[]; html: string } {
@@ -297,8 +261,16 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     <div class="plt"><span>Contadores y lecturas mensuales (kWh)</span><span>MedidoresEnergia · LecturasMedidorEnergia</span></div>
     <div class="lista" style="padding:4px 8px;overflow:auto"><table class="tabla"><thead><tr><th>Código</th><th>Nombre</th><th>Ámbito</th>${meses.map((m) => `<th class="r">${esc(etiquetaMes(m))}</th>`).join('')}<th class="r">CEROS (${ult ? esc(etiquetaMes(ult)).toLowerCase() + '.' : '—'})</th><th class="r">Cobertura</th></tr></thead><tbody>${cuerpo}</tbody></table></div>
     <p class="nota">Cada mes suma las lecturas semanales del contador; la semana que cruza de mes se reparte por días. Cobertura = kWh de los inversores de los CEROS ÷ kWh del contador. Las líneas apagadas por programa también consumen (correas, hornos): por eso la cobertura es baja.</p>
-    <div class="row" style="margin-top:8px">${btnPend('+ Lectura del mes')}${btnPend('Contadores → Tablas')}<span class="nota" style="margin:0">Alta y edición de contadores en Administración › Tablas › Energía.</span></div></section>`;
+    <p class="nota" style="margin:8px 0 0">Contadores y lecturas se registran en Administración › Tablas › Energía.</p></section>`;
     return { cajas, html };
+  }
+
+  /** CSV del informe (separador «;» y BOM para que Excel lo abra con tildes); valores numéricos sin formato */
+  function csvInforme(fil: { L: { linea: number }; f: ReturnType<typeof filaInforme> }[]): string {
+    const c = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+    const filas = [['Línea', 'kWh', 'Energía ($)', 'Horas técnico', 'Mano de obra ($)', 'Repuestos (und)', 'Repuestos ($)', 'Costo de oportunidad ($)'].join(';'),
+      ...fil.map(({ L, f }) => [`L${L.linea}`, c(f?.kwh), c(f?.energiaCop), c(f?.horasTecnico), c(f?.manoObraCop), c(f?.repuestosUnd), c(f?.repuestosCop), c(f?.oportunidadCop)].join(';'))];
+    return `data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + filas.join('\r\n'))}`;
   }
 
   function informe(): string {
@@ -307,7 +279,7 @@ export function crearEnergia(R: RespuestaEnergiaC3, E: EstadoEnergia) {
     return `<section class="plano"><div class="plt"><span>Informe mensual de costos · ${esc(mesTxt)}</span><span>ResumenMensual* · TarifasEnergia · CostosUnitarios · PreciosRepuesto</span></div>
     <div class="lista" style="padding:4px 8px;overflow:auto"><table class="tabla"><thead><tr><th>Línea</th><th class="r">kWh</th><th class="r">Energía ($)</th><th class="r">Horas técnico</th><th class="r">Mano de obra ($)</th><th class="r">Repuestos (und)</th><th class="r">Repuestos ($)</th><th class="r">Costo de oportunidad ($)</th></tr></thead><tbody>
     ${fil.map(({ L, f }) => `<tr><td style="color:${L.activa ? LCOLV[L.linea] : 'var(--mute)'}">L${L.linea}</td><td class="r">${fk(f?.kwh)}</td><td class="r">${peso(f?.energiaCop)}</td><td class="r">${fx(f?.horasTecnico)}</td><td class="r">${f?.manoObraCop == null ? sp : peso(f.manoObraCop)}</td><td class="r">${fx(f?.repuestosUnd)}</td><td class="r">${f?.repuestosCop == null ? sp : peso(f.repuestosCop)}</td><td class="r">${peso(f?.oportunidadCop)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="row" style="margin-top:8px"><span class="nota" style="margin:0">Mano de obra y repuestos quedan «sin precio» hasta llenar CostosUnitarios y PreciosRepuesto (vacías a propósito).</span>${btnPend('Exportar PDF', 'btn', 'style="margin-left:auto"')}</div></section>`;
+    <div class="row" style="margin-top:8px"><span class="nota" style="margin:0">Mano de obra y repuestos quedan «sin precio» hasta registrar sus costos y precios en Administración › Tablas.</span><a class="btn" style="margin-left:auto;text-decoration:none" download="informe_costos_${esc(mesTxt).replace(/\s+/g, '_')}.csv" href="${csvInforme(fil)}">Descargar Excel (CSV)</a></div></section>`;
   }
 
   function oportunidad(): string {

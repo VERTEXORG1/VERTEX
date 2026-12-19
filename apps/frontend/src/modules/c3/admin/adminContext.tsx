@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRegistro } from '../../consola/registro/useRegistro';
 
@@ -16,6 +16,11 @@ export const SUBVISTAS: { clave: SubAdmin; texto: string }[] = [
   { clave: 'planta', texto: 'Planta y equipos' },
 ];
 
+/** Al volver de «Gestionar usuarios» (otra pantalla) la app reabre Administración › Usuarios */
+let volverAUsuarios = false;
+export const pedirVolverAUsuarios = () => { volverAUsuarios = true; };
+export const hayVolverAUsuarios = () => volverAUsuarios;
+
 interface Ctx {
   sub: SubAdmin;
   setSub: (s: SubAdmin) => void;
@@ -31,10 +36,11 @@ const AdminCtx = createContext<Ctx | null>(null);
 
 /** Estado de la pestaña Administración; el registro solo se pide mientras la pestaña está abierta */
 export function AdminProvider({ children }: { children: ReactNode }) {
-  const [sub, setSub] = useState<SubAdmin>('cierres');
+  const [sub, setSub] = useState<SubAdmin>(() => (volverAUsuarios ? 'usuarios' : 'cierres'));
   const [tabla, setTabla] = useState<string | null>(null);
   const [activo, setActivo] = useState(false);
   const registro = useRegistro(activo);
+  useEffect(() => { volverAUsuarios = false; }, []);
   const abrir = useCallback(() => setActivo(true), []);
   const valor = useMemo(() => ({ sub, setSub, tabla, setTabla, registro, abrir }), [sub, tabla, registro, abrir]);
   return <AdminCtx.Provider value={valor}>{children}</AdminCtx.Provider>;

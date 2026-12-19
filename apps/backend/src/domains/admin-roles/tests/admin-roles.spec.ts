@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 import { ReglaError } from '../../identity/identity.repository';
 
-const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol } = vi.hoisted(() => ({
+const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol, guardarPermisoAccion } = vi.hoisted(() => ({
+  guardarPermisoAccion: vi.fn(),
   leerEfectivos: vi.fn(),
   leerRoles: vi.fn(),
   guardarMatrizRol: vi.fn(),
@@ -13,7 +14,13 @@ const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivo
   leerRolesUsuarios: vi.fn(),
   guardarMatriz: vi.fn(),
 }));
-vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol }));
+vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol, guardarPermisoAccion }));
+vi.mock('../../identity/identity.service', async (orig) => ({
+  ...(await orig<object>()),
+  verificarPasswordPropia: vi.fn(async (_id: string, password: string) => {
+    if (password !== 'clave-ok') throw new ReglaError(403, 'La contraseña no es correcta.');
+  }),
+}));
 
 const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
 const TEC_ID = '22222222-2222-2222-2222-222222222222';
@@ -41,9 +48,10 @@ beforeEach(() => {
   ]);
   guardarMatriz.mockReset().mockResolvedValue(undefined);
   guardarMatrizRol.mockReset().mockResolvedValue(undefined);
+  guardarPermisoAccion.mockReset().mockResolvedValue(undefined);
   // Nivel efectivo y filas propias (el técnico tiene PLANTA propia en VER; DASHBOARD le viene del rol)
   leerEfectivos.mockReset().mockResolvedValue([
-    { usuario_id: TEC_ID, pestana: 'DASHBOARD', nivel: 'VER', propio: 0 },
+    { usuario_id: TEC_ID, pestana: 'DASHBOARD', nivel: 'VER', propio: 0, cargar_ordenes: 1 },
     { usuario_id: TEC_ID, pestana: 'PLANTA', nivel: 'VER', propio: 1 },
   ]);
   leerRoles.mockReset().mockResolvedValue([
@@ -51,6 +59,7 @@ beforeEach(() => {
     { codigo: 'TECNICO', nombre: 'Técnico', pestana: 'DASHBOARD', nivel: 'VER', ver_costos: 0 },
     { codigo: 'TECNICO', nombre: 'Técnico', pestana: 'PLANTA', nivel: 'EDITAR', ver_costos: 0 },
     { codigo: 'GERENTE', nombre: 'Gerente', pestana: null, nivel: null, ver_costos: 1 },
+    { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', pestana: null, nivel: null, ver_costos: 0, cargar_ordenes: 1 },
   ]);
 });
 
@@ -69,13 +78,14 @@ describe('GET /api/admin/roles', () => {
       { codigo: 'PLANTA', nombre: 'Planta', orden: 2 },
     ]);
     expect(r.body.filas).toEqual([
-      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' }, propios: [] },
-      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, niveles: { DASHBOARD: 'VER', PLANTA: 'VER' }, propios: ['PLANTA'] },
+      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' }, propios: [] },
+      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'VER', PLANTA: 'VER' }, propios: ['PLANTA'] },
     ]);
     expect(r.body.roles).toEqual([
-      { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' } },
-      { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, niveles: { DASHBOARD: 'VER', PLANTA: 'EDITAR' } },
-      { codigo: 'GERENTE', nombre: 'Gerente', esAdmin: false, verCostos: true, niveles: { DASHBOARD: 'NO', PLANTA: 'NO' } },
+      { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' } },
+      { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PLANTA: 'EDITAR' } },
+      { codigo: 'GERENTE', nombre: 'Gerente', esAdmin: false, verCostos: true, cargarOrdenes: false, niveles: { DASHBOARD: 'NO', PLANTA: 'NO' } },
+      { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', esAdmin: false, verCostos: false, cargarOrdenes: true, niveles: { DASHBOARD: 'NO', PLANTA: 'NO' } },
     ]);
   });
 });
@@ -141,7 +151,7 @@ describe('HEREDA y PUT /api/admin/roles/rol/:codigo', () => {
     expect(r.status).toBe(200);
     expect(guardarMatrizRol).toHaveBeenCalledWith(ADMIN_ID, 'TECNICO', delRol.motivo, JSON.stringify(delRol.matriz), expect.anything());
     expect(guardarMatriz).not.toHaveBeenCalled();
-    expect(r.body.roles).toHaveLength(3);
+    expect(r.body.roles).toHaveLength(4);
   });
 
   it('los THROW del procedimiento del rol: 50404 → 404, 50400 → 400', async () => {
@@ -149,5 +159,37 @@ describe('HEREDA y PUT /api/admin/roles/rol/:codigo', () => {
     expect((await putRol('NADA', delRol)).status).toBe(404);
     guardarMatrizRol.mockRejectedValueOnce(new ReglaError(400, 'El rol ADMINISTRADOR no se edita.'));
     expect((await putRol('ADMINISTRADOR', delRol)).status).toBe(400);
+  });
+});
+
+describe('PUT /api/admin/roles/accion', () => {
+  const put = (body: unknown, rol = ['ADMINISTRADOR']) => request(app).put('/api/admin/roles/accion').set(auth(rol)).send(body as object);
+  const porRol = { rolCodigo: 'ING_MANT_MECANICO', accion: 'CARGAR_ORDENES_MANT', permitido: true, password_actual: 'clave-ok' };
+
+  it('401 sin sesión, 403 para otros roles, 400 sin clave y 403 con clave mala (sin llamar al SP)', async () => {
+    expect((await request(app).put('/api/admin/roles/accion').send(porRol)).status).toBe(401);
+    expect((await put(porRol, ['TECNICO'])).status).toBe(403);
+    expect((await put({ ...porRol, password_actual: undefined })).status).toBe(400);
+    expect((await put({ ...porRol, password_actual: 'mala' })).status).toBe(403);
+    expect(guardarPermisoAccion).not.toHaveBeenCalled();
+  });
+
+  it('valida lista blanca, rol XOR usuario, uuid y booleano (400)', async () => {
+    expect((await put({ ...porRol, accion: 'BORRAR_TODO' })).status).toBe(400);
+    expect((await put({ ...porRol, usuarioId: TEC_ID })).status).toBe(400);
+    expect((await put({ ...porRol, rolCodigo: undefined })).status).toBe(400);
+    expect((await put({ ...porRol, rolCodigo: undefined, usuarioId: 'no-uuid' })).status).toBe(400);
+    expect((await put({ ...porRol, permitido: 'si' })).status).toBe(400);
+    expect(guardarPermisoAccion).not.toHaveBeenCalled();
+  });
+
+  it('guarda por rol y por usuario con el actor de la sesión y devuelve el GET completo', async () => {
+    const a = await put(porRol);
+    expect(a.status).toBe(200);
+    expect(guardarPermisoAccion).toHaveBeenCalledWith(ADMIN_ID, 'ING_MANT_MECANICO', null, 'CARGAR_ORDENES_MANT', true, expect.anything());
+    expect(a.body.roles).toHaveLength(4);
+    const b = await put({ usuarioId: TEC_ID, accion: 'CARGAR_ORDENES_MANT', permitido: false, password_actual: 'clave-ok' });
+    expect(b.status).toBe(200);
+    expect(guardarPermisoAccion).toHaveBeenLastCalledWith(ADMIN_ID, null, TEC_ID, 'CARGAR_ORDENES_MANT', false, expect.anything());
   });
 });

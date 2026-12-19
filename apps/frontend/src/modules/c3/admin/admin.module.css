@@ -48,8 +48,11 @@
 .mute { color: var(--mute); }
 .hoja { background: #fff; color: #1a1a1a; border-radius: 3px; overflow: auto; --paper: #e8eef3; --g1: rgba(13, 43, 56, 0.07); --g2: rgba(13, 43, 56, 0.15); --ink: #0d2b38; --ink2: #37576a; --pet: #0f4c5f; --lid: #1c7088; --cy: #12dcee; --mono: 'Cascadia Mono', Consolas, monospace; --sans: 'Segoe UI', system-ui, sans-serif; font-family: var(--sans); }
 .sub { padding: 0 0 0 2px; }
-.nodoSub { padding-left: 14px; }
-.fechas { padding: 4px 12px 8px 22px; display: grid; gap: 4px; font-size: 11px; color: var(--mute); }
+/* Árbol de Administración: sangría de 12 px por nivel y línea guía bajo la flecha del padre */
+.niv { padding-left: calc(28px + var(--nivel, 0) * 12px); }
+.grupo { position: relative; }
+.grupo::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--nivel, 0) * 12px + 35px); width: 1px; background: var(--ln2); pointer-events: none; }
+.fechas { padding: 4px 12px 8px 28px; display: grid; gap: 4px; font-size: 11px; color: var(--mute); }
 .fechas input { background: var(--bg2); border: 1px solid var(--ln2); border-radius: 3px; padding: 3px 5px; width: 100%; }
 @media (max-width: 1100px) { .g2 { grid-template-columns: minmax(0, 1fr); } }
 
@@ -62,7 +65,7 @@
 .cen { text-align: center; }
 
 /* Tablas (boceto: .cfg, .cfgl.tabl, .tsec, .cfgb, .cfgsel, .tabcab, .tbot, .tnueva, .chip, .pl, .plt) */
-.nodoSub2 { padding-left: 30px; font-family: var(--m); font-size: 11px; }
+.nodoMono { font-family: var(--m); font-size: 11px; }
 .cfg { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }
 .cfgl { display: flex; flex-direction: column; border: 1px solid var(--ln2); border-radius: 3px; background: var(--bg2); overflow: hidden; position: sticky; top: 0; }
 .cfgl button { background: none; border: 0; border-bottom: 1px solid var(--ln); text-align: left; padding: 5px 10px 5px 16px; font-family: var(--m); font-size: 11px; color: var(--mute); cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
@@ -101,3 +104,7 @@
 .subt { font: 600 10.5px var(--m); letter-spacing: 0.16em; color: var(--mute); text-transform: uppercase; margin: 12px 0 6px; }
 .ro { color: var(--mute); }
 .chk { width: auto; }
+
+/* Registros: la hoja ocupa todo el alto y solo la tabla se desplaza */
+.pagLlena { height: 100%; box-sizing: border-box; padding: 10px 20px; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.hojaLlena { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }

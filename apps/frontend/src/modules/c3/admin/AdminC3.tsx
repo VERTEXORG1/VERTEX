@@ -4,15 +4,15 @@ import { useBackend } from '../../dashboard/useBackend';
 import type { BackendState } from '../../dashboard/useBackend';
 import { ConsolaPage } from '../../consola/ConsolaPage';
 import { RegistroCambiosPage } from '../../consola/registro/RegistroCambiosPage';
-import { fetchCierres, fetchCompilaciones, fetchEspacioAdmin, fetchModelos, fetchRoles, fetchUsuarios } from './adminC3.service';
+import { fetchCierres, fetchEspacioAdmin, fetchModelos, fetchRoles, fetchUsuarios } from './adminC3.service';
 import { Cierres } from './Cierres';
+import { GraficasMes } from './GraficasMes';
 import { EspacioVista } from './EspacioAdmin';
 import { Modelos } from './Modelos';
 import { Roles } from './Roles';
 import { Tablas } from './Tablas';
 import { Usuarios } from './Usuarios';
 import { useAdmin } from './adminContext';
-import { fechaHoraColombia } from '../../consola/fechaColombia';
 import a from './admin.module.css';
 
 /** Muestra «Cargando…», el error con Reintentar o el contenido */
@@ -34,26 +34,11 @@ const soloContenido = (_columna: React.ReactNode, cuerpo: React.ReactNode) => cu
 function VistaCierres() {
   const [recarga, setRecarga] = useState(0);
   const cierres = useBackend('adm|cierres', () => fetchCierres(), recarga);
-  const comp = useBackend('adm|compilaciones', () => fetchCompilaciones());
   return (
     <Carga estado={cierres} hijos={(c) => (
       <>
         <Cierres cierres={c} onCambio={() => setRecarga((n) => n + 1)} />
-        <div className={a.sec}>Gráfica guardada del mes</div>
-        <div className={a.lista}>
-          <table className={a.tabla}>
-            <thead><tr><th>Mes</th><th>Estado</th><th>Compilado</th><th>Líneas con gráfica</th></tr></thead>
-            <tbody>
-              {comp.status !== 'data' || comp.data.length === 0 ? (
-                <tr><td colSpan={4} className={a.mute}>{comp.status === 'error' ? comp.message : comp.status === 'data' ? 'Sin compilaciones todavía' : 'Cargando…'}</td></tr>
-              ) : (
-                comp.data.map((x) => (
-                  <tr key={x.mes}><td>{x.mes}</td><td>{x.estado}</td><td>{fechaHoraColombia(x.compiladoUtc)}</td><td>{x.lineasConGrafica.join(', ') || '—'}</td></tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <GraficasMes />
       </>
     )} />
   );
@@ -82,7 +67,7 @@ export function AdminC3({ onUsuarios, onLogout }: { onUsuarios?: () => void; onL
     case 'roles': cuerpo = <Carga estado={roles} hijos={(r) => <Roles datos={r} />} />; break;
     case 'tablas': cuerpo = <Tablas />; break;
     case 'planta': cuerpo = <ConsolaPage embebida onVolver={() => undefined} onLogout={onLogout ?? (() => undefined)} />; break;
-    case 'registro': cuerpo = <div className={a.hoja}><RegistroCambiosPage marco={soloContenido} registro={registro} /></div>; break;
+    case 'registro': cuerpo = <div className={`${a.hoja} ${a.hojaLlena}`}><RegistroCambiosPage marco={soloContenido} registro={registro} embebido /></div>; break;
   }
-  return <div className={a.pag} data-testid={`admin-${sub}`}>{cuerpo}</div>;
+  return <div className={`${a.pag} ${sub === 'registro' ? a.pagLlena : ''}`} data-testid={`admin-${sub}`}>{cuerpo}</div>;
 }

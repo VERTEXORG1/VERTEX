@@ -54,6 +54,8 @@ export interface Medidor {
 }
 
 export interface Tarifa {
+  costoId: number | null;
+  franja: string | null; // código FRANJA_TARIFA (UNICA…)
   desde: string; // 'AAAA-MM-DD'
   hasta: string | null;
   copKwh: number | null; // null sin VER_COSTOS
@@ -62,6 +64,9 @@ export interface Tarifa {
 }
 
 export interface PrecioProducto {
+  precioId: number | null;
+  productoId: number | null; // null = todos los productos
+  formatoId: number | null; // null = todos los formatos
   producto: string;
   formato: string;
   calidad: string; // PRIMERA / SEGUNDA / ROTURA

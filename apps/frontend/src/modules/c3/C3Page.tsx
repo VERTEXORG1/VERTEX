@@ -8,7 +8,7 @@ import { usePermisos } from '../auth/permisos';
 import { guardarTema, useTema } from '../consola/tema';
 import { AnilloBateria, AnilloDisco } from './Anillos';
 import { AdminC3 } from './admin/AdminC3';
-import { AdminProvider, tituloSub, useAdmin } from './admin/adminContext';
+import { AdminProvider, hayVolverAUsuarios, tituloSub, useAdmin } from './admin/adminContext';
 import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolC3 } from './ArbolC3';
 import { DashCabecera } from './DashCabecera';
@@ -161,7 +161,7 @@ function useArbolCorte(hasta: string | null) {
 /** `sinFecha`: aún no se sabe el último mes con datos; la barra ya funciona, pero no se pide nada con fecha */
 function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: boolean }) {
   // Entrada siempre en Dashboard; nada se recuerda entre sesiones
-  const [pestanaE, setPestanaE] = useState<ClavePestana>('dash');
+  const [pestanaE, setPestanaE] = useState<ClavePestana>(() => (hayVolverAUsuarios() ? 'admin' : 'dash'));
   // Solo las pestañas permitidas; Administración, solo el administrador. Si la actual no lo es, va la primera visible
   const perm = usePermisos();
   const esAdmin = perm.esAdmin;
@@ -311,7 +311,7 @@ function C3Interior({ onLogout, onUsuarios, sinFecha }: C3Props & { sinFecha: bo
         {pestana === 'dash' ? (
           <DashCabecera d={dash} arbol={arbol.status === 'data' ? arbol.data : null} />
         ) : (
-          (enAdmin || enGraf) && (
+          (enGraf || (enAdmin && subAdmin !== 'registro')) && (
             <>
               <h1>{actual.texto}</h1>
               <span className={styles.ruta}>{enAdmin ? tituloSub(subAdmin) : texto || 'Todas las líneas'}</span>

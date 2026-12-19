@@ -1,0 +1,27 @@
+/* Cierre mensual: letra del dibujo (+2 px sobre admin.module.css) y panel «Gráfica guardada del mes» */
+.pasoG { font-size: 15px; fill: var(--ink); }
+.lblmG { font: 11.5px var(--m); fill: var(--mute); }
+.cajaT { font-size: 13px; fill: var(--ink); }
+.aqui { font-size: 12px; fill: var(--warn); font-weight: 600; letter-spacing: 0.04em; }
+.pasoBtn { cursor: pointer; outline: none; }
+.pasoBtn:focus-visible circle { stroke-width: 5; }
+.detalle { color: var(--ink); font-size: 12.5px; margin: 6px 2px 0; }
+.sig { color: var(--warn); font-size: 12.5px; margin: 4px 2px 0; }
+
+.gm { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+.gmLista { max-height: 260px; overflow: auto; border: 1px solid var(--ln2); border-radius: 3px; background: var(--pan); scrollbar-width: thin; }
+.gmMes { border-bottom: 1px solid var(--ln); }
+.gmCab { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; background: var(--pan2); border: 0; padding: 6px 8px; cursor: pointer; color: var(--ink); font-size: 12px; }
+.gmCab small { color: var(--mute); font-size: 10.5px; }
+.gmLinea { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 5px 8px 5px 18px; cursor: pointer; color: var(--ink); font-size: 12px; }
+.gmLinea:hover { background: var(--pan2); }
+.gmOn { border-left-color: var(--dat); background: var(--pan2); }
+.gmGraf { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.gmBar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.gmBar b { margin-right: auto; font-weight: 600; }
+.gmImg { display: block; width: 100%; max-height: 420px; object-fit: contain; border: 1px solid var(--ln2); border-radius: 3px; background: var(--pan); }
+.btn { background: var(--pan2); border: 1px solid var(--ln2); border-radius: 3px; padding: 6px 11px; cursor: pointer; font-size: 12px; white-space: nowrap; color: var(--ink); }
+.btn:hover { border-color: var(--dat); }
+.nota { color: var(--mute); font-size: 11.5px; margin: 4px 0 0; }
+.err { border: 1px solid var(--err); color: var(--err); border-radius: 3px; padding: 7px 12px; font-size: 12px; margin: 0; }
+@media (max-width: 700px) { .gm { grid-template-columns: minmax(0, 1fr); } }

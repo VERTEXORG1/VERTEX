@@ -166,6 +166,36 @@ export const validarPrograma = (texto: string) => llamarAdmin<Carga>('/api/produ
 export const cargarPrograma = (texto: string, password_actual: string) =>
   llamarAdmin<Carga>('/api/produccion/programa', { method: 'POST', body: { texto, password_actual } });
 
+/** Cambio de un lote del programa: solo los campos que cambian; inicio/fin 'AAAA-MM-DD', linea '1'..'6' */
+export interface CambioLotePrograma {
+  lote_id: number;
+  producto?: string;
+  formato?: string;
+  linea?: string;
+  inicio?: string;
+  fin?: string;
+  m2_programados?: number;
+  m2_stock?: number;
+  umbral_pct?: number;
+}
+
+/** Edición reautenticada de un programa confirmado (motivo 10–300 caracteres) */
+export const modificarPrograma = (programaId: number, motivo: string, password_actual: string, cambios: CambioLotePrograma[]) =>
+  llamarAdmin<unknown>(`/api/produccion/programa/${programaId}`, { method: 'PUT', body: { motivo, password_actual, cambios } });
+
+/** Corrección de un cierre de lote: crea una versión nueva (censados tal cual del cierre vigente; motivo 10–300 caracteres) */
+export interface CuerpoCierre {
+  censadoPrimera: number | null;
+  censadoSegunda: number | null;
+  censadoRotura: number | null;
+  digitadoPrimera: number | null;
+  digitadoSegunda: number | null;
+  digitadoRotura: number | null;
+  finReal: string | null;
+}
+export const corregirCierreLote = (loteId: number, c: CuerpoCierre, motivo: string, password_actual: string) =>
+  llamarAdmin<{ version: number }>(`/api/produccion/lotes/${loteId}/cierre`, { method: 'POST', body: { ...c, motivo, password_actual } });
+
 export interface M2Tramo {
   m2_primera: number;
   m2_segunda: number;

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import * as repo from './mantenimiento.repository';
 import type { FilaCiclo, FilaOrden, FilaUbicacion } from './mantenimiento.repository';
-import { leerExcelSap } from './cargaSap';
+import { leerExcelSap, MSG_NO_XLSX as MSG_NO_XLSX_HOJA } from './cargaSap';
+import { compararHoja, errorDeFila, leerHojaRepuestos, precioIgual } from './repuestosHoja';
+import type { Cambiado, Comparacion, Nuevo, RepuestoBase } from './repuestosHoja';
 import type {
   CicloCero, ColumnaOrden, GrupoMapa, KpiFila, OrdenMant, RespuestaCargaSap, RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia,
 } from './mantenimiento.types';
@@ -481,3 +483,63 @@ export async function cargarSap(archivo: unknown, confirmar: boolean, actorId: s
     throw err;
   }
 }
+
+// ---------------------------------------------------------------- hoja de repuestos
+
+const hoyColombia = () => new Date(Date.now() - OFFSET_COLOMBIA_H * 3_600_000).toISOString().slice(0, 10);
+async function baseRepuestos(): Promise<Map<string, RepuestoBase>> {
+  return new Map((await repo.leerRepuestosConPrecio()).map((r) => [r.codigo, r]));
+}
+
+/** No guarda nada: lee la hoja y la compara por codigo con los repuestos y precios vigentes. */
+export async function validarHojaRepuestos(archivo: unknown): Promise<Comparacion> {
+  if (!Buffer.isBuffer(archivo) || archivo.length === 0) throw new ErrorMantenimiento(400, MSG_NO_XLSX_HOJA);
+  const lect = await leerHojaRepuestos(archivo);
+  if (lect.faltan.length) throw new ErrorMantenimiento(400, `A la hoja le faltan columnas: ${lect.faltan.join(', ')}. Se necesitan codigo, nombre y precio.`);
+  if (!lect.filas.length && !lect.errores.length) throw new ErrorMantenimiento(400, 'La hoja no tiene filas con datos.');
+  return compararHoja(lect, await baseRepuestos(), hoyColombia());
+}
+
+/** Revalida en el servidor lo que mando el cliente y lo guarda todo en una transaccion. Actor = quien confirmo con su clave. */
+export async function guardarHojaRepuestos(body: unknown, actorId: string, ip: string | null): Promise<{ creados: number; actualizados: number }> {
+  const b = (body ?? {}) as { nuevos?: unknown; cambiados?: unknown };
+  if (!Array.isArray(b.nuevos) || !Array.isArray(b.cambiados)) throw new ErrorMantenimiento(400, 'Faltan las listas «nuevos» y «cambiados».');
+  if (!b.nuevos.length && !b.cambiados.length) throw new ErrorMantenimiento(400, 'No hay nada que guardar.');
+  if (b.nuevos.length + b.cambiados.length > 5000) throw new ErrorMantenimiento(400, 'Son demasiadas filas.');
+  const base = await baseRepuestos();
+  const hoy = hoyColombia();
+  const vistos = new Set<string>();
+  const nuevos: Nuevo[] = [];
+  const cambiados: { codigo: string; precio: number }[] = [];
+  const fallo = (fila: unknown, m: string) => new ErrorMantenimiento(400, `Fila ${typeof fila === 'number' ? fila : '?'}: ${m}`);
+  for (const raw of b.nuevos as Record<string, unknown>[]) {
+    const x = { codigo: raw?.codigo, nombre: typeof raw?.nombre === 'string' ? raw.nombre.trim() : raw?.nombre, precio: raw?.precio, unidad: raw?.unidad ?? undefined, generico: raw?.generico ?? undefined };
+    const msg = errorDeFila(x);
+    if (msg) throw fallo(raw?.fila, msg);
+    const codigo = x.codigo as string;
+    if (vistos.has(codigo)) throw fallo(raw?.fila, `El código ${codigo} se repite.`);
+    vistos.add(codigo);
+    if (base.has(codigo)) throw fallo(raw?.fila, `El repuesto ${codigo} ya existe; valide la hoja otra vez.`);
+    const gen = x.generico as string | undefined;
+    if (gen && !base.has(gen)) throw fallo(raw?.fila, `El genérico ${gen} no existe.`);
+    nuevos.push({ fila: 0, codigo, nombre: x.nombre as string, precio: x.precio as number, ...(x.unidad ? { unidad: x.unidad as string } : {}), ...(gen ? { generico: gen } : {}) });
+  }
+  for (const raw of b.cambiados as Record<string, unknown>[]) {
+    const codigo = raw?.codigo;
+    const msg = errorDeFila({ codigo, nombre: 'x', precio: raw?.precioNuevo });
+    if (msg) throw fallo(raw?.fila, msg);
+    const c = codigo as string;
+    if (vistos.has(c)) throw fallo(raw?.fila, `El código ${c} se repite.`);
+    vistos.add(c);
+    const e = base.get(c);
+    if (!e) throw fallo(raw?.fila, `El repuesto ${c} no existe.`);
+    if (precioIgual(e.precio, raw?.precioNuevo as number)) throw fallo(raw?.fila, `${c} ya tiene ese precio; valide la hoja otra vez.`);
+    if (e.desde !== null && e.desde >= hoy) throw fallo(raw?.fila, `${c} ya tiene un precio con vigencia desde hoy.`);
+    cambiados.push({ codigo: c, precio: raw.precioNuevo as number });
+  }
+  return repo.guardarHojaRepuestos({
+    actorId, ip, desde: hoy, nuevos, cambiados,
+    fuente: 'Hoja Excel de repuestos', motivo: 'Carga de hoja Excel de repuestos',
+  });
+}
+export type { Cambiado };

@@ -288,6 +288,31 @@ describe('órdenes: tablero y vista SAP contra VERTEX', () => {
     expect(filas[5][5]).toBe('—');
     expect(container.textContent).not.toMatch(/null|undefined|NaN/);
   });
+  it('«Cargar hoja de repuestos» lo ven también ING_MANT_MECANICO e ING_MANT_ELECTRICO, no el TECNICO', () => {
+    for (const [rol, ve] of [['TECNICO', false], ['ING_MANT_MECANICO', true], ['ING_MANT_ELECTRICO', true], ['ADMINISTRADOR', true]] as const) {
+      cleanup();
+      m.leerSesion.mockReturnValue({ rol: [rol] });
+      render(conFranja(<MantenimientoVista datos={DATOS} />));
+      fireEvent.click(screen.getByRole('button', { name: /^Repuestos/ }));
+      expect(!!screen.queryByRole('menuitem', { name: 'Cargar hoja de repuestos' }), rol).toBe(ve);
+      expect(screen.queryByRole('button', { name: 'Cargar hoja de repuestos' }), rol).toBeNull();
+    }
+  });
+  it('«Cargar Excel de SAP» también lo ve quien tiene la acción cargarOrdenes sin editar Mantenimiento', () => {
+    m.leerSesion.mockReturnValue({ rol: ['TECNICO'] });
+    const con = (cargarOrdenes: boolean) => (
+      <ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, cargarOrdenes, niveles: { MANTENIMIENTO: 'VER' } })}>
+        <FranjaProvider><RanuraFranja /><MantenimientoVista datos={DATOS} /></FranjaProvider>
+      </ContextoPermisos.Provider>
+    );
+    const { container } = render(con(true));
+    fireEvent.click(botonTablero());
+    expect(container.querySelector('[data-carga]')).not.toBeNull();
+    cleanup();
+    const sin = render(con(false));
+    fireEvent.click(botonTablero());
+    expect(sin.container.querySelector('[data-carga]')).toBeNull();
+  });
   it('el botón «Cargar Excel de SAP» solo lo ven ADMINISTRADOR e ING_MANTENIMIENTO', () => {
     const ver = () => { cleanup(); return render(conFranja(<MantenimientoVista datos={DATOS} />)); };
     for (const [rol, ve] of [['TECNICO', false], ['AUDITOR', false], ['ADMINISTRADOR', true], ['ING_MANTENIMIENTO', true]] as const) {

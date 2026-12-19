@@ -47,6 +47,7 @@ export const guardarMatriz = async (
 export const leerEfectivos = (): Promise<Fila[]> =>
   ejecutarConsulta(`
     SELECT u.usuario_id, c.codigo AS pestana, seguridad.nivel_pestana(u.usuario_id, c.codigo) AS nivel,
+           CAST(seguridad.tiene_accion(u.usuario_id, 'CARGAR_ORDENES_MANT') AS BIT) AS cargar_ordenes,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos p WHERE p.usuario_id = u.usuario_id AND p.pestana = c.codigo) THEN 1 ELSE 0 END AS BIT) AS propio
     FROM seguridad.Usuarios u
     CROSS JOIN sistema.Catalogos c
@@ -56,7 +57,8 @@ export const leerEfectivos = (): Promise<Fila[]> =>
 export const leerRoles = (): Promise<Fila[]> =>
   ejecutarConsulta(`
     SELECT r.codigo, r.nombre, p.pestana, p.nivel,
-           CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos v WHERE v.rol_id = r.rol_id AND v.accion = 'VER_COSTOS' AND v.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos v WHERE v.rol_id = r.rol_id AND v.accion = 'VER_COSTOS' AND v.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos,
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos c WHERE c.rol_id = r.rol_id AND c.accion = 'CARGAR_ORDENES_MANT' AND c.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS cargar_ordenes
     FROM seguridad.Roles r
     LEFT JOIN seguridad.Permisos p ON p.rol_id = r.rol_id AND p.pestana IS NOT NULL
     WHERE r.activo = 1
@@ -74,5 +76,23 @@ export const guardarMatrizRol = async (
     ['rol_codigo', sql.VarChar(50), rolCodigo],
     ['motivo', sql.NVarChar(300), motivo],
     ['matriz_json', sql.NVarChar(sql.MAX), matrizJson],
+  ]);
+};
+
+/** seguridad.guardar_permiso_accion: solo ADMINISTRADOR, audita; rol o usuario (uno solo) */
+export const guardarPermisoAccion = async (
+  actorId: string,
+  rolCodigo: string | null,
+  usuarioId: string | null,
+  accion: string,
+  permitido: boolean,
+  ip: string | null,
+): Promise<void> => {
+  await ejecutarSp('seguridad.guardar_permiso_accion', [
+    ...escritura(actorId, ip),
+    ['rol_codigo', sql.VarChar(50), rolCodigo],
+    ['usuario_id', sql.UniqueIdentifier, usuarioId],
+    ['accion', sql.VarChar(50), accion],
+    ['permitido', sql.Bit, permitido],
   ]);
 };

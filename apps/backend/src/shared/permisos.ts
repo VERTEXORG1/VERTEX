@@ -17,6 +17,8 @@ export const RANGO: Record<NivelPestana, number> = { NO: 0, VER: 1, EDITAR: 2 };
 export interface PermisosUsuario {
   esAdmin: boolean;
   verCostos: boolean;
+  /** Acción CARGAR_ORDENES_MANT (seguridad.tiene_accion): sube órdenes de mantenimiento aunque no edite la pestaña */
+  cargarOrdenes: boolean;
   niveles: Record<Pestana, NivelPestana>;
 }
 
@@ -26,7 +28,7 @@ const cache = new Map<string, { hasta: number; promesa: Promise<PermisosUsuario>
 const todos = (n: NivelPestana): Record<Pestana, NivelPestana> => Object.fromEntries(PESTANAS.map((p) => [p, n])) as Record<Pestana, NivelPestana>;
 
 /** Todo en NO (usuario inactivo o inexistente) */
-export const sinPermisos = (): PermisosUsuario => ({ esAdmin: false, verCostos: false, niveles: todos('NO') });
+export const sinPermisos = (): PermisosUsuario => ({ esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: todos('NO') });
 
 const SQL_PESTANAS = PESTANAS.map((p) => `('${p}')`).join(',');
 const SQL = `
@@ -35,7 +37,8 @@ SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Usuarios u WHERE u.usuario
                               WHERE ur.usuario_id = @u AND r.activo = 1 AND r.codigo = 'ADMINISTRADOR') THEN 1 ELSE 0 END AS BIT) AS es_admin,
        CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id
                               JOIN seguridad.Permisos p ON p.rol_id = r.rol_id
-                              WHERE ur.usuario_id = @u AND r.activo = 1 AND p.accion = 'VER_COSTOS' AND p.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos;
+                              WHERE ur.usuario_id = @u AND r.activo = 1 AND p.accion = 'VER_COSTOS' AND p.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos,
+       CAST(seguridad.tiene_accion(@u, 'CARGAR_ORDENES_MANT') AS BIT) AS cargar_ordenes;
 SELECT p.codigo AS pestana, seguridad.nivel_pestana(@u, p.codigo) AS nivel FROM (VALUES ${SQL_PESTANAS}) p(codigo);`;
 
 async function leer(userId: string): Promise<PermisosUsuario> {
@@ -48,7 +51,7 @@ async function leer(userId: string): Promise<PermisosUsuario> {
   const cab = (r.recordsets as unknown as Record<string, unknown>[][])[0]?.[0];
   if (!cab || !cab.activo) return sinPermisos();
   const esAdmin = Boolean(cab.es_admin);
-  if (esAdmin) return { esAdmin: true, verCostos: true, niveles: todos('EDITAR') };
+  if (esAdmin) return { esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: todos('EDITAR') };
   const niveles = todos('NO');
   for (const f of (r.recordsets as unknown as Record<string, unknown>[][])[1] ?? []) {
     const p = String(f.pestana) as Pestana;
@@ -56,7 +59,7 @@ async function leer(userId: string): Promise<PermisosUsuario> {
     if (p in niveles && n in RANGO) niveles[p] = n;
   }
   niveles.ADMINISTRACION = 'NO'; // solo el ADMINISTRADOR, nunca por matriz
-  return { esAdmin: false, verCostos: Boolean(cab.ver_costos), niveles };
+  return { esAdmin: false, verCostos: Boolean(cab.ver_costos), cargarOrdenes: Boolean(cab.cargar_ordenes), niveles };
 }
 
 /** Permisos del usuario; caché de 30 s que comparte la promesa y no guarda errores */

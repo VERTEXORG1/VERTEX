@@ -25,6 +25,7 @@ produccionRouter.post('/programa/validar', ...produccion, c.postValidarPrograma)
 produccionRouter.post('/programa', ...produccion, c.validarPrograma, reauthenticate, c.postPrograma);
 produccionRouter.put('/programa/:id', ...produccion, c.validarModificarPrograma, reauthenticate, c.putPrograma);
 produccionRouter.post('/lotes/:id/accion', ...produccion, c.validarAccion, reauthenticate, c.postAccion);
+produccionRouter.post('/lotes/:id/cierre', ...produccion, c.validarCierre, reauthenticate, c.postCierre);
 produccionRouter.put('/tramos/:id/m2', ...produccion, c.validarM2, reauthenticate, c.putM2);
 produccionRouter.get('/config', ...admin, c.getConfig);
 produccionRouter.put('/config', ...admin, c.validarConfig, reauthenticate, c.putConfig);

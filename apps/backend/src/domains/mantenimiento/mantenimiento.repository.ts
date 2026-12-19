@@ -561,3 +561,65 @@ export async function ejecutarCargaSap(p: { filasJson: string; hash: Buffer; act
     throw traducir(err);
   }
 }
+
+/** Repuestos con su precio general vigente (planta NULL, sin fecha de cierre). */
+export async function leerRepuestosConPrecio(): Promise<{ codigo: string; precio: number | null; desde: string | null }[]> {
+  const f = await consulta<{ codigo: string; precio: number | null; desde: Date | string | null }>(
+    `SELECT r.codigo, p.cop_unidad AS precio, p.desde
+     FROM mantenimiento.Repuestos r
+     LEFT JOIN mantenimiento.PreciosRepuesto p ON p.repuesto_id = r.repuesto_id AND p.planta_num IS NULL AND p.hasta IS NULL`, {});
+  return f.map((x) => ({
+    codigo: String(x.codigo).toUpperCase(),
+    precio: x.precio === null || x.precio === undefined ? null : Number(x.precio),
+    desde: x.desde instanceof Date ? x.desde.toISOString().slice(0, 10) : x.desde ? String(x.desde).slice(0, 10) : null,
+  }));
+}
+
+export interface GuardarHoja {
+  actorId: string; ip: string | null; fuente: string; motivo: string; desde: string;
+  nuevos: { codigo: string; nombre: string; precio: number; unidad?: string; generico?: string }[];
+  cambiados: { codigo: string; precio: number }[];
+}
+/**
+ * Crea los repuestos nuevos (mantenimiento.guardar_repuesto) y guarda los precios (mantenimiento.guardar_precio_repuesto) en UNA transaccion:
+ * si algo falla no queda nada. Ambos procedimientos verifican al actor (ADMINISTRADOR) y escriben la auditoria.
+ */
+export async function guardarHojaRepuestos(p: GuardarHoja): Promise<{ creados: number; actualizados: number }> {
+  const tx = new sql.Transaction();
+  await tx.begin();
+  try {
+    const precio = (id: number, cop: number) => new sql.Request(tx)
+      .input('actor_id', sql.UniqueIdentifier, p.actorId)
+      .input('repuesto_id', sql.SmallInt, id)
+      .input('desde', sql.Date, new Date(`${p.desde}T00:00:00Z`))
+      .input('cop_unidad', sql.Decimal(12, 2), cop)
+      .input('fuente', sql.NVarChar(300), p.fuente)
+      .input('motivo', sql.NVarChar(300), p.motivo)
+      .input('ip_origen', sql.VarChar(45), p.ip)
+      .execute('mantenimiento.guardar_precio_repuesto');
+    for (const n of p.nuevos) {
+      const r = await new sql.Request(tx)
+        .input('actor_id', sql.UniqueIdentifier, p.actorId)
+        .input('codigo', sql.VarChar(30), n.codigo)
+        .input('nombre', sql.NVarChar(150), n.nombre)
+        .input('unidad', sql.VarChar(6), n.unidad ?? null)
+        .input('generico', sql.VarChar(30), n.generico ?? null)
+        .input('ip_origen', sql.VarChar(45), p.ip)
+        .input('motivo', sql.NVarChar(300), p.motivo)
+        .execute('mantenimiento.guardar_repuesto');
+      await precio(Number((r.recordset as { repuesto_id: number }[])[0].repuesto_id), n.precio);
+    }
+    for (const c of p.cambiados) {
+      const r = await new sql.Request(tx).input('codigo', sql.VarChar(30), c.codigo)
+        .query('SELECT repuesto_id FROM mantenimiento.Repuestos WHERE codigo = @codigo');
+      const id = (r.recordset as { repuesto_id: number }[])[0]?.repuesto_id;
+      if (id === undefined) throw Object.assign(new Error(`El repuesto ${c.codigo} no existe.`), { status: 400 });
+      await precio(Number(id), c.precio);
+    }
+    await tx.commit();
+    return { creados: p.nuevos.length, actualizados: p.cambiados.length };
+  } catch (err) {
+    try { await tx.rollback(); } catch { /* la transaccion ya estaba abortada */ }
+    throw traducir(err);
+  }
+}

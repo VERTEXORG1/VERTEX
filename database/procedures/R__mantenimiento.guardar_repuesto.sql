@@ -37,7 +37,7 @@ BEGIN
     SET @nombre = NULLIF(LTRIM(RTRIM(@nombre)), N'');
     SET @grupo_equipo = UPPER(NULLIF(LTRIM(RTRIM(@grupo_equipo)), ''));
     DECLARE @id_texto NVARCHAR(400) = ISNULL(@codigo, CAST(@repuesto_id AS NVARCHAR(100))), @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR', 'REPUESTO_GUARDAR', 'Repuestos', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR,ING_MANT_MECANICO,ING_MANT_ELECTRICO', 'REPUESTO_GUARDAR', 'Repuestos', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
 
     IF @codigo IS NOT NULL AND (@codigo LIKE '%[^A-Z0-9_-]%' OR LEN(@codigo) > 30)
         THROW 50400, N'El codigo lleva solo mayusculas, digitos, guion y guion bajo.', 1;

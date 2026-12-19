@@ -21,8 +21,9 @@ export interface FilaLote {
   lote_id: number; codigo: string; linea: number; producto: string | null; formato: string | null;
   inicio_real: Date | null; fin_real: Date | null; inicio_prog: Date | null; fin_prog: Date | null;
 }
-export interface FilaTarifa { desde: Date; hasta: Date | null; cop_kwh: number | null; es_estimado: boolean | number; fuente: string | null }
+export interface FilaTarifa { costo_id?: number; franja?: string | null; desde: Date; hasta: Date | null; cop_kwh: number | null; es_estimado: boolean | number; fuente: string | null }
 export interface FilaPrecio {
+  precio_id?: number; producto_id?: number | null; formato_id?: number | null;
   producto: string | null; formato: string | null; calidad: string | null; desde: Date; hasta: Date | null;
   cop_m2: number | null; es_estimado: boolean | number;
 }
@@ -143,10 +144,10 @@ WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) <= @hast
 ORDER BY COALESCE(l.inicio_real, l.inicio_prog) DESC`;
 
 // Tarifas = filas de CostosUnitarios con franja (las de concepto son costos: mano de obra, etc.)
-const SQL_TARIFAS = `SELECT desde, hasta, cop_kwh, es_estimado, fuente FROM energia.CostosUnitarios WHERE franja_catalogo_id IS NOT NULL ORDER BY desde, costo_id`;
+const SQL_TARIFAS = `SELECT c.costo_id, fr.codigo AS franja, c.desde, c.hasta, c.cop_kwh, c.es_estimado, c.fuente FROM energia.CostosUnitarios c LEFT JOIN sistema.Catalogos fr ON fr.catalogo_id = c.franja_catalogo_id WHERE c.franja_catalogo_id IS NOT NULL ORDER BY c.desde, c.costo_id`;
 
 const SQL_PRECIOS = `
-SELECT p.nombre AS producto, f.codigo AS formato, cv.codigo AS calidad, pr.desde, pr.hasta, pr.cop_m2, pr.es_estimado
+SELECT pr.precio_id, pr.producto_id, pr.formato_id, p.nombre AS producto, f.codigo AS formato, cv.codigo AS calidad, pr.desde, pr.hasta, pr.cop_m2, pr.es_estimado
 FROM produccion.PreciosProducto pr
 LEFT JOIN produccion.Productos p ON p.producto_id = pr.producto_id
 LEFT JOIN produccion.Formatos f ON f.formato_id = pr.formato_id

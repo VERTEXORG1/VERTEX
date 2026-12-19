@@ -5,6 +5,7 @@ import { cerrarMes, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstado
 import type { Cierre, PasoCierre } from './adminC3.service';
 import { fx, tamanoBytes } from './formato';
 import a from './admin.module.css';
+import s from './cierres.module.css';
 
 const W = 1500;
 const VERDE = 'var(--ok)';
@@ -37,41 +38,71 @@ export function pasosDe(c: Cierre | null): Paso[] {
   ];
 }
 
-function Dibujo({ c, pasos }: { c: Cierre | null; pasos: Paso[] }) {
+const reducido = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Qué hace cada paso y qué falta, para la línea que se muestra al hacer clic */
+export function detalleDePaso(i: number, p: Paso, c: Cierre | null): string {
+  const falta = p.ok === 1 ? 'Listo.' : c ? 'Falta completarlo.' : 'Aún sin mes en cierre.';
+  switch (i) {
+    case 0: return `Compilar totales: suma el mes en las tablas de resumen. ${falta}`;
+    case 1: return `Archivo por línea: un archivo por línea con su huella SHA-256 (${p.d}). ${falta}`;
+    case 2: {
+      const pend = c ? DESTINOS.filter((d) => estadoDestino(c, d.clave) !== 'ok').map((d) => d.texto) : [];
+      return `Copias: cada archivo se guarda en Drive, correo 1, correo 2 y USB con la huella verificada. ${pend.length ? `Faltan: ${pend.join(', ')}.` : falta}`;
+    }
+    case 3: return `Restauración de prueba: se restaura una copia y se compara con la base (diferencia 0 filas). ${falta}`;
+    default: return `Purga del detalle: borra de la base el detalle de 5 min, solo con copias verificadas y restauración correcta. ${falta}`;
+  }
+}
+
+function Dibujo({ c, pasos, elegido, onElegir }: { c: Cierre | null; pasos: Paso[]; elegido: number | null; onElegir: (i: number) => void }) {
   const step = (W - 160) / (pasos.length - 1);
   const color = (ok: number) => (ok === 1 ? VERDE : ok ? AMBAR : GRIS);
   const cx = 80 + step * 2;
   const avance = pasos.reduce((s, p) => s + p.ok, 0);
+  const actual = pasos.findIndex((p) => p.ok !== 1);
+  const quieto = reducido();
   return (
-    <svg className={a.sheet} viewBox={`0 0 ${W} 300`} role="img" aria-label="Cierre mensual">
-      <path d={`M80 90H${W - 80}`} stroke="var(--ln)" strokeWidth="8" />
-      {avance > 0 && <path d={`M80 90H${80 + Math.min(avance, pasos.length - 1) * step}`} stroke="var(--dat)" strokeWidth="8" opacity=".5" />}
+    <svg className={a.sheet} viewBox={`0 0 ${W} 330`} role="img" aria-label="Cierre mensual">
+      <path d={`M80 100H${W - 80}`} stroke="var(--ln)" strokeWidth="8" />
+      {avance > 0 && <path d={`M80 100H${80 + Math.min(avance, pasos.length - 1) * step}`} stroke="var(--dat)" strokeWidth="8" opacity=".5" />}
       {pasos.map((p, i) => {
         const x = 80 + i * step;
-        const col = color(p.ok);
+        const col = i === actual ? AMBAR : color(p.ok);
+        const aqui = i === actual;
         return (
-          <g key={p.n}>
-            <circle cx={x} cy="90" r="24" fill="var(--bg2)" stroke={col} strokeWidth="3" />
-            <text x={x} y="96" textAnchor="middle" fontSize="16" fill={col}>{p.ok === 1 ? '✓' : p.ok ? '…' : i + 1}</text>
-            <text x={x} y="40" textAnchor="middle" className={a.paso}>{p.n}</text>
-            <text x={x} y="138" textAnchor="middle" className={a.lblm}>{p.d}</text>
+          <g key={p.n} className={s.pasoBtn} role="button" tabIndex={0} aria-label={`${p.n}: ver detalle`} aria-pressed={elegido === i}
+            onClick={() => onElegir(i)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onElegir(i); } }}>
+            <circle cx={x} cy="100" r={aqui ? 31 : 24} fill="var(--bg2)" stroke={col} strokeWidth={aqui || elegido === i ? 5 : 3} />
+            <text x={x} y="107" textAnchor="middle" fontSize="18" fill={col}>{p.ok === 1 ? '✓' : p.ok ? '…' : i + 1}</text>
+            <text x={x} y="34" textAnchor="middle" className={s.pasoG}>{p.n}</text>
+            {aqui && <text x={x} y="56" textAnchor="middle" className={s.aqui}>▼ aquí vamos</text>}
+            <text x={x} y="152" textAnchor="middle" className={s.lblmG}>{p.d}</text>
           </g>
         );
       })}
       {DESTINOS.map((d, k) => {
         const e = c ? estadoDestino(c, d.clave) : 'falta';
-        const x = cx - 150 + k * 100;
+        const x = cx - 165 + k * 110;
         const col = e === 'ok' ? VERDE : e === 'parcial' ? AMBAR : GRIS;
+        const ruta = `M${cx} 132V184H${x}V204`;
         return (
           <g key={d.clave}>
-            <path d={`M${cx} 114V170H${x}V190`} stroke={col} fill="none" />
-            <rect x={x - 42} y="190" width="84" height="40" className={a.hb} stroke={e === 'falta' ? undefined : col} strokeDasharray={e === 'ok' ? undefined : '4 3'} />
-            <text x={x} y="208" textAnchor="middle" fontSize="11" fill="var(--ink)">{d.texto}</text>
-            <text x={x} y="222" textAnchor="middle" className={a.lblm} fill={col}>{e === 'ok' ? 'huella ✓' : e === 'parcial' ? 'incompleta' : c ? 'pendiente' : 'sin datos'}</text>
+            <path d={ruta} stroke={col} fill="none" />
+            <rect x={x - 48} y="204" width="96" height="50" className={a.hb} stroke={e === 'falta' ? undefined : col} strokeDasharray={e === 'ok' ? undefined : '4 3'} />
+            <text x={x} y="224" textAnchor="middle" className={s.cajaT}>{d.texto}</text>
+            <text x={x} y="244" textAnchor="middle" className={s.lblmG} fill={col}>{e === 'ok' ? 'huella ✓' : e === 'parcial' ? 'incompleta' : c ? 'pendiente' : 'sin datos'}</text>
+            {e === 'ok' && (quieto ? (
+              <circle data-senal={d.clave} cx={x} cy="204" r="6" fill={VERDE} />
+            ) : (
+              <circle data-senal={d.clave} r="6" fill={VERDE}>
+                <animateMotion dur="3s" repeatCount="indefinite" path={ruta} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
+              </circle>
+            ))}
           </g>
         );
       })}
-      <text x="80" y="285" className={a.lbl}>EL DETALLE DE 5 MIN DE UN MES SALE DE LA BASE SOLO DESPUÉS DE LAS COPIAS VERIFICADAS Y LA RESTAURACIÓN CORRECTA</text>
+      <text x="80" y="312" className={a.lbl}>EL DETALLE DE 5 MIN DE UN MES SALE DE LA BASE SOLO DESPUÉS DE LAS COPIAS VERIFICADAS Y LA RESTAURACIÓN CORRECTA</text>
     </svg>
   );
 }
@@ -95,6 +126,7 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
   const [enCurso, setEnCurso] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elegido, setElegido] = useState<number | null>(null);
   const vivo = useRef(true);
   const recargar = useCallback(() => onCambio?.(), [onCambio]);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -140,6 +172,7 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
   const hayArchivos = !!c && c.archivos.length > 0;
   const driveFalta = hayArchivos && estadoDestino(c, 'DRIVE') !== 'ok';
   const archivado = c?.estado === 'ARCHIVADO';
+  const siguiente = hayArchivos ? DESTINOS.find((d) => estadoDestino(c, d.clave) !== 'ok') : undefined;
   const pendientes = DESTINOS.filter((d) => d.clave !== 'DRIVE' && c && estadoDestino(c, d.clave) !== 'ok');
   return (
     <>
@@ -152,7 +185,9 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
       {!c && <p className={a.aviso} role="status">Aún no hay meses cerrados (julio se cierra al pasar a VERTEX_DEMO).</p>}
       <div className={a.marco}>
         <span className={a.mt}>Cierre mensual{c ? ` · ${nombreMes(c.mes)}` : ''}</span>
-        <Dibujo c={c} pasos={pasos} />
+        <Dibujo c={c} pasos={pasos} elegido={elegido} onElegir={(i) => setElegido((x) => (x === i ? null : i))} />
+        {elegido !== null && <p className={s.detalle} role="status">{detalleDePaso(elegido, pasos[elegido], c)}</p>}
+        {siguiente && <p className={s.sig}>Siguiente: {siguiente.clave === 'DRIVE' ? 'Reintentar Drive' : `Registrar copia en ${siguiente.texto.toLowerCase()}`}</p>}
       </div>
       <div className={a.row}>
         <button type="button" className={a.btn} disabled={bloqueado || purgado} onClick={alCerrar}>Cerrar mes</button>

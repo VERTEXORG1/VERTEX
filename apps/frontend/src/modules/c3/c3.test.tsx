@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
@@ -100,156 +99,90 @@ describe('árbol y selección de C3', () => {
   });
 });
 
-describe('árbol: periodo y calendario', () => {
+describe('árbol: periodo y mes completo', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-07-20T15:00:00Z'));
   });
   afterEach(() => vi.useRealTimers());
+  const mes = (n: string) => screen.getByRole('button', { name: new RegExp(`^${n}`) });
 
-  it('semestres cerrados al inicio; abiertos muestran 6 meses y «1–31» en el mes del rango', () => {
+  it('semestres cerrados al inicio; abiertos muestran 6 meses y «1–31» en el mes del rango; no hay calendario', () => {
     montar();
     expect(screen.queryByRole('button', { name: /^Julio/ })).toBeNull();
     const sem = screen.getByRole('button', { name: /Segundo semestre/ });
     expect(sem.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(sem);
     expect(sem.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('button', { name: /^Julio/ }).textContent).toContain('1–31');
+    expect(mes('Julio').textContent).toContain('1–31');
     expect(screen.getByRole('button', { name: /^Diciembre/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('dos clics eligen el rango, cierran el calendario y cambian la ruta', () => {
+  it('un clic en un mes pasado elige el mes completo, cierra los semestres y pide la línea', () => {
     montar();
-    abrirJulio();
-    expect(screen.getByRole('dialog').textContent).toContain('Elige el día inicial');
-    fireEvent.click(dia(3));
-    expect(screen.getByRole('dialog').textContent).toContain('Inicio 3');
-    fireEvent.mouseOver(dia(9));
-    expect(dia(6).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(dia(9));
+    abrirSemestre('Primer semestre');
+    fireEvent.click(mes('Mayo'));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(ruta()).toBe('Julio 3 al 9');
-    expect(screen.queryByRole('button', { name: /^Julio/ })).toBeNull(); // los meses se recogen
+    expect(ruta()).toBe('Mayo 1 al 31');
+    expect(screen.queryByRole('button', { name: /^Mayo/ })).toBeNull(); // los semestres se cierran
     expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
     fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByText('Ahora elige una línea')).toBeNull();
     expect(sel().linea).toBe(2);
+    expect(ruta()).toBe('Mayo 1 al 31 › Línea 2');
   });
 
-  it('la casilla ya trae fechas: pide solo la línea y nunca el periodo; cambiar las fechas conserva la línea', () => {
+  it('la casilla ya trae el mes: pide solo la línea; cambiar de mes conserva la línea', () => {
     montar();
     expect(ruta()).toBe('Julio 1 al 31');
     expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
     fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
     expect(ruta()).toBe('Julio 1 al 31 › Línea 2');
-    abrirJulio();
-    fireEvent.click(dia(3));
-    fireEvent.click(dia(9));
+    abrirSemestre('Primer semestre');
+    fireEvent.click(mes('Febrero'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Julio 3 al 9 › Línea 2');
+    expect(ruta()).toBe('Febrero 1 al 28 › Línea 2');
   });
 
-  it('con línea y fechas elegidas, cambiar las fechas o la línea no vuelve a pedir nada', () => {
+  it('con línea y mes elegidos, cambiar el mes o la línea no vuelve a pedir nada', () => {
     montar();
-    abrirJulio();
-    fireEvent.click(dia(3));
-    fireEvent.click(dia(9));
+    abrirSemestre('Primer semestre');
+    fireEvent.click(mes('Marzo'));
     fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    abrirJulio();
-    fireEvent.click(dia(5));
-    fireEvent.click(dia(6));
+    abrirSemestre('Primer semestre');
+    fireEvent.click(mes('Abril'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Julio 5 al 6 › Línea 2');
+    expect(ruta()).toBe('Abril 1 al 30 › Línea 2');
     fireEvent.click(nodo('Línea 1'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
+    expect(ruta()).toBe('Abril 1 al 30 › Línea 1');
   });
 
   it('«Todas las líneas» también cuenta como línea elegida', () => {
     montar();
-    abrirJulio();
-    fireEvent.click(dia(3));
-    fireEvent.click(dia(9));
+    abrirSemestre('Primer semestre');
+    fireEvent.click(mes('Marzo'));
+    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
     fireEvent.click(nodo('Todas las líneas'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
   });
 
-  it('los días al revés se ordenan y el mismo día dos veces vale como un día', () => {
+  it('el mes en curso llega hasta hoy y los meses futuros están desactivados', () => {
     montar();
-    abrirJulio();
-    fireEvent.click(dia(12));
-    fireEvent.click(dia(5));
-    expect(ruta()).toBe('Julio 5 al 12');
-    abrirJulio();
-    fireEvent.click(dia(8));
-    fireEvent.click(dia(8));
-    expect(ruta()).toBe('Julio 8');
-  });
-
-  it('los días futuros y los meses futuros están desactivados; «Mes completo» llega hasta hoy', () => {
-    montar();
-    abrirJulio();
-    expect((dia(20) as HTMLButtonElement).disabled).toBe(false);
-    expect((dia(21) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /^Agosto/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByText('Mes completo'));
-    expect(ruta()).toBe('Julio 1 al 20');
-  });
-
-  it('Esc cierra el calendario sin cambiar nada y sin borrar la selección; otro clic en el mes también cierra', () => {
-    const Pagina = () => {
-      const { limpiar } = useSeleccion();
-      useEffect(() => {
-        const f = (e: KeyboardEvent) => e.key === 'Escape' && limpiar();
-        window.addEventListener('keydown', f);
-        return () => window.removeEventListener('keydown', f);
-      }, [limpiar]);
-      return null;
-    };
-    render(
-      <SeleccionProvider>
-        <ArbolC3 arbol={ARBOL} />
-        <Sonda />
-        <Pagina />
-      </SeleccionProvider>,
-    );
-    fireEvent.click(nodo('Línea 1'));
-    abrirJulio();
-    fireEvent.click(dia(4));
-    fireEvent.keyDown(dia(4), { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sel().linea).toBe(1);
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 1');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Julio/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Julio/ }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Julio/ }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('con el calendario abierto, un clic en una línea lo cierra y selecciona la línea en ese mismo clic', () => {
-    montar();
-    abrirJulio();
-    fireEvent.click(nodo('Línea 2'));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sel().linea).toBe(2);
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 2');
-  });
-
-  it('las flechas mueven el día y solo hay un calendario abierto', () => {
-    montar();
-    abrirJulio();
-    const d = dia(10);
-    d.focus();
-    fireEvent.keyDown(d, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(dia(11));
-    fireEvent.keyDown(dia(11), { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(dia(18));
     abrirSemestre('Primer semestre');
-    fireEvent.click(screen.getByRole('button', { name: /^Junio/ }));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(screen.getByRole('dialog').getAttribute('aria-label')).toContain('Junio');
+    fireEvent.click(mes('Junio'));
+    expect(ruta()).toBe('Junio 1 al 30');
+    abrirSemestre('Segundo semestre');
+    expect((mes('Agosto') as HTMLButtonElement).disabled).toBe(true);
+    expect((mes('Julio') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(mes('Julio'));
+    expect(ruta()).toBe('Julio 1 al 20');
+    abrirSemestre('Segundo semestre');
+    fireEvent.click(mes('Agosto'));
+    expect(ruta()).toBe('Julio 1 al 20');
   });
 });
 
@@ -267,12 +200,10 @@ describe('fecha inicial y borrado', () => {
     expect(ruta()).toBe('Diciembre 1 al 11');
     expect(screen.queryByLabelText('Limpiar selección')).toBeNull();
     abrirJulio();
-    fireEvent.click(dia(3));
-    fireEvent.click(dia(9));
     expect(screen.getByLabelText('Limpiar selección')).toBeTruthy();
     fireEvent.click(nodo('Línea 1'));
     fireEvent.click(nodo('Línea 2'));
-    expect(ruta()).toBe('Julio 3 al 9 › Línea 2');
+    expect(ruta()).toBe('Julio 1 al 31 › Línea 2');
     fireEvent.click(screen.getByLabelText('Limpiar selección'));
     expect(ruta()).toBe('Diciembre 1 al 11');
     expect(sel().linea).toBeNull();
@@ -381,11 +312,10 @@ describe('C3Page: fecha del árbol y fecha local de la pestaña', () => {
     await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
     fireEvent.click(nodo('Línea 1'));
     expect(mesProd()).toMatch(/agosto/i);
-    abrirJulio();
-    fireEvent.click(dia(3));
-    fireEvent.click(dia(9));
+    abrirSemestre('Segundo semestre');
+    fireEvent.click(screen.getByRole('button', { name: /^Septiembre/ }));
     expect(mesProd()).not.toMatch(/agosto/i);
-    expect(ruta()).toBe('Julio 3 al 9 › Línea 1');
+    expect(ruta()).toBe('Septiembre 1 al 30 › Línea 1');
   });
 
   it('en el Dashboard el calendario elige del 1 de julio a un día de agosto, sin mover el árbol; Esc lo cierra sin limpiar la selección', async () => {

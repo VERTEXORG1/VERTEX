@@ -254,3 +254,46 @@ export async function putConfig(req: Request, res: Response) {
     responder(res, err, 'ajuste de producción');
   }
 }
+
+// ---------- Cierre / corrección de lote terminado ----------
+
+const FIN_REAL = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2}))?$/;
+
+/** m² ≥ 0 (obligatorio o nullable); undefined = inválido */
+function m2Cierre(v: unknown, obligatorio: boolean): number | null | undefined {
+  if (v == null || v === '') return obligatorio ? undefined : null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 && n <= MAX_M2 ? n : undefined;
+}
+
+function leerCierre(b: Record<string, unknown>): svc.DatosCierre | string {
+  const cp = m2Cierre(b.censadoPrimera, true), cs = m2Cierre(b.censadoSegunda, true), cr = m2Cierre(b.censadoRotura, true);
+  if (cp == null || cs == null || cr == null) return 'Los m² censados de primera, segunda y rotura son obligatorios (cero o más).';
+  const dp = m2Cierre(b.digitadoPrimera, false), ds = m2Cierre(b.digitadoSegunda, false), dr = m2Cierre(b.digitadoRotura, false);
+  if (dp === undefined || ds === undefined || dr === undefined) return 'Los m² digitados deben ser números de cero o más.';
+  let finReal: string | null = null;
+  if (b.finReal != null && b.finReal !== '') {
+    const m = typeof b.finReal === 'string' ? FIN_REAL.exec(b.finReal) : null;
+    if (!m || Number.isNaN(Date.parse(`${m[1]}T${m[2] ?? '00:00:00'}Z`))) return 'La hora real de fin debe tener el formato AAAA-MM-DD o AAAA-MM-DDTHH:MM:SS.';
+    finReal = `${m[1]}T${m[2] ?? '23:59:59'}`;
+  }
+  const motivo = typeof b.motivo === 'string' ? b.motivo.trim() : '';
+  if (motivo.length < 10 || motivo.length > 300) return 'El motivo es obligatorio (de 10 a 300 caracteres).';
+  return { censadoPrimera: cp, censadoSegunda: cs, censadoRotura: cr, digitadoPrimera: dp, digitadoSegunda: ds, digitadoRotura: dr, finReal, motivo };
+}
+
+export function validarCierre(req: Request, res: Response, next: NextFunction) {
+  if (idDe(req) == null) return rechazar(res, 'El lote no es válido.');
+  const d = leerCierre(req.body ?? {});
+  if (typeof d === 'string') return rechazar(res, d);
+  next();
+}
+
+export async function postCierre(req: Request, res: Response) {
+  try {
+    const d = leerCierre(req.body) as svc.DatosCierre;
+    res.json(await svc.cerrarLote(req.usuario!.userId, idDe(req)!, d, ipDe(req)));
+  } catch (err) {
+    responder(res, err, 'cierre del lote');
+  }
+}

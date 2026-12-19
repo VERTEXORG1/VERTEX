@@ -8,6 +8,8 @@ import { SUBS_ENERGIA, VACIA, diaCol } from './energia/datosEnergia';
 import { BotonFechas } from './BotonFechas';
 import { crearEnergia } from './energia/energiaSvg';
 import { fetchEnergia } from './energia/energia.service';
+import { PreciosEditables } from './energia/PreciosEditables';
+import { leerSesion } from '../auth/auth.service';
 import { EnFranja } from './franja';
 import { Desplegable, ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
@@ -43,10 +45,12 @@ interface Props {
   onCero?: (cero: string, linea: number | null) => void;
   /** Elegir línea desde la franja (null: todas); es la misma selección del árbol */
   onLinea?: (linea: number | null) => void;
+  /** Vuelve a pedir los datos de la pestaña (tras guardar un precio o una tarifa) */
+  onRecarga?: () => void;
 }
 
 /** Energía y costos: reproducción fiel de la pestaña «06 · ENERGÍA Y COSTOS» del boceto C3 con datos de la API. */
-export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, base = null, linea = null, cero = null, periodo = null, onRango, onLote, onCero, onLinea }: Props) {
+export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, base = null, linea = null, cero = null, periodo = null, onRango, onLote, onCero, onLinea, onRecarga }: Props) {
   const [sub, setSub] = useState('flujo');
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
@@ -181,6 +185,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
         </div>
       </EnFranja>
       <div ref={raiz} className={`vxEne${sub === 'flujo' ? ' enFlujo' : ''}`} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTecla} role="presentation">
+        {sub === 'precios' && datos?.verCostos && <PreciosEditables datos={datos} admin={(leerSesion()?.rol ?? []).includes('ADMINISTRADOR')} onHecho={() => onRecarga?.()} />}
         <div dangerouslySetInnerHTML={{ __html: r.cuerpo }} />
       </div>
       {caja && (
@@ -208,7 +213,8 @@ export function EnergiaC3({ onRango }: { onRango?: (desde: string, hasta: string
   const lotesRef = useRef<LoteOpcion[]>([]);
   const baseRef = useRef<RespuestaEnergiaC3 | null>(null);
   const loteEf = modo === 'lote' ? loteId : null;
-  const est = useBackend(`ene|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}|${loteEf ?? ''}`, (s) => fetchEnergia(periodo, loteEf, s));
+  const [version, setVersion] = useState(0);
+  const est = useBackend(`ene|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}|${loteEf ?? ''}|${version}`, (s) => fetchEnergia(periodo, loteEf, s));
   const datos = est.status === 'data' ? est.data : null;
   // La lista de lotes sale solo de respuestas en modo «mes»
   if (datos && datos.modo === 'mes') { lotesRef.current = datos.lotes; baseRef.current = datos; }
@@ -241,6 +247,7 @@ export function EnergiaC3({ onRango }: { onRango?: (desde: string, hasta: string
           if (l && seleccion.linea != null && seleccion.linea !== l.linea) irA({ linea: l.linea });
         }}
         onCero={(c, l) => elegirCero(c, { linea: l })}
+        onRecarga={() => setVersion((n) => n + 1)}
         onLinea={(l) => {
           // El clic en vacío (o cambiar de línea) deja el modo lote: si no, el lote activo mantiene un dibujo de una sola línea
           if (l == null || l !== lineaLote) aMes();

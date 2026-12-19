@@ -26,7 +26,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20), @id_texto NVARCHAR(100) = N'PreciosRepuesto';
-    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR', 'PRECIO_REPUESTO_GUARDAR', 'PreciosRepuesto', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR,ING_MANT_MECANICO,ING_MANT_ELECTRICO', 'PRECIO_REPUESTO_GUARDAR', 'PreciosRepuesto', @id_texto, @ip_origen, @username OUTPUT, @contexto OUTPUT;
 
     SET @motivo = LTRIM(RTRIM(ISNULL(@motivo, N'')));
     IF LEN(@motivo) < 10 THROW 50400, N'Escribe el motivo del cambio (al menos 10 caracteres).', 1;

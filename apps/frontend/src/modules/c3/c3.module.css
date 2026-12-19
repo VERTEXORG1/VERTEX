@@ -21,6 +21,15 @@
 }
 .root *, .root *::before, .root *::after { box-sizing: border-box; }
 .root button, .root select, .root input { font: inherit; color: inherit; }
+/* Scroll único del C3: delgado y casi invisible; se nota al pasar el ratón (como el árbol). Doble clase para ganar a las reglas propias de cada pestaña */
+.root.root * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.root.root *:hover { scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+.root.claro.root *:hover { scrollbar-color: rgba(0, 0, 0, 0.2) transparent; }
+.root.root *::-webkit-scrollbar { width: 6px; height: 6px; }
+.root.root *::-webkit-scrollbar-track { background: transparent; }
+.root.root *::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+.root.root *:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); }
+.root.claro.root *:hover::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); }
 @media (max-width: 1440px) { .root { --colw: 296px; } }
 
 /* logo (esquina de la «L») */

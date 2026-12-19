@@ -6,6 +6,7 @@
 
 Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y qué cambió. Para corregir una fase, leer solo su línea y esos archivos.
 
+| F07 | 18/12/2026 | `src/domains/produccion/{produccion.routes,controller,service}.ts`, `c3.{types,service}.ts` + pruebas | `POST /api/produccion/lotes/:id/cierre` (corrección de cierre = versión nueva vía `produccion.cerrar_lote`, con clave); `FilaLote.finReal` en el C3
 | Fase | Fecha | Archivos | Cambio |
 |---|---|---|---|
 | E0 | hasta 30/11/2026 | (toda la carpeta) | Versión entregada y sustentada en el semestre; punto de partida. |
@@ -46,3 +47,5 @@ Una línea por fase que toque esta carpeta: código de fase, fecha, archivos y q
 | F07 | 17/12/2026 | `src/domains/retencion/{drive,cierre.service,cierre.controller,cierre.routes}.ts` + `tests/cierre.spec.ts`, `src/app.ts`, `.env.example` | Cierre de mes desde la consola con copias reales: `POST /api/admin/cierres/:mes/{cerrar,copias/drive,copias,purgar}`, `GET .../estado` y `.../archivos/:id/descarga` (solo ADMINISTRADOR); Drive por rclone con huella leída de vuelta; copias manuales con huella confirmada; nunca purga solo |
 | F07 | 17/12/2026 | `src/domains/retencion/{carga-masiva,retencion.db,retencion.service}.ts` + pruebas | Restauración de prueba con carga masiva (`mssql` bulk, lotes de 50 000, tipos leídos de `sys.columns` de la base temporal, fechas UTC) en lugar de INSERT con literales; `cargaMasiva` en `retencion.db` |
 | F07-nombres | 17/12/2026 | `src/**` (≈60 archivos), `scripts/aplicar_nombres.py`, `src/domains/admin-tablas/tablas.nombres.ts` | Nombres nuevos de objetos de base (equivalencias.csv); retiradas ruta POST /nodos/:mac/retirar (sp BORRAR); retención, espacio y Tablas resuelven esquema.Tabla. |
+| F07 | 18/12/2026 | `src/domains/mantenimiento/{repuestosHoja,mantenimiento.routes,controller,service,repository,cargaSap}.ts` + `tests/repuestosHoja.spec.ts` | Hoja Excel de repuestos: `POST /api/mantenimiento/repuestos/hoja/validar` (xlsx crudo; nuevos/cambiados/iguales/errores, sin guardar) y `POST /api/mantenimiento/repuestos/hoja` (clave `password_actual`; revalida y guarda en una transacción con `guardar_repuesto` + `guardar_precio_repuesto`) |
+| F07 | 18/12/2026 | `src/domains/energia/{controller,routes,service,repository,types}.ts` + `tests/precios-escritura.spec.ts` | Energía › Precios editable: `PUT /api/energia/precios-producto` y `PUT /api/energia/tarifas` (solo ADMINISTRADOR, `password_actual` y motivo; llaman `guardar_precio_producto` / `guardar_tarifa_energia`); la lectura trae `precioId`, `productoId`, `formatoId` y `costoId`, `franja` |

@@ -295,3 +295,8 @@
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* Dentro de Administración (C3): llena el alto y solo la tabla se desplaza */
+.regLleno { max-width: none; height: 100%; box-sizing: border-box; padding: 4px 6px 8px; display: flex; flex-direction: column; min-height: 0; }
+.regLleno .tw { flex: 1 1 auto; max-height: none; min-height: 0; }
+.regLleno .more { flex: none; padding: 6px; }

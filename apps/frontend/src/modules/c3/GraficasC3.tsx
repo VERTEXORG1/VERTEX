@@ -7,7 +7,7 @@ import { useBackend } from '../dashboard/useBackend';
 import type { BackendState } from '../dashboard/useBackend';
 import { useTema } from '../consola/tema';
 import { fechaHoraColombia } from '../consola/fechaColombia';
-import { COLORES_CLARO, COLORES_OSCURO, GAGR, GAMB, GC, GG, GOPN, GV, GVI, PEND, avisoPeriodo } from './graficas/datosGraficas';
+import { COLORES_CLARO, COLORES_OSCURO, GAGR, GAMB, GC, GG, GOPN, GV, GVI, avisoPeriodo } from './graficas/datosGraficas';
 import { borrarVista, fetchObjetos, fetchSeries, fetchVistas, guardarVista } from './graficas/graficas.service';
 import { construirSeries, estadisticas, fxA, gCSV, gChart, gDM, gLect, gT, nombreArchivo, rangoT, svgExportable } from './graficas/graficasSvg';
 import { conM, useMotores } from './motores';
@@ -184,10 +184,10 @@ export function GraficasCol() {
                     data-gv={v.id}
                     disabled={na && !on}
                     style={{ ['--c' as string]: on ? col[e.v.indexOf(v.id)] : 'var(--dat)' }}
-                    title={`${v.n} · ${v.col} · ${v.u} · ${GOPN[v.a]}${v.est ? ' · estimada' : ''}${na ? ` · no aplica en ${GAMB[e.amb]}` : ''}`}
+                    title={`${v.n} · ${v.u} · ${GOPN[v.a]}${v.est ? ' · estimada' : ''}${na ? ` · no aplica en ${GAMB[e.amb]}` : ''}`}
                     onClick={() => elegirVar(v.id)}
                   >
-                    <i /><span>{v.n}</span><em>{v.u}</em><code>{v.col}</code>
+                    <i /><span>{v.n}</span><em>{v.u}</em>
                   </button>
                 );
               })}
@@ -252,7 +252,7 @@ export function GraficasC3() {
 
   return (
     <div className="vxGraf" data-testid="pestana-contenido">
-      <section className="plano" data-pend={PEND}>
+      <section className="plano">
         <div className="gx">
           <div className="gbar">
             <label>Ámbito</label>
@@ -284,7 +284,7 @@ export function GraficasC3() {
               const v = GVI[id];
               return (
                 <span key={id} className={`gchip ${na(id) ? 'na' : ''}`} style={{ ['--c' as string]: col[i] }}>
-                  <b>{v.n}</b><em>{v.u}</em><code>{v.col}</code>
+                  <i className="gpunto" /><b>{v.n}</b><em>{v.u}</em>
                   {v.est && <span className="chip w">estimada</span>}
                   {na(id) && <span className="chip w">no aplica en {GAMB[e.amb]}</span>}
                   {e.doble && !na(id) && <button type="button" data-geje={id} title="Cambiar de eje" onClick={() => g.alternarEje(id)}>{(e.eje[id] || 'I') === 'I' ? '◧ Izq' : 'Der ◨'}</button>}
@@ -292,7 +292,7 @@ export function GraficasC3() {
                 </span>
               );
             })}
-            <span className="gnota">Agrega o quita variables en la columna izquierda (2–4).</span>
+            <span className="gnota gchipnota">Agrega o quita variables en la columna izquierda (2–4).</span>
           </div>
           <div className="ggrid">
             <div>
@@ -316,7 +316,7 @@ export function GraficasC3() {
                   ) : cargando || !resp ? (
                     <p className="nota">Cargando…</p>
                   ) : ser.length ? (
-                    <div dangerouslySetInnerHTML={{ __html: html }} />
+                    <div className="ggraf" dangerouslySetInnerHTML={{ __html: html }} />
                   ) : (
                     <p className="nota">Ninguna variable elegida aplica en este ámbito.</p>
                   )}
@@ -327,11 +327,11 @@ export function GraficasC3() {
               </div>
               <div className="lista gtab" style={{ padding: '4px 8px' }}>
                 <table className="tabla">
-                  <thead><tr><th>Variable · Tabla.columna</th><th>Agregación</th><th className="r">Mín</th><th className="r">Prom</th><th className="r">Máx</th><th>Unidad</th><th className="r">Puntos</th></tr></thead>
+                  <thead><tr><th>Variable</th><th>Agregación</th><th className="r">Mín</th><th className="r">Prom</th><th className="r">Máx</th><th>Unidad</th><th className="r">Puntos</th></tr></thead>
                   <tbody>
                     {stats.map(({ s, n, min, prom, max }) => (
                       <tr key={s.v.id}>
-                        <td className="f"><span className="dot" style={{ ['--c' as string]: s.c }} />{s.v.n}{s.v.est && <> <span className="chip w">estimada</span></>}<br /><code>{s.v.col}</code></td>
+                        <td className="f"><span className="dot" style={{ ['--c' as string]: s.c }} />{s.v.n}{s.v.est && <> <span className="chip w">estimada</span></>}</td>
                         <td>{GOPN[s.v.a]} · {GAMB[e.amb]}</td>
                         <td className="r">{min == null ? '—' : fxA(min)}</td>
                         <td className="r">{prom == null ? '—' : fxA(prom)}</td>
@@ -351,18 +351,18 @@ export function GraficasC3() {
                 <div className="gcr">
                   {GC.map((c) => (
                     <button key={c[0]} type="button" className={e.cruce === c[0] ? 'on' : ''} data-gcruce={c[0]} onClick={() => g.aplicarCruce(c[0])}>
-                      {c[1]}<small>{c[2].map((id) => GVI[id].col).join(' × ')}</small>
+                      {c[1]}<small>{c[2].map((id) => GVI[id].n).join(' × ')}</small>
                     </button>
                   ))}
                 </div>
               </div>
               <div className="pl gvis">
-                <div className="plt"><span>Vistas guardadas</span><span>GraficasGuardadas</span></div>
+                <div className="plt"><span>Vistas guardadas</span><span>{vistas.length}</span></div>
                 {edita && <div className="row">
                   <input className="inp" id="gNom" maxLength={100} placeholder="Nombre de la vista" value={nom} onChange={(ev) => setNom(ev.target.value)} />
                   <button type="button" className="btn pri" data-gguardar="1" onClick={() => { void g.guardar(nom).then((ok) => { if (ok) setNom(''); }); }}>Guardar vista</button>
                 </div>}
-                <p className="nota"><code>GraficasGuardadas.nombre · variables_json · rango_desde · rango_hasta</code> · único por usuario y nombre</p>
+                <p className="nota">Cada nombre es único por usuario; guardar con el mismo nombre reemplaza la vista.</p>
                 <table className="tabla">
                   <thead><tr><th>Nombre</th><th>Rango</th><th /></tr></thead>
                   <tbody>

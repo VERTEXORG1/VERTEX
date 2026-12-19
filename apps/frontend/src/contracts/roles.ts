@@ -30,6 +30,7 @@ export interface FilaPermisos {
   rolBase: string | null;          // código del rol (p. ej. TECNICO); null si no tiene
   esAdmin: boolean;                // true → fila de solo lectura, todo EDITAR
   verCostos: boolean;              // columna «Pesos»: ● si true, 🔒 si false
+  cargarOrdenes: boolean;          // columna «Cargar órdenes»: acción CARGAR_ORDENES_MANT (admin = true)
   niveles: Record<string, NivelPestana>; // clave = PestanaCatalogo.codigo; nivel EFECTIVO (propio o heredado del rol)
   propios: string[];               // pestañas con fila propia del usuario; el resto hereda de su rol
 }
@@ -40,6 +41,7 @@ export interface FilaRol {
   nombre: string;
   esAdmin: boolean;
   verCostos: boolean;
+  cargarOrdenes: boolean;          // el rol tiene CARGAR_ORDENES_MANT en EDITAR
   niveles: Record<string, NivelPestana>;
 }
 
@@ -64,3 +66,15 @@ export const ATAJOS = {
   pye: (p: string): NivelPestana => (['DASHBOARD', 'PLANTA', 'EQUIPOS'].includes(p) ? 'VER' : 'NO'),
   prod: (p: string): NivelPestana => (p === 'PRODUCCION' ? 'EDITAR' : 'NO'),
 } as const;
+
+/**
+ * PUT /api/admin/roles/accion → RespuestaRoles (solo ADMINISTRADOR; pide password_actual).
+ * Cuerpo: rolCodigo O usuarioId (uno solo), accion (lista blanca: 'CARGAR_ORDENES_MANT'), permitido, password_actual.
+ */
+export interface GuardarAccion {
+  rolCodigo?: string;
+  usuarioId?: string;
+  accion: 'CARGAR_ORDENES_MANT';
+  permitido: boolean;
+  password_actual: string;
+}

@@ -6,7 +6,9 @@ import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, consultaFia, ymColombia } from './mantenimiento/datosMant';
 import type { ConsultaFia, MetricaTend, ModoFia } from './mantenimiento/datosMant';
 import { CargaSap } from './mantenimiento/CargaSap';
+import { CargaRepuestos } from './mantenimiento/CargaRepuestos';
 import { usePermisos } from '../auth/permisos';
+import { leerSesion } from '../auth/auth.service';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { useMotores } from './motores';
 import { EnFranja } from './franja';
@@ -72,10 +74,17 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const [ordenSel, setOrdenSel] = useState<number | null>(null);
   const [vOrd, setVOrd] = useState<'tab' | 'sap'>('tab');
   const [carga, setCarga] = useState(false);
+  const [cargaRep, setCargaRep] = useState(false);
   const [tablero, setTablero] = useState(false); // lista del botón «Tablero»
+  const [repAb, setRepAb] = useState(false); // lista del botón «Repuestos» (ver / cargar hoja)
   useCierraAfuera(tablero, () => setTablero(false), '[data-endrop]');
+  useCierraAfuera(repAb, () => setRepAb(false), '[data-endrop]');
   const [causas, setCausas] = useState<RespuestaKpi['causas']>([]);
-  const puedeCargar = usePermisos().editar('MANTENIMIENTO');
+  const permisos = usePermisos();
+  const puedeCargar = permisos.editar('MANTENIMIENTO');
+  const puedeCargarOrdenes = puedeCargar || permisos.cargarOrdenes;
+  // Cargar hoja de repuestos: también los ingenieros de mantenimiento mecánico y eléctrico (el backend lo vuelve a verificar)
+  const puedeCargarRep = puedeCargar || (leerSesion()?.rol ?? []).some((r) => r === 'ING_MANT_MECANICO' || r === 'ING_MANT_ELECTRICO');
   const mesCorte = useMemo(() => mesDelCorte(R.corte), [R.corte]);
   const [kmesSel, setKmesSel] = useState<number | null>(null);
   const anio = useMemo(() => (mesBase ? Number(mesBase.slice(0, 4)) : anioDelCorte(R.corte)), [mesBase, R.corte]);
@@ -145,12 +154,17 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
           <div className="frSubs">
             {SUBS_MANT.map(([k, n]) => (
               k === 'ordenes' ? (
-                <Desplegable key={k} abierto={tablero} onAbrir={() => setTablero((v) => !v)} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
-                  {puedeCargar && <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setTablero(false); setCarga(true); }}>Cargar Excel</button>}
+                <Desplegable key={k} abierto={tablero} onAbrir={() => { setRepAb(false); setTablero((v) => !v); }} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
+                  {puedeCargarOrdenes && <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setTablero(false); setCarga(true); }}>Cargar Excel</button>}
                   {TABLEROS.map(([v, t]) => {
                     const x = sub === k && vOrd === v;
                     return <button key={v} type="button" role="menuitem" className={`enIt${x ? ' x' : ''}`} onClick={() => { setVOrd(v); setSub(k); setTablero(false); }}>{x ? '✓ ' : ''}{t}</button>;
                   })}
+                </Desplegable>
+              ) : k === 'rep' && puedeCargarRep ? (
+                <Desplegable key={k} abierto={repAb} onAbrir={() => { setTablero(false); setRepAb((v) => !v); }} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
+                  <button type="button" role="menuitem" className={`enIt${sub === k ? ' x' : ''}`} onClick={() => { setSub(k); setRepAb(false); }}>{sub === k ? '✓ ' : ''}Ver repuestos</button>
+                  <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setRepAb(false); setCargaRep(true); }}>Cargar hoja de repuestos</button>
                 </Desplegable>
               ) : <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
@@ -158,6 +172,7 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
         </div>
       </EnFranja>
       <div className="mtCuerpo" dangerouslySetInnerHTML={{ __html: html }} />
+      {cargaRep && <CargaRepuestos onCerrar={() => setCargaRep(false)} onGuardado={() => onRecargar?.()} />}
       {carga && <CargaSap onCerrar={() => setCarga(false)} onGuardado={() => onRecargar?.()} />}
     </div>
   );

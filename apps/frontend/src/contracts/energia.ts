@@ -69,6 +69,8 @@ export interface Tarifa {
   copKwh: number | null; // null sin VER_COSTOS
   esEstimado: boolean;
   fuente: string | null;
+  costoId?: number; // id de la fila en TarifasEnergia
+  franja?: string | null; // código de franja
 }
 
 export interface PrecioProducto {
@@ -79,6 +81,10 @@ export interface PrecioProducto {
   hasta: string | null;
   copM2: number | null;
   esEstimado: boolean;
+  precioId?: number;
+  productoId?: number | null;
+  formatoId?: number | null;
+  calidadCodigo?: string; // código del catálogo (calidad es el texto)
 }
 
 export interface FilaOportunidad {

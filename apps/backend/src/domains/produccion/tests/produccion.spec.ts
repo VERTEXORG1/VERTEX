@@ -293,3 +293,63 @@ describe('texto pegado (TSV)', () => {
     });
   });
 });
+
+describe('POST /lotes/:id/cierre', () => {
+  const ruta = '/api/produccion/lotes/9/cierre';
+  const ok = { censadoPrimera: 100.5, censadoSegunda: 20, censadoRotura: 0, digitadoPrimera: 90, digitadoSegunda: null, digitadoRotura: 1, finReal: null, motivo: 'Se corrige el conteo de primera', password_actual: 'x' };
+
+  it('401 sin token y 403 sin EDITAR', async () => {
+    expect((await request(app).post(ruta).send(ok)).status).toBe(401);
+    expect((await request(app).post(ruta).set(auth(['ING_MANTENIMIENTO'])).send(ok)).status).toBe(403);
+  });
+
+  it('400 con cuerpo malo, sin gastar la clave', async () => {
+    for (const b of [
+      { ...ok, motivo: 'corto' },
+      { ...ok, censadoPrimera: -1 },
+      { ...ok, censadoRotura: undefined },
+      { ...ok, digitadoSegunda: 'x' },
+      { ...ok, finReal: '18/12/2026' },
+    ])
+      expect((await request(app).post(ruta).set(director).send(b)).status).toBe(400);
+    expect((await request(app).post('/api/produccion/lotes/abc/cierre').set(director).send(ok)).status).toBe(400);
+    expect(verificarPasswordPropia).not.toHaveBeenCalled();
+    expect(ejecutarSp).not.toHaveBeenCalled();
+  });
+
+  it('clave mala: 401/403 y no llama al procedimiento', async () => {
+    verificarPasswordPropia.mockRejectedValueOnce(new PlantaError(401, 'Contraseña incorrecta', null));
+    const r = await request(app).post(ruta).set(director).send(ok);
+    expect(r.status).toBeGreaterThanOrEqual(400);
+    expect(ejecutarSp).not.toHaveBeenCalled();
+  });
+
+  it('pasa los parámetros exactos al procedimiento y devuelve la versión', async () => {
+    ejecutarSp.mockResolvedValueOnce(res([{ lote_id: 9, version: 2 }], [], [], []));
+    const r = await request(app).post(ruta).set(director).send({ ...ok, finReal: '2026-12-17' });
+    expect(r.status).toBe(200);
+    expect(r.body.version).toBe(2);
+    expect(llamadas()[0]).toBe('produccion.cerrar_lote');
+    expect(parametro(0, 'actor_id')).toBe(ACTOR);
+    expect(parametro(0, 'lote_id')).toBe(9);
+    expect(parametro(0, 'm2_censado_primera')).toBe(100.5);
+    expect(parametro(0, 'm2_censado_segunda')).toBe(20);
+    expect(parametro(0, 'm2_censado_rotura')).toBe(0);
+    expect(parametro(0, 'm2_digitado_primera')).toBe(90);
+    expect(parametro(0, 'm2_digitado_segunda')).toBeNull();
+    expect(parametro(0, 'm2_digitado_rotura')).toBe(1);
+    expect(parametro(0, 'corrige_motivo')).toBe('Se corrige el conteo de primera');
+    expect(parametro(0, 'nota')).toBe('Se corrige el conteo de primera');
+    expect(parametro(0, 'fuente')).toBe('DIGITADO');
+    expect((parametro(0, 'fin_real') as Date).toISOString()).toBe('2026-12-17T23:59:59.000Z');
+  });
+
+  it('sin finReal va NULL; el 409 del procedimiento pasa como HTTP', async () => {
+    await request(app).post(ruta).set(director).send(ok);
+    expect(parametro(0, 'fin_real')).toBeNull();
+    ejecutarSp.mockRejectedValueOnce(new PlantaError(409, 'Solo se cierra un lote TERMINADO.', null));
+    const r = await request(app).post(ruta).set(director).send(ok);
+    expect(r.status).toBe(409);
+    expect(r.body.mensaje).toContain('TERMINADO');
+  });
+});

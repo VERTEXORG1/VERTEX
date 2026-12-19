@@ -2,7 +2,7 @@ import { ErrorAdmin, llamarAdmin } from '../../consola/adminApi';
 import { API_URL } from '../../../shared/api';
 import { getStoredToken } from '../../auth/auth.service';
 import type { Espacio } from '../../consola/espacio/espacio.service';
-import type { GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
+import type { GuardarAccion, GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
 import type { FormularioTabla, NuevaVigencia, RespuestaCatalogoTablas, RespuestaGuardado, RespuestaParametros, RespuestaTabla, ValoresFila } from '../../../contracts/tablas';
 
 /** Servicios de la pestaña Administración del C3: solo ADMINISTRADOR; las fechas llegan en UTC */
@@ -119,6 +119,9 @@ export function estadoDestino(c: Cierre, destino: DestinoCopia): EstadoCopia {
 export const fetchRoles = () => llamarAdmin<RespuestaRoles>('/api/admin/roles');
 export const guardarRolesRol = (codigo: string, cuerpo: GuardarPermisos) =>
   llamarAdmin<RespuestaRoles>(`/api/admin/roles/rol/${encodeURIComponent(codigo)}`, { method: 'PUT', body: cuerpo });
+/** Marca o desmarca una acción (p. ej. cargar órdenes) por rol o usuario; pide la clave del administrador */
+export const guardarAccionRol = (cuerpo: GuardarAccion) =>
+  llamarAdmin<RespuestaRoles>('/api/admin/roles/accion', { method: 'PUT', body: cuerpo });
 export const guardarRoles = (usuarioId: string, cuerpo: GuardarPermisos) =>
   llamarAdmin<RespuestaRoles>(`/api/admin/roles/${encodeURIComponent(usuarioId)}`, { method: 'PUT', body: cuerpo });
 
@@ -177,4 +180,16 @@ export async function descargarArchivoCierre(mes: string, archivoId: number | st
   enlace.click();
   enlace.remove();
   URL.revokeObjectURL(url);
+}
+
+/** Gráfica guardada de una línea y mes (SVG que sirve el backend): se pide con el token y se muestra como blob */
+export async function fetchGraficaSvg(mes: string, linea: number): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/admin/compilaciones/${mes}/lineas/${linea}/grafica.svg`, { headers: { Authorization: `Bearer ${getStoredToken() ?? ''}` } });
+  } catch {
+    throw new ErrorAdmin('No se pudo cargar la gráfica. Intenta de nuevo.');
+  }
+  if (!res.ok) throw new ErrorAdmin(res.status === 404 ? 'Esa gráfica aún no existe.' : 'No se pudo cargar la gráfica. Intenta de nuevo.', res.status);
+  return res.blob();
 }
