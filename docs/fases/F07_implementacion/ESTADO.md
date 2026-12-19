@@ -5,7 +5,34 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (19/12/2026) · CENSADOS: un solo total por cierre (V092)
+## Siguiente conversación (19/12/2026, 2.ª) · PROGRAMA DEL MES: carga, edición y acciones del lote
+**Hecho el 18/12 (todo en `VERTEX_V2` local; commits locales, sin push):**
+- `3ff0bab` V092: `CierresLote.m2_censado` único (sale del conteo del sensor; se borraron las 4 columnas por calidad); `cerrar_lote` sin
+  parámetros censados; diferencia % contra primera+segunda+tercera+rotura digitadas; `EnergiaProductoLinea` reparte calidad con digitados.
+  Respaldo previo: `C:\Users\Public\vertex\VERTEX_V2-antes-V092-20261218.bak`.
+- `8b8516d` recuadro de cierre en una fila (Censados solo lectura · digitados · [kWh de <mes>] · kWh de CEROS · Fecha fin); campos
+  `kwhMes`, `kwhTraslado`, `trasladoMeses` (misma fuente que el Flujo). Lote 210 L2-2608-04: 713,943 (sep) + 211,963 (ago) = 925,906 ✔.
+- `9a12724` conteos solo con lo que MARCHÓ (seg_marcha > 0): `cerrar_lote` (ceros_usados y bloque «después del fin»), `corte_mes`,
+  `LoteMes.equipos`, `EnergiaProductoLinea.ceros_usados`, backend Producción (`cerosDe`, `cerosVentana`, detalle del lote). Las 68 filas de
+  `CierresLote.ceros_usados` recalculadas (65 cambiaron; rango 4–9; lote 210 = 4). Auditoría: resumen mensual por línea, Flujo, Mantenimiento,
+  Red y Planta ya estaban bien. tsc limpio; backend 639/639, frontend 496/496.
+- Falta que el usuario mire en `localhost:5173` el recuadro de cierre (reiniciar antes el servidor dev del puerto 3100).
+**Análisis del programa del mes (sin código; el usuario dará orientaciones nuevas que cambiarán bastante cómo se cargan y modifican los programas):**
+- Cada fila de «Ver / editar programa del mes» es un lote (`produccion.Lotes`); el código L{línea}-{aamm}-{nn} lo pone la base sola.
+  `cargar_programa` ya tiene vista previa (`@confirmar = 0`) y carga.
+- Recomendación de especialistas (03 arquitecto Opus, 06 diseñador), NO aprobada aún: no borrar lotes, cancelarlos con motivo; segunda firma
+  solo si el lote ya tuvo producción (EN_PROCESO/DETENIDO); corrimiento en cadena de fechas *vigentes* por línea (ritmo del sensor o capacidad
+  del formato; programadas y reales intocables; cruza meses; HistorialPlanes); al cambiar de línea un PROGRAMADO se renumera con la línea destino;
+  en pantalla botón de estado (▶ ⏸ ⏯) + menú «⋯» + lápiz y disquete; selector de línea más ancho (hoy tapa el número).
+- Defectos hallados en `modificar_programa`: no corre la cadena, no renumera el código, a un EN_PROCESO le deja cambiar producto/formato/inicio,
+  borra las fechas vigentes en vez de recalcularlas. En la pantalla C3 no hay botón para INICIAR (la base sí tiene INICIAR/DETENER/REANUDAR/
+  FINALIZAR/CANCELAR en `cambiar_estado_lote`).
+**Tarea:** escuchar las orientaciones nuevas del usuario sobre carga y modificación de programas; replantear el plan con ellas (cuatro líneas,
+imagen antes de código) y después ejecutar por agentes. Otros pendientes: nombres poco claros en código («C3»: `c3.service.ts`,
+`leerDetalleLoteC3`, `ProduccionC3.tsx`, `adminC3.service.ts`, carpeta `modules/c3`) → inventario y renombrado; despliegue al servidor con «sí»
+(V091, V092 y procedimientos de hoy); V090; borrar respaldo viejo `VERTEX_V2_20261217_antes-bloque4.bak` (confirmar).
+
+## (anterior) Siguiente conversación (19/12/2026) · CENSADOS: un solo total por cierre (V092)
 **Hecho el 18/12 (commits locales, sin push):** `ec7d1a8` nombres claros; `9e6697c` pulido C3 (menú «Programa mes» con Pegar/Ver/Cerrar lotes del mes/
 Registro flotante; lápiz y disquete en Programa, Proyección, Precios de Energía y Cerrar lotes; `POST /api/produccion/lotes/:id/cierre`;
 `PUT /api/energia/precios-producto` y `/tarifas` (solo admin); hoja de repuestos (admin + ING mecánico/eléctrico, 5 MB); permiso `CARGAR_ORDENES_MANT`
