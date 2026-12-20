@@ -2396,3 +2396,18 @@ Red comparten otro. Línea, banco, CERO y tramo ya son una sola selección (`sel
 - Base: 9 secciones (`v2.Secciones`), solo «Líneas de Esmaltado» tiene contenido: 6 líneas, 10 cajas y 20 tramos por línea. Bancos y Disponibles
   son lugares (`v2.Ubicaciones`), no secciones.
 - Después de las respuestas: imagen del árbol y «sí» antes de programar.
+
+
+## Siguiente conversación (19/12/2026, 8.ª, anterior) · MANTENIMIENTO: consola de carga en Órdenes y Repuestos
+- **Sin commit** (último commit `f1d0a36`; sin push). Todo lo de abajo lo vio el usuario en `localhost:5173` salvo la tarea pendiente.
+- Hecho en la 7.ª (frontend, solo visual, sin pruebas):
+  - Bandeja: detalle a la izquierda y lista a la derecha; sin Pareto; Anomalías/Historial + Todos/Advertencias/Paros en una fila de la franja (filtros del ancho de la lista; apagados y solo lectura en Historial). Pruebas de Bandeja ajustadas (402/402 antes de los últimos retoques de franja).
+  - Mantenimiento: mapa de CEROS fijo a la izquierda en todas las subpestañas, filas de 8 CEROS (`POR_FILA` en `mapa()`, `mantSvg.ts`); la subpestaña solo cambia el contenedor derecho; hitos y KPIs solo en «SAP y horas». Dona centrada (máx. 320 px) con leyenda de 3 colores en una fila (SAP amarillo, VERTEX verde, cumplido rojo); «Tendencia por mes» bajo la dona, a todo el ancho, 24 px más abajo.
+  - Órdenes: franjas de arriba abajo Abierta · En banco · Esperando repuesto · Cerrada; rótulo y número a la izquierda (columna compartida por subgrid), 5 tarjetas por renglón (nº · tipo / CERO), sin «Otras fechas»; un solo scroll vertical.
+  - Cargas (CargaSap, CargaRepuestos) incrustadas en el contenedor derecho por portal (`Incrustado.tsx` nuevo, prop `incrustado`).
+- **Tarea siguiente (aprobada por el usuario, falta boceto e implementación):**
+  - Subpestaña «Tablero» → «Órdenes», sin desplegable. **«SAP vs VERTEX» se retira** (vista `vOrd 'sap'` y su tabla).
+  - Encima del tablero de órdenes, una consola pequeña: arriba a la izquierda 3 iconos (cargar archivo, guardar, borrar) con tooltip; al centro «Arrastra aquí tu archivo de órdenes de mantenimiento» (arrastrar y soltar). Guardar usa la misma ruta de CargaSap; al guardar se limpia la consola y las órdenes llenan las franjas.
+  - «Repuestos» igual: sin desplegable, la lista de repuestos y encima la misma consola (ruta de CargaRepuestos).
+  - Diseño: primero un boceto y «sí»; luego un Sonnet 07 (archivos: `PantallaMantenimiento.tsx`, `mantSvg.ts`, `mant.css`, `CargaSap.tsx`, `CargaRepuestos.tsx`, `Incrustado.tsx`). Sin pruebas hasta su «está bien»; entonces tsc + vitest de pantallas (mant.test.tsx y cargaRepuestos.test.tsx estarán rotas por el cambio de mapa/tarjetas/cargas y hay que ajustarlas).
+- Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).

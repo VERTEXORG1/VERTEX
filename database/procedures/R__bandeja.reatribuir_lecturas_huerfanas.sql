@@ -57,9 +57,9 @@ BEGIN
     INSERT INTO #anc (inversor_num, instante, equipo_num, sonda_id, limite)
     SELECT a.inversor_num, a.instante, a.equipo_num, a.sonda_id, ISNULL(b.instante, '0001-01-01')
     FROM red.LecturasInversor5Min a
-    CROSS APPLY (SELECT TOP (1) p.instante, p.equipo_num FROM red.LecturasInversor5Min p WITH (INDEX (IX_LectInv5_toma))   -- seek por inversor (sin la pista recorria la PK desde el final de la tabla)
+    CROSS APPLY (SELECT TOP (1) p.instante, p.equipo_num FROM red.LecturasInversor5Min p WITH (INDEX (IX_LectInv5_inversor))   -- seek por inversor (sin la pista recorria la PK desde el final de la tabla)
                  WHERE p.inversor_num = a.inversor_num AND p.instante < a.instante ORDER BY p.instante DESC) pv
-    OUTER APPLY (SELECT MAX(x.instante) AS instante FROM red.LecturasInversor5Min x WITH (INDEX (IX_LectInv5_toma))
+    OUTER APPLY (SELECT MAX(x.instante) AS instante FROM red.LecturasInversor5Min x WITH (INDEX (IX_LectInv5_inversor))
                  WHERE x.inversor_num = a.inversor_num AND x.instante < a.instante AND x.equipo_num IS NOT NULL) b
     WHERE a.equipo_num IS NOT NULL AND a.instante BETWEEN @ini AND @fin AND (@inversor_num IS NULL OR a.inversor_num = @inversor_num)
       AND pv.equipo_num IS NULL;

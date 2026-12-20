@@ -97,12 +97,13 @@ function Interior({ arbol }: { arbol: ArbolData }) {
 }
 /** Lo que el árbol y la pestaña ven, y botones que hacen lo que PantallasPage y el árbol */
 function Sonda() {
-  const { seleccion, rangoArbol, rangoLocal, setRangoLocal, quitarRangoLocal, irA } = useSeleccion();
+  const { seleccion, rangoArbol, rangoLocal, setRangoLocal, cambiarPestana, irA } = useSeleccion();
   return (
     <>
       <output data-testid="sonda">{JSON.stringify({ linea: seleccion.linea, banco: seleccion.banco, cero: seleccion.cero, tramo: seleccion.tramo, arbol: rangoArbol, local: rangoLocal })}</output>
       <button type="button" onClick={() => setRangoLocal('2026-07-01', '2026-07-15')}>sonda fecha 1-15</button>
-      <button type="button" onClick={quitarRangoLocal}>sonda cambia pestaña</button>
+      <button type="button" onClick={() => setRangoLocal('2026-06-01', '2026-06-30')}>sonda fecha junio</button>
+      <button type="button" onClick={() => cambiarPestana(true)}>sonda cambia pestaña</button>
       <button type="button" onClick={() => irA({})}>sonda todas</button>
     </>
   );
@@ -580,37 +581,37 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
     expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-041', arbol: { desde: '2026-07-01', hasta: '2026-07-31' }, local: null });
   });
 
-  it('CERO cuyo último mes es otro: fecha local = ese mes completo, línea del último día; el árbol conserva su fecha', async () => {
+  it('CERO que trabajó en otro mes: la fecha no cambia; se ubica en la línea del período elegido', async () => {
     const c = await abrirS();
     digitar(c, 'CERO-051');
     await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
-    await waitFor(() => expect(sonda().local).toEqual({ desde: '2026-06-01', hasta: '2026-06-30' }));
-    expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-051', arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
-    expect(ruta()).toContain('Línea 2');
+    // En junio estaba en la línea 2; en julio (el período elegido), en la 1
+    expect(sonda()).toMatchObject({ linea: 1, cero: 'CERO-051', local: null, arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
+    expect(ruta()).toContain('Línea 1');
   });
 
-  it('cambio de fecha con CERO elegido: el CERO se queda y la caja y el árbol pasan a la línea donde trabajó', async () => {
+  it('cambio de fecha con CERO elegido: el CERO se queda y la caja y el árbol pasan a la línea donde trabajó en esas fechas', async () => {
     const c = await abrirS();
     digitar(c, '51');
     await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
-    await waitFor(() => expect(sonda().local).not.toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
-    await waitFor(() => expect(sonda().linea).toBe(1));
-    expect(sonda()).toMatchObject({ cero: 'CERO-051', local: { desde: '2026-07-01', hasta: '2026-07-15' }, arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
-    expect(ruta()).toContain('Línea 1');
+    expect(sonda().linea).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha junio' }));
+    await waitFor(() => expect(sonda().linea).toBe(2));
+    expect(sonda()).toMatchObject({ cero: 'CERO-051', local: { desde: '2026-06-01', hasta: '2026-06-30' }, arbol: { desde: '2026-07-01', hasta: '2026-07-31' } });
+    expect(ruta()).toContain('Línea 2');
     expect(screen.getByRole('button', { name: 'CERO elegido: CERO 051' })).toBeTruthy();
   });
 
-  it('sin trabajo en esas fechas: caja y árbol pasan a donde estaba (banco)', async () => {
+  it('sin trabajo en esas fechas: caja y árbol pasan a donde estaba (banco), sin cambiar la fecha', async () => {
     const c = await abrirS();
     digitar(c, '52');
     await screen.findByRole('button', { name: 'CERO elegido: CERO 052' });
-    await waitFor(() => expect(sonda().local).not.toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
-    await waitFor(() => expect(sonda()).toMatchObject({ linea: null, banco: 'BANCO_1', cero: 'CERO-052' }));
+    await waitFor(() => expect(sonda()).toMatchObject({ linea: null, banco: 'BANCO_1', cero: 'CERO-052', local: null }));
     expect(ruta()).toContain('Banco 1');
+    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
+    await waitFor(() => expect(sonda().local).toEqual({ desde: '2026-07-01', hasta: '2026-07-15' }));
+    expect(sonda()).toMatchObject({ banco: 'BANCO_1', cero: 'CERO-052' });
   });
-
   it('CERO que nunca trabajó: no cambia la fecha; va a su banco o a la línea donde estaba', async () => {
     const c = await abrirS();
     digitar(c, '018');
@@ -654,18 +655,18 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
     expect(sonda()).toMatchObject({ linea: null, cero: null });
   });
 
-  it('al cambiar de pestaña la fecha local se borra y la línea y el CERO se quedan; «Todas las líneas» borra el CERO', async () => {
+  it('al cambiar de pestaña la fecha elegida pasa a ser la común y la línea y el CERO se quedan; «Todas las líneas» borra el CERO', async () => {
     const c = await abrirS();
     digitar(c, '51');
     await screen.findByRole('button', { name: 'CERO elegido: CERO 051' });
+    fireEvent.click(screen.getByRole('button', { name: 'sonda fecha 1-15' }));
     await waitFor(() => expect(sonda().local).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'sonda cambia pestaña' }));
-    expect(sonda()).toMatchObject({ linea: 2, cero: 'CERO-051', local: null });
+    expect(sonda()).toMatchObject({ linea: 1, cero: 'CERO-051', local: null, arbol: { desde: '2026-07-01', hasta: '2026-07-15' } });
     fireEvent.click(screen.getByRole('button', { name: 'sonda todas' }));
     expect(sonda()).toMatchObject({ linea: null, banco: null, cero: null });
     expect(await screen.findByRole('button', { name: 'Elige equipo' })).toBeTruthy();
   });
-
   it('tramo con línea: pasa a esa línea con el tramo elegido', async () => {
     await abrir();
     fireEvent.click(screen.getByRole('button', { name: 'Tramo' }));

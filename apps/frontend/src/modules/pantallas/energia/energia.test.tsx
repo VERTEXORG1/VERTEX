@@ -409,7 +409,8 @@ describe('Franja: menús de Energía', () => {
     expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
     fireEvent.click(screen.getByText('Mes completo'));
-    expect(onRango).toHaveBeenLastCalledWith('2026-12-01', '2026-12-14');
+    // 19/12: el botón de fechas llega al fin del mes de hoy + 2, así que el mes en curso completo va al día 31
+    expect(onRango).toHaveBeenLastCalledWith('2026-12-01', '2026-12-31');
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
     fireEvent.click(screen.getByRole('button', { name: /^3 de diciembre/ }));
     fireEvent.click(screen.getByRole('button', { name: /^9 de diciembre/ }));

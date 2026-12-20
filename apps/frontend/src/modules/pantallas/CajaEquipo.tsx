@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { topeFechas } from './BotonFechas';
 import type { KeyboardEvent } from 'react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { Momento } from '../../contracts/momento';
 import { CalendarioArbol } from './CalendarioArbol';
 import { diaColombia } from './dash.service';
 import { fetchPeriodoCero } from './momento.service';
-import { NOMBRE_EQUIPO, mesDeDia, partesRuta, useSeleccion } from './seleccion';
+import { NOMBRE_EQUIPO, partesRuta, useSeleccion } from './seleccion';
 import type { TipoEquipo } from './seleccion';
 import { marcaM, useMotores } from './motores';
 import { useCierraAfuera } from './useCierraAfuera';
@@ -39,7 +40,7 @@ const codigoCero = (t: string) => {
 /** Contenedor de fechas › línea › equipo (CERO o Tramo, y su número): calendario de varios meses (fechas locales), selección automática del primer CERO que trabajó.
  * Lo usan el Dashboard y Equipos, del mismo tamaño y letra */
 export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null; /** Sin elegir solo el primer equipo (Bandeja: sin equipo se ven todas las anomalías de la línea) */ sinAuto?: boolean }) {
-  const { rango, rangoLocal, setRangoLocal, seleccion, rangoInicial, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado } = useSeleccion();
+  const { rango, rangoLocal, setRangoLocal, seleccion, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado } = useSeleccion();
   const { linea, banco, cero, tramo } = seleccion;
   useMotores();
   const [abierta, setAbierta] = useState(false);
@@ -183,19 +184,12 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
       const r = await fetchPeriodoCero(codigo, periodo, ac.signal);
       if (ac.signal.aborted) return;
       if (!r) return setError(`No existe el CERO ${Number(codigo.slice(5))}`);
+      // 20/12: la fecha no cambia (la elegida o la de por defecto); va donde estaba el CERO en ese período
       const ep = r.enPeriodo;
-      if (r.ultimo) {
-        // Su último mes de trabajo y la línea donde terminó
-        elegirCero(codigo, { linea: r.ultimo.linea }, 'fijar');
-        const m = mesDeDia(r.ultimo.dia, rangoInicial);
-        setRangoLocal(m.desde, m.hasta);
-      } else {
-        // Nunca trabajó: no cambia la fecha; va donde está
-        const lin = ep?.lugarLinea ?? ep?.linea ?? arbol?.lineas.find((l) => l.ceros.some((c) => c.codigo === codigo))?.numero ?? null;
-        const ban = lin ? null : ep?.banco ?? arbol?.fuera.find((f) => f.ceros.some((c) => c.codigo === codigo))?.clave ?? null;
-        if (!lin && !ban) return setError(`No se pudo ubicar el CERO ${Number(codigo.slice(5))}`);
-        elegirCero(codigo, lin ? { linea: lin } : { banco: ban }, 'fijar');
-      }
+      const lin = ep?.lugarLinea ?? ep?.linea ?? (ep?.banco ? null : arbol?.lineas.find((l) => l.ceros.some((c) => c.codigo === codigo))?.numero ?? null);
+      const ban = lin ? null : ep?.banco ?? arbol?.fuera.find((f) => f.ceros.some((c) => c.codigo === codigo))?.clave ?? null;
+      if (!lin && !ban) return setError(`No se pudo ubicar el CERO ${Number(codigo.slice(5))}`);
+      elegirCero(codigo, lin ? { linea: lin } : { banco: ban }, 'fijar');
       setTxtCero('');
       cerrar();
       btn.current?.focus();
@@ -276,6 +270,7 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
             mes={cal.mes}
             rango={rango}
             hoy={diaColombia(new Date().toISOString())}
+            tope={topeFechas(diaColombia(new Date().toISOString()))}
             onMes={(anio, mes) => setCal({ anio, mes })}
             onElegir={setRangoLocal}
             onCerrar={(volver) => {
@@ -384,6 +379,36 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
                   </div>
                 )}
                 {busca && error && <p className={styles.perr} role="alert">{error}</p>}
+                {!busca && (
+                  <div className={`${styles.pcaja} ${styles.pbusca} ${styles.pbuscaUna}`}>
+                    <input
+                      key={tipoVista}
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Buscar equipo"
+                      aria-label={tipoVista === 'CEROS' ? 'Buscar CERO' : 'Buscar tramo'}
+                      value={tipoVista === 'CEROS' ? txtCero : txtTramo}
+                      onChange={(e) => {
+                        (tipoVista === 'CEROS' ? setTxtCero : setTxtTramo)(e.target.value);
+                        setError(null);
+                      }}
+                      readOnly={tipoVista === 'CEROS' && consultando}
+                      onKeyDown={(e) => e.key === 'Enter' && (tipoVista === 'CEROS' ? void enviarCero() : enviarTramo(String(linea ?? ''), txtTramo))}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Buscar"
+                      disabled={consultando || !(tipoVista === 'CEROS' ? txtCero : txtTramo).trim()}
+                      onClick={() => (tipoVista === 'CEROS' ? void enviarCero() : enviarTramo(String(linea ?? ''), txtTramo))}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                        <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                        <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+                {!busca && error && <p className={styles.perr} role="alert">{error}</p>}
                 {!busca && <ul role="listbox" aria-label={titulo}>
                   <li className={styles.lh} role="presentation">{titulo}</li>
                   {opciones.map((o) => (

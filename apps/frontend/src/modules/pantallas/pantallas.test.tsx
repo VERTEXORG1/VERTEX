@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
 import { ArbolPlanta } from './ArbolPlanta';
@@ -46,36 +46,52 @@ const sel = () => JSON.parse(screen.getByTestId('sel').textContent!);
 afterEach(cleanup);
 
 const nodo = (n: string) => screen.getByRole('button', { name: new RegExp(`^${n}`) });
-const ruta = () => screen.getByTestId('selchip').firstElementChild!.textContent;
-const abrirSemestre = (n: string) => {
-  const s = screen.getByRole('button', { name: new RegExp(n) });
-  if (s.getAttribute('aria-expanded') !== 'true') fireEvent.click(s);
-};
-const abrirJulio = () => {
-  abrirSemestre('Segundo semestre');
-  fireEvent.click(screen.getByRole('button', { name: /^Julio/ }));
-};
+const pulsado = (n: string) => nodo(n).getAttribute('aria-pressed') === 'true';
 const dia = (n: number, mes = 'julio') => screen.getByRole('button', { name: new RegExp(`^${n} de ${mes}`) });
 
 describe('árbol y selección de las pantallas', () => {
-  it('arranca sin selección, con la ruta del rango y sin ✕', () => {
+  it('arranca sin selección, con el bloque «Áreas · Planta» y sin recuadro de ruta, ✕, periodo ni calendario', () => {
     montar();
     expect(sel()).toEqual({ linea: null, banco: null, cero: null, tramo: null });
-    expect(ruta()).toBe('Julio 1 al 31');
+    expect(screen.getByText('Áreas')).toBeTruthy();
+    expect(screen.getAllByText('Planta').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('selchip')).toBeNull();
     expect(screen.queryByLabelText('Limpiar selección')).toBeNull();
     expect(screen.queryByLabelText('CERO')).toBeNull();
     expect(screen.queryByText('Mes completo')).toBeNull();
+    expect(screen.queryByRole('button', { name: /semestre/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Julio|Diciembre)/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('un clic elige la línea; el árbol no ofrece CEROS ni Tramos ni se despliega', () => {
+  it('solo «Líneas de esmaltado» y «Mantenimiento» se despliegan', () => {
     montar();
+    const lin = nodo('Líneas de esmaltado');
+    expect(lin.getAttribute('aria-expanded')).toBe('true');
+    for (let i = 1; i <= 2; i++) expect(nodo(`Línea ${i}`)).toBeTruthy();
+    expect(nodo('Todas las líneas')).toBeTruthy();
+    fireEvent.click(lin);
+    expect(lin.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Línea 1/ })).toBeNull();
+    const mant = nodo('Mantenimiento');
+    expect(mant.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Banco 1/ })).toBeNull();
+    fireEvent.click(mant);
+    expect(mant.getAttribute('aria-expanded')).toBe('true');
+    for (const b of ['Banco 1', 'Banco 2', 'Disponibles']) expect(nodo(b)).toBeTruthy();
+  });
+
+  it('un clic elige la línea o el banco; no ofrece CEROS ni Tramos ni se despliega', () => {
+    montar();
+    fireEvent.click(nodo('Mantenimiento'));
     for (const n of ['Línea 1', 'Línea 1', 'Banco 1', 'Banco 1']) {
       fireEvent.click(nodo(n));
-      expect(nodo(n).getAttribute('aria-pressed')).toBe('true');
+      expect(pulsado(n)).toBe(true);
       expect(nodo(n).hasAttribute('aria-expanded')).toBe(false);
       expect(screen.queryByRole('button', { name: /^(CEROS?|Tramos?)$/ })).toBeNull();
-      expect(ruta()).toBe(`Julio 1 al 31 › ${n}`);
     }
+    expect(sel()).toEqual({ linea: null, banco: 'BANCO_1', cero: null, tramo: null });
+    expect(pulsado('Línea 1')).toBe(false);
   });
 
   it('cambiar de línea es directo (sin aviso) y nunca aparece un número de CERO ni de tramo en el árbol', () => {
@@ -84,131 +100,67 @@ describe('árbol y selección de las pantallas', () => {
     fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(sel()).toEqual({ linea: 2, banco: null, cero: null, tramo: null });
-    const chip = ruta()!;
-    expect(chip).not.toMatch(/CERO-|Tramo \d/);
+    expect(pulsado('Línea 2')).toBe(true);
+    expect(pulsado('Línea 1')).toBe(false);
     expect(document.body.textContent).not.toMatch(/CERO-0\d\d/);
     expect(document.querySelector('select')).toBeNull();
   });
 
-  it('la ✕ limpia la línea pero conserva las fechas', () => {
+  it('limpiar quita la línea elegida y el árbol vuelve a pedir una línea', () => {
     montar();
     fireEvent.click(nodo('Línea 1'));
-    fireEvent.click(screen.getByLabelText('Limpiar selección'));
+    expect(screen.queryByText('Ahora elige una línea')).toBeNull();
+    fireEvent.click(screen.getByText('limpiar-ext'));
     expect(sel()).toEqual({ linea: null, banco: null, cero: null, tramo: null });
-    expect(ruta()).toBe('Julio 1 al 31');
+    expect(pulsado('Línea 1')).toBe(false);
+    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
   });
 });
 
-describe('árbol: periodo y mes completo', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-07-20T15:00:00Z'));
-  });
-  afterEach(() => vi.useRealTimers());
-  const mes = (n: string) => screen.getByRole('button', { name: new RegExp(`^${n}`) });
-
-  it('semestres cerrados al inicio; abiertos muestran 6 meses y «1–31» en el mes del rango; no hay calendario', () => {
+describe('árbol: guía de línea', () => {
+  it('pide la línea al inicio; elegir una línea o «Todas las líneas» la quita', () => {
     montar();
-    expect(screen.queryByRole('button', { name: /^Julio/ })).toBeNull();
-    const sem = screen.getByRole('button', { name: /Segundo semestre/ });
-    expect(sem.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(sem);
-    expect(sem.getAttribute('aria-expanded')).toBe('true');
-    expect(mes('Julio').textContent).toContain('1–31');
-    expect(screen.getByRole('button', { name: /^Diciembre/ })).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('un clic en un mes pasado elige el mes completo, cierra los semestres y pide la línea', () => {
-    montar();
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Mayo'));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(ruta()).toBe('Mayo 1 al 31');
-    expect(screen.queryByRole('button', { name: /^Mayo/ })).toBeNull(); // los semestres se cierran
-    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
-    fireEvent.click(nodo('Línea 2'));
-    expect(screen.queryByText('Ahora elige una línea')).toBeNull();
-    expect(sel().linea).toBe(2);
-    expect(ruta()).toBe('Mayo 1 al 31 › Línea 2');
-  });
-
-  it('la casilla ya trae el mes: pide solo la línea; cambiar de mes conserva la línea', () => {
-    montar();
-    expect(ruta()).toBe('Julio 1 al 31');
     expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
     fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 2');
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Febrero'));
-    expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Febrero 1 al 28 › Línea 2');
-  });
-
-  it('con línea y mes elegidos, cambiar el mes o la línea no vuelve a pedir nada', () => {
-    montar();
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Marzo'));
-    fireEvent.click(nodo('Línea 2'));
-    expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Abril'));
-    expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Abril 1 al 30 › Línea 2');
-    fireEvent.click(nodo('Línea 1'));
-    expect(screen.queryByText(/Ahora elige/)).toBeNull();
-    expect(ruta()).toBe('Abril 1 al 30 › Línea 1');
-  });
-
-  it('«Todas las líneas» también cuenta como línea elegida', () => {
-    montar();
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Marzo'));
+    fireEvent.click(screen.getByText('limpiar-ext'));
     expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
     fireEvent.click(nodo('Todas las líneas'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
+    expect(pulsado('Todas las líneas')).toBe(true);
   });
 
-  it('el mes en curso llega hasta hoy y los meses futuros están desactivados', () => {
+  it('cambiar de línea no vuelve a pedir nada', () => {
     montar();
-    abrirSemestre('Primer semestre');
-    fireEvent.click(mes('Junio'));
-    expect(ruta()).toBe('Junio 1 al 30');
-    abrirSemestre('Segundo semestre');
-    expect((mes('Agosto') as HTMLButtonElement).disabled).toBe(true);
-    expect((mes('Julio') as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(mes('Julio'));
-    expect(ruta()).toBe('Julio 1 al 20');
-    abrirSemestre('Segundo semestre');
-    fireEvent.click(mes('Agosto'));
-    expect(ruta()).toBe('Julio 1 al 20');
+    fireEvent.click(nodo('Línea 2'));
+    fireEvent.click(nodo('Línea 1'));
+    expect(screen.queryByText(/Ahora elige/)).toBeNull();
+    expect(pulsado('Línea 1')).toBe(true);
   });
 });
 
-describe('fecha inicial y borrado', () => {
+describe('fecha inicial y limpiar', () => {
   it('la fecha inicial es el último mes con datos; una lectura a medianoche cierra el día anterior', () => {
     expect(ultimoMes('2026-12-12T05:00:00Z')).toEqual({ desde: '2026-12-01', hasta: '2026-12-11' });
     expect(ultimoMes('2026-12-12T15:20:00Z')).toEqual({ desde: '2026-12-01', hasta: '2026-12-12' });
     expect(ultimoMes('2027-01-01T05:00:00Z')).toEqual({ desde: '2026-12-01', hasta: '2026-12-31' });
   });
 
-  it('cambiar de línea conserva la fecha; la ✕ borra línea y fecha, y sale también si solo cambió la fecha', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-15T15:00:00Z'));
-    render(<SeleccionProvider rangoInicial={{ desde: '2026-12-01', hasta: '2026-12-11' }}><ArbolPlanta arbol={ARBOL} /><Sonda /></SeleccionProvider>);
-    expect(ruta()).toBe('Diciembre 1 al 11');
-    expect(screen.queryByLabelText('Limpiar selección')).toBeNull();
-    abrirJulio();
-    expect(screen.getByLabelText('Limpiar selección')).toBeTruthy();
+  it('cambiar de línea conserva la fecha inicial del árbol; limpiar borra la línea', () => {
+    function Rango() {
+      const { rango } = useSeleccion();
+      return <output data-testid="rg">{`${rango.desde}|${rango.hasta}`}</output>;
+    }
+    render(<SeleccionProvider rangoInicial={{ desde: '2026-12-01', hasta: '2026-12-11' }}><ArbolPlanta arbol={ARBOL} /><Sonda /><Rango /></SeleccionProvider>);
+    expect(screen.getByTestId('rg').textContent).toBe('2026-12-01|2026-12-11');
     fireEvent.click(nodo('Línea 1'));
     fireEvent.click(nodo('Línea 2'));
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 2');
-    fireEvent.click(screen.getByLabelText('Limpiar selección'));
-    expect(ruta()).toBe('Diciembre 1 al 11');
+    expect(screen.getByTestId('rg').textContent).toBe('2026-12-01|2026-12-11');
+    expect(sel().linea).toBe(2);
+    fireEvent.click(screen.getByText('limpiar-ext'));
     expect(sel().linea).toBeNull();
+    expect(screen.getByTestId('rg').textContent).toBe('2026-12-01|2026-12-11');
     expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
-    vi.useRealTimers();
   });
 });
 
@@ -228,7 +180,7 @@ describe('PantallasPage: teclado y carga', () => {
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     expect(screen.getByText('Selecciona un equipo')).toBeTruthy();
     fireEvent.click(nodo('Línea 1'));
-    expect(ruta()).toContain('Línea 1');
+    expect(pulsado('Línea 1')).toBe(true);
     // Con el foco en un campo se ignoran las teclas
     const campo = document.createElement('input');
     document.body.appendChild(campo);
@@ -237,7 +189,7 @@ describe('PantallasPage: teclado y carga', () => {
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     campo.remove();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(ruta()).toBe('Julio 1 al 31');
+    expect(pulsado('Línea 1')).toBe(false);
     vi.unstubAllGlobals();
     vi.doUnmock('../consola/ConsolaPage');
   });
@@ -273,22 +225,21 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     vi.doUnmock('../consola/ConsolaPage');
   });
 
-  it('el mes elegido en una pestaña es local: no mueve el árbol, se ve en sus fechas y se borra al cambiar de pestaña', async () => {
+  it('el mes elegido en una pestaña se ve en sus fechas y, al cambiar de pestaña, pasa a ser la fecha común', async () => {
     const f = await arrancar();
     await agostoEnProduccion();
     await waitFor(() => expect(pidio(f, /produccion\/vista\?.*desde=2026-08-01T05/)).toBe(true));
-    expect(screen.getByTestId('selchip').textContent).toContain('Julio 1 al 31');
     expect(mesProd()).toMatch(/agosto/i);
     expect(letrero()).toBeNull();
-    // Pulsar la pestaña ya abierta no la borra
+    // Pulsar la pestaña ya abierta no la cambia
     fireEvent.click(screen.getByRole('button', { name: 'Producción' }));
     expect(mesProd()).toMatch(/agosto/i);
-    // Otra pestaña: vuelve la fecha del árbol, y nunca pide con la local
+    // Otra pestaña: pide con la fecha elegida (ya es la común)
     fireEvent.keyDown(window, { key: '7' });
-    await waitFor(() => expect(pidio(f, /energia.*desde=2026-07/)).toBe(true));
-    expect(pidio(f, /energia.*desde=2026-08/)).toBe(false);
+    await waitFor(() => expect(pidio(f, /energia.*desde=2026-08/)).toBe(true));
+    expect(pidio(f, /energia.*desde=2026-07/)).toBe(false);
     fireEvent.keyDown(window, { key: '6' });
-    await waitFor(() => expect(mesProd()).toMatch(/julio/i));
+    await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
   });
 
   it('ninguna pestaña muestra el letrero «solo en esta pestaña» con fecha local (el ✕ ya no existe)', async () => {
@@ -297,28 +248,29 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
     expect(letrero()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Volver a la fecha del árbol' })).toBeNull();
+    // Al cambiar de pestaña la fecha elegida pasa a ser la común: el Dashboard la muestra
     fireEvent.keyDown(window, { key: '1' });
+    await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
-    fireEvent.click(dia(1));
-    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+    fireEvent.click(dia(1, 'agosto'));
     fireEvent.click(dia(12, 'agosto'));
-    expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toBe('01/07 al 12/08/2026');
+    expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toBe('Agosto 1 al 12');
     expect(letrero()).toBeNull();
   });
 
-  it('cambiar de línea conserva la fecha local; cambiar la fecha en el árbol la borra', async () => {
+  it('cambiar de línea conserva la fecha elegida, y también al cambiar de pestaña', async () => {
     await arrancar();
     await agostoEnProduccion();
     await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
     fireEvent.click(nodo('Línea 1'));
     expect(mesProd()).toMatch(/agosto/i);
-    abrirSemestre('Segundo semestre');
-    fireEvent.click(screen.getByRole('button', { name: /^Septiembre/ }));
-    expect(mesProd()).not.toMatch(/agosto/i);
-    expect(ruta()).toBe('Septiembre 1 al 30 › Línea 1');
+    fireEvent.keyDown(window, { key: '7' });
+    fireEvent.keyDown(window, { key: '6' });
+    await waitFor(() => expect(mesProd()).toMatch(/agosto/i));
+    expect(pulsado('Línea 1')).toBe(true);
   });
 
-  it('en el Dashboard el calendario elige del 1 de julio a un día de agosto, sin mover el árbol; Esc lo cierra sin limpiar la selección', async () => {
+  it('en el Dashboard el calendario elige del 1 de julio a un día de agosto; Esc lo cierra sin limpiar la selección', async () => {
     await arrancar();
     fireEvent.keyDown(window, { key: '1' });
     fireEvent.click(nodo('Línea 1'));
@@ -326,7 +278,7 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     abrir();
     fireEvent.keyDown(document.activeElement ?? window, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /^Calendario/ })).toBeNull();
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 1');
+    expect(pulsado('Línea 1')).toBe(true);
     abrir();
     expect(screen.getByRole('dialog', { name: /Julio 2026/ })).toBeTruthy();
     fireEvent.click(dia(1));
@@ -335,9 +287,8 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     fireEvent.click(dia(12, 'agosto'));
     expect(screen.queryByRole('dialog', { name: /^Calendario/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toBe('01/07 al 12/08/2026');
-    expect(screen.getByTestId('selchip').textContent).toContain('Julio 1 al 31');
     expect(letrero()).toBeNull();
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 1');
+    expect(pulsado('Línea 1')).toBe(true);
   });
 
   it('el calendario de la pestaña no deja ir antes de julio de 2026', async () => {
@@ -391,7 +342,7 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
     expect((await equipoBtn()).getAttribute('aria-label')).toMatch(/elegido: CERO 011/);
   });
 
-  it('el calendario de Equipos elige un rango de varios meses sin mover el árbol, y se borra al cambiar de pestaña', async () => {
+  it('el calendario de Equipos elige un rango de varios meses y, al cambiar de pestaña, pasa a ser la fecha común', async () => {
     await arrancarEq();
     fireEvent.click(nodo('Línea 1'));
     fireEvent.keyDown(window, { key: '3' });
@@ -401,13 +352,12 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
     fireEvent.click(dia(12, 'agosto'));
     await waitFor(() => expect(fechasBtn().textContent).toBe('01/07 al 12/08/2026'));
-    expect(screen.getByTestId('selchip').textContent).toContain('Julio 1 al 31');
-    expect(ruta()).toBe('Julio 1 al 31 › Línea 1');
+    expect(pulsado('Línea 1')).toBe(true);
     expect(screen.queryByText(/solo en esta pestaña/)).toBeNull();
     fireEvent.keyDown(window, { key: '7' });
     await waitFor(() => expect(screen.queryByTestId('caja-equipo')).toBeNull());
     fireEvent.keyDown(window, { key: '3' });
-    await waitFor(() => expect(fechasBtn().textContent).toBe('Julio 1 al 31'));
+    await waitFor(() => expect(fechasBtn().textContent).toBe('01/07 al 12/08/2026'));
   });
 
   it('en Equipos se puede pasar de CERO a Tramo (sin ficha) y volver a CERO', async () => {
@@ -455,7 +405,7 @@ describe('selección compartida y local por pestaña', () => {
     arrancar();
     pulsa('vacio');
     expect(ef().linea).toBeNull();
-    expect(ruta()).toContain('Línea 1');
+    expect(pulsado('Línea 1')).toBe(true);
     expect(nodo('Línea 1').getAttribute('aria-pressed')).toBe('true');
     expect(nodo('Todas las líneas').getAttribute('aria-pressed')).toBe('false');
     pulsa('ir-otra');
@@ -466,8 +416,9 @@ describe('selección compartida y local por pestaña', () => {
     arrancar();
     pulsa('ir-dash');
     pulsa('cero21');
-    expect(ruta()).toContain('Línea 1');
-    expect(nodo('Línea 1').getAttribute('aria-pressed')).toBe('true');
+    // el árbol solo resalta dónde estaba el CERO; no cambia la selección del árbol
+    expect(pulsado('Línea 2')).toBe(true);
+    expect(pulsado('Línea 1')).toBe(false);
     pulsa('ir-otra');
     expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
     pulsa('cero12');
@@ -481,12 +432,12 @@ describe('selección compartida y local por pestaña', () => {
     pulsa('cero21');
     pulsa('saltar');
     expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
-    expect(ruta()).toContain('Línea 1');
+    expect(pulsado('Línea 2')).toBe(true);
     pulsa('ir-otra');
     expect(ef().cero).toBeNull();
   });
 
-  it('con fecha local en Dashboard el CERO se ubica en su línea de esas fechas; al salir, en la de las fechas del árbol y en todas las pestañas', async () => {
+  it('con fecha elegida en Dashboard el CERO se ubica en su línea de esas fechas, que siguen valiendo al cambiar de pestaña', async () => {
     // En agosto trabajó en la línea 2; en las demás fechas, en la 1
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
       ok: true, status: 200,
@@ -500,13 +451,15 @@ describe('selección compartida y local por pestaña', () => {
       pulsa('cero12');
       pulsa('agosto');
       await waitFor(() => expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-012' }));
-      expect(ruta()).toContain('Línea 1');
+      expect(pulsado('Línea 2')).toBe(true);
       pulsa('cero11'); // otro de la lista: se queda en la línea que se está viendo
       expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-011' });
+      // al cambiar de pestaña la fecha de agosto pasa a ser la común: el CERO sigue en la línea de esas fechas
       pulsa('ir-otra');
-      await waitFor(() => expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-011' }));
-      pulsa('ir-otra'); // segunda pestaña: la línea corregida sigue
-      expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-011' });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-011' });
+      pulsa('ir-otra');
+      expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-011' });
     } finally {
       vi.unstubAllGlobals();
     }

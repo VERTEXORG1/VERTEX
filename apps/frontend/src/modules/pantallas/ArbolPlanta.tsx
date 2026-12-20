@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
-import { MESES_ARBOL, diasDelMes, idDia } from './CalendarioArbol';
-import { diaColombia } from './dash.service';
 import { nodosAtencion } from './red/datosRed';
 import { Senales } from './Senales';
-import { NOMBRE_BANCO, partesRuta, useSeleccion } from './seleccion';
+import { NOMBRE_BANCO, useSeleccion } from './seleccion';
 import styles from './pantallas.module.css';
 
 const enMarcha = (c: CeroArbol) => /MARCHA|OPERA/i.test(c.estado ?? '');
@@ -13,18 +11,6 @@ const enMarcha = (c: CeroArbol) => /MARCHA|OPERA/i.test(c.estado ?? '');
 const nodoDe = (x: { caja_codigo: string | null; nodo_mac: string | null }) => x.caja_codigo ?? x.nodo_mac;
 
 type Destino = { linea: number | null; banco: ClaveBanco | null };
-
-const SEMESTRES = [
-  { id: 1, nombre: 'Primer semestre', meses: [0, 1, 2, 3, 4, 5] },
-  { id: 2, nombre: 'Segundo semestre', meses: [6, 7, 8, 9, 10, 11] },
-];
-
-const ICONO_CAL = (
-  <svg viewBox="0 0 12 12" aria-hidden="true">
-    <rect x=".8" y="1.8" width="10.4" height="9.4" rx="1.4" fill="none" stroke="currentColor" />
-    <path d="M.8 4.8h10.4M3.5.8v2M8.5.8v2" stroke="currentColor" fill="none" />
-  </svg>
-);
 
 interface NodoProps {
   texto: string;
@@ -105,29 +91,18 @@ function AtencionRed() {
   );
 }
 
-/** Árbol único: Periodo (semestres y meses con calendario) · Líneas · Fuera de línea */
+/** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas) y «Mantenimiento» (bancos) */
+const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Mantenimiento'];
+
+/** Árbol único: áreas de la planta; dentro de «Líneas de esmaltado», las líneas */
 export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
-  const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, rangoArbol: rango, setRango, lineaElegida, irAArbol, limpiar, enFechaInicial, setCajaTramo } = useSeleccion();
-  const [semAbierto, setSemAbierto] = useState<Record<number, boolean>>({ 1: false, 2: false });
-  // Siempre hay fechas (las de la casilla de arriba), así que la guía solo pide la línea cuando falta
-  const guia = !lineaElegida && !semAbierto[1] && !semAbierto[2];
-  // El foco pasa al paso siguiente solo si el paso anterior se dio en el árbol (no desde una pestaña)
-  const llevarFoco = useRef(false);
+  const [linAb, setLinAb] = useState(true);
+  const [mantAb, setMantAb] = useState(false);
+  const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, lineaElegida, irAArbol, setCajaTramo } = useSeleccion();
+  // Siempre hay fechas (las del botón de fechas), así que la guía solo pide la línea cuando falta
+  const guia = !lineaElegida;
   const columna = useRef<HTMLDivElement>(null);
   const grupoLineas = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const llevar = llevarFoco.current;
-    llevarFoco.current = false;
-    if (!llevar || !guia) return;
-    const el = grupoLineas.current;
-    el?.scrollIntoView?.({ block: 'nearest' });
-    (el?.querySelector<HTMLElement>('button[aria-pressed="true"]') ?? el?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
-  }, [guia]);
-
-  // Año del período: el del rango elegido. Cuando haya datos de más de un año (2027) habrá que ofrecer el cambio de año aquí
-  const anio = Number(rango.desde.slice(0, 4));
-  const hoy = diaColombia(new Date().toISOString());
-
   // La caja del tramo elegido se publica para que la pestaña Red resalte su nodo
   const cajaDelTramo = (() => {
     const t = seleccion.linea && seleccion.tramo ? arbol.lineas.find((l) => l.numero === seleccion.linea)?.tramos.find((x) => x.numero === seleccion.tramo) : null;
@@ -137,89 +112,39 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
     setCajaTramo(cajaDelTramo);
     return () => setCajaTramo(null);
   }, [cajaDelTramo, setCajaTramo]);
-  const lineaSel = seleccionArbol.linea;
-  const bancoSel = seleccionArbol.banco;
+  // 20/12: con un CERO elegido en una pestaña, el árbol resalta dónde estaba ese CERO en el período de la pestaña
+  // (línea, o banco de Mantenimiento como «Disponibles»). Solo visual: no escribe la selección, así no hay bucle árbol↔pestaña.
+  const sigueCero = !!seleccion.cero && (!!seleccion.linea || !!seleccion.banco);
+  const lineaSel = sigueCero ? seleccion.linea : seleccionArbol.linea;
+  const bancoSel = sigueCero ? seleccion.banco : seleccionArbol.banco;
   const nada = !lineaSel && !bancoSel;
-  const hayAlgo = lineaElegida || !enFechaInicial || !!comp.cero || !!comp.tramo;
+  useEffect(() => {
+    if (!sigueCero) return;
+    // Abre solo la rama donde estaba el CERO y recoge la otra
+    setMantAb(!!bancoSel);
+    setLinAb(!!lineaSel);
+  }, [sigueCero, lineaSel, bancoSel]);
   const enLineas = arbol.lineas.reduce((n, l) => n + l.ceros.length, 0);
   const totalFuera = arbol.fuera.reduce((n, f) => n + f.ceros.length, 0);
 
   const ir = (d: Destino) => {
     // Misma línea sin nada local y con la compartida ahí: no hay nada que mover
-    if ((d.linea || d.banco) && d.linea === lineaSel && d.banco === bancoSel && !hayLocal && comp.linea === d.linea && comp.banco === d.banco) return;
+    if ((d.linea || d.banco) && d.linea === seleccionArbol.linea && d.banco === seleccionArbol.banco && !hayLocal && comp.linea === d.linea && comp.banco === d.banco) return;
     irAArbol(d);
   };
 
-  // Fechas elegidas: se recogen el calendario y los meses, y, si falta la línea, la guía la pide
-  const alElegirFechas = (desde: string, hasta: string) => {
-    setRango(desde, hasta);
-    setSemAbierto({ 1: false, 2: false });
-    llevarFoco.current = !lineaElegida;
-  };
-  // Clic en un mes: queda elegido el mes completo (el mes en curso, hasta hoy); las fechas finas van en cada pestaña
-  const elegirMes = (m: number) => {
-    const fin = idDia(anio, m, diasDelMes(anio, m));
-    alElegirFechas(idDia(anio, m, 1), fin > hoy ? hoy : fin);
-  };
-  const textoMes = (m: number): string | null => {
-    const lo = rango.desde > idDia(anio, m, 1) ? rango.desde : idDia(anio, m, 1);
-    const fin = idDia(anio, m, diasDelMes(anio, m));
-    const hi = rango.hasta < fin ? rango.hasta : fin;
-    if (lo > hi) return null;
-    const a = Number(lo.slice(8));
-    const b = Number(hi.slice(8));
-    return a === b ? String(a) : `${a}–${b}`;
-  };
-
-  const ruta = partesRuta(rango, seleccionArbol).join(' › ');
   return (
     <>
       <div className={styles.colsc} ref={columna}>
-        <div className={styles.selchip} data-testid="selchip">
-          <span>{ruta}</span>
-          {hayAlgo && (
-            <button type="button" className={styles.x} onClick={limpiar} aria-label="Limpiar selección" title="Limpiar selección (Esc)">
-              ✕
-            </button>
-          )}
-        </div>
         <div className={styles.th}>
-          <span>Periodo</span>
-          <span>{anio}</span>
+          <span>Áreas</span>
+          <span>Planta</span>
         </div>
         <div className={styles.tree}>
-          {SEMESTRES.map((s) => {
-            const ab = semAbierto[s.id];
-            return (
-              <div key={s.id}>
-                <Nodo texto={s.nombre} cuenta={6} activo={false} abierto={ab} expande onClick={() => setSemAbierto((a) => ({ ...a, [s.id]: !a[s.id] }))} />
-                {ab &&
-                  s.meses.map((m) => {
-                    const t = textoMes(m);
-                    const futuro = idDia(anio, m, 1) > hoy;
-                    return (
-                      <div key={m}>
-                        <Nodo
-                          hijo
-                          mes={m}
-                          icono={ICONO_CAL}
-                          texto={MESES_ARBOL[m]}
-                          cuenta={t}
-                          activo={t != null}
-                          desactivado={futuro}
-                          onClick={() => elegirMes(m)}
-                        />
-                      </div>
-                    );
-                  })}
-              </div>
-            );
-          })}
+          {AREAS.slice(0, 3).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
+          <Nodo texto="Líneas de esmaltado" cuenta={`${enLineas} CEROS`} activo={false} abierto={linAb} expande onClick={() => setLinAb((v) => !v)} />
         </div>
-        <div className={styles.th}>
-          <span>Líneas</span>
-          <span>{enLineas} CEROS</span>
-        </div>
+        {linAb && <>
         <p className={guia ? styles.guia : styles.guiaVacia} role="status">
           {guia && <><i aria-hidden="true">▼</i> Ahora elige una línea</>}
         </p>
@@ -240,25 +165,23 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
             );
           })}
         </div>
-        <div className={styles.th}>
-          <span>Fuera de línea</span>
-          <span>{totalFuera}</span>
-        </div>
+        </>}
         <div className={styles.tree}>
-          {arbol.fuera.map((f) => {
-            const on = bancoSel === f.clave;
-            return (
-              <div key={f.clave} className={styles.lin}>
-                <Nodo
-                  texto={f.nombre || NOMBRE_BANCO[f.clave]}
-                  cuenta={f.ceros.length}
-                  activo={on}
-                  onClick={() => ir({ linea: null, banco: f.clave })}
-                />
-              </div>
-            );
-          })}
+          {AREAS.slice(3, 6).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
+          <Nodo texto="Mantenimiento" cuenta={totalFuera} activo={false} abierto={mantAb} expande onClick={() => setMantAb((v) => !v)} />
         </div>
+        {mantAb && (
+          <div className={styles.tree}>
+            {arbol.fuera.map((f) => {
+              const on = bancoSel === f.clave;
+              return (
+                <div key={f.clave} className={styles.lin}>
+                  <Nodo texto={f.nombre || NOMBRE_BANCO[f.clave]} cuenta={f.ceros.length} activo={on} onClick={() => ir({ linea: null, banco: f.clave })} />
+                </div>
+              );
+            })}
+          </div>
+        )}
         <AtencionRed />
       </div>
       <Senales arbol={arbol} />

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { topeFechas } from './BotonFechas';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import type { ClaveBanco } from '../../contracts/arbol';
 import type { NodoRed } from '../../contracts/red';
@@ -340,6 +341,7 @@ export function CajaNodo({ rango = null, onRango, linea, banco = null, lineas, o
             mes={cal.mes}
             rango={rango}
             hoy={diaColombia(new Date().toISOString())}
+            tope={topeFechas(diaColombia(new Date().toISOString()))}
             onMes={(anio, mes) => setCal({ anio, mes })}
             onElegir={(d, h) => onRango?.(d, h)}
             onCerrar={(volver) => {

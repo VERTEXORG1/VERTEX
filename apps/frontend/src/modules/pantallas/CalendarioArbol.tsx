@@ -19,6 +19,8 @@ interface Props {
   rango: RangoDias;
   /** Hoy en Colombia (AAAA-MM-DD): los días posteriores no se pueden elegir */
   hoy: string;
+  /** Último día elegible (por defecto hoy); el botón de fechas llega hasta el fin del mes de hoy + 2 */
+  tope?: string;
   onElegir: (desde: string, hasta: string) => void;
   /** `volver`: el foco regresa al mes (Esc o al terminar); un clic fuera no roba el foco */
   onCerrar: (volver: boolean) => void;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** Calendario del mes, desplegado dentro del árbol bajo el mes (boceto aprobado 15/12/2026) */
-export function CalendarioArbol({ anio, mes, rango, hoy, onElegir, onCerrar, onMes }: Props) {
+export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, onCerrar, onMes }: Props) {
   const raiz = useRef<HTMLDivElement>(null);
   const [ancla, setAncla] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -36,8 +38,8 @@ export function CalendarioArbol({ anio, mes, rango, hoy, onElegir, onCerrar, onM
 
   const total = diasDelMes(anio, mes);
   const primero = (new Date(Date.UTC(anio, mes, 1)).getUTCDay() + 6) % 7; // lunes = 0
-  const ultimoHabil = hoy < idDia(anio, mes, total) ? Number(hoy.slice(8, 10)) : total;
-  const mesEntero = hoy >= idDia(anio, mes, 1);
+  const ultimoHabil = tope < idDia(anio, mes, total) ? Number(tope.slice(8, 10)) : total;
+  const mesEntero = tope >= idDia(anio, mes, 1);
 
   // Al abrir: foco en el día inicial del rango (o el primero elegible) y se desplaza a la vista
   useEffect(() => {
@@ -116,7 +118,7 @@ export function CalendarioArbol({ anio, mes, rango, hoy, onElegir, onCerrar, onM
   for (let d = 1; d <= total; d++) {
     const id = idDia(anio, mes, d);
     const col = (primero + d - 1) % 7;
-    const futuro = id > hoy;
+    const futuro = id > tope;
     const dentro = !!lo && !!hi && id >= lo && id <= hi;
     const cls = [
       styles.dia,
@@ -153,7 +155,7 @@ export function CalendarioArbol({ anio, mes, rango, hoy, onElegir, onCerrar, onM
         <div className={styles.calMes}>
           <button type="button" aria-label="Mes anterior" disabled={ym <= MES_INICIAL} onClick={() => irMes(-1)}>‹</button>
           <span>{MESES_ARBOL[mes]} {anio}</span>
-          <button type="button" aria-label="Mes siguiente" disabled={ym >= hoy.slice(0, 7)} onClick={() => irMes(1)}>›</button>
+          <button type="button" aria-label="Mes siguiente" disabled={ym >= tope.slice(0, 7)} onClick={() => irMes(1)}>›</button>
         </div>
       )}
       <div className={styles.calSub} aria-live="polite">{mensaje}</div>

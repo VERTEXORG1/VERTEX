@@ -225,11 +225,6 @@ const IcoDetener = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hi
 const IcoDescartar = () => ico('M4 4l8 8 M12 4l-8 8');
 const IcoDisquete = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h9l3 3v9H2z M5 2v4h6V2 M5 14v-5h6v5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
 
-const periodoMes = (ym: string): PeriodoUtc => {
-  const [a, m] = ym.split('-').map(Number), sig = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 7);
-  return { desde: `${ym}-01T05:00:00Z`, hasta: `${sig}-01T05:00:00Z` };
-};
-const sumarMes = (ym: string, d: number) => { const [a, m] = ym.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + d, 1)).toISOString().slice(0, 7); };
 
 const numOk = (s: string): number | null => { const v = s.trim().replace(',', '.'); return v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null; };
 
@@ -371,30 +366,8 @@ function CeldasM2({ r }: { r: FilaPrograma }) {
 /** Programación por mes: ◀ mes ▶ propio, sin el límite de hoy del calendario general (ve meses futuros lanzados).
  *  El mes del período usa la respuesta R; otro mes se pide aparte con ese mes completo. */
 function ProgramacionPorMes({ R, verReg, onCerrarReg, onHecho }: { R: RespuestaProduccion; verReg: boolean; onCerrarReg: () => void; onHecho: () => void }) {
-  const base = R.calendario.mes;
-  const [sel, setSel] = useState<{ base: string; mes: string }>({ base, mes: base });
-  const mes = sel.base === base ? sel.mes : base;
-  const [k, setK] = useState(0);
-  const otro = mes !== base;
-  const est = useBackend(otro ? `progmes|${mes}|${k}` : null, (s) => fetchProduccion(periodoMes(mes), null, s));
-  const Rm = !otro ? R : est.status === 'data' ? est.data : null;
-  const mover = (d: number) => setSel({ base, mes: sumarMes(mes, d) });
-  const selector = (
-    <span className="prd-mi prd-msel">
-      <button type="button" className="prd-ico" aria-label="Mes anterior" title="Mes anterior" onClick={() => mover(-1)}>◀</button>
-      <span className="prd-msn">{mesNombre(mes)}</span>
-      <button type="button" className="prd-ico" aria-label="Mes siguiente" title="Mes siguiente" onClick={() => mover(1)}>▶</button>
-    </span>
-  );
-  if (!Rm) {
-    return (
-      <div className="prd-marco" style={{ padding: 12 }}>
-        <span className="prd-mt">Programación del mes de {mesNombre(mes)}</span>{selector}
-        {est.status === 'error' ? <p className="prd-err" role="alert">{est.message}</p> : <p className="prd-nota" role="status">Cargando…</p>}
-      </div>
-    );
-  }
-  return <ProgramaMes R={Rm} selector={selector} verReg={verReg} onCerrarReg={onCerrarReg} onHecho={() => { setK((x) => x + 1); onHecho(); }} />;
+  // 19/12: el mes sale de la fecha común (botón de fechas, hasta hoy + 2 meses); sin selector propio
+  return <ProgramaMes R={R} verReg={verReg} onCerrarReg={onCerrarReg} onHecho={onHecho} />;
 }
 
 /** Fecha (dd/mm) arriba y hora (HH:MM) abajo, atenuada; «—» si no hay. Sin hora en el dato (solo aaaa-mm-dd): solo la fecha. */

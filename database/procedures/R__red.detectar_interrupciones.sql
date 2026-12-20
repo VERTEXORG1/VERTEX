@@ -78,7 +78,7 @@ BEGIN
     IF @demo = 1
         INSERT INTO @corte (sistema_id, corte)
         SELECT s.sistema_id,
-               ISNULL((SELECT MAX(z.i) FROM (SELECT MAX(m.i) AS i      -- ultima lectura por inversor / por caja con busqueda en IX_LectInv5_toma / IX_LectNodo5_caja_instante
+               ISNULL((SELECT MAX(z.i) FROM (SELECT MAX(m.i) AS i      -- ultima lectura por inversor / por caja con busqueda en IX_LectInv5_inversor / IX_LectNodo5_caja_instante
                                              FROM red.Inversores iv
                                              JOIN red.Cajas c ON c.caja_num = iv.caja_num
                                              CROSS APPLY (SELECT TOP (1) li.instante AS i FROM red.LecturasInversor5Min li

@@ -196,6 +196,8 @@ export function SeleccionProvider({ children, inicial = SIN_SELECCION, rangoInic
       setConArbol(true);
       setCambio((n) => n + 1);
     }
+    // 19/12: la fecha elegida en una pestaña vale para todas: al cambiar de pestaña pasa a ser la fecha común
+    if (u.rangoLocal) { const r = u.rangoLocal; setRangoE((a) => (a?.desde === r.desde && a.hasta === r.hasta ? a : r)); }
     setLocalE(null);
     if (!conservar) setE(({ comp: c }) => ({ comp: c, loc: null }));
   }, []);

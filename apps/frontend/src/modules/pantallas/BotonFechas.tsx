@@ -13,6 +13,13 @@ export function fechasDe(periodo: PeriodoUtc | null, ymAlt?: string | null) {
   return { hoy, ym: mp.ym, rango, etq: mp.ym ? nombreYm(mp.ym).toLowerCase() : mp.texto };
 }
 
+/** Último día elegible en el botón de fechas: fin del mes de hoy + 2 (desde diciembre llega a febrero) */
+export function topeFechas(hoy: string): string {
+  const y = Number(hoy.slice(0, 4)), m = Number(hoy.slice(5, 7)) + 1; // mes 1-12 → +2 en base 0
+  const d = new Date(Date.UTC(y, m + 1, 0));
+  return d.toISOString().slice(0, 10);
+}
+
 /** Botón «01/09 al 28/09 ▾» que abre el calendario flotante (rango de días o «Mes completo»); el mismo en Producción, Mantenimiento y Energía */
 export function BotonFechas({ periodo, ymAlt, onRango, onAbrir }: { periodo: PeriodoUtc | null; ymAlt?: string | null; onRango?: (desde: string, hasta: string) => void; onAbrir?: () => void }) {
   const { hoy, rango, etq } = fechasDe(periodo, ymAlt);
@@ -32,7 +39,7 @@ export function BotonFechas({ periodo, ymAlt, onRango, onAbrir }: { periodo: Per
       <button ref={btn} type="button" className="btnFechas" data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${etq}`} onClick={alternar}>{etq} ▾</button>
       {cal && (
         <div className={styles.calFlota} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}>
-          <CalendarioArbol anio={cal.anio} mes={cal.mes} rango={rango} hoy={hoy} onMes={(anio, mes) => setCal({ anio, mes })}
+          <CalendarioArbol anio={cal.anio} mes={cal.mes} rango={rango} hoy={hoy} tope={topeFechas(hoy)} onMes={(anio, mes) => setCal({ anio, mes })}
             onElegir={(d, h) => onRango?.(d, h)}
             onCerrar={(volver) => { setCal(null); if (volver) btn.current?.focus(); }} />
         </div>

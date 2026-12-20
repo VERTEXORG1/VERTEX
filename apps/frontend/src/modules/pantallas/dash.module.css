@@ -40,6 +40,7 @@ select.pcaja:focus-visible{outline:2px solid var(--dat);outline-offset:1px}
 .pmarca{padding:0 8px;color:var(--mute);opacity:.6;cursor:default;user-select:none}
 .pbusca{padding:0 2px 0 0}
 .pbusca:focus-within{outline:2px solid var(--dat);outline-offset:1px}
+.pbuscaUna{margin:4px}
 .pbusca input{flex:1;min-width:0;width:0;height:100%;padding:0 4px 0 8px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;outline:none}
 .pbusca button{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dat);cursor:pointer}
 .pbusca button:hover:not(:disabled){background:color-mix(in srgb,var(--dat) 12%,transparent)}

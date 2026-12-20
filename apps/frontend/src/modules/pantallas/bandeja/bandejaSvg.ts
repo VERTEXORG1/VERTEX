@@ -137,7 +137,14 @@ export function crearBandeja(D, R, E) {
     h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(mm(it.cabecera))}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>${it.ceroAsignado ? '<div class="nota">CERO asignado a mano</div>' : ''}`;
     let esc1 = '';
     const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
-    if (cj || (c && !huerf)) { try { esc1 = escena({ cj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
+    // La distribución es la de hoy: si el CERO del caso ya no está en esa caja (rotó después), se dibuja la caja
+    // con el CERO en la toma que dice el caso («· toma N»; sin ella, la 1)
+    let cajaObj = null;
+    if (cj && c && !huerf && !D.CAJA[cj].tomas.some((t) => t.cero === c.code)) {
+      const n = Number(/toma (\d)/.exec(it.detalle || '')?.[1] ?? 1);
+      cajaObj = { ...D.CAJA[cj], tomas: D.CAJA[cj].tomas.map((t) => (t.t === n ? { ...t, cero: c.code, huerf: false } : t)) };
+    }
+    if (cj || (c && !huerf)) { try { esc1 = escena({ cj, cajaObj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
     let graf = '';
     if (it.grafica !== 'componente' && E.serie === 'cargando') graf = '<div class="nota" style="padding:20px 0">Cargando…</div>';
     else {
