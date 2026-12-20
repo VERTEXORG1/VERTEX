@@ -18,7 +18,7 @@ function rechazar(res: Response, mensaje: string) {
   res.status(400).json({ error: mensaje, mensaje });
 }
 
-/** Revisa las tomas (si otra revisión está en curso, se lista igual) y devuelve la lista */
+/** Revisa los puntos (si otra revisión está en curso, se lista igual) y devuelve la lista */
 export async function getCambios(_req: Request, res: Response) {
   try {
     try {

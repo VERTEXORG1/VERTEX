@@ -137,7 +137,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
   const s = estado.status === 'data' ? estado.data : null;
   const tomaAct = s ? s.inversor_num ?? s.inversores[0]?.inversor_num ?? null : null;
   const nodoNum = s?.inversores.find((t) => t.caja_num !== null)?.caja_num ?? null;
-  const tl = !s ? '' : d.variable === 'rssi' ? (nodoNum !== null ? `nodo ${nodoNum}` : 'sin nodo') : tomaAct === null ? 'sin toma' : `T${s.inversores.find((t) => t.inversor_num === tomaAct)?.posicion_en_caja ?? tomaAct} · GA500 ${s.inversores.find((t) => t.inversor_num === tomaAct)?.inversor_serie ?? ''}`;
+  const tl = !s ? '' : d.variable === 'rssi' ? (nodoNum !== null ? `nodo ${nodoNum}` : 'sin nodo') : tomaAct === null ? 'sin punto' : `T${s.inversores.find((t) => t.inversor_num === tomaAct)?.posicion_en_caja ?? tomaAct} · GA500 ${s.inversores.find((t) => t.inversor_num === tomaAct)?.inversor_serie ?? ''}`;
   const nota = !cero ? '' : s ? s.aviso ?? (s.puntos.length ? '' : `Sin lecturas de ${def.n.toLowerCase()} para ${s.cero} en el período.`) : '';
   const calc = useMemo(() => (s ? calcular(s) : null), [s]);
   const ref = calc?.ref ?? null;
@@ -154,7 +154,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
       <div className={styles.dbh}>
         <b><span className={styles.dbtit}>Tendencia — {def.n}</span>{tl && <small> · {tl}</small>}</b>
         {s && s.inversores.length > 1 && d.variable !== 'rssi' && (
-          <div className={styles.seg} role="group" aria-label="Toma">
+          <div className={styles.seg} role="group" aria-label="Punto">
             {s.inversores.map((t) => (
               <button key={t.inversor_num} type="button" className={tomaAct === t.inversor_num ? styles.on : ''} title={`Inversor ${t.inversor_serie}`} onClick={() => d.setToma(t.inversor_num)}>
                 T{t.posicion_en_caja}{t.funcion ? ` · ${t.funcion.toLowerCase()}` : ''}

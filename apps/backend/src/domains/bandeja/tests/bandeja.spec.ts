@@ -21,7 +21,7 @@ const fila = (extra: object = {}) => ({
   tipo_raw: 'SIN_DATOS', estado_raw: 'PENDIENTE', resuelto: 0, prioridad: 'ALTA', detalle: 'Dejo de enviar', causa_id: null,
   causa_sugerida_id: null, causa_codigo: null, refuerzos: null, valor_antes: null, valor_despues: null, origen_frecuencia: null,
   motivo: null, caudal_lh: null, falla_sigla: null, falla_descripcion: null, equipo_num: 165, inversor_num: null,
-  cero: 'CERO-013', caja_num: 11, caja: 'L1-C01', linea: 1, posicion_en_caja: 2, rol: 'BOMBA', lote_codigo: null, producto: null,
+  cero: 'CERO-013', caja_num: 11, caja: 'L1-C01', linea: 1, posicion_en_caja: 2, punto: 2, rol: 'BOMBA', lote_codigo: null, producto: null,
   formato: null, precio_m2: null, piezas_min: null, area_m2: null, ...extra,
 });
 const causas = [
@@ -41,7 +41,7 @@ describe('leerBandeja: mapeo', () => {
     const r = await leerBandeja({}, AHORA, true);
     expect(r.casos[0]).toMatchObject({
       id: 'CE:4521', origen: 'CAMBIO_ESTADO', tipo: 'red', grupo: 'adv', grafica: 'nodo',
-      titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', posicion_en_caja: 2, rol: 'BOMBA',
+      titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', posicion_en_caja: 2, punto: 2, rol: 'BOMBA',
       instante: '2026-07-21T13:00:00.000Z',
     });
     expect(r.causas[0]).toEqual({ id: 5, codigo: 'FALLA_MECANICA', nombre: 'Falla mecánica' });
@@ -83,12 +83,12 @@ describe('leerBandeja: mapeo', () => {
     expect(c['EV:4'].detalle).toContain('oH2');
   });
 
-  it('aviso huérfano: sin CERO, título con caja y toma, resuelto por estado', async () => {
+  it('aviso huérfano: sin CERO, título con caja y punto, resuelto por estado', async () => {
     repo.listarCasos.mockResolvedValue([
       fila({ origen: 'AVISO_SIN_IDENTIFICAR', clave: '60', tipo_raw: 'HUERFANA', cero: null, equipo_num: null, resuelto: 1, estado_raw: 'RESUELTO' }),
     ]);
     const [c] = (await leerBandeja({}, AHORA, true)).casos;
-    expect(c).toMatchObject({ id: 'AV:60', tipo: 'huerf', grafica: 'huerf', cero: null, resuelto: true, titulo: 'Sesión huérfana en L1-C01 · toma 2' });
+    expect(c).toMatchObject({ id: 'AV:60', tipo: 'huerf', grafica: 'huerf', cero: null, resuelto: true, titulo: 'Sesión huérfana en L1-C01 · punto 2' });
   });
 
   it('paro: tipo por causa, minutos y costo (null si falta un dato)', async () => {
@@ -245,10 +245,10 @@ describe('leerBandeja: paro doble y sobrecargas', () => {
       ev('4', { instante: D('2026-07-21T14:00:00Z') }), // sin agrupar (caso suelto por clave)
     ]);
     const c = Object.fromEntries((await leerBandeja({ desde: '2026-07-01', hasta: '2026-08-01' }, AHORA, true)).casos.map((x) => [x.id, x]));
-    expect(c['EV:1']!.detalle).toBe('L1-C01 · toma 2 · 16 lecturas en 75 min');
-    expect(c['EV:2']!.detalle).toBe('L1-C01 · toma 2 · 1 lectura');
-    expect(c['EV:3']).toMatchObject({ detalle: 'L1-C01 · toma 2 · 5 lecturas en 20 min', fin: null });
-    expect(c['EV:4']!.detalle).toBe('L1-C01 · toma 2');
+    expect(c['EV:1']!.detalle).toBe('L1-C01 · punto 2 · 16 lecturas en 75 min');
+    expect(c['EV:2']!.detalle).toBe('L1-C01 · punto 2 · 1 lectura');
+    expect(c['EV:3']).toMatchObject({ detalle: 'L1-C01 · punto 2 · 5 lecturas en 20 min', fin: null });
+    expect(c['EV:4']!.detalle).toBe('L1-C01 · punto 2');
   });
 
   it('corte: por defecto si no hay parametro o no sirve; el valor valido (5 a 1440) se usa', async () => {
@@ -295,7 +295,7 @@ describe('leerSerie', () => {
     expect(s.puntos).toEqual([]);
   });
 
-  it('temp: 24 h previas; nodo: 2 h previas por caja; huérfana: periodo del aviso por toma e inversor', async () => {
+  it('temp: 24 h previas; nodo: 2 h previas por caja; huérfana: periodo del aviso por punto e inversor', async () => {
     repo.leerSerie.mockResolvedValue([]);
     repo.buscarCaso.mockResolvedValueOnce(fila({ tipo_raw: 'TEMPERATURA' }));
     await leerSerie(`CE:${NUM}`);

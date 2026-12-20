@@ -1,6 +1,6 @@
 import type { Caja } from '../planta.types';
 
-/** Ancho de una caja en el escritorio: 224 con dos tomas; cada toma suma 108 */
+/** Ancho de una caja en el escritorio: 224 con dos puntos; cada punto suma 108 */
 export const anchoCaja = (tomas: number) => Math.max(224, 8 + 108 * tomas);
 
 /** Separación entre cajas del escritorio (224 de caja + 16 de aire) */
@@ -28,7 +28,7 @@ export function colocarEscritorio(huecos: Caja[]): Hueco[] {
   });
 }
 
-/** Alto de la caja del celular según sus tomas (dos por fila) */
+/** Alto de la caja del celular según sus puntos (dos por fila) */
 export const altoMovil = (tomas: number) => 48 + 70 * Math.max(1, Math.ceil(tomas / 2));
 
 export interface HuecoMovil {

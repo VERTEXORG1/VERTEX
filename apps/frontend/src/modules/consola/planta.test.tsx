@@ -105,7 +105,7 @@ describe('modo demo', () => {
     const { CajaPage } = await import('./caja/CajaPage');
     const caja = planta.lineas[0].cajas[0];
     render(<CajaPage caja={caja} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
-    for (const nombre of ['Cambiar nodo', 'Editar', '+ Toma', '− Toma', 'Apagar caja']) {
+    for (const nombre of ['Cambiar nodo', 'Editar', '+ Punto', '− Punto', 'Apagar caja']) {
       const b = screen.getByRole('button', { name: nombre }) as HTMLButtonElement;
       expect(b.disabled).toBe(true);
       expect(b.getAttribute('title')).toBe('Solo lectura en la demo');
@@ -180,13 +180,13 @@ describe('Distribución', () => {
     expect(c2.querySelectorAll('circle[fill="#E5483D"]')).toHaveLength(1);
   });
 
-  it('la marca de cada toma calcula sus pendientes y abre un globo que se cierra con X, clic fuera y Esc', async () => {
+  it('la marca de cada punto calcula sus pendientes y abre un globo que se cierra con X, clic fuera y Esc', async () => {
     const planta = await datos();
     const { DistribucionPage } = await import('./distribucion/DistribucionPage');
     render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
     // L1-C04 T2: sin CERO, sin sonda y sin inversor
     fireEvent.click(screen.getByRole('button', { name: 'Pendientes de T2 en L1-C04: 3' }));
-    const globo = screen.getByRole('dialog', { name: 'Pendientes de la toma 2 de L1-C04' });
+    const globo = screen.getByRole('dialog', { name: 'Pendientes del punto 2 de L1-C04' });
     expect(within(globo).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['CERO desconectado', 'Sonda sin conectar', 'Inversor sin asignar']);
     fireEvent.click(within(globo).getByRole('button', { name: 'Cerrar pendientes' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -199,7 +199,7 @@ describe('Distribución', () => {
     expect(within(screen.getByRole('dialog')).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Sonda sin conectar']);
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole('dialog')).toBeNull();
-    // una toma completa no tiene pendientes: "Sin eventos" y no es un botón
+    // un punto completo no tiene pendientes: "Sin eventos" y no es un botón
     expect(screen.queryByRole('button', { name: /Pendientes de T1 en L1-C01/ })).toBeNull();
     expect(screen.getAllByText('Sin eventos').length).toBeGreaterThan(0);
   });
@@ -240,7 +240,7 @@ describe('Distribución', () => {
     expect(onAbrir).toHaveBeenLastCalledWith(expect.objectContaining({ caja: 'L1-C03' }));
   });
 
-  it('los cables pulsan solo en las cajas con algún CERO y, por toma, solo si la toma tiene CERO', async () => {
+  it('los cables pulsan solo en las cajas con algún CERO y, por punto, solo si el punto tiene CERO', async () => {
     const planta = await datos();
     const { DistribucionPage } = await import('./distribucion/DistribucionPage');
     const { container } = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
@@ -436,12 +436,12 @@ describe('Navegación de la consola', () => {
     expect(screen.getByRole('img', { name: /Figura de la caja L1-C01/ })).toBeTruthy();
     const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
     expect(within(arbol).getByText('Nodo ESP32')).toBeTruthy();
-    expect(within(arbol).getByText('Toma 1')).toBeTruthy();
-    expect(within(arbol).getByText('Toma 2')).toBeTruthy();
+    expect(within(arbol).getByText('Punto 1')).toBeTruthy();
+    expect(within(arbol).getByText('Punto 2')).toBeTruthy();
     expect(within(arbol).getAllByText('Inversor GA500')).toHaveLength(2);
     expect(within(arbol).getByText('CERO-001 (motor)')).toBeTruthy();
     expect(within(arbol).getAllByText('Sonda').length).toBeGreaterThan(0);
-    for (const nombre of ['Cambiar nodo', 'Editar', '+ Toma', 'Apagar caja']) expect(screen.getByRole('button', { name: nombre })).toBeTruthy();
+    for (const nombre of ['Cambiar nodo', 'Editar', '+ Punto', 'Apagar caja']) expect(screen.getByRole('button', { name: nombre })).toBeTruthy();
 
     fireEvent.click(within(migas).getByRole('button', { name: 'Línea L1' }));
     expect(await screen.findByRole('img', { name: 'Línea L1: 5 cajas' })).toBeTruthy();
@@ -460,7 +460,7 @@ describe('Navegación de la consola', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Elegir motor CERO-002' }));
     expect(within(ficha).getByRole('heading', { name: 'CERO-002' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Elegir conexión de la sonda de la toma 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir conexión de la sonda del punto 1' }));
     expect(within(ficha).getByText('FICHA TÉCNICA · SONDA')).toBeTruthy();
     expect(await within(ficha).findByText('HISTORIAL DE LA SONDA')).toBeTruthy();
     expect(within(ficha).getByRole('button', { name: 'Mover sonda' })).toBeTruthy();
@@ -470,19 +470,19 @@ describe('Navegación de la consola', () => {
     expect(within(ficha).getByText('FICHA TÉCNICA · NODO ESP32')).toBeTruthy();
   });
 
-  it('una toma sin inversor, CERO ni sonda se ve vacía con "—"', async () => {
+  it('un punto sin inversor, CERO ni sonda se ve vacía con "—"', async () => {
     const planta = await datos();
     const caja = planta.lineas[0].cajas[0];
     caja.tomas = [...caja.tomas, { toma: 3, conectada: true, inversor: null, cero: null, sonda: null }];
     const { CajaPage } = await import('./caja/CajaPage');
     render(<CajaPage caja={caja} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
     const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
-    expect(within(arbol).getByText('Toma 3')).toBeTruthy();
+    expect(within(arbol).getByText('Punto 3')).toBeTruthy();
     expect(within(arbol).getByText('Sin inversor')).toBeTruthy();
     expect(within(arbol).getByText('Sin CERO')).toBeTruthy();
     expect(within(arbol).getByText('Sin sonda')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /3 tomas/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Elegir el motor de la toma 3 (sin CERO)' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /3 puntos/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Elegir el motor del punto 3 (sin CERO)' })).toBeTruthy();
   });
 
   it('"← Volver" regresa a la Distribución y "Detalle" desaparece de la barra', async () => {
@@ -502,14 +502,14 @@ describe('Navegación de la consola', () => {
     expect(screen.queryByRole('button', { name: 'Detalle' })).toBeNull();
   });
 
-  it('en la vista de la caja las señales de la sonda solo salen si la toma tiene sonda', async () => {
+  it('en la vista de la caja las señales de la sonda solo salen si el punto tiene sonda', async () => {
     await simularApi();
     const { demo } = await datos();
     const { CajaPage } = await import('./caja/CajaPage');
     const planta = await datos();
     const completa = demo.CAJAS_DEMO.find((c) => c.caja === 'L1-C01')!;
     const r1 = render(<CajaPage caja={completa} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
-    // consulta (rombo ámbar) y respuesta (punto cian) de las dos tomas
+    // consulta (rombo ámbar) y respuesta (punto cian) de los dos puntos
     expect(r1.container.querySelectorAll('svg[role="img"] animateMotion').length).toBeGreaterThanOrEqual(4);
     r1.unmount();
     const sinSonda = { ...completa, tomas: completa.tomas.map((t) => ({ ...t, sonda: null })) };
@@ -549,7 +549,7 @@ describe('Diálogos', () => {
 
   it('Esc cierra solo el diálogo de encima (la confirmación con contraseña)', async () => {
     // La primera escritura (registrar el inversor) sale bien; la segunda pide confirmar con la contraseña
-    await simularApi(respuesta({ ok: true }), respuesta({ error: 'x', mensaje: 'La toma ya tiene otro inversor.', codigo: 'REEMPLAZO_REQUIERE_CONFIRMACION' }, 409));
+    await simularApi(respuesta({ ok: true }), respuesta({ error: 'x', mensaje: 'El punto ya tiene otro inversor.', codigo: 'REEMPLAZO_REQUIERE_CONFIRMACION' }, 409));
     await pintarConsola();
     fireEvent.click(screen.getByRole('link', { name: 'Abrir caja L1-C01' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Editar motor' }));

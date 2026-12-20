@@ -1,7 +1,7 @@
 import { exportarCsv } from '../formato';
 import type { LineaPlanta } from '../planta.types';
 
-/** Lista de cajas y tomas de toda la planta, en CSV */
+/** Lista de cajas y puntos de toda la planta, en CSV */
 export function exportarDistribucion(lineas: LineaPlanta[]) {
   const filas = lineas.flatMap((l) =>
     l.cajas
@@ -18,5 +18,5 @@ export function exportarDistribucion(lineas: LineaPlanta[]) {
         ]),
       ),
   );
-  exportarCsv('distribucion-planta', ['Línea', 'Caja', 'Nodo', 'Toma', 'Inversor', 'CERO', 'Sonda'], filas);
+  exportarCsv('distribucion-planta', ['Línea', 'Caja', 'Nodo', 'Punto', 'Inversor', 'CERO', 'Sonda'], filas);
 }

@@ -13,7 +13,7 @@ interface Pendiente {
 }
 
 /**
- * Ejecuta una operación y, si el backend responde 409 de confirmación (traslado, reemplazo o CERO en otra toma),
+ * Ejecuta una operación y, si el backend responde 409 de confirmación (traslado, reemplazo o CERO en otro punto),
  * abre `ConfirmarTraslado` y la reintenta con `password_actual`. Devuelve el resultado, o rechaza con
  * `OperacionCancelada` si la persona cierra el diálogo. Pon `dialogo` en el árbol del componente.
  */

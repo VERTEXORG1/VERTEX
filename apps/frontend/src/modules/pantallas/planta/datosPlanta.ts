@@ -7,7 +7,7 @@ import type { Caja, LineaPlanta } from '../../consola/planta.types';
  * Adaptador de datos de la pestaña Planta: arma, con datos reales, las mismas estructuras que el boceto C3 usaba
  * como arreglos de ejemplo (LINEAS, CEROS, CAJA, BANCO, ALLC, NODOS).
  * Fuentes: /api/arbol (líneas, CEROS, estado, nodo, rssi, lote), /api/admin/distribucion (solo administrador:
- * cajas, tomas, inversor, sonda, nodo) y /api/equipos (toma de cada CERO cuando no hay distribución).
+ * cajas, puntos, inversor, sonda, nodo) y /api/equipos (punto de cada CERO cuando no hay distribución).
  * Todo número que la API no entrega queda en NaN y el dibujo lo muestra como «—».
  */
 
@@ -235,7 +235,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
   const ALLC = Object.values(CEROS).sort((a, b) => a.num - b.num);
   const NODOS = CAJAS.filter((k) => k.activa);
   const pendientes = ['Paquetes recibidos hoy', 'Temperatura, frecuencia y corriente del motor', 'Horas desde mantenimiento y día SAP', 'Energía del mes', 'Formato y piezas/min del lote', 'RSSI mínimo, reinicios, errores Modbus y cola del nodo'];
-  if (!planta) pendientes.push('Inversor y sonda por toma (solo administrador)');
+  if (!planta) pendientes.push('Inversor y sonda por punto (solo administrador)');
   if (!planta || !planta.some((l) => l.cajas.some((c) => (c as CajaConSensor).es_sensor_piezas !== undefined))) pendientes.push('Sensor de piezas por caja (es_sensor_piezas)');
   return { LINEAS, CEROS, CAJAS, CAJA, BANCO, ALLC, NODOS, pendientes };
 }

@@ -25,7 +25,7 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
     ? sondas.map((x) => `Sonda ${x.alias ?? '—'}${x.funcion ? ` · ${x.funcion}` : ''}${x.estado ? ` · ${x.estado}` : ''}`).join('\n')
     : 'Sin sonda asignada';
   const colSonda = !estado ? 'var(--mute)' : estado === 'ENCENDIDO' ? DEST.ENCENDIDO[1] : estado === 'APAGADO' ? DEST.APAGADO[1] : DEST.EVENTO[1];
-  // Solo la línea (la elegida en el árbol), sin caja ni tomas
+  // Solo la línea (la elegida en el árbol), sin caja ni puntos
   const numLinea = seleccion.linea ?? info?.linea ?? r?.ubicacion.linea ?? null;
   const linea = numLinea != null ? `Línea ${numLinea}` : r?.ubicacion.ubicacion_nombre ?? null;
   const loteP = mc ? mc.lote : null;

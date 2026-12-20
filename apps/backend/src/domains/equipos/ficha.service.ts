@@ -35,7 +35,7 @@ export function textoPlaca(m: FilaMotor): string | null {
   return partes.length ? partes.join(' · ') : null;
 }
 
-/** Toma (inversor) del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
+/** Punto (inversor) del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
 function tomaDe(m: FilaMotor, tomas: FilaToma[], totalMotores: number): FilaToma | null {
   return (
     tomas.find((t) => t.motor_id !== null && t.motor_id === m.motor_id) ??
@@ -108,7 +108,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
     ultimaLectura: hayLecturas ? iso(s.ultima_llegada) : null,
   };
 
-  // Nombre del motor: la funcion de su toma vigente (si el CERO ya cambió de caja, «Motor n» por orden de inversor)
+  // Nombre del motor: la funcion de su punto vigente (si el CERO ya cambió de caja, «Motor n» por orden de inversor)
   const nombreMotor = (inversorNum: number, i: number, total: number) =>
     motores.find((m) => m.toma?.inversorNum === inversorNum)?.funcion ?? (total > 1 ? `Motor ${i + 1}` : 'Motor');
 

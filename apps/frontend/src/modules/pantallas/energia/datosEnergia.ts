@@ -1,5 +1,6 @@
 import type { EnergiaCero, EnergiaLinea, FilaInforme, FilaOportunidad, Medidor, RespuestaEnergia } from '../../../contracts/energia';
-import { OFFSET_COLOMBIA_MS, formatearDiaMes } from '../../../shared/hora/horaColombia';
+import { formatearDiaMes } from '../../../shared/hora/horaColombia';
+import { diaCol } from '../comun/tiempo';
 
 /** Colores de línea del boceto (LCOLV, línea 837); el índice 0 no se usa */
 export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
@@ -74,7 +75,7 @@ export function posMes(f: string | null, porDefecto: number): number {
 export const MES_INICIAL = '2026-07';
 
 /** Día 'AAAA-MM-DD' de Colombia de un instante (ms) */
-export const diaCol = (ms: number): string => new Date(ms - OFFSET_COLOMBIA_MS).toISOString().slice(0, 10);
+export { diaCol };
 const ddmm = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** 'AAAA-MM' → «Agosto 2026» */
 export const nombreYm = (ym: string): string => `${MES_LARGO[Number(ym.slice(5, 7)) - 1] ?? '—'} ${ym.slice(0, 4)}`;

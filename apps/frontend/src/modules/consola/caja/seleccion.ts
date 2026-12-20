@@ -1,7 +1,7 @@
 /** Lo elegido en la vista de la caja (árbol o puntos de la figura); la ficha de la derecha lo muestra */
 export interface Seleccion {
   tipo: 'caja' | 'nodo' | 'inversor' | 'cero' | 'sonda';
-  /** Número de toma (inversor, CERO y sonda) */
+  /** Número de punto (inversor, CERO y sonda) */
   toma?: number;
 }
 

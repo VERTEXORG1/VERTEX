@@ -61,7 +61,7 @@ export function CajaDesk({ caja, x, w, onAbrir, onPendientes }: CajaDeskProps) {
       </text>
       {caja.tomas.length === 0 && (
         <text x="16" y="85" fontSize="11" fill="#37576A">
-          Sin tomas
+          Sin puntos
         </text>
       )}
       {caja.tomas.map((t, i) => {

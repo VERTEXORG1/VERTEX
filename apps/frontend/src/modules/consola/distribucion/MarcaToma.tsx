@@ -3,7 +3,7 @@ import { pendientesToma } from '../pendientes';
 import type { Caja, Toma } from '../planta.types';
 import styles from '../d4.module.css';
 
-/** Pedido de abrir el globo de pendientes de una toma (el elemento sirve para colocarlo) */
+/** Pedido de abrir el globo de pendientes de un punto (el elemento sirve para colocarlo) */
 export type AlPendientes = (caja: Caja, toma: Toma, el: Element) => void;
 
 interface MarcaTomaProps {
@@ -15,7 +15,7 @@ interface MarcaTomaProps {
 }
 
 /**
- * Marca de cada toma. Con pendientes: "Pendiente", gris que late hacia un rojo suave, y es un botón que abre el globo con la lista.
+ * Marca de cada punto. Con pendientes: "Pendiente", gris que late hacia un rojo suave, y es un botón que abre el globo con la lista.
  * Sin pendientes: "Sin eventos", gris y quieta.
  */
 export function MarcaToma({ caja, toma, x, y, onPendientes }: MarcaTomaProps) {

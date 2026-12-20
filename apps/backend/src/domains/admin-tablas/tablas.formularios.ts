@@ -266,8 +266,8 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       lista('motor_id', 'Motor', false, 'smallint', 'motores_id', { ayuda: 'MOVER: motor conectado al inversor en el tramo' }),
       lista('serie', 'Inversor (serie)', false, 'varchar:50', 'inversores', { ayuda: 'ASIGNAR_TOMA' }),
       lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { ayuda: 'ASIGNAR_TOMA' }),
-      ent('toma_numero', 'Posición en la caja', false, 'tinyint', { ayuda: 'ASIGNAR_TOMA: posición (toma) de la caja' }),
-      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'ASIGNAR_TOMA: vacío = toma sin CERO' }),
+      ent('toma_numero', 'Posición en la caja', false, 'tinyint', { ayuda: 'ASIGNAR_TOMA: posición (punto) de la caja' }),
+      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'ASIGNAR_TOMA: vacío = punto sin CERO' }),
       lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores', { ayuda: 'ASIGNAR_TOMA' }),
       { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'ASIGNAR_TOMA' },
     ],
@@ -420,7 +420,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       ent('valor_registro', 'Valor del registro', false, 'smallint'),
     ],
   },
-  // En v2 el inversor es la toma: nace dentro de una caja (caja_codigo + posicion_en_caja, solo al agregar) y ya no lleva motor
+  // En v2 el inversor es el punto: nace dentro de una caja (caja_codigo + posicion_en_caja, solo al agregar) y ya no lleva motor
   Inversores: {
     tabla: 'Inversores', edicion: 'VAE', sp: 'red.registrar_inversor', porFila: true,
     campos: [

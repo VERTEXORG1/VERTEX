@@ -49,7 +49,7 @@ async function main() {
   // Global pool (services use `new sql.Request()` on it), retried until it connects
   await conectarConReintentos(config);
 
-  // "Cambió de estado" (V013): revisa las tomas cada 5 min
+  // "Cambió de estado" (V013): revisa los puntos cada 5 min
   iniciarDetector();
 
   // Programa de producción (V015): confirma horas reales y sella tramos cada 5 min

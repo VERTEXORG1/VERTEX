@@ -5,19 +5,27 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (20/12/2026, 13.ª) · opción B (todos los CEROS que trabajaron en cada punto), reversible a A
-- **Decisión del usuario (20/12):** en Equipos/árbol, cada punto de una caja muestra **todos los equipos que trabajaron ahí en el periodo**, cada uno con sus fechas
-  (ej. noviembre L6-C05 punto 1: CERO-064 1–4 nov y CERO-065 4–30 nov; punto 2: CERO-030 todo el mes). **Debe quedar reversible a la opción A** (solo los conectados al
-  cierre del periodo, como está hoy) si no le gusta cómo se ve: un solo interruptor (p. ej. parámetro `modo=periodo|cierre` en backend con valor por defecto en una constante
-  del frontend), sin borrar el camino A.
-- **Pasos:** 1) imagen sobre el dibujo oficial de planta (cómo se ven dos CEROS en un mismo punto: el del cierre en el punto, el que salió más tenue al lado, fechas al pasar
-  el ratón) y «sí»; 2) backend (08): periodo `SQL_CEROS` y árbol `LUGAR_EN`/`#nv` con `red.conexiones_en_rango(@desde,@hasta)` del periodo completo, devolviendo `desde/hasta`
-  por equipo y punto (`posicion_en_caja`); el árbol ya acepta `?desde=`; 3) frontend (07): enviar `desde` del periodo y dibujar. Comprobar 064 noviembre y octubre, 026 julio.
-- **Después (segunda tanda de la etapa 2):** Bandeja manda `punto` como campo (rehacer `bandejaSvg.ts`); «toma» → «punto» en textos y pruebas; helpers comunes (cubetas, «ahora», estado del motor).
-- **Hecho en la 12.ª (commit local, sin push):** primera tanda de la etapa 2 (4 Sonnet 08): series (`tomasDelCero` por rango; arregla «CERO-026 no está conectado» en julio;
-  `leerResumen` usa la conexión al cierre), equipos (`equipos.service` y `ficha.repository` a la función; corregido a `SYSUTCDATETIME`), árbol (`LUGAR_EN` y tramos sobre
-  `#cr` = la función; acepta `?desde=` opcional) y periodo (una sola consulta de lugar; `SQL_CEROS` a la función). tsc OK, vitest 73/73. Usuario: «está bien».
-  Pendientes menores: ficha sin movimiento ya no cae a «Disponibles» (queda el código de caja); `SQL_LUGAR_HIST`/`SQL_TOMA_HIST` siguen leyendo movimientos directo (son historial).
+## Siguiente conversación (20/12/2026, 14.ª) · segunda tanda de la etapa 2 («punto»)
+- **Hecho en la 14.ª (sin commit):** Bandeja manda `punto` (= `posicion_en_caja`) en cada ítem; `bandejaSvg.ts` usa `it.punto` (sin él, 1). «Toma» → «punto» en textos,
+  mensajes, pruebas y comentarios de frontend (46 archivos) y backend (17 + bandeja); identificadores, campos JSON, rutas, códigos (`TOMA_CON_*`, `ASIGNAR_TOMA`) y SQL
+  sin cambio. Hilo del equipo: «Tablero 220 V». Helpers: `pantallas/comun/tiempo.ts` (`diaCol`, `mesCol`, `diaColIso`) en Energía, Mantenimiento y Producción;
+  cubetas, «ahora» y estado del motor no tenían copias idénticas (variantes distintas, no se unieron). Arreglado mock `exigirClave` en `permisos-rutas.spec.ts`.
+  tsc limpio; vitest frontend 504/504, backend 644/644. Pendiente: revisar si algún `sp_vx_*` arma mensajes con «toma».
+- **Hecho en la 13.ª (commits locales, sin push):**
+  - `7567b73` opción B en Equipos: `GET /api/arbol?modo=periodo|cierre` (por defecto `cierre`; con `periodo`, `cajas_historial` por línea › caja › punto con `desde/hasta`,
+    `red.conexiones_en_rango`). Frontend: `MODO_PUNTOS` en `pantallas/arbol.constantes.ts` (`'cierre'` = volver a la opción A). En el dibujo de la caja (`plantaSvg.ts`)
+    un «?» ámbar que titila junto al ventilador del punto con más de un CERO en el periodo; al pasar el ratón, recuadro delante de todo con «CERO-064 · 1 nov → 4 nov».
+    Fechas en días UTC (fin a las 00:00 = día anterior). Reglas CSS en `planta/planta.css` y `equipos/equipos.css` (Equipos usa su propia hoja). Comprobado: L6-C05 nov
+    (064 1–4, 065 4–30, 030 todo el mes), 064 octubre en L6-C05, 026 julio en L5-C02 hasta el 23. Usuario: «se ve bien».
+  - `23ea859` lo pendiente de la 9.ª (árbol por áreas, fecha común, tope hoy + 2 meses, buscador de CERO sin cambio de fecha, caja del caso en Bandeja, índice
+    `IX_LectInv5_inversor` en 3 procedimientos, dec. 122–123). Limpio lo sin uso de `ArbolPlanta.tsx`; pruebas pantallas/dash/energia ajustadas (Sonnet). tsc -b limpio,
+    vitest frontend 501/501, backend 612/612. Periodo futuro (enero 2027) sin error en árbol, Planta, Mantenimiento, Bandeja, Red, Energía y Producción.
+- **Tarea:** segunda tanda de la etapa 2: Bandeja manda `punto` como campo (rehacer `bandejaSvg.ts`); «toma» → «punto» en textos, mensajes y pruebas (dec. 123);
+  helpers comunes (cubetas, «ahora», estado del motor). Leer: esta sección, dec. 122–123 de `DECISIONES_CERRADAS.md` y `apps/frontend/src/modules/pantallas/bandeja/bandejaSvg.ts`.
+- **Pendientes menores:** botón de fechas con diciembre completo dice «01/12 a 31/12» y no «diciembre 2026» (`mesDePeriodo`/`rangoMes` en `energia/datosEnergia.ts` solo
+  reconoce el mes en curso si termina hoy); prueba intermitente «la marca de cada toma… abre un globo» (`consola/planta.test.tsx`, ~5 s); ficha sin movimiento no cae a
+  «Disponibles»; `SQL_LUGAR_HIST`/`SQL_TOMA_HIST` leen movimientos directo (historial).
+- **Pendiente aparte:** despliegue con «sí» (push de `7567b73` y `23ea859` + servidor: V093/V095 y procedimientos de la dec. 121 y del índice en VERTEX_DEMO).
 
 ## (anterior) Siguiente conversación (20/12/2026, 12.ª) · etapa 2 de la conexión única (backend)
 - **Tarea:** etapa 2 del plan (ver «(anterior) 10.ª», punto 2): un Sonnet 08 por dominio, sin archivos compartidos (series, equipos, árbol, periodo, ficha),
@@ -87,19 +95,6 @@
     **Pendiente en el servidor** (al desplegar, junto con V087–V093): V094 + esos 3 R__ seguidos.
   - Columna `llegada`: **descartada** (único consumidor, mantenimiento.repository:350, ya usa seek en IX_equipo). Etapa 1 queda sin ella.
   - «toma» en la base vigente: 52 módulos, columnas `red.Inversores.tiene_toma` y `bandeja.AlarmaLecturasSinIdentificar.toma_en_caja` → etapa 2.
-
-## Siguiente conversación (19/12/2026, 9.ª) · árbol por áreas, fecha común y tope +2 meses: pruebas y commit
-- Hecho en la 8.ª (frontend, aprobado por el usuario en `localhost:5173`; commit local, sin push):
-  - Mantenimiento: subpestañas sin desplegable «SAP vs VERTEX» (antes «SAP y horas»), «Órdenes» (antes «Tablero») y «Repuestos»; retirada la vista «SAP contra VERTEX». `ConsolaCarga.tsx` nuevo (cargar/guardar/borrar con tooltip, arrastrar y soltar) encima de Órdenes (ruta de CargaSap) y de Repuestos (ruta de CargaRepuestos, clave al guardar); al guardar se limpia y recarga. `Incrustado.tsx` borrado; sin plantilla ni nota de columnas (`descargarPlantillaSap` queda sin uso en `mant.service.ts`). Línea sobre «Abierta». Clic en un CERO desde Órdenes/Repuestos vuelve a «SAP vs VERTEX».
-  - Márgenes: cuerpo de Mantenimiento a 9 px de la franja; en Mantenimiento la barra y las subpestañas corridas 14 px a la izquierda (`[data-tema]:has(.vxMant)` en `mant.css`); en el Dashboard barra y franja con padding izquierdo 16 px (`data-pestana` en la raíz de `PantallasPage.tsx`); botón de usuario 89 × 44 px en todas.
-  - Pruebas de pantallas ajustadas por un Sonnet (solo *.test.tsx: mant, cargaRepuestos, bandeja): tsc -b limpio; vitest pantallas 404/404 (desde `apps/frontend`; una corrida con `--root` desde la raíz dio 1 fallo, no repetido).
-- Después del commit `7306e8c` (sin commit, falta el «está bien» del usuario):
-  - Árbol (`ArbolPlanta.tsx`): sin recuadro de ruta (✕) ni «Periodo» (semestres/meses); bloque «Áreas · Planta» con las 8 áreas de V017 (dec. 83); solo «Líneas de esmaltado» se despliega (Todas las líneas, Línea 1…6). Los bancos («Fuera de línea») van dentro del área «Mantenimiento», que también se despliega. Quedan sin uso en el archivo `SEMESTRES`, `semAbierto`, `elegirMes`, `textoMes`, `ruta`/`partesRuta`, `hayAlgo` (limpiar al pasar tsc).
-  - Fecha común (`seleccion.tsx`, `cambiarPestana`): la fecha elegida en cualquier pestaña (setRangoLocal, también el Dashboard) pasa a ser la fecha común al cambiar de pestaña; antes se descartaba. Decisión del usuario 19/12: una sola fecha para todas las pestañas, fijada desde cualquiera.
-  - Fechas hasta hoy + 2 meses: `topeFechas()` en `BotonFechas.tsx` (fin del mes de hoy + 2; desde diciembre llega a febrero), prop `tope` en `CalendarioArbol.tsx`, también en `CajaEquipo.tsx`/`CajaNodo.tsx` (Dashboard). Retirado el selector «◀ mes ▶» de Producción › Programación por mes (`ProgramacionPorMes` usa la fecha común; borrados `periodoMes`/`sumarMes`). Sin comprobar: que el backend responda «sin datos» y no error con un periodo futuro en cada pestaña (Mantenimiento recorta a «ahora»), y el texto del botón para un mes futuro completo (`mesDePeriodo` usa `rangoMes(ym, hoy)`: puede mostrar «01/01 a 31/01» en vez de «enero 2027»).
-  - Al «está bien»: tsc + vitest de pantallas (pantallas.test.tsx tiene pruebas de selchip/Periodo que se romperán; ajustarlas con un Sonnet) y comprobar con un caso que la fecha pasa Dashboard → Planta → Mantenimiento.
-- Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).
-- **Tarea:** el usuario dio «está bien» (19/12) al árbol, la fecha común y el tope. Limpiar lo sin uso en `ArbolPlanta.tsx`; correr tsc + vitest de pantallas y ajustar las rotas (Sonnet, solo *.test.tsx); comprobar con sesión que un periodo futuro no da error en cada pestaña y el texto del botón para un mes futuro; luego pedir «aprobado» para el commit.
 
 ## Siguiente conversación (19/12/2026, 7.ª) · después de Producción
 - Producción quedó cerrada hasta la regulación final (usuario, 19/12). Commit `0fa8b16` (3.ª a 6.ª conversación), **sin push ni despliegue**.

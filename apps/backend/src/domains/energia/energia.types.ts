@@ -15,7 +15,7 @@ export interface EquipoEnergia {
   tipo: 'CERO' | 'TRAMO' | 'OTRO';
   codigo: string;
   nombre: string;
-  /** CERO: línea donde estuvo conectado en el período (null si sin toma); TRAMO/OTRO: línea de su ubicación (null si no tiene) */
+  /** CERO: línea donde estuvo conectado en el período (null si sin punto); TRAMO/OTRO: línea de su ubicación (null si no tiene) */
   linea: number | null;
   /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (energia.energia_equipos_sistema); null si no hay corriente minada */
   kwh: number | null;
@@ -113,7 +113,7 @@ export interface RespuestaEnergia {
   flujo: {
     totalKwh: number | null;
     lineas: EnergiaLinea[]; // siempre 1–6
-    ceros: EnergiaCero[]; // todos los CEROS con toma en alguna línea en el período, ordenados por línea y caja
+    ceros: EnergiaCero[]; // todos los CEROS con punto en alguna línea en el período, ordenados por línea y caja
     /** Horas del período con datos (hasta min(hasta, ahora, última lectura + 5 min)); null si ≤ 0 */
     horasPeriodo: number | null;
   };

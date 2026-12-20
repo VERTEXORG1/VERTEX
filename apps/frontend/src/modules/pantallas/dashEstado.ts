@@ -13,7 +13,7 @@ export interface DashEstado {
   desde: string;
   hasta: string;
   variable: VariableSerie;
-  /** Toma elegida en la tendencia (null: la que decida el backend) */
+  /** Punto elegido en la tendencia (null: la que decida el backend) */
   toma: number | null;
   /** Ciclo romano elegido en la dona (índice; null: todos) */
   ciclo: number | null;

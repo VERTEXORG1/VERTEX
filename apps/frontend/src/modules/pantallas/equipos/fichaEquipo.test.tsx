@@ -109,11 +109,11 @@ describe('Equipos: Componentes y Baliza, rol y lugar', () => {
     expect(t).toContain('GA500-L6C01T2');
     expect(nombres.filter((n) => n === 'Caja').length).toBe(2);
   });
-  it('la subpestaña nueva no tiene «Toma» ni «Fuente del dato» y muestra rol, fecha y lugar', () => {
+  it('la subpestaña nueva no tiene «Punto» ni «Fuente del dato» y muestra rol, fecha y lugar', () => {
     const { container } = ver();
     fireEvent.click(screen.getByText('Baliza, rol y lugar'));
     const t = container.querySelector('.eqder')?.textContent || '';
-    expect(t).not.toMatch(/Toma|Fuente del dato/);
+    expect(t).not.toMatch(/Punto|Fuente del dato/);
     expect(t).toContain('CERO principal');
     expect(t).toContain('1 al 11 de diciembre');
     expect(t).toContain('Línea 6, desde 03/10/2026');

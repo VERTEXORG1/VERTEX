@@ -4,7 +4,7 @@ import type { RangoDias } from '../seleccion';
 
 /*
  * Adaptador de datos de la pestaña Equipos: lo que el boceto sacaba de arreglos de ejemplo (horas del CERO, total del
- * período) sale del momento del período (GET /api/periodo/momento). Lo demás (CEROS, cajas, tomas, inversor, sonda)
+ * período) sale del momento del período (GET /api/periodo/momento). Lo demás (CEROS, cajas, puntos, inversor, sonda)
  * ya lo arma construirDatos (planta/datosPlanta.ts). Sin dato = NaN y el dibujo muestra «—».
  */
 export interface ExtraEquipo {

@@ -4,7 +4,7 @@ import { errorDeBase } from '../equipos/equipos.service';
 /*
  * Contrato de series (boceto C3): solo SELECT, parametrizado. Las lecturas de inversor (red.LecturasInversor5Min) ya traen
  * equipo_num (el CERO atribuido por sonda en ese instante), asi que se filtra por (equipo_num, instante).
- * La «toma» vieja es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): red.LecturasNodo5Min por
+ * El «punto» (antes «toma») es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): red.LecturasNodo5Min por
  * (instante, caja_num) acotado con recibido_en.
  */
 
@@ -15,7 +15,7 @@ export interface FilaCero {
   ubicacion_codigo: string | null;
   ubicacion_nombre: string | null;
 }
-/** Un inversor (la «toma» vieja) donde esta montado el CERO */
+/** Un inversor (el «punto» viejo) donde esta montado el CERO */
 export interface FilaToma {
   inversor_num: number;
   posicion_en_caja: number;

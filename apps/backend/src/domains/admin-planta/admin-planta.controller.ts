@@ -157,9 +157,9 @@ export const postAsignarNodo = manejar('asignación de nodo', async (req, res) =
   res.json(await svc.asignarNodo(actor(req), mac, d.caja, d.motivo, confirma(req.body), ipDe(req)));
 });
 
-// ---------- Tomas e inversores ----------
+// ---------- Puntos e inversores ----------
 
-export const postToma = manejar('configuración de toma', async (req, res) => {
+export const postToma = manejar('configuración de punto', async (req, res) => {
   const d = cajaYMotivo(req, res);
   if (!d) return;
   const accion = texto(req.body?.accion).toUpperCase();
@@ -167,9 +167,9 @@ export const postToma = manejar('configuración de toma', async (req, res) => {
   let numero: number | null = null;
   if (req.body?.numero != null && req.body.numero !== '') {
     numero = entero(req.body.numero, 1, 8);
-    if (numero === null) return rechazar(res, 'El número de toma debe estar entre 1 y 8.');
+    if (numero === null) return rechazar(res, 'El número de punto debe estar entre 1 y 8.');
   }
-  if (numero === null) return rechazar(res, 'Indica el número de la toma (inversor) que se agrega o quita.');
+  if (numero === null) return rechazar(res, 'Indica el número del punto (inversor) que se agrega o quita.');
   res.json(await svc.configurarToma(actor(req), d.caja, accion, numero, d.motivo, ipDe(req)));
 });
 
@@ -236,7 +236,7 @@ export const postAsignarInversor = manejar('asignación de inversor', async (req
   const toma = entero(req.params.numero, 1, 8);
   const serie = texto(req.body?.serie).toUpperCase();
   const cero = texto(req.body?.cero_codigo) || null;
-  if (toma === null) return rechazar(res, 'El número de toma debe estar entre 1 y 8.');
+  if (toma === null) return rechazar(res, 'El número de punto debe estar entre 1 y 8.');
   if (!serie || serie.length > 50) return rechazar(res, 'La serie del inversor es obligatoria (hasta 50 caracteres).');
   if (cero && cero.length > 30) return rechazar(res, 'El código del CERO admite hasta 30 caracteres.');
   const motor = texto(req.body?.motor_codigo) || null;

@@ -53,11 +53,11 @@ interface ColumnaDistribucionProps {
   /** Área que desplaza las líneas (para saber cuál se está viendo) */
   contenedor: RefObject<HTMLElement | null>;
   onLogout: () => void;
-  /** Clic en un nodo o toma con baliza: abre la vista de esa caja */
+  /** Clic en un nodo o punto con baliza: abre la vista de esa caja */
   onAbrir: (caja: Caja) => void;
 }
 
-/** Lista desplegada de la baliza, como el árbol: un nodo con una toma va en una fila («L2-C02 · T1»); con todas, el nodo completo y sus tomas debajo */
+/** Lista desplegada de la baliza, como el árbol: un nodo con un punto va en una fila («L2-C02 · T1»); con todas, el nodo completo y sus puntos debajo */
 function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja: Caja) => void }) {
   if (!balizas.length) {
     return (
@@ -74,7 +74,7 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
         if (!completo) {
           return b.tomas.map((t) => (
             <li key={`${b.caja.caja}-${t}`}>
-              <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: la toma T${t} recibe señal del inversor sin sonda`}>
+              <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: el punto T${t} recibe señal del inversor sin sonda`}>
                 <span className={styles.balizaPunto} aria-hidden="true" />
                 <Ico n="chip" size={13} />
                 <span className={styles.balizaNodo}>{b.caja.caja}</span>
@@ -85,7 +85,7 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
         }
         return (
           <li key={b.caja.caja}>
-            <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: todas sus tomas reciben señal sin sonda`}>
+            <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: todos sus puntos reciben señal sin sonda`}>
               <span className={styles.balizaPunto} aria-hidden="true" />
               <Ico n="chip" size={13} />
               <span className={styles.balizaNodo}>{b.caja.caja}</span>
@@ -94,7 +94,7 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
             <ul className={styles.balizaHijos}>
               {b.tomas.map((t) => (
                 <li key={t}>
-                  <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: la toma T${t} recibe señal del inversor sin sonda`}>
+                  <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: el punto T${t} recibe señal del inversor sin sonda`}>
                     <Ico n="inv" size={12} />
                     <span className={styles.balizaToma}>T{t}</span>
                     <small>sin sonda</small>
@@ -167,7 +167,7 @@ export function ColumnaDistribucion({ lineas, disponibles, contenedor, onLogout,
                 aria-expanded={balizaAbierta}
                 aria-controls="vx-lista-balizas"
                 onClick={() => setBalizaAbierta((v) => !v)}
-                title="Nodo que recibe corriente o voltaje del inversor en una toma sin sonda (no se sabe de qué CERO son los datos)"
+                title="Nodo que recibe corriente o voltaje del inversor en un punto sin sonda (no se sabe de qué CERO son los datos)"
               >
                 <Ico n="chev" size={10} className={styles.chev} />
                 <Ico n={a.icono} size={13} />

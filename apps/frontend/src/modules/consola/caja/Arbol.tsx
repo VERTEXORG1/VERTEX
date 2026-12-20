@@ -30,7 +30,7 @@ function Fila({ icono, texto, vacio = false, activa, onElegir }: FilaProps) {
   );
 }
 
-/** Árbol de la caja, solo con nombres: Nodo ESP32 y, por cada toma, Inversor, CERO (motor) y Sonda */
+/** Árbol de la caja, solo con nombres: Nodo ESP32 y, por cada punto, Inversor, CERO (motor) y Sonda */
 export function Arbol({ caja, sel, onSel, celular = false }: ArbolProps) {
   const [cerradas, setCerradas] = useState<Set<number>>(() => new Set());
   const [plegado, setPlegado] = useState(celular);
@@ -66,7 +66,7 @@ export function Arbol({ caja, sel, onSel, celular = false }: ArbolProps) {
                   <div key={t.toma}>
                     <button type="button" className={`${styles.tn} ${styles.rt2}`} aria-expanded={abierta} onClick={() => alternar(t.toma)}>
                       <Ico n="chev" size={12} className={`${styles.cv} ${abierta ? styles.o : ''}`} />
-                      {`Toma ${t.toma}`}
+                      {`Punto ${t.toma}`}
                     </button>
                     {abierta && (
                       <div className={styles.tg}>

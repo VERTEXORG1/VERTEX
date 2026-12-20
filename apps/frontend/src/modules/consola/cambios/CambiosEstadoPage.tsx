@@ -26,7 +26,7 @@ const horaLocal = (f: Date) => formatearHora(f);
 
 const TITULO: Record<Pestana, string> = { pendientes: 'Cambios de estado · Pendientes', historial: 'Cambios de estado · Historial', cortes: 'Cambios de estado · Cortes de energía' };
 
-const donde = (c: CambioEstado) => (c.caja ? `${c.caja} · toma ${c.inversor_num}` : '—');
+const donde = (c: CambioEstado) => (c.caja ? `${c.caja} · punto ${c.inversor_num}` : '—');
 
 function quien(c: CambioEstado) {
   if (c.clasificado_por === 'USUARIO') return `Usuario${c.clasificado_usuario ? ` (${c.clasificado_usuario})` : ''}`;
@@ -90,7 +90,7 @@ export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null
           </span>
         )}
         <p className={styles.nota}>
-          Se revisa cada 5 min. Aviso si una toma pasa más de {lista.clave_min} min sin datos. Última lectura de la planta:{' '}
+          Se revisa cada 5 min. Aviso si un punto pasa más de {lista.clave_min} min sin datos. Última lectura de la planta:{' '}
           {fechaHoraColombia(lista.referencia)} (hora de Colombia).
         </p>
       </div>
@@ -110,7 +110,7 @@ export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null
                 <tr>
                   <th>PRIORIDAD</th>
                   <th>CERO</th>
-                  <th>CAJA · TOMA</th>
+                  <th>CAJA · PUNTO</th>
                   <th>QUÉ PASÓ</th>
                   <th>ÚLTIMA LECTURA</th>
                   <th>DETECTADO</th>
@@ -149,7 +149,7 @@ export function CambiosEstadoPage({ lista, error, onRecargar, actualizado = null
               <thead>
                 <tr>
                   <th>CERO</th>
-                  <th>CAJA · TOMA</th>
+                  <th>CAJA · PUNTO</th>
                   <th>QUÉ PASÓ</th>
                   <th>MOTIVO</th>
                   <th>CLASIFICADO POR</th>

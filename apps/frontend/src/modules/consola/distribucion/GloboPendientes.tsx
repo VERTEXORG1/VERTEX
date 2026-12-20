@@ -15,7 +15,7 @@ interface GloboPendientesProps {
   onCerrar: () => void;
 }
 
-/** Globo con los pendientes de UNA toma. Se cierra con la X, con un clic fuera, con Esc y al desplazarse la página */
+/** Globo con los pendientes de UN punto. Se cierra con la X, con un clic fuera, con Esc y al desplazarse la página */
 export function GloboPendientes({ abierto, onCerrar }: GloboPendientesProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { caja, toma, el } = abierto;
@@ -58,7 +58,7 @@ export function GloboPendientes({ abierto, onCerrar }: GloboPendientesProps) {
       className={`${styles.globo} ${arriba ? styles.globoArriba : styles.globoAbajo}`}
       style={{ left: izq, top: arriba ? r.top - 8 : r.bottom + 8 }}
       role="dialog"
-      aria-label={`Pendientes de la toma ${toma.toma} de ${caja.caja}`}
+      aria-label={`Pendientes del punto ${toma.toma} de ${caja.caja}`}
       tabIndex={-1}
     >
       <div className={styles.globoCab}>

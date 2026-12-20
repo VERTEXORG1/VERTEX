@@ -107,7 +107,7 @@ function HistorialSonda({ rom, version }: { rom: string; version: number }) {
 /** Ficha técnica (columna derecha) del elemento elegido: caja, nodo, inversor, motor (CERO) o sonda */
 export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCambio, onAbrir }: FichaProps) {
   const toma = sel.toma !== undefined ? caja.tomas.find((t) => t.toma === sel.toma) : undefined;
-  const ubic = toma ? `${caja.caja} · Toma ${toma.toma}` : caja.caja;
+  const ubic = toma ? `${caja.caja} · Punto ${toma.toma}` : caja.caja;
   const btn = `${styles.btn} ${styles.s}`;
   const aviso = errorDetalle && (
     <p className={styles.error} role="alert">
@@ -183,7 +183,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
           <Dato etiqueta="Serie">{inv ? <span className={styles.mono}>{inv.serie}</span> : null}</Dato>
           <Dato etiqueta="Modelo">{inv?.modelo}</Dato>
           <Dato etiqueta="Perfil">{inv?.perfil}</Dato>
-          <Dato etiqueta="Caja · toma">{ubic}</Dato>
+          <Dato etiqueta="Caja · punto">{ubic}</Dato>
           <Dato etiqueta="CERO que mueve">{toma?.cero}</Dato>
           <Dato etiqueta="Desde">{inv ? fechaColombia(inv.desde) : null}</Dato>
           <Dato etiqueta="Marca">
@@ -217,7 +217,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
           <Cabecera icono="motor" rotulo="FICHA TÉCNICA · MOTOR" titulo={cero ?? 'Sin CERO'} />
           <dl>
             <Dato etiqueta="Código">{cero ? <span className={styles.mono}>{cero}</span> : null}</Dato>
-            <Dato etiqueta="Caja · toma">{ubic}</Dato>
+            <Dato etiqueta="Caja · punto">{ubic}</Dato>
             <Dato etiqueta="Inversor">
               {toma?.inversor ? (
                 <>
@@ -254,7 +254,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
           <Dato etiqueta="ROM">{rom ? <span className={styles.mono}>{rom}</span> : null}</Dato>
           <Dato etiqueta="Alias">{toma?.sonda?.alias}</Dato>
           <Dato etiqueta="CERO">{cero}</Dato>
-          <Dato etiqueta="Caja · toma">{ubic}</Dato>
+          <Dato etiqueta="Caja · punto">{ubic}</Dato>
           <Dato etiqueta="Desde">{desde ? fechaColombia(desde) : null}</Dato>
           <Dato etiqueta="Marca">
             <PillPendiente />
@@ -281,7 +281,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
         <Dato etiqueta="Línea">{`Línea L${caja.linea} · posición ${caja.posicion}`}</Dato>
         <Dato etiqueta="Estado">{e.texto}</Dato>
         <Dato etiqueta="Observaciones">{detalle?.caja.observaciones ?? caja.observaciones}</Dato>
-        <Dato etiqueta="Tomas">{`${caja.tomas_activas} activas de ${caja.tomas.length}`}</Dato>
+        <Dato etiqueta="Puntos">{`${caja.tomas_activas} activas de ${caja.tomas.length}`}</Dato>
         <Dato etiqueta="Activada">{detalle?.caja.activada_en ? fechaHoraColombia(detalle.caja.activada_en) : null}</Dato>
         <Dato etiqueta="Actualizada">{detalle?.caja.actualizada_en ? fechaHoraColombia(detalle.caja.actualizada_en) : null}</Dato>
       </dl>

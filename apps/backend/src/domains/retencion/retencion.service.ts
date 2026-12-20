@@ -24,7 +24,7 @@ type Param = [string, sql.ISqlType | (() => sql.ISqlType), unknown];
 export const DESTINOS = ['DRIVE', 'CORREO_1', 'CORREO_2', 'USB'] as const;
 export type Destino = (typeof DESTINOS)[number];
 
-/** Tablas de detalle de 5 min: columna de tiempo y, si va por línea, cómo se llega a la toma */
+/** Tablas de detalle de 5 min: columna de tiempo y, si va por línea, cómo se llega al punto */
 const TABLAS = [
   { esquema: 'red', nombre: 'LecturasInversor5Min', tiempo: 'instante', porLinea: true, filtro: '' },
   { esquema: 'red', nombre: 'LecturasNodo5Min', tiempo: 'instante', porLinea: false, filtro: '' },
@@ -50,7 +50,7 @@ const parametrosMes = (mes: string): Param[] => {
   ];
 };
 
-/** Líneas con lecturas del inversor en el mes (null = tomas sin línea, van al archivo de planta) */
+/** Líneas con lecturas del inversor en el mes (null = puntos sin línea, van al archivo de planta) */
 export async function lineasDelMes(mes: string): Promise<number[]> {
   const r = await consultar(
     `SELECT DISTINCT l.numero AS linea FROM (

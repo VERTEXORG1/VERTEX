@@ -76,7 +76,7 @@ describe('seguridad (D1)', () => {
 });
 
 describe('lecturas anidadas', () => {
-  it('distribución: línea → cajas → tomas', async () => {
+  it('distribución: línea → cajas → puntos', async () => {
     impl = async () =>
       res(
         [
@@ -111,7 +111,7 @@ describe('lecturas anidadas', () => {
     expect(r.body.lineas[0].cajas[1]).toMatchObject({ nodo: null, tomas: [] });
   });
 
-  it('árbol: línea → caja → nodo → tomas, con solo_activas', async () => {
+  it('árbol: línea → caja → nodo → puntos, con solo_activas', async () => {
     impl = async () =>
       res([
         { linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'N', toma: 1, inversor_serie: 'S1', inversor_modelo: 'GA500', cero: 'CERO-010' },
@@ -140,7 +140,7 @@ describe('lecturas anidadas', () => {
     });
   });
 
-  it('detalle de caja: caja, nodo, tomas e historial', async () => {
+  it('detalle de caja: caja, nodo, puntos e historial', async () => {
     impl = async () =>
       res(
         [{ linea: 2, posicion: 4, caja: 'L2-C04', estado: 'ACTIVA_CON_NODO' }],
@@ -274,7 +274,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
 
   it('409 TOMA_CON_INVERSOR y CERO_EN_OTRA_TOMA', async () => {
     impl = async () => {
-      throw conflicto('TOMA_CON_INVERSOR', 'la toma 1 tiene el inversor S1.');
+      throw conflicto('TOMA_CON_INVERSOR', 'el punto 1 tiene el inversor S1.');
     };
     const a = await request(app).post('/api/admin/cajas/L1-C01/tomas').set(admin).send({ accion: 'QUITAR', numero: 1, motivo: 'm' });
     expect(a.status).toBe(409);

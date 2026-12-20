@@ -1,5 +1,6 @@
 import type { CicloCero, GrupoMapa, OrdenMant, RespuestaKpi, KpiFila } from '../../../contracts/mantenimiento';
 import type { ClaveBanco } from '../../../contracts/arbol';
+import { mesCol } from '../comun/tiempo';
 
 /** Orden de las filas del mapa de desgaste del boceto */
 export const GRUPOS: GrupoMapa[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'B1', 'B2', 'DISP'];
@@ -60,7 +61,7 @@ export interface ConsultaFia {
 }
 
 /** AAAA-MM en hora de Colombia (UTC−5) de un instante */
-export const ymColombia = (ms: number): string => new Date(ms - 5 * 3600_000).toISOString().slice(0, 7);
+export const ymColombia = mesCol;
 
 /** Inicio (UTC) del mes `mes0` (0–11, puede salirse del año) a las 00:00 de Colombia */
 const inicioMes = (anio: number, mes0: number): string => new Date(Date.UTC(anio, mes0, 1, 5)).toISOString();

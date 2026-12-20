@@ -2,7 +2,7 @@ import sql from 'mssql';
 import { ejecutarSp } from '../admin-planta/admin-planta.db';
 
 /*
- * "Cambió de estado" por toma y cortes de energía (F04, punto 2, V013).
+ * "Cambió de estado" por punto y cortes de energía (F04, punto 2, V013).
  * Las reglas viven en los procedimientos; aquí solo se llaman.
  */
 
@@ -11,7 +11,7 @@ type Fila = Record<string, unknown>;
 export const MOTIVOS = ['RETIRADO', 'SONDA_DANADA', 'MANTENIMIENTO', 'APAGADO', 'OTRO'] as const;
 export type Motivo = (typeof MOTIVOS)[number];
 
-/** Revisa todas las tomas (bandeja.detectar_cambios_estado): avisos nuevos, cierres, reemplazos y cortes */
+/** Revisa todos los puntos (bandeja.detectar_cambios_estado): avisos nuevos, cierres, reemplazos y cortes */
 export async function detectar(): Promise<Fila | undefined> {
   return (await ejecutarSp('bandeja.detectar_cambios_estado', [])).recordset[0];
 }
@@ -69,7 +69,7 @@ export async function revisarTodo() {
 const CINCO_MIN = 5 * 60 * 1000;
 
 /**
- * Temporizador del backend: revisa las tomas cada 5 min. Un fallo (sin base,
+ * Temporizador del backend: revisa los puntos cada 5 min. Un fallo (sin base,
  * otra revisión en curso) solo se anota: la siguiente vuelta lo reintenta.
  */
 export function iniciarDetector(intervaloMs = CINCO_MIN): NodeJS.Timeout {

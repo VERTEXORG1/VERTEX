@@ -10,13 +10,13 @@ import styles from '../d4.module.css';
 
 interface DialogoInversorProps {
   caja: Caja;
-  /** Toma que se abre elegida */
+  /** Punto que se abre elegido */
   toma?: number;
   onHecho: () => void;
   onCancelar: () => void;
 }
 
-/** Asigna un inversor (y el CERO que mueve) a una toma de la caja; un reemplazo pide la contraseña */
+/** Asigna un inversor (y el CERO que mueve) a un punto de la caja; un reemplazo pide la contraseña */
 export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }: DialogoInversorProps) {
   const id = useId();
   const inicial = caja.tomas.find((t) => t.toma === tomaInicial) ?? caja.tomas[0];
@@ -67,7 +67,7 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
         }
       >
         <label htmlFor={`${id}-to`} className={styles.etiqueta}>
-          Toma
+          Punto
         </label>
         <select id={`${id}-to`} className={styles.campo} value={toma} onChange={(e) => setToma(e.target.value)}>
           {caja.tomas.map((t) => (

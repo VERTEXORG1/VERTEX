@@ -61,10 +61,12 @@ export interface CasoBandeja {
   caja: string | null;
   /** Código del CERO; null si no hay equipo asignado (sesión huérfana) */
   cero: string | null;
-  /** Inversores.inversor_num del caso (antes la toma); null si el caso no es de un inversor */
+  /** Inversores.inversor_num del caso; null si el caso no es de un inversor */
   inversor_num: number | null;
-  /** Posición del inversor en la caja (la «toma» del boceto) */
+  /** Posición del inversor en la caja (el «punto» del boceto) */
   posicion_en_caja: number | null;
+  /** Punto de la caja del caso (= posicion_en_caja); null si no es de un inversor */
+  punto: number | null;
   /** Rol del CERO en ese momento (BOMBA, AGITADOR…) o null */
   rol: string | null;
   /** Resuelto/cerrado → subpestaña Historial; si no → Pendientes */

@@ -19,7 +19,7 @@ interface DistribucionPageProps {
   /** Línea a la que se vuelve desde una miga del camino */
   foco?: number | null;
   celular?: boolean;
-  /** CEROS sin toma (banco de mecánicos), al final de la Distribución */
+  /** CEROS sin punto (banco de mecánicos), al final de la Distribución */
   disponibles?: string[];
   /** Dentro del recuadro en «L»: los avisos (Baliza, Huérfanas, 24 h) están en la columna */
   marcoL?: boolean;

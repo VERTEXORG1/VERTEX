@@ -106,7 +106,7 @@ function clasificar(f: FilaCaso): { tipo: TipoCaso; grupo: GrupoCaso; grafica: G
 function textos(f: FilaCaso): { titulo: string; detalle: string } {
   const t = (f.tipo_raw ?? '').toUpperCase();
   const quien = f.cero ?? f.caja ?? 'equipo sin identificar';
-  const lugar = [f.caja, f.posicion_en_caja != null ? `toma ${f.posicion_en_caja}` : null].filter(Boolean).join(' · ');
+  const lugar = [f.caja, f.posicion_en_caja != null ? `punto ${f.posicion_en_caja}` : null].filter(Boolean).join(' · ');
   switch (f.origen) {
     case 'CAMBIO_ESTADO': {
       const base: Record<string, string> = {
@@ -145,7 +145,7 @@ function textos(f: FilaCaso): { titulo: string; detalle: string } {
     }
     case 'AVISO_SIN_IDENTIFICAR':
       return {
-        titulo: `Sesión huérfana en ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · toma ${f.posicion_en_caja}` : ''}`,
+        titulo: `Sesión huérfana en ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · punto ${f.posicion_en_caja}` : ''}`,
         detalle: f.cero ? `Atribuida a ${f.cero}` : 'Lecturas sin sonda que identifique el equipo',
       };
     case 'PARO': {
@@ -205,6 +205,7 @@ export function armarCaso(f: FilaCaso): CasoBandeja {
     cero: nz(f.cero),
     inversor_num: nz(f.inversor_num),
     posicion_en_caja: nz(f.posicion_en_caja),
+    punto: nz(f.posicion_en_caja),
     rol: nz(f.rol),
     resuelto: esResuelto(f.resuelto),
     prioridad: nz(f.prioridad),
@@ -406,7 +407,7 @@ export async function leerSerie(id: string): Promise<SerieCaso> {
       metrica = 'frec';
       hasta = f.fin ?? f.instante;
       desde = f.instante;
-      titulo = `FRECUENCIA DEL INVERSOR · ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · toma ${f.posicion_en_caja}` : ''}`;
+      titulo = `FRECUENCIA DEL INVERSOR · ${f.caja ?? 'caja sin identificar'}${f.posicion_en_caja != null ? ` · punto ${f.posicion_en_caja}` : ''}`;
       unidad = 'Hz';
       break;
     default: // corriente, corte, tension, componente: corriente del equipo +-2 h

@@ -1,11 +1,11 @@
 import styles from '../d4.module.css';
 
 interface DisponiblesProps {
-  /** Códigos de los CEROS sin toma, ya ordenados */
+  /** Códigos de los CEROS sin punto, ya ordenados */
   ceros: string[];
 }
 
-/** Último bloque de la Distribución: los CEROS disponibles (sin caja, toma ni línea), con la cabecera de una línea */
+/** Último bloque de la Distribución: los CEROS disponibles (sin caja, punto ni línea), con la cabecera de una línea */
 export function Disponibles({ ceros }: DisponiblesProps) {
   if (ceros.length === 0) return null;
   return (

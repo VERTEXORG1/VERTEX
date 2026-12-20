@@ -119,7 +119,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     tanque: { n: 'Tanque de esmalte', s: 'Cuerpo cilíndrico de acero inoxidable con fondo cónico y ventana de nivel (corte).', f: [['Material', 'Acero inoxidable (según foto)'], ['Capacidad', null], ['Diámetro', null], ['Altura', null], ['Fondo', 'Cónico, salida central con válvula'], ['Identificación', 'CERO-<num>']] },
     tapa: { n: 'Tapa', s: 'Tapa de acero inoxidable con cierre lateral; sobre ella se monta la motorización.', f: [['Material', 'Acero inoxidable'], ['Cierre', 'Pestillo lateral'], ['Aperturas', 'Eje del impeller, eje del aspa, sonda'], ['Diámetro', null]] },
     motorImp: { n: 'Motor vertical grande', s: 'Variante A: mueve el impeller de abajo por un eje largo por el centro del tanque. Variante B: motor único, va al reductor 2K por el pin elástico.', comp: 'MOTOR_BOMBA', f: [['Marca / modelo', '—'], ['Placa', '—']] },
-    motorAspa: { n: 'Motor horizontal pequeño (aspa)', s: 'Variante A: mueve el aspa del agitador por su caja reductora (toma T2).', comp: 'MOTOR_AGITADOR', f: [['Marca / modelo', '—'], ['Placa', '—']] },
+    motorAspa: { n: 'Motor horizontal pequeño (aspa)', s: 'Variante A: mueve el aspa del agitador por su caja reductora (punto T2).', comp: 'MOTOR_AGITADOR', f: [['Marca / modelo', '—'], ['Placa', '—']] },
     cajaAspa: { n: 'Caja reductora del aspa (A)', s: 'Baja la velocidad del motor horizontal y transmite al eje hueco central de las aspas.', f: [['Marca / modelo', null], ['Relación', null], ['Velocidad del aspa', null]] },
     reductor: { n: 'Reductor 2K (B)', s: 'Variante B: recibe el giro del motor por el pin elástico y baja ~1700 rpm a 48–52 rpm para el aspa.', comp: 'REDUCTOR_2K', f: [['Entrada', '≈ 1700 rpm (motor)'], ['Salida', '48–52 rpm (aspa)'], ['Relación aprox.', '≈ 34 : 1 (calculada)'], ['Marca / modelo', null], ['Lubricante', null]] },
     pin: { n: 'Pin elástico (B)', s: 'Transmite el giro del eje del motor al reductor 2K.', f: [['Función', 'Transmitir giro motor → reductor'], ['Material', null], ['Intervalo de cambio', null]] },
@@ -135,9 +135,9 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     embudo: { n: 'Embudo de retorno', s: 'Recibe el esmalte sobrante de la vela y lo devuelve al tanque.', f: [['Material', 'Acero inoxidable'], ['Diámetro', null]] },
     valvula: { n: 'Válvula de corte', s: 'Válvula de bola en el tramo recto de la manguera, sujeta al costado del CERO: corta el paso del esmalte hacia la vela.', f: [['Tipo', 'Bola, manija roja'], ['Ubicación', 'Costado del CERO, entre dos tramos de manguera'], ['Diámetro', null]] },
     ruedas: { n: 'Ruedas giratorias', s: 'Cuatro ruedas con soporte giratorio; permiten mover el CERO.', f: [['Cantidad', '4'], ['Freno', null]] },
-    caja: { n: 'Caja de inversores', s: 'Modelo oficial de la consola: dos tomas lado a lado, cada una con un inversor GA500; el ESP32 va encima.', f: [['Variante A', 'T1·GA500 = impeller · T2·GA500 = aspas (mismo CERO)'], ['Variante B', 'Un CERO por toma'], ['Datos', 'Bus RS-485 · Modbus (violeta)']] },
+    caja: { n: 'Caja de inversores', s: 'Modelo oficial de la consola: dos puntos lado a lado, cada uno con un inversor GA500; el ESP32 va encima.', f: [['Variante A', 'T1·GA500 = impeller · T2·GA500 = aspas (mismo CERO)'], ['Variante B', 'Un CERO por punto'], ['Datos', 'Bus RS-485 · Modbus (violeta)']] },
     inversor: { n: 'Inversor GA500', s: 'Recibe la energía fija del tablero y entrega al motor tensión y frecuencia variables (0–60 Hz).', f: [['Modelo', 'Yaskawa GA500'], ['Protocolo', 'Modbus RTU · 19 200 8E1']] },
-    potencia: { n: 'Cable de potencia', s: 'Lleva la energía del inversor al motor (pulso naranja).', f: [['Sale de', 'Toma de la caja'], ['Llega a', 'Motor del CERO']] },
+    potencia: { n: 'Cable de potencia', s: 'Lleva la energía del inversor al motor (pulso naranja).', f: [['Sale de', 'Punto de la caja'], ['Llega a', 'Motor del CERO']] },
     wifi: { n: 'Wi-Fi de planta', s: 'Cada 5 min el ESP32 arma un paquete y lo envía; si no hay red lo guarda en su memoria y lo manda después.', f: [['Ventana', '1 paquete cada 5 min'], ['Sin red', 'cola en la memoria flash']] }
   };
   function txO(mir) { return (x, y, a, c) => `<text class="t" x="${x}" y="${y}" ${mir ? `transform="translate(${2 * x},0) scale(-1,1)"` : ''} ${a}>${c}</text>`; }
@@ -243,7 +243,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   /* escena: caja + CERO(s) + señales (sin vela). o = {cj, c (solo un CERO), fail, warn, aviso, lupa, lab, ceroSolo} */
   function escena(o) {
     preguntasCaja = '';
-    // cajaObj: la caja como estaba en el instante del caso (Bandeja), si sus tomas cambiaron después
+    // cajaObj: la caja como estaba en el instante del caso (Bandeja), si sus puntos cambiaron después
     const cj = o.cajaObj ?? (o.cj ? CAJA[o.cj] : null);
     const parts = []; let x0 = 590, x1 = 1600, mirSolo = false;
     const est = c => (o.estF && o.estF[c.code]) || estOf(c);
@@ -413,7 +413,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const apagTxt = apag.length ? ` · ${apagLista} ${apag.length > 1 ? 'apagadas' : 'apagada'}` : '';
     return `<div class="strip"><div><small>Líneas activas</small><b>${LINEAS.filter((l) => l.activa).length}</b><i>de ${LINEAS.length}${apagTxt}</i></div>
     <div><small>Cajas con nodo</small><b>${NODOS.length}</b><i>de ${LINEAS.length * 10} posiciones</i></div>
-    <div><small>CEROS en toma</small><b>${enToma}</b><i>+ ${fuera} fuera de línea</i></div>
+    <div><small>CEROS en punto</small><b>${enToma}</b><i>+ ${fuera} fuera de línea</i></div>
     <div><small>En marcha ahora</small><b class="live">${ALLC.filter(run).length}</b></div>
     <div><small>Paquetes recibidos hoy</small><b class="live">—</b></div></div>`;
   }
@@ -432,7 +432,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   function vistaLinea(L) {
     const filas = L.cajasArr.filter((k) => k.activa).flatMap((cj) => cj.tomas.map((tm) => ({ cj, tm, c: CEROS[tm.cero] })));
     let h = `<div class="plin"><div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
-    h += `<div class="sec">Desglose de la línea ${L.n} · toma, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Toma</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
+    h += `<div class="sec">Desglose de la línea ${L.n} · punto, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Punto</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
       filas.map(({ cj, tm, c }) => `<tr ${c ? `class="ck" data-ficha="cero:${c.code}"` : ''}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code + conM(c.code) : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
     return h;
   }
@@ -442,9 +442,9 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     <div class="sec">${FUERA_NOM[b]} · ${b === 'disp' ? 'reparados, listos para volver a una línea' : 'CEROS en mantenimiento'}</div><div class="lista" style="padding:4px 8px"><table class="tabla"><thead><tr><th>CERO</th><th>Perfil</th><th>Estado</th><th class="r">Horas desde mant.</th><th class="r">Día SAP</th><th>Ubicación (fuente)</th></tr></thead><tbody>${list.map((c) => `<tr class="ck" data-ficha="cero:${c.code}"><td>${c.code}${conM(c.code)}</td><td>${c.perfil}</td><td class="f">${c.bancoEstado}</td><td class="r">${fx(c.hC)}</td><td class="r">${fx(c.dC)}</td><td>${c.lugar} (${c.fuente})</td></tr>`).join('')}</tbody></table></div>`;
   }
   const GUIA = [
-    ['inv', 'Cada toma de la caja tiene un inversor GA500: recibe energía fija del tablero y entrega al motor tensión y frecuencia variables (0–60 Hz).'],
-    ['pow', 'Por el cable de potencia (pulso naranja) baja la energía de la toma al motor del CERO.'],
-    ['mot', 'El motor vertical gira (≈1.700 rpm). En B, por el pin elástico y el reductor 2K baja a 48–52 rpm para las aspas; en A, un segundo motor (toma T2) mueve las aspas.'],
+    ['inv', 'Cada punto de la caja tiene un inversor GA500: recibe energía fija del tablero y entrega al motor tensión y frecuencia variables (0–60 Hz).'],
+    ['pow', 'Por el cable de potencia (pulso naranja) baja la energía del punto al motor del CERO.'],
+    ['mot', 'El motor vertical gira (≈1.700 rpm). En B, por el pin elástico y el reductor 2K baja a 48–52 rpm para las aspas; en A, un segundo motor (punto T2) mueve las aspas.'],
     ['bom', 'Abajo, en la voluta, el impeller empuja el esmalte hacia la válvula y la manguera.'],
     ['man', 'El esmalte sube por la manguera hasta la vela, que lo deja caer sobre las piezas.'],
     ['son', 'La sonda DS18B20 está pegada a la carcasa del motor; la baliza BLE dice dónde está el CERO.'],
@@ -455,7 +455,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     const L = LIN(cj.linea);
     let h = `<div class="row" style="margin-bottom:8px"><button class="btn" data-linea="${L.n}">← Línea ${L.n}</button>
       <button class="btn ${S.guia >= 0 ? 'pri' : ''}" data-guia="${S.guia >= 0 ? 'fin' : '0'}">${S.guia >= 0 ? 'Terminar recorrido' : '▶ Recorrido guiado: cómo funciona'}</button>
-      <span style="flex:1"></span><button class="btn" data-toast="Boceto: Cambiar nodo registra AsignacionNodoCaja">Cambiar nodo</button><button class="btn" data-toast="Boceto: + Toma crea una fila en Tomas">+ Toma</button><button class="btn" data-toast="Boceto: Trasladar sonda cierra y abre AsignacionSondaCero">Trasladar sonda</button></div>`;
+      <span style="flex:1"></span><button class="btn" data-toast="Boceto: Cambiar nodo registra AsignacionNodoCaja">Cambiar nodo</button><button class="btn" data-toast="Boceto: + Punto crea una fila en Puntos">+ Punto</button><button class="btn" data-toast="Boceto: Trasladar sonda cierra y abre AsignacionSondaCero">Trasladar sonda</button></div>`;
     h += `<div class="marco" style="padding:6px"><span class="mt">Caja ${cj.code} · lugar Cúcuta / Líneas / Línea ${L.n} · dibujo oficial</span>${escena({ cj: cj.code, guia: S.guia >= 0, huerf: true, maxh: 'calc(100vh - 290px)' })}</div>`;
     if (S.guia >= 0) h += `<div class="cap"><b>${S.guia + 1}/${GUIA.length}</b><p>${GUIA[S.guia][1]}</p><button class="btn" data-guia="${Math.max(0, S.guia - 1)}">←</button><button class="btn pri" data-guia="${S.guia + 1 < GUIA.length ? S.guia + 1 : 'fin'}">${S.guia + 1 < GUIA.length ? 'Siguiente →' : 'Terminar'}</button></div>`;
     else h += `<div class="row" style="margin-top:8px;color:var(--mute);font-size:11.5px;gap:18px">${leyendaItems()}<span>· clic en cualquier pieza: su ficha técnica</span></div>`;
@@ -487,7 +487,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   function fichaCero(c) {
     return `<div class="fh"><small>Ficha · equipo ${c.tipo}${c.perfil === '—' ? '' : ' · variante ' + c.v}</small><h2>${c.code}${conM(c.code)}</h2><button class="fx" data-cerrar="1" aria-label="Cerrar">×</button></div><div class="fb">
       <div class="row"><span class="chip" style="color:${colEstado(c.estado)};border-color:${colEstado(c.estado)}">${txtEstado(c.estado)}</span><span class="chip">${c.rol}</span>${c.perfil === '—' ? '' : c.doble ? '<span class="chip c">doble motorización</span>' : '<span class="chip">motor único + 2K</span>'}${c.revisar ? '<span class="chip w">revisar antes de usar</span>' : ''}</div>
-      <dl class="kv" style="margin-top:12px"><dt>Lugar</dt><dd>${c.linea ? 'Línea ' + c.linea : c.lugar} <span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd><dt>Caja · toma</dt><dd>${c.caja ? c.caja + ' · T' + c.tomas.join(', T') : '—'}</dd>
+      <dl class="kv" style="margin-top:12px"><dt>Lugar</dt><dd>${c.linea ? 'Línea ' + c.linea : c.lugar} <span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd><dt>Caja · punto</dt><dd>${c.caja ? c.caja + ' · T' + c.tomas.join(', T') : '—'}</dd>
       <dt>Inversor</dt><dd>${c.caja ? c.tomas.map(t => CAJA[c.caja].tomas[t - 1].inv.serie).join(' · ') : '—'}</dd><dt>Sonda</dt><dd>${c.sonda}</dd><dt>Temperatura</dt><dd class="live" data-live="t-${c.code}">${fx(c.temp, 1)} °C</dd><dt>Frecuencia · corriente</dt><dd class="live" data-live="hz-${c.code}">${fx(c.hz, 1)} Hz · ${fx(c.amp, 1)} A</dd>
       <dt>SAP</dt><dd>día ${fx(c.dC)} de ${fx(c.planD)}</dd><dt>Horas desde mant.</dt><dd>${fx(c.hC)} / ${fx(c.planH)} h</dd><dt>Energía del mes</dt><dd>${fx(c.kwhMes)} kWh</dd></dl>
       <div class="row" style="margin-top:12px"><button class="btn pri" data-eq="${c.code}">Ficha completa y vida →</button>${c.caja ? `<button class="btn" data-caja="${c.caja}">Ver su caja</button>` : ''}</div></div>`;
@@ -514,7 +514,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     if (k === 'cero') return CEROS[a] ? fichaCero(CEROS[a]) : '';
     if (k === 'nodo') return CAJA[a] ? fichaNodo(CAJA[a]) : '';
     if (k === 'pz') return fichaPZ(a, b);
-    if (k === 'huerf') return `<div class="fh"><small>Sesión huérfana</small><h2>${a} · T2</h2><button class="fx" data-cerrar="1">×</button></div><div class="fb"><p>El inversor está en marcha pero la toma no tiene equipo asignado. Hay que decir qué CERO está conectado.</p><button class="btn pri" data-tab="bandeja">Resolver en la Bandeja →</button></div>`;
+    if (k === 'huerf') return `<div class="fh"><small>Sesión huérfana</small><h2>${a} · T2</h2><button class="fx" data-cerrar="1">×</button></div><div class="fb"><p>El inversor está en marcha pero el punto no tiene equipo asignado. Hay que decir qué CERO está conectado.</p><button class="btn pri" data-tab="bandeja">Resolver en la Bandeja →</button></div>`;
     return '';
   }
 

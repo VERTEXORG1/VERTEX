@@ -1,7 +1,7 @@
 import { DEMO_MODE } from '../../../shared/api';
 import { ErrorAdmin, llamarAdmin } from '../adminApi';
 
-/* "Cambió de estado" por toma y cortes de energía (F04, punto 2). Horas en UTC (ISO); se muestran en hora de Colombia. */
+/* "Cambió de estado" por punto y cortes de energía (F04, punto 2). Horas en UTC (ISO); se muestran en hora de Colombia. */
 
 export type TipoCambio = 'SIN_DATOS' | 'SONDA' | 'REEMPLAZADO';
 export type EstadoCambio = 'PENDIENTE' | 'CLASIFICADO' | 'CERRADO';
@@ -89,7 +89,7 @@ export const TEXTO_TIPO: Record<TipoCambio, string> = {
 
 const VACIA: ListaCambios = { pendientes_total: 0, referencia: null, clave_min: 30, pendientes: [], historial: [], cortes: [] };
 
-/** Revisa las tomas y trae la lista (la consola nunca se ve en la demo: ahí queda vacía) */
+/** Revisa los puntos y trae la lista (la consola nunca se ve en la demo: ahí queda vacía) */
 export const leerCambios = (): Promise<ListaCambios> => (DEMO_MODE ? Promise.resolve(VACIA) : llamarAdmin<ListaCambios>('/api/admin/cambios-estado'));
 
 export const clasificarCambio = (id: number, motivo: MotivoCambio, nota: string) =>

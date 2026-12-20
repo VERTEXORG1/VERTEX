@@ -47,7 +47,7 @@ export interface FilaToma {
   caja_codigo: string | null;
   sistema_codigo: string | null;
   inversor_num: number | null;
-  /** Posicion del inversor en su caja (la «toma» de la pantalla) */
+  /** Posicion del inversor en su caja (el «punto» de la pantalla) */
   toma: number | null;
   inversor_modelo: string | null;
   inversor_serie: string | null;

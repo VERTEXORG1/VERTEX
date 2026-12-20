@@ -28,7 +28,7 @@ interface Props {
   arbol: ArbolData;
   /** Planta completa (solo la lee el administrador); null: se arma con lo que trae el árbol */
   planta: LineaPlanta[] | null;
-  /** Toma de cada CERO (GET /api/equipos); null si no llegó */
+  /** Punto de cada CERO (GET /api/equipos); null si no llegó */
   equipos?: EquipoArbol[] | null;
   /** GET /api/periodo/momento de cada línea (calendario, CEROS y cajas activos en el período); null: sin dato */
   momentos?: Record<number, Momento> | null;
@@ -135,7 +135,7 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
 
   const alClic = (ev: React.MouseEvent<HTMLDivElement>) => {
     const t = ev.target as HTMLElement;
-    if (t.closest('[data-nada]')) return; // toma sin CERO: el clic no lleva a ningún lado
+    if (t.closest('[data-nada]')) return; // punto sin CERO: el clic no lleva a ningún lado
     const g = t.closest(CLAVES) as HTMLElement | null;
     if (!g) return;
     const d = g.dataset;

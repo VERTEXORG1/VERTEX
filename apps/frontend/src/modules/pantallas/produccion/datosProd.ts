@@ -1,4 +1,5 @@
 import type { FilaFlujo, RespuestaProduccion } from '../../../contracts/produccion';
+import { diaCol, diaColIso } from '../comun/tiempo';
 
 export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
 export const SUBS_PROD: [string, string][] = [['flujo', 'Flujo'], ['cal', 'Calendario'], ['pegar', 'Pegar programa'], ['editar', 'Programación por mes']];
@@ -19,8 +20,7 @@ export function mesNombre(mes: string): string {
 
 /** AAAA-MM-DD en Colombia (UTC−5) de un instante ISO; '' si no es válido */
 export function isoDia(v: string | null): string {
-  const t = v ? Date.parse(v) : NaN;
-  return Number.isNaN(t) ? '' : new Date(t - 5 * 3600_000).toISOString().slice(0, 10);
+  return diaColIso(v);
 }
 
 /** Día del mes (1…diasMes) de un instante, recortado al mes 'AAAA-MM'; null si no es válido */
@@ -33,7 +33,7 @@ export function diaEnMes(v: string, mes: string, diasMes: number): number | null
 
 /** Día de hoy en Colombia si cae en el mes 'AAAA-MM'; si no, null */
 export function hoyEnMes(mes: string, ahora = Date.now()): number | null {
-  const d = new Date(ahora - 5 * 3600_000).toISOString();
+  const d = diaCol(ahora);
   return d.slice(0, 7) === mes ? Number(d.slice(8, 10)) : null;
 }
 

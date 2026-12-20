@@ -62,7 +62,7 @@ describe('GET /api/series', () => {
     expect(r.puntosInversor.mock.calls[0][5]).toBe(60);
     expect(pasoParaRango(d('2026-07-01T00:00:00Z'), d('2026-07-05T00:00:00Z'))).toBe(15);
   });
-  it('avisa si el CERO no tiene toma', async () => {
+  it('avisa si el CERO no tiene punto', async () => {
     r.tomasDelCero.mockResolvedValue([]);
     const res = await request(app).get(url).set('Authorization', token);
     expect(res.body.puntos).toEqual([]);

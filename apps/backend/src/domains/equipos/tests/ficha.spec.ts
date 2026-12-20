@@ -51,7 +51,7 @@ describe('leerFicha', () => {
     expect(buscarCero).not.toHaveBeenCalled();
   });
 
-  it('vigencias: motor con sonda y toma por motor_id/funcion; motor sin sonda ni toma = null', async () => {
+  it('vigencias: motor con sonda y punto por motor_id/funcion; motor sin sonda ni punto = null', async () => {
     const motor = (id: number, fn: number, nombre: string) => ({
       motor_id: id, funcion_motor_id: fn, funcion: nombre, codigo: `M-${id}`, modelo: 'X', marca: null, fabricante: 'WEG',
       potencia_kw: 5.5, corriente_nominal_a: null, voltaje_nominal_v: null, frecuencia_nominal_hz: null, rpm_nominal: null,
@@ -118,7 +118,7 @@ describe('leerFicha', () => {
     expect(r.serie).toEqual([{ t: '2026-12-10T14:00:00.000Z', frecuenciaHz: 50, corrienteA: 2, potenciaKw: 1, temperaturaC: 50, segMarcha: 300 }]);
   });
 
-  it('seriesMotor: sin toma conocida, «Motor n» con varios y «Motor» con uno; sin lecturas = []', async () => {
+  it('seriesMotor: sin punto conocido, «Motor n» con varios y «Motor» con uno; sin lecturas = []', async () => {
     const pt = (inv: number) => ({ inversor_num: inv, t: D('2026-12-10T14:00:00Z'), frec_hz: null, corr_a: null, pot_kw: null, temp_c: null, seg_marcha: null });
     leerFichaRepo.mockResolvedValue({ ...vacio(), serieMotor: [pt(9), pt(7)] });
     const r = await leerFicha('CERO-011', {}, AHORA);

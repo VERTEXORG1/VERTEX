@@ -7,7 +7,7 @@ const ACTIVAS_POR_LINEA: Record<number, number> = { 1: 5, 2: 7, 3: 3, 4: 6, 5: 8
 const dos = (n: number) => String(n).padStart(2, '0');
 const hex4 = (n: number) => (n % 65536).toString(16).toUpperCase().padStart(4, '0');
 
-/** Variedad de la demo (por caja y toma): tomas sin CERO ni inversor, sin sonda, y sondas con datos irregulares (el campo solo existe aquí) */
+/** Variedad de la demo (por caja y toma): puntos sin CERO ni inversor, sin sonda, y sondas con datos irregulares (el campo solo existe aquí) */
 const SIN_CERO = new Set(['L1-C04#2', 'L3-C03#1', 'L3-C03#2', 'L5-C02#1', 'L6-C04#2']);
 const SIN_SONDA = new Set(['L1-C02#2', 'L2-C03#2', 'L4-C02#1', 'L5-C05#2']);
 const IRREGULAR = new Set(['L1-C03#2', 'L2-C03#1']);

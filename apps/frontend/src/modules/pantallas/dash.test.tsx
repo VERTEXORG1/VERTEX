@@ -284,9 +284,9 @@ describe('pestaña Dashboard', () => {
     expect(celdas.some((t) => t!.includes('07:30') && t!.includes('15:30'))).toBe(true);
   });
 
-  it('selector de toma si hay dos tomas; elegir T2 vuelve a consultar con inversor_num=12', async () => {
+  it('selector de punto si hay dos puntos; elegir T2 vuelve a consultar con inversor_num=12', async () => {
     render(<Montaje inicial="CERO-011" />);
-    const grupo = await screen.findByRole('group', { name: 'Toma' });
+    const grupo = await screen.findByRole('group', { name: 'Punto' });
     fireEvent.click(within(grupo).getByText(/^T2/));
     await waitFor(() => expect(llamadas.some((u) => u.includes('inversor_num=12'))).toBe(true));
   });

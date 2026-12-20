@@ -52,8 +52,8 @@ function Senal({ clase, e, hover, children }: SenalProps) {
 }
 
 /**
- * Figura de la caja (cuadro B del boceto D4), generada con los datos: nodo ESP32 arriba y una columna por toma
- * (Inversor → Motor "M" → Sonda). Lo que falta en una toma se dibuja vacío con "—". Con dos tomas mide 680 × 562.
+ * Figura de la caja (cuadro B del boceto D4), generada con los datos: nodo ESP32 arriba y una columna por punto
+ * (Inversor → Motor "M" → Sonda). Lo que falta en un punto se dibuja vacío con "—". Con dos puntos mide 680 × 562.
  */
 export function Figura({ caja, sel, onSel }: FiguraProps) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -80,7 +80,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
   const eligeNodo = () => onSel({ tipo: 'nodo' });
   const nodoSel = sel.tipo === 'nodo';
 
-  // Cables de la cinta: uno por toma y uno del ESP32 (se corre a la derecha si choca con el de una toma)
+  // Cables de la cinta: uno por punto y uno del ESP32 (se corre a la derecha si choca con el de un punto)
   const cables: { x: number; etiqueta: string; ancho: number }[] = tomas.map((t, i) => ({ x: 40 + 300 * i + 140, etiqueta: `T${t.toma}`, ancho: 19.2 }));
   let xEsp = cx;
   if (cables.some((c) => Math.abs(c.x - xEsp) < 12)) xEsp += 70;
@@ -88,7 +88,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
   cables.sort((a, b) => a.x - b.x);
 
   return (
-    <svg className={styles.fig} width={FW} height="562" viewBox={`0 0 ${FW} 562`} preserveAspectRatio="xMinYMin meet" role="img" aria-label={`Figura de la caja ${caja.caja}: nodo, ${n} tomas con inversor, motor y sonda`}>
+    <svg className={styles.fig} width={FW} height="562" viewBox={`0 0 ${FW} 562`} preserveAspectRatio="xMinYMin meet" role="img" aria-label={`Figura de la caja ${caja.caja}: nodo, ${n} puntos con inversor, motor y sonda`}>
       <defs>
         <clipPath id={`c${uid}`}>
           <rect x="2" y="508" width={CW - 4} height="24" />
@@ -146,7 +146,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
         <path d={`M20 40l7-3.5v7zM${derecha + 12} 40l-7-3.5v7z`} fill="#37576A" />
       </g>
       <rect x={cx - 76} y="32" width="152" height="16" fill="#E8EEF3" />
-      <text x={cx} y="44" textAnchor="middle" className={styles.mono11} fill="#37576A">{`CAJA · ${n} ${n === 1 ? 'TOMA' : 'TOMAS'}`}</text>
+      <text x={cx} y="44" textAnchor="middle" className={styles.mono11} fill="#37576A">{`CAJA · ${n} ${n === 1 ? 'PUNTO' : 'PUNTOS'}`}</text>
       <polygon points={`${derecha},70 ${derecha + 12},82 ${derecha + 12},462 ${derecha},450`} fill="#0B3947" />
       <polygon points={`20,450 32,462 ${derecha + 12},462 ${derecha},450`} fill="#072A35" />
       <rect x="20" y="70" width={boxW} height="380" fill="#0F4C5F" stroke="#072A35" strokeWidth="2" />
@@ -155,11 +155,11 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       <text x="38" y="104" style={{ font: '700 24px var(--mono)', fill: '#F2FAFC' }}>
         {caja.caja}
       </text>
-      <text x={derecha - 18} y="100" textAnchor="end" fontSize="11.5" fill="#D7EBF1">{`${caja.tomas_activas} de ${n} tomas · clic en un punto para elegir`}</text>
+      <text x={derecha - 18} y="100" textAnchor="end" fontSize="11.5" fill="#D7EBF1">{`${caja.tomas_activas} de ${n} puntos · clic en un punto para elegir`}</text>
 
       {/* nodo ESP32 */}
       <g className={`${styles.h} ${styles.pt}`} tabIndex={0} role="button" aria-label="Elegir el nodo ESP32" onClick={eligeNodo} onKeyDown={tecla(eligeNodo)} {...hv('esp')}>
-        <title>Nodo ESP32: recibe los datos de los inversores, consulta a cada sonda («toma lista») y recibe su lectura.</title>
+        <title>Nodo ESP32: recibe los datos de los inversores, consulta a cada sonda («punto listo») y recibe su lectura.</title>
         <rect x={cx - 92} y="128" width="184" height="58" fill="#0A3A49" stroke={hayNodo ? (nodoSel ? '#6FE0EE' : '#12DCEE') : '#6D8797'} strokeWidth={nodoSel ? 3 : 1.5} strokeDasharray={hayNodo ? undefined : '6 4'} />
         <use href="#i-chip" x={cx - 82} y="140" width="22" height="22" style={{ color: '#9FE9F2' }} />
         <text x={cx - 52} y="147" className={styles.mono10} fill="#A9C9D3">
@@ -174,7 +174,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
         </text>
       </g>
 
-      {/* barra de datos del nodo hacia las tomas */}
+      {/* barra de datos del nodo hacia los puntos */}
       {n > 0 && (
         <>
           <path d={`M${cx} 186V200M${40 + 140} 200H${40 + 300 * (n - 1) + 140}${tomas.map((_, i) => `M${180 + 300 * i} 200V206`).join('')}`} stroke="#12DCEE" strokeWidth="2" strokeDasharray="6 5" fill="none" />
@@ -186,11 +186,11 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       )}
       {n === 0 && (
         <text x={cx} y="280" textAnchor="middle" fontSize="13" fill="#D7EBF1">
-          Sin tomas · agrega una con «+ Toma»
+          Sin puntos · agrega uno con «+ Punto»
         </text>
       )}
 
-      {/* tomas */}
+      {/* puntos */}
       {tomas.map((t, i) => {
         const x0 = 40 + 300 * i;
         const ts = t.toma;
@@ -204,14 +204,14 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
           <g key={ts}>
             <rect x={x0} y="214" width="280" height="206" fill="#0B3F4F" stroke="#072A35" strokeWidth="1.5" />
             <rect x={x0} y="214" width="280" height="3" fill="#1C7088" />
-            <text x={x0 + 16} y="239" className={styles.mono11b} style={{ fill: '#9FE9F2' }}>{`TOMA ${ts}`}</text>
+            <text x={x0 + 16} y="239" className={styles.mono11b} style={{ fill: '#9FE9F2' }}>{`PUNTO ${ts}`}</text>
             <text x={x0 + 16} y="257" fontSize="11" fill="#9CC7D2">
               alimentación → motor
             </text>
 
             {/* inversor */}
             <g className={styles.h} {...hv(`inv${i}`)}>
-              <title>{`Inversor de la toma ${ts}: envía sus señales al ESP32 (datos) y recibe la señal del motor.`}</title>
+              <title>{`Inversor del punto ${ts}: envía sus señales al ESP32 (datos) y recibe la señal del motor.`}</title>
               <rect x={x0 + 36} y="284" width="84" height="40" fill={t.inversor ? '#0A3A49' : 'none'} stroke={t.inversor ? (selInv ? '#12DCEE' : '#2E7A8F') : '#6D8797'} strokeWidth={selInv ? 2.5 : 1.2} strokeDasharray={t.inversor ? undefined : '5 4'} />
               <text x={x0 + 78} y="301" fontSize="12.5" fontWeight="700" fill={t.inversor ? '#fff' : '#9CC7D2'} textAnchor="middle">
                 Inversor
@@ -221,8 +221,8 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
               </text>
             </g>
             <path d={`M${x0 + 120} 304H${x0 + 174}`} stroke="#6FA8BC" strokeWidth="2" strokeDasharray="6 5" fill="none" />
-            <Punto cx={x0 + 36} cy={304} lleno={selInv} etiqueta={`Elegir entrada del inversor de la toma ${ts}`} onElegir={eligeInv} />
-            <Punto cx={x0 + 120} cy={304} lleno={selInv} etiqueta={`Elegir salida del inversor de la toma ${ts}`} onElegir={eligeInv} />
+            <Punto cx={x0 + 36} cy={304} lleno={selInv} etiqueta={`Elegir entrada del inversor del punto ${ts}`} onElegir={eligeInv} />
+            <Punto cx={x0 + 120} cy={304} lleno={selInv} etiqueta={`Elegir salida del inversor del punto ${ts}`} onElegir={eligeInv} />
 
             {/* motor (CERO) */}
             <path d={`M${x0 + 206} 336V356`} stroke="#6FA8BC" strokeWidth="2" fill="none" />
@@ -232,8 +232,8 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
                 <polygon points={`${x0 + 206},262 ${x0 + 199},250 ${x0 + 213},250`} fill="#12DCEE" />
               </>
             )}
-            <g className={`${styles.pt} ${styles.mot} ${styles.h}`} tabIndex={0} role="button" aria-label={t.cero ? `Elegir motor ${t.cero}` : `Elegir el motor de la toma ${ts} (sin CERO)`} onClick={eligeCero} onKeyDown={tecla(eligeCero)} {...hv(`mot${i}`)}>
-              <title>{t.cero ? `Motor ${t.cero}: envía su señal al inversor y su calor a la sonda.` : `Toma ${ts}: sin CERO asignado.`}</title>
+            <g className={`${styles.pt} ${styles.mot} ${styles.h}`} tabIndex={0} role="button" aria-label={t.cero ? `Elegir motor ${t.cero}` : `Elegir el motor del punto ${ts} (sin CERO)`} onClick={eligeCero} onKeyDown={tecla(eligeCero)} {...hv(`mot${i}`)}>
+              <title>{t.cero ? `Motor ${t.cero}: envía su señal al inversor y su calor a la sonda.` : `Punto ${ts}: sin CERO asignado.`}</title>
               <circle className={styles.hit} cx={x0 + 206} cy="304" r="38" />
               <circle
                 cx={x0 + 206}
@@ -251,12 +251,12 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
                 {t.cero ?? '—'}
               </text>
             </g>
-            <Punto cx={x0 + 174} cy={304} lleno={selCero} etiqueta={`Elegir conexión del motor ${t.cero ?? `de la toma ${ts}`}`} onElegir={eligeCero} />
+            <Punto cx={x0 + 174} cy={304} lleno={selCero} etiqueta={`Elegir conexión del motor ${t.cero ?? `del punto ${ts}`}`} onElegir={eligeCero} />
 
             {/* sonda */}
-            <Punto cx={x0 + 206} cy={356} lleno={selSon} etiqueta={`Elegir conexión de la sonda de la toma ${ts}`} onElegir={eligeSon} />
+            <Punto cx={x0 + 206} cy={356} lleno={selSon} etiqueta={`Elegir conexión de la sonda del punto ${ts}`} onElegir={eligeSon} />
             <g className={styles.h} {...hv(`son${i}`)}>
-              <title>{`Sonda de la toma ${ts}: recibe la temperatura del motor y responde al ESP32 con la lectura cuando éste consulta («toma lista»).`}</title>
+              <title>{`Sonda del punto ${ts}: recibe la temperatura del motor y responde al ESP32 con la lectura cuando éste consulta («punto listo»).`}</title>
               <rect x={x0 + 166} y="364" width="80" height="26" fill={t.sonda ? '#0A3A49' : 'none'} stroke={t.sonda ? (selSon ? '#12DCEE' : '#2E7A8F') : '#6D8797'} strokeWidth={selSon ? 2.5 : 1.2} strokeDasharray={t.sonda ? undefined : '5 4'} />
               <use href="#i-sonda" x={x0 + 174} y="370" width="14" height="14" style={{ color: '#9FE9F2' }} />
               <text x={x0 + 194} y="382" fontSize="12.5" fontWeight="700" fill={t.sonda ? '#fff' : '#9CC7D2'}>
@@ -356,7 +356,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
             cy={377}
             lleno={mismaSeleccion(sel, { tipo: 'sonda', toma: t.toma })}
             trazo="#F0B24A"
-            etiqueta={`Elegir conexión de consulta del ESP32 a la sonda de la toma ${t.toma}`}
+            etiqueta={`Elegir conexión de consulta del ESP32 a la sonda del punto ${t.toma}`}
             onElegir={() => onSel({ tipo: 'sonda', toma: t.toma })}
           />
         );

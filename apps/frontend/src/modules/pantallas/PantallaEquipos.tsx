@@ -32,7 +32,7 @@ interface Props {
   cero: string | null;
   /** Planta completa (solo la lee el administrador); null: se arma con lo que trae el árbol */
   planta?: LineaPlanta[] | null;
-  /** Toma de cada CERO (GET /api/equipos); null si no llegó */
+  /** Punto de cada CERO (GET /api/equipos); null si no llegó */
   equipos?: EquipoArbol[] | null;
   /** GET /api/periodo/momento de la línea del CERO: horas en marcha y lote en el período */
   momento?: Momento | null;

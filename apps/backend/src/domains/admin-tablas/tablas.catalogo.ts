@@ -15,7 +15,7 @@ export const TAB_SEC: SectorDef[] = [
       ["ModelosInversor","Marca y modelo (GA500, «Por confirmar»)","VAE",0],
       ["MapaRegistrosInversor","Registro Modbus por modelo y variable","H",0],
       ["CodigosFalla","Fallas y alarmas por modelo de inversor","VAE",0],
-      ["Inversores","Cada inversor = una toma de la caja (serie, dirección Modbus)","VAE",0],
+      ["Inversores","Cada inversor = un punto de la caja (serie, dirección Modbus)","VAE",0],
       ["Umbrales","Aviso, paro, histéresis por modelo o inversor","H",0],
       ["Sondas","Sondas DS18B20 (huella de 64 bits)","VAE",0],
       ["LecturasInversor5min","Lecturas del inversor cada 5 min (solo ver)","V",1],

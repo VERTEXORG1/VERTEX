@@ -21,7 +21,7 @@ const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', to
 
 const caso = (o: Partial<CasoBandeja>): CasoBandeja => ({
   id: 'PA:1', origen: 'PARO', tipo: 'paro', grupo: 'paro', grafica: 'arranque', instante: '2026-07-10T15:05:00Z', fin: null,
-  titulo: 'Paro sin causa: CERO-015', detalle: 'Falla oC · 23 min', cabecera: 'Sobrecorriente', linea: 2, caja: 'L2-C01', cero: 'CERO-015', posicion_en_caja: 1, inversor_num: 11, rol: 'BOMBA',
+  titulo: 'Paro sin causa: CERO-015', detalle: 'Falla oC · 23 min', cabecera: 'Sobrecorriente', linea: 2, caja: 'L2-C01', cero: 'CERO-015', posicion_en_caja: 1, punto: 1, inversor_num: 11, rol: 'BOMBA',
   resuelto: false, prioridad: null, minutosParo: 23, causaSugeridaId: 1, causaId: null, refuerzos: null, frecuencia: null, lote: null,
   costo: { m2Perdidos: null, precioM2: null, total: null }, ...o,
 });

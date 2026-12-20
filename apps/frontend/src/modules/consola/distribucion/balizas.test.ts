@@ -23,7 +23,7 @@ describe('balizas (inversor asignado y sin sonda)', () => {
     } as LineaPlanta,
   ];
 
-  it('solo las tomas con inversor y sin sonda, en cajas activas con nodo', () => {
+  it('solo los puntos con inversor y sin sonda, en cajas activas con nodo', () => {
     const b = balizasDe(lineas);
     expect(b.map((x) => [x.caja.caja, x.tomas])).toEqual([
       ['L2-C02', [1]],
@@ -32,7 +32,7 @@ describe('balizas (inversor asignado y sin sonda)', () => {
     expect(totalBalizas(b)).toBe(3);
   });
 
-  it('nodo completo cuando todas sus tomas tienen la baliza', () => {
+  it('nodo completo cuando todos sus puntos tienen la baliza', () => {
     const [una, dos] = balizasDe(lineas);
     expect(nodoCompleto(una)).toBe(false);
     expect(nodoCompleto(dos)).toBe(true);

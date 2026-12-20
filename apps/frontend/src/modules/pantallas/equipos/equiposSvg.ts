@@ -12,7 +12,7 @@ import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, fechaHoraCorta, lugaresDe, modeloMotor, motorDe, num, rolDe, textoFechas } from './datosEquipos';
 
 export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['toma', 'Baliza, rol y lugar']];
-const HILO_EQ = ['Toma 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
+const HILO_EQ = ['Tablero 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
 
 export interface EstadoEq {
   /** CERO elegido en el árbol */
@@ -124,7 +124,7 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       return (m ? fila(n, mod === '—' ? sin : esc(mod), o(m.serie), m.desde) : de(n))
         + fila('Placa del motor', placaH(m?.placa), m?.placaVerificada === true ? '<span class="chip ok">verificada</span>' : '—')
         + (rol === 'aspa' ? de('Reductor', 'Caja del aspa') : doble ? '' : de('Reductor 2K', F ? 'Sí · 2K' : '—'))
-        + fila('Caja', t?.cajaCodigo ? `Toma ${esc(t.toma ?? '—')}` : F ? 'sin caja' : '—', t?.cajaCodigo ? esc(t.cajaCodigo) : '—', t?.desde)
+        + fila('Caja', t?.cajaCodigo ? `Punto ${esc(t.toma ?? '—')}` : F ? 'sin caja' : '—', t?.cajaCodigo ? esc(t.cajaCodigo) : '—', t?.desde)
         + fila('Inversor', inv?.modelo ? esc(inv.modelo) : t ? sin : '—', inv ? o(inv.serie) : '—', inv ? t.desde : null)
         + (suyas.length ? suyas.map((x) => fila(x.hasta ? 'Sonda anterior' : 'Sonda', x.hasta ? 'hasta ' + fechaCorta(x.hasta) : 'actual', esc(x.numero), x.desde)).join('') : fila('Sonda', sin, sin));
     };

@@ -80,7 +80,7 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
     expect(container.querySelector('.chip.ok')).toBeNull();
     const filas = () => [...container.querySelectorAll('.tcomp tbody tr')].map((r) => [...r.children].slice(0, 3).map((x) => x.textContent));
     const sr = 'sin registrar';
-    expect(filas()).toEqual([['Motor de la bomba', 'MARCAX ZX-90', 'S1'], ['Placa del motor', 'P-480', '—'], ['Reductor 2K', 'Sí · 2K', sr], ['Caja', 'Toma 1', 'L2-C01'], ['Inversor', 'GA500', 'GA5-1'], ['Sonda', 'actual', 'SONDA-77'],
+    expect(filas()).toEqual([['Motor de la bomba', 'MARCAX ZX-90', 'S1'], ['Placa del motor', 'P-480', '—'], ['Reductor 2K', 'Sí · 2K', sr], ['Caja', 'Punto 1', 'L2-C01'], ['Inversor', 'GA500', 'GA5-1'], ['Sonda', 'actual', 'SONDA-77'],
       ['Cuerpo de bomba', sr, sr], ['Impeller', sr, sr], ['Rodamientos', sr, sr], ['Sellos', sr, sr], ['Postdata', 'Este CERO no tiene', '—']]);
   });
   it('Componentes: una pieza asignada sale con su serie, aunque su tipo no esté en la lista', () => {
@@ -227,7 +227,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     // Un pulso hacia la línea por el CERO activo (CERO-015); el inactivo (CERO-017) queda quieto
     const lin = container.querySelector('svg[aria-label="Esquema de la línea 2"]')!;
     expect(lin.querySelectorAll('.pulse')).toHaveLength(1);
-    expect(lin.querySelectorAll('g.rot')).toHaveLength(2); // su motor del esquema + el de la toma en la caja
+    expect(lin.querySelectorAll('g.rot')).toHaveLength(2); // su motor del esquema + el del punto en la caja
   });
 
   it('trabajó en el período pero está parado al cierre: sin pulso ni giro; el Wi-Fi de la caja sigue (envía)', () => {
@@ -297,9 +297,9 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     expect(container.querySelector('[data-caja="L2-C01"]')).toBeTruthy();
   });
 
-  it('vista de línea: dibujo y desglose con caja, toma, CERO, inversor y sonda; la ficha se abre desde la fila', () => {
+  it('vista de línea: dibujo y desglose con caja, punto, CERO, inversor y sonda; la ficha se abre desde la fila', () => {
     const { container } = ver({ ...SIN_SELECCION, linea: 2 });
-    expect(screen.getByText('Desglose de la línea 2 · toma, inversor, sonda y caja de cada CERO')).toBeTruthy();
+    expect(screen.getByText('Desglose de la línea 2 · punto, inversor, sonda y caja de cada CERO')).toBeTruthy();
     const fila = container.querySelector('tr[data-ficha="cero:CERO-015"]') as HTMLElement;
     expect(fila.textContent).toContain('GA500 · GA5-2007');
     expect(fila.textContent).toContain('S1');
@@ -322,7 +322,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
 
   it('con un CERO elegido muestra su línea y marca (parpadea) su caja; uno de banco muestra el banco', () => {
     const { container, unmount } = ver({ ...SIN_SELECCION, linea: 2, cero: 'CERO-015' });
-    expect(screen.getByText('Desglose de la línea 2 · toma, inversor, sonda y caja de cada CERO')).toBeTruthy();
+    expect(screen.getByText('Desglose de la línea 2 · punto, inversor, sonda y caja de cada CERO')).toBeTruthy();
     expect(container.querySelector('.cj.parpa[data-caja="L2-C01"]')).toBeTruthy();
     unmount();
     ver({ ...SIN_SELECCION, banco: 'BANCO_1', cero: 'CERO-041' });

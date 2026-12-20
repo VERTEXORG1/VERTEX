@@ -36,7 +36,7 @@ const limpiarMac = (v: string) => v.replace(/[:-]/g, '').toUpperCase();
 /**
  * Activa una caja apagada, o anexa un nodo a una caja activa sin nodo. Llama a la API en este orden:
  * activar (si estaba apagada), PATCH caja, POST cajas/:c/nodo (reemplaza el ESP32 de la caja), POST nodos (fecha e
- * intervalo del ESP32 ya asignado) y, por cada toma con serie, POST inversores y POST tomas/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
+ * intervalo del ESP32 ya asignado) y, por cada punto con serie, POST inversores y POST tomas/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
  */
 export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }: FormularioActivarProps) {
   const id = useId();
@@ -166,7 +166,7 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
 
         {!cambiar && tomas.map((t) => (
           <fieldset key={t.toma} className={styles.grupo}>
-            <legend>{`TOMA ${t.toma}`}</legend>
+            <legend>{`PUNTO ${t.toma}`}</legend>
             <div className={styles.rejilla}>
               <div>
                 <label htmlFor={`${id}-mod${t.toma}`} className={styles.etiqueta}>

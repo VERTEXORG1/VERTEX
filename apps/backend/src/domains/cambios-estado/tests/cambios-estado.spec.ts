@@ -44,7 +44,7 @@ describe('seguridad (D1)', () => {
 });
 
 describe('GET /api/admin/cambios-estado', () => {
-  it('revisa las tomas y devuelve pendientes, historial y cortes', async () => {
+  it('revisa los puntos y devuelve pendientes, historial y cortes', async () => {
     const r = await request(app).get('/api/admin/cambios-estado').set(admin);
     expect(r.status).toBe(200);
     expect(ejecutarSp.mock.calls.map((c) => c[0])).toEqual(['bandeja.detectar_cambios_estado', 'bandeja.listar_consola_bandeja']);

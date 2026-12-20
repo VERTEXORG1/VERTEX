@@ -9,7 +9,7 @@ const sinEscritura = <T>(): Promise<T> => Promise.reject(new ErrorAdmin('Solo le
 
 const conConfirmacion = (c?: Confirmacion) => (c ? { confirmar_traslado: true, password_actual: c.password_actual } : {});
 
-/** Las 6 líneas con sus 10 cajas (activas y apagadas), tomas, CERO y sondas */
+/** Las 6 líneas con sus 10 cajas (activas y apagadas), puntos, CERO y sondas */
 export const leerPlanta = (): Promise<LineaPlanta[]> =>
   DEMO_MODE ? Promise.resolve(plantaDemo()) : llamarAdmin<{ lineas: LineaPlanta[] }>('/api/admin/distribucion').then((r) => r.lineas);
 

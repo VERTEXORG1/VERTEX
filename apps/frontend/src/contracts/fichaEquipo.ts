@@ -1,4 +1,4 @@
-/** GET /api/equipos/:cero/ficha?desde&hasta: ficha de un CERO (motores, sondas, toma, lugar, señales y mantenimiento) */
+/** GET /api/equipos/:cero/ficha?desde&hasta: ficha de un CERO (motores, sondas, punto, lugar, señales y mantenimiento) */
 export interface FichaMotor {
   funcion: string;
   motorId: number;

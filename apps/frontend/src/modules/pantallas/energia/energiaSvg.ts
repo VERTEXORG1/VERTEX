@@ -9,7 +9,7 @@
 import type { EnergiaCero, LoteOpcion, PrecioProducto, RespuestaEnergia } from '../../../contracts/energia';
 import { conM } from '../motores';
 import { SIN_PERMISO } from '../../auth/permisos';
-import { OFFSET_COLOMBIA_MS } from '../../../shared/hora/horaColombia';
+import { mesCol } from '../comun/tiempo';
 import {
   LCOLV, MAX_SEGS, MAX_SERIES, MESES_CORTOS, cerosDeLinea, diaCol, diaMes, etiquetaMes, filaInforme, filaOport, lineasDe, mesDePeriodo, mesesMedidores, nombreMes, posMes, suma,
 } from './datosEnergia';
@@ -81,8 +81,7 @@ export function crearEnergia(R: RespuestaEnergia, E: EstadoEnergia) {
     }
     const t = Date.parse(R.desde);
     if (Number.isNaN(t)) return false;
-    const mes = (ms: number) => new Date(ms - OFFSET_COLOMBIA_MS).toISOString().slice(0, 7);
-    return mes(t) === mes(Date.now());
+    return mesCol(t) === mesCol(Date.now());
   }
 
   /* Equipos por tipo (enPanel / CAT_EN del boceto): CEROS de R.equipos o de flujo.ceros; el resto solo si R.equipos lo trae */

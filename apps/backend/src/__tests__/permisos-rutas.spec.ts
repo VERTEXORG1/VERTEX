@@ -16,7 +16,7 @@ const { mockControlador } = vi.hoisted(() => {
 vi.mock('../domains/bandeja/bandeja.controller', () => mockControlador(['getBandeja', 'getSerie', 'postGestionar']));
 vi.mock('../domains/mantenimiento/mantenimiento.controller', () => mockControlador(['getMantenimiento', 'getKpi', 'getKpiTendencia', 'getPlantillaSap', 'postOrdenesSap', 'postValidarHojaRepuestos', 'postHojaRepuestos']));
 vi.mock('../domains/produccion/produccion.controller', () =>
-  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'validarM2', 'validarCierre', 'validarConfig',
+  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'exigirClave', 'validarM2', 'validarCierre', 'validarConfig',
     'postPrograma', 'putPrograma', 'postAccion', 'postCierre', 'putM2', 'getConfig', 'putConfig']));
 vi.mock('../domains/produccion/vista.controller', () => mockControlador(['getVistaProduccion', 'getDetalleLote']));
 vi.mock('../domains/energia/energia.controller', () => mockControlador(['getVistaEnergia', 'putPrecioProducto', 'putTarifa']));

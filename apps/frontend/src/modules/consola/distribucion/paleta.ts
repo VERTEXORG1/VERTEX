@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 
 /**
- * Paletas de la caja 2.5D: claras (la cabecera, el cuerpo y la franja del nodo ya no pesan) y solo los recuadros de las tomas
+ * Paletas de la caja 2.5D: claras (la cabecera, el cuerpo y la franja del nodo ya no pesan) y solo los recuadros de los puntos
  * (`celda`) quedan oscuros, con los mismos valores del boceto. Con nodo: azul petróleo muy claro. Sin nodo: gris azulado claro.
  */
 export const PALETA = {

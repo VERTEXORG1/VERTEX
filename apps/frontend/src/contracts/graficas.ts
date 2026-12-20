@@ -57,8 +57,8 @@ export type Operacion = 'avg' | 'max' | 'min' | 'sum' | 'last';
  *  hcal    mantenimiento.CicloEquipo.dias_ciclo × 24, last C (ref 2160 «SAP 90 d × 24 h»)
  *  hh      IntervencionPersonal.horas por la fecha de su intervención, sum CKLP
  * Pertenencia de equipos/nodos al ámbito (en cada lectura, no la foto de hoy):
- *  C: LI5.equipo_num = el del CERO; sus variables de nodo = nodo de la caja de la toma donde se leyó.
- *  T: equipo con Equipos.tramo_id = el tramo.   K: tomas de la caja (Tomas) y su nodo (AsignacionNodoCaja vigente).
+ *  C: LI5.equipo_num = el del CERO; sus variables de nodo = nodo de la caja del punto donde se leyó.
+ *  T: equipo con Equipos.tramo_id = el tramo.   K: puntos de la caja (Puntos) y su nodo (AsignacionNodoCaja vigente).
  *  L: cajas de la línea (y sus tramos para lo de producción).   P: toda la planta.
  */
 export type VariableId =

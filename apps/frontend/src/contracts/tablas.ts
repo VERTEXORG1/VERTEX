@@ -120,8 +120,8 @@ export interface NuevaVigencia {
  *   Estos SP se identifican por códigos, no por id: en PUT el backend lee la fila por :id y toma de ella los campos `clave`
  *   (los que vengan en el cuerpo se ignoran). En edición, NULL en un SP = «sin cambio».
  *   Plantas planta.guardar_planta · Areas planta.guardar_seccion · Lineas planta.guardar_linea · TramosLinea planta.guardar_tramo ·
- *   CajasInversores red.guardar_caja (también fija el número de tomas activas) · Lugares planta.guardar_ubicacion (@lugar_id) ·
- *   UbicacionesActivo planta.mover_equipo (el motivo va en @nota). Tomas queda sin editor: no hay SP por toma (se cuentan en la caja).
+ *   CajasInversores red.guardar_caja (también fija el número de puntos activos) · Lugares planta.guardar_ubicacion (@lugar_id) ·
+ *   UbicacionesActivo planta.mover_equipo (el motivo va en @nota). Puntos queda sin editor: no hay SP por punto (se cuentan en la caja).
  *
  * 2c-3 = sector Red (11/12/2026).
  *   Nodos (VAE, :id = nodo_id GUID, clave mac) red.editar_nodo: mac (clave), nombre, tipo (CAJA|PILOTO|RECEPTOR_BANCO),
@@ -171,7 +171,7 @@ export interface NuevaVigencia {
  *     modelo_inversor_id o inversor_id según el ámbito, umbral_min, umbral_max, habilitado, umbral_paro, histeresis.
  *   Sondas (VAE, :id = sonda_id, clave rom) Agregar = red.registrar_sonda (rom 16 hex, alias; ese SP no recibe motivo: el motivo
  *     se pide igual y no viaja); Editar = solo «Dar de baja» → red.dar_de_baja_sonda (la fila nunca se borra).
- *   TomaInversorHistorial (H) red.asignar_inversor_toma: serie, caja_codigo, toma_numero, cero_codigo (vacío = toma sin CERO),
+ *   TomaInversorHistorial (H) red.asignar_inversor_toma: serie, caja_codigo, toma_numero, cero_codigo (vacío = punto sin CERO),
  *     motor_codigo, numero_en_caja, confirmar_traslado.
  *   AsignacionSondaCero (H): rom, equipo_codigo, funcion_codigo, confirmar_traslado. Equipo indicado → red.asignar_sonda;
  *     vacío → red.desasignar_sonda.

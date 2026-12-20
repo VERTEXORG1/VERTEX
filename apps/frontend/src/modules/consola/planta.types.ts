@@ -11,7 +11,7 @@ export interface NodoCaja {
 
 export interface Toma {
   toma: number;
-  /** v2: id numérico del inversor de la toma */
+  /** v2: id numérico del inversor del punto */
   inversor_num?: number | null;
   conectada: boolean;
   inversor: { serie: string; modelo: string; perfil: string | null; desde: string } | null;

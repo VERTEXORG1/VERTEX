@@ -41,11 +41,11 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
   const [dialogo, setDialogo] = useState<DialogoCaja | null>(activarInicial && !caja.activa ? { tipo: 'activar' } : null);
   const { detalle, error } = useDetalleCaja(caja.caja, version);
 
-  // Si la toma elegida ya no existe (se quitó), la ficha vuelve a la caja
+  // Si el punto elegido ya no existe (se quitó), la ficha vuelve a la caja
   const sel: Seleccion = elegida.toma !== undefined && !caja.tomas.some((t) => t.toma === elegida.toma) ? { tipo: 'caja' } : elegida;
   const n = caja.tomas.length;
   const ultimaToma = n ? Math.max(...caja.tomas.map((t) => t.toma)) : null;
-  // v2: no hay «primera toma libre»; se agrega la posición siguiente a la última (1-8)
+  // v2: no hay «primer punto libre»; se agrega la posición siguiente a la última (1-8)
   const proximaToma = (ultimaToma ?? 0) + 1;
 
   const cerrar = () => setDialogo(null);
@@ -72,13 +72,13 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
         <Ico n="edit" />
         Editar
       </button>
-      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'agregarToma' })} aria-label="+ Toma" {...propsEscritura()}>
+      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'agregarToma' })} aria-label="+ Punto" {...propsEscritura()}>
         <Ico n="mas" />
-        Toma
+        Punto
       </button>
-      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'quitarToma' })} aria-label="− Toma" {...propsEscritura({ disabled: ultimaToma === null })}>
+      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'quitarToma' })} aria-label="− Punto" {...propsEscritura({ disabled: ultimaToma === null })}>
         <Ico n="menos" />
-        Toma
+        Punto
       </button>
       <button type="button" className={`${btn} ${styles.dng}`} onClick={() => setDialogo({ tipo: 'apagar' })} {...propsEscritura()}>
         <Ico n="power" />
@@ -108,8 +108,8 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
       {dialogo.tipo === 'agregarToma' && (
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
-          titulo={`Agregar una toma a ${caja.caja}`}
-          confirmar="Agregar toma"
+          titulo={`Agregar un punto a ${caja.caja}`}
+          confirmar="Agregar punto"
           onConfirmar={async (motivo) => {
             await accionToma(caja.caja, 'AGREGAR', motivo, proximaToma);
             hecho();
@@ -120,14 +120,14 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
       {dialogo.tipo === 'quitarToma' && ultimaToma !== null && (
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
-          titulo={`Quitar la toma ${ultimaToma} de ${caja.caja}`}
-          texto="Solo se puede quitar una toma sin CERO asignado."
-          confirmar="Quitar toma"
+          titulo={`Quitar el punto ${ultimaToma} de ${caja.caja}`}
+          texto="Solo se puede quitar un punto sin CERO asignado."
+          confirmar="Quitar punto"
           onConfirmar={async (motivo) => {
             try {
               await accionToma(caja.caja, 'QUITAR', motivo, ultimaToma);
             } catch (err) {
-              if (err instanceof ErrorAdmin && err.codigo === 'TOMA_CON_CERO') throw new Error('La toma tiene un CERO asignado.');
+              if (err instanceof ErrorAdmin && err.codigo === 'TOMA_CON_CERO') throw new Error('El punto tiene un CERO asignado.');
               throw err;
             }
             hecho();
@@ -162,7 +162,7 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
             </div>
           ) : (
             <div className={styles.vacioCaja}>
-              <p>{`${caja.caja} está apagada: no tiene nodo ni tomas en uso.`}</p>
+              <p>{`${caja.caja} está apagada: no tiene nodo ni puntos en uso.`}</p>
               <button type="button" className={`${styles.btn} ${styles.pr}`} onClick={() => setDialogo({ tipo: 'activar' })} {...propsEscritura()}>
                 <Ico n="power" />
                 Activar caja

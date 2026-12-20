@@ -2,7 +2,7 @@ import sql from 'mssql';
 import { ejecutarSp, escritura, type Parametro } from './admin-planta.db';
 
 /*
- * Consola de administrador (F04, Etapa 2): cajas, nodos, tomas e inversores.
+ * Consola de administrador (F04, Etapa 2): cajas, nodos, puntos e inversores.
  * Las reglas y la auditoria viven en los procedimientos; aqui solo se llaman
  * y se anidan los resultados de lectura.
  */
@@ -31,7 +31,7 @@ function tomaDe(t: Fila) {
   };
 }
 
-/** Une los dos resultados del procedimiento: linea → cajas → tomas */
+/** Une los dos resultados del procedimiento: linea → cajas → puntos */
 export function armarDistribucion(cajas: Fila[], tomas: Fila[]) {
   const cajasConTomas = cajas.map((c) => ({
     linea: c.linea,
@@ -56,7 +56,7 @@ export function armarDistribucion(cajas: Fila[], tomas: Fila[]) {
   return { lineas: porLinea(cajasConTomas) };
 }
 
-/** Une el resultado plano del procedimiento: linea → caja → nodo + tomas */
+/** Une el resultado plano del procedimiento: linea → caja → nodo + puntos */
 export function armarArbol(filas: Fila[]) {
   const cajas = new Map<unknown, { linea: unknown; tomas: Fila[] } & Fila>();
   for (const f of filas) {

@@ -64,7 +64,7 @@ describe('GET /api/equipos (lista para el árbol)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('con token de cualquier rol devuelve los CEROS con su sistema, caja y toma', async () => {
+  it('con token de cualquier rol devuelve los CEROS con su sistema, caja y punto', async () => {
     const res = await request(app).get('/api/equipos').set('Authorization', `Bearer ${token()}`);
     expect(res.status).toBe(200);
     expect(res.body.equipos).toEqual([

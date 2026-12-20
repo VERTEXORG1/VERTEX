@@ -34,7 +34,7 @@ export function DialogoClasificar({ cambio, onListo, onCancelar }: Props) {
     }
   }
 
-  const donde = cambio.caja ? `${cambio.caja} · TOMA ${cambio.inversor_num}` : 'SIN TOMA';
+  const donde = cambio.caja ? `${cambio.caja} · PUNTO ${cambio.inversor_num}` : 'SIN PUNTO';
   return (
     <Modal
       rotulo={`${cambio.cero} · ${donde}`}
