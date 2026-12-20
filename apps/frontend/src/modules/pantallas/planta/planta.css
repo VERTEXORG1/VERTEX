@@ -175,3 +175,8 @@
 .plFranja>span{color:var(--mute);font-size:12px}
 .plFranja .mono{font-family:var(--m)}
 .plFranja .live{color:var(--dat)}
+/* «?» del punto con varios CEROS en el periodo: titila; al pasar el ratón muestra el recuadro */
+.vxPlanta .hpq{cursor:pointer}
+.vxPlanta .hpq .titila-q{animation:vxp-titila 1.2s infinite}
+.vxPlanta .hpq .hpq-tip{opacity:0;transition:opacity .15s}
+.vxPlanta .hpq:hover .hpq-tip{opacity:1}

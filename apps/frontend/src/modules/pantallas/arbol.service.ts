@@ -2,15 +2,20 @@ import { cabeceraAuth } from '../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../shared/api';
 import { publicarMotores } from './motores';
 import type { ArbolData } from '../../contracts/arbol';
+import { MODO_PUNTOS } from './arbol.constantes';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 const GENERIC_ERROR = 'No se pudo consultar el árbol de la planta';
 
-/** GET /api/arbol?hasta: el árbol único de la pantalla principal (líneas, tramos, CEROS y bancos) */
-export async function fetchArbol(signal?: AbortSignal, hasta?: string | null): Promise<ArbolData> {
+/** GET /api/arbol?desde&hasta&modo: el árbol único de la pantalla principal (líneas, tramos, CEROS y bancos). `modo=periodo` solo con `desde` */
+export async function fetchArbol(signal?: AbortSignal, hasta?: string | null, desde?: string | null): Promise<ArbolData> {
   let res: Response;
+  const q: string[] = [];
+  if (desde) q.push(`desde=${encodeURIComponent(desde)}`);
+  if (hasta) q.push(`hasta=${encodeURIComponent(hasta)}`);
+  if (desde && MODO_PUNTOS === 'periodo') q.push('modo=periodo');
   try {
-    res = await fetch(`${API_URL}/api/arbol${hasta ? `?hasta=${encodeURIComponent(hasta)}` : ''}`, { signal, headers: cabeceraAuth() });
+    res = await fetch(`${API_URL}/api/arbol${q.length ? `?${q.join('&')}` : ''}`, { signal, headers: cabeceraAuth() });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ErrorTemporal(NETWORK_ERROR);

@@ -21,6 +21,23 @@ export interface TramoArbol {
   equipo_codigo?: string | null;
 }
 
+/** Un CERO que trabajó en un punto durante el periodo (solo con modo=periodo); instantes UTC (ISO) */
+export interface TramoHistorialPunto {
+  codigo: string;
+  desde: string;
+  hasta: string;
+}
+
+export interface PuntoHistorial {
+  posicion_en_caja: number;
+  historial: TramoHistorialPunto[];
+}
+
+export interface CajaHistorial {
+  caja_codigo: string;
+  puntos: PuntoHistorial[];
+}
+
 export interface LineaArbol {
   numero: number;
   nombre: string;
@@ -31,6 +48,8 @@ export interface LineaArbol {
   /** Nodos (cajas) de la línea y los que tienen señal al `datosHasta` (opcionales) */
   nodos?: number;
   nodosConSenal?: number;
+  /** Historial de los puntos de cada caja en el periodo (solo con modo=periodo) */
+  cajas_historial?: CajaHistorial[];
 }
 
 export type ClaveBanco = 'BANCO_1' | 'BANCO_2' | 'DISPONIBLES';

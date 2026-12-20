@@ -1,4 +1,4 @@
-import type { ArbolData, ClaveBanco } from '../../../contracts/arbol';
+import type { ArbolData, ClaveBanco, TramoHistorialPunto } from '../../../contracts/arbol';
 import type { Momento } from '../../../contracts/momento';
 import type { EquipoArbol } from '../../dashboard/equipos.service';
 import type { Caja, LineaPlanta } from '../../consola/planta.types';
@@ -48,6 +48,8 @@ export interface TomaP {
   cero: string | null;
   funcion: 'BOMBA' | 'IMPELLER' | 'ASPAS';
   huerf: boolean;
+  /** CEROS que trabajaron en el punto en el periodo (solo si fueron más de uno; modo=periodo) */
+  historial?: TramoHistorialPunto[];
 }
 
 export interface NodoP {
@@ -193,6 +195,12 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
       CAJA[cj.code] = cj;
     }
     L.cajas = L.cajasArr.filter((c) => c.activa).length;
+    for (const h of la?.cajas_historial ?? []) {
+      for (const p of h.puntos) {
+        const tm = CAJA[h.caja_codigo]?.tomas.find((t) => t.t === p.posicion_en_caja);
+        if (tm && p.historial.length > 1) tm.historial = [...p.historial].sort((a, b) => a.desde.localeCompare(b.desde));
+      }
+    }
 
     // CEROS de la línea
     for (const c of ceros) {

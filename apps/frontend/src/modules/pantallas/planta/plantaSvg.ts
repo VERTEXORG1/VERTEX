@@ -201,9 +201,23 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     return s + `</g>`;
   }
   /* caja oficial: tile = {c, fn, est} | {libre:true} | {huerf:true} */
+  let preguntasCaja = ''; /* «?» de la caja: se dibujan al final de la escena para quedar delante de todo */
   function cajaG(o) {
     const icoCol = e => ({ ok: '#34d399', warn: '#fbbf24', stop: '#ef4444', off: '#5b6b70' }[e] || '#5b6b70');
     const fp = o.fail || {};
+    /* historial del punto (más de un CERO en el periodo): una línea por CERO debajo del panel, que crece lo justo */
+    const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const diaCo = iso => { const d = new Date(iso); /* días UTC, como el periodo (1 nov 00:00Z no debe salir «31 oct») */ return [d.getUTCDate(), MES[d.getUTCMonth()]]; };
+    const histOf = tl => (tl && tl.c && tl.hist && tl.hist.length > 1 ? tl.hist : null);
+    /* «?» que titila junto al ventilador; al pasar el ratón, un recuadro con cada CERO y sus fechas (fin a las 00:00 = día anterior) */
+    const finDia = iso => { const t = new Date(iso).getTime(); return new Date(t % 86400000 === 0 ? t - 1 : t).toISOString(); };
+    const fechaH = iso => { const [d, m] = diaCo(iso); return `${d} ${m}`; };
+    const pregunta = (tl, n, x) => {
+      const hh = histOf(tl); if (!hh) return '';
+      const qx = x + 63 + 36, qy = 200, w = 290, alto = 18 + 26 * hh.length, tx = 1275, ty = qy + 20;
+      const filas = hh.map((h, i) => `<text x="${tx + 14}" y="${ty + 30 + 26 * i}" font-size="17" font-weight="600" fill="#e0fbff">${esc(h.codigo)} · ${fechaH(h.desde)} → ${fechaH(finDia(h.hasta))}</text>`).join('');
+      return `<g class="hpq"><circle class="titila-q" cx="${qx}" cy="${qy}" r="13" fill="#3a2a06" stroke="#fbbf24" stroke-width="2.5"/><text class="t titila-q" x="${qx}" y="${qy + 6}" font-size="17" font-weight="700" fill="#fbbf24">?</text><g class="hpq-tip" opacity="0" pointer-events="none"><rect x="${tx}" y="${ty}" width="${w}" height="${alto}" rx="6" fill="#041318" stroke="#22d3ee" stroke-width="2.5"/>${filas}</g></g>`;
+    };
     const tile = (tl, n, x) => {
       const cx = x + 63;
       if (!tl || tl.libre) return `<g class="pz" data-pz="inversor" data-k="inv" data-c=""><rect x="${x}" y="168" width="126" height="158" rx="6" fill="#101922" stroke="#5c7686" stroke-width="1.5" stroke-dasharray="6 5"/><text class="t" x="${cx}" y="189" font-size="13" fill="#6f8798">T${n}·GA500</text><text class="t" x="${cx}" y="250" font-size="17" fill="#8aa0b5">Disponible</text><text class="t" x="${cx}" y="272" font-size="13" fill="#6f8798">sin CERO</text></g>`;
@@ -216,6 +230,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     };
     let s = `<g class="caja-o"><g class="pz${fp.pow ? ' falla' : ''}" data-pz="caja" data-k="inv" data-c=""><rect x="1270" y="120" width="300" height="256" rx="14" fill="#0e1b27" stroke="${fp.pow ? '#ef4444' : '#2c4a60'}" stroke-width="2"/><text class="t" x="1320" y="147" font-size="19" font-weight="700" fill="#e8f0f6">${o.code}</text></g>`;
     s += tile(o.t1, 1, 1286) + tile(o.t2, 2, 1428);
+    preguntasCaja = pregunta(o.t1, 1, 1286) + pregunta(o.t2, 2, 1428);
     s += `<g fill="none" stroke="#a78bfa" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"><path class="c-m1" d="M1420,108 V156 H1349 V168"/><path class="c-m2" d="M1420,108 V156 H1491 V168"/></g><g fill="#a78bfa" pointer-events="none"><circle cx="1420" cy="156" r="3.5"/><circle cx="1349" cy="168" r="3.5"/><circle cx="1491" cy="168" r="3.5"/></g><text class="t" x="1512" y="143" font-size="12" font-weight="700" fill="#c4b5fd">RS-485 · Modbus</text>`;
     const sin = o.esp && o.esp.sin;
     s += `<g class="pz${fp.esp ? ' falla' : ''}" data-pz="esp32" data-k="esp" data-c=""><g stroke="#22d3ee" stroke-width="2"><path d="M1370,62 v-6 M1390,62 v-6 M1410,62 v-6 M1430,62 v-6 M1450,62 v-6 M1470,62 v-6"/></g><path d="M1490,85 h8 v-14 h6 v28 h6 v-28 h6 v14 h8" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linejoin="round"/>
@@ -227,10 +242,12 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   }
   /* escena: caja + CERO(s) + señales (sin vela). o = {cj, c (solo un CERO), fail, warn, aviso, lupa, lab, ceroSolo} */
   function escena(o) {
-    const cj = o.cj ? CAJA[o.cj] : null;
+    preguntasCaja = '';
+    // cajaObj: la caja como estaba en el instante del caso (Bandeja), si sus tomas cambiaron después
+    const cj = o.cajaObj ?? (o.cj ? CAJA[o.cj] : null);
     const parts = []; let x0 = 590, x1 = 1600, mirSolo = false;
     const est = c => (o.estF && o.estF[c.code]) || estOf(c);
-    const tileOf = tm => { if (!tm) return { libre: true }; if (tm.huerf) return { huerf: true }; const c = CEROS[tm.cero]; if (!c) return { libre: true }; return { c, fn: tm.funcion === 'IMPELLER' ? 'impeller' : tm.funcion === 'ASPAS' ? 'aspas' : 'motor', est: est(c) }; };
+    const tileOf = tm => { if (!tm) return { libre: true }; if (tm.huerf) return { huerf: true }; const c = CEROS[tm.cero]; if (!c) return { libre: true }; return { c, fn: tm.funcion === 'IMPELLER' ? 'impeller' : tm.funcion === 'ASPAS' ? 'aspas' : 'motor', est: est(c), hist: tm.historial }; };
     if (!cj) {
       const c = o.c; x1 = 1250;
       parts.push(ceroG({ c, v: c.v, est: est(c), mir: false, num: pad(c.num), temp: c.temp, lupa: o.lupa, fail: o.fail, warn: o.warn, aviso: o.aviso }));
@@ -258,7 +275,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     let rot = '';
     if (o.lab) rot = `<g class="rotulos" pointer-events="none">${[['Motor vertical', 1165, 240, 1112, 262], ['Caja de inversores', 1420, 420, 1420, 378], ['Motor del aspa / reductor', 1150, 500, 1100, 458], ['Tapa', 860, 430, 900, 470], ['Embudo', 620, 420, 654, 444], ['Válvula', 1330, 445, 1290, 462], ['Tanque', 1000, 665, 1000, 640], ['Aspas', 1075, 488, 1040, 530], ['Bomba · impeller', 880, 800, 962, 770], ['Manguera', 1300, 440, 1240, 440], ['Sonda + BLE del motor', 1185, 300, 1074, 283], ['ESP32', 1560, 40, 1500, 70]].map(r => { const X = v => mirSolo && !/Caja|ESP32/.test(r[0]) ? 2840 - v : v; return `<path class="rl" d="M${X(r[1])},${r[2] + 4} L${X(r[3])},${r[4]}"/><text class="t rt" x="${X(r[1])}" y="${r[2]}">${r[0]}</text>`; }).join('')}</g>`;
     return `<svg class="sheet esc${o.lab ? ' lab' : ''}${o.guia ? ' guia' : ''}" viewBox="${x0} 30 ${x1 - x0} 800" role="img" aria-label="Dibujo oficial: caja y CERO" style="${o.maxh ? 'max-height:' + o.maxh : ''}">
-      <ellipse cx="${(x0 + x1) / 2}" cy="812" rx="${(x1 - x0) / 2 - 20}" ry="12" fill="#000" opacity=".28"/>${parts.join('')}
+      <ellipse cx="${(x0 + x1) / 2}" cy="812" rx="${(x1 - x0) / 2 - 20}" ry="12" fill="#000" opacity=".28"/>${parts.join('')}${preguntasCaja}
       <polygon class="tk-r" points="0,-9 8,0 0,9 -8,0" fill="#fbbf24" stroke="#7a5a07" opacity="0" pointer-events="none"/><circle class="tk-d" r="6" fill="#22d3ee" stroke="#0e7490" stroke-width="2" opacity="0" pointer-events="none"/>${rot}</svg>`;
   }
   const ESC = [];

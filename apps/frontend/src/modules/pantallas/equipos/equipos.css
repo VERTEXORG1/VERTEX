@@ -192,3 +192,8 @@
 .vxEquipos .eqbox .tt,.vxEquipos .plano .tt{margin:4px 0 6px}
 .vxEquipos .kvc{grid-template-columns:96px minmax(0,1fr);gap:3px 8px}
 .vxEquipos .kvc dd{overflow-wrap:anywhere}
+/* «?» del punto con varios CEROS en el periodo (plantaSvg.ts): titila; al pasar el ratón muestra el recuadro */
+.vxEquipos .hpq{cursor:pointer}
+.vxEquipos .hpq .titila-q{animation:vxe-titila-q 1.2s infinite}
+.vxEquipos .hpq:hover .hpq-tip{opacity:1}
+@keyframes vxe-titila-q{50%{opacity:.25}}

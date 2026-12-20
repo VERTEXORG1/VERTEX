@@ -150,8 +150,8 @@ function MenuUsuario({ nombre, correo, actualizado, claro, onTema, onLogout }: {
 }
 
 /** El árbol medido al cierre de `hasta` (null: no pide nada); mientras carga otro corte se conserva el anterior */
-function useArbolCorte(hasta: string | null) {
-  const nuevo = useBackend(hasta ? `arbol|${hasta}` : null, (s) => fetchArbol(s, hasta!));
+function useArbolCorte(hasta: string | null, desde: string | null) {
+  const nuevo = useBackend(hasta ? `arbol|${desde ?? ''}|${hasta}` : null, (s) => fetchArbol(s, hasta!, desde));
   const [previo, setPrevio] = useState<ArbolData | null>(null);
   if (nuevo.status === 'data' && nuevo.data !== previo) setPrevio(nuevo.data);
   const e: typeof nuevo = nuevo.status === 'loading' && previo ? { status: 'data', data: previo } : nuevo;
@@ -183,8 +183,8 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
   // El árbol mide la señal al cierre del período; el panel del árbol y las señales siguen la fecha del árbol, y las pestañas la efectiva (un solo pedido si coinciden)
   const hastaArbol = finExclusivoUtc(rangoArbol.hasta);
-  const arbolDelArbol = useArbolCorte(sinFecha ? null : hastaArbol);
-  const arbolLocal = useArbolCorte(perHasta === hastaArbol ? null : perHasta);
+  const arbolDelArbol = useArbolCorte(sinFecha ? null : hastaArbol, inicioDiaUtc(rangoArbol.desde));
+  const arbolLocal = useArbolCorte(perHasta === hastaArbol ? null : perHasta, perDesde);
   const arbol = perHasta === hastaArbol ? arbolDelArbol : arbolLocal;
   // El contenido espera a que el período (UTC) corresponda a las fechas efectivas
   useEffect(() => setPeriodo({ desde: perDesde, hasta: perHasta }), [perDesde, perHasta, setPeriodo]);

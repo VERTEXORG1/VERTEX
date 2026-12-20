@@ -194,3 +194,34 @@ export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = n
     throw errorDeBase(err) ?? err;
   }
 }
+
+export interface FilaHistorialPunto {
+  linea: number;
+  caja_codigo: string;
+  posicion_en_caja: number;
+  codigo: string;
+  desde: Date;
+  hasta: Date;
+}
+
+// Modo periodo: TODOS los CEROS conectados en cada punto (caja + posicion_en_caja) dentro de [@desde, @hasta], recortados al periodo
+// (red.conexiones_en_rango: la conexion abierta usa @hasta como fin). Solo SELECT.
+const SQL_HISTORIAL_PUNTOS = `
+SELECT s.numero AS linea, c.caja_codigo, c.posicion_en_caja, c.equipo_codigo AS codigo, c.desde_efectivo AS desde, c.hasta_efectivo AS hasta
+FROM red.conexiones_en_rango(@desde, @hasta, NULL) c
+JOIN planta.Equipos q ON q.equipo_num = c.equipo_num
+JOIN planta.TiposEquipo tq ON tq.tipo_equipo_num = q.tipo_equipo_num AND tq.grupo = 'CERO'
+JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id AND s.tipo = 'transporte'
+WHERE c.inversor_num IS NOT NULL AND c.posicion_en_caja IS NOT NULL
+ORDER BY s.numero, c.caja_codigo, c.posicion_en_caja, c.desde_efectivo, c.equipo_codigo`;
+
+export async function leerHistorialPuntos(desde: Date, hasta: Date) {
+  try {
+    const rq = new sql.Request();
+    rq.input('desde', sql.DateTime2(3), desde);
+    rq.input('hasta', sql.DateTime2(3), hasta);
+    return (await rq.query(SQL_HISTORIAL_PUNTOS)).recordset as unknown as FilaHistorialPunto[];
+  } catch (err) {
+    throw errorDeBase(err) ?? err;
+  }
+}
