@@ -149,7 +149,14 @@
 .vxBandeja .cfgc code,.vxBandeja code.col{font:10px var(--m);color:var(--mute)}
 .vxBandeja .halo{animation:vxb-halo 1.6s ease-in-out infinite}
 @keyframes vxb-halo{0%,100%{opacity:1}50%{opacity:.35}}
-.vxBandeja .bjgrid{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,2fr);gap:14px;align-items:stretch}
+.vxBandeja .bjgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,.72fr);gap:14px;align-items:stretch}
+/* 19/12: el detalle va a la izquierda y la lista (filtros y alarmas) a la derecha; el orden del HTML no cambia */
+.vxBandeja .bjgrid>.lcol{order:2}
+/* Filtros en la fila de Anomalías/Historial: el grupo mide lo que la lista (JS) y queda a 14 px (el hueco entre columnas); solo crece el alto */
+.bjFranja .frSubs{justify-content:flex-end}
+.bjFranja .bjFilG{display:flex;flex:none;gap:4px;margin-left:14px;min-width:0}
+.bjFranja .frSubs .bjFilG .frSub{flex:1 1 0;width:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bjFranja .frSub.bjFil:disabled{opacity:.45;cursor:not-allowed}
 /* Los contenedores llegan hasta abajo de la pantalla; el tanque y la gráfica toman el alto que sobra */
 .vxBandeja .bjCuerpo{flex:1 0 auto;min-width:0}
 .vxBandeja .bjCuerpo:has(>.bjgrid){display:flex;flex-direction:column}

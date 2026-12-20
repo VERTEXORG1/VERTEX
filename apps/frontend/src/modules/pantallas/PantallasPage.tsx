@@ -265,7 +265,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   }
 
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-movimiento={quieto ? 'quieto' : 'activo'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
       <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
         <span className={styles.emb}>
           <img src={emblema} alt="" />

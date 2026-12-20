@@ -84,7 +84,7 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
   it('números de los filtros = lo que muestra la lista', () => {
     const { container } = montar(DATOS);
     const n = () => container.querySelectorAll('.li').length;
-    const botones = () => Array.from(container.querySelectorAll('.seg button')).map((b) => b.textContent);
+    const botones = () => Array.from(container.querySelectorAll('button.bjFil')).map((b) => b.textContent);
     expect(botones()).toEqual(['Todos · 4', 'Advertencias · 2', 'Paros · 2']);
     fireEvent.click(screen.getByText(/^Paros ·/));
     expect(n()).toBe(2);
@@ -94,8 +94,12 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(n()).toBe(4);
     fireEvent.click(screen.getByText('Historial'));
     expect(botones()).toEqual(['Todos · 1', 'Advertencias · 0', 'Paros · 1']);
-    fireEvent.click(screen.getByText(/^Paros ·/));
+    // En Historial los filtros son solo de lectura: apagados y sin efecto
+    expect(Array.from(container.querySelectorAll<HTMLButtonElement>('button.bjFil')).every((b) => b.disabled)).toBe(true);
+    fireEvent.click(screen.getByText(/^Advertencias ·/));
     expect(n()).toBe(1);
+    fireEvent.click(screen.getByText('Anomalías'));
+    expect(container.querySelector<HTMLButtonElement>('button.bjFil')!.disabled).toBe(false);
   });
   it('filtro elegido: elige otro caso', () => {
     const { container } = montar(DATOS);
@@ -110,7 +114,7 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     cleanup();
     const w = montar(DATOS, { cero: 'CERO-099' });
     expect(w.container.textContent).toContain('No hay anomalías de CERO-099 en este período');
-    expect(w.container.querySelector('.seg')).toBeTruthy();
+    expect(w.container.querySelector('.bjFil')).toBeTruthy();
     expect(w.container.querySelector('.caso')).toBeNull();
     expect(w.container.querySelector('svg.esc')).toBeNull();
     fireEvent.click(screen.getByText(/^Paros ·/));
@@ -143,11 +147,16 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     const fr = screen.getByTestId('franja-ranura');
     expect(fr.querySelector('.bjCaja [data-testid="caja-prueba"]')).toBeTruthy();
     expect(fr.querySelector('.bjAnom')).toBeNull();
-    expect(Array.from(fr.querySelectorAll('.frSub')).map((b) => b.textContent)).toEqual(['Anomalías', 'Historial', 'Pareto']);
+    expect(Array.from(fr.querySelectorAll('.frSubs .frSub:not(.bjFil)')).map((b) => b.textContent)).toEqual(['Anomalías', 'Historial']);
+    // Anomalías/Historial y los filtros van en la misma fila de la franja
+    const fila = fr.querySelector('.frSubs')!;
+    expect(fila.querySelector('.bjFilG')).toBeTruthy();
+    expect(Array.from(fila.querySelectorAll('button.bjFil')).map((b) => (b.textContent ?? '').split(' · ')[0])).toEqual(['Todos', 'Advertencias', 'Paros']);
+    expect(fr.querySelectorAll('.frSubs')).toHaveLength(1);
     cleanup();
     const { container } = montar(DATOS, { cero: 'CERO-015' });
     expect(container.querySelectorAll('.li')).toHaveLength(4);
-    expect(container.querySelector('.lcol .seg')).toBeTruthy();
+    expect(container.querySelector('.lcol .seg')).toBeNull();
     expect(container.textContent).toContain('Paros · 2');
   });
   it('cambio de frecuencia: motivo, origen y caudal reales; «— no adquirido» si es null', () => {
@@ -282,17 +291,6 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     fireEvent.click(screen.getByText('Ver equipo →'));
     expect(onIr).toHaveBeenCalledWith('equipos', { cero: 'CERO-015', linea: 2 });
   });
-  it('Pareto con datos y vacío', () => {
-    const { container, unmount } = montar(DATOS);
-    fireEvent.click(screen.getByText('Pareto'));
-    expect(container.textContent).toContain('Atascamiento de bomba');
-    expect(container.textContent).toContain('412 min');
-    expect(container.textContent).toContain('100 % acumulado');
-    unmount();
-    montar({ ...DATOS, pareto: [] });
-    fireEvent.click(screen.getByText('Pareto'));
-    expect(screen.getByText('Sin paros minados en el período')).toBeTruthy();
-  });
   it('horas en Colombia: relativas, «hoy», «ayer» y fecha', () => {
     const ahora = Date.parse('2026-07-10T20:00:00Z'); // 15:00 en Colombia
     expect(etiquetaCorta('2026-07-10T19:54:00Z', ahora)).toBe('hace 6 min');
@@ -305,12 +303,6 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(etiquetaHora(null, ahora)).toBe('—');
   });
 
-  it('con fechas parciales el pareto nombra ese rango', () => {
-    montar(DATOS, { texto: '01/08 a 15/08' });
-    fireEvent.click(screen.getByText('Pareto'));
-    expect(document.body.textContent).toContain('de las fechas 01/08 a 15/08');
-    expect(document.body.textContent).not.toMatch(/null|undefined/);
-  });
   it('clic en el fondo vacío quita el equipo; en una tarjeta, no; con formulario abierto, tampoco', () => {
     const onQuitarEquipo = vi.fn();
     const { container } = montar(DATOS, { cero: 'CERO-015', onQuitarEquipo });

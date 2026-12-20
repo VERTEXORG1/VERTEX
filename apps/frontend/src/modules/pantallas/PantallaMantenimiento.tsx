@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../contracts/mantenimiento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { BANCO_DE_GRUPO, ceroPorDefecto, consultaFia, ymColombia } from './mantenimiento/datosMant';
 import type { ConsultaFia, MetricaTend, ModoFia } from './mantenimiento/datosMant';
+import { createPortal } from 'react-dom';
 import { CargaSap } from './mantenimiento/CargaSap';
 import { CargaRepuestos } from './mantenimiento/CargaRepuestos';
 import { usePermisos } from '../auth/permisos';
@@ -12,8 +13,6 @@ import { leerSesion } from '../auth/auth.service';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { useMotores } from './motores';
 import { EnFranja } from './franja';
-import { Desplegable } from './desplegable';
-import { useCierraAfuera } from './useCierraAfuera';
 import { BotonFechas } from './BotonFechas';
 import { fetchKpi, fetchMantenimiento, fetchTendencia } from './mantenimiento/mant.service';
 import { useSeleccion } from './seleccion';
@@ -35,8 +34,6 @@ function anioDelCorte(corte: string): number {
   const d = Date.parse(corte);
   return Number.isNaN(d) ? 2026 : new Date(d - 5 * 3600_000).getUTCFullYear();
 }
-
-const TABLEROS = [['tab', 'Órdenes'], ['sap', 'SAP contra VERTEX']] as const;
 
 interface Props {
   datos: RespuestaMantenimiento | null;
@@ -72,13 +69,6 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const [causa, setCausa] = useState<string | null>(null);
   const [tmet, setTmet] = useState<MetricaTend>('mtbf');
   const [ordenSel, setOrdenSel] = useState<number | null>(null);
-  const [vOrd, setVOrd] = useState<'tab' | 'sap'>('tab');
-  const [carga, setCarga] = useState(false);
-  const [cargaRep, setCargaRep] = useState(false);
-  const [tablero, setTablero] = useState(false); // lista del botón «Tablero»
-  const [repAb, setRepAb] = useState(false); // lista del botón «Repuestos» (ver / cargar hoja)
-  useCierraAfuera(tablero, () => setTablero(false), '[data-endrop]');
-  useCierraAfuera(repAb, () => setRepAb(false), '[data-endrop]');
   const [causas, setCausas] = useState<RespuestaKpi['causas']>([]);
   const permisos = usePermisos();
   const puedeCargar = permisos.editar('MANTENIMIENTO');
@@ -102,12 +92,12 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   useEffect(() => { if (kpi && kpi !== 'cargando' && kpi !== 'error') setCausas(kpi.causas); }, [kpi]);
   const motoresV = useMotores(); // «1M» / «2M»: rehace el HTML al llegar el dato
   const { html, cajas } = useMemo(() => {
-    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, cargando: cargando && !datos });
+    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, conConsola: sub === 'ordenes' ? puedeCargarOrdenes : sub === 'rep' ? puedeCargarRep : false, cargando: cargando && !datos });
     return { html: M.vistaMant(), cajas: M.cajasFranja() };
-  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, vOrd, cargando, datos, motoresV]);
+  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, puedeCargarOrdenes, puedeCargarRep, cargando, datos, motoresV]);
   const accion = (g: HTMLElement) => {
     const d = g.dataset;
-    if (d.mant) return setManual(d.mant);
+    if (d.mant) { setSub('ciclo'); return setManual(d.mant); }
     if (d.kmes != null) return setKmesSel(Number(d.kmes));
     if (d.kmodo) return setModo(d.kmodo as ModoFia);
     if (d.tmet) return setTmet(d.tmet as MetricaTend);
@@ -129,6 +119,12 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     accion(g);
   };
   const raiz = useRef<HTMLDivElement>(null);
+  // El HTML del cuerpo se rehace con los datos: el anfitrión de la consola se vuelve a colgar del hueco #mtConsola sin desmontarla
+  const [host] = useState(() => { const e = document.createElement('div'); e.className = 'mtHostConsola'; return e; });
+  useLayoutEffect(() => {
+    const d = raiz.current?.querySelector('#mtConsola');
+    if (d && host.parentNode !== d) d.appendChild(host);
+  }, [html, host]);
   // Evento nativo: React no entrega el onChange de un <select> que entra como HTML
   useEffect(() => {
     const el = raiz.current;
@@ -153,27 +149,14 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
           <div className="mtFecha"><BotonFechas periodo={periodo} ymAlt={mesBase} onRango={(d, h) => { setKmesSel(null); onRango?.(d, h); }} /></div>
           <div className="frSubs">
             {SUBS_MANT.map(([k, n]) => (
-              k === 'ordenes' ? (
-                <Desplegable key={k} abierto={tablero} onAbrir={() => { setRepAb(false); setTablero((v) => !v); }} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
-                  {puedeCargarOrdenes && <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setTablero(false); setCarga(true); }}>Cargar Excel</button>}
-                  {TABLEROS.map(([v, t]) => {
-                    const x = sub === k && vOrd === v;
-                    return <button key={v} type="button" role="menuitem" className={`enIt${x ? ' x' : ''}`} onClick={() => { setVOrd(v); setSub(k); setTablero(false); }}>{x ? '✓ ' : ''}{t}</button>;
-                  })}
-                </Desplegable>
-              ) : k === 'rep' && puedeCargarRep ? (
-                <Desplegable key={k} abierto={repAb} onAbrir={() => { setTablero(false); setRepAb((v) => !v); }} etiqueta={n} clase={`frSub ${sub === k ? 'on' : ''}`}>
-                  <button type="button" role="menuitem" className={`enIt${sub === k ? ' x' : ''}`} onClick={() => { setSub(k); setRepAb(false); }}>{sub === k ? '✓ ' : ''}Ver repuestos</button>
-                  <button type="button" role="menuitem" className="enIt" data-carga="1" onClick={() => { setRepAb(false); setCargaRep(true); }}>Cargar hoja de repuestos</button>
-                </Desplegable>
-              ) : <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+              <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
           </div>
         </div>
       </EnFranja>
       <div className="mtCuerpo" dangerouslySetInnerHTML={{ __html: html }} />
-      {cargaRep && <CargaRepuestos onCerrar={() => setCargaRep(false)} onGuardado={() => onRecargar?.()} />}
-      {carga && <CargaSap onCerrar={() => setCarga(false)} onGuardado={() => onRecargar?.()} />}
+      {host && sub === 'ordenes' && puedeCargarOrdenes && createPortal(<CargaSap onGuardado={() => onRecargar?.()} />, host)}
+      {host && sub === 'rep' && puedeCargarRep && createPortal(<CargaRepuestos onGuardado={() => onRecargar?.()} />, host)}
     </div>
   );
 }

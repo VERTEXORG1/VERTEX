@@ -17,7 +17,7 @@ import { crearBandeja, grafCaso, SUBS_BJ } from './bandeja/bandejaSvg';
 import { EnFranja } from './franja';
 import { mesDeTab } from './recorrido';
 import { CajaEquipo } from './CajaEquipo';
-import { filtrarCasos } from './bandeja/datosBandeja';
+import { contarCasos, filtrarCasos } from './bandeja/datosBandeja';
 import { fetchBandeja, fetchSerieCaso, gestionarCaso } from './bandeja/bandeja.service';
 import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
@@ -79,7 +79,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const [errGuardar, setErrGuardar] = useState<string | null>(null);
   const borrador = useRef<Borrador>({});
   const enCurso = useRef(false);
-  const [bfil, setBfil] = useState<string | null>(null);
+  const [bfilE, setBfil] = useState<string | null>(null);
+  // Historial: lo cerrado se mira completo; los filtros quedan solo de lectura
+  const bfil = sub === 'hist' ? null : bfilE;
   const [band, setBand] = useState<string | null>(null);
   const [causaSel, setCausaSel] = useState<Record<string, number>>({});
   const [frecMot, setFrecMot] = useState<string | null>(null);
@@ -89,7 +91,8 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const D = useMemo(() => construirDatos(arbol, planta, equipos, null), [arbol, planta, equipos]);
   const R = datos ?? VACIA;
   const items = filtrarCasos(R.casos, { sub, bfil, linea, cero });
-  const efectivo = sub === 'pareto' ? null : (items.find((c) => c.id === band) ?? items[0])?.id ?? null;
+  const efectivo = (items.find((c) => c.id === band) ?? items[0])?.id ?? null;
+  const cn = contarCasos(R.casos, { sub, linea, cero });
   useEffect(() => { onCaso?.(efectivo); }, [efectivo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Al cambiar de equipo el filtro de tipo vuelve a «Todos los tipos»
   useEffect(() => { setBfil(null); }, [cero]);
@@ -154,11 +157,14 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     return () => { clearTimeout(t); window.removeEventListener('resize', alRedim); };
   }, [ajustar]);
 
-  // Pendientes/Historial/Pareto terminan en el borde derecho de la columna derecha
+  // Una sola fila: Todos/Advertencias/Paros sobre la lista (su ancho); Anomalías/Historial terminan en el borde derecho del detalle
   const alinear = useCallback(() => {
     const f = franja.current, r = raiz.current;
     if (!f || !r) return;
-    const dcha = r.querySelector('.bjgrid > :last-child') as HTMLElement | null;
+    const dcha = r.querySelector('.bjgrid > .lcol') as HTMLElement | null;
+    // Todos/Advertencias/Paros: el mismo ancho del contenedor de las alarmas
+    const g = f.querySelector('.bjFilG') as HTMLElement | null;
+    if (g) g.style.width = dcha ? `${Math.round(dcha.getBoundingClientRect().width)}px` : '';
     let borde = dcha ? dcha.getBoundingClientRect().right : r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight || '0');
     f.style.paddingRight = '0px';
     const fr = f.getBoundingClientRect().right;
@@ -274,6 +280,12 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
             {SUBS_BJ.map(([k, n]) => (
               <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
             ))}
+            <span className="bjFilG" aria-label="Filtro por tipo">
+            {([['', `Todos · ${cn.todos}`], ['adv', `Advertencias · ${cn.adv}`], ['paro', `Paros · ${cn.paro}`]] as const).map(([k, n]) => (
+              <button key={`f${k}`} type="button" className={`frSub bjFil ${sub !== 'hist' && (bfil ?? '') === k ? 'on' : ''}`} disabled={sub === 'hist'} data-bjf={k}
+                title={sub === 'hist' ? 'Solo lectura en Historial' : undefined}>{n}</button>
+            ))}
+            </span>
           </div>
         </div>
       </EnFranja>

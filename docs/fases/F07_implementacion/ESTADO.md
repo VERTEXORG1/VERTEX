@@ -5,11 +5,35 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
+## Siguiente conversación (19/12/2026, 9.ª) · después de la consola de carga
+- Hecho en la 8.ª (frontend, aprobado por el usuario en `localhost:5173`; commit local, sin push):
+  - Mantenimiento: subpestañas sin desplegable «SAP vs VERTEX» (antes «SAP y horas»), «Órdenes» (antes «Tablero») y «Repuestos»; retirada la vista «SAP contra VERTEX». `ConsolaCarga.tsx` nuevo (cargar/guardar/borrar con tooltip, arrastrar y soltar) encima de Órdenes (ruta de CargaSap) y de Repuestos (ruta de CargaRepuestos, clave al guardar); al guardar se limpia y recarga. `Incrustado.tsx` borrado; sin plantilla ni nota de columnas (`descargarPlantillaSap` queda sin uso en `mant.service.ts`). Línea sobre «Abierta». Clic en un CERO desde Órdenes/Repuestos vuelve a «SAP vs VERTEX».
+  - Márgenes: cuerpo de Mantenimiento a 9 px de la franja; en Mantenimiento la barra y las subpestañas corridas 14 px a la izquierda (`[data-tema]:has(.vxMant)` en `mant.css`); en el Dashboard barra y franja con padding izquierdo 16 px (`data-pestana` en la raíz de `PantallasPage.tsx`); botón de usuario 89 × 44 px en todas.
+  - Pruebas de pantallas ajustadas por un Sonnet (solo *.test.tsx: mant, cargaRepuestos, bandeja): tsc -b limpio; vitest pantallas 404/404 (desde `apps/frontend`; una corrida con `--root` desde la raíz dio 1 fallo, no repetido).
+- Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).
+- Tarea: preguntar al usuario qué sigue; primero cuatro líneas y esperar «sí».
+
+## Siguiente conversación (19/12/2026, 8.ª, anterior) · MANTENIMIENTO: consola de carga en Órdenes y Repuestos
+- **Sin commit** (último commit `f1d0a36`; sin push). Todo lo de abajo lo vio el usuario en `localhost:5173` salvo la tarea pendiente.
+- Hecho en la 7.ª (frontend, solo visual, sin pruebas):
+  - Bandeja: detalle a la izquierda y lista a la derecha; sin Pareto; Anomalías/Historial + Todos/Advertencias/Paros en una fila de la franja (filtros del ancho de la lista; apagados y solo lectura en Historial). Pruebas de Bandeja ajustadas (402/402 antes de los últimos retoques de franja).
+  - Mantenimiento: mapa de CEROS fijo a la izquierda en todas las subpestañas, filas de 8 CEROS (`POR_FILA` en `mapa()`, `mantSvg.ts`); la subpestaña solo cambia el contenedor derecho; hitos y KPIs solo en «SAP y horas». Dona centrada (máx. 320 px) con leyenda de 3 colores en una fila (SAP amarillo, VERTEX verde, cumplido rojo); «Tendencia por mes» bajo la dona, a todo el ancho, 24 px más abajo.
+  - Órdenes: franjas de arriba abajo Abierta · En banco · Esperando repuesto · Cerrada; rótulo y número a la izquierda (columna compartida por subgrid), 5 tarjetas por renglón (nº · tipo / CERO), sin «Otras fechas»; un solo scroll vertical.
+  - Cargas (CargaSap, CargaRepuestos) incrustadas en el contenedor derecho por portal (`Incrustado.tsx` nuevo, prop `incrustado`).
+- **Tarea siguiente (aprobada por el usuario, falta boceto e implementación):**
+  - Subpestaña «Tablero» → «Órdenes», sin desplegable. **«SAP vs VERTEX» se retira** (vista `vOrd 'sap'` y su tabla).
+  - Encima del tablero de órdenes, una consola pequeña: arriba a la izquierda 3 iconos (cargar archivo, guardar, borrar) con tooltip; al centro «Arrastra aquí tu archivo de órdenes de mantenimiento» (arrastrar y soltar). Guardar usa la misma ruta de CargaSap; al guardar se limpia la consola y las órdenes llenan las franjas.
+  - «Repuestos» igual: sin desplegable, la lista de repuestos y encima la misma consola (ruta de CargaRepuestos).
+  - Diseño: primero un boceto y «sí»; luego un Sonnet 07 (archivos: `PantallaMantenimiento.tsx`, `mantSvg.ts`, `mant.css`, `CargaSap.tsx`, `CargaRepuestos.tsx`, `Incrustado.tsx`). Sin pruebas hasta su «está bien»; entonces tsc + vitest de pantallas (mant.test.tsx y cargaRepuestos.test.tsx estarán rotas por el cambio de mapa/tarjetas/cargas y hay que ajustarlas).
+- Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).
+
 ## Siguiente conversación (19/12/2026, 7.ª) · después de Producción
 - Producción quedó cerrada hasta la regulación final (usuario, 19/12). Commit `0fa8b16` (3.ª a 6.ª conversación), **sin push ni despliegue**.
 - Pendiente con orden expresa: push y despliegue al servidor (antes, revisar en localhost:5173 lo que afecta a Cloudflare: `apps/frontend`; la base del servidor necesita V093 y los procedimientos de dec. 121, con «sí»).
 - 19/12 (7.ª): retirada la vista «Cerrar lotes del mes» del menú «Programa mes» (frontend; sin commit). Cierre único: ■ de «Progreso del mes». Se perdió la corrección de cierres antiguos (lápiz); la ruta `/lotes/:id/cierre` sigue. Pruebas de pantallas 404/404.
 - `moverDia` (sin uso desde `0fa8b16`) borrada: `tsc -b` pasa de nuevo.
+- 19/12 (7.ª): experimento «barra de pestañas → árbol de navegación» (perfil junto al logo, sin franja, acordeón) descartado por el usuario; se volvió a `f1d0a36`.
+- 19/12 (7.ª, sin commit): Bandeja con columnas intercambiadas, sin Pareto y filtros en la franja (apagados en Historial). Pruebas de pantallas al día.
 - Tarea: preguntar al usuario qué sigue (otra pestaña del plan S4/S5 o el despliegue); primero cuatro líneas y esperar «sí».
 
 ## Siguiente conversación (19/12/2026, 6.ª, anterior) · PROGRAMA DEL MES: lote cerrado bloqueado y columnas m² proyectados / m² reales

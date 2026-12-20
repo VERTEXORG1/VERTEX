@@ -6,12 +6,12 @@
  * El dibujo de la caja/CERO (escena) es el de Planta (plantaSvg.ts). Código portado casi literal, sin tipos a propósito.
  */
 import { crearPlanta } from '../planta/plantaSvg';
-import { ETIQUETA_ESTADO, TIPOS, contarCasos, estadoCaso, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
+import { ETIQUETA_ESTADO, TIPOS, estadoCaso, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
 import { conM } from '../motores';
 import { SIN_PERMISO } from '../../auth/permisos';
 
-export const SUBS_BJ = [['anom', 'Anomalías'], ['hist', 'Historial'], ['pareto', 'Pareto']];
+export const SUBS_BJ = [['anom', 'Anomalías'], ['hist', 'Historial']];
 /** Añade « 1M» / « 2M» tras cada «CERO-nnn» de un texto (solo lo visible) */
 const mm = (t) => String(t ?? '').replace(/CERO-\d+/g, (c) => c + conM(c));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,13 +116,11 @@ export function crearBandeja(D, R, E) {
     return `<section class="plano" id="bjForm"><div class="plt"><span>${t}</span></div><div class="frm">${campo}</div><div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-bjg="guardar" ${dis}>Guardar</button><button type="button" class="btn" data-bjg="cancelar" ${dis}>Cancelar</button></div></section>`;
   };
   function vistaBandeja() {
-    if (E.sub === 'pareto') return paretoBandeja(R.pareto, E.mes);
     const items = filtrarCasos(R.casos, E);
-    const cn = contarCasos(R.casos, E);
-    const filtros = `<div class="seg"><button type="button" class="${!E.bfil ? 'on' : ''}" data-bjf="">Todos · ${cn.todos}</button><button type="button" class="${E.bfil === 'adv' ? 'on' : ''}" data-bjf="adv">Advertencias · ${cn.adv}</button><button type="button" class="${E.bfil === 'paro' ? 'on' : ''}" data-bjf="paro">Paros · ${cn.paro}</button></div>`;
+    // Los filtros Todos/Advertencias/Paros van en la franja, en la fila de Anomalías/Historial (PantallaBandeja)
     let h = '';
     if (R.cargando) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Cargando…</div>`;
-    if (!items.length) return h + filtros + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">${esc(textoVacio())}</div>`;
+    if (!items.length) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">${esc(textoVacio())}</div>`;
     const it = items.find((b) => b.id === E.band) || items[0];
     const [ico, col] = TIPOS[it.tipo] || ['▲', '#F6B83C'];
     const c = it.cero ? D.CEROS[it.cero] : null;
@@ -130,7 +128,7 @@ export function crearBandeja(D, R, E) {
     const elegidaId = E.causaSel[it.id] ?? it.causaId ?? null;
     const elegida = elegidaId != null;
     const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
-    h += `<div class="bjgrid"><div class="lcol">${filtros}<div class="lwrap"><div class="lista" id="blist">`;
+    h += `<div class="bjgrid"><div class="lcol"><div class="lwrap"><div class="lista" id="blist">`;
     items.forEach((b) => {
       const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C'], [et, ec] = ETIQUETA_ESTADO[estadoCaso(b)];
       const sub2 = E.sub === 'hist' ? `${esc(nombreCausa(R.causas, b.causaId) ?? (b.cierre?.descartado ? 'Descartado' : '—'))} · ${esc(quien(b))} · ${etiquetaHora(b.cierre?.en, E.ahora)}` : `<span class="chip ${ec}">${et}</span> ${esc(mm(b.detalle))}`;

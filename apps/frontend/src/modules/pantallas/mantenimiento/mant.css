@@ -1,7 +1,7 @@
 /* Mantenimiento (pantallas): reglas de «04 · MANTENIMIENTO» del boceto (líneas 160–195, 376–378, 394); todo bajo .vxMant o .mtFranja; @keyframes con prefijo vxm- */
 .vxMant *{box-sizing:border-box}
 .vxMant{--f:"Bahnschrift","DIN Alternate","DIN Next","Segoe UI",system-ui,sans-serif;--m:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
-  position:relative;padding:14px 20px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
+  position:relative;padding:9px 20px 24px;font:13px/1.35 var(--f);color:var(--ink,#DCE6E2)}
 .vxMant svg text{font-family:var(--f)}
 .vxMant svg.sheet text{font-family:var(--f)}
 .vxMant .mono{font-family:var(--m)}
@@ -55,6 +55,14 @@
 .vxMant .tabla.fijo{table-layout:fixed}
 .vxMant .tabla.fijo th,.vxMant .tabla.fijo td{white-space:nowrap;overflow:hidden;padding-left:4px;padding-right:4px}
 .vxMant svg.tend{width:100%;max-width:520px;height:auto;display:block}
+/* Bajo la dona del CERO (SAP y horas): todo el ancho del contenedor, alto en proporción */
+.vxMant .derMarco svg.tend{max-width:none;width:100%;height:auto}
+/* Tendencia bajo la dona: ~6 mm más abajo */
+.vxMant .derMarco>.sec{padding-top:24px}
+.vxMant svg.reloj{display:block;margin:0 auto;width:100%;max-width:320px;height:auto}
+.vxMant .leyR{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:11px;color:#DCE6E2}
+.vxMant .leyR span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.vxMant .leyR i{width:10px;height:10px;display:inline-block}
 .vxMant .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .vxMant .tres .t{border:1px solid var(--ln2);border-radius:3px;padding:6px 8px;min-width:0}
 .vxMant .tres small{display:block;color:var(--mute);font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
@@ -74,19 +82,12 @@
 .vxMant .ruta b{display:block;font:600 12px var(--m)}
 .vxMant .ruta li.off i{background:var(--ln2)}
 .vxMant .ruta li.off b{color:var(--mute);font-weight:400;font-family:var(--f)}
-.vxMant .ord{border:1px solid var(--ln2);border-left:3px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);margin:8px 0;font-size:11.5px}
+.vxMant .ord{border:1px solid var(--ln2);border-left:3px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);margin:8px 0;font-size:11.5px;min-width:0}
+.vxMant .ord small,.vxMant .ord b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .vxMant .ord small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
-.vxMant .ord .ordm{color:var(--mute);font-size:11px}
 .vxMant .cnt{font:11px var(--m);margin-left:6px;opacity:.8}
 .vxMant .sepa{margin:10px 0 0;font-size:10px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase;border-top:1px dashed var(--ln2);padding-top:6px}
 .vxMant .csap{font-size:12.5px}
-/* La ventana toma el ancho de la tabla del Excel */
-.vxMant [role=dialog]:has(.csap){width:min(760px,100%)}
-.vxMant .csPie{display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;font-size:12px;color:var(--mute)}
-.vxMant .csLink{background:none;border:0;padding:0;color:var(--dat);cursor:pointer;font:12px var(--f);text-decoration:underline}
-.vxMant .csDrop{display:block;border:1px dashed var(--ln2);border-radius:3px;padding:12px;text-align:center;cursor:pointer;color:var(--mute);margin:6px 0}
-.vxMant .csDrop.on,.vxMant .csDrop:hover,.vxMant .csDrop:focus-within{border-color:var(--dat);color:var(--ink)}
-.vxMant .csDrop input{position:absolute;opacity:0;width:1px;height:1px}
 .vxMant .csMal{color:var(--err);margin:6px 0}
 .vxMant .csMal p{margin:2px 0}
 .vxMant .csBien{color:var(--ok);margin:6px 0}
@@ -96,16 +97,43 @@
 .vxMant .csTabla .tabla td{font-size:12px;padding:8px 10px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .vxMant .csTabla .tabla :is(th,td)+:is(th,td){border-left:1px solid var(--ln)}
 .vxMant .csTabla .tabla tbody tr:last-child td{border-bottom:0}
-.vxMant .grid2{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.vxMant .grid2{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:16px;margin-top:0}
 .vxMant .mes + .grid2{margin-top:0}
 @media (max-width:1440px){.vxMant .grid2{gap:10px}}
 @media (prefers-reduced-motion:reduce){.vxMant *,.vxMant *::before,.vxMant *::after{animation:none!important;transition:none!important}}
 
+/* Mapa fijo a la izquierda (columnas por línea, scroll vertical) y contenedor derecho que cambia con la subpestaña */
+.vxMant .mapaMarco{display:flex;flex-direction:column;min-height:0;padding:12px 4px 4px 10px}
+.vxMant .mapaScr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.vxMant .derMarco{padding:12px;min-height:0;display:flex;flex-direction:column}
+.vxMant .derMarco>.der{flex:1;min-height:0;display:flex;flex-direction:column}
+.vxMant .derMarco>.der>.lista{flex:1;min-height:0}
+.vxMant .derMarco>.der>.nota{margin-top:0}
+.vxMant .mtConsolaHost{flex:none;margin-bottom:10px}
+.vxMant .mtConsola{position:relative;box-sizing:border-box;min-height:84px;border:1px dashed var(--ln2);border-radius:3px;padding:8px 10px;display:flex;flex-direction:column;color:var(--mute)}
+.vxMant .mtConsola.on{border-color:var(--dat);color:var(--ink)}
+.vxMant .mtConIc{display:flex;gap:6px;flex:none}
+.vxMant .mtIc{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;background:none;border:1px solid transparent;border-radius:3px;color:var(--mute);cursor:pointer}
+.vxMant .mtIc:hover:not(:disabled),.vxMant .mtIc:focus-visible{color:var(--dat);border-color:var(--ln2)}
+.vxMant .mtIc:disabled{opacity:.35;cursor:default}
+.vxMant .mtConTexto{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12.5px}
+.vxMant .mtConCuerpo{max-height:min(320px,40vh);margin-top:6px;padding-right:6px}
+.vxMant .mtConCuerpo .csTabla{max-height:none}
 /* Órdenes y Repuestos: la pantalla no se mueve; cada contenedor lleva su scroll, igual al del árbol (.colsc) */
 .vxMant.alto{height:100%;display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
 .vxMant.alto>.mtCuerpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.vxMant.alto .grid2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
 .vxMant .scr{min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
 .vxMant .lista.scr .tabla th{position:sticky;top:0;background:var(--bg2);z-index:1}
+.vxMant .ordFilas{flex:1;min-height:0;overflow-y:auto;padding-right:6px;display:grid;grid-template-columns:min-content minmax(0,1fr);column-gap:8px;align-content:start}
+.vxMant .ordFilas:focus{outline:none}
+.vxMant .ordFila{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:8px;padding:10px 0;border-top:1px solid var(--ln2)}
+.vxMant .ordFila:first-child{margin-top:2px}
+.vxMant .ordCab b{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+.vxMant .ordCab span{display:block;font:600 22px var(--m);margin-top:4px}
+.vxMant .ordTar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-content:start}
+.vxMant .ordTar .ord{margin:0;padding:6px 7px}
+.vxMant .ordTar .nota,.vxMant .ordTar .sepa{grid-column:1/-1;margin:0}
 .vxMant .ordCols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:14px}
 .vxMant .ordCols>div{display:flex;flex-direction:column;min-width:0;min-height:0}
 .vxMant .ordCols .sec{flex:none}
@@ -125,3 +153,6 @@
 .vxMant .crTit{margin:12px 0 4px;font-weight:600;color:var(--dat)}
 .vxMant .crSube{color:var(--warn)}
 .vxMant .crBaja{color:var(--ok)}
+/* 19/12: en Mantenimiento, subpestañas y menú de usuario corridos a la izquierda para cerrar con el borde derecho del contenedor de la dona */
+[data-tema]:has(.vxMant)>header{padding-right:34px}
+[data-tema]:has(.vxMant) .frSubs{margin-right:14px}
