@@ -23,7 +23,7 @@ GO
 --   Firma: parametros viejos intactos (@m2_rotura se ignora en FINALIZAR); NUEVOS al final y opcionales: @siguiente_modo, @siguiente_lote_id, @accion_b, @nuevo_producto_id, @nuevo_m2,
 --   @nuevo_umbral, @nuevo_formato_id, @producto_en_curso. Resultado: mismas columnas + al final siguiente_lote_id, siguiente_codigo, m2_censado, m2_rotura_calculada.
 --   Requiere V093 (columna aplazado).
--- REVERSA: restaurar la version anterior de este archivo y aplicar_procedimientos.ps1.
+-- REVERSA: restaurar la version anterior de este archivo y aplicar_funciones_vistas_y_procedimientos.ps1.
 -- ============================================================
 CREATE OR ALTER PROCEDURE produccion.cambiar_estado_lote
     @actor_id  UNIQUEIDENTIFIER,

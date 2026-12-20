@@ -45,6 +45,8 @@ R__red.conexion_en_instante.sql
 R__produccion.calcular_corrida_por_cero.sql
 R__produccion.detalle_corrida.sql
 R__red.tomas_de_equipo_en_instante.sql
+R__red.conexiones_en_rango.sql
+R__red.energia_cero_por_instante.sql
 R__red.PerfilRegistroVariables.sql
 R__red.conexion_en_instante_de_equipo.sql
 R__bandeja.actualizar_sesiones_marcha.sql

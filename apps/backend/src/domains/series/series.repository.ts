@@ -31,6 +31,9 @@ export interface FilaToma {
   corriente_programada_ca: number | null;
   potencia_kw: number | null;
   modelo_inversor_id: number | null;
+  /** Tramo de la conexion recortado al rango pedido */
+  desde_efectivo?: Date;
+  hasta_efectivo?: Date;
 }
 export interface FilaPunto { t: Date; v: number | null }
 export interface FilaEvento { instante: Date; fin: Date | null; tipo: string; codigo_falla_id: number | null; grupo?: string | null }
@@ -50,6 +53,7 @@ export const COLUMNAS_INVERSOR: Record<string, string> = {
 };
 
 const DT = sql.DateTime2(0);
+const DT3 = sql.DateTime2(3);
 async function consulta<T>(texto: string, params: Record<string, [sql.ISqlTypeFactoryWithNoParams | sql.ISqlType, unknown]> = {}) {
   try {
     const rq = new sql.Request();
@@ -72,23 +76,31 @@ export async function buscarCero(codigo: string) {
   return f[0] ?? null;
 }
 
-/** Inversores vigentes del CERO (movimientos abiertos de destino inversor; un CERO doble tiene dos) */
-export async function tomasDelCero(equipoNum: number) {
+/**
+ * Tramos de conexion del CERO a un inversor dentro de [desde, hasta) (fuente unica: red.conexiones_en_rango, decision 122).
+ * Sin rango = lo vigente ahora. Un CERO doble da dos tramos simultaneos; uno que cambio de lugar, tramos sucesivos.
+ * desde_efectivo/hasta_efectivo vienen recortados al rango.
+ */
+export async function tomasDelCero(equipoNum: number, desde?: Date, hasta?: Date) {
+  const ahora = new Date();
+  const d = desde ?? ahora;
+  const h = hasta ?? ahora;
   return consulta<FilaToma>(
     `SELECT i.inversor_num, i.posicion_en_caja, cj.caja_num, cj.codigo AS caja_codigo, cj.posicion AS caja_posicion,
             sx.codigo AS sistema_codigo, sx.numero AS sistema_numero, i.serie AS inversor_serie,
             mo.funcion_motor_id, fm.codigo AS funcion_codigo,
-            i.corriente_programada_ca, i.kw AS potencia_kw, i.modelo_inversor_id
-     FROM planta.MovimientosEquipo mv
-     JOIN planta.Equipos eq ON eq.equipo_num = mv.equipo_num
-     JOIN red.Inversores i ON i.inversor_num = mv.inversor_num
+            i.corriente_programada_ca, i.kw AS potencia_kw, i.modelo_inversor_id,
+            c.desde_efectivo, c.hasta_efectivo
+     FROM red.conexiones_en_rango(@d, @h, @e) c
+     JOIN planta.Equipos eq ON eq.equipo_num = c.equipo_num
+     JOIN red.Inversores i ON i.inversor_num = c.inversor_num
      JOIN red.Cajas cj ON cj.caja_num = i.caja_num
      LEFT JOIN planta.Sistemas sx ON sx.sistema_id = cj.sistema_id
-     LEFT JOIN mantenimiento.Motores mo ON mo.motor_id = mv.motor_id
+     LEFT JOIN mantenimiento.Motores mo ON mo.motor_id = c.motor_id
      LEFT JOIN mantenimiento.FuncionesMotor fm ON fm.funcion_motor_id = mo.funcion_motor_id AND fm.tipo_equipo_num = eq.tipo_equipo_num
-     WHERE mv.equipo_num = @e AND mv.inversor_num IS NOT NULL AND mv.hasta IS NULL
-     ORDER BY i.posicion_en_caja, i.inversor_num`,
-    { e: [sql.SmallInt, equipoNum] },
+     WHERE c.inversor_num IS NOT NULL
+     ORDER BY c.desde_efectivo, i.posicion_en_caja, i.inversor_num`,
+    { e: [sql.SmallInt, equipoNum], d: [DT3, d], h: [DT3, h] },
   );
 }
 

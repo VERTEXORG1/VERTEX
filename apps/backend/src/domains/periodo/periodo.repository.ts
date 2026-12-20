@@ -6,7 +6,7 @@ import { errorDeBase } from '../equipos/equipos.service';
  * - Lecturas: red.LecturasInversor5Min (PK instante, inversor_num). Se filtra por rango de `instante` (sin funciones sobre la
  *   columna) con un colchon hacia atras (margenAtrasoMin) y luego se afina por llegada = instante + atraso_min.
  * - El equipo de cada lectura es el que la sonda identifico (equipo_num; NULL = huerfana, no cuenta).
- * - Conexion CERO <-> caja <-> sistema (linea): red.conexion_en_instante(@hasta), la vigente al cierre del periodo.
+ * - Conexion CERO <-> caja <-> sistema (linea): red.conexiones_en_rango(@hasta, @hasta), la vigente al cierre del periodo (decision 122: fuente unica = movimientos).
  */
 
 export interface FilaLinea {
@@ -71,8 +71,16 @@ ORDER BY cj.posicion`;
 // Las conexiones de la línea se leen una sola vez (#cx) y sirven al filtro de lecturas y al resultado.
 const SQL_CEROS = `
 SET NOCOUNT ON;
+-- Una fila por CERO (un CERO doble trae una fila por inversor): la del inversor de menor numero, como la conexion de siempre.
 SELECT x.equipo_num, x.equipo_codigo, x.caja_num, x.caja_codigo, x.caja_posicion INTO #cx
-FROM red.conexion_en_instante(@hasta) x WHERE x.sistema_id = @sistema_id AND x.es_cero = 1;
+FROM (SELECT r.equipo_num, r.equipo_codigo, r.caja_num, r.caja_codigo, cj.posicion AS caja_posicion,
+             ROW_NUMBER() OVER (PARTITION BY r.equipo_num ORDER BY r.inversor_num) AS orden
+      FROM red.conexiones_en_rango(@hasta, @hasta, NULL) r
+      JOIN planta.Equipos eq ON eq.equipo_num = r.equipo_num AND eq.activo = 1
+      JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
+      JOIN red.Cajas cj ON cj.caja_num = r.caja_num
+      WHERE r.inversor_num IS NOT NULL AND r.sistema_id = @sistema_id) x
+WHERE x.orden = 1;
 SELECT c.equipo_num, c.equipo_codigo AS codigo, c.caja_num, c.caja_codigo,
        a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada, mc.en_marcha_cierre
 FROM #cx c
@@ -185,28 +193,18 @@ JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0 AND li.instante > @desde AND li.instante <= @hasta
 GROUP BY s.numero`;
 
-// Mismo criterio que el arbol (domains/arbol, LUGAR_EN / planta.EquipoUbicacionVigente): ubicacion al cierre del periodo.
-const SQL_LUGAR_HOY = `SELECT lv.ubicacion_codigo AS lugar FROM planta.EquipoUbicacionVigente lv WHERE lv.equipo_num = @equipo_num`;
+// Lugar del CERO en un instante (el cierre del periodo, o ahora): red.conexiones_en_rango(@en, @en) = movimientos vigentes (decision 122).
+// Si estuvo conectado en una linea, su ubicacion LINEA; si no, la ubicacion manual/baliza vigente; si no, DISPONIBLES.
 const SQL_LUGAR_EN = `
-SELECT lv.ubicacion_codigo AS lugar
-FROM (SELECT @equipo_num AS equipo_num) e
-OUTER APPLY (SELECT TOP 1 cj2.sistema_id
-             FROM planta.MovimientosEquipo mv
-             JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
-             JOIN red.Cajas cj2 ON cj2.caja_num = iv.caja_num
-             WHERE mv.equipo_num = e.equipo_num AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
-             ORDER BY mv.desde DESC, mv.inversor_num) tm
-OUTER APPLY (SELECT TOP 1 mv.ubicacion_id
-             FROM planta.MovimientosEquipo mv
-             WHERE mv.equipo_num = e.equipo_num AND mv.ubicacion_id IS NOT NULL AND mv.fuente IN ('MANUAL', 'BALIZA')
-               AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
-             ORDER BY mv.desde DESC) ub
-OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM planta.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
-    (SELECT TOP 1 x.ubicacion_id FROM planta.Ubicaciones x
-     WHERE x.sistema_id = tm.sistema_id AND x.activa = 1
-     ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
-    ub.ubicacion_id,
-    (SELECT TOP 1 d.ubicacion_id FROM planta.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
+SELECT COALESCE(
+  (SELECT TOP 1 u.codigo FROM (SELECT TOP 1 r.sistema_id FROM red.conexiones_en_rango(@en, @en, @equipo_num) r
+                               WHERE r.inversor_num IS NOT NULL AND r.sistema_id IS NOT NULL
+                               ORDER BY r.movimiento_num DESC, r.inversor_num) tm
+   JOIN planta.Ubicaciones u ON u.sistema_id = tm.sistema_id AND u.activa = 1
+   ORDER BY CASE WHEN u.tipo = 'LINEA' THEN 0 ELSE 1 END, u.ubicacion_id),
+  (SELECT TOP 1 r.ubicacion_codigo FROM red.conexiones_en_rango(@en, @en, @equipo_num) r
+   WHERE r.ubicacion_id IS NOT NULL AND r.fuente IN ('MANUAL', 'BALIZA') ORDER BY r.movimiento_num DESC),
+  (SELECT TOP 1 d.codigo FROM planta.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id)) AS lugar`;
 
 export async function buscarCero(codigo: string): Promise<FilaCeroBase | null> {
   try {
@@ -240,13 +238,13 @@ export async function trabajoEnPeriodo(equipoNum: number, desde: Date, hasta: Da
   }
 }
 
-/** Codigo de ubicacion (LINEA_n, BANCO_1, BANCO_2, DISPONIBLES...) al cierre; `pasado` = hasta < ahora, como el arbol. */
+/** Codigo de ubicacion (LINEA_n, BANCO_1, BANCO_2, DISPONIBLES...) al cierre; `pasado` = hasta < ahora, si no se toma el instante actual. */
 export async function lugarAlCierre(equipoNum: number, hasta: Date, pasado: boolean): Promise<string | null> {
   try {
     const rq = new sql.Request();
-    rq.input('equipo_num', sql.Int, equipoNum);
-    if (pasado) rq.input('en', sql.DateTime2(3), hasta);
-    const f = (await rq.query(pasado ? SQL_LUGAR_EN : SQL_LUGAR_HOY)).recordset as unknown as { lugar: string | null }[];
+    rq.input('equipo_num', sql.SmallInt, equipoNum);
+    rq.input('en', sql.DateTime2(3), pasado ? hasta : new Date());
+    const f = (await rq.query(SQL_LUGAR_EN)).recordset as unknown as { lugar: string | null }[];
     return f[0]?.lugar ?? null;
   } catch (err) {
     throw errorDeBase(err) ?? err;

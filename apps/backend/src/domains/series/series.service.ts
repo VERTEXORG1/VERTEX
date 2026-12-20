@@ -76,13 +76,22 @@ export async function leerSerie(q: Record<string, unknown>) {
 
   const cero = await repo.buscarCero(codigo);
   if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
-  const tomas = await repo.tomasDelCero(cero.equipo_num);
+  const tramos = await repo.tomasDelCero(cero.equipo_num, desde, hasta); // conexiones del periodo pedido (decision 122)
+  // Un inversor por instante: sin «inversor_num» se toma el primer tramo y los que no se le solapan (un CERO doble no se mezcla)
+  const elegidos: repo.FilaToma[] = [];
+  for (const t of tramos) {
+    const a = t.desde_efectivo?.getTime() ?? 0, b = t.hasta_efectivo?.getTime() ?? Infinity;
+    if (!elegidos.some((x) => a < (x.hasta_efectivo?.getTime() ?? Infinity) && b > (x.desde_efectivo?.getTime() ?? 0))) elegidos.push(t);
+  }
+  const tomas = [...new Map(tramos.map((t) => [t.inversor_num, t])).values()];
 
-  let toma: repo.FilaToma | null = tomas[0] ?? null;
+  let toma: repo.FilaToma | null = elegidos[elegidos.length - 1] ?? null;
+  let tramosLeer = elegidos;
   if (q.inversor_num !== undefined && q.inversor_num !== '') {
     const n = enteroPositivo(q.inversor_num, MAX_SMALLINT);
     if (n === null) throw new ErrorHttp(400, '«inversor_num» debe ser un número entero positivo.');
-    toma = tomas.find((t) => t.inversor_num === n) ?? null;
+    tramosLeer = tramos.filter((t) => t.inversor_num === n);
+    toma = tramosLeer[tramosLeer.length - 1] ?? null;
     if (!toma) throw new ErrorHttp(400, `El ${codigo} no tiene el inversor ${String(q.inversor_num)}.`);
   }
 
@@ -91,9 +100,21 @@ export async function leerSerie(q: Record<string, unknown>) {
   let aviso: string | null = null;
   let filas: repo.FilaPunto[] = [];
   if (!toma) aviso = `El ${codigo} no está conectado a un inversor.`;
-  else if (rssi) {
-    filas = await repo.puntosNodo(toma.caja_num, desde, hasta, paso); // el nodo ESP32 es la caja
-  } else filas = await repo.puntosInversor(cero.equipo_num, toma.inversor_num, id, desde, hasta, paso);
+  else {
+    // cada tramo se lee solo dentro de su [desde_efectivo, hasta_efectivo); una cubeta en el borde de dos tramos se une (max; RSSI: min)
+    const porT = new Map<number, repo.FilaPunto>();
+    for (const t of tramosLeer) {
+      const d = t.desde_efectivo && t.desde_efectivo > desde ? t.desde_efectivo : desde;
+      const h = t.hasta_efectivo && t.hasta_efectivo < hasta ? t.hasta_efectivo : hasta;
+      if (h <= d) continue;
+      const fs = rssi ? await repo.puntosNodo(t.caja_num, d, h, paso) : await repo.puntosInversor(cero.equipo_num, t.inversor_num, id, d, h, paso); // el nodo ESP32 es la caja
+      for (const f of fs) {
+        const k = new Date(f.t).getTime(), p = porT.get(k);
+        if (!p || p.v == null || (f.v != null && (rssi ? f.v < p.v : f.v > p.v))) porT.set(k, f);
+      }
+    }
+    filas = [...porT.entries()].sort((x, y) => x[0] - y[0]).map(([, f]) => f);
+  }
 
   const [eventos, umb, rssiDeb] = await Promise.all([
     repo.eventosDelCero(cero.equipo_num, desde, hasta),
@@ -244,7 +265,7 @@ export async function leerResumen(q: Record<string, unknown>, esAdmin = false) {
   if (!cero) throw new ErrorHttp(404, `No existe el CERO ${codigo}.`);
 
   const [tomas, sesiones, mtto, eventos, primer, sondas] = await Promise.all([
-    repo.tomasDelCero(cero.equipo_num),
+    repo.tomasDelCero(cero.equipo_num, hasta < new Date() ? hasta : undefined, hasta < new Date() ? hasta : undefined), // lo conectado al cierre del periodo (o ahora)
     repo.sesionesDelCero(cero.equipo_num, desde, hasta),
     repo.mantenimientosDelCero(cero.equipo_num, hasta),
     repo.eventosDelCero(cero.equipo_num, desde, hasta),

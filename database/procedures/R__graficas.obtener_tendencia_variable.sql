@@ -14,7 +14,8 @@ GO
 --   (JSON UMBRAL_MIN / UMBRAL_MAX / HABILITADO) y, si hay fila vigente en red.Umbrales para el inversor (o su modelo) en el instante de la lectura, esa manda (dbo.fn_vx_umbral ya no existe;
 --   misma regla que planta.resumen_estados). El resultado 1 muestra el umbral de la variable (ajustes); las marcas usan el umbral de cada lectura.
 --   La corriente y el estado se emparejan con la variable por instante E INVERSOR (el viejo solo por instante: un CERO doble duplicaba filas).
--- Requiere R__red.MedicionesPorVariable.sql, R__sistema.valor_parametro.sql. REVERSA: DROP PROCEDURE graficas.obtener_tendencia_variable;
+-- V095 (decision 122): la visibilidad usa red.conexiones_en_rango del periodo pedido (antes solo la conexion de hoy, hasta IS NULL). Firma y resultados iguales.
+-- Requiere R__red.MedicionesPorVariable.sql, R__sistema.valor_parametro.sql, R__red.conexiones_en_rango.sql. REVERSA: DROP PROCEDURE graficas.obtener_tendencia_variable;
 -- ============================================================
 CREATE OR ALTER PROCEDURE graficas.obtener_tendencia_variable
     @actor_id        UNIQUEIDENTIFIER,
@@ -28,28 +29,10 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @ver TABLE (seccion_id TINYINT PRIMARY KEY, codigo VARCHAR(60) NULL, nombre NVARCHAR(400) NULL, puede_ver BIT NOT NULL, motivo VARCHAR(20) NOT NULL);
-    INSERT INTO @ver (seccion_id, codigo, nombre, puede_ver, motivo) EXEC seguridad.listar_secciones_permitidas @actor_id;
-    DECLARE @admin BIT = CASE WHEN EXISTS (SELECT 1 FROM @ver WHERE motivo = 'ADMIN') THEN 1 ELSE 0 END;
-    -- Equipos que el usuario puede ver: por la seccion del sistema del equipo, de su caja (inversor) o de su ubicacion; ADMINISTRADOR todos; sin area ninguno
-    DECLARE @eq TABLE (equipo_num SMALLINT PRIMARY KEY);
-    INSERT INTO @eq (equipo_num)
-    SELECT e.equipo_num
-    FROM planta.Equipos e
-    OUTER APPLY (SELECT TOP (1) COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) AS seccion_id
-                 FROM (SELECT 1 AS x) d
-                 LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
-                 LEFT JOIN planta.MovimientosEquipo mv ON mv.equipo_num = e.equipo_num AND mv.hasta IS NULL
-                 LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = mv.ubicacion_id
-                 LEFT JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
-                 LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-                 LEFT JOIN planta.Sistemas sc2 ON sc2.sistema_id = cj.sistema_id
-                 ORDER BY CASE WHEN COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) IS NULL THEN 1 ELSE 0 END) sec
-    WHERE @admin = 1 OR EXISTS (SELECT 1 FROM @ver v WHERE v.puede_ver = 1 AND v.seccion_id = sec.seccion_id);
-
+    -- Equipo por codigo (la visibilidad se decide mas abajo, con el periodo ya resuelto)
     DECLARE @equipo_num SMALLINT =
         (SELECT e.equipo_num FROM planta.Equipos e JOIN planta.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num AND t.grupo = 'CERO'
-         JOIN @eq q ON q.equipo_num = e.equipo_num WHERE e.codigo = @equipo_codigo AND e.activo = 1);
+         WHERE e.codigo = @equipo_codigo AND e.activo = 1);
     IF @equipo_num IS NULL
         RETURN;
     DECLARE @eq_txt VARCHAR(40) = CAST(@equipo_num AS VARCHAR(40));
@@ -81,6 +64,26 @@ BEGIN
              WHEN @duracion_min <= 60 * 1440 THEN 240
              ELSE 1440 END);
     DECLARE @origen DATETIME2(3) = '2000-01-01';
+
+    -- Visibilidad: ADMINISTRADOR todos; si no, el equipo debe estar en una seccion del usuario por su sistema propio o, si no tiene, por donde estuvo conectado
+    -- durante el periodo pedido (red.conexiones_en_rango; decision 122, antes solo la conexion de hoy). Sin area: no devuelve nada, como equipo inexistente.
+    DECLARE @ver TABLE (seccion_id TINYINT PRIMARY KEY, codigo VARCHAR(60) NULL, nombre NVARCHAR(400) NULL, puede_ver BIT NOT NULL, motivo VARCHAR(20) NOT NULL);
+    INSERT INTO @ver (seccion_id, codigo, nombre, puede_ver, motivo) EXEC seguridad.listar_secciones_permitidas @actor_id;
+    DECLARE @r_hasta DATETIME2(3) = ISNULL(@fin, SYSUTCDATETIME());
+    DECLARE @r_desde DATETIME2(3) = CASE WHEN @desde_efectivo IS NULL OR @desde_efectivo > @r_hasta THEN @r_hasta ELSE @desde_efectivo END;
+    IF NOT EXISTS (SELECT 1 FROM @ver WHERE motivo = 'ADMIN')
+       AND NOT EXISTS (SELECT 1
+                       FROM planta.Equipos e
+                       LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
+                       JOIN @ver v ON v.puede_ver = 1
+                       WHERE e.equipo_num = @equipo_num
+                         AND (v.seccion_id = sy.seccion_id
+                              OR (sy.seccion_id IS NULL
+                                  AND EXISTS (SELECT 1 FROM red.conexiones_en_rango(@r_desde, @r_hasta, e.equipo_num) c
+                                              LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = c.ubicacion_id
+                                              LEFT JOIN planta.Sistemas sc ON sc.sistema_id = c.sistema_id
+                                              WHERE v.seccion_id IN (ub.seccion_id, sc.seccion_id)))))
+        RETURN;
 
     DECLARE @umbral_min DECIMAL(18, 6) = TRY_CAST(JSON_VALUE(@ajustes, '$.UMBRAL_MIN') AS DECIMAL(18, 6)),
             @umbral_max DECIMAL(18, 6) = TRY_CAST(JSON_VALUE(@ajustes, '$.UMBRAL_MAX') AS DECIMAL(18, 6)),

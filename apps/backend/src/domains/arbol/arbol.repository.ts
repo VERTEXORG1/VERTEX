@@ -39,14 +39,21 @@ const SQL_LINEAS = `SELECT numero, nombre FROM planta.Sistemas WHERE tipo = 'tra
 // Un motor de tramo de correa (equipo MT-xxx) cuelga de un inversor de una caja; la caja lleva su ESP32 (Cajas.mac).
 // La vista se lee UNA vez (#v) y sin `conectado_desde`, que recorre todo el historial de cada equipo (~1,5 s). Esa fecha solo sirve para
 // desempatar si un tramo tuviera mas de un motor conectado: se calcula unicamente en ese caso.
-const SQL_TRAMOS = `
+// Con periodo pasado (pasado = true) los tramos salen de red.conexiones_en_rango(@desde, @en): la conexion abierta al cierre (hasta_efectivo >= @en), la de desde mas reciente.
+const sqlTramos = (pasado: boolean) => `
 SET NOCOUNT ON;
-SELECT x.tramo_id, x.equipo_num, x.caja_num, x.caja_codigo, CAST(NULL AS DATETIME2(3)) AS conectado_desde INTO #v
-FROM red.NodoEquiposVigente x WHERE x.tipo_equipo = 'MOTOR_TRAMO_CORREA';
-IF EXISTS (SELECT 1 FROM #v WHERE tramo_id IS NOT NULL GROUP BY tramo_id HAVING COUNT(*) > 1)
+${pasado ? `SELECT e.tramo_id, c.equipo_num, c.caja_num, c.caja_codigo, c.desde_efectivo AS conectado_desde INTO #v
+FROM (SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.equipo_num ORDER BY x.desde_efectivo DESC, x.inversor_num) AS rn
+      FROM red.conexiones_en_rango(@desde, @en, NULL) x
+      WHERE x.inversor_num IS NOT NULL AND x.hasta_efectivo >= @en) c
+JOIN planta.Equipos e ON e.equipo_num = c.equipo_num
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'MOTOR_TRAMO_CORREA'
+WHERE c.rn = 1;` : `SELECT x.tramo_id, x.equipo_num, x.caja_num, x.caja_codigo, CAST(NULL AS DATETIME2(3)) AS conectado_desde INTO #v
+FROM red.NodoEquiposVigente x WHERE x.tipo_equipo = 'MOTOR_TRAMO_CORREA';`}
+${pasado ? '' : `IF EXISTS (SELECT 1 FROM #v WHERE tramo_id IS NOT NULL GROUP BY tramo_id HAVING COUNT(*) > 1)
   UPDATE v SET conectado_desde = c.conectado_desde
   FROM #v v CROSS APPLY red.conexion_en_instante_de_equipo(CAST(SYSUTCDATETIME() AS DATETIME2(3)), v.equipo_num) c
-  WHERE v.tramo_id IN (SELECT tramo_id FROM #v GROUP BY tramo_id HAVING COUNT(*) > 1);
+  WHERE v.tramo_id IN (SELECT tramo_id FROM #v GROUP BY tramo_id HAVING COUNT(*) > 1);`}
 SELECT l.numero AS linea, t.orden AS numero, t.activo,
        v.caja_codigo, cj.mac AS nodo_mac, eq.codigo AS equipo_codigo
 FROM planta.Tramos t
@@ -64,29 +71,39 @@ ORDER BY l.numero, t.orden`;
 // lote: lote EN_PROCESO de la linea del CERO (ubicacion LINEA_n). CERO = TiposEquipo.grupo 'CERO'.
 // Lugar y caja vigentes ahora (vistas) o, con periodo pasado, los de ese instante (@en; misma regla de planta.EquipoUbicacionVigente).
 const LUGAR_HOY = 'LEFT JOIN planta.EquipoUbicacionVigente lv ON lv.equipo_num = e.equipo_num';
+// Un solo lugar por CERO aunque haya estado en varios dentro del periodo: el de cierre (conexion/ubicacion abierta en @en); si ninguna sigue abierta, la de desde mas reciente
+// (la conexion gana a la ubicacion salvo que la ubicacion sea posterior). Con instante (@desde = @en) equivale a la regla de siempre.
 const LUGAR_EN = `
-OUTER APPLY (SELECT TOP 1 cj2.sistema_id
-             FROM planta.MovimientosEquipo mv
-             JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
-             JOIN red.Cajas cj2 ON cj2.caja_num = iv.caja_num
-             WHERE mv.equipo_num = e.equipo_num AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
-             ORDER BY mv.desde DESC, mv.inversor_num) tm
-OUTER APPLY (SELECT TOP 1 mv.ubicacion_id
-             FROM planta.MovimientosEquipo mv
-             WHERE mv.equipo_num = e.equipo_num AND mv.ubicacion_id IS NOT NULL AND mv.fuente IN ('MANUAL', 'BALIZA')
-               AND mv.desde <= @en AND (mv.hasta IS NULL OR mv.hasta > @en)
-             ORDER BY mv.desde DESC) ub
+OUTER APPLY (SELECT TOP 1 c.sistema_id, c.desde_efectivo AS desde_ef, CASE WHEN c.hasta_efectivo >= @en THEN 1 ELSE 0 END AS abierta
+             FROM #cr c
+             WHERE c.equipo_num = e.equipo_num AND c.inversor_num IS NOT NULL
+             ORDER BY CASE WHEN c.hasta_efectivo >= @en THEN 0 ELSE 1 END, c.desde_efectivo DESC, c.inversor_num) tm
+OUTER APPLY (SELECT TOP 1 c.ubicacion_id, c.desde_efectivo AS desde_ef, CASE WHEN c.hasta_efectivo >= @en THEN 1 ELSE 0 END AS abierta
+             FROM #cr c
+             WHERE c.equipo_num = e.equipo_num AND c.ubicacion_id IS NOT NULL AND c.fuente IN ('MANUAL', 'BALIZA')
+             ORDER BY CASE WHEN c.hasta_efectivo >= @en THEN 0 ELSE 1 END, c.desde_efectivo DESC) ub
+OUTER APPLY (SELECT CASE WHEN tm.sistema_id IS NULL THEN NULL
+                         WHEN tm.abierta = 0 AND ub.abierta = 1 THEN NULL
+                         WHEN tm.abierta = 0 AND ub.abierta = 0 AND ub.desde_ef > tm.desde_ef THEN NULL
+                         ELSE tm.sistema_id END AS sistema_id) us
 OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM planta.Ubicaciones u WHERE u.ubicacion_id = COALESCE(
     (SELECT TOP 1 x.ubicacion_id FROM planta.Ubicaciones x
-     WHERE x.sistema_id = tm.sistema_id AND x.activa = 1
+     WHERE x.sistema_id = us.sistema_id AND x.activa = 1
      ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id),
     ub.ubicacion_id,
     (SELECT TOP 1 d.ubicacion_id FROM planta.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id))) lv`;
 // Igual que en los tramos: las conexiones se leen una sola vez (#nv, una fila por equipo) y cada CERO busca la suya ahí.
 const sqlCeros = (pasado: boolean) => `
 SET NOCOUNT ON;
+${pasado ? `SELECT * INTO #cr FROM red.conexiones_en_rango(@desde, @en, NULL);
 SELECT x.equipo_num, x.caja_num, x.caja_codigo INTO #nv
-FROM ${pasado ? 'red.conexion_en_instante(@en)' : 'red.NodoEquiposVigente'} x WHERE x.es_cero = 1;
+FROM (SELECT c.equipo_num, c.caja_num, c.caja_codigo,
+             ROW_NUMBER() OVER (PARTITION BY c.equipo_num ORDER BY c.desde_efectivo DESC, c.inversor_num) AS rn
+      FROM #cr c
+      JOIN planta.Equipos q ON q.equipo_num = c.equipo_num
+      JOIN planta.TiposEquipo tq ON tq.tipo_equipo_num = q.tipo_equipo_num AND tq.grupo = 'CERO'
+      WHERE c.inversor_num IS NOT NULL AND c.hasta_efectivo >= @en) x WHERE x.rn = 1;` : `SELECT x.equipo_num, x.caja_num, x.caja_codigo INTO #nv
+FROM red.NodoEquiposVigente x WHERE x.es_cero = 1;`}
 SELECT e.codigo, te.motores_esperados AS motores, lv.ubicacion_codigo AS lugar, nv.caja_codigo, cj.mac AS nodo_mac,
        CASE WHEN ses.sesion_id IS NULL THEN NULL
             WHEN ses.fin IS NULL THEN 'MARCHA' ELSE 'PARO' END AS estado,
@@ -144,7 +161,7 @@ LEFT JOIN (SELECT DISTINCT q.caja_num FROM red.LecturasNodo5Min q
 WHERE s.numero BETWEEN 1 AND 6
 GROUP BY s.numero`;
 
-export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = null) {
+export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = null, desde: Date | null = null) {
   try {
     const consulta = async <T>(texto: string, entradas?: (rq: sql.Request) => void) => {
       const rq = new sql.Request();
@@ -156,10 +173,18 @@ export async function leerFilas(ahora: Date = new Date(), hasta: Date | null = n
     const pasado = hasta !== null && hasta.getTime() < ahora.getTime(); // D-09: la ubicacion es la del cierre del periodo
     const [lineas, tramos, ceros, apagadas, nodos] = await Promise.all([
       consulta<FilaLinea>(SQL_LINEAS),
-      consulta<FilaTramo>(SQL_TRAMOS),
+      consulta<FilaTramo>(sqlTramos(pasado), (rq) => {
+        if (pasado) {
+          rq.input('en', sql.DateTime2(3), hasta);
+          rq.input('desde', sql.DateTime2(3), desde && desde.getTime() < hasta!.getTime() ? desde : hasta);
+        }
+      }),
       consulta<FilaCero>(sqlCeros(pasado), (rq) => {
         rq.input('datos', sql.DateTime2(3), ult ?? new Date(0));
-        if (pasado) rq.input('en', sql.DateTime2(3), hasta);
+        if (pasado) {
+          rq.input('en', sql.DateTime2(3), hasta);
+          rq.input('desde', sql.DateTime2(3), desde && desde.getTime() < hasta!.getTime() ? desde : hasta);
+        }
       }),
       consulta<{ linea: number }>(SQL_APAGADAS, (rq) => rq.input('ref', sql.DateTime2(3), ref)),
       consulta<FilaNodosLinea>(SQL_NODOS_SENAL, (rq) => rq.input('datos', sql.DateTime2(3), ult ?? new Date(0))),

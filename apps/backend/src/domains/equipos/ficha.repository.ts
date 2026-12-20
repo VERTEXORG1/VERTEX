@@ -6,7 +6,7 @@ import { errorDeBase } from './equipos.service';
  * - Vigencias: desde <= @hasta y (hasta IS NULL OR hasta > @hasta); fin NULL = vigente. Se mira al cierre del periodo.
  * - Lecturas: red.LecturasInversor5Min (PK instante, inversor_num). Filtro sargable por `instante` con colchon hacia atras
  *   (MARGEN_ATRASO_MIN) y equipo_num (regla de sonda); luego se afina por llegada = instante + atraso_min.
- * - Inversor/caja/sistema vigentes: red.conexion_en_instante(@hasta).
+ * - Inversor/caja/sistema vigentes: red.conexiones_en_rango(@hasta, @hasta, equipo).
  * - Unidades del esquema V020: frec *_chz = centi-Hz, corr *_ca = centi-A, temp_motor *_dc = deci-°C,
  *   pot *_w = W, energia_wh = Wh (el servicio convierte).
  */
@@ -194,12 +194,15 @@ WHERE a.equipo_num = @equipo_num AND a.sonda_id IS NOT NULL AND a.desde <= @hast
 ORDER BY a.funcion_motor_id, a.desde DESC`;
 
 const SQL_TOMAS = `
-SELECT c.motor_id, c.funcion_motor_id, c.caja_codigo, c.sistema_codigo, c.inversor_num, c.posicion_en_caja AS toma,
-       mi.modelo AS inversor_modelo, c.inversor_serie, c.desde
-FROM red.tomas_de_equipo_en_instante(@hasta, @equipo_num) c
+SELECT c.motor_id, mo.funcion_motor_id, c.caja_codigo, c.sistema_codigo, c.inversor_num, c.posicion_en_caja AS toma,
+       mi.modelo AS inversor_modelo, iv.serie AS inversor_serie, COALESCE(mv.desde, c.desde_efectivo) AS desde
+FROM red.conexiones_en_rango(@hasta, @hasta, @equipo_num) c
 JOIN red.Inversores iv ON iv.inversor_num = c.inversor_num
+LEFT JOIN planta.MovimientosEquipo mv ON mv.movimiento_num = c.movimiento_num
+LEFT JOIN mantenimiento.Motores mo ON mo.motor_id = c.motor_id
 LEFT JOIN red.ModelosInversor mi ON mi.modelo_inversor_id = iv.modelo_inversor_id
-ORDER BY c.desde DESC`;
+WHERE c.inversor_num IS NOT NULL
+ORDER BY COALESCE(mv.desde, c.desde_efectivo) DESC`;
 
 const SQL_BALIZA = `
 SELECT TOP 1 b.mac, b.pila_pct, b.ultima_senal, a.desde
@@ -208,7 +211,16 @@ JOIN red.Balizas b ON b.baliza_id = a.baliza_id
 WHERE a.equipo_num = @equipo_num AND a.baliza_id IS NOT NULL AND a.desde <= @hasta AND (a.hasta IS NULL OR a.hasta > @hasta)
 ORDER BY a.desde DESC`;
 
-const SQL_LUGAR_VIGENTE = `SELECT TOP 1 v.ubicacion_nombre AS lugar, v.desde FROM planta.EquipoUbicacionVigente v WHERE v.equipo_num = @equipo_num`;
+// Lugar al cierre del periodo (@hasta), por red.conexiones_en_rango: en un inversor, la ubicacion LINEA de su sistema; si no, la ubicacion del movimiento (banco, disponibles).
+const SQL_LUGAR_VIGENTE = `
+SELECT TOP 1 COALESCE(ul.nombre, uu.nombre) AS lugar, mv.desde
+FROM red.conexiones_en_rango(@hasta, @hasta, @equipo_num) c
+LEFT JOIN planta.MovimientosEquipo mv ON mv.movimiento_num = c.movimiento_num
+LEFT JOIN planta.Ubicaciones uu ON uu.ubicacion_id = c.ubicacion_id
+OUTER APPLY (SELECT TOP 1 x.nombre FROM planta.Ubicaciones x
+             WHERE c.inversor_num IS NOT NULL AND x.sistema_id = c.sistema_id AND x.activa = 1
+             ORDER BY CASE WHEN x.tipo = 'LINEA' THEN 0 ELSE 1 END, x.ubicacion_id) ul
+ORDER BY CASE WHEN c.inversor_num IS NOT NULL THEN 0 ELSE 1 END, mv.desde DESC`;
 
 const SQL_LUGAR_HIST = `
 SELECT TOP (50) l.nombre AS lugar, u.desde, u.hasta

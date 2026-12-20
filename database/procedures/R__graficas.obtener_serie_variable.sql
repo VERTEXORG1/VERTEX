@@ -11,7 +11,8 @@ GO
 -- El motor de cada lectura sale de planta.MovimientosEquipo.motor_id del inversor de esa lectura vigente en el instante (regla: la funcion/motor conectado a su inversor); sin motor, NULL.
 -- Resultado: medicion_id (siempre NULL), motor_id, equipo_num (era equipo_id), inversor_num (NUEVA), event_time, valor_vigente, unidad, calidad, modificada (0), provenance,
 --   valor_original / flag_modificacion / motivo_modificacion (siempre NULL, se conservan por contrato), total_puntos, variable_codigo.
--- Requiere R__red.MedicionesPorVariable.sql. REVERSA: DROP PROCEDURE graficas.obtener_serie_variable;
+-- V095 (decision 122): la visibilidad usa red.conexiones_en_rango del periodo pedido (antes solo la conexion de hoy, hasta IS NULL). Firma y columnas de salida iguales.
+-- Requiere R__red.MedicionesPorVariable.sql, R__red.conexiones_en_rango.sql. REVERSA: DROP PROCEDURE graficas.obtener_serie_variable;
 -- ============================================================
 CREATE OR ALTER PROCEDURE graficas.obtener_serie_variable
     @actor_id        UNIQUEIDENTIFIER,
@@ -38,21 +39,22 @@ BEGIN
     DECLARE @ver TABLE (seccion_id TINYINT PRIMARY KEY, codigo VARCHAR(60) NULL, nombre NVARCHAR(400) NULL, puede_ver BIT NOT NULL, motivo VARCHAR(20) NOT NULL);
     INSERT INTO @ver (seccion_id, codigo, nombre, puede_ver, motivo) EXEC seguridad.listar_secciones_permitidas @actor_id;
     DECLARE @admin BIT = CASE WHEN EXISTS (SELECT 1 FROM @ver WHERE motivo = 'ADMIN') THEN 1 ELSE 0 END;
-    -- Equipos que el usuario puede ver: por la seccion del sistema del equipo, de su caja (inversor) o de su ubicacion; ADMINISTRADOR todos; sin area ninguno
+    -- Equipos que el usuario puede ver: por la seccion del sistema del equipo o, si no tiene, las de donde estuvo conectado en [@desde, @hasta] (red.conexiones_en_rango: inversor->caja->sistema o ubicacion); ADMINISTRADOR todos; sin area ninguno
     DECLARE @eq TABLE (equipo_num SMALLINT PRIMARY KEY);
     INSERT INTO @eq (equipo_num)
     SELECT e.equipo_num
     FROM planta.Equipos e
-    OUTER APPLY (SELECT TOP (1) COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) AS seccion_id
-                 FROM (SELECT 1 AS x) d
-                 LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
-                 LEFT JOIN planta.MovimientosEquipo mv ON mv.equipo_num = e.equipo_num AND mv.hasta IS NULL
-                 LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = mv.ubicacion_id
-                 LEFT JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
-                 LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-                 LEFT JOIN planta.Sistemas sc2 ON sc2.sistema_id = cj.sistema_id
-                 ORDER BY CASE WHEN COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) IS NULL THEN 1 ELSE 0 END) sec
-    WHERE @admin = 1 OR EXISTS (SELECT 1 FROM @ver v WHERE v.puede_ver = 1 AND v.seccion_id = sec.seccion_id);
+    LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
+    WHERE (@equipo_num IS NULL OR e.equipo_num = @equipo_num)
+      AND (@admin = 1
+       OR EXISTS (SELECT 1 FROM @ver v
+                  WHERE v.puede_ver = 1
+                    AND (v.seccion_id = sy.seccion_id
+                         OR (sy.seccion_id IS NULL        -- sin seccion propia: las de donde estuvo conectado en el periodo (decision 122: movimientos)
+                             AND EXISTS (SELECT 1 FROM red.conexiones_en_rango(@desde, @hasta, e.equipo_num) c
+                                         LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = c.ubicacion_id
+                                         LEFT JOIN planta.Sistemas sc ON sc.sistema_id = c.sistema_id
+                                         WHERE v.seccion_id IN (ub.seccion_id, sc.seccion_id))))));
 
     WITH SerieConRanking AS (
         SELECT mv.motor_id, med.equipo_num, med.inversor_num, med.event_time, med.valor AS valor_vigente, med.unidad, med.calidad, med.modificada, med.provenance,

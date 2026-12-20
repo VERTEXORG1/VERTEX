@@ -18,7 +18,7 @@ GO
 --      sin uso (todos los lotes cargados lo tienen en 0). Se recrea la columna (DROP + ADD) solo si su definicion aun incluye m2_stock.
 --   inicio_real, fin_tentativo, inicio_vigente, fin_vigente, fin_real y CorridasLote.inicio_clic/inicio_real YA existen (V058): no se agregan columnas para ellos.
 --   El orden de la cadena de lotes no iniciados usa COALESCE(inicio_vigente, inicio_prog).
--- Despues: aplicar_procedimientos.ps1 (cargar_programa, modificar_programa, cambiar_estado_lote, recalcular_fin_tentativo).
+-- Despues: aplicar_funciones_vistas_y_procedimientos.ps1 (cargar_programa, modificar_programa, cambiar_estado_lote, recalcular_fin_tentativo).
 -- REVERSA: ALTER TABLE produccion.Lotes DROP CONSTRAINT DF_ProduccionLotes_aplazado; ALTER TABLE produccion.Lotes DROP COLUMN aplazado;
 --          m2_esperados: DROP COLUMN y ADD con la formula anterior (ISNULL(m2_necesidad,0)+m2_stock)*(1+umbral_pct/100.0). Sin datos que se pierdan.
 -- ============================================================

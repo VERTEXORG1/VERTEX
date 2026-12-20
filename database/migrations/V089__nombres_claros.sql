@@ -11,7 +11,7 @@ GO
 -- V089__nombres_claros.sql   (F07: nombres claros; ESCRITA, SIN EJECUTAR)
 -- Ejecutar solo en la base v2 (VERTEX_DEMO / VERTEX_V2) con login administrador:
 --   sqlcmd -S localhost -E -C -d <BASE> -I -f 65001 -i V089__nombres_claros.sql
--- Despues: powershell -File database\scripts\aplicar_procedimientos.ps1 -Base <BASE> (crea funciones, vistas y procedimientos con los nombres nuevos).
+-- Despues: powershell -File database\scripts\aplicar_funciones_vistas_y_procedimientos.ps1 -Base <BASE> (crea funciones, vistas y procedimientos con los nombres nuevos).
 -- Fuente: docs/fases/F07_implementacion/nombres/equivalencias.csv (276 filas, con las 2 vistas de V058/V080 añadidas el 18/12) + la SEQUENCE v2.ProduccionLoteConsecutivo -> produccion.ConsecutivoLote.
 -- QUE HACE (una sola transaccion, XACT_ABORT, TRY/CATCH con ROLLBACK; idempotente: lo ya movido no se repite):
 --   1. Guardas: cada tabla existe con el nombre viejo o el nuevo; sin SCHEMABINDING en lo que se borra; sin DEFAULT/CHECK/columna calculada
@@ -19,7 +19,7 @@ GO
 --   2. CREATE SCHEMA de los 10 esquemas (AUTHORIZATION dbo).
 --   3. Captura ANTES de mover: permisos por objeto de las tablas/SEQUENCE (ALTER SCHEMA TRANSFER los borra), permisos de los objetos dbo que se
 --      borran (se pasan a nivel de esquema nuevo) y la definicion de los disparadores de v2.
---   4. DROP de vistas, funciones y procedimientos viejos (dbo.*_v2 y los 3 BORRAR). Se recrean con aplicar_procedimientos.ps1.
+--   4. DROP de vistas, funciones y procedimientos viejos (dbo.*_v2 y los 3 BORRAR). Se recrean con aplicar_funciones_vistas_y_procedimientos.ps1.
 --   5. DROP de los disparadores de v2; ALTER SCHEMA TRANSFER de las 68 tablas + la SEQUENCE a su esquema nuevo y sp_rename si cambia el nombre.
 --      Las FK, indices, PK, DEFAULT y CHECK viajan solos (conservan su nombre).
 --   6. Crea sistema.modo_demo_activo (antes dbo.fn_vx_modo_demo_v2; solo la usan los disparadores) y recrea los disparadores con los nombres
@@ -28,7 +28,7 @@ GO
 --      escritura; vertex_retencion, etc.), mas los de objeto que tenian los dbo borrados; se reponen los de objeto de las tablas.
 --   8. Comprobacion final (solo lectura): nada propio queda en v2 ni en dbo con nombre viejo; conteos por esquema.
 --   El esquema v2 queda vacio y SIN borrar (se retira despues, con un «sí»).
--- Los procedimientos con GRANT EXECUTE por objeto a vertex_retencion: lo repone aplicar_procedimientos.ps1 (grant puntual a retencion.comparar_restauracion; los de objeto NO se copian al esquema).
+-- Los procedimientos con GRANT EXECUTE por objeto a vertex_retencion: lo repone aplicar_funciones_vistas_y_procedimientos.ps1 (grant puntual a retencion.comparar_restauracion; los de objeto NO se copian al esquema).
 -- REVERSA: restaurar el respaldo .bak previo (no hay reversa manual).
 -- ============================================================
 SET XACT_ABORT ON;
@@ -496,7 +496,7 @@ SELECT s.name AS esquema,
        SUM(CASE WHEN o.type = 'TR' THEN 1 ELSE 0 END) AS disparadores
   FROM sys.schemas s LEFT JOIN sys.objects o ON o.schema_id = s.schema_id AND o.is_ms_shipped = 0
  WHERE s.name IN (N'v2', N'dbo', N'planta',N'red',N'produccion',N'mantenimiento',N'energia',N'bandeja',N'graficas',N'retencion',N'seguridad',N'sistema') GROUP BY s.name ORDER BY s.name;
--- Esperado tras V089 (antes de aplicar_procedimientos.ps1): 68 tablas + 1 SEQUENCE repartidas; v2 sin nada; vistas/funciones/procedimientos en 0.
+-- Esperado tras V089 (antes de aplicar_funciones_vistas_y_procedimientos.ps1): 68 tablas + 1 SEQUENCE repartidas; v2 sin nada; vistas/funciones/procedimientos en 0.
 -- Disparadores recreados:
 SELECT SCHEMA_NAME(t.schema_id) AS esquema, tr.name AS disparador, OBJECT_NAME(tr.parent_id) AS tabla FROM sys.triggers tr JOIN sys.objects t ON t.object_id = tr.object_id WHERE tr.parent_class = 1 ORDER BY 1, 2;
 -- Textos de disparadores que aun mencionan v2. (debe salir vacio):

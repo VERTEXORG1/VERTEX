@@ -13,7 +13,7 @@ GO
 --   sqlcmd -S localhost -E -C -d <BASE> -I -f 65001 -i V091__permiso_cargar_ordenes_mant.sql
 -- QUE HACE (una transaccion, XACT_ABORT, TRY/CATCH con ROLLBACK; idempotente): permiso de accion «Cargar ordenes de mantenimiento» (CARGAR_ORDENES_MANT)
 --   en seguridad.Permisos (tipo accion, nivel EDITAR) para los roles ING_MANT_MECANICO, ING_MANT_ELECTRICO e ING_MANTENIMIENTO, si no lo tienen ya. Sin tablas nuevas.
--- Despues: aplicar_procedimientos.ps1 (seguridad.tiene_accion, seguridad.guardar_permiso_accion, mantenimiento.cargar_ordenes_sap).
+-- Despues: aplicar_funciones_vistas_y_procedimientos.ps1 (seguridad.tiene_accion, seguridad.guardar_permiso_accion, mantenimiento.cargar_ordenes_sap).
 -- REVERSA: DELETE FROM seguridad.Permisos WHERE accion = 'CARGAR_ORDENES_MANT'; y borrar la fila V091 de sistema.MigracionesAplicadas.
 -- ============================================================
 SET XACT_ABORT ON;

@@ -5,27 +5,101 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (19/12/2026, 9.ª) · después de la consola de carga
+## Siguiente conversación (20/12/2026, 13.ª) · opción B (todos los CEROS que trabajaron en cada punto), reversible a A
+- **Decisión del usuario (20/12):** en Equipos/árbol, cada punto de una caja muestra **todos los equipos que trabajaron ahí en el periodo**, cada uno con sus fechas
+  (ej. noviembre L6-C05 punto 1: CERO-064 1–4 nov y CERO-065 4–30 nov; punto 2: CERO-030 todo el mes). **Debe quedar reversible a la opción A** (solo los conectados al
+  cierre del periodo, como está hoy) si no le gusta cómo se ve: un solo interruptor (p. ej. parámetro `modo=periodo|cierre` en backend con valor por defecto en una constante
+  del frontend), sin borrar el camino A.
+- **Pasos:** 1) imagen sobre el dibujo oficial de planta (cómo se ven dos CEROS en un mismo punto: el del cierre en el punto, el que salió más tenue al lado, fechas al pasar
+  el ratón) y «sí»; 2) backend (08): periodo `SQL_CEROS` y árbol `LUGAR_EN`/`#nv` con `red.conexiones_en_rango(@desde,@hasta)` del periodo completo, devolviendo `desde/hasta`
+  por equipo y punto (`posicion_en_caja`); el árbol ya acepta `?desde=`; 3) frontend (07): enviar `desde` del periodo y dibujar. Comprobar 064 noviembre y octubre, 026 julio.
+- **Después (segunda tanda de la etapa 2):** Bandeja manda `punto` como campo (rehacer `bandejaSvg.ts`); «toma» → «punto» en textos y pruebas; helpers comunes (cubetas, «ahora», estado del motor).
+- **Hecho en la 12.ª (commit local, sin push):** primera tanda de la etapa 2 (4 Sonnet 08): series (`tomasDelCero` por rango; arregla «CERO-026 no está conectado» en julio;
+  `leerResumen` usa la conexión al cierre), equipos (`equipos.service` y `ficha.repository` a la función; corregido a `SYSUTCDATETIME`), árbol (`LUGAR_EN` y tramos sobre
+  `#cr` = la función; acepta `?desde=` opcional) y periodo (una sola consulta de lugar; `SQL_CEROS` a la función). tsc OK, vitest 73/73. Usuario: «está bien».
+  Pendientes menores: ficha sin movimiento ya no cae a «Disponibles» (queda el código de caja); `SQL_LUGAR_HIST`/`SQL_TOMA_HIST` siguen leyendo movimientos directo (son historial).
+
+## (anterior) Siguiente conversación (20/12/2026, 12.ª) · etapa 2 de la conexión única (backend)
+- **Tarea:** etapa 2 del plan (ver «(anterior) 10.ª», punto 2): un Sonnet 08 por dominio, sin archivos compartidos (series, equipos, árbol, periodo, ficha),
+  todos a `red.conexiones_en_rango` y un solo `LUGAR_EN`; helpers comunes; «punto» en textos/pruebas; Bandeja manda `punto` como campo (rehacer `bandejaSvg.ts`).
+  Primero las cuatro líneas y el «sí». Comprobar al cerrar: Equipos, octubre, Línea 6, CERO-064 (debe aparecer en L6-C05 con el 030), 026 julio y 030 octubre.
+- **Hecho en la 11.ª (sin commit):**
+  - **V095 aplicada en `VERTEX_V2`** (escrita por Sonnet 09, revisada por Opus): índice `IX_v2_Mov_equipo_desde` en `planta.MovimientosEquipo`
+    (la tabla es de `planta`, no de `red`; 297 filas); `red.conexiones_en_rango(@desde,@hasta,@equipo_num)` (una fila por movimiento recortada al rango;
+    instante con @desde = @hasta; respaldo por última lectura con `origen='RESPALDO'`, **sin probar con datos**: en octubre no se activó);
+    `red.energia_cero_por_instante` (igual a `energia_equipos_sistema`, 0 diferencias en octubre L6); `graficas.obtener_serie_variable/tendencia` ven el CERO por
+    dónde estuvo en el periodo (antes: hoy). Falta en `VERTEX_DEMO` (servidor), junto con V087–V094.
+  - **Tiempos** (temperatura, admin / técnico operativo; guion `medir.sql` en el scratchpad, no versionado): tendencia 064 oct 710→722 ms admin, técnico vacía→632 ms;
+    026 jul 657→452, técnico vacía→470; 030 oct 733→578, técnico 810→599. Serie 064 206→97, 026 148→77, 030 544→102 (técnico 200→110). Antes el técnico no veía 064 ni 026.
+  - **Guion renombrado:** `database/scripts/aplicar_funciones_vistas_y_procedimientos.ps1` (antes `aplicar_procedimientos.ps1`). Sin `-Aplicar` solo compara cada R__ con
+    `OBJECT_DEFINITION` (desde el CREATE del objeto, sin espacios; SQL Server guarda «CREATE OR ALTER» como «CREATE») y lista NUEVO/DISTINTO; con `-Aplicar` aplica solo esos.
+    Corrido: aplicó `graficas.guardar_grafica_mensual` (la base tenía una versión a mano, nunca en git, que filtraba por planta y no devolvía `sistema_id`) y
+    `produccion.cambiar_estado_lote` (solo un carácter de comentario). `VERTEX_V2`: 202/202 iguales. Usarlo siempre en modo comparar antes de aplicar (también en el servidor).
+  - Referencias al nombre nuevo en V089, V091–V095 y `R__produccion.cambiar_estado_lote` (cabecera). Historial (`ESTADO_HISTORICO`, `CAMBIOS`) sin tocar.
+- Siguen sin cambio: lo «Hecho en la 10.ª, además» de la sección de abajo (árbol, desplegable de equipo sin «está bien», memoria SQL) y nada en GitHub ni en la web.
+
+## (anterior) Siguiente conversación (20/12/2026, 11.ª) · etapa 1 de la conexión única (hecha en la 11.ª; ver arriba)
+- **Tarea:** la misma etapa 1 de la sección de abajo, **sin `llegada`**: encargar a un Sonnet 09 la migración V095 con `red.conexiones_en_rango`,
+  el índice de `MovimientosEquipo`, la TVF `red.energia_cero_por_instante` y el ajuste de `graficas.obtener_serie_variable/tendencia`; revisar, medir y pedir «sí».
+  Después, etapa 2 (backend a la función única).
+- **Caso que lo prueba (usuario, 20/12):** Equipos, octubre 1–31, Línea 6, CERO-064: el dibujo muestra L6-C05 con CERO-045 y CERO-030 y no aparece el 064
+  (es el problema (a)/(b)/(c) de abajo: cada consulta ubica el CERO por un método distinto). El parche de Bandeja (`bandejaSvg.ts`) sigue; la mejora de las
+  búsquedas **no se ha ejecutado**. Comprobar al cerrar la etapa 2: 026 julio, 064 octubre y un CERO que no rotó.
+- **Hecho en la 10.ª, además (sin commit, sin pruebas: visual):**
+  - Árbol (`ArbolPlanta.tsx`): con un CERO elegido en la pestaña, abre y resalta la línea o el banco donde estaba en el periodo y recoge la otra rama (visto: «está muy bien»).
+  - Desplegable de equipo (`CajaEquipo.tsx` + `.pbuscaUna` en `dash.module.css`): casilla «Buscar equipo» con lupa siempre bajo CEROS | Tramos;
+    CERO → va a la línea/banco donde estaba en el periodo; tramo → en la línea elegida. **La fecha ya no cambia** al buscar (antes saltaba al último mes trabajado). Falta el «está bien».
+  - Lentitud local de Planta (15–20 s): no es código; SQL Server espera memoria (`RESOURCE_SEMAPHORE`, hasta 30 s; Windows lo deja en ~560 MB). Arreglo del usuario:
+    «Bloquear páginas en memoria» para `NT Service\MSSQLSERVER` (ver database/CLAUDE.md). El servidor no lo sufre (0 esperas), pero no tiene `max server memory`:
+    fijarlo (~2,5 GB) en el próximo despliegue.
+- **Nada de esto está en GitHub ni en la web:** web = versión del 17/12. Local: 14 commits sin push + ~19 archivos sin commit. Commit con «aprobado», push con orden expresa,
+  despliegue (V087–V094 + R__ + código) en conversación aparte.
+
+## (anterior) Siguiente conversación (20/12/2026, 10.ª) · conexión única por movimientos, «punto» y funciones comunes
+- Hecho en la 9.ª (sin commit, sin pruebas: visual; falta el «está bien» del usuario, que ya lo vio corregido):
+  - Bandeja: el dibujo del caso usaba las tomas de HOY (`D.CAJA`); con CEROS que rotaron (064, 065, 044, 060, 069, 002, 015, 026, 055; 1593 casos jul–dic) solo salía la caja y la gráfica crecía. Parche: `bandejaSvg.ts` arma la caja del caso con el CERO en el punto del texto «toma N» del detalle; `plantaSvg.ts` `escena` acepta `cajaObj`. **Rehacer** cuando el backend mande el número de punto como dato (etapa 2).
+  - Raro, sin revisar: casos de nov–dic del CERO-064 siguen en L6-C05 aunque el 065 ya ocupa ese punto.
+  - Gráfica del Dashboard (CERO-026, julio, temperatura): «El CERO-026 no está conectado a un inversor» porque `series.repository.ts` `tomasDelCero` usa solo la conexión de hoy (`mv.hasta IS NULL`). Sin corregir: va en la etapa 2.
+- Decisiones nuevas 122 (fuente única de conexión = movimientos) y 123 («punto», no «toma»).
+- Auditoría (dos Sonnet, solo lectura). Tres métodos para «dónde estaba conectado un CERO»:
+  - (a) última lectura de inversor: `red.conexion_en_instante` / `_de_equipo` (bandeja, mantenimiento, ficha, energía, periodo); sin versión por rango; pierde el 2.º punto del doble.
+  - (b) movimientos con solape: `LUGAR_EN` de `arbol.repository.ts:67-84`, copiado en `periodo.repository.ts:190-209`.
+  - (c) solo hoy (`hasta IS NULL`): `series.repository.ts:76-90`, `equipos.service.ts:68`, `graficas.obtener_serie_variable.sql:49`, `graficas.obtener_tendencia_variable.sql:42`, tramos de `arbol.repository.ts:44-48`, `SQL_LUGAR_HOY/VIGENTE` de periodo/ficha.
+  - Existe `red.tomas_de_equipo_en_instante` (escrita, sin aplicar; base para la función por rango). `MovimientosEquipo` solo tiene índices filtrados a filas abiertas (V051:691,698).
+  - Duplicados: kWh/seg_marcha por instante ~9 copias (energia.energia_equipos_sistema, produccion.lote_equipo_5min, energia.repository.ts:48, vista.repository.ts:181 y 227, calcular_corrida_por_cero:30, calcular_corrida_en_vivo:45, listar_lotes:75, ficha.repository.ts:236, periodo.repository.ts:91). Llegada `DATEADD(atraso_min, instante)` no sargable en ficha:242/270/284, periodo:95, mantenimiento:138/284/324/350/411. Cubetas con dos épocas (series:100/127, ficha:293). Recorte a «ahora» suelto (vista:65/119/166/214). Estado del motor repartido (ficha SQL_ULTIMAS, periodo SQL_CEROS).
+  - «toma» visible: bandeja.service.ts:109/148/409, admin-planta.controller.ts:170/172/239 (+ rutas `/tomas`), tablas.catalogo.ts:18, tablas.formularios.ts:269, cambios-estado.service.ts:5/14/72, frontend consola/caja/Arbol.tsx:69 y CajaPage.tsx:75-112. Pruebas que lo fijan: bandeja.spec.ts:86-91/248-251, admin-planta.spec, series.spec.ts:69.
+- **Tarea (plan aprobado por el usuario 20/12; cada etapa: encargo, revisión de Opus y «sí» antes de aplicar):**
+  1. Base, migración nueva (09 Base de datos, Sonnet): `red.conexiones_en_rango(@desde,@hasta,@equipo_num NULL)` por movimientos con solape (una fila por tramo e inversor, recortada al rango; para un instante desde = hasta; sin movimiento → última lectura del rango); índice `MovimientosEquipo (equipo_num, desde) INCLUDE (hasta, inversor_num, motor_id, ubicacion_id)`; TVF `red.energia_cero_por_instante`; columna `llegada` persistida + índice en `LecturasInversor5Min` (tabla grande: medir y avisar duración). Ajustar `graficas.obtener_serie_variable/tendencia`. Medir tiempos antes/después con los mismos casos.
+  2. Backend (08, un Sonnet por dominio, sin archivos compartidos): series (arreglo del 026), equipos, árbol, periodo y ficha a la función única y un solo `LUGAR_EN`; helpers comunes (cubetas, «ahora», estado del motor); ficha sin ROW_NUMBER; «punto» en textos y pruebas, y Bandeja manda `punto` como campo (rehacer el parche de `bandejaSvg.ts`). Comprobar con 026 julio, 064 octubre y un CERO que no rotó.
+  3. Aparte: procedimientos de producción (`calcular_corrida_*`, `lote_equipo_5min`, `listar_lotes`) a la TVF de kWh, uno a uno y medidos.
+- Siguen pendientes de la 9.ª (sección de abajo): limpieza de `ArbolPlanta.tsx`, tsc + vitest de pantallas, periodos futuros por pestaña y commit con «aprobado».
+- **Hecho en la 10.ª (20/12, autorización temporal del usuario para «sí»/«aprobado» mientras estaba fuera):**
+  - Una sola base: `VERTEX_PRUEBA` (modelo viejo, 124 tablas) **borrada**; `.env` del backend → `DB_NAME=VERTEX_V2`; `.env` del túnel → `VERTEX_DEMO`.
+    Borrados 7 `.bak` viejos locales (≈ 5,5 GB). Respaldo único: `C:\Users\Public\vertex\VERTEX_V2-V094-20261220.bak` (648 MB, VERIFYONLY ok,
+    sha256 `bd1b380f…78ed0`). **Subida a Drive pendiente:** 3 intentos fallaron por cuota de la API de Google (`rateLimitExceeded`,
+    `defaultPerMinutePerProject`); copia lista en el servidor `/root/subida_drive/` (huella OK) para reintentar con
+    `rclone copy /root/subida_drive vertex-drive:VERTEX-respaldos/VERTEX_V2`; al subir y comprobar, borrar `VERTEX-respaldos/VERTEX_DEMO/` (17/12) y `/root/subida_drive`.
+    Papelera de Drive vaciada (74 archivos, 4,7 GB). Servidor: borrado `/root/VERTEX_PRUEBA-local-20261210.bak.gz`.
+    `usuarios_prueba.txt` se borró por error y se regeneró (claves nuevas).
+  - Índices de `red.LecturasInversor5Min` revisados por el 09 en `VERTEX_V2` (la 1.ª revisión fue sobre VERTEX_PRUEBA, descartada): los 3 se mantienen
+    (todos usados, planes con seek). **V094 aplicada en `VERTEX_V2` (102 s):** `IX_LectInv5_toma` → `IX_LectInv5_inversor`; rebuild FILLFACTOR 90
+    (fragmentación PK 53 % → 0,2 %); reaplicados `R__bandeja.reatribuir_lecturas_huerfanas`, `R__bandeja.detectar_cambios_estado`, `R__red.detectar_interrupciones` (hint).
+    **Pendiente en el servidor** (al desplegar, junto con V087–V093): V094 + esos 3 R__ seguidos.
+  - Columna `llegada`: **descartada** (único consumidor, mantenimiento.repository:350, ya usa seek en IX_equipo). Etapa 1 queda sin ella.
+  - «toma» en la base vigente: 52 módulos, columnas `red.Inversores.tiene_toma` y `bandeja.AlarmaLecturasSinIdentificar.toma_en_caja` → etapa 2.
+
+## Siguiente conversación (19/12/2026, 9.ª) · árbol por áreas, fecha común y tope +2 meses: pruebas y commit
 - Hecho en la 8.ª (frontend, aprobado por el usuario en `localhost:5173`; commit local, sin push):
   - Mantenimiento: subpestañas sin desplegable «SAP vs VERTEX» (antes «SAP y horas»), «Órdenes» (antes «Tablero») y «Repuestos»; retirada la vista «SAP contra VERTEX». `ConsolaCarga.tsx` nuevo (cargar/guardar/borrar con tooltip, arrastrar y soltar) encima de Órdenes (ruta de CargaSap) y de Repuestos (ruta de CargaRepuestos, clave al guardar); al guardar se limpia y recarga. `Incrustado.tsx` borrado; sin plantilla ni nota de columnas (`descargarPlantillaSap` queda sin uso en `mant.service.ts`). Línea sobre «Abierta». Clic en un CERO desde Órdenes/Repuestos vuelve a «SAP vs VERTEX».
   - Márgenes: cuerpo de Mantenimiento a 9 px de la franja; en Mantenimiento la barra y las subpestañas corridas 14 px a la izquierda (`[data-tema]:has(.vxMant)` en `mant.css`); en el Dashboard barra y franja con padding izquierdo 16 px (`data-pestana` en la raíz de `PantallasPage.tsx`); botón de usuario 89 × 44 px en todas.
   - Pruebas de pantallas ajustadas por un Sonnet (solo *.test.tsx: mant, cargaRepuestos, bandeja): tsc -b limpio; vitest pantallas 404/404 (desde `apps/frontend`; una corrida con `--root` desde la raíz dio 1 fallo, no repetido).
+- Después del commit `7306e8c` (sin commit, falta el «está bien» del usuario):
+  - Árbol (`ArbolPlanta.tsx`): sin recuadro de ruta (✕) ni «Periodo» (semestres/meses); bloque «Áreas · Planta» con las 8 áreas de V017 (dec. 83); solo «Líneas de esmaltado» se despliega (Todas las líneas, Línea 1…6). Los bancos («Fuera de línea») van dentro del área «Mantenimiento», que también se despliega. Quedan sin uso en el archivo `SEMESTRES`, `semAbierto`, `elegirMes`, `textoMes`, `ruta`/`partesRuta`, `hayAlgo` (limpiar al pasar tsc).
+  - Fecha común (`seleccion.tsx`, `cambiarPestana`): la fecha elegida en cualquier pestaña (setRangoLocal, también el Dashboard) pasa a ser la fecha común al cambiar de pestaña; antes se descartaba. Decisión del usuario 19/12: una sola fecha para todas las pestañas, fijada desde cualquiera.
+  - Fechas hasta hoy + 2 meses: `topeFechas()` en `BotonFechas.tsx` (fin del mes de hoy + 2; desde diciembre llega a febrero), prop `tope` en `CalendarioArbol.tsx`, también en `CajaEquipo.tsx`/`CajaNodo.tsx` (Dashboard). Retirado el selector «◀ mes ▶» de Producción › Programación por mes (`ProgramacionPorMes` usa la fecha común; borrados `periodoMes`/`sumarMes`). Sin comprobar: que el backend responda «sin datos» y no error con un periodo futuro en cada pestaña (Mantenimiento recorta a «ahora»), y el texto del botón para un mes futuro completo (`mesDePeriodo` usa `rangoMes(ym, hoy)`: puede mostrar «01/01 a 31/01» en vez de «enero 2027»).
+  - Al «está bien»: tsc + vitest de pantallas (pantallas.test.tsx tiene pruebas de selchip/Periodo que se romperán; ajustarlas con un Sonnet) y comprobar con un caso que la fecha pasa Dashboard → Planta → Mantenimiento.
 - Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).
-- Tarea: preguntar al usuario qué sigue; primero cuatro líneas y esperar «sí».
-
-## Siguiente conversación (19/12/2026, 8.ª, anterior) · MANTENIMIENTO: consola de carga en Órdenes y Repuestos
-- **Sin commit** (último commit `f1d0a36`; sin push). Todo lo de abajo lo vio el usuario en `localhost:5173` salvo la tarea pendiente.
-- Hecho en la 7.ª (frontend, solo visual, sin pruebas):
-  - Bandeja: detalle a la izquierda y lista a la derecha; sin Pareto; Anomalías/Historial + Todos/Advertencias/Paros en una fila de la franja (filtros del ancho de la lista; apagados y solo lectura en Historial). Pruebas de Bandeja ajustadas (402/402 antes de los últimos retoques de franja).
-  - Mantenimiento: mapa de CEROS fijo a la izquierda en todas las subpestañas, filas de 8 CEROS (`POR_FILA` en `mapa()`, `mantSvg.ts`); la subpestaña solo cambia el contenedor derecho; hitos y KPIs solo en «SAP y horas». Dona centrada (máx. 320 px) con leyenda de 3 colores en una fila (SAP amarillo, VERTEX verde, cumplido rojo); «Tendencia por mes» bajo la dona, a todo el ancho, 24 px más abajo.
-  - Órdenes: franjas de arriba abajo Abierta · En banco · Esperando repuesto · Cerrada; rótulo y número a la izquierda (columna compartida por subgrid), 5 tarjetas por renglón (nº · tipo / CERO), sin «Otras fechas»; un solo scroll vertical.
-  - Cargas (CargaSap, CargaRepuestos) incrustadas en el contenedor derecho por portal (`Incrustado.tsx` nuevo, prop `incrustado`).
-- **Tarea siguiente (aprobada por el usuario, falta boceto e implementación):**
-  - Subpestaña «Tablero» → «Órdenes», sin desplegable. **«SAP vs VERTEX» se retira** (vista `vOrd 'sap'` y su tabla).
-  - Encima del tablero de órdenes, una consola pequeña: arriba a la izquierda 3 iconos (cargar archivo, guardar, borrar) con tooltip; al centro «Arrastra aquí tu archivo de órdenes de mantenimiento» (arrastrar y soltar). Guardar usa la misma ruta de CargaSap; al guardar se limpia la consola y las órdenes llenan las franjas.
-  - «Repuestos» igual: sin desplegable, la lista de repuestos y encima la misma consola (ruta de CargaRepuestos).
-  - Diseño: primero un boceto y «sí»; luego un Sonnet 07 (archivos: `PantallaMantenimiento.tsx`, `mantSvg.ts`, `mant.css`, `CargaSap.tsx`, `CargaRepuestos.tsx`, `Incrustado.tsx`). Sin pruebas hasta su «está bien»; entonces tsc + vitest de pantallas (mant.test.tsx y cargaRepuestos.test.tsx estarán rotas por el cambio de mapa/tarjetas/cargas y hay que ajustarlas).
-- Pendiente aparte: despliegue (push + servidor: V093 y procedimientos de la dec. 121 en VERTEX_DEMO, con «sí»).
+- **Tarea:** el usuario dio «está bien» (19/12) al árbol, la fecha común y el tope. Limpiar lo sin uso en `ArbolPlanta.tsx`; correr tsc + vitest de pantallas y ajustar las rotas (Sonnet, solo *.test.tsx); comprobar con sesión que un periodo futuro no da error en cada pestaña y el texto del botón para un mes futuro; luego pedir «aprobado» para el commit.
 
 ## Siguiente conversación (19/12/2026, 7.ª) · después de Producción
 - Producción quedó cerrada hasta la regulación final (usuario, 19/12). Commit `0fa8b16` (3.ª a 6.ª conversación), **sin push ni despliegue**.

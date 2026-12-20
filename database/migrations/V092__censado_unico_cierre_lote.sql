@@ -18,7 +18,7 @@ GO
 --   El disparador INSTEAD OF UPDATE/DELETE de la tabla (inmutabilidad; en modo demo deja pasar) se guarda, se quita para el UPDATE y se recrea al final
 --   con el mismo nombre y m2_censado en lugar de las cuatro columnas. Los m2_digitado_* no se tocan.
 --   Los m2_censado por calidad eran inventados por el minado: el sensor solo cuenta piezas. Despues del cierre el total sale del conteo (produccion.cerrar_lote).
--- Despues: aplicar_procedimientos.ps1 con R__produccion.cerrar_lote, R__produccion.obtener_detalle_lote y R__energia.EnergiaProductoLinea
+-- Despues: aplicar_funciones_vistas_y_procedimientos.ps1 con R__produccion.cerrar_lote, R__produccion.obtener_detalle_lote y R__energia.EnergiaProductoLinea
 --   (la vista energia.EnergiaProductoLinea ya no puede leer las columnas viejas: aplicarla justo despues de V092).
 -- REVERSA: sin reversa limpia (los valores por calidad se pierden); restaurar el respaldo previo de la base.
 -- ============================================================
@@ -27,7 +27,7 @@ SET NOCOUNT ON;
 BEGIN TRY
 BEGIN TRANSACTION;
 
--- Guarda de base: modelo v2 con planta.Sistemas y sin esquema v2 (igual que scripts/aplicar_procedimientos.ps1)
+-- Guarda de base: modelo v2 con planta.Sistemas y sin esquema v2 (igual que scripts/aplicar_funciones_vistas_y_procedimientos.ps1)
 IF OBJECT_ID(N'planta.Sistemas', N'U') IS NULL OR EXISTS (SELECT 1 FROM sys.objects WHERE schema_id = SCHEMA_ID(N'v2'))
     THROW 50898, N'V092: esta base no es el modelo v2 con V089 aplicada (planta.Sistemas y v2 vacio). No se aplica nada.', 1;
 IF OBJECT_ID(N'produccion.CierresLote', N'U') IS NULL OR OBJECT_ID(N'sistema.MigracionesAplicadas', N'U') IS NULL
