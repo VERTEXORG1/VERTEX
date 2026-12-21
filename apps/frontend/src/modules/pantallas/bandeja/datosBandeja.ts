@@ -10,6 +10,15 @@ export const TIPOS: Record<TipoCaso, [string, string]> = {
 const dia = (ms: number) => Math.floor((ms - OFFSET_COLOMBIA_MS) / 86400000);
 
 /** «hoy 10:05» / «ayer 16:40» / «09/07 10:05» */
+const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** «3 dic 10:42» (hora de Colombia) */
+export function fechaFrase(iso: string | null | undefined): string {
+  const ms = iso ? new Date(iso).getTime() : NaN;
+  if (!Number.isFinite(ms)) return '—';
+  const d = new Date(ms - OFFSET_COLOMBIA_MS);
+  return `${d.getUTCDate()} ${MES3[d.getUTCMonth()]} ${formatearHora(iso)}`;
+}
+
 export function etiquetaHora(iso: string | null | undefined, ahora = Date.now()): string {
   const ms = iso ? new Date(iso).getTime() : NaN;
   if (!Number.isFinite(ms)) return '—';
@@ -52,7 +61,8 @@ export const casosDelAmbito = (casos: CasoBandeja[], f: Pick<FiltroBandeja, 'lin
 export function filtrarCasos(casos: CasoBandeja[], f: FiltroBandeja): CasoBandeja[] {
   const base = casosDelAmbito(casos, f).filter((c) => !f.bfil || c.grupo === f.bfil);
   if (f.sub === 'hist') return base.filter((c) => c.resuelto);
-  return [...base.filter((c) => !c.resuelto), ...base.filter((c) => c.resuelto)];
+  // 20/12 (usuario): las cerradas salen de la lista; quedan en «De la señal al costo · historial»
+  return base.filter((c) => !c.resuelto);
 }
 
 /** Números de los botones «Todos · N», «Advertencias · N», «Paros · N»: lo que la lista muestra al pulsarlos */

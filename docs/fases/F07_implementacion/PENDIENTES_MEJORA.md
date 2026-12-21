@@ -57,3 +57,5 @@ al terminar el avance se toman uno por uno.
 - **Nombres claros (17/12, usuario):** revisar que tablas, procedimientos y funciones tengan nombres dicientes, sin códigos (sufijos `_v2`, prefijos `sp_vx_`,
   abreviaturas). Inventario primero, luego proponer el cambio de nombres con el usuario.
 - **Retención decidida (17/12, usuario):** se queda el cierre **mensual** (ya construido; ~9 años hasta 60 % con 4 secciones). Fijar la tarea diaria a las 00:00.
+
+- (20/12/2026) Planta: elegir lote con rango > 62 días sin cargar toda la vista de Producción (consulta liviana solo de lotes). Subir el tope a 366 se descartó: jul–nov tarda ~6–7 s.

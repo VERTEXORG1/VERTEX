@@ -591,8 +591,6 @@ interface Props {
 export function ProduccionVista({ datos, cargando = false, onHecho, linea = null, cero = null, periodo = null, momentoActiva = false, onCero, loteSel = null, base = null, onLote, onLinea, onRango }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('flujo');
-  // Línea elegida en Flujo; local de Producción (no toca la selección del árbol)
-  const [lineaProd, setLineaProd] = useState<number | null>(null);
   // Fila pulsada para el detalle; vale solo mientras no cambie el lote elegido (al elegir otro, manda el elegido)
   const [clicE, setClicE] = useState<{ id: number; sel: number | null } | null>(null);
   const clic = clicE && clicE.sel === loteSel ? clicE.id : null;
@@ -639,12 +637,11 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
     if (g?.dataset.linea && !(linea != null && t.closest('.prd-fondo'))) {
       const n = Number(g.dataset.linea);
       setClic(null);
-      setLineaProd(n);
       if (n !== linea) onLinea?.(n);
       return;
     }
     // Clic en una parte vacía del dibujo: vuelve a todas las líneas y sale del lote
-    if (linea != null || loteSel != null || clic != null) { salirDelLote(); setLineaProd(null); onLinea?.(null); }
+    if (linea != null || loteSel != null || clic != null) { salirDelLote(); onLinea?.(null); }
   };
   const alTecla = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -724,13 +721,13 @@ export function ProduccionVista({ datos, cargando = false, onHecho, linea = null
         {cargando && !datos && <p className="prd-aviso" role="status">Cargando…</p>}
         {sub === 'flujo' && <div onClick={alClic} onKeyDown={alTecla} role="presentation" dangerouslySetInnerHTML={{ __html: flujo }} />}
         {sub === 'flujo' && loteId != null && <Proceso id={loteId} delMes={R.flujo.filas.flatMap((f) => f.lotesMes ?? []).find((l) => l.loteId === loteId) ?? null} periodo={periodo} cero={cero} onCero={onCero} />}
-        {sub === 'cal' && <Calendario R={R} lineaSel={lineaProd} />}
+        {sub === 'cal' && <Calendario R={R} lineaSel={linea} />}
         {sub === 'pegar' && (puede ? <Pegar onHecho={hecho} /> : <div className="prd-marco" role="status" style={{ padding: 30, textAlign: 'center', color: 'var(--mute)' }}>🔒 {SIN_PERMISO}</div>)}
         {sub === 'editar' && <ProgramacionPorMes R={R} onHecho={hecho} verReg={verReg} onCerrarReg={() => setVerReg(false)} />}
       </div>
       {sub === 'flujo' && cajaAb && (
         <ListaFlotante caja={cajaAb} etiqueta={`Lotes de la línea ${cajaAb.n}`} dep={lotesCaja.length}>
-          <button type="button" role="menuitem" className={`enIt${loteSel == null ? ' x' : ''}`} onClick={() => { const n = cajaAb.n; salirDelLote(); setLineaProd(n); if (n !== linea) onLinea?.(n); }}>
+          <button type="button" role="menuitem" className={`enIt${loteSel == null ? ' x' : ''}`} onClick={() => { const n = cajaAb.n; salirDelLote(); if (n !== linea) onLinea?.(n); }}>
             <span>{loteSel == null ? '✓ ' : ''}Todos los lotes</span>
             <b>{fx(filaTodos?.m2Total)} m² · {fx(filaTodos?.kwh)} kWh</b>
           </button>

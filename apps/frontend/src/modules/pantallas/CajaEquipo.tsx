@@ -6,10 +6,12 @@ import type { Momento } from '../../contracts/momento';
 import { CalendarioArbol } from './CalendarioArbol';
 import { diaColombia } from './dash.service';
 import { fetchPeriodoCero } from './momento.service';
-import { NOMBRE_EQUIPO, partesRuta, useSeleccion } from './seleccion';
+import { MAX_DIAS_COMUN, MAX_DIAS_LARGO, NOMBRE_EQUIPO, partesRuta, useSeleccion } from './seleccion';
 import type { TipoEquipo } from './seleccion';
 import { marcaM, useMotores } from './motores';
 import { useCierraAfuera } from './useCierraAfuera';
+import { SelectorTexto } from './SelectorTexto';
+import './desplegable.css';
 import styles from './dash.module.css';
 import estilosPantallas from './pantallas.module.css';
 
@@ -29,6 +31,9 @@ const verCero = (codigo: string) => codigo.replace('-', ' ');
 /** ¿El momento es del período que muestra el árbol? (instantes comparados como fecha, no como texto) */
 const mismoInstante = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 
+/** «2026-07-01» → «01/07 → …» (rango en curso) */
+const textoCurso = (id: string) => `${id.slice(8, 10)}/${id.slice(5, 7)} → …`;
+
 const TIPOS: TipoEquipo[] = ['CEROS', 'TRAMOS'];
 
 /** «18», «018» o «CERO-018» → «CERO-018»; null si no es un número */
@@ -39,8 +44,8 @@ const codigoCero = (t: string) => {
 
 /** Contenedor de fechas › línea › equipo (CERO o Tramo, y su número): calendario de varios meses (fechas locales), selección automática del primer CERO que trabajó.
  * Lo usan el Dashboard y Equipos, del mismo tamaño y letra */
-export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null; /** Sin elegir solo el primer equipo (Bandeja: sin equipo se ven todas las anomalías de la línea) */ sinAuto?: boolean }) {
-  const { rango, rangoLocal, setRangoLocal, seleccion, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado } = useSeleccion();
+export function CajaEquipo({ arbol, sinAuto = false, permiteLargo = false }: { arbol: ArbolData | null; /** Dashboard y Bandeja admiten periodos de más de 62 días; Equipos no */ permiteLargo?: boolean; /** Sin elegir solo el primer equipo (Bandeja: sin equipo se ven todas las anomalías de la línea) */ sinAuto?: boolean }) {
+  const { rango, rangoLocal, setRangoLocal, seleccion, equipo, momento, periodo, elegirCero, elegirTramo, elegirEquipo, ceroFijado, irA } = useSeleccion();
   const { linea, banco, cero, tramo } = seleccion;
   useMotores();
   const [abierta, setAbierta] = useState(false);
@@ -160,6 +165,8 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
 
   // Calendario de fechas de esta pestaña (locales y temporales): panel fijo colocado desde el botón; abre en el mes del día inicial
   const [cal, setCal] = useState<{ anio: number; mes: number } | null>(null);
+  // Primer día marcado de un rango a medias: el resto del contenedor queda en marca de agua y el texto de fechas muestra «01/07 → …»
+  const [curso, setCurso] = useState<string | null>(null);
   const [posCal, setPosCal] = useState<{ left: number; top: number } | null>(null);
   const btnCal = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -226,6 +233,7 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
   };
 
   const partes = partesRuta(rango, seleccion);
+  const listaLineas = (arbol?.lineas ?? []).map((l) => ({ clave: String(l.numero), texto: `Línea ${l.numero}` }));
   const tramos = equipo === 'TRAMOS';
   const elegido = tramos ? (tramo ? `Tramo ${tramo}` : '') : cero ? verCero(cero) : '';
   const frase = tramos ? 'Ningún tramo activo' : 'Ningún equipo trabajó en estas fechas';
@@ -238,19 +246,21 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
   const titulo = tramos ? 'Tramos de la línea' : linea ? `CEROS de la Línea ${linea} · caja` : 'CEROS del banco';
 
   return (
-    <div className={styles.dbper} data-testid="caja-equipo" title={partes.join(' › ')}>
+    <div className={styles.dbper} data-testid="caja-equipo" data-curso={curso ? '1' : undefined} title={partes.join(' › ')}>
       <div className={styles.rt} aria-label={`Ruta: ${partes.join(', ')}`}>
         {partes.map((t, k) => (
           <Fragment key={k}>
             {k > 0 && <b className={styles.sp}>›</b>}
             {k === 0 ? (
-              <button ref={btnCal} type="button" className={styles.fbtn} data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${t}`} onClick={alternarCal}>
+              <button ref={btnCal} type="button" className={styles.fbtn} data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${curso ? textoCurso(curso) : t}`} aria-disabled={!!curso} tabIndex={curso ? -1 : undefined} onClick={curso ? undefined : alternarCal}>
                 <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
                   <rect x="1.5" y="2.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" />
                   <path d="M1.5 6h13M5 1v3M11 1v3" stroke="currentColor" />
                 </svg>
-                <span>{t}</span>
+                <span>{curso ? textoCurso(curso) : t}</span>
               </button>
+            ) : k === 1 && linea ? (
+              <SelectorTexto texto={t} rotulo="Línea" elegida={String(linea)} opciones={listaLineas} onElegir={(c) => irA({ linea: Number(c) })} />
             ) : (
               <span>{t}</span>
             )}
@@ -259,7 +269,7 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
         {todas && (
           <>
             <b className={styles.sp}>›</b>
-            <span className={styles.hueco} aria-hidden="true" />
+            {listaLineas.length ? <SelectorTexto texto="Línea" rotulo="Línea" elegida={null} opciones={listaLineas} onElegir={(c) => irA({ linea: Number(c) })} /> : <span className={styles.hueco} aria-hidden="true" />}
           </>
         )}
       </div>
@@ -271,7 +281,9 @@ export function CajaEquipo({ arbol, sinAuto = false }: { arbol: ArbolData | null
             rango={rango}
             hoy={diaColombia(new Date().toISOString())}
             tope={topeFechas(diaColombia(new Date().toISOString()))}
+            maxDias={permiteLargo ? MAX_DIAS_LARGO : MAX_DIAS_COMUN}
             onMes={(anio, mes) => setCal({ anio, mes })}
+            onCurso={setCurso}
             onElegir={setRangoLocal}
             onCerrar={(volver) => {
               setCal(null);

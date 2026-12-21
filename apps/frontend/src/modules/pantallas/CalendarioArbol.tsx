@@ -26,20 +26,35 @@ interface Props {
   onCerrar: (volver: boolean) => void;
   /** Con esta función el encabezado trae flechas «‹ Julio 2026 ›» (de julio de 2026 al mes de hoy) y el día inicial se conserva al cambiar de mes; sin ella, el calendario es el del árbol */
   onMes?: (anio: number, mes: number) => void;
+  /** Máximo de días del rango (ambos incluidos): con el primer día elegido, los que se pasen quedan deshabilitados. Sin él, sin tope */
+  maxDias?: number;
+  /** Avisa al contenedor del primer día marcado (rango a medias; null al terminar o cancelar) para atenuar el resto y mostrar «01/07 → …» */
+  onCurso?: (ancla: string | null) => void;
 }
 
 /** Calendario del mes, desplegado dentro del árbol bajo el mes (boceto aprobado 15/12/2026) */
-export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, onCerrar, onMes }: Props) {
+export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, onCerrar, onMes, maxDias, onCurso }: Props) {
   const raiz = useRef<HTMLDivElement>(null);
   const [ancla, setAncla] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
-  const cierre = useRef(onCerrar);
-  cierre.current = onCerrar;
+  const [tocado, setTocado] = useState(false);
+  const cierre = useRef<(volver: boolean) => void>(() => {});
+  const aviso = useRef(onCurso);
+  aviso.current = onCurso;
+  useEffect(() => { aviso.current?.(ancla); }, [ancla]);
+  useEffect(() => () => aviso.current?.(null), []);
 
   const total = diasDelMes(anio, mes);
   const primero = (new Date(Date.UTC(anio, mes, 1)).getUTCDay() + 6) % 7; // lunes = 0
   const ultimoHabil = tope < idDia(anio, mes, total) ? Number(tope.slice(8, 10)) : total;
   const mesEntero = tope >= idDia(anio, mes, 1);
+
+  // Al cerrar (clic fuera o Esc): con un día marcado (rango a medias) se cancela y queda el periodo anterior; mes tocado sin día = el mes; nada = nada. Un solo día: se marca dos veces
+  cierre.current = (volver: boolean) => {
+    if (ancla) { /* cancelado */ }
+    else if (tocado && mesEntero) onElegir(idDia(anio, mes, 1), idDia(anio, mes, ultimoHabil));
+    onCerrar(volver);
+  };
 
   // Al abrir: foco en el día inicial del rango (o el primero elegible) y se desplaza a la vista
   useEffect(() => {
@@ -53,7 +68,7 @@ export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Clic fuera (excepto sobre un mes, que alterna por su cuenta) o Esc: cierra sin cambiar nada. El Esc no llega a PantallasPage
+  // Clic fuera (excepto sobre un mes, que alterna por su cuenta) o Esc: cierra confirmando lo elegido. El Esc no llega a PantallasPage
   useEffect(() => {
     const alClic = (e: MouseEvent) => {
       const t = e.target as Element | null;
@@ -80,6 +95,10 @@ export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, o
     const fin = sobre ?? ancla;
     [lo, hi] = ancla <= fin ? [ancla, fin] : [fin, ancla];
     previa = !!sobre && sobre !== ancla;
+  } else if (tocado && mesEntero) {
+    lo = idDia(anio, mes, 1);
+    hi = idDia(anio, mes, ultimoHabil);
+    previa = true;
   } else {
     lo = rango.desde;
     hi = rango.hasta;
@@ -104,21 +123,31 @@ export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, o
     raiz.current?.querySelector<HTMLButtonElement>(`[data-dia="${n}"]:not(:disabled)`)?.focus();
   };
 
-  // Entre meses el día inicial lleva su mes («Inicio 1 de julio»)
-  const diaAncla = ancla ? (onMes ? `${Number(ancla.slice(8))} de ${MESES_ARBOL[Number(ancla.slice(5, 7)) - 1].toLowerCase()}` : `${Number(ancla.slice(8))}`) : '';
-  const mensaje = ancla ? `Inicio ${diaAncla} · elige el día final` : 'Elige el día inicial';
   const ym = `${anio}-${dos(mes + 1)}`;
   const irMes = (paso: number) => {
     const n = anio * 12 + mes + paso;
+    setTocado(true);
     onMes?.(Math.floor(n / 12), n % 12);
   };
+  const nombre = (id: string) => MESES_ARBOL[Number(id.slice(5, 7)) - 1].toLowerCase();
+  const dia = (id: string) => Number(id.slice(8));
+  const unDia = (id: string) => `${dia(id)} de ${nombre(id)}`;
+  // Pie: lo que quedará elegido al cerrar
+  let pie = '';
+  if (ancla) {
+    const fin = sobre ?? ancla;
+    const [a, b] = ancla <= fin ? [ancla, fin] : [fin, ancla];
+    pie = a === b ? unDia(a) : a.slice(0, 7) === b.slice(0, 7) ? `${dia(a)} al ${unDia(b)}` : `${unDia(a)} al ${unDia(b)}`;
+  } else if (tocado && mesEntero) pie = `${MESES_ARBOL[mes]} completo`;
 
   const celdas = [];
   for (let i = 0; i < primero; i++) celdas.push(<span key={`v${i}`} />);
   for (let d = 1; d <= total; d++) {
     const id = idDia(anio, mes, d);
     const col = (primero + d - 1) % 7;
-    const futuro = id > tope;
+    // Con el primer día ya elegido, no se puede pasar de `maxDias` (mismo tope para el día anterior y el posterior)
+    const lejos = !!ancla && !!maxDias && Math.abs(Date.parse(`${id}T00:00:00Z`) - Date.parse(`${ancla}T00:00:00Z`)) / 86_400_000 + 1 > maxDias;
+    const futuro = id > tope || lejos;
     const dentro = !!lo && !!hi && id >= lo && id <= hi;
     const cls = [
       styles.dia,
@@ -150,25 +179,21 @@ export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, o
   }
 
   return (
-    <div ref={raiz} className={styles.cal} data-cal="1" role="dialog" aria-label={`Calendario de ${MESES_ARBOL[mes]} ${anio}`} onKeyDown={mover}>
+    <div ref={raiz} className={`${styles.cal}${ancla ? ` ${styles.calCurso}` : ''}`} data-cal="1" role="dialog" aria-label={`Calendario de ${MESES_ARBOL[mes]} ${anio}`} onKeyDown={mover}>
       {onMes && (
         <div className={styles.calMes}>
           <button type="button" aria-label="Mes anterior" disabled={ym <= MES_INICIAL} onClick={() => irMes(-1)}>‹</button>
-          <span>{MESES_ARBOL[mes]} {anio}</span>
+          <button type="button" className={styles.calNom} disabled={!mesEntero || !!ancla} title="Elegir el mes completo" onClick={() => { onElegir(idDia(anio, mes, 1), idDia(anio, mes, ultimoHabil)); onCerrar(true); }}>
+            {MESES_ARBOL[mes]} {anio}
+          </button>
           <button type="button" aria-label="Mes siguiente" disabled={ym >= tope.slice(0, 7)} onClick={() => irMes(1)}>›</button>
         </div>
       )}
-      <div className={styles.calSub} aria-live="polite">{mensaje}</div>
       <div className={styles.calSem} aria-hidden="true">
         {SEMANA.map((s, i) => <span key={i}>{s}</span>)}
       </div>
       <div className={styles.calDias} onMouseLeave={() => setSobre(null)}>{celdas}</div>
-      <div className={styles.calPie}>
-        <button type="button" className={styles.mc} disabled={!mesEntero} onClick={() => { onElegir(idDia(anio, mes, 1), idDia(anio, mes, ultimoHabil)); onCerrar(true); }}>
-          Mes completo
-        </button>
-        <span className={styles.calTip}>Esc cierra</span>
-      </div>
+      <div className={styles.calPie} aria-live="polite">{pie || '\u00a0'}</div>
     </div>
   );
 }

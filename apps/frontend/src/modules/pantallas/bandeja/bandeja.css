@@ -199,3 +199,29 @@
 .vxBandeja .cad1 .es1.cal{flex:1.7 1 0}
 
 /* Franja (portal fuera de .vxBandeja): texto de pasos y subpestañas en una fila */
+.vxBandeja .bjLinea{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin-top:6px;border-top:none;padding-top:0}
+.vxBandeja .bjLinea .bjFrase{white-space:nowrap}
+.vxBandeja .bjLinea .bjCausaT{color:var(--mute);white-space:nowrap}
+.vxBandeja .bjIco{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--dat);border-radius:4px;background:transparent;color:var(--dat);cursor:pointer}
+.vxBandeja .bjIco:disabled{color:var(--mute);border-color:var(--ln2);cursor:default;opacity:.55}
+.vxBandeja .bjIco.bjHoja{margin-left:auto}
+.vxBandeja .selc select option.bjDesc{color:#FF5468}
+.vxBandeja .bjLinea .selc select{max-width:220px}
+.vxBandeja .hist1{margin-top:6px;max-height:84px;overflow-y:auto;border:1px solid var(--ln2);border-radius:3px;background:var(--bg2)}
+.vxBandeja .hist1 .hfila{padding:4px 8px;font-size:11.5px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--ln)}
+
+/* Ventana flotante de la causa (clic en «por revisar»): fija, encima de todo, no ocupa espacio */
+.vxBandeja .bjFlot{position:fixed;z-index:50;width:420px;background:var(--pan);border:1px solid var(--dat);border-radius:6px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+.vxBandeja .bjFlotT{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px;color:var(--ink)}
+.vxBandeja .bjFlotT .bjFrase{white-space:normal}
+.vxBandeja .bjFlotX{border:none;background:transparent;color:var(--mute);cursor:pointer;font-size:13px;padding:0 2px}
+.vxBandeja .bjFlotX:hover{color:var(--ink)}
+.vxBandeja .bjFlot .bjLinea{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+.vxBandeja .bjFlot .selc{flex:1}.vxBandeja .bjFlot .selc select{max-width:none;width:100%}
+.vxBandeja .bjFlot .plano{margin-top:8px}
+
+/* Historial ampliado: ocupa todo el caso */
+.vxBandeja .sec .bjAmp{order:3;width:24px;height:24px;margin-left:2px}
+.vxBandeja .caso.ampliado .casog{display:none}
+.vxBandeja .caso.ampliado .sec.cmp{margin-top:0}
+.vxBandeja .caso.ampliado .hist1{max-height:none;height:calc(100vh - 290px);min-height:240px}

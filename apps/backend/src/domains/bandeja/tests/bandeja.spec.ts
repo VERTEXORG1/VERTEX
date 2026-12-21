@@ -44,7 +44,7 @@ describe('leerBandeja: mapeo', () => {
       titulo: 'Sin datos: CERO-013', detalle: 'Dejo de enviar', resuelto: false, caja: 'L1-C01', posicion_en_caja: 2, punto: 2, rol: 'BOMBA',
       instante: '2026-07-21T13:00:00.000Z',
     });
-    expect(r.causas[0]).toEqual({ id: 5, codigo: 'FALLA_MECANICA', nombre: 'Falla mecánica' });
+    expect(r.causas[0]).toEqual({ id: 5, codigo: 'FALLA_MECANICA', nombre: 'Falla mecánica', ambito: null });
   });
 
   it('resuelto cuando el estado no es PENDIENTE (el SQL lo calcula) y otros tipos futuros', async () => {
@@ -80,7 +80,7 @@ describe('leerBandeja: mapeo', () => {
     expect(c['EV:2']).toMatchObject({ tipo: 'adv', grafica: 'arranque', frecuencia: null });
     expect(c['EV:3']).toMatchObject({ tipo: 'adv', grafica: 'corriente', titulo: 'Corriente alta en CERO-013' });
     expect(c['EV:4']).toMatchObject({ tipo: 'paro', grupo: 'paro', grafica: 'corriente' });
-    expect(c['EV:4'].detalle).toContain('oH2');
+    expect(c['EV:4'].titulo).toContain('oH2');
   });
 
   it('aviso huérfano: sin CERO, título con caja y punto, resuelto por estado', async () => {
@@ -186,7 +186,7 @@ describe('leerBandeja: pareto, filtros y periodo', () => {
 
   it.each([
     [{ linea: 'x' }], [{ linea: '0' }], [{ desde: '2026-07-01' }], [{ desde: 'mal', hasta: '2026-07-02' }],
-    [{ desde: '2026-07-02', hasta: '2026-07-01' }], [{ desde: '2026-01-01', hasta: '2026-12-01' }],
+    [{ desde: '2026-07-02', hasta: '2026-07-01' }], [{ desde: '2025-01-01', hasta: '2026-12-01' }],
   ])('400 con parámetros inválidos %j', async (entrada) => {
     await expect(leerBandeja(entrada, AHORA, true)).rejects.toMatchObject({ status: 400 });
     expect(repo.listarCasos).not.toHaveBeenCalled();

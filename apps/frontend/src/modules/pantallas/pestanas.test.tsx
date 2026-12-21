@@ -253,7 +253,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     expect(screen.getByText('APAGADA')).toBeTruthy();
     expect(container.textContent).toContain('APAGADA POR PROGRAMA');
     expect(container.querySelectorAll('.pulse, .wifi')).toHaveLength(0);
-    expect(container.textContent).toContain('Línea 2 sin lote');
+    expect(container.textContent).toMatch(/Línea 2▾? sin lote/);
   });
 
   it('el lote y el producto de la línea son los del período', () => {
@@ -273,7 +273,7 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     const { rerender } = render(vista(null));
     const texto = () => screen.getByTestId('franja-ranura').textContent;
     expect(onLote).toHaveBeenLastCalledWith(7);
-    expect(texto()).toContain('Línea 2 produjo Kalahari 60×60');
+    expect(texto()).toMatch(/Línea 2▾? produjo Kalahari 60×60/);
     expect(texto()).toContain('con — CEROS, un promedio de — piezas/minuto bajo el lote (L2-2607-L1 ▾)');
     rerender(vista([fila(7, 6, 23.2)]));
     expect(texto()).toContain('con 6 CEROS, un promedio de 23 piezas/minuto bajo el lote (L2-2607-L1 ▾)');

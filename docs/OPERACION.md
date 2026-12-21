@@ -35,6 +35,10 @@
 - **17/12/2026 (F07, bloque 4, commit `185e64f`):** subido el `.bak` de `VERTEX_V2` por `scp` y restaurado; backend y frontend desplegados como siempre.
   Nombres: la demo vieja es `VERTEX_PRUEBA_124` y la nueva (modelo v2) es `VERTEX_DEMO` (archivos `VERTEX_V2_NUEVA.mdf/_log.ldf`). Borrados con «sí» la base
   `VERTEX_PRUEBA`, todos los `.bak` de `/var/opt/mssql/backup/` y los `.tgz` de `/opt/vertex`. Rutas 139/0; Producción tarda 3,9 s de promedio, Mantenimiento 2,6 s.
+- **20/12/2026 (F07, commits hasta `87b22d1`, push `ed3add4..87b22d1`):** el servidor estaba en V088 (faltaban V089–V095 y los procedimientos renombrados). Por orden del usuario se
+  reemplazó el contenido de `VERTEX_DEMO` (mismo nombre y archivos) con `VERTEX_V2-V095-20261220.bak` del PC; `VERTEX_REAL` sin tocar. Respaldo previo:
+  `/var/opt/mssql/backup/VERTEX_DEMO-antes-reemplazo-20261220.bak` (borrado el 20/12 tras la confirmación del usuario). Usuarios `app_demo_user` y `vertex_seed_user` enlazados; `vertex_retencion`
+  sin login (solo guarda permisos). Código desplegado como siempre; `/health` conectada, `/api/equipos` 401 sin sesión, paquete `index-k1IM6UHk.js`.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

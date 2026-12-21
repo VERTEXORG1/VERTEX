@@ -39,18 +39,16 @@ export async function fetchMantenimiento(periodo: PeriodoUtc | null, signal?: Ab
 
 const SIN_FILA = { etiqueta: '', horasMarcha: null, fallas: null, mtbf: null, mttr: null, preventivoATiempo: null };
 
-/** GET /api/mantenimiento/kpi?desde&hasta[&causa] (hasta exclusivo) */
-export async function fetchKpi(desde: string, hasta: string, causa: string | null, signal?: AbortSignal): Promise<RespuestaKpi> {
+/** GET /api/mantenimiento/kpi?desde&hasta(hasta exclusivo; siempre todas las fallas) */
+export async function fetchKpi(desde: string, hasta: string, signal?: AbortSignal): Promise<RespuestaKpi> {
   const q = new URLSearchParams({ desde, hasta });
-  if (causa) q.set('causa', causa);
   const k = await pedir<Partial<RespuestaKpi>>(`${API_URL}/api/mantenimiento/kpi?${q}`, 'No se pudo consultar la fiabilidad', signal);
   return { desde: k.desde ?? desde, hasta: k.hasta ?? hasta, causa: k.causa ?? null, planta: k.planta ?? { ...SIN_FILA, etiqueta: 'Planta' }, porLinea: k.porLinea ?? [], porCero: k.porCero ?? [], causas: k.causas ?? [] };
 }
 
-/** GET /api/mantenimiento/kpi/tendencia?hasta=AAAA-MM[&causa] */
-export async function fetchTendencia(hasta: string, causa: string | null, signal?: AbortSignal): Promise<RespuestaTendencia> {
+/** GET /api/mantenimiento/kpi/tendencia?hasta=AAAA-MM */
+export async function fetchTendencia(hasta: string, signal?: AbortSignal): Promise<RespuestaTendencia> {
   const q = new URLSearchParams({ hasta });
-  if (causa) q.set('causa', causa);
   const t = await pedir<Partial<RespuestaTendencia>>(`${API_URL}/api/mantenimiento/kpi/tendencia?${q}`, 'No se pudo consultar la tendencia', signal);
   return { meses: t.meses ?? [] };
 }

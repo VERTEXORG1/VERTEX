@@ -98,9 +98,7 @@ const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'H
 export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
   const [linAb, setLinAb] = useState(true);
   const [mantAb, setMantAb] = useState(false);
-  const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, lineaElegida, irAArbol, setCajaTramo } = useSeleccion();
-  // Siempre hay fechas (las del botón de fechas), así que la guía solo pide la línea cuando falta
-  const guia = !lineaElegida;
+  const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, irAArbol, setCajaTramo } = useSeleccion();
   const columna = useRef<HTMLDivElement>(null);
   const grupoLineas = useRef<HTMLDivElement>(null);
   // La caja del tramo elegido se publica para que la pestaña Red resalte su nodo
@@ -114,7 +112,8 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
   }, [cajaDelTramo, setCajaTramo]);
   // 20/12: con un CERO elegido en una pestaña, el árbol resalta dónde estaba ese CERO en el período de la pestaña
   // (línea, o banco de Mantenimiento como «Disponibles»). Solo visual: no escribe la selección, así no hay bucle árbol↔pestaña.
-  const sigueCero = !!seleccion.cero && (!!seleccion.linea || !!seleccion.banco);
+  // 20/12: la línea elegida en cualquier pestaña (seleccion.linea/banco, que cambian con irA) es la que marca el árbol
+  const sigueCero = !!seleccion.linea || !!seleccion.banco;
   const lineaSel = sigueCero ? seleccion.linea : seleccionArbol.linea;
   const bancoSel = sigueCero ? seleccion.banco : seleccionArbol.banco;
   const nada = !lineaSel && !bancoSel;
@@ -145,10 +144,7 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
           <Nodo texto="Líneas de esmaltado" cuenta={`${enLineas} CEROS`} activo={false} abierto={linAb} expande onClick={() => setLinAb((v) => !v)} />
         </div>
         {linAb && <>
-        <p className={guia ? styles.guia : styles.guiaVacia} role="status">
-          {guia && <><i aria-hidden="true">▼</i> Ahora elige una línea</>}
-        </p>
-        <div className={`${styles.tree} ${guia ? styles.guiado : ''}`} ref={grupoLineas}>
+        <div className={styles.tree} ref={grupoLineas}>
           <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={nada} onClick={() => ir({ linea: null, banco: null })} />
           {arbol.lineas.map((l) => {
             const on = lineaSel === l.numero;

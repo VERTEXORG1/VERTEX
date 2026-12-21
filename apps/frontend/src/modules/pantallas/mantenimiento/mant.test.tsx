@@ -5,7 +5,7 @@ import type { CicloCero, OrdenMant, RespuestaCargaSap, RespuestaKpi, RespuestaMa
 import { MantenimientoVista } from '../PantallaMantenimiento';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { CargaSap } from './CargaSap';
-import { ceroPorDefecto, consultaFia, duracionMin, rangoHoras } from './datosMant';
+import { ceroPorDefecto, consultaFia, rangoHoras } from './datosMant';
 
 const m = vi.hoisted(() => ({ subirOrdenesSap: vi.fn(), leerSesion: vi.fn() }));
 vi.mock('./mant.service', async (orig) => ({ ...(await orig<object>()), subirOrdenesSap: m.subirOrdenesSap }));
@@ -97,38 +97,26 @@ describe('mapa, franja y reloj', () => {
     expect(svg.querySelectorAll('.vxm-pend')).toHaveLength(1);
   });
 
-  it('franja: recuadro con horas SAP y VERTEX del CERO elegido; sin CERO, «Selecciona un equipo»; subpestañas', () => {
-    const { container, rerender } = render(conFranja(<MantenimientoVista datos={DATOS} />));
+  it('franja: contiene la caja fecha › línea › CERO (CajaEquipo) y las subpestañas; sin la caja SAP vs VERTEX ni el botón de fechas propio', () => {
+    const { container } = render(conFranja(<MantenimientoVista datos={DATOS} caja={<div data-testid="caja-prueba" />} />));
     const franja = container.querySelector('.mtFranja')!;
-    expect(franja.querySelectorAll('.mtCajas > div')).toHaveLength(1);
-    expect(franja.textContent).not.toContain('Horas calendario al corte');
-    expect(franja.querySelector('.mtCajas > div')!.getAttribute('title')).toContain('Horas calendario al corte');
-    expect(franja.textContent).toContain('Selecciona un equipo');
-    expect(franja.querySelector('.mtFecha button[aria-label^="Fechas:"]')).toBeTruthy();
-    expect(franja.querySelector('.mtCajas button')).toBeNull();
-    expect([...franja.querySelectorAll('.mtFranja .frSubs button')].map((b) => b.textContent)).toEqual(['SAP vs VERTEX', 'Órdenes', 'Repuestos']);
-    rerender(conFranja(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />));
-    const caja = container.querySelector('.mtCajas > div')!;
-    expect(caja.querySelectorAll('b')).toHaveLength(1);
-    expect(caja.querySelector('b')!.textContent).toBe('1.440 h SAP vs 700 h VERTEX');
+    expect(franja.querySelector('.mtCaja [data-testid="caja-prueba"]')).toBeTruthy();
+    expect(franja.querySelector('.mtCajas')).toBeNull();
+    expect(franja.querySelector('.mtFecha')).toBeNull();
+    expect([...franja.querySelectorAll('.frSubs button')].map((b) => b.textContent)).toEqual(['SAP vs VERTEX', 'Órdenes', 'Repuestos']);
   });
 
-  it('un rango de días en el botón de fechas llama onRango con esos días y «Mes completo» con el mes', () => {
-    const onRango = vi.fn();
-    render(conFranja(<MantenimientoVista datos={DATOS} periodo={{ desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' }} onRango={onRango} />));
-    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
-    fireEvent.click(screen.getByRole('button', { name: /^3 de agosto/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^9 de agosto/ }));
-    expect(onRango).toHaveBeenLastCalledWith('2026-08-03', '2026-08-09');
-    fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
-    fireEvent.click(screen.getByText('Mes completo'));
-    expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
+  it('el clic en un CERO del mapa llama onElegir con su código (selección común)', () => {
+    const onElegir = vi.fn();
+    const { container } = render(conFranja(<MantenimientoVista datos={DATOS} onElegir={onElegir} />));
+    fireEvent.click(container.querySelector('[data-mant="CERO-002"]')!);
+    expect(onElegir).toHaveBeenCalledWith('CERO-002');
   });
 
   it('horasCalendario exactas del contrato mandan sobre diasCiclo × 24', () => {
     const d = { ...DATOS, ceros: [cc('CERO-001', 1, 'L1', { diasCiclo: 20, horasCalendario: 498.3 })] };
     const { container } = render(conFranja(<MantenimientoVista datos={d} ceroGlobal="CERO-001" />));
-    expect(container.querySelector('.mtCajas')!.textContent).toContain('498 h SAP');
+    expect(container.querySelector('[data-mant="CERO-001"] title')!.textContent).toContain('SAP 498');
   });
 
   it('sin mes cerrado no muestra «Mes cerrado»; los datos nulos salen como «—»', () => {
@@ -138,12 +126,11 @@ describe('mapa, franja y reloj', () => {
     expect(container.textContent).not.toMatch(/null|undefined|NaN/);
   });
 
-  it('cargando sin datos: «Cargando…»; con fechas parciales el botón muestra las fechas y no inventa el mes', () => {
+  it('cargando sin datos: «Cargando…»; sin inventar el mes', () => {
     const { container, unmount } = render(<MantenimientoVista datos={null} cargando />);
     expect(container.textContent).toContain('Cargando…');
     unmount();
     const r = render(conFranja(<MantenimientoVista datos={DATOS} periodo={{ desde: '2026-08-01T05:00:00Z', hasta: '2026-08-16T05:00:00Z' }} />));
-    expect(r.container.querySelector('.mtFecha button')!.getAttribute('aria-label')).toBe('Fechas: 01/08 a 15/08');
     expect(r.container.textContent).not.toMatch(/null|undefined/);
   });
 });
@@ -181,41 +168,6 @@ describe('tres datos bajo la dona y días sin medir', () => {
   });
 });
 
-describe('recorrido de la orden y selector de orden', () => {
-  it('por defecto la orden mas reciente del CERO; las opciones traen tipo, fecha, columna y numero SAP', () => {
-    const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />);
-    const sel = container.querySelector('select[data-sel="orden"]') as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.textContent)).toEqual(['Correctivo · 20/07/2026 · abierta · SAP 41902', 'Preventivo · 05/07/2026 · cerrada · SAP 41800']);
-    expect(sel.value).toBe('1');
-    const ruta = container.querySelector('.hitos')!.textContent!;
-    expect(ruta).toContain('Banco: Banco 1 · Prioridad: ALTA');
-    expect(ruta).toContain('26 h');
-    expect(ruta).toContain('3 h 20 min');
-  });
-  it('elegir otra orden cambia el recorrido; cambiar de CERO vuelve a la ultima; lo que no se registro dice «Sin registrar»', () => {
-    const { container, rerender } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" />);
-    fireEvent.change(container.querySelector('select[data-sel="orden"]')!, { target: { value: '3' } });
-    const ruta = container.querySelector('.hitos')!.textContent!;
-    expect(ruta).toContain('Banco: Banco 2 · Prioridad: NORMAL');
-    expect(ruta).toContain('Sin registrar');
-    expect(ruta).not.toContain('Banco: Banco 1');
-    expect(container.querySelectorAll('.ruta li.off').length).toBe(5);
-    rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-001" />);
-    expect((container.querySelector('select[data-sel="orden"]') as HTMLSelectElement).value).toBe('2');
-  });
-  it('sin órdenes: «Sin órdenes»', () => {
-    const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-021" />);
-    expect(container.querySelector('.hitos')!.textContent).toContain('Sin órdenes');
-    expect(container.querySelector('select[data-sel="orden"]')).toBeNull();
-  });
-  it('espera de repuesto 0 dice «Sin espera»', () => {
-    const d = { ...DATOS, ordenes: [ord({ inicio: '2026-07-20T10:00:00Z', hitos: { ...HITOS_VACIOS, esperaRepuestoMin: 0, trabajoMin: 45 } })] };
-    const { container } = render(<MantenimientoVista datos={d} ceroGlobal="CERO-002" />);
-    expect(container.querySelector('.ruta')!.textContent).toContain('Sin espera');
-    expect(container.querySelector('.ruta')!.textContent).toContain('45 min');
-  });
-});
-
 const filaSap = (n: number) => ({ fila: n + 1, numeroSap: `40000${n}`, cero: `CERO-00${n}`, especialidad: (n % 2 ? 'ELECTRICA' : 'MECANICA') as 'ELECTRICA' | 'MECANICA', fechaProgramada: '2026-12-15', fechaUltima: '2026-09-01', descripcion: null });
 const resp = (o: Partial<RespuestaCargaSap> = {}): RespuestaCargaSap => ({ guardado: false, encontradas: [], reconocidas: [], faltan: [], errores: [], filas: [], avisos: [], ...o });
 async function subir(raiz: HTMLElement, nombre: string) {
@@ -247,7 +199,7 @@ describe('órdenes y consolas de carga', () => {
     expect(container.querySelectorAll('.ord')).toHaveLength(0);
     expect(container.querySelectorAll('.ordFila .nota')).toHaveLength(4);
   });
-  it('subpestañas simples: sin desplegables ni menús; la pantalla trae la dona de «SAP vs VERTEX» con la tendencia dentro', () => {
+  it('subpestañas simples: sin desplegables ni menús; la pantalla trae la dona de «SAP vs VERTEX» con la tendencia al final', () => {
     const { container } = render(conFranja(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} tend={{ meses: [{ mes: '2026-07', horasMarcha: 200, fallas: 4, mtbf: 50, mttr: 3, preventivoATiempo: 80 }] }} />));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.queryByRole('menuitem')).toBeNull();
@@ -257,6 +209,7 @@ describe('órdenes y consolas de carga', () => {
     expect(container.querySelector('.frSub.on')!.textContent).toBe('SAP vs VERTEX');
     expect(container.querySelector('.derMarco svg[aria-label="Tendencia por mes"]')).not.toBeNull();
     expect(container.querySelector('.fia svg[aria-label="Tendencia por mes"]')).toBeNull();
+    expect(container.querySelector('.tendMes')).toBeNull();
     irSub('Repuestos');
     expect(container.querySelector('.frSub.on')!.textContent).toBe('Repuestos');
     irSub('Órdenes');
@@ -365,23 +318,21 @@ describe('repuestos', () => {
   });
 });
 
-describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
+describe('fiabilidad: Mes y Ciclo', () => {
   const ultima = (f: ReturnType<typeof vi.fn>) => f.mock.calls.at(-1)![0];
-  it('al abrir pide el mes del corte (Jul): rango en hora de Colombia y tendencia hasta Dic', () => {
+  it('al abrir pide el primer mes (Jul): rango en hora de Colombia y tendencia hasta Dic', () => {
     const onConsulta = vi.fn();
     render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" onConsulta={onConsulta} />);
-    expect(ultima(onConsulta)).toEqual({ kpi: { desde: '2026-07-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z', causa: null }, tend: { hasta: '2026-12', causa: null } });
+    expect(ultima(onConsulta)).toEqual({ kpi: { desde: '2026-07-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z' }, tend: { hasta: '2026-12' } });
   });
-  it('Trimestre: los tres meses que terminan en el elegido; Mes de nuevo vuelve; Ciclo: del inicio de VERTEX al corte y sin botones de mes', () => {
+  it('Mes pide su mes; Ciclo: del inicio de VERTEX al corte y sin botones de mes', () => {
     const onConsulta = vi.fn();
     const d = { ...DATOS, ceros: DATOS.ceros.map((c) => (c.cero === 'CERO-002' ? { ...c, vertexInicio: '2026-06-10T15:00:00Z' } : c)) };
     const { container } = render(<MantenimientoVista datos={d} ceroGlobal="CERO-002" onConsulta={onConsulta} kpi={KPI} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Trimestre' }));
-    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-05-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z', causa: null });
     fireEvent.click(screen.getByRole('button', { name: 'Mes' }));
-    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-07-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z', causa: null });
+    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-07-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z' });
     fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
-    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-06-10T15:00:00Z', hasta: '2026-07-31T15:00:00Z', causa: null });
+    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-06-10T15:00:00Z', hasta: '2026-07-31T15:00:00Z' });
     expect(container.querySelector('[data-kmes]')).toBeNull();
     expect(container.querySelector('.fia .btn.pri')!.textContent).toBe('Ciclo');
   });
@@ -401,7 +352,7 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     expect(ultima(onConsulta).kpi).toBeNull();
     expect(container.querySelector('.kpiM')!.textContent).toBe('Sin mediciones del CERO');
   });
-  it('Ciclo: tarjetas del CERO elegido (no de la planta), con sus fechas, tablas de la planta y causas sin cantidades', () => {
+  it('Ciclo: tarjetas del CERO elegido (no de la planta), con sus fechas, tablas de la planta', () => {
     const { container } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} />);
     expect(container.querySelector('.kpiM')!.textContent).toContain('50,0 h');
     fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
@@ -412,25 +363,27 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     const fia = container.querySelector('.fia')!.textContent!;
     expect(fia).toMatch(/CERO-002 · del .* al .* · 30 días/);
     expect(fia).toContain('La planta en esas mismas fechas');
-    expect([...(container.querySelector('select[data-sel="causa"]') as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(['Todas las fallas', 'Falla mecánica', 'Corte de energía']);
   });
-  it('meses posteriores al corte deshabilitados y sin consulta', () => {
+  it('sin rango arriba: los botones van de Jul al mes del corte; con rango Jul–Nov: cinco botones y Jul elegido', () => {
     const onConsulta = vi.fn();
-    render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} />);
-    expect((screen.getByRole('button', { name: 'Ago' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Jul' }) as HTMLButtonElement).disabled).toBe(false);
-    const n = onConsulta.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Ago' }));
-    expect(onConsulta.mock.calls.length).toBe(n);
+    const { container, rerender } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} />);
+    expect([...container.querySelectorAll('[data-kmes]')].map((b) => b.textContent)).toEqual(['Jul']);
+    rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} mesBase="2026-11" periodo={{ desde: '2026-07-01T05:00:00.000Z', hasta: '2026-12-01T05:00:00.000Z' }} />);
+    const bs = [...container.querySelectorAll('[data-kmes]')];
+    expect(bs.map((b) => b.textContent)).toEqual(['Jul', 'Ago', 'Sep', 'Oct', 'Nov']);
+    expect(container.querySelector('.fia .btn.pri[data-kmes]')!.textContent).toBe('Jul');
+    expect(ultima(onConsulta).kpi.desde).toBe('2026-07-01T05:00:00.000Z');
   });
   it('mes en curso (corte dentro del mes sin cerrar) se avisa; cambiar de mes pide ese mes', () => {
     const onConsulta = vi.fn();
     const dic = { ...DATOS, corte: '2026-12-10T15:00:00Z', mesCerrado: false };
-    const { container } = render(<MantenimientoVista datos={dic} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} />);
+    const { container } = render(<MantenimientoVista datos={dic} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} mesBase="2026-12" periodo={{ desde: '2026-10-01T05:00:00.000Z', hasta: '2026-12-11T05:00:00.000Z' }} />);
+    expect(ultima(onConsulta).kpi.desde).toBe('2026-10-01T05:00:00.000Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Dic' }));
     expect(container.querySelector('.fia')!.textContent).toContain('Mes en curso');
     expect(ultima(onConsulta).kpi.desde).toBe('2026-12-01T05:00:00.000Z');
     fireEvent.click(screen.getByRole('button', { name: 'Oct' }));
-    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-10-01T05:00:00.000Z', hasta: '2026-11-01T05:00:00.000Z', causa: null });
+    expect(ultima(onConsulta).kpi).toEqual({ desde: '2026-10-01T05:00:00.000Z', hasta: '2026-11-01T05:00:00.000Z' });
     expect(container.querySelector('.fia')!.textContent).not.toContain('Mes en curso');
   });
   it('tarjetas y tablas: horas, MTBF, MTTR, % a tiempo; el elegido primero y los 4 de menor MTBF; «—» donde falta', () => {
@@ -454,9 +407,6 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     expect(t).toContain('Sin fallas en el mes');
     expect(t).toContain('Sin reparaciones en el mes');
     expect(t).toContain('Sin preventivos en el mes');
-    fireEvent.click(screen.getByRole('button', { name: 'Trimestre' }));
-    t = container.querySelector('.kpiM')!.textContent!;
-    expect(t).toContain('Sin fallas en el trimestre');
     fireEvent.click(screen.getByRole('button', { name: 'Ciclo' }));
     expect(container.querySelector('.kpiM')!.textContent).toContain('Sin preventivos en el ciclo');
   });
@@ -468,18 +418,6 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={kpiVacio} />);
     expect(container.querySelector('.fia tbody td')!.textContent).toBe('—');
     expect(container.textContent).not.toMatch(/null|undefined|NaN/);
-  });
-  it('selector de tipo de falla: lista las causas con su conteo; elegir una la pide y mantiene la tendencia con esa causa', () => {
-    const onConsulta = vi.fn();
-    const { container, rerender } = render(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} onConsulta={onConsulta} />);
-    const sel = container.querySelector('select[data-sel="causa"]') as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.textContent)).toEqual(['Todas las fallas (5)', 'Falla mecánica (3)', 'Corte de energía (2)']);
-    fireEvent.change(sel, { target: { value: 'FALLA_MECANICA' } });
-    expect(ultima(onConsulta)).toEqual({ kpi: { desde: '2026-07-01T05:00:00.000Z', hasta: '2026-08-01T05:00:00.000Z', causa: 'FALLA_MECANICA' }, tend: { hasta: '2026-12', causa: 'FALLA_MECANICA' } });
-    rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={{ ...KPI, causa: 'FALLA_MECANICA' }} onConsulta={onConsulta} />);
-    expect((container.querySelector('select[data-sel="causa"]') as HTMLSelectElement).value).toBe('FALLA_MECANICA');
-    fireEvent.change(container.querySelector('select[data-sel="causa"]')!, { target: { value: '' } });
-    expect(ultima(onConsulta).kpi.causa).toBeNull();
   });
   it('tendencia: seis meses Jul-Dic con el mes elegido resaltado; cambia de métrica; cargando / error', () => {
     const tend: RespuestaTendencia = { meses: [
@@ -497,9 +435,9 @@ describe('fiabilidad: Mes, Trimestre, Ciclo y causa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'MTTR' }));
     expect(container.querySelectorAll('svg[aria-label="Tendencia por mes"] rect')).toHaveLength(1);
     rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} tend="cargando" />);
-    expect(container.querySelector('.derMarco')!.textContent).toContain('Cargando…');
+    expect(container.querySelector('.derMarco .tendBajo')!.textContent).toContain('Cargando…');
     rerender(<MantenimientoVista datos={DATOS} ceroGlobal="CERO-002" kpi={KPI} tend="error" />);
-    expect(container.querySelector('.derMarco')!.textContent).toContain('No se pudo consultar la tendencia');
+    expect(container.querySelector('.derMarco .tendBajo')!.textContent).toContain('No se pudo consultar la tendencia');
   });
 });
 
@@ -519,9 +457,7 @@ describe('acciones y ayudas', () => {
     expect(ceroPorDefecto(DATOS.ceros, 'CERO-050')).toBe('CERO-050');
     expect(rangoHoras(DATOS.ceros)).toEqual([300, 700]);
     expect(rangoHoras([])).toBeNull();
-    expect(duracionMin(200)).toBe('3 h 20 min');
-    expect(duracionMin(null)).toBe('—');
-    expect(consultaFia('tri', 5, 2026, null, null, '').kpi).toEqual({ desde: '2026-10-01T05:00:00.000Z', hasta: '2027-01-01T05:00:00.000Z', causa: null });
+    expect(consultaFia('mes', 5, 2026, null, '').kpi).toEqual({ desde: '2026-12-01T05:00:00.000Z', hasta: '2027-01-01T05:00:00.000Z' });
   });
 });
 

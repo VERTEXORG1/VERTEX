@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import { CalendarioArbol } from './CalendarioArbol';
+import { MAX_DIAS_COMUN, MAX_DIAS_LARGO } from './seleccion';
 import { diaCol, mesDePeriodo, nombreYm, rangoMes } from './energia/datosEnergia';
 import styles from './pantallas.module.css';
 import './fechas.css';
@@ -21,9 +22,11 @@ export function topeFechas(hoy: string): string {
 }
 
 /** Botón «01/09 al 28/09 ▾» que abre el calendario flotante (rango de días o «Mes completo»); el mismo en Producción, Mantenimiento y Energía */
-export function BotonFechas({ periodo, ymAlt, onRango, onAbrir }: { periodo: PeriodoUtc | null; ymAlt?: string | null; onRango?: (desde: string, hasta: string) => void; onAbrir?: () => void }) {
+export function BotonFechas({ periodo, ymAlt, onRango, onAbrir, permiteLargo = false }: { periodo: PeriodoUtc | null; ymAlt?: string | null; /** Solo Mantenimiento admite más de 62 días */ permiteLargo?: boolean; onRango?: (desde: string, hasta: string) => void; onAbrir?: () => void }) {
   const { hoy, rango, etq } = fechasDe(periodo, ymAlt);
   const [cal, setCal] = useState<{ anio: number; mes: number } | null>(null);
+  const [curso, setCurso] = useState<string | null>(null);
+  const txt = curso ? `${curso.slice(8, 10)}/${curso.slice(5, 7)} → …` : etq;
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -36,10 +39,10 @@ export function BotonFechas({ periodo, ymAlt, onRango, onAbrir }: { periodo: Per
   const alternar = () => { onAbrir?.(); setCal((c) => (c ? null : { anio: Number(rango.desde.slice(0, 4)), mes: Number(rango.desde.slice(5, 7)) - 1 })); };
   return (
     <>
-      <button ref={btn} type="button" className="btnFechas" data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${etq}`} onClick={alternar}>{etq} ▾</button>
+      <button ref={btn} type="button" className="btnFechas" data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${txt}`} aria-disabled={!!curso} onClick={curso ? undefined : alternar}>{txt} ▾</button>
       {cal && (
         <div className={styles.calFlota} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}>
-          <CalendarioArbol anio={cal.anio} mes={cal.mes} rango={rango} hoy={hoy} tope={topeFechas(hoy)} onMes={(anio, mes) => setCal({ anio, mes })}
+          <CalendarioArbol anio={cal.anio} mes={cal.mes} rango={rango} hoy={hoy} tope={topeFechas(hoy)} maxDias={permiteLargo ? MAX_DIAS_LARGO : MAX_DIAS_COMUN} onMes={(anio, mes) => setCal({ anio, mes })} onCurso={setCurso}
             onElegir={(d, h) => onRango?.(d, h)}
             onCerrar={(volver) => { setCal(null); if (volver) btn.current?.focus(); }} />
         </div>

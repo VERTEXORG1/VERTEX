@@ -396,7 +396,7 @@ describe('Franja: menús de Energía', () => {
     expect(screen.getByRole('button', { name: /^Fechas: 16\/08 a 20\/08/ }).textContent).toBe('16/08 a 20/08 ▾');
   });
 
-  it('elegir mes completo o un rango de días llama onRango con esas fechas', async () => {
+  it('elegir el mes completo (clic en el nombre del mes) o un rango de días llama onRango con esas fechas', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-14T15:00:00Z'));
     vi.mocked(fetchEnergia).mockResolvedValue(BASE);
@@ -405,10 +405,12 @@ describe('Franja: menús de Energía', () => {
     await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
-    fireEvent.click(screen.getByText('Mes completo'));
+    // Ya no hay botón «Mes completo»: el clic en el nombre del mes lo elige
+    expect(screen.queryByText('Mes completo')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Agosto 2026$/ }));
     expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
-    fireEvent.click(screen.getByText('Mes completo'));
+    fireEvent.click(screen.getByRole('button', { name: /^Diciembre 2026$/ }));
     // 19/12: el botón de fechas llega al fin del mes de hoy + 2, así que el mes en curso completo va al día 31
     expect(onRango).toHaveBeenLastCalledWith('2026-12-01', '2026-12-31');
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));

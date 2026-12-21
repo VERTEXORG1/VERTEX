@@ -70,6 +70,7 @@ export interface FilaCausa {
   causa_id: number;
   codigo: string;
   nombre: string;
+  ambito: string | null;
 }
 
 export type MetricaSerie = 'frec' | 'corriente' | 'temp' | 'nodo';
@@ -292,7 +293,7 @@ const POR_CLAVE: Record<OrigenCaso, string> = {
 };
 const ORIGENES = Object.keys(FUENTES) as OrigenCaso[];
 
-const SQL_CAUSAS = `SELECT causa_id, codigo, nombre FROM bandeja.CausasParo WHERE activo = 1 ORDER BY causa_id`;
+const SQL_CAUSAS = `SELECT causa_id, codigo, nombre, ambito FROM bandeja.CausasParo WHERE activo = 1 ORDER BY causa_id`;
 // Motor montado en el equipo al instante (AsignacionesEquipo con motor_id, antes EquipoMotorHistorial).
 const SQL_NOMINAL = `
 SELECT TOP 1 m.corriente_nominal_a AS nominal

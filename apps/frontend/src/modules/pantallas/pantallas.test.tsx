@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
@@ -83,15 +84,21 @@ describe('árbol y selección de las pantallas', () => {
 
   it('un clic elige la línea o el banco; no ofrece CEROS ni Tramos ni se despliega', () => {
     montar();
-    fireEvent.click(nodo('Mantenimiento'));
-    for (const n of ['Línea 1', 'Línea 1', 'Banco 1', 'Banco 1']) {
+    const elige = (n: string) => {
       fireEvent.click(nodo(n));
       expect(pulsado(n)).toBe(true);
       expect(nodo(n).hasAttribute('aria-expanded')).toBe(false);
       expect(screen.queryByRole('button', { name: /^(CEROS?|Tramos?)$/ })).toBeNull();
-    }
+    };
+    elige('Línea 1');
+    elige('Línea 1');
+    // Elegir una línea recoge Mantenimiento; se abre con su clic y elegir un banco recoge las líneas (el árbol abre la rama elegida)
+    expect(screen.queryByRole('button', { name: /^Banco 1/ })).toBeNull();
+    fireEvent.click(nodo('Mantenimiento'));
+    elige('Banco 1');
+    elige('Banco 1');
     expect(sel()).toEqual({ linea: null, banco: 'BANCO_1', cero: null, tramo: null });
-    expect(pulsado('Línea 1')).toBe(false);
+    expect(screen.queryByRole('button', { name: /^Línea 1/ })).toBeNull();
   });
 
   it('cambiar de línea es directo (sin aviso) y nunca aparece un número de CERO ni de tramo en el árbol', () => {
@@ -109,22 +116,22 @@ describe('árbol y selección de las pantallas', () => {
   it('limpiar quita la línea elegida y el árbol vuelve a pedir una línea', () => {
     montar();
     fireEvent.click(nodo('Línea 1'));
-    expect(screen.queryByText('Ahora elige una línea')).toBeNull();
+    expect(pulsado('Línea 1')).toBe(true);
     fireEvent.click(screen.getByText('limpiar-ext'));
     expect(sel()).toEqual({ linea: null, banco: null, cero: null, tramo: null });
     expect(pulsado('Línea 1')).toBe(false);
-    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
+    expect(pulsado('Todas las líneas')).toBe(true);
   });
 });
 
-describe('árbol: guía de línea', () => {
-  it('pide la línea al inicio; elegir una línea o «Todas las líneas» la quita', () => {
+describe('árbol: sin letrero de guía', () => {
+  it('nunca muestra «Ahora elige una línea»; elegir una línea o «Todas las líneas» la marca', () => {
     montar();
-    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
-    fireEvent.click(nodo('Línea 2'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
+    fireEvent.click(nodo('Línea 2'));
+    expect(pulsado('Línea 2')).toBe(true);
     fireEvent.click(screen.getByText('limpiar-ext'));
-    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
+    expect(screen.queryByText(/Ahora elige/)).toBeNull();
     fireEvent.click(nodo('Todas las líneas'));
     expect(screen.queryByText(/Ahora elige/)).toBeNull();
     expect(pulsado('Todas las líneas')).toBe(true);
@@ -160,7 +167,7 @@ describe('fecha inicial y limpiar', () => {
     fireEvent.click(screen.getByText('limpiar-ext'));
     expect(sel().linea).toBeNull();
     expect(screen.getByTestId('rg').textContent).toBe('2026-12-01|2026-12-11');
-    expect(screen.getByText('Ahora elige una línea')).toBeTruthy();
+    expect(screen.queryByText(/Ahora elige/)).toBeNull();
   });
 });
 
@@ -218,7 +225,8 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     fireEvent.keyDown(window, { key: '6' });
     fireEvent.click(await screen.findByRole('button', { name: /^Fechas: / }));
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
-    fireEvent.click(screen.getByRole('button', { name: /mes completo|todo el mes|mes entero|agosto completo/i }));
+    // Sin día elegido, un clic en el nombre del mes confirma el mes completo
+    fireEvent.click(screen.getByRole('button', { name: /^Agosto 2026$/ }));
   };
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -283,7 +291,7 @@ describe('PantallasPage: fecha del árbol y fecha local de la pestaña', () => {
     expect(screen.getByRole('dialog', { name: /Julio 2026/ })).toBeTruthy();
     fireEvent.click(dia(1));
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
-    expect(screen.getByRole('dialog', { name: /Agosto 2026/ }).textContent).toContain('Inicio 1 de julio');
+    expect(screen.getByRole('dialog', { name: /Agosto 2026/ }).textContent).toContain('1 de julio');
     fireEvent.click(dia(12, 'agosto'));
     expect(screen.queryByRole('dialog', { name: /^Calendario/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toBe('01/07 al 12/08/2026');
@@ -342,6 +350,28 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
     expect((await equipoBtn()).getAttribute('aria-label')).toMatch(/elegido: CERO 011/);
   });
 
+  it('con el primer día marcado, el nombre del mes queda inactivo y el texto muestra «→ …»; Esc cancela y deja el periodo anterior; el segundo día aplica el rango', async () => {
+    await arrancarEq();
+    fireEvent.keyDown(window, { key: '1' });
+    fireEvent.click(nodo('Línea 1'));
+    const fechas = () => screen.getByRole('button', { name: /^Fechas: / });
+    const antes = fechas().textContent;
+    fireEvent.click(fechas());
+    fireEvent.click(dia(1));
+    expect(fechas().textContent).toBe('01/07 → …');
+    const nom = screen.getByRole('button', { name: /^Julio 2026$/ }) as HTMLButtonElement;
+    expect(nom.disabled).toBe(true);
+    fireEvent.click(nom);
+    expect(screen.getByRole('dialog', { name: /^Calendario/ })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement ?? window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /^Calendario/ })).toBeNull();
+    expect(fechas().textContent).toBe(antes);
+    fireEvent.click(fechas());
+    fireEvent.click(dia(1));
+    fireEvent.click(dia(18));
+    expect(screen.queryByRole('dialog', { name: /^Calendario/ })).toBeNull();
+    expect(fechas().textContent).toBe('Julio 1 al 18');
+  });
   it('el calendario de Equipos elige un rango de varios meses y, al cambiar de pestaña, pasa a ser la fecha común', async () => {
     await arrancarEq();
     fireEvent.click(nodo('Línea 1'));
@@ -375,6 +405,92 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
   });
 });
 
+describe('periodo largo (más de 62 días): solo Dashboard, Bandeja y Mantenimiento', () => {
+  const arrancar = async () => {
+    vi.resetModules();
+    vi.doMock('../consola/ConsolaPage', () => ({ ConsolaPage: () => <div>consola</div> }));
+    const { PantallasPage } = await import('./PantallasPage');
+    // Solo el árbol y el momento responden; los datos de cada pantalla fallan (aquí solo importan barra, fechas y selección)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      const ok = u.includes('momento') || u.includes('/arbol');
+      return { ok, status: ok ? 200 : 500, json: async () => (u.includes('momento') ? { periodo: { desde: 'x', hasta: 'y', esAhora: false }, ceros: [], cajas: [], lotes: [], linea: null, lote: null } : ARBOL) };
+    }));
+    render(<PantallasPage onLogout={() => {}} />);
+    await screen.findAllByText('Línea 2');
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock('../consola/ConsolaPage');
+  });
+  const pestana = (n: string) => screen.getByRole('button', { name: n }) as HTMLButtonElement;
+  const OTRAS = ['Planta', 'Equipos', 'Producción', 'Energía y costos', 'Red y nodos']; // Gráficas no sale en la barra de estas pruebas (permisos)
+  const SI = ['Dashboard', 'Bandeja', 'Mantenimiento'];
+  /** Abre el calendario de fechas de la pestaña, elige el 1 de julio y avanza `meses` meses */
+  const abrirDesdeJulio = async (meses: number) => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Fechas: / }));
+    fireEvent.click(screen.getByRole('button', { name: /^1 de julio/ }));
+    for (let i = 0; i < meses; i++) fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+  };
+
+  it('en Dashboard, de julio a septiembre: Bandeja y Mantenimiento quedan habilitadas, las demás no, y se elige la primera línea activa y su primer CERO', async () => {
+    await arrancar();
+    await abrirDesdeJulio(2);
+    fireEvent.click(screen.getByRole('button', { name: /^30 de septiembre/ }));
+    await waitFor(() => expect(pestana('Planta').disabled).toBe(true));
+    for (const n of OTRAS) expect(pestana(n).disabled, n).toBe(true);
+    for (const n of SI) expect(pestana(n).disabled, n).toBe(false);
+    expect(pestana('Planta').title).toBe('Solo con periodos de hasta 62 días');
+    // Sin línea elegida antes: la primera activa y su primer CERO (por caja)
+    await waitFor(() => expect(pulsado('Línea 1')).toBe(true));
+    // Las pestañas bloqueadas no se abren (ni con el teclado) y las permitidas comparten el periodo
+    fireEvent.keyDown(window, { key: '2' });
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Dashboard');
+    fireEvent.click(pestana('Bandeja'));
+    expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Bandeja');
+    expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toMatch(/30\/09/);
+    for (const n of OTRAS) expect(pestana(n).disabled, n).toBe(true);
+  });
+
+  it('un periodo de hasta 62 días en Dashboard deja todas las pestañas habilitadas y vale para todas', async () => {
+    await arrancar();
+    await abrirDesdeJulio(1);
+    fireEvent.click(screen.getByRole('button', { name: /^31 de agosto/ })); // 62 días justos
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toMatch(/31\/08/));
+    for (const n of [...SI, ...OTRAS]) expect(pestana(n).disabled, n).toBe(false);
+    fireEvent.click(pestana('Producción'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Fechas: / }).textContent).toMatch(/31\/08/));
+  });
+
+  it('el calendario con tope de 365 días (Dashboard, Bandeja, Mantenimiento) bloquea el día 366 y deja el 365', async () => {
+    const { MAX_DIAS_LARGO } = await import('./seleccion');
+    const { CalendarioArbol } = await import('./CalendarioArbol');
+    expect(MAX_DIAS_LARGO).toBe(365);
+    function Cal() {
+      const [m, setM] = useState({ anio: 2026, mes: 6 });
+      return <CalendarioArbol anio={m.anio} mes={m.mes} rango={{ desde: '2026-07-01', hasta: '2026-07-31' }} hoy="2028-01-01" tope="2028-03-31" maxDias={MAX_DIAS_LARGO} onMes={(anio, mes) => setM({ anio, mes })} onElegir={() => {}} onCerrar={() => {}} />;
+    }
+    render(<Cal />);
+    fireEvent.click(screen.getByRole('button', { name: /^1 de julio/ }));
+    for (let i = 0; i < 12; i++) fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+    // 1/07/2026 + 364 días = 30/06/2027 (día 365); el 1/07/2027 es el 366
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
+    expect((screen.getByRole('button', { name: /^30 de junio/ }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+    expect((screen.getByRole('button', { name: /^1 de julio/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('el calendario de otra pestaña (Producción) no deja pasar de 62 días', async () => {
+    await arrancar();
+    fireEvent.keyDown(window, { key: '6' });
+    await abrirDesdeJulio(2);
+    expect((screen.getByRole('button', { name: /^30 de septiembre/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /^1 de septiembre/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
+    expect((screen.getByRole('button', { name: /^31 de agosto/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe('selección compartida y local por pestaña', () => {
   // Controles que hacen lo que hacen las pestañas: elegir, cambiar de pestaña y saltar
   function Mandos() {
@@ -401,18 +517,18 @@ describe('selección compartida y local por pestaña', () => {
     pulsa('ir-otra'); // pestaña que no es Dashboard
   };
 
-  it('clic en vacío dentro de otra pestaña no mueve el árbol, y al cambiar de pestaña vuelve la línea del árbol', () => {
+  it('«todas las líneas» elegido desde otra pestaña mueve el árbol (la línea es una sola) y vale al cambiar de pestaña', () => {
     arrancar();
     pulsa('vacio');
     expect(ef().linea).toBeNull();
-    expect(pulsado('Línea 1')).toBe(true);
-    expect(nodo('Línea 1').getAttribute('aria-pressed')).toBe('true');
-    expect(nodo('Todas las líneas').getAttribute('aria-pressed')).toBe('false');
+    expect(pulsado('Línea 1')).toBe(false);
+    expect(pulsado('Todas las líneas')).toBe(true);
     pulsa('ir-otra');
-    expect(ef().linea).toBe(1);
+    expect(ef().linea).toBeNull();
+    expect(pulsado('Todas las líneas')).toBe(true);
   });
 
-  it('el equipo elegido en Dashboard vale en las demás pestañas sin mover el árbol; el cambiado en otra pestaña vuelve al del Dashboard', () => {
+  it('el equipo elegido en cualquier pestaña vale en todas, igual que la línea (sin mover el árbol)', () => {
     arrancar();
     pulsa('ir-dash');
     pulsa('cero21');
@@ -421,10 +537,12 @@ describe('selección compartida y local por pestaña', () => {
     expect(pulsado('Línea 1')).toBe(false);
     pulsa('ir-otra');
     expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
-    pulsa('cero12');
+    pulsa('cero12'); // elegido en otra pestaña (p. ej. Bandeja)
     expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-012' });
-    pulsa('ir-otra'); // cambio de pestaña: la local se borra
-    expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
+    pulsa('ir-dash');
+    expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-012' });
+    pulsa('ir-otra'); // Equipos
+    expect(ef()).toMatchObject({ linea: 1, cero: 'CERO-012' });
   });
 
   it('un salto a otra pestaña conserva el equipo puesto y no mueve el árbol', () => {
@@ -434,7 +552,7 @@ describe('selección compartida y local por pestaña', () => {
     expect(ef()).toMatchObject({ linea: 2, cero: 'CERO-021' });
     expect(pulsado('Línea 2')).toBe(true);
     pulsa('ir-otra');
-    expect(ef().cero).toBeNull();
+    expect(ef().cero).toBe('CERO-021');
   });
 
   it('con fecha elegida en Dashboard el CERO se ubica en su línea de esas fechas, que siguen valiendo al cambiar de pestaña', async () => {
@@ -465,11 +583,11 @@ describe('selección compartida y local por pestaña', () => {
     }
   });
 
-  it('un clic en el árbol, aun en la misma línea, borra la selección local', () => {
+  it('un clic en otra línea del árbol borra el equipo elegido', () => {
     arrancar();
     pulsa('cero12');
     expect(ef().cero).toBe('CERO-012');
-    fireEvent.click(nodo('Línea 1'));
-    expect(ef()).toMatchObject({ linea: 1, cero: null });
+    fireEvent.click(nodo('Línea 2'));
+    expect(ef()).toMatchObject({ linea: 2, cero: null });
   });
 });

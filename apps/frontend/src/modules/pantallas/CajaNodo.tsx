@@ -5,7 +5,7 @@ import type { ClaveBanco } from '../../contracts/arbol';
 import type { NodoRed } from '../../contracts/red';
 import { CalendarioArbol } from './CalendarioArbol';
 import { diaColombia } from './dash.service';
-import { NOMBRE_BANCO, SIN_SELECCION, partesRuta } from './seleccion';
+import { MAX_DIAS_COMUN, NOMBRE_BANCO, SIN_SELECCION, partesRuta } from './seleccion';
 import type { RangoDias } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import styles from './dash.module.css';
@@ -262,22 +262,24 @@ export function CajaNodo({ rango = null, onRango, linea, banco = null, lineas, o
     todos[(i + (e.key === 'ArrowDown' ? 1 : -1) + todos.length) % todos.length].focus({ preventScroll: true });
   };
 
+  const [curso, setCurso] = useState<string | null>(null);
+  const textoCurso = (id: string) => `${id.slice(8, 10)}/${id.slice(5, 7)} → …`;
   const partes = partesRuta(rango ?? { desde: '', hasta: '' }, SIN_SELECCION);
   const etqLinea = banco ? NOMBRE_BANCO[banco] : linea ? `Línea ${linea}` : 'Todas las líneas';
   const opciones = Array.from(new Set([...lineas, ...(linea ? [linea] : [])])).sort((a, b) => a - b);
   const ruta = [rango ? partes[0] : null, etqLinea].filter(Boolean).join(' › ');
 
   return (
-    <div className={styles.dbper} data-testid="caja-nodo" title={ruta}>
+    <div className={styles.dbper} data-testid="caja-nodo" data-curso={curso ? '1' : undefined} title={ruta}>
       <div className={styles.rt} aria-label={`Ruta: ${ruta}`}>
         {rango && (
           <>
-            <button ref={btnCal} type="button" className={styles.fbtn} data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${partes[0]}`} onClick={() => setCal((c) => (c ? null : { anio: Number(rango.desde.slice(0, 4)), mes: Number(rango.desde.slice(5, 7)) - 1 }))}>
+            <button ref={btnCal} type="button" className={styles.fbtn} data-fechas="1" aria-haspopup="dialog" aria-expanded={!!cal} aria-label={`Fechas: ${curso ? textoCurso(curso) : partes[0]}`} aria-disabled={!!curso} tabIndex={curso ? -1 : undefined} onClick={curso ? undefined : () => setCal((c) => (c ? null : { anio: Number(rango.desde.slice(0, 4)), mes: Number(rango.desde.slice(5, 7)) - 1 }))}>
               <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
                 <rect x="1.5" y="2.5" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" />
                 <path d="M1.5 6h13M5 1v3M11 1v3" stroke="currentColor" />
               </svg>
-              <span>{partes[0]}</span>
+              <span>{curso ? textoCurso(curso) : partes[0]}</span>
             </button>
             <b className={styles.sp}>›</b>
           </>
@@ -342,7 +344,9 @@ export function CajaNodo({ rango = null, onRango, linea, banco = null, lineas, o
             rango={rango}
             hoy={diaColombia(new Date().toISOString())}
             tope={topeFechas(diaColombia(new Date().toISOString()))}
+            maxDias={MAX_DIAS_COMUN}
             onMes={(anio, mes) => setCal({ anio, mes })}
+            onCurso={setCurso}
             onElegir={(d, h) => onRango?.(d, h)}
             onCerrar={(volver) => {
               setCal(null);

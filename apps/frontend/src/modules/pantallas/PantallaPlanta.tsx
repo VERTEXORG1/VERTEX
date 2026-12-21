@@ -188,6 +188,8 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
           linea={lin?.n ?? null} ym={mes.ym} texto={mes.texto} lotes={lotes} elegido={loteAct} codigo={lin?.lote || null}
           tipo={equipo} equipos={(equipo === 'TRAMOS' ? tramosAct : filaL?.lote?.ceros.length) ?? null} ppm={filaL?.ppm ?? null}
           onLote={(id) => { if (lin) setLoteE({ linea: lin.n, id }); }}
+          lineas={arbol.lineas.map((l) => ({ clave: String(l.numero), texto: `Línea ${l.numero}` }))}
+          onLinea={(n) => { setCaja(null); setFicha(null); irA(n ? { linea: n } : {}); }}
         />
         {legado && infoFranja && <span className="plFranja" dangerouslySetInnerHTML={{ __html: infoFranja }} />}
       </EnFranja>

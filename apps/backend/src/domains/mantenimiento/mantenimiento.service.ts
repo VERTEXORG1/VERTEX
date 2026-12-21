@@ -129,7 +129,11 @@ export function calcularCero(f: FilaCiclo, u: FilaUbicacion | undefined, corte: 
   const planDias = num(f.plan_cada_dias);
   const cadaHoras = num(f.plan_cada_horas) ?? (planDias !== null ? planDias * 24 : null);
   const horasCiclo = vertexInicio ? redondear((num(f.seg_ciclo) ?? 0) / 3600, 1) : null;
-  const ritmoHorasDia = (num(f.n_7d) ?? 0) > 0 ? redondear((num(f.seg_7d) ?? 0) / 3600 / 7, 2) : null;
+  // Ritmo = promedio de horas de marcha por dia de TODO el ciclo (horas sin redondear / dias desde vertexInicio hasta el corte).
+  const diasTranscurridos = vertexInicio ? (corte.getTime() - vertexInicio.getTime()) / DIA_MS : 0;
+  const ritmoHorasDia = vertexInicio && horasCiclo !== null && diasTranscurridos > 0
+    ? redondear((num(f.seg_ciclo) ?? 0) / 3600 / diasTranscurridos, 2)
+    : null;
   const horasCalendario = calInicio ? redondear(Math.max(0, corte.getTime() - calInicio.getTime()) / 3_600_000, 1) : null;
   const diasCiclo = calInicio ? Math.max(0, Math.floor((corte.getTime() - calInicio.getTime()) / DIA_MS)) : null;
   // Orden SAP confirmada y abierta: manda su fecha programada y el intervalo S -> programada; si no, inicio + dias del plan.

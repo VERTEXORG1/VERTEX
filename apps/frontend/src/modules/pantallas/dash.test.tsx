@@ -560,11 +560,11 @@ describe('caja «Todas las líneas»: el CERO o el tramo se digita', () => {
   };
   const ruta = () => screen.getByLabelText(/^Ruta:/).getAttribute('aria-label');
 
-  it('sin línea: fecha › hueco › botón; el panel abre con foco en la casilla y sin lista de CEROS', async () => {
+  it('sin línea: fecha › selector «Línea» › botón; el panel abre con foco en la casilla y sin lista de CEROS', async () => {
     const c = await abrir();
     expect(document.activeElement).toBe(c);
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(document.querySelector('[aria-hidden="true"][class*="hueco"]')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Línea: Línea$/ })).toBeTruthy();
   });
 
   const abrirS = async () => {

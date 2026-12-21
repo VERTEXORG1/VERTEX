@@ -45,23 +45,37 @@ beforeEach(() => {
 describe('ciclo de un CERO', () => {
   it('fechas SAP y de horas, horas al dia SAP y ubicacion', () => {
     const c = calcularCero(ciclo(), ubic, CORTE);
-    // inicio = max(vigente_desde, primera lectura) = 01/07 19:05; SAP = +90 d; ritmo = 70/7 = 10 h/dia; cada_horas = 90*24 = 2160
+    // inicio = max(vigente_desde, primera lectura) = 01/07 19:05; SAP = +90 d; 360 h en 30.41 dias (inicio -> corte) -> ritmo 11.84 h/dia; cada_horas = 90*24 = 2160
     expect(c.cicloInicio).toBe('2026-07-01T19:05:00.000Z');
     expect(c.fechaSap).toBe('2026-09-29T19:05:00.000Z');
     expect(c.cadaHoras).toBe(2160);
-    expect(c.ritmoHorasDia).toBe(10);
+    const ritmo = Math.round((360 / ((CORTE.getTime() - D('2026-07-01T19:05:00Z').getTime()) / 86_400_000)) * 100) / 100;
+    expect(c.ritmoHorasDia).toBe(ritmo);
+    expect(ritmo).toBe(11.84);
     expect(c.horasCiclo).toBe(360);
-    // faltan 1800 h a 10 h/dia = 180 dias desde el corte
-    expect(c.fechaHoras).toBe(new Date(CORTE.getTime() + 180 * 86_400_000).toISOString());
+    // faltan 1800 h al ritmo promedio del ciclo
+    expect(c.fechaHoras).toBe(new Date(CORTE.getTime() + (1800 / ritmo) * 86_400_000).toISOString());
     // SAP en ~59 dias: 360 + 10 * 59.6 h
     expect(c.horasAlSap).toBeGreaterThan(950);
     expect(c.diasCiclo).toBe(30);
     expect(c).toMatchObject({ grupo: 'L2', linea: 2, caja: 'L2-C03', rol: 'BOMBA', cicloNumero: 1, cicloRomano: 'I' });
   });
 
-  it('ritmo 0 -> fechaHoras null (con lecturas en marcha 0 h y sin lecturas)', () => {
-    expect(calcularCero(ciclo({ seg_7d: 0 }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: 0, fechaHoras: null });
-    expect(calcularCero(ciclo({ seg_7d: null, n_7d: 0 }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: null, fechaHoras: null, horasAlSap: null });
+  it('ritmo = horas del ciclo / dias del ciclo: ciclo de 18 dias con 180 h -> 10 h/dia y fechaHoras = corte + faltan/10', () => {
+    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-14T05:00:00Z'), seg_ciclo: 180 * 3600 }), ubic, CORTE);
+    expect(c.ritmoHorasDia).toBe(10);
+    expect(c.fechaHoras).toBe(new Date(CORTE.getTime() + ((2160 - 180) / 10) * 86_400_000).toISOString());
+  });
+
+  it('CERO parado la ultima semana pero con horas en el ciclo: SI hay fechaHoras', () => {
+    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-14T05:00:00Z'), seg_ciclo: 180 * 3600, seg_7d: 0, n_7d: 0 }), ubic, CORTE);
+    expect(c.ritmoHorasDia).toBe(10);
+    expect(c.fechaHoras).not.toBeNull();
+  });
+
+  it('horasCiclo 0 -> ritmo 0 y fechaHoras null; sin vertexInicio -> ritmo null', () => {
+    expect(calcularCero(ciclo({ seg_ciclo: 0 }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: 0, fechaHoras: null });
+    expect(calcularCero(ciclo({ primera: null, plan_desde: null }), ubic, CORTE)).toMatchObject({ ritmoHorasDia: null, fechaHoras: null, horasAlSap: null });
   });
 
   it('preventivo que reinicia: ciclo II desde esa fecha; sin ubicacion -> DISP', () => {

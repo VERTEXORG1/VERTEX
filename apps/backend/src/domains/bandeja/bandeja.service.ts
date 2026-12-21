@@ -21,8 +21,8 @@ import type {
 
 /** Ventana de «ahora» cuando no se pide periodo: ultimos 15 min (igual que /api/periodo/momento). */
 export const VENTANA_AHORA_MIN = 15;
-/** Tope del periodo pedido (dias), igual que /api/periodo/momento. */
-export const MAX_DIAS = 32;
+/** Tope del periodo pedido (dias): un año, para rangos de varios meses elegidos en el calendario. */
+export const MAX_DIAS = 366;
 const HORA_MS = 3_600_000;
 /** Corte por defecto (minutos) entre lecturas de sobrecarga para separar casos; editable en SOBRECARGA_CORTE_MIN (5 a 1440). */
 export const SOBRECARGA_CORTE_DEFECTO_MIN = 60;
@@ -113,7 +113,10 @@ function textos(f: FilaCaso): { titulo: string; detalle: string } {
         SIN_DATOS: 'Sin datos',
         FALLA: 'Falla',
         REVISAR: 'Revisar',
+        REEMPLAZADO: 'CERO reemplazado',
       };
+      // Advertencia: la variable que la causó (p. ej. «Temperatura del motor: 67.50 °C supera…» → «Temperatura del motor sobre el umbral»)
+      if (t === 'ADVERTENCIA' && f.detalle && f.detalle.includes(':')) return { titulo: `${f.detalle.split(':')[0].trim()} sobre el umbral: ${quien}`, detalle: f.detalle };
       const nombre = base[t] ?? (t.startsWith('TEMP') ? 'Temperatura alta' : t.startsWith('CORRIENTE') ? 'Corriente alta' : t || 'Cambio de estado');
       return { titulo: `${nombre}: ${quien}`, detalle: f.detalle ?? lugar };
     }
@@ -128,8 +131,10 @@ function textos(f: FilaCaso): { titulo: string; detalle: string } {
         };
       }
       if (t === 'ALARMA') {
-        const falla = [f.falla_sigla, f.falla_descripcion].filter(Boolean).join(' · ');
-        return { titulo: `Alarma del inversor: ${quien}`, detalle: [falla || null, lugar || null].filter(Boolean).join(' · ') };
+        // La alarma concreta (p. ej. «Sobretemperatura externa (oH2)»), no el genérico «Alarma del inversor»
+        const desc = (f.falla_descripcion ?? '').trim().replace(/^(alarma|falla)\s+(de|del|por)\s+/i, '');
+        const nombre = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) + (f.falla_sigla ? ` (${f.falla_sigla})` : '') : f.falla_sigla ? `Alarma ${f.falla_sigla}` : 'Alarma del inversor';
+        return { titulo: `${nombre}: ${quien}`, detalle: lugar };
       }
       if (t === 'SOBRECARGA') {
         const n = f.lecturas ?? null;
@@ -336,7 +341,7 @@ export async function leerBandeja(entrada: EntradaBandeja, ahora: Date = new Dat
   const [corteCrudo, causasDb] = await Promise.all([repo.leerCorteSobrecarga(), repo.listarCausas()]);
   const corte = corteValido(corteCrudo);
   const filas = await repo.listarCasos(desde, hasta, linea, cero, corte);
-  const causas: CausaParo[] = causasDb.map((c) => ({ id: c.causa_id, codigo: c.codigo, nombre: c.nombre }));
+  const causas: CausaParo[] = causasDb.map((c) => ({ id: c.causa_id, codigo: c.codigo, nombre: c.nombre, ambito: c.ambito ?? null }));
   const casos = unirParosDobles(filas)
     .map(({ fila, unidas }) => {
       const c = armarCaso(fila);

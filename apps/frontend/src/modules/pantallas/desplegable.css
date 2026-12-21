@@ -43,3 +43,15 @@
 .btnCuad{border-radius:3px!important}
 .enIt:disabled{color:var(--mute);opacity:.45;cursor:not-allowed}
 .enIt:disabled:hover{background:none}
+
+/* ---- Texto seleccionable (SelectorTexto): se resalta al pasar el ratón y muestra «▾» ---- */
+.selTxt{display:inline-flex;align-items:center;flex:none}
+.selTxtBtn{display:inline-flex;align-items:center;gap:3px;background:none;border:0;border-radius:4px;padding:2px 5px;margin:0 -5px;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.selTxtBtn>i{font-style:normal;font-size:.8em;opacity:0;width:0;overflow:hidden;transition:opacity .12s}
+.selTxtBtn:hover,.selTxtBtn[aria-expanded="true"],.selTxtBtn:focus-visible{background:rgba(43,224,240,.12)}
+.selTxtBtn:hover>i,.selTxtBtn[aria-expanded="true"]>i,.selTxtBtn:focus-visible>i{opacity:.8;width:auto}
+.temaClaro .selTxtBtn:hover,.temaClaro .selTxtBtn[aria-expanded="true"],.temaClaro .selTxtBtn:focus-visible{background:rgba(31,111,139,.12)}
+.selTxtLista{min-width:150px;padding:4px 6px}
+.plFrase .selTxtBtn{font:inherit;color:inherit;letter-spacing:-.01em}
+.enBtn.plFrase.plApret{font-size:12.5px;letter-spacing:-.015em;word-spacing:-.05em;padding-left:10px}
+.enBtn.plApret .plDato,.enBtn.plApret.plLote{font-size:12.5px}

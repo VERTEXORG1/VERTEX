@@ -1,17 +1,16 @@
 // @ts-nocheck
 /*
  * Reproducción fiel de la pestaña Bandeja del boceto C3 (boceto_C3_trabajo.html, «03 · BANDEJA», líneas ~1502–1616):
- * grafCaso, vistaBandeja, frecPlano, sospPlano y paretoBandeja. Devuelven las mismas cadenas HTML/SVG del boceto.
+ * grafCaso, vistaBandeja y paretoBandeja. Devuelven las mismas cadenas HTML/SVG del boceto.
  * Solo cambian los datos: salen del contrato (src/contracts/bandeja.ts) y la serie real del caso; lo que falta es «—».
  * El dibujo de la caja/CERO (escena) es el de Planta (plantaSvg.ts). Código portado casi literal, sin tipos a propósito.
  */
 import { crearPlanta } from '../planta/plantaSvg';
-import { ETIQUETA_ESTADO, TIPOS, estadoCaso, etiquetaCorta, etiquetaHora, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
+import { ETIQUETA_ESTADO, TIPOS, estadoCaso, etiquetaCorta, fechaFrase, filtrarCasos, marcasEscena, nombreCausa } from './datosBandeja';
 import { formatearFechaHora } from '../../../shared/hora/horaColombia';
 import { conM } from '../motores';
-import { SIN_PERMISO } from '../../auth/permisos';
 
-export const SUBS_BJ = [['anom', 'Anomalías'], ['hist', 'Historial']];
+export const SUBS_BJ = [['anom', 'Anomalías']];
 /** Añade « 1M» / « 2M» tras cada «CERO-nnn» de un texto (solo lo visible) */
 const mm = (t) => String(t ?? '').replace(/CERO-\d+/g, (c) => c + conM(c));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,21 +60,6 @@ export function grafCaso(b, serie, H = 240) {
   return s + '</svg>';
 }
 
-/** Caso «cambio de frecuencia»: motivo corregible; origen y caudal solo lectura */
-function frecPlano(f, frecMot) {
-  const m = frecMot || f.motivo || '';
-  const opts = ['VISCOSIDAD', 'GRAMAJE', 'OTRO'];
-  if (m && !opts.includes(m)) opts.unshift(m);
-  return `<section class="plano" data-pend="motivo minado en ~60 % de los cambios; el origen queda DESCONOCIDO hasta el estudio del GA500 (¿informa teclado vs PLC?)"><div class="plt"><span>Cambio de frecuencia · ${fx(f.antesHz, 1)} → ${fx(f.despuesHz, 1)} Hz</span><span>EventosInversor (V021)</span></div><div class="frm"><label>Motivo</label><span class="cfgc"><select class="inp" id="frecMot">${m ? '' : '<option value="">—</option>'}${opts.map((x) => `<option ${x === m ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><code>motivo_valor_id · MOTIVO_OPERARIO</code></span>
-    <label>Origen</label><span class="cfgc"><input class="inp" value="${esc(f.origen ?? '—')}" readonly><code>origen_frecuencia (solo lectura)</code></span><label>Caudal del flujómetro</label><span class="cfgc"><input class="inp" value="${f.caudalLh == null ? '— no adquirido' : fx(f.caudalLh, 1) + ' L/h'}" readonly style="color:var(--dim)"><code>caudal_lh (L/h)</code></span></div>
-    <div class="row" style="margin-top:8px"><button class="btn pri" data-toast="Boceto: guarda el motivo del cambio (EventosInversor.motivo_valor_id); queda en Registros">Guardar motivo</button></div></section>`;
-}
-
-/** Desenlace A/B/C: solo cuando la causa es «Sospecha de defecto» (Paros.desenlace_defecto) */
-function sospPlano(causa) {
-  return `<section class="plano" id="sospABC" data-pend="se cierra al confirmar si el problema siguió en la línea" style="${/Sospecha de defecto/.test(causa || '') ? '' : 'display:none'}"><div class="plt"><span>Desenlace de la sospecha de defecto</span><span>Paros.desenlace_defecto</span></div><div class="row">${[['A', 'desapareció · con anomalía en el CERO'], ['B', 'desapareció · sin anomalía'], ['C', 'siguió · no era el CERO']].map(([k, n]) => `<label class="nota" style="margin:0"><input type="radio" name="desABC" value="${k}" ${k === 'A' ? 'checked' : ''}> <b>${k}</b> ${n}</label>`).join('')}</div></section>`;
-}
-
 export function paretoBandeja(pareto, mes = '') {
   const d = (pareto || []).map((x) => [x.causa, x.minutos]);
   if (!d.length) return `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Sin paros minados en el período</div>`;
@@ -90,7 +74,7 @@ export function paretoBandeja(pareto, mes = '') {
 }
 
 /**
- * E: { sub, bfil, linea, band (id), causaSel {id: causaId}, frecMot, serie (SerieCaso | 'cargando' | 'error' | null), ahora, cargando }
+ * E: { sub, bfil, linea, band (id), causaSel {id: causaId}, serie (SerieCaso | 'cargando' | 'error' | null), ahora, cargando }
  * R: RespuestaBandeja
  */
 export function crearBandeja(D, R, E) {
@@ -98,7 +82,7 @@ export function crearBandeja(D, R, E) {
   const { escena } = P;
   /** Texto del filtro en 0: «No hay paros de CERO-009 en este período» */
   const textoVacio = () => {
-    const q = E.bfil === 'paro' ? 'paros' : E.bfil === 'adv' ? 'advertencias' : E.sub === 'hist' ? 'casos cerrados' : 'anomalías';
+    const q = E.bfil === 'paro' ? 'paros' : E.bfil === 'adv' ? 'advertencias' : 'anomalías';
     const de = E.nombreEq ? ` de ${E.nombreEq}` : E.cero ? ` de ${E.cero + conM(E.cero)}` : E.linea ? ` de la línea ${E.linea}` : '';
     return `No hay ${q}${de} en este período`;
   };
@@ -120,21 +104,21 @@ export function crearBandeja(D, R, E) {
     // Los filtros Todos/Advertencias/Paros van en la franja, en la fila de Anomalías/Historial (PantallaBandeja)
     let h = '';
     if (R.cargando) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">Cargando…</div>`;
+    if (R.error) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--warn)" role="alert">${esc(R.error)}</div>`;
     if (!items.length) return h + `<div class="marco" style="padding:40px;text-align:center;color:var(--mute)">${esc(textoVacio())}</div>`;
     const it = items.find((b) => b.id === E.band) || items[0];
-    const [ico, col] = TIPOS[it.tipo] || ['▲', '#F6B83C'];
+    // (sin cabecera del caso: la frase de la línea la reemplaza)
     const c = it.cero ? D.CEROS[it.cero] : null;
     const sug = nombreCausa(R.causas, it.causaSugeridaId);
     const elegidaId = E.causaSel[it.id] ?? it.causaId ?? null;
     const elegida = elegidaId != null;
-    const causa = nombreCausa(R.causas, elegidaId) ?? sug ?? '—';
     h += `<div class="bjgrid"><div class="lcol"><div class="lwrap"><div class="lista" id="blist">`;
     items.forEach((b) => {
       const [i2, c2] = TIPOS[b.tipo] || ['▲', '#F6B83C'], [et, ec] = ETIQUETA_ESTADO[estadoCaso(b)];
-      const sub2 = E.sub === 'hist' ? `${esc(nombreCausa(R.causas, b.causaId) ?? (b.cierre?.descartado ? 'Descartado' : '—'))} · ${esc(quien(b))} · ${etiquetaHora(b.cierre?.en, E.ahora)}` : `<span class="chip ${ec}">${et}</span> ${esc(mm(b.detalle))}`;
+      const sub2 = `<span class="chip ${ec}" ${!b.resuelto && E.puede ? `data-bjflot="${esc(b.id)}" title="Elegir la causa" style="cursor:pointer"` : ''}>${et}</span> ${esc(mm(b.detalle))}`;
       h += `<div class="li ${b.id === it.id ? 'on' : ''}" data-band="${esc(b.id)}"><span style="color:${c2};font-size:14px">${i2}</span><div><b>${esc(mm(b.titulo))}</b><small>${sub2}</small></div><span class="t">${etiquetaCorta(b.instante, E.ahora)}</span></div>`;
     });
-    h += `</div></div></div><div class="caso"><div class="cab"><svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2L24 22H2Z" fill="none" stroke="${col}" stroke-width="2"/><path d="M13 9V15M13 18V19" stroke="${col}" stroke-width="2"/></svg><b>${esc(mm(it.cabecera))}</b><span>${etiquetaHora(it.instante, E.ahora)}</span></div>${it.ceroAsignado ? '<div class="nota">CERO asignado a mano</div>' : ''}`;
+    h += `</div></div></div><div class="caso${E.ampliado ? ' ampliado' : ''}">${it.ceroAsignado ? '<div class="nota">CERO asignado a mano</div>' : ''}`;
     let esc1 = '';
     const cj = it.caja && D.CAJA[it.caja] ? it.caja : null, huerf = it.tipo === 'huerf';
     // La distribución es la de hoy: si el CERO del caso ya no está en esa caja (rotó después), se dibuja la caja
@@ -152,29 +136,33 @@ export function crearBandeja(D, R, E) {
       if (!graf) graf = '<div class="marco" style="padding:30px;text-align:center;color:var(--mute)">Sin lecturas para este caso</div>';
     }
     h += `<div class="casog"><div class="marco" style="padding:4px">${esc1}</div><div class="casod">${graf}</div></div>`;
-    /* de la señal al costo: m² reales; precio y total solo con permiso de pesos (🔒 sin él; «—» si la base no tiene el dato) */
-    const min = it.minutosParo, m2 = it.costo?.m2Perdidos;
-    const cc = it.costo, ver = R.verCostos === true;
-    const peso = (n: number | null | undefined) => (!ver ? '🔒' : n == null ? '—' : `$ ${fx(n)}`);
-    const calc = !min ? `sin paro → 0 m² · ${ver ? '$ 0' : '🔒'}` : `${fx(m2)} m² × precio ${peso(cc?.precioM2)} = ${peso(cc?.total)}`;
-    h += `<div class="sec cmp">De la señal al costo: qué afecta esta alerta</div><div class="cad1 cmp">
-    <div class="es1"><small>${it.grupo === 'paro' ? 'Paro' : 'Señal'}</small><div>${min ? `«Paró ${fx(min)} min»` : `«${esc(it.cabecera)}» · sin paro aún`}</div></div><i></i>
-    <div class="es1 causa"><small>Causa ${elegida ? 'elegida' : 'sugerida'}</small><div id="cadCausa">${esc(causa)}</div></div><i></i>
-    <div class="es1"><small>Equipo</small><div>${it.cero ? `${esc(it.cero + conM(it.cero))} · ${esc((it.rol || '—').toLowerCase())}` : 'sin equipo asignado'}</div></div><i></i>
-    <div class="es1"><small>Lote</small><div>${it.lote ? `${esc(it.lote.codigo)} · ${esc(it.lote.producto ?? '—')} ${esc(it.lote.formato ?? '')}` : 'sin lote'}</div></div><i></i>
-    <div class="es1 cal" title="${ver ? 'm² perdidos × precio de venta vigente' : SIN_PERMISO}"><small>m² perdidos × precio vigente = $</small><div>${calc}</div>${ver ? '' : `<small style="white-space:normal">${SIN_PERMISO}</small>`}</div></div>`;
-    const dis = E.guardando ? 'disabled' : '', bo = E.borrador || {};
-    const corrige = E.corrigiendo === it.id && it.resuelto && !it.cierre?.descartado;
-    const selector = `<label class="selc ${elegida ? 'elegida' : ''}" title="Elige la causa; si no eliges, se anota la sugerida («${esc(sug ?? '—')}»)"><span class="mano">👆</span><select id="selCausa" aria-label="Seleccionar causa"><option value="">Seleccionar causa</option>${R.causas.map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label><input class="inp" id="bjNotaAnot" maxlength="400" aria-label="Nota" placeholder="Nota (opcional)" value="${esc(bo.notaAnot || '')}">`;
-    let ac = '';
-    if (E.puede && !it.resuelto) ac = `${selector}<button type="button" class="btn pri" data-bjg="anotar" ${dis}>Anotar causa</button>${it.enRevision ? '' : `<button type="button" class="btn" data-bjg="revision" ${dis}>Crear revisión</button>`}<button type="button" class="btn" data-bjg="descartar" ${dis} title="No es un paro real: se guarda con estado DESCARTADO y su motivo">Descartar</button>${!it.cero || it.ceroAsignado ? `<button type="button" class="btn" data-bjg="asignar" ${dis}>Asignar CERO</button>` : ''}`;
-    else if (E.puede && corrige) ac = `${selector}<button type="button" class="btn pri" data-bjg="anotar" ${dis}>Anotar causa</button><button type="button" class="btn" data-bjg="cancelar" ${dis}>Cancelar</button>`;
-    else if (it.resuelto) {
-      const cierreIt = it.cierre;
-      ac = `<span class="chip ok">${esc(nombreCausa(R.causas, it.causaId) ?? (cierreIt?.descartado ? 'Descartado' : 'Resuelto'))}</span><span class="nota" style="margin:0">${esc(quien(it))} · ${etiquetaHora(cierreIt?.en, E.ahora)}${cierreIt?.nota ? ' · ' + esc(cierreIt.nota) : ''}</span>${E.puede && !cierreIt?.descartado ? `<button type="button" class="btn" data-bjg="corregir" ${dis}>Corregir</button>` : ''}`;
-    }
-    h += `<div class="acciones">${ac}
-      ${it.cero ? `<button class="btn" data-eq="${esc(it.cero)}">Ver equipo →</button>` : `<button class="btn" data-caja="${esc(it.caja ?? '')}" data-linea="${it.linea ?? ''}">Ver caja →</button>`}</div>${E.errGuardar ? `<div class="nota" role="alert" style="color:var(--err)">${esc(E.errGuardar)}</div>` : ''}${E.puede && E.form && !it.resuelto ? formulario(it) : ''}${it.frecuencia ? frecPlano(it.frecuencia, E.frecMot) : ''}${sospPlano(causa)}</div></div>`;
+    const ico_g = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h9l3 3v9H2z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 2v4h6V2M5 14v-4h6v4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+    const ico_h = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8h5M5.5 11h5M9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+    const dis = E.guardando ? 'disabled' : '';
+    // Frase de la ventana flotante: alarma · CERO · línea · fecha en que se dio
+    // «Sobretemperatura externa (oH2): CERO-008» / «Corriente alta en MT-056» → solo la alarma
+    const nomAl = (b) => String(b.titulo ?? '').replace(/:.*$/, '').replace(/\s+en\s+(CERO|MT)-\S+$/, '').trim();
+    const fraseDe = (b) => `${nomAl(b)}${b.cero ? ` en el ${b.cero + conM(b.cero)}` : ''}${b.linea ? ` · línea ${b.linea}` : ''}${b.caja ? ` · ${b.caja}` : ''} · ${fechaFrase(b.instante)}`;
+    const frase = `<span class="bjFrase">${esc(fraseDe(it))}</span>`;
+    const selector = `<label class="selc ${elegida ? 'elegida' : ''}"><span class="mano">👆</span><select id="selCausa" aria-label="Causa sugerida"><option value="">${esc(sug ?? '—')}</option>${R.causas.filter((x) => !x.ambito || (x.ambito === 'FRECUENCIA' && it.frecuencia) || x.id === elegidaId).map((x) => `<option value="${x.id}" ${elegida && x.id === elegidaId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}<option disabled>──────</option><option value="descartar" class="bjDesc" ${elegidaId === -1 ? 'selected' : ''}>Descartar</option></select></label><button type="button" class="bjIco" data-bjg="anotar" title="Guardar" aria-label="Guardar" ${elegida && !E.guardando ? '' : 'disabled'}>${ico_g}</button>`;
+    const hoja = !it.enRevision ? `<button type="button" class="bjIco bjHoja" data-bjg="revision" title="Crear revisión" aria-label="Crear revisión" ${dis}>${ico_h}</button>` : '';
+    const asig = !it.cero || it.ceroAsignado ? `<button type="button" class="btn" data-bjg="asignar" ${dis}>Asignar CERO</button>` : '';
+    const flot = E.flot && E.flot.id === it.id && E.puede && !it.resuelto;
+    /* De la señal al costo · historial: alarmas cerradas, una frase por fila */
+    const cerr = filtrarCasos(R.casos, { ...E, sub: 'hist', bfil: null }).sort((a, b) => new Date(b.cierre?.en ?? 0).getTime() - new Date(a.cierre?.en ?? 0).getTime());
+    const fila = (b) => {
+      const cz = nombreCausa(R.causas, b.causaId);
+      const res = b.cierre?.descartado ? 'descartada' : cz ? `por ${cz.charAt(0).toLowerCase() + cz.slice(1)}` : 'en revisión';
+      return `<div class="hfila">${esc(`${fraseDe(b)} · ${res} · cerró: ${quien(b)}${b.cierre?.en ? `, ${fechaFrase(b.cierre.en)}` : ''}`)}</div>`;
+    };
+    // Ampliar: el historial ocupa todo el caso (figura y gráfica se ocultan)
+    const icoAmp = E.ampliado
+      ? '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6V1h5M15 6V1h-5M1 10v5h5M15 10v5h-5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+    h += `<div class="sec cmp">De la señal al costo · historial<button type="button" class="bjIco bjAmp" data-bjamp="1" title="${E.ampliado ? 'Reducir' : 'Ampliar'}" aria-label="${E.ampliado ? 'Reducir el historial' : 'Ampliar el historial'}">${icoAmp}</button></div><div class="hist1">${cerr.length ? cerr.map(fila).join('') : '<div class="hfila" style="color:var(--mute)">Sin alarmas cerradas en este período</div>'}</div>`;
+    // Ventana flotante (clic en «por revisar»): frase, causa, disquete y hoja; no ocupa espacio del contenedor
+    if (flot) h += `<div class="bjFlot" role="dialog" aria-label="Elegir la causa" style="left:${E.flot.x}px;top:${E.flot.y}px"><div class="bjFlotT">${frase}<button type="button" class="bjFlotX" data-bjflotx="1" aria-label="Cerrar">✕</button></div><div class="acciones bjLinea">${selector}${asig}${hoja}</div>${E.errGuardar ? `<div class="nota" role="alert" style="color:var(--err)">${esc(E.errGuardar)}</div>` : ''}${E.form ? formulario(it) : ''}</div>`;
+    h += `</div></div>`;
     return h;
   }
   return { vistaBandeja };

@@ -26,7 +26,7 @@ import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
 import type { ArbolData } from '../../contracts/arbol';
 import { finExclusivoUtc, inicioDiaUtc, ultimoMes } from './dash.service';
-import { SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
+import { PESTANAS_PERIODO_LARGO, SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './pantallas.module.css';
 import './claro.css';
 
@@ -167,16 +167,18 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   const esAdmin = perm.esAdmin;
   const visibles = useMemo(() => PESTANAS.filter((p) => (p.clave === 'admin' ? esAdmin : perm.ver(CODIGO_PESTANA[p.clave]))), [perm, esAdmin]);
   const pestana: ClavePestana = visibles.some((p) => p.clave === pestanaE) ? pestanaE : (visibles[0]?.clave ?? 'dash');
-  const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, cambiarPestana, periodo, setPeriodo } = useSeleccion();
+  const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, cambiarPestana, periodo, setPeriodo, periodoLargo, irA, elegirCero } = useSeleccion();
+  // Con periodo largo (> 62 días) solo valen Dashboard, Bandeja y Mantenimiento (y Administración, que no depende de fechas)
+  const bloqueada = useCallback((c: ClavePestana) => periodoLargo && c !== 'admin' && !PESTANAS_PERIODO_LARGO.includes(c), [periodoLargo]);
   // Cambiar de pestaña borra la fecha local en el mismo paso (la nueva pestaña ya ve la del árbol); pulsar la abierta no la borra
   const pestanaAct = useRef(pestana);
   pestanaAct.current = pestana;
   // `conservar` (saltos «Ver equipo» / «Ver caja»): deja la selección local recién puesta y borra solo la fecha
   const setPestana = useCallback((p: ClavePestana, conservar = false) => {
-    if (!visibles.some((v) => v.clave === p)) return;
+    if (!visibles.some((v) => v.clave === p) || bloqueada(p)) return;
     if (p !== pestanaAct.current) cambiarPestana(p === 'dash', conservar && p !== 'dash');
     setPestanaE(p);
-  }, [cambiarPestana, visibles]);
+  }, [cambiarPestana, visibles, bloqueada]);
   const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
@@ -186,6 +188,18 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   const arbolDelArbol = useArbolCorte(sinFecha ? null : hastaArbol, inicioDiaUtc(rangoArbol.desde));
   const arbolLocal = useArbolCorte(perHasta === hastaArbol ? null : perHasta, perDesde);
   const arbol = perHasta === hastaArbol ? arbolDelArbol : arbolLocal;
+  // Periodo largo sin línea elegida: norma de siempre, la primera línea activa (no apagada) y en ella su primer CERO. Con periodo largo siempre hay CERO elegido
+  const arbolDatos = arbolDelArbol.status === 'data' ? arbolDelArbol.data : null;
+  useEffect(() => {
+    if (!periodoLargo || !arbolDatos) return;
+    if (!seleccion.linea && !seleccion.banco) {
+      const l = arbolDatos.lineas.find((x) => !x.apagada && x.ceros.length) ?? arbolDatos.lineas.find((x) => x.ceros.length) ?? arbolDatos.lineas[0];
+      if (l) irA({ linea: l.numero });
+    } else if (seleccion.linea && !seleccion.cero && !seleccion.tramo) {
+      const c = [...(arbolDatos.lineas.find((x) => x.numero === seleccion.linea)?.ceros ?? [])].sort((a, b) => (a.caja_codigo ?? '~').localeCompare(b.caja_codigo ?? '~') || a.codigo.localeCompare(b.codigo))[0];
+      if (c) elegirCero(c.codigo);
+    }
+  }, [periodoLargo, arbolDatos, seleccion.linea, seleccion.banco, seleccion.cero, seleccion.tramo, irA, elegirCero]);
   // El contenido espera a que el período (UTC) corresponda a las fechas efectivas
   useEffect(() => setPeriodo({ desde: perDesde, hasta: perHasta }), [perDesde, perHasta, setPeriodo]);
   const esperando = sinFecha || periodo?.desde !== perDesde || periodo?.hasta !== perHasta;
@@ -249,7 +263,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   } else if (pestana === 'graf') {
     contenido = <GraficasConsola />;
   } else if (pestana === 'mant') {
-    contenido = <PantallaMantenimiento onIrPestana={irPestana} onRango={setRangoLocal} />;
+    contenido = <PantallaMantenimiento arbol={arbol.status === 'data' ? arbol.data : null} onIrPestana={irPestana} />;
   } else if ((pestana === 'planta' || pestana === 'equipos' || pestana === 'bandeja') && arbol.status !== 'error') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (NECESITAN_CERO.includes(pestana) && !seleccion.cero) {
@@ -283,6 +297,8 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
               type="button"
               className={`${styles.tab} ${pestana === p.clave ? styles.tabOn : ''}`}
               aria-current={pestana === p.clave ? 'page' : undefined}
+              disabled={bloqueada(p.clave)}
+              title={bloqueada(p.clave) ? 'Solo con periodos de hasta 62 días' : undefined}
               onClick={() => setPestana(p.clave)}
             >
               {p.texto}

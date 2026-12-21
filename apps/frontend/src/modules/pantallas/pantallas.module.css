@@ -50,6 +50,7 @@
 .top { grid-column: 2; grid-row: 1; min-width: 0; display: flex; align-items: stretch; gap: 6px; padding: 0 20px; background: none; position: relative; z-index: 3; } /* 11/12: barra despegada del árbol, mismos márgenes que la cabecera (.hd) */
 .tabs { display: grid; grid-auto-flow: column; align-items: stretch; gap: 4px; padding: 6px 0; flex: 1; min-width: 0; overflow: hidden; }
 .tabs .tab { position: relative; min-width: 0; justify-content: center; display: flex; align-items: center; gap: 5px; padding: 0 4px; border: 1px solid var(--ln2); border-radius: 6px; background: var(--pan); cursor: pointer; color: var(--mute); font-size: 13px; line-height: 1.1; letter-spacing: 0.01em; text-align: center; white-space: normal; }
+.tabs .tab:disabled, .tabs .tab:disabled:hover { opacity: 0.4; cursor: not-allowed; color: var(--dim); background: var(--pan); }
 .tab i { font-style: normal; font-family: var(--m); font-size: 9.5px; color: var(--dim); }
 .tab:hover { color: var(--ink); background: var(--pan2); }
 .tabs .tabOn, .tabs .tabOn:hover { color: var(--ink); background: var(--bg2); border-color: var(--dat); box-shadow: 0 0 8px rgba(53, 224, 210, 0.35); }
@@ -94,7 +95,7 @@
 .tr { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 23px; padding: 2px 10px 2px calc(8px + 4 / 3 * 15px); border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); font-size: 12px; position: relative; }
 .tr:hover { background: var(--pan2); }
 .tr.on { background: #123039; box-shadow: inset 2px 0 0 var(--dat); }
-.tw { width: 14px; flex: none; color: var(--mute); font-size: 9px; display: inline-grid; place-items: center; transition: transform 0.12s; height: 14px; }
+.tw { width: 14px; flex: none; color: var(--mute); font-size: 9px; display: inline-grid; place-items: center; height: 14px; }
 .op > .tw { transform: rotate(90deg); }
 .lb { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb small { color: var(--mute); margin-left: 6px; font-size: 10.5px; }
@@ -106,35 +107,24 @@
 .x { margin-left: auto; border: 0; background: none; color: var(--mute); cursor: pointer; font-size: 14px; line-height: 1; }
 .x:hover { color: var(--ink); }
 
-/* guía tras elegir las fechas: señala que el paso siguiente es la línea */
-.guiaVacia { margin: 0; }
-.guia { margin: 2px 10px 4px; padding: 5px 10px; border: 1px solid var(--dat); border-radius: 6px; background: color-mix(in srgb, var(--dat) 12%, transparent); color: var(--dat); font-size: 12px; font-weight: 600; }
-.guia i { display: inline-block; margin-right: 6px; font-style: normal; font-size: 10px; animation: guiaBaja 0.9s ease-in-out infinite; }
-.guiado > .lin > .tr { animation: guiaPaso 1.8s ease-in-out infinite; }
-.guiado > .lin:nth-child(3) > .tr { animation-delay: 0.12s; }
-.guiado > .lin:nth-child(4) > .tr { animation-delay: 0.24s; }
-.guiado > .lin:nth-child(5) > .tr { animation-delay: 0.36s; }
-.guiado > .lin:nth-child(6) > .tr { animation-delay: 0.48s; }
-.guiado > .lin:nth-child(7) > .tr { animation-delay: 0.6s; }
-@keyframes guiaBaja { 50% { transform: translateY(4px); } }
-@keyframes guiaPaso { 0%, 45%, 100% { box-shadow: none; } 15% { box-shadow: inset 3px 0 0 var(--dat), inset 0 0 0 100px color-mix(in srgb, var(--dat) 12%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .guia i, .guiado > .lin > .tr { animation: none; } }
-
 /* calendario: se despliega dentro del árbol, bajo su mes (boceto 15/12/2026) */
 .h2 { padding-left: calc(8px + 4 / 3 * 15px + 18px); }
 .tw svg { width: 11px; height: 11px; color: var(--dim); }
 .tr.on .tw svg, .tr:hover .tw svg { color: var(--dat); }
 .tr:disabled { opacity: 0.4; cursor: not-allowed; }
 .tr:disabled:hover { background: none; }
-.tr:focus-visible, .dia:focus-visible, .mc:focus-visible, .x:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
+.tr:focus-visible, .dia:focus-visible, .x:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
 .op > .tw:has(svg) { transform: none; }
 .cal { margin: 3px 10px 8px 30px; background: var(--bg); border: 1px solid var(--ln2); border-radius: 6px; padding: 8px 8px 6px; color: var(--ink); }
 .calFlota { position: fixed; z-index: 200; width: 270px; }
 .calFlota .cal { margin: 0; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
-.calMes { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 4px; font-size: 13px; color: var(--ink); }
-.calMes button { border: 0; background: none; color: var(--dat); font-size: 16px; line-height: 1; padding: 2px 8px; border-radius: 4px; cursor: pointer; }
-.calMes button:disabled { color: var(--dim); cursor: default; }
-.calSub { font-size: 11.5px; color: var(--mute); margin: 0 4px 6px; min-height: 16px; }
+.calMes { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; font-size: 13px; color: var(--ink); }
+.calMes button { border: 1px solid var(--ln2); background: var(--pan2); color: var(--dat); font-size: 14px; line-height: 1; width: 24px; height: 24px; padding: 0; border-radius: 4px; cursor: pointer; display: grid; place-items: center; }
+.calMes button:disabled { color: var(--dim); opacity: 0.4; cursor: default; }
+.calMes .calNom { width: auto; height: 24px; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--ink); border-radius: 12px; background: color-mix(in srgb, var(--dat) 18%, transparent); border-color: var(--dat); cursor: pointer; }
+.calMes .calNom:disabled { color: var(--ink); opacity: 1; border-color: transparent; background: transparent; cursor: default; pointer-events: none; }
+.calCurso .calMes button:not(.calNom) { width: 34px; height: 30px; font-size: 18px; border-color: var(--dat); }
+.calMes .calNom:hover { background: color-mix(in srgb, var(--dat) 30%, transparent); }
 .calSem, .calDias { display: grid; grid-template-columns: repeat(7, 1fr); }
 .calSem span { text-align: center; font-size: 10px; letter-spacing: 0.1em; color: var(--dim); padding: 2px 0 4px; font-weight: 600; }
 .calSem span:nth-child(n + 6) { color: var(--mute); }
@@ -152,11 +142,7 @@
 .ini.fin::before { display: none; }
 .ini > span, .fin > span { background: var(--dat); color: var(--bg); font-weight: 700; }
 .dia:disabled { color: var(--dim); opacity: 0.35; cursor: not-allowed; }
-.calPie { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ln); }
-.cal .mc { border: 0; background: none; color: var(--dat); font-size: 12px; padding: 3px 6px; border-radius: 4px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.mc:hover:not(:disabled) { background: color-mix(in srgb, var(--dat) 12%, transparent); }
-.mc:disabled { opacity: 0.4; cursor: not-allowed; }
-.calTip { font-size: 10.5px; color: var(--dim); }
+.calPie { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ln); font-size: 11px; color: var(--mute); text-align: center; }
 
 /* señales al pie */
 .ley { flex: none; margin-top: auto; padding: 0 0 6px; border-top: 1px solid var(--ln); font-size: 12px; color: var(--mute); }

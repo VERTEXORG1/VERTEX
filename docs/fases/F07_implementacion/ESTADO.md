@@ -5,6 +5,61 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
+## Siguiente conversación (21/12/2026, 17.ª) · revisión visual de Mantenimiento, pruebas una vez, commit y despliegue
+- **Hecho en la 16.ª (sin commit, sin pruebas del frontend tras los cambios):**
+  - Backend Mantenimiento: «Ritmo h/día» = horas del ciclo / días desde el inicio VERTEX (antes 7 días); `SQL_HORAS_MES` y
+    `SQL_HORAS_TENDENCIA` con `OPTION (RECOMPILE, …)` en vez de `MAX_GRANT_PERCENT = 10` + caché de meses cerrados en
+    `leerHorasMes` (Ciclo de ~10 s a 1–2 s; 0 diferencias en todos los CEROS, 4 rangos). Vigilar memoria en el servidor al desplegar.
+    Pruebas backend del dominio 98/98, tsc 0 (`horasMesCache.spec.ts` nuevo).
+  - Frontend Mantenimiento (`mantSvg.ts`, `mant.css`, `datosMant.ts`, `mant.service.ts`, `PantallaMantenimiento.tsx`, `PantallasPage.tsx`,
+    `claro.css`, `franja.css`, `mant.test.tsx`): sin «Recorrido de la orden»; Fiabilidad sin selector de falla ni Trimestre (Mes = meses del
+    rango; Ciclo); franja con `CajaEquipo` (fechas › línea › CERO); las tres subpestañas con el mismo alto de contenedores (`.vxMant.alto`,
+    `scrollbar-gutter`); en SAP vs VERTEX el contenedor derecho: 2/3 dona + leyenda + tres casillas, 1/3 «Tendencia por mes» (con eje Y,
+    línea separadora arriba); títulos de ambos marcos sobre el borde; Fiabilidad debajo con desplazamiento.
+  - Calendario (`CalendarioArbol.tsx`, `CajaEquipo.tsx`, `CajaNodo.tsx`, `BotonFechas.tsx`, `pantallas.module.css`, `dash.module.css`,
+    `pantallas.test.tsx`): con el primer día marcado, línea/CERO en marca de agua, «01/07 → …», Esc/clic fuera cancela; nombre del mes legible.
+- Pendiente (en orden):
+  1. El usuario revisa en `localhost:5173` (Ctrl + F5) la separación tendencia/dona recién hecha; «está bien» → `tsc -b` + `vitest run`
+     del frontend una vez y ajustar (riesgo: aserciones de `mant.test.tsx` editadas sin correr, p. ej. horasCalendario en `<title>` del mapa).
+  2. Actualizar `apps/frontend/CAMBIOS.md` y `apps/backend/CAMBIOS.md` con la 16.ª.
+  3. Commit con «aprobado» (F07), incluye lo de la 15.ª/16.ª.
+  4. Despliegue con orden expresa: V096 y V097 en `VERTEX_DEMO`; respaldo nuevo de VERTEX_V2 (vigente V095).
+  5. Defectos señalados en el punto 4 de abajo (Bandeja), sin tocar.
+
+## (anterior) Siguiente conversación (20/12/2026, 16.ª) · commit, corrida final y despliegue de Bandeja y periodo largo
+
+Hecho en la 15.ª (todo visto por el usuario, «está bien»; **sin commit**):
+- **Bandeja:** sin formulario «BORRADOR» de frecuencia ni «Sospecha de defecto» (V097 la desactiva, fila conservada); causas Viscosidad/Gramaje/Otro con `ambito='FRECUENCIA'` (V096). Clic en «por revisar» abre ventana flotante (alarma · CERO · línea · caja · fecha + selector + guardar); al guardar pasa al historial «… · por <causa> · cerró: <usuario>, <fecha>». Título = alarma específica (p. ej. «Sobretemperatura externa (oH2)»). Botón ampliar historial. Backend Bandeja: tope 366 días.
+- **Periodo largo (> 62 días, máx. 365):** solo Dashboard, Bandeja y Mantenimiento, compartido entre ellas; Planta, Equipos, Producción, Energía, Red y Gráficas en gris. ≤ 62 días: común a todas. Sin línea: primera línea activa y su primer CERO (regla nueva en `PantallasPage.tsx`). Calendario de las demás pestañas con tope 62. Producción/Energía/Red siguen en 62 (subir a 366 se descartó: jul–nov tarda 6–7 s; anotado en PENDIENTES_MEJORA).
+- **Selección única:** línea, fecha y CERO elegidos en cualquier pestaña valen en todas (`seleccion.tsx`: `loc` siempre null).
+- Archivos: backend `bandeja.*` (service, repository, types, spec); frontend `bandeja/*`, `PantallaBandeja.tsx`, `contracts/bandeja.ts`, `seleccion.tsx`, `PantallasPage.tsx`, `CalendarioArbol.tsx`, `BotonFechas.tsx`, `CajaEquipo.tsx`, `CajaNodo.tsx`, `DashCabecera.tsx`, `PantallaMantenimiento.tsx`, `pantallas.module.css` y pruebas (`pantallas`, `pestanas`, `cajaNodo`, `dash`, `energia`, `mant`, `bandeja`); database V096, V097 (aplicadas en VERTEX_V2).
+- Pruebas: tsc 0/0; backend 644/644; frontend 504/504 antes del periodo largo; después, carpeta pantallas 408 en verde (falta la corrida completa del frontend una vez).
+
+Pendiente (en orden):
+1. ~~Corrida completa `tsc -b` + `vitest run` del frontend una sola vez.~~ Hecho 16.ª: tsc 0 errores; vitest 37/37 archivos, 508/508.
+2. Commit con «aprobado» (código F07).
+3. Despliegue con orden expresa: aplicar V096 y V097 en `VERTEX_DEMO`; respaldo nuevo de VERTEX_V2 (el vigente es de V095).
+4. Posibles defectos señalados (sin tocar): sin alarmas pendientes la Bandeja oculta el historial de cerradas; «Ver equipo →/Ver caja →» ya no se dibujan; formulario «Descartar» con motivo quedó sin uso.
+
+## Siguiente conversación (20/12/2026, 15.ª) · revisar selectores, línea común, calendarios y Bandeja
+- **Hecho en la 14.ª (además de lo de abajo):** commit `87b22d1`, push `ed3add4..87b22d1`, `VERTEX_DEMO` del servidor reemplazada con `VERTEX_V2-V095-20261220.bak`
+  (mismo nombre; `VERTEX_REAL` sin tocar) y código desplegado; usuario conforme; respaldo previo del servidor borrado.
+- **Cambios SIN COMMIT y SIN PRUEBAS (el usuario los está mirando en localhost:5173; front en 5173 con backend v2 en 3100):**
+  - Árbol (`ArbolPlanta.tsx`): sin «Ahora elige una línea» ni animación (`guiado`, keyframes, transición de `.tw`); marca y abre `seleccion.linea`/`banco`.
+  - Calendario (`CalendarioArbol.tsx` + `pantallas.module.css`): ‹ › sin elegir día = mes completo al cerrar (clic fuera, Esc o clic en el nombre del mes); un día = ese día;
+    dos = rango; sin «Mes completo»; pie con lo que queda elegido.
+  - Línea única: en `seleccion.tsx` `irA = irAArbol` (la línea elegida en cualquier pestaña cambia árbol y todas las pestañas).
+  - Selectores sobre el texto existente (`SelectorTexto.tsx`, reglas en `desplegable.css`): `CajaEquipo` (Dashboard, Equipos, Bandeja) fecha+línea+equipo;
+    Planta (`FraseLote`) línea con «Todas las líneas» y lote; fecha solo texto («01/12 a 11/12», `.plApret`). Producción y Energía: clic en línea dibujada → `irA`.
+    Mantenimiento y Red sin cambios.
+  - Bandeja (`PantallaBandeja.tsx`, `bandeja/bandejaSvg.ts`, `datosBandeja.ts`): figura y gráfica como antes; debajo «De la señal al costo · historial» (filas de
+    cerradas, ~3 visibles, scroll); debajo la línea: frase (fecha de cierre si cerrada, `fechaFrase` «3 dic 10:42») · causa sugerida (lista, manita, «Descartar» = -1 →
+    DESCARTAR con nota fija «Descartada desde la Bandeja») · disquete (gris hasta elegir) · hojita «Crear revisión». Cerradas fuera de la lista; sin subpestaña Historial;
+    sin encabezado del caso; sin «Nota (opcional)».
+- **Tarea:** el usuario revisa en local y corrige; con su «está bien», correr una vez tsc -b y vitest frontend (habrá pruebas a ajustar: «Ahora elige una línea» en
+  `pantallas.test.tsx`, Bandeja, calendario); «aprobado» = commit; despliegue solo con orden expresa (como el de la 14.ª, solo código).
+- Leer: esta sección y solo los archivos que se corrijan.
+
 ## Siguiente conversación (20/12/2026, 14.ª) · segunda tanda de la etapa 2 («punto»)
 - **Hecho en la 14.ª (sin commit):** Bandeja manda `punto` (= `posicion_en_caja`) en cada ítem; `bandejaSvg.ts` usa `it.punto` (sin él, 1). «Toma» → «punto» en textos,
   mensajes, pruebas y comentarios de frontend (46 archivos) y backend (17 + bandeja); identificadores, campos JSON, rutas, códigos (`TOMA_CON_*`, `ASIGNAR_TOMA`) y SQL
@@ -25,7 +80,7 @@
 - **Pendientes menores:** botón de fechas con diciembre completo dice «01/12 a 31/12» y no «diciembre 2026» (`mesDePeriodo`/`rangoMes` en `energia/datosEnergia.ts` solo
   reconoce el mes en curso si termina hoy); prueba intermitente «la marca de cada toma… abre un globo» (`consola/planta.test.tsx`, ~5 s); ficha sin movimiento no cae a
   «Disponibles»; `SQL_LUGAR_HIST`/`SQL_TOMA_HIST` leen movimientos directo (historial).
-- **Pendiente aparte:** despliegue con «sí» (push de `7567b73` y `23ea859` + servidor: V093/V095 y procedimientos de la dec. 121 y del índice en VERTEX_DEMO).
+- **Desplegado 20/12 (14.ª):** push hasta `87b22d1` y `VERTEX_DEMO` reemplazada con `VERTEX_V2-V095-20261220.bak` (ver OPERACION.md). Respaldo local vigente: ese `.bak`; falta subirlo a Drive; el respaldo previo del servidor ya se borró (usuario conforme).
 
 ## (anterior) Siguiente conversación (20/12/2026, 12.ª) · etapa 2 de la conexión única (backend)
 - **Tarea:** etapa 2 del plan (ver «(anterior) 10.ª», punto 2): un Sonnet 08 por dominio, sin archivos compartidos (series, equipos, árbol, periodo, ficha),

@@ -15,6 +15,8 @@ export interface CausaParo {
   id: number;
   codigo: string;
   nombre: string;
+  /** null = en todos los casos; 'FRECUENCIA' = solo en cambios de frecuencia (V096) */
+  ambito?: string | null;
 }
 
 export interface CambioFrecuencia {

@@ -32,11 +32,6 @@ export function rangoHoras(ceros: CicloCero[]): [number, number] | null {
 /** Fecha con que se ordena y se muestra una orden: inicio, fin o la que pidió SAP */
 export const fechaOrden = (o: OrdenMant): string | null => o.inicio ?? o.fin ?? o.sap?.fechaSap ?? null;
 
-/** Órdenes del CERO, de la más reciente a la más antigua */
-export function ordenesDeCero(ordenes: OrdenMant[], cero: string | null): OrdenMant[] {
-  return ordenes.filter((x) => x.cero === cero).sort((a, b) => (Date.parse(fechaOrden(b) ?? '') || 0) - (Date.parse(fechaOrden(a) ?? '') || 0));
-}
-
 /** Elegido + los 4 de menor MTBF (sin MTBF al final) */
 export function filasPorCero(kpi: RespuestaKpi, cero: string | null): { elegido: KpiFila | null; peores: KpiFila[] } {
   const elegido = kpi.porCero.find((f) => f.etiqueta === cero) ?? null;
@@ -44,20 +39,13 @@ export function filasPorCero(kpi: RespuestaKpi, cero: string | null): { elegido:
   return { elegido, peores: resto.slice(0, 4) };
 }
 
-/** «26 h», «3 h 20 min», «45 min»; «—» sin dato */
-export function duracionMin(min: number | null): string {
-  if (min == null || !Number.isFinite(min)) return '—';
-  const h = Math.floor(min / 60), m = Math.round(min % 60);
-  return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
-}
-
-export type ModoFia = 'mes' | 'tri' | 'ciclo';
+export type ModoFia = 'mes' | 'ciclo';
 export type MetricaTend = 'mtbf' | 'mttr' | 'preventivoATiempo';
 
 /** Lo que la vista pide al servidor: fiabilidad del rango (null si aún no se puede pedir) y tendencia de los 6 meses */
 export interface ConsultaFia {
-  kpi: { desde: string; hasta: string; causa: string | null } | null;
-  tend: { hasta: string; causa: string | null };
+  kpi: { desde: string; hasta: string } | null;
+  tend: { hasta: string };
 }
 
 /** AAAA-MM en hora de Colombia (UTC−5) de un instante */
@@ -67,12 +55,28 @@ export const ymColombia = mesCol;
 const inicioMes = (anio: number, mes0: number): string => new Date(Date.UTC(anio, mes0, 1, 5)).toISOString();
 
 /**
- * Rango de la fiabilidad. Mes: el mes elegido (Jul = 0). Trimestre: los tres meses que terminan en él.
+ * Índices (0 = Jul … 5 = Dic) de los meses que toca el rango [desde, hasta) del período de la pestaña, en hora de Colombia.
+ * Sin período: de Jul hasta el mes del corte (o todos si no hay corte).
+ */
+export function mesesDelRango(periodo: { desde: string; hasta: string } | null, anio: number, mesCorte: number): number[] {
+  if (!periodo) return Array.from({ length: (mesCorte >= 0 ? mesCorte : 5) + 1 }, (_, i) => i);
+  const [ya, ma] = ymColombia(Date.parse(periodo.desde)).split('-').map(Number);
+  const [yb, mb] = ymColombia(Date.parse(periodo.hasta) - 1).split('-').map(Number);
+  const out: number[] = [];
+  for (let n = ya * 12 + ma - 1; n <= yb * 12 + mb - 1; n++) {
+    const m = (n % 12) + 1;
+    if (Math.floor(n / 12) === anio && m >= 7 && m <= 12) out.push(m - 7);
+  }
+  return out;
+}
+
+/**
+ * Rango de la fiabilidad. Mes: el mes elegido (Jul = 0).
  * Ciclo: del inicio de VERTEX del CERO hasta el corte. `hasta` es exclusivo.
  */
-export function consultaFia(modo: ModoFia, kmes: number, anio: number, causa: string | null, vertexInicio: string | null, corte: string): ConsultaFia {
-  const tend = { hasta: claveMes(5, anio), causa };
-  if (modo === 'ciclo') return { kpi: vertexInicio && corte ? { desde: vertexInicio, hasta: corte, causa } : null, tend };
+export function consultaFia(modo: ModoFia, kmes: number, anio: number, vertexInicio: string | null, corte: string): ConsultaFia {
+  const tend = { hasta: claveMes(5, anio) };
+  if (modo === 'ciclo') return { kpi: vertexInicio && corte ? { desde: vertexInicio, hasta: corte } : null, tend };
   const fin = kmes + 6;
-  return { kpi: { desde: inicioMes(anio, modo === 'tri' ? fin - 2 : fin), hasta: inicioMes(anio, fin + 1), causa }, tend };
+  return { kpi: { desde: inicioMes(anio, fin), hasta: inicioMes(anio, fin + 1) }, tend };
 }

@@ -8,7 +8,7 @@ import styles from './dash.module.css';
 export function DashCabecera({ d, arbol }: { d: DashEstado; arbol: ArbolData | null }) {
   return (
     <div className={styles.dbtop}>
-      <CajaEquipo arbol={arbol} />
+      <CajaEquipo arbol={arbol} permiteLargo />
       <div className={styles.dbvars} role="radiogroup" aria-label="Variable de la tendencia">
         {DVAR.map((x) => (
           <button

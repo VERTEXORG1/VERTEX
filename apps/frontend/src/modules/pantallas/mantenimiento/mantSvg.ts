@@ -7,7 +7,7 @@
 import type { CicloCero, KpiFila, OrdenMant, RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../../contracts/mantenimiento';
 import { conM, marcaM } from '../motores';
 import { formatearDiaMes, formatearFecha, formatearFechaHora } from '../../../shared/hora/horaColombia';
-import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, claveMes, duracionMin, fechaOrden, filasPorCero, frac, ordenesDeCero } from './datosMant';
+import { COLOR_GRUPO, GRUPOS, MAX_POR_GRUPO, MESES, claveMes, fechaOrden, filasPorCero, frac } from './datosMant';
 import type { MetricaTend, ModoFia } from './datosMant';
 
 const TIPOS: Record<string, string> = { PREVENTIVO: 'Preventivo', CORRECTIVO: 'Correctivo', INSPECCION: 'Inspección' };
@@ -41,12 +41,9 @@ export interface EstadoMant {
   kpi: RespuestaKpi | 'cargando' | 'error' | null;
   tend: RespuestaTendencia | 'cargando' | 'error' | null;
   modo: ModoFia;
-  /** Tipo de falla elegido (null = todas) y los tipos que conoce la última respuesta */
-  causa: string | null;
-  causas: RespuestaKpi['causas'];
+  /** Índices (0–5) de los meses que toca el rango de la pestaña: son los botones de Mes */
+  mesesRango: number[];
   tmet: MetricaTend;
-  /** Orden elegida para el recorrido (null = la última del CERO) */
-  ordenSel: number | null;
   /** El usuario puede cargar el archivo de esta subpestaña: se deja el hueco de la consola encima de la lista */
   conConsola?: boolean;
   cargando?: boolean;
@@ -71,12 +68,13 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
   /** Número de 3 cifras del CERO («CERO-010» → «010»); sin dígitos en el código, el equipoNum */
   const numCero = (x: CicloCero): string => { const d = /(\d+)\D*$/.exec(x.cero); return d ? d[1].slice(-3).padStart(3, '0') : pad(x.equipoNum); };
 
+  const MAPA_ANCHO = 66 + 7 * 57 + 27 + 10; // ancho del mapa: fija la columna izquierda
   function mapa(): string {
     // Una fila por grupo con su rótulo a la izquierda; 8 CEROS por renglón y los que sobren siguen debajo bajo el mismo rótulo
     const POR_FILA = 8;
     const renglones = grupos.map(([, cs]) => Math.max(1, Math.ceil(cs.length / POR_FILA)));
     const total = renglones.reduce((a, n) => a + n, 0);
-    const ancho = 66 + (POR_FILA - 1) * 57 + 27 + 10;
+    const ancho = MAPA_ANCHO;
     let m = `<svg class="sheet" style="width:${ancho}px;max-width:none" viewBox="0 0 ${ancho} ${total * 50 + 10}" role="img" aria-label="Mapa de desgaste">`;
     let fila = 0;
     grupos.forEach(([n, cs, col], gi) => {
@@ -95,7 +93,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
 
   function reloj(k: CicloCero): string {
     const fH = frac(k.horasCiclo, k.cadaHoras), fD = fCal(k);
-    let r = `<svg class="sheet reloj" viewBox="0 0 320 320" role="img" aria-label="Ciclo de ${esc(k.cero)}">`;
+    let r = `<svg class="sheet reloj" viewBox="12 12 296 296" role="img" aria-label="Ciclo de ${esc(k.cero)}">`;
     r += anillo(160, 160, 128, 18, fD, colSap(fD)) + anillo(160, 160, 100, 12, fH, colCiclo(fH));
     for (let i = 0; i < 60; i++) {
       const a = i / 60 * Math.PI * 2 - Math.PI / 2, r1 = i % 5 ? 141 : 146;
@@ -106,8 +104,8 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       const an = Math.min(1, fD) * Math.PI * 2 - Math.PI / 2;
       r += `<path d="M${(160 + 119 * Math.cos(an)).toFixed(1)} ${(160 + 119 * Math.sin(an)).toFixed(1)}L${(160 + 137 * Math.cos(an)).toFixed(1)} ${(160 + 137 * Math.sin(an)).toFixed(1)}" stroke="#DCE6E2" stroke-width="3"/>`;
     }
-    r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="30" font-weight="700" fill="#F6B83C">${hCal(k) == null ? '—' : fx(hCal(k)) + ' h'}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${k.cadaDias == null ? '—' : fx(k.cadaDias * 24) + ' h'} · CALENDARIO SAP</text>
-    <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="15" fill="${colCiclo(fH)}">${k.horasCiclo == null ? '—' : fx(k.horasCiclo)} / ${k.cadaHoras == null ? '—' : fx(k.cadaHoras)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>
+    r += `<text x="160" y="142" text-anchor="middle" font-family="Consolas,monospace" font-size="34" font-weight="700" fill="#F6B83C">${hCal(k) == null ? '—' : fx(hCal(k)) + ' h'}</text><text x="160" y="160" text-anchor="middle" class="lbl">DE ${k.cadaDias == null ? '—' : fx(k.cadaDias * 24) + ' h'} · CALENDARIO SAP</text>
+    <text x="160" y="190" text-anchor="middle" font-family="Consolas,monospace" font-size="17" fill="${colCiclo(fH)}">${k.horasCiclo == null ? '—' : fx(k.horasCiclo)} / ${k.cadaHoras == null ? '—' : fx(k.cadaHoras)} h</text><text x="160" y="206" text-anchor="middle" class="lbl">HORAS REALES DE MARCHA</text>
     <g class="ver" data-eq="${esc(k.cero)}" tabindex="0" role="link" aria-label="Ver equipo ${esc(k.cero)}"><rect x="110" y="214" width="100" height="22" fill="transparent"/><text x="160" y="229" text-anchor="middle" font-size="11" style="fill:var(--dat)">Ver equipo →</text></g>`;
     r += `</svg>`;
     // Leyenda en una fila, centrada sobre los tres cuadros: amarillo SAP, verde VERTEX y rojo cumplido
@@ -124,51 +122,51 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     return `<div class="tres"><div class="t sap"><small>SAP lo pide</small><b>${esc(f(k.fechaSap))}</b></div><div class="t hor"><small>Por horas</small><b>${esc(f(k.fechaHoras))}</b></div><div class="t rit"><small>Ritmo, h/día</small><b>${fx(k.ritmoHorasDia, 1)}</b></div></div>${sin}`;
   }
 
-  function hitos(): string {
-    const lista = ordenesDeCero(R.ordenes, E.sel);
-    if (!lista.length) return `<section class="hitos"><div class="sec">Recorrido de la orden</div><p class="nota">Sin órdenes</p></section>`;
-    const o = lista.find((x) => x.intervencion_num === E.ordenSel) ?? lista[0];
-    const h = o.hitos;
-    const tipo = (t: string) => TIPOS[t] ?? t;
-    const opts = lista.map((x) => {
-      const fo = fechaOrden(x);
-      return `<option value="${x.intervencion_num}"${x === o ? ' selected' : ''}>${esc(tipo(x.tipo))} · ${esc(fo ? formatearFecha(fo) : 'sin fecha')} · ${esc(x.columna.toLowerCase())}${x.numeroSap ? ` · SAP ${esc(x.numeroSap)}` : ''}</option>`;
-    }).join('');
-    const fecha = (v: string | null): [string, boolean] => (v ? [formatearFechaHora(v), false] : ['Sin registrar', true]);
-    const dur = (m: number | null, cero = false): [string, boolean] => (m == null ? ['Sin registrar', true] : cero && m === 0 ? ['Sin espera', false] : [duracionMin(m), false]);
-    const est: [string, [string, boolean]][] = [['Retiro', fecha(h.retiradoEn)], ['Llega al banco', fecha(h.llegadaLugarEn)], ['Espera repuesto', dur(h.esperaRepuestoMin, true)], ['Trabajo', dur(h.trabajoMin)], ['Regreso', fecha(h.regresoEn)]];
-    return `<section class="hitos"><div class="sec">Recorrido de la orden</div>
-    <div class="row"><select class="sl" data-sel="orden" aria-label="Orden del CERO">${opts}</select><span class="nota" style="margin:0">Banco: ${esc(h.lugar ?? '—')} · Prioridad: ${esc(h.prioridad ?? '—')}</span></div>
-    <ol class="ruta">${est.map(([n, [v, off]]) => `<li${off ? ' class="off"' : ''}><i></i><small>${n}</small><b>${esc(v)}</b></li>`).join('')}</ol></section>`;
-  }
-
   function tendencia(): string {
     const T = E.tend;
     const d = T && T !== 'cargando' && T !== 'error' ? T : null;
     const boton = ([k, n]: [MetricaTend, string]) => `<button class="btn ${E.tmet === k ? 'pri' : ''}" data-tmet="${k}" style="padding:4px 9px;font-size:11px">${n}</button>`;
-    const ctl = `<div class="row" style="margin:6px 0">${([['mtbf', 'MTBF'], ['mttr', 'MTTR'], ['preventivoATiempo', 'A tiempo']] as [MetricaTend, string][]).map(boton).join('')}</div>`;
+    const ctl = `<div class="row" style="margin:3px 0 2px">${([['mtbf', 'MTBF'], ['mttr', 'MTTR'], ['preventivoATiempo', 'A tiempo']] as [MetricaTend, string][]).map(boton).join('')}</div>`;
     if (!d) return `${ctl}<p class="nota">${T === 'cargando' ? 'Cargando…' : T === 'error' ? 'No se pudo consultar la tendencia' : '—'}</p>`;
     const pct = E.tmet === 'preventivoATiempo';
     const vals = MESES.map((_, i) => d.meses.find((m) => m.mes === claveMes(i, E.anio))?.[E.tmet] ?? null);
-    const tope = pct ? 100 : Math.max(1, ...vals.map((v) => v ?? 0));
-    let s = `<svg class="tend" viewBox="0 0 420 150" role="img" aria-label="Tendencia por mes">`;
+    // Escala "bonita": paso 1, 2 o 5 × 10^k con a lo sumo 4 tramos; porcentaje fijo 0–100
+    const mx = Math.max(1, ...vals.map((v) => v ?? 0));
+    let paso = 25;
+    if (!pct) {
+      const p10 = Math.pow(10, Math.floor(Math.log10(mx / 4)));
+      paso = [1, 2, 5, 10].map((m) => m * p10).find((p) => mx / p <= 4) ?? 10 * p10;
+    }
+    const tope = pct ? 100 : Math.ceil(mx / paso) * paso;
+    const W = 470, H = 117, x0 = 44, x1 = 462, yTop = 18, base = 98;
+    const slot = (x1 - x0) / MESES.length;
+    const yDe = (v: number) => base - Math.max(0, Math.min(1, v / tope)) * (base - yTop);
+    let s = `<svg class="tend" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Tendencia por mes">`;
+    for (let t = 0; t <= tope + 1e-9; t += paso) {
+      const y = yDe(t);
+      s += `<line x1="${x0}" y1="${y.toFixed(1)}" x2="${x1}" y2="${y.toFixed(1)}" style="stroke:var(--ln2);opacity:${t === 0 ? 1 : 0.45}"/><text x="${x0 - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-family="Consolas,monospace" style="fill:var(--mute)">${fx(t, paso < 1 ? 1 : 0)}</text>`;
+    }
+    s += `<line x1="${x0}" y1="${yTop - 6}" x2="${x0}" y2="${base}" style="stroke:var(--ln2)"/><text x="4" y="10" font-size="11" style="fill:var(--mute)">${pct ? '%' : 'h'}</text>`;
     vals.forEach((v, i) => {
-      const x = 10 + i * 66, alto = v == null ? 0 : Math.max(0, Math.min(1, v / tope)) * 80, on = i === E.kmes;
-      if (v != null) s += `<rect x="${x + 11}" y="${118 - alto}" width="34" height="${alto.toFixed(1)}" style="fill:${on ? 'var(--dat)' : 'var(--mute)'};opacity:${on ? 1 : 0.5}"><title>${MESES[i]}: ${pct ? fx(v) + ' %' : fx(v, 1) + ' h'}</title></rect><text x="${x + 28}" y="${112 - alto}" text-anchor="middle" font-size="11" font-family="Consolas,monospace" style="fill:var(--ink)">${pct ? fx(v) + '%' : fx(v, 1)}</text>`;
-      s += `<text x="${x + 28}" y="136" text-anchor="middle" font-size="11" style="fill:${on ? 'var(--dat)' : 'var(--mute)'}"${on ? ' font-weight="700"' : ''}>${MESES[i]}</text>`;
+      const cx = x0 + slot * i + slot / 2, on = i === E.kmes;
+      if (v != null) {
+        const y = yDe(v);
+        s += `<rect x="${cx - 18}" y="${y.toFixed(1)}" width="36" height="${(base - y).toFixed(1)}" rx="2" style="fill:${on ? 'var(--dat)' : 'var(--mute)'};opacity:${on ? 1 : 0.55}"><title>${MESES[i]}: ${pct ? fx(v) + ' %' : fx(v, 1) + ' h'}</title></rect><text x="${cx}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-size="11" font-family="Consolas,monospace"${on ? ' font-weight="700"' : ''} style="fill:${on ? 'var(--ink)' : 'var(--mute)'}">${pct ? fx(v) + '%' : fx(v, 1)}</text>`;
+      }
+      s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="11" style="fill:${on ? 'var(--dat)' : 'var(--mute)'}"${on ? ' font-weight="700"' : ''}>${MESES[i]}</text>`;
     });
-    return `${ctl}${s}<line x1="6" y1="118" x2="414" y2="118" style="stroke:var(--ln2)"/></svg>`;
+    return `${ctl}${s}</svg>`;
   }
 
   function mantKpi(): string {
     const k = E.kpi;
     const datos = k && k !== 'cargando' && k !== 'error' ? k : null;
     const enCiclo = E.modo === 'ciclo';
-    const per = E.modo === 'mes' ? 'en el mes' : E.modo === 'tri' ? 'en el trimestre' : 'en el ciclo';
+    const per = E.modo === 'mes' ? 'en el mes' : 'en el ciclo';
     const nota = k === 'cargando' ? 'Cargando…' : k === 'error' ? 'No se pudo consultar la fiabilidad' : enCiclo ? (c ? 'Sin mediciones del CERO' : 'Elige un CERO en el mapa para ver su ciclo') : '—';
     const fm = (v: number | null) => (v == null ? '—' : fx(v, 1));
     const colCump = (v: number | null) => (v == null ? '' : `color:${v < 80 ? 'var(--warn)' : 'var(--ok)'}`);
-    // Ciclo: las tarjetas son del CERO elegido (su fila); Mes y Trimestre, de la planta
+    // Ciclo: las tarjetas son del CERO elegido (su fila); Mes, de la planta
     const tot = (enCiclo ? datos?.porCero.find((x) => x.etiqueta === E.sel) : datos?.planta) ?? null;
     const fraseMtbf = enCiclo && tot ? `${fx(tot.horasMarcha)} h de marcha, ${fx(tot.fallas)} ${tot.fallas === 1 ? 'falla' : 'fallas'}` : 'Horas de marcha entre una falla y la siguiente';
     const tarjeta = (t: string, v: number | null | undefined, val: string, vacio: string, frase: string, st = '') =>
@@ -183,12 +181,8 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       const { elegido, peores } = filasPorCero(datos, E.sel);
       cer = (elegido ? fila(elegido.etiqueta, elegido, true) : '') + peores.map((x) => fila(x.etiqueta, x)).join('') || vacia;
     }
-    const modos: [ModoFia, string][] = [['mes', 'Mes'], ['tri', 'Trimestre'], ['ciclo', 'Ciclo']];
-    const meses = E.modo === 'ciclo' ? '' : MESES.map((m, i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}"${E.mesCorte >= 0 && i > E.mesCorte ? ' disabled' : ''} style="padding:4px 9px;font-size:11px">${m}</button>`).join('');
-    const causas = E.causas.length || E.causa ? E.causas : [];
-    const cant = (n: number) => (enCiclo ? '' : ` (${fx(n)})`); // las cantidades son de la planta, no del CERO
-    const totalF = causas.reduce((a, x) => a + x.fallas, 0);
-    const opCausa = `<option value=""${E.causa ? '' : ' selected'}>Todas las fallas${causas.length ? cant(totalF) : ''}</option>${causas.map((x) => `<option value="${esc(x.codigo)}"${x.codigo === E.causa ? ' selected' : ''}>${esc(x.nombre)}${cant(x.fallas)}</option>`).join('')}${E.causa && !causas.some((x) => x.codigo === E.causa) ? `<option value="${esc(E.causa)}" selected>${esc(E.causa)}</option>` : ''}`;
+    const modos: [ModoFia, string][] = [['mes', 'Mes'], ['ciclo', 'Ciclo']];
+    const meses = E.modo === 'ciclo' ? '' : E.mesesRango.map((i) => `<button class="btn ${i === E.kmes ? 'pri' : ''}" data-kmes="${i}" style="padding:4px 9px;font-size:11px">${MESES[i]}</button>`).join('');
     const enCurso = E.modo !== 'ciclo' && E.mesCorte >= 0 && E.kmes === E.mesCorte && !R.mesCerrado ? 'Mes en curso' : '';
     const ini = enCiclo && c?.vertexInicio ? c.vertexInicio : null;
     const dias = ini ? Math.round((Date.parse(R.corte) - Date.parse(ini)) / 86_400_000) : 0;
@@ -199,7 +193,7 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
       : ini ? `${cards}\n    <div class="sec">La planta en esas mismas fechas</div>${tablas}`
         : `<div class="kpiM"><div class="k" style="grid-column:1/-1;text-align:center"><b class="nd">${nota}</b></div></div>`;
     return `<section class="fia"><div class="sec">Fiabilidad del mantenimiento</div>
-    <div class="row" style="margin:6px 0">${modos.map(([m, n]) => `<button class="btn ${E.modo === m ? 'pri' : ''}" data-kmodo="${m}" style="padding:4px 9px;font-size:11px">${n}</button>`).join('')}<span class="sepv"></span>${meses}${rango}<span style="color:var(--mute);font-size:11px;margin-left:8px">${enCurso}</span><select class="sl" data-sel="causa" aria-label="Tipo de falla" style="margin-left:auto">${opCausa}</select></div>
+    <div class="row" style="margin:6px 0">${modos.map(([m, n]) => `<button class="btn ${E.modo === m ? 'pri' : ''}" data-kmodo="${m}" style="padding:4px 9px;font-size:11px">${n}</button>`).join('')}<span class="sepv"></span>${meses}${rango}<span style="color:var(--mute);font-size:11px;margin-left:8px">${enCurso}</span></div>
     ${cuerpo}</section>`;
   }
 
@@ -234,15 +228,6 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     return `<div class="lista scr" style="padding:0 8px"><table class="tabla"><thead><tr><th>Código</th><th>Repuesto</th><th>Tipo de componente</th><th class="r">Usados (mes)</th><th class="r">Veces sin existencia</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
 
-  /** Recuadro único de la franja: horas calendario al corte del CERO elegido (SAP y VERTEX); sin CERO, `sap` y `vertex` van null */
-  function cajasFranja(): { t: string; sap: string | null; vertex: string | null } {
-    return {
-      t: 'Horas calendario al corte',
-      sap: c ? `${c && hCal(c) != null ? fx(hCal(c)) : '—'} h SAP` : null,
-      vertex: c ? `${c.horasCiclo == null ? '—' : fx(c.horasCiclo)} h VERTEX` : null,
-    };
-  }
-
   /** Contenedor derecho de las subpestañas distintas de «SAP y horas» */
   function derecho(): string {
     const hueco = E.conConsola ? `<div class="mtConsolaHost" id="mtConsola"></div>` : '';
@@ -257,13 +242,13 @@ export function crearMant(R: RespuestaMantenimiento, E: EstadoMant) {
     if (R.mesCerrado) h += `<div class="mes on">Mes cerrado</div>`;
     const der = ciclo
       ? (c
-        ? `<span class="mt">${esc(c.cero)}${conM(c.cero)} · SAP vs VERTEX</span>${reloj(c)}${tresDatos(c)}<div class="sec">Tendencia por mes</div>${tendencia()}`
+        ? `<span class="mt">${esc(c.cero)}${conM(c.cero)} · SAP vs VERTEX</span><div class="der"><div class="derArr">${reloj(c)}${tresDatos(c)}</div><div class="tendBajo"><div class="sec">Tendencia por mes</div>${tendencia()}</div></div>`
         : `<span class="mt">SAP vs VERTEX</span>${E.cargando ? '<p class="nota">Cargando…</p>' : eligeUno}`)
       : `<div class="der">${derecho()}</div>`;
-    h += `<div class="grid2"><div class="marco mapaMarco"><span class="mt">${titMapa}</span><div class="mapaScr">${mapa()}</div></div>
+    h += `<div class="grid2${ciclo ? ' ciclo' : ''}"><div class="marco mapaMarco"><span class="mt">${titMapa}</span><div class="mapaScr">${mapa()}</div></div>
     <div class="marco derMarco">${der}</div></div>`;
-    return ciclo ? h + (c ? hitos() : `<section class="hitos">${eligeUno}</section>`) + mantKpi() : h;
+    return ciclo ? h + mantKpi() : h;
   }
 
-  return { vistaMant, cajasFranja };
+  return { vistaMant };
 }

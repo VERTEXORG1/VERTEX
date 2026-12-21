@@ -328,7 +328,7 @@ LEFT JOIN red.Inversores iv ON iv.inversor_num = t.inversor_num
 LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
 LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 GROUP BY e.equipo_num, e.codigo, s.numero
-OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
+OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 /** Ultimo instante del mes leido sin atraso (una busqueda por indice): casi siempre ya es la ultima llegada. */
 const SQL_ULTIMA_SIN_ATRASO = `
@@ -412,7 +412,7 @@ CROSS APPLY (
   GROUP BY l.instante
 ) t
 GROUP BY t.mes
-OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
+OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
 
 const SQL_FALLAS_MESES = `
 SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, p.inicio), 23) AS mes, COUNT(*) AS fallas
@@ -478,9 +478,62 @@ export async function mesCerrado(mes: string): Promise<boolean> {
 export const leerOrdenes = (desde: Date, hasta: Date) => consulta<FilaOrden>(SQL_ORDENES, { desde, hasta });
 export const leerRepuestos = (mesDesde: Date, mesHasta: Date) => consulta<FilaRepuestoBd>(SQL_REPUESTOS, { mes_desde: mesDesde, mes_hasta: mesHasta });
 export const leerPersonal = () => consulta<FilaPersonalBd>(SQL_PERSONAL, {});
-/** Horas de marcha del rango por CERO: de las lecturas; si ya no estan (purgadas), de planta.ResumenDiarioEquipo por rango de fechas (hora de Colombia). */
+const CACHE_HORAS_MAX = 24;
+const cacheHoras = new Map<string, FilaHorasMes[]>();
+/** Vacia la cache de horas por mes cerrado (pruebas). */
+export const vaciarCacheHoras = () => cacheHoras.clear();
+
+/** Parte [desde, hasta) en tramos por mes de Colombia (cada mes empieza el dia 1 a las 05:00 UTC). */
+export function tramosPorMes(desde: Date, hasta: Date): { desde: Date; hasta: Date; mes: string | null }[] {
+  const col = new Date(desde.getTime() - OFFSET_COLOMBIA_H * 3_600_000);
+  let y = col.getUTCFullYear();
+  let m = col.getUTCMonth();
+  const inicioMes = (yy: number, mm: number) => new Date(Date.UTC(yy, mm, 1, OFFSET_COLOMBIA_H));
+  const tramos: { desde: Date; hasta: Date; mes: string | null }[] = [];
+  let cur = desde;
+  while (cur < hasta) {
+    const finMes = inicioMes(y, m + 1);
+    const fin = finMes < hasta ? finMes : hasta;
+    const completo = cur.getTime() === inicioMes(y, m).getTime() && fin.getTime() === finMes.getTime();
+    tramos.push({ desde: cur, hasta: fin, mes: completo ? `${new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)}-01` : null });
+    cur = fin;
+    m += 1;
+    if (m > 11) { m = 0; y += 1; }
+  }
+  return tramos;
+}
+
+/** Un tramo; los meses completos y cerrados (compilados) se guardan en memoria (clave desde|hasta, hasta CACHE_HORAS_MAX). */
+async function horasTramo(t: { desde: Date; hasta: Date; mes: string | null }): Promise<FilaHorasMes[]> {
+  const clave = `${t.desde.toISOString()}|${t.hasta.toISOString()}`;
+  const guardado = cacheHoras.get(clave);
+  if (guardado) return guardado;
+  const f = await consulta<FilaHorasMes>(SQL_HORAS_MES, { mes_desde: t.desde, mes_hasta: t.hasta });
+  if (t.mes && (await mesCerrado(t.mes))) {
+    if (cacheHoras.size >= CACHE_HORAS_MAX) cacheHoras.delete(cacheHoras.keys().next().value as string);
+    cacheHoras.set(clave, f);
+  }
+  return f;
+}
+
+/** Suma por (CERO, linea): igual que una sola consulta, porque cada lectura cae en un solo tramo (por llegada). */
+function sumarTramos(partes: FilaHorasMes[][]): FilaHorasMes[] {
+  const acc = new Map<string, FilaHorasMes>();
+  for (const parte of partes) {
+    for (const r of parte) {
+      const k = `${r.equipo_num}|${r.linea ?? ''}`;
+      const a = acc.get(k);
+      if (a) a.seg = Number(a.seg) + Number(r.seg);
+      else acc.set(k, { ...r, seg: Number(r.seg) });
+    }
+  }
+  return [...acc.values()];
+}
+
+/** Horas de marcha del rango por CERO: de las lecturas (por meses; los cerrados en cache); si ya no estan (purgadas), de planta.ResumenDiarioEquipo por rango de fechas (hora de Colombia). */
 export async function leerHorasMes(mesDesde: Date, mesHasta: Date): Promise<FilaHorasMes[]> {
-  const f = await consulta<FilaHorasMes>(SQL_HORAS_MES, { mes_desde: mesDesde, mes_hasta: mesHasta });
+  const tramos = tramosPorMes(mesDesde, mesHasta);
+  const f = sumarTramos(await Promise.all(tramos.map(horasTramo)));
   return f.length ? f : consulta<FilaHorasMes>(SQL_HORAS_RESUMEN, { mes_desde: mesDesde, mes_hasta: mesHasta });
 }
 /** `causa` (codigo de CausasParo) filtra las fallas; null = todas. */

@@ -55,11 +55,13 @@
 .vxMant .tabla.fijo{table-layout:fixed}
 .vxMant .tabla.fijo th,.vxMant .tabla.fijo td{white-space:nowrap;overflow:hidden;padding-left:4px;padding-right:4px}
 .vxMant svg.tend{width:100%;max-width:520px;height:auto;display:block}
-/* Bajo la dona del CERO (SAP y horas): todo el ancho del contenedor, alto en proporción */
-.vxMant .derMarco svg.tend{max-width:none;width:100%;height:auto}
-/* Tendencia bajo la dona: ~6 mm más abajo */
-.vxMant .derMarco>.sec{padding-top:24px}
-.vxMant svg.reloj{display:block;margin:0 auto;width:100%;max-width:320px;height:auto}
+/* SAP vs VERTEX: el contenedor derecho se reparte 2/3 (título, dona, leyenda, casillas) y 1/3 (tendencia por mes) */
+.vxMant .derArr{flex:2 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.vxMant .derArr>*{flex:none}
+.vxMant .tendBajo{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin-top:12px;padding-top:8px;border-top:1px solid var(--ln2)}
+.vxMant .tendBajo .sec{margin:0;flex:none}
+.vxMant .tendBajo svg.tend{flex:1 1 0;min-height:0;width:100%;max-width:none;height:0}
+.vxMant svg.reloj{display:block;margin:0 auto;width:100%;max-width:none;flex:1 1 0;min-height:0;height:0}
 .vxMant .leyR{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font-size:11px;color:#DCE6E2}
 .vxMant .leyR span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .vxMant .leyR i{width:10px;height:10px;display:inline-block}
@@ -73,15 +75,6 @@
 .vxMant g.ver{cursor:pointer}
 .vxMant g.ver:hover text,.vxMant g.ver:focus text{text-decoration:underline}
 .vxMant g.ver:focus{outline:none}
-.vxMant .hitos{margin:10px 0}
-.vxMant .ruta{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
-.vxMant .ruta::before{content:"";position:absolute;left:10%;right:10%;top:5px;height:2px;background:var(--ln2)}
-.vxMant .ruta li{position:relative;text-align:center;padding:0 4px;min-width:0}
-.vxMant .ruta i{display:block;width:12px;height:12px;border-radius:50%;background:var(--dat);margin:0 auto 6px;position:relative}
-.vxMant .ruta small{display:block;color:var(--mute);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
-.vxMant .ruta b{display:block;font:600 12px var(--m)}
-.vxMant .ruta li.off i{background:var(--ln2)}
-.vxMant .ruta li.off b{color:var(--mute);font-weight:400;font-family:var(--f)}
 .vxMant .ord{border:1px solid var(--ln2);border-left:3px solid var(--ln2);border-radius:3px;padding:6px 10px;background:var(--bg2);margin:8px 0;font-size:11.5px;min-width:0}
 .vxMant .ord small,.vxMant .ord b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .vxMant .ord small{display:block;font-size:9px;letter-spacing:.16em;color:var(--mute);text-transform:uppercase}
@@ -105,7 +98,7 @@
 /* Mapa fijo a la izquierda (columnas por línea, scroll vertical) y contenedor derecho que cambia con la subpestaña */
 .vxMant .mapaMarco{display:flex;flex-direction:column;min-height:0;padding:12px 4px 4px 10px}
 .vxMant .mapaScr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
-.vxMant .derMarco{padding:12px;min-height:0;display:flex;flex-direction:column}
+.vxMant .derMarco{padding:8px 12px 4px;min-height:0;display:flex;flex-direction:column}
 .vxMant .derMarco>.der{flex:1;min-height:0;display:flex;flex-direction:column}
 .vxMant .derMarco>.der>.lista{flex:1;min-height:0}
 .vxMant .derMarco>.der>.nota{margin-top:0}
@@ -121,8 +114,12 @@
 .vxMant .mtConCuerpo .csTabla{max-height:none}
 /* Órdenes y Repuestos: la pantalla no se mueve; cada contenedor lleva su scroll, igual al del árbol (.colsc) */
 .vxMant.alto{height:100%;display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
-.vxMant.alto>.mtCuerpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.vxMant.alto>.mtCuerpo{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;padding-top:9px}
 .vxMant.alto .grid2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+/* SAP vs VERTEX: mismo alto de contenedores que Órdenes y Repuestos; Fiabilidad va debajo y la pestaña se desplaza */
+.vxMant.alto>.mtCuerpo.conFia{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.vxMant.alto>.mtCuerpo.conFia>.grid2{flex:0 0 100%}
+.vxMant.alto>.mtCuerpo.conFia>.fia{flex:none}
 .vxMant .scr{min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
 .vxMant .lista.scr .tabla th{position:sticky;top:0;background:var(--bg2);z-index:1}
 .vxMant .ordFilas{flex:1;min-height:0;overflow-y:auto;padding-right:6px;display:grid;grid-template-columns:min-content minmax(0,1fr);column-gap:8px;align-content:start}
@@ -140,16 +137,9 @@
 .vxMant .ordCols .scr{flex:1;padding-right:6px}
 .vxMant .ordCols .scr:focus{outline:none}
 
-/* ---- Franja fija de arriba (portal fuera de .vxMant): caja de horas, fecha y subpestañas, en una fila sin salto ---- */
-/* Caja de horas: del ancho de su texto, con 5 mm libres tras la X de VERTEX; mismo alto que la fecha y los botones */
-.mtCajas{flex:none}
-.mtFranja.frFila{gap:8px}
-.mtCajas>div{display:flex;align-items:center;padding:0 5mm 0 10px;white-space:nowrap}
-.frFila .mtCajas b{font-size:13px}
-.mtCajas em{font-style:normal;font-weight:400;color:var(--mute)}
-.mtCajas .mtSin{display:block;font-style:normal;font-size:13px;line-height:1.2;color:var(--mute)}
+/* ---- Franja fija de arriba (portal fuera de .vxMant): caja fecha › línea › CERO (CajaEquipo) y subpestañas ---- */
+.mtFranja .frSubs{justify-content:flex-end}
 
-.mtFecha{display:flex;flex:none}
 .vxMant .crTit{margin:12px 0 4px;font-weight:600;color:var(--dat)}
 .vxMant .crSube{color:var(--warn)}
 .vxMant .crBaja{color:var(--ok)}

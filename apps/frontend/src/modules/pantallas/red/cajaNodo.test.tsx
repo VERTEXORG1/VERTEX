@@ -157,13 +157,10 @@ describe('Cajetilla del nodo en la franja de Red', () => {
     expect(ctx.cajaTramo).toBe('L6-C04');
   });
 
-  it('elegir en el nodo no cambia la selección del árbol ni la compartida', async () => {
+  it('elegir en el nodo mueve la línea común (línea única): el árbol queda en la línea del nodo', async () => {
     const m = await montar();
-    const arbol = ctx.seleccionArbol;
-    const comp = ctx.seleccionCompartida;
     m.escribir('608');
-    expect(ctx.seleccionArbol).toBe(arbol);
-    expect(ctx.seleccionCompartida).toBe(comp);
+    expect(ctx.seleccionArbol.linea).toBe(6);
   });
 
   it('elegir otra línea en la lista suelta el nodo anterior', async () => {

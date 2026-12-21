@@ -4,6 +4,8 @@ import { Desplegable } from '../desplegable';
 import { nombreYm } from '../energia/datosEnergia';
 import type { TipoEquipo } from '../seleccion';
 import { useCierraAfuera } from '../useCierraAfuera';
+import { SelectorTexto } from '../SelectorTexto';
+import type { OpcionTexto } from '../SelectorTexto';
 
 interface Props {
   linea: number | null;
@@ -19,6 +21,9 @@ interface Props {
   tipo: TipoEquipo;
   ppm: number | null;
   onLote: (id: number) => void;
+  /** Líneas elegibles («Todas las líneas» va aparte) y cambio de línea (null: todas); sin ellas la línea es solo texto */
+  lineas?: OpcionTexto[];
+  onLinea?: (n: number | null) => void;
 }
 
 /** Preposición y fecha: «2026-07» → «en», «julio/2026»; «01/07 a 15/07» → «del», «01/07 al 15/07» */
@@ -29,19 +34,21 @@ export function cuando(ym: string | null, texto: string): [string, string] {
 }
 
 /** Oración de la franja de Planta: la línea y las fechas se eligen en el árbol; aquí solo el lote */
-export function FraseLote({ linea, ym, texto, lotes, elegido, codigo, equipos, tipo, ppm, onLote }: Props) {
+export function FraseLote({ linea, ym, texto, lotes, elegido, codigo, equipos, tipo, ppm, onLote, lineas, onLinea }: Props) {
   const [abierto, setAbierto] = useState(false);
   useCierraAfuera(abierto, () => setAbierto(false), '[data-endrop]');
   // En azul (.plDato) solo los datos, no las palabras que los unen
-  const [prep, dia] = cuando(ym, texto);
-  const fecha = <>{prep} <span className="plDato">{dia}</span></>;
+  // La fecha no se elige aquí (la fija el árbol): solo se muestra, «diciembre 2026» o «01/12 a 11/12»
+  const fecha = <>en <span className="plDato">{ym ? nombreYm(ym).toLowerCase() : texto}</span></>;
+  const sel = (txt: string, n: number | null) =>
+    lineas && onLinea ? <SelectorTexto texto={txt} rotulo="Línea" elegida={n == null ? '' : String(n)} opciones={[{ clave: '', texto: 'Todas las líneas' }, ...lineas]} onElegir={(c) => onLinea(c ? Number(c) : null)} /> : txt;
   const cod = elegido?.codigo ?? codigo;
-  if (linea == null) return <span className="enBtn rcInf plFrase"><span>Todas las líneas</span> {fecha}</span>;
-  if (!cod) return <span className="enBtn rcInf plFrase"><span>Línea {linea}</span> sin lote {fecha}</span>;
+  if (linea == null) return <span className="enBtn rcInf plFrase plApret"><span>{sel('Todas las líneas', null)}</span> {fecha}</span>;
+  if (!cod) return <span className="enBtn rcInf plFrase plApret"><span>{sel(`Línea ${linea}`, linea)}</span> sin lote {fecha}</span>;
   const nombre = tipo === 'TRAMOS' ? (equipos === 1 ? 'tramo' : 'tramos') : equipos === 1 ? 'CERO' : 'CEROS';
   return (
-    <span className="enBtn rcInf plFrase plAncha">
-      <span>Línea {linea}</span> produjo {elegido ? <><span className="plDato">{elegido.producto}</span> {elegido.formato}</> : '—'} {fecha} con <span className="plDato">{equipos ?? '—'} {nombre}</span>, un promedio de <span className="plDato">{ppm != null ? Math.round(ppm) : '—'} piezas/minuto</span> bajo el lote (
+    <span className="enBtn rcInf plFrase plAncha plApret">
+      <span>{sel(`Línea ${linea}`, linea)}</span> produjo {elegido ? <><span className="plDato">{elegido.producto}</span> {elegido.formato}</> : '—'} {fecha} con <span className="plDato">{equipos ?? '—'} {nombre}</span>, un promedio de <span className="plDato">{ppm != null ? Math.round(ppm) : '—'} piezas/minuto</span> bajo el lote (
       {lotes.length > 1 ? (
         <Desplegable abierto={abierto} onAbrir={() => setAbierto((a) => !a)} rotulo="Lote" clase="enFrase plLote" etiqueta={cod}>
           {lotes.map((l) => (

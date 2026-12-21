@@ -36,6 +36,8 @@ interface Props {
   /** GET /api/bandeja; null mientras carga o si falló */
   datos: RespuestaBandeja | null;
   cargando?: boolean;
+  /** Error al leer la Bandeja: se muestra en lugar de «No hay anomalías» */
+  error?: string | null;
   /** Serie del caso elegido: 'cargando', 'error' o la serie */
   serie?: SerieCaso | 'cargando' | 'error' | null;
   /** Avisa qué caso se está mostrando (para pedir su serie) */
@@ -62,17 +64,17 @@ type Borrador = { motivo?: string; nota?: string; destino?: string; notaAnot?: s
 type FormCaso = 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
 
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [], verCostos: false };
-const CLAVES = '[data-toast],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
+const CLAVES = '[data-toast],[data-bjamp],[data-bjflotx],[data-bjflot],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
 
 /**
  * Bandeja: reproducción fiel de la pestaña del boceto C3 («03 · Bandeja»): lista de casos con ícono por tipo,
  * caso con dibujo, gráfica de la serie real, «De la señal al costo», causa y acciones; Pendientes / Historial / Pareto.
  */
-export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, serie = null, onCaso, onIr, texto = '', caja = null, nombreEq = null, onQuitarEquipo, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
+export function BandejaVista({ arbol, planta = null, equipos = null, linea = null, cero = null, datos, cargando = false, error = null, serie = null, onCaso, onIr, texto = '', caja = null, nombreEq = null, onQuitarEquipo, puedeGuardar, guardar = gestionarCaso, onGuardado }: Props) {
   const permisos = usePermisos();
   // En demo se muestran los botones, pero no se llama al servidor
   const puede = puedeGuardar ?? (DEMO_MODE || permisos.editar('BANDEJA'));
-  const [sub, setSub] = useState('anom');
+  const [sub] = useState('anom');
   const [form, setForm] = useState<FormCaso | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -80,11 +82,19 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const borrador = useRef<Borrador>({});
   const enCurso = useRef(false);
   const [bfilE, setBfil] = useState<string | null>(null);
-  // Historial: lo cerrado se mira completo; los filtros quedan solo de lectura
-  const bfil = sub === 'hist' ? null : bfilE;
+  const bfil = bfilE;
   const [band, setBand] = useState<string | null>(null);
+  /** Ventana flotante de la causa: caso y posición (fija, junto a su «por revisar») */
+  const [flot, setFlot] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Historial de cerradas ampliado a todo el caso */
+  const [ampliado, setAmpliado] = useState(false);
+  useEffect(() => {
+    if (!ampliado) return;
+    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setAmpliado(false); };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [ampliado]);
   const [causaSel, setCausaSel] = useState<Record<string, number>>({});
-  const [frecMot, setFrecMot] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
   const ahora = useMemo(() => Date.now(), [datos]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,9 +118,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   }, [R.periodo.desde, ahora, texto]);
   const motores = useMotores();
   const html = useMemo(() => {
-    const B = crearBandeja(D, { ...R, cargando: cargando && !datos }, { sub, bfil, linea, cero, nombreEq, band: efectivo, causaSel, frecMot, serie, ahora, mes, form, corrigiendo, guardando, errGuardar, puede, ceros, borrador: borrador.current });
+    const B = crearBandeja(D, { ...R, cargando: cargando && !datos, error: datos ? null : error }, { sub, bfil, linea, cero, nombreEq, band: efectivo, causaSel, serie, ahora, mes, form, corrigiendo, guardando, errGuardar, puede, ceros, borrador: borrador.current, flot, ampliado });
     return B.vistaBandeja();
-  }, [D, R, cargando, datos, sub, bfil, linea, cero, nombreEq, efectivo, causaSel, frecMot, serie, ahora, mes, motores, form, corrigiendo, guardando, errGuardar, puede, ceros]);
+  }, [D, R, cargando, error, datos, sub, bfil, linea, cero, nombreEq, efectivo, causaSel, serie, ahora, mes, motores, form, corrigiendo, guardando, errGuardar, puede, ceros, flot, ampliado]);
 
   // Port de ajustarBandeja del boceto: columnas .casog al ancho W que evita el desborde vertical; gráfica del alto del marco
   const itemEf = items.find((c) => c.id === efectivo) ?? null;
@@ -157,7 +167,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     return () => { clearTimeout(t); window.removeEventListener('resize', alRedim); };
   }, [ajustar]);
 
-  // Una sola fila: Todos/Advertencias/Paros sobre la lista (su ancho); Anomalías/Historial terminan en el borde derecho del detalle
+  // Una sola fila: Todos/Advertencias/Paros sobre la lista (su ancho); Anomalías termina en el borde derecho del detalle
   const alinear = useCallback(() => {
     const f = franja.current, r = raiz.current;
     if (!f || !r) return;
@@ -181,6 +191,16 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     setTimeout(() => setAviso(null), 2800);
   }, []);
 
+  const cerrarFlot = useCallback(() => { setFlot(null); setForm(null); setErrGuardar(null); borrador.current = {}; }, []);
+  // La ventana flotante se cierra con Esc o con un clic fuera de ella
+  useEffect(() => {
+    if (!flot) return;
+    const fuera = (ev: MouseEvent) => { const t = ev.target as HTMLElement; if (!t.closest?.('.bjFlot') && !t.closest?.('[data-bjflot]')) cerrarFlot(); };
+    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') cerrarFlot(); };
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
+  }, [flot, cerrarFlot]);
   const cerrarForm = () => { setForm(null); setCorrigiendo(null); setErrGuardar(null); borrador.current = {}; };
   const accion = (a: string) => {
     if (enCurso.current) return;
@@ -194,7 +214,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     if (a === 'anotar') {
       const causaId = causaSel[it.id] ?? it.causaId ?? it.causaSugeridaId ?? null;
       if (causaId == null) return mostrarAviso('Elige una causa');
-      cuerpo = { accion: 'ANOTAR', causaId };
+      cuerpo = causaId === -1 ? { accion: 'DESCARTAR', nota: 'Descartada desde la Bandeja' } : { accion: 'ANOTAR', causaId };
       if (b.notaAnot?.trim()) cuerpo.nota = b.notaAnot.trim();
     } else if (form === 'DESCARTAR') {
       const motivo = (b.motivo ?? '').trim();
@@ -215,6 +235,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     guardar(it.id, cuerpo).then(() => {
       setCausaSel((m) => { const n = { ...m }; delete n[it.id]; return n; });
       cerrarForm();
+      setFlot(null);
       mostrarAviso('Guardado');
       onGuardado?.();
     }, (e: unknown) => {
@@ -231,6 +252,15 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     }
     const d = g.dataset;
     if (d.toast) return mostrarAviso(d.toast);
+    if (d.bjflotx) return cerrarFlot();
+    if (d.bjamp) return setAmpliado((a) => !a);
+    if (d.bjflot) {
+      // A la izquierda del «por revisar», sin salirse de la ventana
+      const r = g.getBoundingClientRect(), ancho = 420;
+      setForm(null); setErrGuardar(null); borrador.current = {};
+      setBand(d.bjflot);
+      return setFlot({ id: d.bjflot, x: Math.max(8, Math.round(r.left - ancho - 12)), y: Math.max(8, Math.min(Math.round(r.top - 8), window.innerHeight - 180)) });
+    }
     if (d.bjg) return accion(d.bjg);
     if (d.bjf != null) return setBfil((a) => (d.bjf === '' || a === d.bjf ? null : d.bjf!));
     if (d.band) return setBand(d.band);
@@ -250,14 +280,15 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     const alCambiar = (ev: Event) => {
       const t = ev.target as HTMLSelectElement;
       if (t.id === 'selCausa' && efectivo) {
-        const v = Number(t.value);
+        // «Descartar» es una opción más: se guarda con el disquete (-1 = descartar)
+        const v = t.value === 'descartar' ? -1 : Number(t.value);
         setCausaSel((m) => {
           const n = { ...m };
           if (v) n[efectivo] = v;
           else delete n[efectivo];
           return n;
         });
-      } else if (t.id === 'frecMot') setFrecMot(t.value);
+      }
     };
     // Lo escrito en los campos del formulario se guarda aparte (sin repintar, para no perder el foco)
     const alEscribir = (ev: Event) => {
@@ -269,7 +300,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     el.addEventListener('input', alEscribir);
     el.addEventListener('change', alEscribir);
     return () => { el.removeEventListener('change', alCambiar); el.removeEventListener('input', alEscribir); el.removeEventListener('change', alEscribir); };
-  }, [efectivo]);
+  }, [efectivo, items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div ref={raiz} className="vxBandeja" data-testid="pestana-contenido" onClick={alClic} onKeyDown={(e) => { if (e.key === 'Escape' && (form || corrigiendo) && !enCurso.current) cerrarForm(); }} role="presentation">
@@ -278,7 +309,7 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
           {caja && <div className="bjCaja">{caja}</div>}
           <div className="frSubs">
             {SUBS_BJ.map(([k, n]) => (
-              <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
+              <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`}>{n}</button>
             ))}
             <span className="bjFilG" aria-label="Filtro por tipo">
             {([['', `Todos · ${cn.todos}`], ['adv', `Advertencias · ${cn.adv}`], ['paro', `Paros · ${cn.paro}`]] as const).map(([k, n]) => (
@@ -336,12 +367,13 @@ export function PantallaBandeja({ arbol, onIrPestana }: { arbol: ArbolData; onIr
         nombreEq={tramo ? `Tramo ${tramo}` : null}
         datos={ban.status === 'data' ? ban.data : null}
         cargando={ban.status === 'loading' || ban.status === 'idle'}
+        error={ban.status === 'error' ? ban.message : null}
         serie={serie}
         onGuardado={() => setRefresco((n) => n + 1)}
         onCaso={setCaso}
         onIr={ir}
         texto={mesDeTab(periodo).ym ? '' : mesDeTab(periodo).texto}
-        caja={<CajaEquipo arbol={arbol} sinAuto />}
+        caja={<CajaEquipo arbol={arbol} sinAuto permiteLargo />}
         onQuitarEquipo={quitarEquipo}
       />
       {ban.status === 'error' && (

@@ -30,7 +30,7 @@ export interface CicloCero {
   horasCiclo: number | null;
   /** Horas del plan (cada_horas; si el plan es solo por calendario, cada_dias × 24) */
   cadaHoras: number | null;
-  /** Horas de marcha por día en los últimos 7 días con datos antes del corte */
+  /** Promedio de horas de marcha por día de todo el ciclo actual (horas del ciclo / días desde el inicio VERTEX hasta el corte) */
   ritmoHorasDia: number | null;
   /** Desde cuándo cuenta SAP: última orden (fecha_ultima_sap de la carga confirmada o último preventivo cerrado); null sin orden previa */
   sapInicio: string | null;

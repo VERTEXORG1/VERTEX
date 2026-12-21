@@ -25,6 +25,8 @@
 .rt>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .fbtn span{overflow:visible;text-overflow:clip;white-space:nowrap}
 .rt .sp,.dbper>.sp{flex:none;color:var(--dim);font-size:13px;font-weight:400}
+.dbper[data-curso]>.sp,.dbper[data-curso]>.cerow,.dbper[data-curso] .rt>*:not(.fbtn){opacity:.3;pointer-events:none}
+.dbper[data-curso] .fbtn{pointer-events:none}
 .rt .falta{color:var(--mute);font-size:13px}
 .rt>.hueco{display:inline-block;flex:none;width:56px}
 .cerow{position:relative;flex:none}

@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PeriodoUtc } from '../../contracts/momento';
 import type { RespuestaKpi, RespuestaMantenimiento, RespuestaTendencia } from '../../contracts/mantenimiento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
-import { BANCO_DE_GRUPO, ceroPorDefecto, consultaFia, ymColombia } from './mantenimiento/datosMant';
+import { BANCO_DE_GRUPO, ceroPorDefecto, consultaFia, mesesDelRango, ymColombia } from './mantenimiento/datosMant';
 import type { ConsultaFia, MetricaTend, ModoFia } from './mantenimiento/datosMant';
 import { createPortal } from 'react-dom';
 import { CargaSap } from './mantenimiento/CargaSap';
@@ -13,7 +14,8 @@ import { leerSesion } from '../auth/auth.service';
 import { crearMant, SUBS_MANT } from './mantenimiento/mantSvg';
 import { useMotores } from './motores';
 import { EnFranja } from './franja';
-import { BotonFechas } from './BotonFechas';
+import { CajaEquipo } from './CajaEquipo';
+import type { ArbolData } from '../../contracts/arbol';
 import { fetchKpi, fetchMantenimiento, fetchTendencia } from './mantenimiento/mant.service';
 import { useSeleccion } from './seleccion';
 import './mantenimiento/mant.css';
@@ -49,8 +51,10 @@ interface Props {
   mesBase?: string | null;
   /** Período (UTC) de la pestaña: lo muestra el botón de fechas */
   periodo?: PeriodoUtc | null;
-  /** Elegir días en el botón de fechas de la franja (cambia el rango propio de la pestaña) */
-  onRango?: (desde: string, hasta: string) => void;
+  /** Contenedor de fechas › línea › CERO de la franja (CajaEquipo); sin él (pruebas) no se dibuja */
+  caja?: ReactNode;
+  /** Clic en un CERO del mapa: lo fija en la selección común; sin él (pruebas) la selección es local */
+  onElegir?: (cero: string) => void;
   /** Recarga los datos de la pestaña (tras guardar órdenes de SAP) */
   onRecargar?: () => void;
   onIr?: (d: { cero: string; linea: number | null; banco: ReturnType<typeof bancoDe> }) => void;
@@ -61,15 +65,12 @@ const bancoDe = (g: string) => BANCO_DE_GRUPO[g as keyof typeof BANCO_DE_GRUPO] 
  * Mantenimiento: reproducción fiel de la pestaña «04 · MANTENIMIENTO» del boceto C3 con datos de la API.
  * El HTML se genera en un useMemo con dependencias estables.
  */
-export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, tend = null, onConsulta, mesBase = null, onIr, periodo = null, onRango, onRecargar }: Props) {
+export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null, kpi = null, tend = null, onConsulta, mesBase = null, onIr, periodo = null, caja, onElegir, onRecargar }: Props) {
   const R = datos ?? VACIA;
   const [sub, setSub] = useState('ciclo');
   const [manual, setManual] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoFia>('mes');
-  const [causa, setCausa] = useState<string | null>(null);
   const [tmet, setTmet] = useState<MetricaTend>('mtbf');
-  const [ordenSel, setOrdenSel] = useState<number | null>(null);
-  const [causas, setCausas] = useState<RespuestaKpi['causas']>([]);
   const permisos = usePermisos();
   const puedeCargar = permisos.editar('MANTENIMIENTO');
   const puedeCargarOrdenes = puedeCargar || permisos.cargarOrdenes;
@@ -78,26 +79,28 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
   const mesCorte = useMemo(() => mesDelCorte(R.corte), [R.corte]);
   const [kmesSel, setKmesSel] = useState<number | null>(null);
   const anio = useMemo(() => (mesBase ? Number(mesBase.slice(0, 4)) : anioDelCorte(R.corte)), [mesBase, R.corte]);
-  const mBase = mesBase ? Number(mesBase.slice(5, 7)) : 0;
-  const kmes = kmesSel ?? (mBase >= 7 && mBase <= 12 ? mBase - 7 : mesCorte >= 0 ? mesCorte : 5);
+  // Los botones de Mes son los meses que toca el rango elegido arriba; por defecto, el primero
+  const mesesRango = useMemo(() => mesesDelRango(periodo, anio, mesCorte), [periodo, anio, mesCorte]);
+  const kmes = kmesSel != null && mesesRango.includes(kmesSel) ? kmesSel : mesesRango[0] ?? 0;
   useEffect(() => { setManual(null); }, [ceroGlobal]);
-  useEffect(() => { setKmesSel(null); }, [mesBase]);
+  // Al cambiar el rango (lo cambia CajaEquipo) Fiabilidad vuelve al primer mes
+  const pDesde = periodo?.desde ?? null;
+  const pHasta = periodo?.hasta ?? null;
+  useEffect(() => { setKmesSel(null); }, [mesBase, pDesde, pHasta]);
   const sel = useMemo(() => (manual && R.ceros.some((c) => c.cero === manual) ? manual : ceroPorDefecto(R.ceros, ceroGlobal)), [manual, R.ceros, ceroGlobal]);
-  useEffect(() => { setOrdenSel(null); }, [sel]);
   const cSel = useMemo(() => R.ceros.find((c) => c.cero === sel) ?? null, [R.ceros, sel]);
   // Lo que se pide al servidor no espera al mantenimiento: sale del período de la pestaña
-  const consulta = useMemo(() => consultaFia(modo, kmes, anio, causa, cSel?.vertexInicio ?? null, R.corte), [modo, kmes, anio, causa, cSel, R.corte]);
+  const consulta = useMemo(() => consultaFia(modo, kmes, anio, cSel?.vertexInicio ?? null, R.corte), [modo, kmes, anio, cSel, R.corte]);
   const claveConsulta = JSON.stringify(consulta);
   useEffect(() => { onConsulta?.(consulta); }, [claveConsulta]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (kpi && kpi !== 'cargando' && kpi !== 'error') setCausas(kpi.causas); }, [kpi]);
   const motoresV = useMotores(); // «1M» / «2M»: rehace el HTML al llegar el dato
-  const { html, cajas } = useMemo(() => {
-    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, conConsola: sub === 'ordenes' ? puedeCargarOrdenes : sub === 'rep' ? puedeCargarRep : false, cargando: cargando && !datos });
-    return { html: M.vistaMant(), cajas: M.cajasFranja() };
-  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, causa, causas, tmet, ordenSel, puedeCargarOrdenes, puedeCargarRep, cargando, datos, motoresV]);
+  const html = useMemo(() => {
+    const M = crearMant(R, { sub, sel, kmes, mesCorte, anio, kpi, tend, modo, mesesRango, tmet, conConsola: sub === 'ordenes' ? puedeCargarOrdenes : sub === 'rep' ? puedeCargarRep : false, cargando: cargando && !datos });
+    return M.vistaMant();
+  }, [R, sub, sel, kmes, mesCorte, anio, kpi, tend, modo, mesesRango, tmet, puedeCargarOrdenes, puedeCargarRep, cargando, datos, motoresV]);
   const accion = (g: HTMLElement) => {
     const d = g.dataset;
-    if (d.mant) { setSub('ciclo'); return setManual(d.mant); }
+    if (d.mant) { setSub('ciclo'); if (onElegir) return onElegir(d.mant); return setManual(d.mant); }
     if (d.kmes != null) return setKmesSel(Number(d.kmes));
     if (d.kmodo) return setModo(d.kmodo as ModoFia);
     if (d.tmet) return setTmet(d.tmet as MetricaTend);
@@ -125,28 +128,11 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
     const d = raiz.current?.querySelector('#mtConsola');
     if (d && host.parentNode !== d) d.appendChild(host);
   }, [html, host]);
-  // Evento nativo: React no entrega el onChange de un <select> que entra como HTML
-  useEffect(() => {
-    const el = raiz.current;
-    if (!el) return;
-    const alCambiar = (ev: Event) => {
-      const t = ev.target as HTMLSelectElement;
-      if (t.dataset.sel === 'causa') setCausa(t.value || null);
-      else if (t.dataset.sel === 'orden') setOrdenSel(Number(t.value));
-    };
-    el.addEventListener('change', alCambiar);
-    return () => el.removeEventListener('change', alCambiar);
-  }, []);
   return (
-    <div ref={raiz} className={`vxMant ${sub === 'ciclo' ? '' : 'alto'}`} data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclado} role="presentation">
+    <div ref={raiz} className="vxMant alto" data-testid="pestana-contenido" onClick={alClic} onKeyDown={alTeclado} role="presentation">
       <EnFranja>
         <div className="mtFranja frFila">
-          <div className="mtCajas">
-            <div title={`${cajas.t}${cajas.sap ? `: ${cajas.sap} vs ${cajas.vertex}` : ''}`}>
-              {cajas.sap ? <b>{cajas.sap} <em>vs</em> {cajas.vertex}</b> : <i className="mtSin">Selecciona un equipo</i>}
-            </div>
-          </div>
-          <div className="mtFecha"><BotonFechas periodo={periodo} ymAlt={mesBase} onRango={(d, h) => { setKmesSel(null); onRango?.(d, h); }} /></div>
+          {caja && <div className="mtCaja">{caja}</div>}
           <div className="frSubs">
             {SUBS_MANT.map(([k, n]) => (
               <button key={k} type="button" className={`frSub ${sub === k ? 'on' : ''}`} onClick={() => setSub(k)}>{n}</button>
@@ -154,23 +140,23 @@ export function MantenimientoVista({ datos, cargando = false, ceroGlobal = null,
           </div>
         </div>
       </EnFranja>
-      <div className="mtCuerpo" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className={`mtCuerpo${sub === 'ciclo' ? ' conFia' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />
       {host && sub === 'ordenes' && puedeCargarOrdenes && createPortal(<CargaSap onGuardado={() => onRecargar?.()} />, host)}
       {host && sub === 'rep' && puedeCargarRep && createPortal(<CargaRepuestos onGuardado={() => onRecargar?.()} />, host)}
     </div>
   );
 }
 
-export function PantallaMantenimiento({ onIrPestana, onRango }: { onIrPestana?: (p: 'equipos') => void; onRango?: (desde: string, hasta: string) => void }) {
+export function PantallaMantenimiento({ arbol, onIrPestana }: { arbol: ArbolData | null; onIrPestana?: (p: 'equipos') => void }) {
   const { seleccion, periodo, elegirCero } = useSeleccion();
   const [refresco, setRefresco] = useState(0);
   const man = useBackend(`mant|${periodo?.desde ?? ''}|${periodo?.hasta ?? ''}`, (s) => fetchMantenimiento(periodo, s), refresco);
   const [consulta, setConsulta] = useState<ConsultaFia | null>(null);
   const q = consulta?.kpi ?? null;
-  const kp = useBackend(q ? `kpi|${q.desde}|${q.hasta}|${q.causa ?? ''}` : null, (s) => fetchKpi(q!.desde, q!.hasta, q!.causa, s));
+  const kp = useBackend(q ? `kpi|${q.desde}|${q.hasta}` : null, (s) => fetchKpi(q!.desde, q!.hasta, s));
   const tn = consulta?.tend ?? null;
   // La tendencia (6 meses) espera a que la pestaña haya cargado, para no frenar la entrada
-  const tp = useBackend(tn && (man.status === 'data' || man.status === 'error') ? `tend|${tn.hasta}|${tn.causa ?? ''}` : null, (s) => fetchTendencia(tn!.hasta, tn!.causa, s));
+  const tp = useBackend(tn && (man.status === 'data' || man.status === 'error') ? `tend|${tn.hasta}` : null, (s) => fetchTendencia(tn!.hasta, s));
   const kpi = !q ? null : kp.status === 'data' ? kp.data : kp.status === 'error' ? 'error' : 'cargando';
   const tend = !tn ? null : tp.status === 'data' ? tp.data : tp.status === 'error' ? 'error' : 'cargando';
   // Mes que contiene el final del período (final − 1 ms, hora de Colombia); sin período, el de hoy
@@ -178,6 +164,11 @@ export function PantallaMantenimiento({ onIrPestana, onRango }: { onIrPestana?: 
   const ir = (d: { cero: string; linea: number | null; banco: ReturnType<typeof bancoDe> }) => {
     elegirCero(d.cero, d.banco ? { banco: d.banco } : { linea: d.linea });
     onIrPestana?.('equipos');
+  };
+  const elegir = (cero: string) => {
+    const c = man.status === 'data' ? man.data.ceros.find((x) => x.cero === cero) : undefined;
+    const banco = c ? bancoDe(c.grupo) : null;
+    elegirCero(cero, banco ? { banco } : { linea: c?.linea ?? null });
   };
   return (
     <>
@@ -191,7 +182,8 @@ export function PantallaMantenimiento({ onIrPestana, onRango }: { onIrPestana?: 
         mesBase={mesBase}
         onRecargar={() => setRefresco((n) => n + 1)}
         periodo={periodo}
-        onRango={onRango}
+        caja={<CajaEquipo arbol={arbol} permiteLargo />}
+        onElegir={elegir}
         onIr={ir}
       />
       {man.status === 'error' && (

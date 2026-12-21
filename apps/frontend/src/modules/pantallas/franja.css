@@ -9,13 +9,13 @@
 .frFila,.frFila *{box-sizing:border-box}
 
 /* Bandeja y Equipos: mismas columnas que la cabecera del Dashboard (.dbtop), para que la caja fecha › línea › equipo mida igual en las tres */
-.frFila.bjFranja,.frFila.eqFranja{display:grid;grid-template-columns:minmax(max-content,5fr) minmax(0,7fr)}
-.frFila>.bjCaja,.frFila>.eqCaja{min-width:0}
+.frFila.bjFranja,.frFila.eqFranja,.frFila.mtFranja{display:grid;grid-template-columns:minmax(max-content,5fr) minmax(0,7fr)}
+.frFila>.bjCaja,.frFila>.eqCaja,.frFila>.mtCaja{min-width:0}
 
 /* Contenedores de datos (cajas): mismo alto, borde y esquinas */
-.frFila :where(.mtCajas,.prdCajas,.enCajas){display:flex;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;background:none;overflow:hidden}
-.frFila :where(.mtCajas,.prdCajas,.enCajas) small{display:block;font-size:9.5px;letter-spacing:.08em;line-height:12px;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.frFila :where(.mtCajas,.prdCajas,.enCajas) b{display:block;font:600 15px/1.2 var(--m);white-space:nowrap}
+.frFila :where(.prdCajas,.enCajas){display:flex;height:var(--altoCaja,40px);border:1px solid var(--ln2);border-radius:6px;background:none;overflow:hidden}
+.frFila :where(.prdCajas,.enCajas) small{display:block;font-size:9.5px;letter-spacing:.08em;line-height:12px;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frFila :where(.prdCajas,.enCajas) b{display:block;font:600 15px/1.2 var(--m);white-space:nowrap}
 
 /* Fecha y «Agregar equipos»: mismo alto, esquinas y letra; 6 px entre ellos */
 .frFila .btnFechas{height:var(--altoCaja,40px);border-radius:6px;font-size:13px}
