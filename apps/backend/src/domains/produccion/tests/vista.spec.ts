@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repo = vi.hoisted(() => ({
   leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLotesHeredados: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(), leerM2Corridas: vi.fn(),
-  leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerLecturasPeriodo: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
+  leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerLecturasPeriodo: vi.fn(), leerHuellaLotes: vi.fn(async () => 'x'), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
   leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(), leerCatalogo: vi.fn(), leerSiguientesMes: vi.fn(),
 }));
 vi.mock('../vista.repository', () => repo);
 const energiaRepo = vi.hoisted(() => ({ leerEnergia: vi.fn(), leerEnergiaLotes: vi.fn() }));
 vi.mock('../../energia/energia.repository', async (importOriginal) => ({ ...(await importOriginal<object>()), ...energiaRepo }));
 
+import { vaciarLecturas } from '../lecturasMemoria';
 import { createApp } from '../../../app';
 import { m2DelLote, cerosDe, estadoDominante, leerDetalleLote, leerProduccion, recortarCalendario, repartirM2, resolverPeriodo, unirCeros, ventanaDe } from '../vista.service';
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   energiaRepo.leerEnergiaLotes.mockReset();
   energiaRepo.leerEnergiaLotes.mockResolvedValue([{ lote_id: 158, kwh: 2435.803 }]);
   // Período alineado a meses: los mismos kWh de línea y de lote, más los CEROS, en una sola consulta
+  vaciarLecturas();
   repo.leerLecturasPeriodo.mockImplementation(async () => lecturasCon([{ lote_id: 158, kwh: 2435.803 }]));
   repo.leerTramosLote.mockResolvedValue([{ numero: 1, formato: '60×60', inicio_real: D('2026-07-01T19:05:00Z'), fin_real: null }]);
   repo.leerDetalleCeros.mockResolvedValue({

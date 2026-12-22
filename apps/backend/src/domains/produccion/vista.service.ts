@@ -1,4 +1,5 @@
 import * as repo from './vista.repository';
+import { lecturasPeriodo } from './lecturasMemoria';
 import * as energia from '../energia/energia.repository';
 import type { FilaCalendario, FilaCeroLote, FilaCierre, VistaFilaLote, FilaLoteMes, FilaPiezas, FilaTramoM2 } from './vista.repository';
 import type {
@@ -194,7 +195,7 @@ const idLote = (v: unknown): number | null => {
   return Number(t);
 };
 
-export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown; lote?: unknown }, ahora: Date = new Date()): Promise<RespuestaProduccion> {
+export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown; lote?: unknown }, ahora: Date = new Date(), renovar = false): Promise<RespuestaProduccion> {
   const sinPeriodo = (entrada.desde === undefined || entrada.desde === '') && (entrada.hasta === undefined || entrada.hasta === '');
   const loteElegidoId = idLote(entrada.lote);
   const { desde, hasta } = resolverPeriodo(entrada, ahora, sinPeriodo ? await repo.leerInicioUltimoLote(ahora) : null);
@@ -261,7 +262,7 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
       })),
       // Período alineado a meses: CEROS y energía salen juntos de una sola pasada por las lecturas; si no, ventana exacta (la energía se pide aparte).
       alineado
-        ? repo.leerLecturasPeriodo(desde, hasta, ahora, [...new Set([...paraCeros.map((x) => x.l.lote_id), ...idsMes])]).then((r) => {
+        ? lecturasPeriodo(desde, hasta, ahora, [...new Set([...paraCeros.map((x) => x.l.lote_id), ...idsMes])], renovar).then((r) => {
           for (const x of paraCeros) cerosLote.set(x.l.lote_id, cerosDe(r.ceros, x.l.lote_id));
           llenarKwhMes(r.ceros);
           return r;
@@ -269,7 +270,7 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
         // Período no alineado: una pasada más, por los meses completos, solo para el kWh de CEROS del mes de cada lote
         : Promise.all([
           Promise.all(paraCeros.map(async ({ l, w }) => cerosLote.set(l.lote_id, await cerosVentana(l, w)))),
-          repo.leerLecturasPeriodo(iniPrimero, finUltimo, ahora, idsMes).then((r) => llenarKwhMes(r.ceros)),
+          lecturasPeriodo(iniPrimero, finUltimo, ahora, idsMes).then((r) => llenarKwhMes(r.ceros)),
         ]).then(() => null),
     ]);
     return { loteMesAncho, tramosAncho, m2Abiertos, piezasLote, cerosLote, lecturas, kwhCerosMes };
@@ -559,4 +560,36 @@ export async function leerDetalleLote(loteIdEntrada: unknown, entrada: { desde?:
       };
     }),
   };
+}
+
+const MESES_PREPARADOS = 6;
+const CADA_MS = 9 * 60_000; // antes de que venza lo guardado (10 min)
+/** Deja listos en memoria los últimos meses terminados, uno por uno (el más reciente primero) */
+export async function prepararMeses(ahora: Date = new Date()): Promise<void> {
+  let hasta = inicioMes(ahora);
+  for (let i = 0; i < MESES_PREPARADOS; i++) {
+    const desde = inicioMes(new Date(hasta.getTime() - 1));
+    await leerProduccion({ desde: desde.toISOString(), hasta: hasta.toISOString() }, ahora, true);
+    hasta = desde;
+  }
+}
+/** Solo con VX_PREPARAR_PRODUCCION=1 (servidor): en el PC de desarrollo no gasta CPU ni memoria de fondo */
+export function iniciarPreparacionMeses(): NodeJS.Timeout | null {
+  if (process.env.VX_PREPARAR_PRODUCCION !== '1') return null;
+  let enMarcha = false;
+  const vuelta = async () => {
+    if (enMarcha) return;
+    enMarcha = true;
+    try {
+      await prepararMeses();
+    } catch (err) {
+      console.warn(`Producción: no se prepararon los meses terminados (${err instanceof Error ? err.message : String(err)})`);
+    } finally {
+      enMarcha = false;
+    }
+  };
+  void vuelta();
+  const t = setInterval(() => void vuelta(), CADA_MS);
+  t.unref();
+  return t;
 }

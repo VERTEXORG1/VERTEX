@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import sql from 'mssql';
 import { errorDeBase } from '../equipos/equipos.service';
 
@@ -175,6 +176,9 @@ WHERE l.lote_id = @lote_id`;
 // - CEROS del lote: corridas reales recortadas al período, Σ energia_wh y seg_marcha una vez por instante (doble motor), con los filtros de lote de la lista.
 // El período se corta por línea donde empieza o termina un lote o una corrida (#seg); las lecturas se suman por corte (#s, cientos de filas) y cada
 // lote suma los cortes que le caben. Solo para períodos alineados a meses (ahí «meses del período» y «período» son lo mismo).
+// 22/12: cada inversor y corte se lee directo por IX_LectInv5_inversor (#p), sin unir todas las lecturas del mes con todos los cortes: menos tiempo y casi sin
+// reserva de memoria (la anterior pedia 190 MB y en un PC justo de RAM no arrancaba). El máximo por instante del doble motor solo se calcula
+// para los equipos con dos inversores a la vez en el mismo corte (#m, #d); en los demás la suma directa da lo mismo.
 const sqlLecturasPeriodo = (n: number) => `
 SET NOCOUNT ON;
 DECLARE @d DATETIME2(3) = @desde, @h DATETIME2(3) = @hasta;
@@ -193,15 +197,25 @@ FROM (SELECT sistema_id, @d AS ini FROM planta.Sistemas WHERE tipo = 'transporte
 SELECT iv.inversor_num, sg.sistema_id, sg.ini, sg.fin INTO #iv
 FROM red.Inversores iv JOIN red.Cajas cj ON cj.caja_num = iv.caja_num JOIN #seg sg ON sg.sistema_id = cj.sistema_id;
 
-SELECT g.sistema_id, g.ini, g.equipo_num, SUM(g.wh) AS wh, SUM(g.seg) AS seg INTO #s
-FROM (SELECT i.sistema_id, i.ini, li.equipo_num, li.instante,
-             SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg
-      FROM red.LecturasInversor5Min li
-      INNER HASH JOIN #iv i ON i.inversor_num = li.inversor_num AND li.instante >= i.ini AND li.instante < i.fin
-      WHERE li.equipo_num IS NOT NULL AND li.instante >= @d AND li.instante < @h
-      GROUP BY i.sistema_id, i.ini, li.equipo_num, li.instante) g
-GROUP BY g.sistema_id, g.ini, g.equipo_num
-OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'));
+SELECT i.sistema_id, i.ini, i.fin, a.equipo_num, i.inversor_num, a.wh, a.seg, a.t1, a.t2 INTO #p
+FROM #iv i CROSS APPLY (
+  SELECT li.equipo_num, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, SUM(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg, MIN(li.instante) AS t1, MAX(li.instante) AS t2
+  FROM red.LecturasInversor5Min li WITH (INDEX(IX_LectInv5_inversor), FORCESEEK)
+  WHERE li.inversor_num = i.inversor_num AND li.instante >= i.ini AND li.instante < i.fin AND li.equipo_num IS NOT NULL
+  GROUP BY li.equipo_num) a
+OPTION (RECOMPILE, MAXDOP 1);
+SELECT DISTINCT p.sistema_id, p.ini, p.fin, p.equipo_num INTO #m
+FROM #p p JOIN #p o ON o.sistema_id = p.sistema_id AND o.ini = p.ini AND o.equipo_num = p.equipo_num AND o.inversor_num <> p.inversor_num AND o.t1 <= p.t2 AND o.t2 >= p.t1;
+SELECT x.sistema_id, x.ini, x.equipo_num, SUM(x.seg) AS seg INTO #d
+FROM (SELECT p.sistema_id, p.ini, p.equipo_num, li.instante, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg
+      FROM #m m JOIN #p p ON p.sistema_id = m.sistema_id AND p.ini = m.ini AND p.equipo_num = m.equipo_num
+      JOIN red.LecturasInversor5Min li ON li.inversor_num = p.inversor_num AND li.equipo_num = p.equipo_num AND li.instante >= p.t1 AND li.instante <= p.t2
+      GROUP BY p.sistema_id, p.ini, p.equipo_num, li.instante) x
+GROUP BY x.sistema_id, x.ini, x.equipo_num
+OPTION (RECOMPILE, MAXDOP 1);
+SELECT p.sistema_id, p.ini, p.equipo_num, SUM(p.wh) AS wh, ISNULL(MAX(d.seg), SUM(p.seg)) AS seg INTO #s
+FROM #p p LEFT JOIN #d d ON d.sistema_id = p.sistema_id AND d.ini = p.ini AND d.equipo_num = p.equipo_num
+GROUP BY p.sistema_id, p.ini, p.equipo_num;
 
 SELECT ln.numero AS linea, CAST(SUM(s.wh) / 1000.0 AS DECIMAL(14, 3)) AS kwh
 FROM #s s JOIN planta.Sistemas ln ON ln.sistema_id = s.sistema_id GROUP BY ln.numero;
@@ -332,6 +346,19 @@ export async function leerLecturasPeriodo(desde: Date, hasta: Date, ahora: Date,
     throw errorDeBase(err) ?? err;
   }
 }
+/** Huella de los lotes y corridas que tocan el período: si no cambia, tampoco cambian los cortes de `leerLecturasPeriodo` */
+const SQL_HUELLA_LOTES = `
+SELECT 'L' AS t, l.lote_id, l.sistema_id, COALESCE(l.inicio_real, l.inicio_prog) AS ini, l.fin_real AS fin, l.fin_prog
+FROM produccion.Lotes l
+WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) < @hasta AND (l.fin_real IS NULL OR l.fin_real > @desde)
+UNION ALL
+SELECT 'C', t.lote_id, l.sistema_id, t.inicio_real, t.fin_real, NULL
+FROM produccion.CorridasLote t JOIN produccion.Lotes l ON l.lote_id = t.lote_id
+WHERE l.cancelado_en IS NULL AND t.inicio_real < @hasta AND (t.fin_real IS NULL OR t.fin_real > @desde)
+ORDER BY t, lote_id, ini, fin`;
+export const leerHuellaLotes = async (desde: Date, hasta: Date): Promise<string> =>
+  createHash('sha1').update(JSON.stringify(await consulta<object>(SQL_HUELLA_LOTES, { desde, hasta }))).digest('hex');
+
 export interface DetalleCeros { cerosLote: FilaCeroLote[]; ceros: FilaCeroPeriodo[]; diasKwh: FilaDiaKwh[] }
 export async function leerDetalleCeros(
   lote_id: number, mes_desde: Date, mes_hasta: Date, ini: Date, fin: Date, ventana: { desde: Date; hasta: Date } | null,
