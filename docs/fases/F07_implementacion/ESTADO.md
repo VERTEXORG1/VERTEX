@@ -5,7 +5,15 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (22/12/2026, 19.ª) · Producción: ventanita del historial, revisión del usuario, suite, documentos y commit
+## Siguiente conversación (22/12/2026, 20.ª) · Producción: revisión del usuario en el servidor
+- **Hecho en la 19.ª:** ventanita del historial (`HistorialLote.tsx`, `prd-hist-ven`): clic, Enter o Espacio; acción, fecha y usuario; el primer Escape cierra la ventanita y el segundo el historial. Commit `186e224`, push y despliegue con orden del usuario (detalle en `docs/OPERACION.md`, 22/12/2026).
+- **Pruebas:** tsc de los dos OK; backend 628 + `permisos-rutas` 35; frontend 511 + `cajaNodo` 12 (este y `permisos-rutas` se cayeron una vez con el código 3221226505 del proceso de vitest y pasaron al repetirlos solos).
+- **Producción no carga en el PC de desarrollo:** `sqlLecturasPeriodo` pide 190 MB y SQL Server solo dispone de 168 MB (`RESOURCE_SEMAPHORE`), por la poca RAM libre. El usuario no quiso poner tope de memoria a la consulta y revisa en el servidor. Allá: julio 6,1 s, agosto a noviembre 4,2–5,0 s, diciembre 1,4 s.
+- **Diferencia entre bases:** `VERTEX_DEMO` conserva lotes de enero 2027 (p. ej. 1300–1302, cargados el 19/12); en `VERTEX_V2` se borraron en la 17.ª.
+- **Pendiente:** 1) que el usuario revise Producción en `https://vertex.sinerbyte.com`; 2) tras su confirmación, borrar en el servidor `/var/opt/mssql/backup/VERTEX_DEMO-antes-V096-20261222.bak`; 3) un lote DETENIDO muestra el ícono «Finalizado» (`IcoEstado`), por decidir; 4) respaldo en Drive: ver la línea siguiente.
+- **Respaldo en Drive:** pendiente. El 22/12 volvió a fallar por cuota de Google (`RATE_LIMIT_EXCEEDED`); el remoto usa el `client_id` compartido de rclone, y uno propio debería evitarlo (lo crea el usuario en Google Cloud). Copia V097 con huella OK en el servidor, `/root/subida_v097/`; reintentar con `rclone copy /root/subida_v097 vertex-drive:VERTEX-respaldos/VERTEX_V2`. Al comprobarla, borrar `/root/subida_v097` y `/root/subida_drive` (V094).
+
+## (anterior) Siguiente conversación (22/12/2026, 19.ª) · Producción: ventanita del historial, revisión del usuario, suite, documentos y commit
 - **Primero (diseño propuesto con imagen en la 18.ª; el usuario lo aprueba al enviar el prompt de inicio):** en el historial desplegado, cambiar la frase larga (`Frase`, fila `prd-hist-frase`) por una **ventanita flotante** pequeña. Cambio de unas 60 líneas en 3 archivos: lo hace Opus, sin agente.
   - Se abre con **clic** en la fila del historial (o Enter/Espacio) y queda fija hasta elegir otra fila, pulsar la misma, clic fuera o Escape. **Nunca** al pasar el cursor. Al abrir la hojita no sale ninguna ventanita abierta.
   - Solo tres datos: **acción** («Cierre del lote»), **fecha y hora en que se registró** y **usuario** con icono. Sin campos, valores ni motivo: lo cambiado ya está en verde. Única excepción: el umbral no tiene columna → «Cambio de umbral a 10 %».

@@ -39,6 +39,9 @@
   reemplazó el contenido de `VERTEX_DEMO` (mismo nombre y archivos) con `VERTEX_V2-V095-20261220.bak` del PC; `VERTEX_REAL` sin tocar. Respaldo previo:
   `/var/opt/mssql/backup/VERTEX_DEMO-antes-reemplazo-20261220.bak` (borrado el 20/12 tras la confirmación del usuario). Usuarios `app_demo_user` y `vertex_seed_user` enlazados; `vertex_retencion`
   sin login (solo guarda permisos). Código desplegado como siempre; `/health` conectada, `/api/equipos` 401 sin sesión, paquete `index-k1IM6UHk.js`.
+- **22/12/2026 (F07, commit `186e224`, push `87b22d1..186e224`):** en `VERTEX_DEMO`, V096, V097 y los procedimientos `recalcular_fin_tentativo`, `cambiar_estado_lote` y `corregir_inicio_real_lote`.
+  Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V096-20261222.bak` (1,2 GB; Express no admite `COMPRESSION`). Backend y frontend desplegados como siempre; `/health` conectada,
+  rutas de Producción 401 sin sesión, paquete `index-DFvjiDnl.js`.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
