@@ -117,6 +117,7 @@ R__planta.resumen_estados_desde_cache.sql
 R__planta.resumen_estados_sin_lecturas.sql
 R__produccion.recalcular_fin_tentativo.sql
 R__produccion.cambiar_estado_lote.sql
+R__produccion.corregir_inicio_real_lote.sql
 R__produccion.cambiar_umbrales_programa.sql
 R__produccion.cargar_programa.sql
 R__produccion.cerrar_lote.sql

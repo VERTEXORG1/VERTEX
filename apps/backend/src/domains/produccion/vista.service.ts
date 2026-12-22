@@ -457,7 +457,19 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
 
   let programa: Programa | null = null;
   if (programaFila) {
-    const delPrograma = await repo.leerLotesPrograma(programaFila.programa_id, mesHasta);
+    const [delPrograma, anteriores] = await Promise.all([repo.leerLotesPrograma(programaFila.programa_id, mesHasta), repo.leerLotesHeredados(mesHasta)]);
+    const propios = new Set(delPrograma.map((l) => l.lote_id));
+    const heredados = anteriores.filter((l) => !propios.has(l.lote_id));
+    const filaDe = (l: VistaFilaLote): FilaPrograma => ({
+      ...m2Real(l.lote_id),
+      loteId: l.lote_id, codigo: l.codigo, estado: l.estado, m2Necesidad: num(l.m2_necesidad), productoId: l.producto_id, formatoId: l.formato_id,
+      linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
+      desde: iso(l.inicio_prog) ?? '', hasta: iso(l.fin_prog) ?? '',
+      m2Meta: num(l.m2_programados), ppm: null, m2Stock: num(l.m2_stock), umbralPct: num(l.umbral_pct),
+      m2Esperados: num(l.m2_esperados), duracionEstimadaH: num(l.duracion_estimada_h), finTentativo: iso(l.fin_tentativo),
+      finReal: iso(l.fin_real), inicioReal: iso(l.inicio_real), inicioVigente: iso(l.inicio_vigente), finVigente: iso(l.fin_vigente), produciendo: l.produciendo == null ? null : Boolean(l.produciendo),
+      mesOrigen: null,
+    });
     programa = {
       programaId: programaFila.programa_id,
       mes: claveMes(iniUltimo),
@@ -468,18 +480,11 @@ export async function leerProduccion(entrada: { desde?: unknown; hasta?: unknown
       horasTurno: num(programaFila.horas_turno),
       rendimientoPct: num(programaFila.rendimiento_pct),
       m2Total: num(programaFila.m2_total),
-      filas: delPrograma.map((l): FilaPrograma => {
-        const c = cierreDe.get(l.lote_id);
-        return {
-        ...m2Real(l.lote_id),
-        loteId: l.lote_id, codigo: l.codigo, estado: l.estado, m2Necesidad: num(l.m2_necesidad), productoId: l.producto_id, formatoId: l.formato_id,
-        linea: l.linea, producto: l.producto ?? '', formato: l.formato ?? '',
-        desde: iso(l.inicio_prog) ?? '', hasta: iso(l.fin_prog) ?? '',
-        m2Meta: num(l.m2_programados), ppm: null, m2Stock: num(l.m2_stock), umbralPct: num(l.umbral_pct),
-        m2Esperados: num(l.m2_esperados), duracionEstimadaH: num(l.duracion_estimada_h), finTentativo: iso(l.fin_tentativo),
-        finReal: iso(l.fin_real), inicioReal: iso(l.inicio_real), inicioVigente: iso(l.inicio_vigente), finVigente: iso(l.fin_vigente), produciendo: l.produciendo == null ? null : Boolean(l.produciendo),
-        };
-      }),
+      // Heredados primero dentro de cada línea (el orden es estable)
+      filas: [
+        ...heredados.map((l): FilaPrograma => ({ ...filaDe(l), mesOrigen: claveMes(l.mes_origen), ...(l.programa_id === null ? {} : { programaId: l.programa_id }) })),
+        ...delPrograma.map(filaDe),
+      ].sort((a, b) => a.linea - b.linea),
     };
   }
 

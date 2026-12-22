@@ -1,7 +1,7 @@
 import { cabeceraAuth } from '../../auth/auth.service';
 import { API_URL, ErrorTemporal, errorDeRespuesta } from '../../../shared/api';
 import type { PeriodoUtc } from '../../../contracts/momento';
-import type { DetalleLote, RespuestaProduccion } from '../../../contracts/produccion';
+import type { DetalleLote, HistorialEvento, RespuestaProduccion } from '../../../contracts/produccion';
 
 const NETWORK_ERROR = 'Sin conexión con el servidor';
 
@@ -55,4 +55,18 @@ export async function fetchLote(id: number, periodo: PeriodoUtc | null, signal?:
   const b = (await res.json().catch(() => null)) as (Partial<DetalleLote> & { mensaje?: string; error?: string }) | null;
   if (!res.ok || !b || !b.lote) throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo consultar el lote');
   return { lote: { ...b.lote, ceros: b.lote.ceros ?? [] }, tramos: b.tramos ?? [], ceros: b.ceros ?? [], dias: b.dias ?? [] };
+}
+
+/** GET /api/produccion/lotes/:id/historial */
+export async function fetchHistorial(id: number, signal?: AbortSignal): Promise<HistorialEvento[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api/produccion/lotes/${encodeURIComponent(String(id))}/historial`, { signal, headers: cabeceraAuth() });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new ErrorTemporal(NETWORK_ERROR);
+  }
+  const b = (await res.json().catch(() => null)) as { eventos?: HistorialEvento[]; mensaje?: string; error?: string } | null;
+  if (!res.ok || !b) throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo consultar el historial');
+  return (b.eventos ?? []).map((e) => ({ ...e, detalle: e.detalle ?? [] }));
 }

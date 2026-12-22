@@ -2,7 +2,7 @@ import type { FilaFlujo, RespuestaProduccion } from '../../../contracts/producci
 import { diaCol, diaColIso } from '../comun/tiempo';
 
 export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
-export const SUBS_PROD: [string, string][] = [['flujo', 'Flujo'], ['cal', 'Calendario'], ['pegar', 'Pegar programa'], ['editar', 'Programación por mes']];
+export const SUBS_PROD: [string, string][] = [['editar', 'Programa'], ['flujo', 'Flujo'], ['cal', 'Calendario']];
 export const PENDIENTE = 'Pendiente: sin ruta en el backend';
 export const MAX_FILAS = 500;
 const MESES_NOMBRE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -72,3 +72,17 @@ export function respuestaProvisional(base: RespuestaProduccion, loteId: number):
   };
   return { ...base, flujo: { ...base.flujo, filas: base.flujo.filas.map((f) => (f === f0 ? fila : f)) } };
 }
+
+/** Entero sin signo con separador de miles */
+export const nm = (n: number) => String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** Cuentas de m² de una fila: proy. = req. × (1 + umbral); reales = 1.ª + 2.ª + rotura (sin dato = 0; null sin ninguno); Dif. = 1.ª frente a req. */
+export function calcM2(base: number | null, umbralPct: number, p1: number | null, p2: number | null, rotura: number | null) {
+  const proy = base == null ? null : Math.round(base * (1 + umbralPct / 100));
+  const reales = p1 == null && p2 == null && rotura == null ? null : (p1 ?? 0) + (p2 ?? 0) + (rotura ?? 0);
+  const brecha = reales == null || base == null ? null : (p1 ?? 0) - base;
+  const pct = brecha == null || !base ? null : (brecha / base) * 100;
+  return { proy, reales, brecha, pct };
+}
+
+export const textoPct = (pct: number) => `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toFixed(1).replace('.', ',')} %`;

@@ -139,9 +139,14 @@ export function validarAccion(req: Request, res: Response, next: NextFunction) {
  * clave errónea → 401 sin llamar al procedimiento.
  */
 export async function exigirClave(req: Request, res: Response, next: NextFunction) {
-  // 19/12 (usuario): la clave solo se pide al iniciar y al cerrar
+  // 19/12 y 22/12 (usuario): la clave se pide al iniciar y al cerrar
   const accion = typeof req.body?.accion === 'string' ? req.body.accion.trim().toUpperCase() : '';
   if (accion !== 'INICIAR' && accion !== 'FINALIZAR') return next();
+  await pedirClave(req, res, next);
+}
+
+/** Reautenticación sin condiciones (la misma de las acciones del lote) */
+export async function pedirClave(req: Request, res: Response, next: NextFunction) {
   const b = (req.body ?? {}) as { clave?: unknown; password_actual?: unknown };
   const clave = typeof b.clave === 'string' && b.clave ? b.clave : b.password_actual;
   if (!req.usuario) return void res.status(401).json({ error: 'Inicia sesión para continuar.' });
@@ -284,12 +289,42 @@ export async function postAccion(req: Request, res: Response) {
     let m2: svc.M2 | null = hayM2(req.body) ? m2De(req.body) : null;
     if (accion === 'FINALIZAR') m2 = { m2_primera: num(req.body.m2_primera)!, m2_segunda: num(req.body.m2_segunda)!, m2_rotura: null };
     const sig = accion === 'FINALIZAR' ? (siguienteDe(req.body) as svc.Siguiente) : null;
-    const r = await svc.accion(req.usuario!.userId, id, accion, await notaCompuesta(req.body, accion, id), ipDe(req), m2, sig);
+    // Inicio o fin real digitado (aún no se captura solo): hora UTC
+    const t = typeof req.body.instante === 'string' && (accion === 'INICIAR' || accion === 'FINALIZAR') ? new Date(req.body.instante) : null;
+    if (t && Number.isNaN(t.getTime())) { rechazar(res, 'La fecha real no es válida.'); return; }
+    const r = await svc.accion(req.usuario!.userId, id, accion, await notaCompuesta(req.body, accion, id), ipDe(req), m2, sig, t);
     // La hora real: si la línea no envía datos, queda la del clic enseguida
     await svc.confirmarHorasSinFallar();
     res.json(r);
   } catch (err) {
     responder(res, err, 'acción del lote');
+  }
+}
+
+/** Corrección del inicio real de un lote en curso: todo se valida antes de pedir la clave */
+export function validarInicioReal(req: Request, res: Response, next: NextFunction) {
+  if (idDe(req) == null) return rechazar(res, 'El lote no es válido.');
+  const v: unknown = req.body?.inicio_real;
+  if (typeof v !== 'string' || Number.isNaN(new Date(v).getTime())) return rechazar(res, 'La fecha real no es válida.');
+  if (typeof req.body?.nota === 'string' && req.body.nota.trim().length > 500) return rechazar(res, 'La nota admite hasta 500 caracteres.');
+  next();
+}
+
+export async function postInicioReal(req: Request, res: Response) {
+  try {
+    const id = idDe(req)!;
+    let nota = typeof req.body.nota === 'string' ? req.body.nota.trim() : '';
+    if (nota.length < 10) {
+      // Consulta ligera del código; si falla, queda el id
+      let cod: string | null = null;
+      try { cod = (await leerLote(id))?.codigo ?? null; } catch { cod = null; }
+      nota = `Corrección del inicio real del lote ${cod ?? `#${id}`}`;
+    }
+    const r = await svc.corregirInicioReal(req.usuario!.userId, id, new Date(req.body.inicio_real), nota, ipDe(req));
+    await svc.confirmarHorasSinFallar();
+    res.json(r);
+  } catch (err) {
+    responder(res, err, 'corrección del inicio real');
   }
 }
 

@@ -18,6 +18,8 @@ GO
 --   4. Cadena: los lotes PROGRAMADO de la linea, en orden COALESCE(inicio_vigente, inicio_prog), corren: inicio = fin del anterior (el primero, el fin del lote en curso), fin = inicio + su
 --      duracion (duracion_estimada_h, o fin_prog - inicio_prog). Se guardan en inicio_vigente / fin_vigente / fin_tentativo (el plan inicio_prog/fin_prog no se toca); pueden pasar de mes.
 --      Una linea sin lote EN_PROCESO no encadena nada.
+-- 22/12/2026: en modo demo (sistema.modo_demo_activo() = 1, sin sensores) no se hacen los pasos 1-3: fin_tentativo del lote en curso = inicio real (o inicio_vigente, o
+--   inicio_clic) + su duracion (duracion_estimada_h, o fin_prog - inicio_prog). El paso 4 no cambia.
 -- Resultado: una fila por lote tocado: lote_id, codigo, sistema_id, tipo (EN_CURSO/CADENA), inicio, fin_tentativo, piezas_total, piezas_hechas, piezas_hora.
 -- No requiere V093 (solo columnas de V058). Re-ejecutable. REVERSA: DROP PROCEDURE produccion.recalcular_fin_tentativo;
 -- ============================================================
@@ -32,6 +34,7 @@ BEGIN
     SET @ahora = ISNULL(@ahora, SYSUTCDATETIME());
     DECLARE @corte DATETIME2(0) = DATEADD(HOUR, DATEDIFF(HOUR, '19000101', @ahora), CAST('19000101' AS DATETIME2(0)));
     DECLARE @propia BIT = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    DECLARE @demo BIT = sistema.modo_demo_activo();
 
     CREATE TABLE #res (
         lote_id INT NOT NULL, codigo VARCHAR(20) COLLATE DATABASE_DEFAULT NULL, sistema_id SMALLINT NOT NULL, tipo VARCHAR(8) COLLATE DATABASE_DEFAULT NOT NULL,
@@ -54,6 +57,24 @@ BEGIN
         BEGIN
             SELECT @area = NULL, @clic = NULL;
             SELECT @area = f.area_m2 FROM produccion.Formatos f WHERE f.formato_id = @fmt;
+
+            -- Modo demo: sin calculo por piezas; fin = inicio + duracion del lote
+            IF @demo = 1
+            BEGIN
+                SELECT @fin = NULL, @base = NULL;
+                SELECT @base = COALESCE(@ini_real, l.inicio_vigente,
+                                        (SELECT TOP (1) t.inicio_clic FROM produccion.CorridasLote t WHERE t.lote_id = l.lote_id AND t.cierre_clic IS NULL ORDER BY t.numero DESC),
+                                        l.inicio_prog),
+                       @min = COALESCE(CAST(ROUND(l.duracion_estimada_h * 60, 0) AS INT), DATEDIFF(MINUTE, l.inicio_prog, l.fin_prog))
+                FROM produccion.Lotes l WHERE l.lote_id = @lote;
+                SET @fin = DATEADD(MINUTE, CASE WHEN @min < 1 THEN 1 ELSE CAST(@min AS INT) END, @base);
+                IF @fin IS NOT NULL
+                    UPDATE produccion.Lotes SET fin_tentativo = @fin WHERE lote_id = @lote;
+                INSERT INTO #res (lote_id, codigo, sistema_id, tipo, inicio, fin_tentativo)
+                VALUES (@lote, @cod, @sis, 'EN_CURSO', @base, @fin);
+                FETCH NEXT FROM cur INTO @lote, @sis, @cod, @fmt, @esp, @ini_real;
+                CONTINUE;
+            END
 
             -- 1) inicio real (solo si aun no existe)
             IF @ini_real IS NULL

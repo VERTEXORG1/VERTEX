@@ -163,6 +163,11 @@ export const detalleLote = (id: number, mes = '') => llamarAdmin<DetalleLote>(`/
 
 export const validarPrograma = (texto: string) => llamarAdmin<Carga>('/api/produccion/programa/validar', { method: 'POST', body: { texto } });
 
+/** Comprueba la clave del usuario de la sesión; si no es correcta lanza con el mensaje del backend */
+export const verificarClave = async (clave: string): Promise<void> => {
+  await llamarAdmin<{ ok: boolean }>('/api/produccion/clave', { method: 'POST', body: { clave } });
+};
+
 export const cargarPrograma = (texto: string, password_actual: string) =>
   llamarAdmin<Carga>('/api/produccion/programa', { method: 'POST', body: { texto, password_actual } });
 
@@ -206,6 +211,10 @@ export const accionLote = (id: number, accion: AccionLote, nota: string, passwor
     method: 'POST',
     body: { accion, ...(nota ? { nota } : {}), ...(m2 && 'clave' in m2 ? {} : { password_actual }), ...(m2 ?? {}) },
   });
+
+/** Corrige el inicio real de un lote en proceso (pide la clave; queda en auditoría) */
+export const corregirInicioReal = (loteId: number, inicio_real: string, password_actual: string) =>
+  llamarAdmin<unknown>(`/api/produccion/lotes/${loteId}/inicio-real`, { method: 'POST', body: { inicio_real, password_actual } });
 
 /** Solo tramos cerrados (p. ej. un lote detenido que aún no los tiene) */
 export const guardarM2 = (tramoId: number, m2: M2Tramo, nota: string, password_actual: string) =>

@@ -1,0 +1,36 @@
+/* Selector de fecha y hora industrial: clases con prefijo fh- */
+.fh-raiz{display:inline-block;font-family:var(--m,ui-monospace,monospace);text-align:left}
+.fh-raiz *{box-sizing:border-box}
+.fh-campo{display:inline-flex;align-items:center;width:150px;height:28px;background:var(--bg2,#0F1D22);border:1px solid var(--ln2,#23363D);border-radius:3px}
+.fh-campo:focus-within{border-color:var(--dat,#2FD3C4)}
+.fh-campo.fh-mal{border-color:var(--err,#E5484D)}
+.fh-campo.fh-off{opacity:.7}
+.fh-inp{flex:1;min-width:0;width:100%;height:100%;padding:0 0 0 6px;background:transparent;border:0;outline:0;color:var(--ink,#D7E3E8);font:11px var(--m,ui-monospace,monospace);font-variant-numeric:tabular-nums}
+.fh-inp::placeholder{color:var(--mute,#7E939C);opacity:.7;font-size:10px}
+.fh-cal{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:100%;padding:0;background:none;border:0;color:var(--mute,#7E939C);cursor:pointer}
+.fh-cal:hover:not(:disabled),.fh-cal:focus-visible{color:var(--dat,#2FD3C4)}
+.fh-cal:disabled{cursor:not-allowed}
+.fh-panel{position:fixed;z-index:1000;padding:8px;background:var(--pan,#0F1D22);border:1px solid var(--dat,#2FD3C4);border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.45);color:var(--ink,#D7E3E8);font:12px var(--m,ui-monospace,monospace);white-space:nowrap;letter-spacing:normal;text-transform:none;outline:0}
+.fh-cuerpo{display:flex;gap:8px}
+.fh-mes{width:210px}
+.fh-cab{display:flex;align-items:center;justify-content:space-between;height:26px;margin-bottom:4px}
+.fh-grid{display:grid;grid-template-columns:repeat(7,30px);grid-auto-rows:28px}
+.fh-dsem{display:flex;align-items:center;justify-content:center;color:var(--mute,#7E939C);font-size:10px}
+.fh-raiz .fh-nav,.fh-raiz .fh-dia,.fh-raiz .fh-num,.fh-raiz .fh-btn{display:inline-flex;align-items:center;justify-content:center;padding:0;background:transparent;border:1px solid transparent;border-radius:3px;color:var(--ink,#D7E3E8);font:12px var(--m,ui-monospace,monospace);font-variant-numeric:tabular-nums;cursor:pointer}
+.fh-raiz .fh-nav{width:28px;height:24px;font-size:17px;border-color:var(--ln2,#23363D)}
+.fh-raiz .fh-nav:hover,.fh-raiz .fh-dia:hover,.fh-raiz .fh-num:hover,.fh-raiz .fh-btn:hover,.fh-raiz .fh-panel button:focus-visible{border-color:var(--dat,#2FD3C4)}
+.fh-raiz .fh-dia.fh-hoy{border-color:var(--dat,#2FD3C4)}
+.fh-raiz .fh-dia.fh-sel,.fh-raiz .fh-num.fh-sel{background:var(--dat,#2FD3C4);border-color:var(--dat,#2FD3C4);color:var(--bg,#0B1418);font-weight:700}
+.fh-col{display:flex;flex-direction:column;width:42px;border-left:1px solid var(--ln2,#23363D);padding-left:6px}
+.fh-col>.fh-dsem{height:26px;margin-bottom:4px}
+.fh-lista{position:relative;display:flex;flex-direction:column;height:196px;overflow-y:auto;scrollbar-width:none}
+.fh-lista::-webkit-scrollbar{display:none}
+.fh-raiz .fh-num{flex:none;height:28px}
+.fh-pie{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--ln2,#23363D)}
+.fh-raiz .fh-btn{height:28px;padding:0 10px;border-color:var(--ln2,#23363D)}
+.fh-raiz .fh-btn.fh-ok{margin-left:auto;width:44px;border-color:var(--dat,#2FD3C4);color:var(--dat,#2FD3C4)}
+.fh-raiz .fh-btn.fh-ok:hover{background:rgba(47,211,196,.14)}
+/* Hora debajo de la fecha (tablas) */
+.fh-campo.fh-dos{width:92px;height:34px}
+.fh-dos .fh-inp{padding:3px 0 0 5px;font-size:10.5px;line-height:14px;resize:none;overflow:hidden}
+.fh-dos .fh-cal{width:20px}

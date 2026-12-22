@@ -81,6 +81,23 @@ WHERE l.cancelado_en IS NULL
            AND COALESCE(l.inicio_vigente, l.inicio_real, l.inicio_prog) < DATEADD(MONTH, 1, @mes)))
 ORDER BY s.numero, COALESCE(l.inicio_vigente, l.inicio_prog)`;
 
+// Lotes heredados: de un programa anterior a @mes que siguen abiertos (sin arrancar o arrancados antes del mes siguiente) o se cerraron
+// dentro de @mes. El mes de un FUERA_PROGRAMA es el de su inicio (como en SQL_LOTES_PROGRAMA).
+const SQL_LOTES_HEREDADOS = `
+SELECT x.*, h.programa_id, h.mes_origen
+FROM (${COLUMNAS_LOTE}) x
+JOIN (
+  SELECT l.lote_id, l.programa_id, l.cancelado_en,
+         CASE WHEN l.origen_lote = 'FUERA_PROGRAMA'
+              THEN DATEADD(MONTH, DATEDIFF(MONTH, 0, COALESCE(l.inicio_vigente, l.inicio_real, l.inicio_prog)), CAST('19000101' AS date))
+              ELSE pm.mes END AS mes_origen
+  FROM produccion.Lotes l LEFT JOIN produccion.ProgramasMensuales pm ON pm.programa_id = l.programa_id
+) h ON h.lote_id = x.lote_id
+WHERE h.cancelado_en IS NULL AND h.mes_origen < @mes
+  AND ((x.estado IN ('PROGRAMADO', 'EN_PROCESO', 'DETENIDO') AND (x.inicio_real IS NULL OR x.inicio_real < DATEADD(MONTH, 1, @mes)))
+       OR (x.estado = 'TERMINADO' AND x.fin_real >= @mes AND x.fin_real < DATEADD(MONTH, 1, @mes)))
+ORDER BY x.linea, COALESCE(x.inicio_vigente, x.inicio_prog)`;
+
 const SQL_PRODUCTOS = `SELECT producto_id AS id, nombre FROM produccion.Productos WHERE activo = 1 ORDER BY nombre`;
 const SQL_PRODUCTO_FORMATOS = `
 SELECT producto_id, formato_id FROM produccion.PreciosProducto WHERE formato_id IS NOT NULL
@@ -345,6 +362,7 @@ export async function leerPiezasLote(lote_id: number, linea: number, ini: Date, 
 export const leerLotes = (ini: Date, fin: Date) => consulta<VistaFilaLote>(SQL_LOTES, { ini, fin });
 /** Lotes del programa más los FUERA_PROGRAMA que arrancan en el mes (mes = primer día, Date UTC) */
 export const leerLotesPrograma = (programa_id: number, mes: Date) => consulta<VistaFilaLote>(SQL_LOTES_PROGRAMA, { programa_id, mes });
+export const leerLotesHeredados = (mes: Date) => consulta<VistaFilaLote & { programa_id: number | null; mes_origen: Date }>(SQL_LOTES_HEREDADOS, { mes });
 export async function leerCatalogo(): Promise<{ productos: { id: number; nombre: string; formatos: number[] }[]; formatos: { id: number; nombre: string; area: number | null }[] }> {
   const [prods, pf, formatos] = await Promise.all([
     consulta<{ id: number; nombre: string }>(SQL_PRODUCTOS, {}),

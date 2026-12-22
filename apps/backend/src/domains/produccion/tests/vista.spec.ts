@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const repo = vi.hoisted(() => ({
-  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(), leerM2Corridas: vi.fn(),
+  leerLotes: vi.fn(), leerLotesPrograma: vi.fn(), leerLotesHeredados: vi.fn(), leerLoteMes: vi.fn(), leerCierres: vi.fn(), leerTramosM2: vi.fn(), leerM2Abiertos: vi.fn(), leerM2Corridas: vi.fn(),
   leerInicioUltimoLote: vi.fn(), leerLote: vi.fn(), leerLecturasPeriodo: vi.fn(), leerTramosLote: vi.fn(), leerDetalleCeros: vi.fn(),
   leerDiasPiezas: vi.fn(), leerPiezasLote: vi.fn(), leerCalendario: vi.fn(), leerPiezas: vi.fn(), leerPrograma: vi.fn(), mesCerrado: vi.fn(), leerCatalogo: vi.fn(), leerSiguientesMes: vi.fn(),
 }));
@@ -46,6 +46,7 @@ beforeEach(() => {
   repo.leerLotes.mockResolvedValue([lote()]);
   repo.leerLotesPrograma.mockResolvedValue([lote()]);
   repo.leerSiguientesMes.mockResolvedValue([]);
+  repo.leerLotesHeredados.mockResolvedValue([]);
   repo.leerCatalogo.mockResolvedValue({ productos: [{ id: 1, nombre: 'P', formatos: [2] }], formatos: [{ id: 2, nombre: '60x60', area: 0.36 }] });
   repo.leerLoteMes.mockResolvedValue([mes]);
   repo.leerCierres.mockResolvedValue([cierre]);
@@ -160,6 +161,7 @@ describe('cálculos', () => {
     const [ini, fin] = repo.leerSiguientesMes.mock.calls[0] as Date[];
     expect([ini.toISOString(), fin.toISOString()]).toEqual(['2026-08-01T05:00:00.000Z', '2026-09-01T05:00:00.000Z']);
     repo.leerSiguientesMes.mockResolvedValue([]);
+    repo.leerLotesHeredados.mockResolvedValue([]);
     expect((await leerProduccion({ desde: DESDE, hasta: HASTA }, AHORA)).siguientesMes).toEqual([]);
   });
 

@@ -16,9 +16,9 @@ const { mockControlador } = vi.hoisted(() => {
 vi.mock('../domains/bandeja/bandeja.controller', () => mockControlador(['getBandeja', 'getSerie', 'postGestionar']));
 vi.mock('../domains/mantenimiento/mantenimiento.controller', () => mockControlador(['getMantenimiento', 'getKpi', 'getKpiTendencia', 'getPlantillaSap', 'postOrdenesSap', 'postValidarHojaRepuestos', 'postHojaRepuestos']));
 vi.mock('../domains/produccion/produccion.controller', () =>
-  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'exigirClave', 'validarM2', 'validarCierre', 'validarConfig',
+  mockControlador(['getLotes', 'getLote', 'postValidarPrograma', 'validarPrograma', 'validarModificarPrograma', 'validarAccion', 'exigirClave', 'pedirClave', 'validarInicioReal', 'postInicioReal', 'validarM2', 'validarCierre', 'validarConfig',
     'postPrograma', 'putPrograma', 'postAccion', 'postCierre', 'putM2', 'getConfig', 'putConfig']));
-vi.mock('../domains/produccion/vista.controller', () => mockControlador(['getVistaProduccion', 'getDetalleLote']));
+vi.mock('../domains/produccion/vista.controller', () => mockControlador(['getVistaProduccion', 'getDetalleLote', 'getHistorialLote']));
 vi.mock('../domains/energia/energia.controller', () => mockControlador(['getVistaEnergia', 'putPrecioProducto', 'putTarifa']));
 vi.mock('../domains/red/red.controller', () => mockControlador(['getVistaRed']));
 vi.mock('../domains/graficas/graficas.controller', () => mockControlador(['getObjetos', 'getSeries', 'getVistas', 'postVista', 'deleteVista']));
@@ -50,10 +50,13 @@ const RUTAS: [string, string, string[]][] = [
   ['get', '/api/produccion/vista/lote/1', VEN_OPERATIVO],
   ['get', '/api/produccion/lotes', VEN_OPERATIVO],
   ['get', '/api/produccion/lotes/1', VEN_OPERATIVO],
+  ['get', '/api/produccion/lotes/1/historial', VEN_OPERATIVO],
   ['post', '/api/produccion/programa/validar', [A, D]],
   ['post', '/api/produccion/programa', [A, D]],
   ['put', '/api/produccion/programa/1', [A, D]],
   ['post', '/api/produccion/lotes/1/accion', [A, D]],
+  ['post', '/api/produccion/clave', [A, D]],
+  ['post', '/api/produccion/lotes/1/inicio-real', [A, D]],
   ['put', '/api/produccion/tramos/1/m2', [A, D]],
   ['get', '/api/produccion/config', [A]],
   ['get', '/api/energia/vista', VEN_OPERATIVO],

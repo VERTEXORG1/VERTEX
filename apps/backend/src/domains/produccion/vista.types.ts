@@ -180,6 +180,10 @@ export interface FilaPrograma {
   inicioVigente: string | null;
   finVigente: string | null;
   produciendo: boolean | null;
+  /** 'AAAA-MM' del programa de origen si el lote viene heredado de un mes anterior; null si es del mes */
+  mesOrigen?: string | null;
+  /** Solo en heredados: programa propio del lote (para modificar_programa) */
+  programaId?: number;
 }
 
 export interface Programa {

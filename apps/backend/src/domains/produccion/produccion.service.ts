@@ -111,6 +111,7 @@ export interface Siguiente {
 /** Cambio de estado; con DETENER, FINALIZAR o CANCELAR puede llevar los m² del tramo; FINALIZAR puede arrancar el siguiente lote (misma transacción) */
 export async function accion(
   actorId: string, loteId: number, a: Accion, nota: string, ip: string | null, m2: M2 | null = null, sig: Siguiente | null = null,
+  instante: Date | null = null,
 ) {
   const r = await ejecutarSp('produccion.cambiar_estado_lote', [
     ['actor_id', sql.UniqueIdentifier, actorId],
@@ -121,6 +122,7 @@ export async function accion(
     ['m2_primera', sql.Decimal(12, 2), m2?.m2_primera ?? null],
     ['m2_segunda', sql.Decimal(12, 2), m2?.m2_segunda ?? null],
     ['m2_rotura', sql.Decimal(12, 2), m2?.m2_rotura ?? null],
+    ['instante', sql.DateTime2(3), instante],
     ['siguiente_modo', sql.VarChar(12), sig?.modo ?? null],
     ['siguiente_lote_id', sql.Int, sig?.lote_id ?? null],
     ['accion_b', sql.VarChar(10), sig?.accion_b ?? null],
@@ -131,6 +133,18 @@ export async function accion(
     ['producto_en_curso', sql.NVarChar(200), sig?.producto_en_curso ?? null],
   ]);
   return r.recordset[0];
+}
+
+/** Corrige el inicio real de un lote en curso (hora UTC) */
+export async function corregirInicioReal(actorId: string, loteId: number, inicio: Date, nota: string, ip: string | null) {
+  await ejecutarSp('produccion.corregir_inicio_real_lote', [
+    ['actor_id', sql.UniqueIdentifier, actorId],
+    ['lote_id', sql.Int, loteId],
+    ['inicio_real', sql.DateTime2(3), inicio],
+    ['nota', sql.NVarChar(500), nota],
+    ['ip_origen', sql.VarChar(45), ip],
+  ]);
+  return { ok: true };
 }
 
 export interface M2 {

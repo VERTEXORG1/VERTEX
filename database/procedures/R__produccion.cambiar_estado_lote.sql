@@ -23,6 +23,8 @@ GO
 --   Firma: parametros viejos intactos (@m2_rotura se ignora en FINALIZAR); NUEVOS al final y opcionales: @siguiente_modo, @siguiente_lote_id, @accion_b, @nuevo_producto_id, @nuevo_m2,
 --   @nuevo_umbral, @nuevo_formato_id, @producto_en_curso. Resultado: mismas columnas + al final siguiente_lote_id, siguiente_codigo, m2_censado, m2_rotura_calculada.
 --   Requiere V093 (columna aplazado).
+-- 22/12/2026 (inicio y fin digitados, demo y real): con @instante, INICIAR fija inicio_real = @instante en el lote y la corrida; FINALIZAR fija fin_real = @instante y exige
+--   6 horas como minimo desde el inicio real (sin inicio real toma el de la primera corrida). Fuente 'CLIC' (CK_v2_CorridasLote_fuentes no admite 'MANUAL'). Sin @instante: igual que antes.
 -- REVERSA: restaurar la version anterior de este archivo y aplicar_funciones_vistas_y_procedimientos.ps1.
 -- ============================================================
 CREATE OR ALTER PROCEDURE produccion.cambiar_estado_lote
@@ -180,6 +182,17 @@ BEGIN
 
     IF @accion = 'FINALIZAR'
     BEGIN
+        -- Fin digitado: sin inicio real vale el de la primera corrida; minimo 6 horas entre inicio y fin
+        IF @instante IS NOT NULL
+        BEGIN
+            IF @inicio_real IS NULL
+                SELECT TOP (1) @inicio_real = ISNULL(t.inicio_real, t.inicio_clic) FROM produccion.CorridasLote t WHERE t.lote_id = @lote_id ORDER BY t.numero;
+            IF @inicio_real IS NULL OR @instante < DATEADD(HOUR, 6, @inicio_real)
+                THROW 50400, N'El fin real debe ser al menos 6 horas después del inicio real.', 1;
+            UPDATE produccion.Lotes SET inicio_real = @inicio_real WHERE lote_id = @lote_id AND inicio_real IS NULL;
+            UPDATE produccion.CorridasLote SET inicio_real = @inicio_real, inicio_fuente = 'CLIC'
+            WHERE lote_id = @lote_id AND inicio_real IS NULL;
+        END
         -- Inicio real: primer paquete con piezas despues del inicio_clic de la corrida (si aun no se fijo; una vez fijado no cambia)
         IF @inicio_real IS NULL
         BEGIN
@@ -245,6 +258,7 @@ BEGIN
     SET estado = @nuevo,
         adelantado = @adelantado,
         aplazado = CASE WHEN @nuevo = 'EN_PROCESO' THEN 0 ELSE aplazado END,
+        inicio_real = CASE WHEN @accion = 'INICIAR' AND @instante IS NOT NULL THEN @instante ELSE inicio_real END,  -- inicio digitado
         fin_real = CASE WHEN @accion = 'FINALIZAR' AND @inicio_real IS NOT NULL THEN @fin_lote ELSE fin_real END,  -- sin piezas no hay inicio ni fin real (CK_v2_ProduccionLotes_real); el siguiente arranca igual en @fin_lote
         cancelado_por  = CASE WHEN @nuevo = 'CANCELADO' THEN @actor_id ELSE cancelado_por END,
         cancelado_en   = CASE WHEN @nuevo = 'CANCELADO' THEN @ahora    ELSE cancelado_en END,
@@ -298,9 +312,12 @@ BEGIN
 
         -- Arranque del siguiente: corrida abierta en el instante del cierre (su inicio real sera el primer paquete con piezas despues de este instante)
         DECLARE @n_t SMALLINT = ISNULL((SELECT MAX(numero) FROM produccion.CorridasLote WITH (UPDLOCK, HOLDLOCK) WHERE lote_id = @arranca_id), 0) + 1;
-        INSERT INTO produccion.CorridasLote (lote_id, numero, sistema_id, formato_id, area_m2, inicio_clic, inicio_por, inicio_nota)
-        SELECT l.lote_id, @n_t, l.sistema_id, l.formato_id, f.area_m2, @ahora, @actor_id, @nota
+        -- 22/12: con fin digitado (@instante) el siguiente toma como inicio real ese mismo fin (lote y corrida, fuente CLIC)
+        DECLARE @ini_sig DATETIME2(3) = CASE WHEN @instante IS NOT NULL THEN ISNULL(@fin_lote, @ahora) END;
+        INSERT INTO produccion.CorridasLote (lote_id, numero, sistema_id, formato_id, area_m2, inicio_clic, inicio_por, inicio_nota, inicio_real, inicio_fuente)
+        SELECT l.lote_id, @n_t, l.sistema_id, l.formato_id, f.area_m2, @ahora, @actor_id, @nota, @ini_sig, CASE WHEN @ini_sig IS NOT NULL THEN 'CLIC' END
         FROM produccion.Lotes l JOIN produccion.Formatos f ON f.formato_id = l.formato_id WHERE l.lote_id = @arranca_id;
+        IF @ini_sig IS NOT NULL UPDATE produccion.Lotes SET inicio_real = @ini_sig WHERE lote_id = @arranca_id;
         -- 19/12: el siguiente arranca donde termino el cerrado (sin hueco): inicio_vigente = fin real del cierre
         UPDATE produccion.Lotes SET estado = 'EN_PROCESO', aplazado = 0, inicio_vigente = CAST(ISNULL(@fin_lote, @ahora) AS DATETIME2(0)), fin_vigente = NULL WHERE lote_id = @arranca_id;
         SELECT @sig_codigo = codigo FROM produccion.Lotes WHERE lote_id = @arranca_id;
@@ -308,13 +325,16 @@ BEGIN
     ELSE IF @accion IN ('INICIAR', 'REANUDAR')
     BEGIN
         SET @tramo_numero = ISNULL((SELECT MAX(numero) FROM produccion.CorridasLote WITH (UPDLOCK, HOLDLOCK) WHERE lote_id = @lote_id), 0) + 1;
-        INSERT INTO produccion.CorridasLote (lote_id, numero, sistema_id, formato_id, area_m2, inicio_clic, inicio_por, inicio_nota)
-        SELECT @lote_id, @tramo_numero, @sistema_id, f.formato_id, f.area_m2, @ahora, @actor_id, @nota
+        INSERT INTO produccion.CorridasLote (lote_id, numero, sistema_id, formato_id, area_m2, inicio_clic, inicio_por, inicio_nota, inicio_real, inicio_fuente)
+        SELECT @lote_id, @tramo_numero, @sistema_id, f.formato_id, f.area_m2, @ahora, @actor_id, @nota,
+               CASE WHEN @accion = 'INICIAR' THEN @instante END, CASE WHEN @accion = 'INICIAR' AND @instante IS NOT NULL THEN 'CLIC' END
         FROM produccion.Formatos f WHERE f.formato_id = @formato_id;
         SET @tramo_id = SCOPE_IDENTITY();
     END
 
     DECLARE @despues NVARCHAR(MAX) = (SELECT @nuevo AS estado, @tramo_numero AS tramo,
+                                              CASE WHEN @accion = 'INICIAR' THEN @instante WHEN @accion = 'FINALIZAR' THEN @inicio_real END AS inicio_real,
+                                              @fin_lote AS fin_real,
                                               CASE WHEN @con_m2 = 1 THEN @m2_primera END AS m2_primera,
                                               CASE WHEN @con_m2 = 1 THEN @m2_segunda END AS m2_segunda,
                                               CASE WHEN @con_m2 = 1 THEN @m2_rotura END AS m2_rotura,

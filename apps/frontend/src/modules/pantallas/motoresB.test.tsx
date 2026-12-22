@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ArbolData } from '../../contracts/arbol';
 import type { RespuestaEnergia } from '../../contracts/energia';
 import type { CasoBandeja, RespuestaBandeja } from '../../contracts/bandeja';
@@ -43,6 +43,7 @@ describe('Marca 1M / 2M en las pestañas', () => {
       calendario: { mes: '2026-07', diasMes: 31, tramos: [] }, lotes: [], programa: null, modificaciones: [],
     } as unknown as RespuestaProduccion;
     render(<FranjaProvider><RanuraFranja /><ProduccionVista datos={datos} linea={2} loteSel={7} /></FranjaProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Flujo' }));
     await waitFor(() => expect(screen.getByLabelText('CEROS del lote').textContent).toContain('CERO-021 2M'));
   });
 

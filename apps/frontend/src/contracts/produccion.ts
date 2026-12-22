@@ -182,6 +182,10 @@ export interface FilaPrograma {
   produciendo?: boolean | null;
   productoId?: number;
   formatoId?: number;
+  /** 'AAAA-MM' del programa de origen si el lote viene heredado de un mes anterior; null si es del mes */
+  mesOrigen?: string | null;
+  /** Solo en heredados: programa propio del lote (para modificar_programa) */
+  programaId?: number;
 }
 
 export interface Programa {
@@ -212,4 +216,13 @@ export interface RespuestaProduccion {
   catalogo?: { productos: { id: number; nombre: string; formatos?: number[] }[]; formatos: { id: number; nombre: string; areaM2?: number | null }[] };
   /** Lotes PROGRAMADO del mes siguiente (elegibles como siguiente al cerrar) */
   siguientesMes?: { loteId: number; codigo: string | null; linea: number; producto: string; formato: string; desde: string }[];
+}
+
+/** GET /api/produccion/lotes/:id/historial → { eventos }. `cuando` ISO UTC; las fechas de `antes`/`despues` llegan ISO UTC con Z */
+export interface HistorialEvento {
+  cuando: string;
+  quien: string;
+  cambio: string;
+  detalle: { campo: string; antes: string | null; despues: string | null }[];
+  motivo: string | null;
 }
