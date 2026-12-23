@@ -2,7 +2,7 @@ import { createApp } from './app';
 import { iniciarTareaDiaria } from './domains/admin-espacio/admin-espacio.service';
 import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
 import { iniciarConfirmadorHoras, iniciarRecalculoFinTentativo } from './domains/produccion/produccion.service';
-import { iniciarPreparacionMeses } from './domains/produccion/vista.service';
+import { iniciarResumenDiario } from './domains/retencion/resumenDiario.tarea';
 import { conectarConReintentos } from './shared/db';
 
 // 3000 on the PC; the server sets PORT because Synerbot already uses 3000
@@ -59,8 +59,8 @@ async function main() {
   // Fin tentativo de los lotes (dec. 121): recalcula al inicio de cada hora
   iniciarRecalculoFinTentativo();
 
-  // Producción: meses terminados listos en memoria (solo con VX_PREPARAR_PRODUCCION=1)
-  iniciarPreparacionMeses();
+  // Resumen diario (V098): cada 5 min los últimos días; de noche lo compara con las lecturas
+  iniciarResumenDiario();
 
   // Retención (V016): al arrancar y cada 24 h compila el mes anterior y purga
   iniciarTareaDiaria();

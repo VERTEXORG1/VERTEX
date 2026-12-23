@@ -5,7 +5,24 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (22/12/2026, 20.ª) · Producción: revisión del usuario en el servidor
+## Siguiente conversación (22/12/2026, 21.ª) · velocidad: resumen diario, revisión del usuario, commit y despliegue
+**Hecho en local, con commit y sin push:** Producción y Mantenimiento leen los días UTC completos de `planta.ResumenDiarioEquipo` (V098: `seg_marcha_unica`,
+`inversor_min_num`, `lecturas_tarde`) y el resto de las lecturas; V099 (piezas en `IX_LectNodo5_caja_instante`). Reglas en `apps/backend/src/shared/resumenDiario.ts`.
+Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin parches ni memoria en el proceso.
+- Comprobado: 149 casos y 86.733 valores iguales a los de antes; resumen dañado a propósito, iguales; lecturas atrasadas simuladas, 22 de 23 iguales (en el otro, el cálculo
+  anterior contaba dos veces el doble motor al cruzar de mes: 55 h).
+- Servidor (dentro, sin red, con tablas temporales): Mantenimiento 0,2 s; indicadores 0,12; tendencia 0,35; Producción 1–12 dic 0,3–0,4; agosto 0,5; dos meses 0,75.
+  Primera apertura tras reiniciar: hasta 1,2 s, con una medida de 2,5 s.
+
+**Falta, en orden:**
+1. Hecho: aprobado por el usuario el 22/12 y con commit.
+2. Con orden expresa, desplegar: respaldo de `VERTEX_DEMO` → V098 → V099 → `R__planta.{calcular_resumen_diario_equipo,recalcular_resumen_diario,controlar_resumen_diario}` →
+   `EXEC planta.recalcular_resumen_diario @desde='2026-07-01', @hasta='2026-12-12'` → backend (sin la base al día, el backend nuevo falla) → quitar `VX_PREPARAR_PRODUCCION`
+   del `.env` → comparar respuestas de los 6 meses antes/después y medir con la red.
+3. Respaldo local nuevo con V099 (reemplaza al V097) y su copia en Drive (pendiente por cuota de Google).
+4. Lo pendiente de la 20.ª, abajo.
+
+## (anterior) Siguiente conversación (22/12/2026, 20.ª) · Producción: revisión del usuario en el servidor
 - **Hecho en la 19.ª:** ventanita del historial (`HistorialLote.tsx`, `prd-hist-ven`): clic, Enter o Espacio; acción, fecha y usuario; el primer Escape cierra la ventanita y el segundo el historial. Commit `186e224`, push y despliegue con orden del usuario (detalle en `docs/OPERACION.md`, 22/12/2026).
 - **Pruebas:** tsc de los dos OK; backend 628 + `permisos-rutas` 35; frontend 511 + `cajaNodo` 12 (este y `permisos-rutas` se cayeron una vez con el código 3221226505 del proceso de vitest y pasaron al repetirlos solos).
 - **Producción no carga en el PC de desarrollo:** `sqlLecturasPeriodo` pide 190 MB y SQL Server solo dispone de 168 MB (`RESOURCE_SEMAPHORE`), por la poca RAM libre. El usuario no quiso poner tope de memoria a la consulta y revisa en el servidor. Allá: julio 6,1 s, agosto a noviembre 4,2–5,0 s, diciembre 1,4 s.

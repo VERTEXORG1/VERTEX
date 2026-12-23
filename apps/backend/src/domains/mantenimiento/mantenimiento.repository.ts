@@ -1,17 +1,78 @@
 import sql from 'mssql';
 import { errorDeBase } from '../equipos/equipos.service';
 import { traducir } from '../admin-planta/admin-planta.db';
+import { FILA_EXACTA, sqlDiasCalculados } from '../../shared/resumenDiario';
 
 /*
  * Mantenimiento: solo SELECT, todo parametrizado.
  * - CEROS = planta.Equipos de un tipo con TiposEquipo.grupo = 'CERO'. Ciclo calculado al corte (no usa mantenimiento.CicloEquipo, que fija el inicio en «ahora»).
  * - Horas: red.LecturasInversor5Min.seg_marcha atribuidas por sonda (equipo_num); llegada = instante + atraso_min.
  *   Se filtra por `instante` con un colchon hacia atras (MARGEN_ATRASO_MIN) y luego se afina por llegada.
+ *   Los dias UTC enteros ya calculados salen de planta.ResumenDiarioEquipo (ver sqlPartir).
  * - Ubicacion al corte: planta.MovimientosEquipo con ubicacion_id (ubicacion) y red.conexion_en_instante(@corte) (sistema/caja).
  * - Plan: mantenimiento.PlanesMantenimiento tiene una fila por base; los dias salen del plan CALENDARIO y las horas del plan HORAS (equipo manda sobre tipo).
  */
 
 export const MARGEN_ATRASO_MIN = 1440;
+
+/** Dias de [desde, hasta], hasta 10000 (expresiones DATE de SQL). */
+const DIGITOS = '(VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9))';
+const sqlCalendario = (desde: string, hasta: string) => `(SELECT DATEADD(DAY, a.n + 10 * b.n + 100 * c.n + 1000 * d.n, ${desde}) AS fecha
+      FROM ${DIGITOS} a(n) CROSS JOIN ${DIGITOS} b(n) CROSS JOIN ${DIGITOS} c(n) CROSS JOIN ${DIGITOS} d(n)
+      WHERE a.n + 10 * b.n + 100 * c.n + 1000 * d.n <= DATEDIFF(DAY, ${desde}, ${hasta}))`;
+
+/*
+ * #td(equipo_num, a, b): (equipo, dia) de [desde, hasta] donde puede haber lecturas atrasadas: las filas del resumen que las tienen y los dias
+ * sin calcular. Evita recorrer 22 dias de lecturas (atraso_min es smallint) buscando atrasos que el resumen ya dice que no hay.
+ */
+const sqlDiasConAtraso = (desde: string, hasta: string) => `
+${sqlDiasCalculados(desde, hasta, '#dt')}
+SELECT c.fecha INTO #dn FROM ${sqlCalendario(desde, hasta)} c WHERE NOT EXISTS (SELECT 1 FROM #dt d WHERE d.fecha = c.fecha) OPTION (MAXDOP 1);
+SELECT z.equipo_num, CAST(z.fecha AS DATETIME2(3)) AS a, DATEADD(DAY, 1, CAST(z.fecha AS DATETIME2(3))) AS b INTO #td
+FROM (SELECT r.equipo_num, r.fecha FROM planta.ResumenDiarioEquipo r JOIN #dt d ON d.fecha = r.fecha WHERE r.lecturas_tarde > 0 OR r.lecturas_tarde IS NULL
+      UNION ALL
+      SELECT e.equipo_num, c.fecha FROM #dn c CROSS JOIN planta.Equipos e) z
+OPTION (MAXDOP 1);
+`;
+
+/*
+ * Parte cada rango de #rg(k, equipo_num, ini, fin, desde, tope): cuenta lo que LLEGA en [ini, fin) mirando instantes en [desde, tope).
+ *  #a (k, equipo_num, fecha, inversor_num, seg): dias UTC enteros dentro de [ini, fin) con fila exacta (sin atrasadas, llegada = instante).
+ *  #tr(k, equipo_num, a, b): tramos de instantes que se leen de las lecturas, disjuntos de #a: dias sin calcular, filas no exactas
+ *  (tambien las del colchon anterior a ini) y los dias de borde. Un dia calculado sin fila no tiene lecturas.
+ * `extra`: condicion adicional sobre la fila `r` para poder usarla.
+ */
+const sqlPartir = (extra = '1 = 1') => `
+DECLARE @d0 DATE, @d1 DATE;
+SELECT @d0 = CAST(MIN(desde) AS DATE), @d1 = CAST(MAX(tope) AS DATE) FROM #rg;
+${sqlDiasCalculados('@d0', '@d1')}
+SELECT c.fecha INTO #sc FROM ${sqlCalendario('@d0', '@d1')} c
+WHERE NOT EXISTS (SELECT 1 FROM #dc d WHERE d.fecha = c.fecha)
+OPTION (MAXDOP 1);
+
+SELECT g.k, g.equipo_num, r.fecha, r.inversor_num, CAST(r.seg_marcha_unica AS BIGINT) AS seg
+INTO #a
+FROM #rg g
+JOIN planta.ResumenDiarioEquipo r ON r.equipo_num = g.equipo_num AND r.fecha >= CAST(g.ini AS DATE) AND r.fecha <= CAST(g.fin AS DATE)
+JOIN #dc d ON d.fecha = r.fecha
+WHERE ${FILA_EXACTA} AND ${extra}
+  AND CAST(r.fecha AS DATETIME2(3)) >= g.ini AND DATEADD(DAY, 1, CAST(r.fecha AS DATETIME2(3))) <= g.fin;
+
+SELECT g.k, g.equipo_num,
+       CASE WHEN CAST(x.fecha AS DATETIME2(3)) > g.desde THEN CAST(x.fecha AS DATETIME2(3)) ELSE g.desde END AS a,
+       CASE WHEN DATEADD(DAY, 1, CAST(x.fecha AS DATETIME2(3))) < g.tope THEN DATEADD(DAY, 1, CAST(x.fecha AS DATETIME2(3))) ELSE g.tope END AS b
+INTO #tr
+FROM #rg g
+CROSS APPLY (
+  SELECT s.fecha FROM #sc s WHERE s.fecha >= CAST(g.desde AS DATE) AND s.fecha <= CAST(g.tope AS DATE)
+  UNION
+  SELECT r.fecha FROM planta.ResumenDiarioEquipo r JOIN #dc d ON d.fecha = r.fecha
+  WHERE r.equipo_num = g.equipo_num AND r.fecha >= CAST(g.desde AS DATE) AND r.fecha <= CAST(g.tope AS DATE)
+    AND CASE WHEN ${FILA_EXACTA} AND ${extra} THEN 0 ELSE 1 END = 1
+  UNION
+  SELECT CAST(v.t AS DATE) FROM (VALUES (g.ini), (g.fin)) v(t) WHERE v.t > CAST(CAST(v.t AS DATE) AS DATETIME2(3))
+) x;
+`;
 
 export interface FilaCiclo {
   equipo_num: number;
@@ -25,8 +86,6 @@ export interface FilaCiclo {
   plan_cada_horas: number | null;
   plan_desde: Date | null;
   seg_ciclo: number | null;
-  seg_7d: number | null;
-  n_7d: number | null;
   /** Casos PENDIENTES (CambiosEstado) del equipo detectados antes del corte. */
   pendientes: number;
   /** fecha_ultima_sap (S) de la orden SAP mas reciente con carga CONFIRMADA, a medianoche de Colombia (05:00Z); null si no hay o si S >= corte. */
@@ -115,8 +174,6 @@ export interface FilaPreventivo {
   plan_desde: Date | null;
 }
 
-// Dos pasos en un mismo lote: #lim (limites por CERO, 70 filas) y despues una sola pasada por las lecturas. Con #lim materializado el optimizador
-// abre un plan paralelo y una sola agregacion por (equipo, instante) sirve al ciclo y a los ultimos 7 dias; encadenado en un CTE el plan sale 5-10 veces peor.
 const OFFSET_COLOMBIA_H = 5;
 const SQL_CICLOS = `
 SET NOCOUNT ON;
@@ -124,7 +181,7 @@ DECLARE @tol INT = ISNULL((SELECT TOP 1 TRY_CAST(valor AS INT) FROM sistema.Para
                            WHERE clave = 'PREVENTIVO_TOLERANCIA_DIAS' AND ambito = 'GLOBAL' AND vigente_desde <= @corte AND (vigente_hasta IS NULL OR vigente_hasta > @corte)
                            ORDER BY vigente_desde DESC), 7);
 -- #p0: primera lectura y ultima con atraso 0 (dos busquedas por indice por CERO). #p1: ultima llegada de las lecturas con atraso <> 0, que solo importan
--- si su llegada supera a u0, o sea instante >= u0 - 32768 min (atraso_min es smallint); en un solo grupo para que el plan sea paralelo.
+-- si su llegada supera a u0, o sea instante >= u0 - 32768 min (atraso_min es smallint); solo se buscan en los dias que las tienen (#td).
 SELECT e.equipo_num,
        (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte ORDER BY l.instante) AS primera,
        (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l WHERE l.equipo_num = e.equipo_num AND l.instante < @corte AND l.atraso_min = 0 ORDER BY l.instante DESC) AS u0
@@ -132,15 +189,18 @@ INTO #p0
 FROM planta.Equipos e
 JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO' /*EQ*/;
 
-SELECT p0.equipo_num, x.u1
+DECLARE @t0 DATE = (SELECT CAST(MIN(COALESCE(DATEADD(MINUTE, -32768, u0), primera)) AS DATE) FROM #p0), @t1 DATE = CAST(@corte AS DATE);
+${sqlDiasConAtraso('@t0', '@t1')}
+SELECT p0.equipo_num, MAX(x.u1) AS u1
 INTO #p1
 FROM #p0 p0
+JOIN #td t ON t.equipo_num = p0.equipo_num
 CROSS APPLY (SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) AS u1
-             FROM red.LecturasInversor5Min l
-             WHERE l.equipo_num = p0.equipo_num AND l.instante < @corte AND l.atraso_min <> 0
-               AND l.instante >= ISNULL(DATEADD(MINUTE, -32768, p0.u0), '20000101')
+             FROM red.LecturasInversor5Min l WITH (FORCESEEK)
+             WHERE l.equipo_num = t.equipo_num AND l.instante >= t.a AND l.instante < t.b AND l.instante < @corte AND l.atraso_min <> 0
+               AND (p0.u0 IS NULL OR l.instante >= DATEADD(MINUTE, -32768, p0.u0))
                AND DATEADD(MINUTE, l.atraso_min, l.instante) < @corte) x
-OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'));
+GROUP BY p0.equipo_num;
 
 WITH eq AS (
   SELECT e.equipo_num, e.codigo, e.tipo_equipo_num
@@ -193,40 +253,37 @@ WITH eq AS (
   FROM base b
 ), lim AS (
   SELECT i.*,
-         DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, CASE WHEN i.ciclo_inicio IS NOT NULL AND i.ciclo_inicio < DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) THEN i.ciclo_inicio ELSE DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) END) AS desde_lect,
-         DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, DATEADD(DAY, -7, ISNULL(i.ultima, @corte))) AS desde_7d,
-         CAST(i.ciclo_inicio AS DATETIME2(7)) AS ci7, CAST(i.ultima AS DATETIME2(7)) AS ult7_fin,
-         CAST(DATEADD(DAY, -7, i.ultima) AS DATETIME2(7)) AS ult7_ini, CAST(@corte AS DATETIME2(7)) AS corte7,
-         CAST(DATEADD(MINUTE, -32768, @corte) AS DATETIME2(7)) AS in_fin,
-         CAST(CASE WHEN i.ciclo_inicio IS NULL THEN DATEADD(MINUTE, -32768, @corte) ELSE DATEADD(MINUTE, 32768, i.ciclo_inicio) END AS DATETIME2(7)) AS in_ini
+         DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, CASE WHEN i.ciclo_inicio IS NOT NULL AND i.ciclo_inicio < DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) THEN i.ciclo_inicio ELSE DATEADD(DAY, -7, ISNULL(i.ultima, @corte)) END) AS desde_lect
   FROM ini i
 ) SELECT * INTO #lim FROM lim;
 
--- Una busqueda por CERO (OUTER APPLY) y no una agrupacion de toda la tabla: agrupar pedia ~195 MB de memoria y, con SQL Server corto de RAM,
--- la consulta esperaba turno (RESOURCE_SEMAPHORE) desde segundos hasta el limite de 30 s. Asi el indice ya entrega las filas en orden y casi no pide memoria.
--- Un CERO cuenta una vez por instante (MAX de seg_marcha, MIN de atraso_min). atraso_min es smallint (|atraso| < 32768 min):
--- los instantes en [ciclo_inicio+32768 min, corte-32768 min) llegan seguro dentro del ciclo y se cuentan sin comparar; solo los extremos comparan.
+-- Horas del ciclo: llegada en [ciclo_inicio, corte). Dias enteros del resumen; el resto, de las lecturas (ver sqlPartir).
+SELECT 0 AS k, equipo_num, CAST(ciclo_inicio AS DATETIME2(3)) AS ini, @corte AS fin, desde_lect AS desde, DATEADD(MILLISECOND, 1, @corte) AS tope
+INTO #rg FROM #lim WHERE ciclo_inicio < @corte;
+${sqlPartir()}
+-- Un CERO cuenta una vez por instante (MAX de seg_marcha, MIN de atraso_min).
+SELECT x.equipo_num, SUM(x.seg) AS seg_ciclo
+INTO #s
+FROM (
+  SELECT equipo_num, seg FROM #a
+  UNION ALL
+  SELECT tr.equipo_num, t.seg
+  FROM #tr tr
+  JOIN #rg g ON g.equipo_num = tr.equipo_num
+  CROSS APPLY (SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr
+               FROM red.LecturasInversor5Min l WITH (FORCESEEK)
+               WHERE l.equipo_num = tr.equipo_num AND l.instante >= tr.a AND l.instante < tr.b
+               GROUP BY l.instante) t
+  WHERE DATEADD(MINUTE, t.atr, t.instante) >= g.ini AND DATEADD(MINUTE, t.atr, t.instante) < g.fin
+) x
+GROUP BY x.equipo_num
+OPTION (MAX_GRANT_PERCENT = 10);
+
 SELECT i.equipo_num, i.codigo, i.prev_ultimo, i.n_reinicios, i.primera, i.ultima, i.plan_cada_dias, i.plan_cada_horas, i.plan_desde,
-       a.seg_ciclo, a.seg_7d, CASE WHEN ISNULL(a.n_grupos, 0) > 0 THEN ISNULL(a.n_7d, 0) END AS n_7d,
+       s.seg_ciclo,
        ISNULL(pd.n, 0) AS pendientes, i.sap_ultima, i.sap_abierta_prog, @tol AS tolerancia_dias
 FROM #lim i
-OUTER APPLY (
-  SELECT SUM(CASE WHEN f.fc = 1 THEN f.seg END) AS seg_ciclo, COUNT(*) AS n_grupos,
-         SUM(CASE WHEN f.f7 = 1 THEN f.seg END) AS seg_7d, SUM(f.f7) AS n_7d
-  FROM (
-    SELECT g.seg,
-           CASE WHEN i.ci7 IS NULL THEN 0
-                WHEN g.instante >= i.in_ini AND g.instante < i.in_fin AND i.in_ini < i.in_fin THEN 1
-                WHEN g.atr = 0 THEN CASE WHEN g.instante >= i.ci7 AND g.instante < i.corte7 THEN 1 ELSE 0 END
-                WHEN DATEADD(MINUTE, g.atr, g.instante) >= i.ci7 AND DATEADD(MINUTE, g.atr, g.instante) < i.corte7 THEN 1 ELSE 0 END AS fc,
-           -- Ultimos 7 dias con datos: mismo colchon de atraso, por llegada.
-           CASE WHEN g.instante >= i.desde_7d AND DATEADD(MINUTE, g.atr, g.instante) > i.ult7_ini AND DATEADD(MINUTE, g.atr, g.instante) <= i.ult7_fin THEN 1 ELSE 0 END AS f7
-    FROM (SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg, MIN(l.atraso_min) AS atr
-          FROM red.LecturasInversor5Min l
-          WHERE l.equipo_num = i.equipo_num AND l.instante <= @corte AND l.instante >= i.desde_lect
-          GROUP BY l.instante) g
-  ) f
-) a
+LEFT JOIN #s s ON s.equipo_num = i.equipo_num
 -- Casos PENDIENTES de la bandeja (CambiosEstado sin cerrar, mismo criterio que domains/bandeja) detectados antes del corte.
 OUTER APPLY (SELECT COUNT(*) AS n FROM bandeja.AvisosBandeja ce
              WHERE ce.equipo_num = i.equipo_num AND ce.estado = 'PENDIENTE' AND ce.cerrado_en IS NULL
@@ -272,20 +329,29 @@ LEFT JOIN planta.Ubicaciones lg ON lg.ubicacion_id = i.ubicacion_id
 WHERE i.carga_id IS NULL OR cg.estado = 'CONFIRMADO'
 ORDER BY COALESCE(i.fecha_inicio, i.retirado_en, i.creado_en) DESC`;
 
-// Horas reales de marcha por orden ya vencida: una busqueda por (orden, CERO) con el mismo criterio que SQL_HORAS_MES (MAX por instante, llegada dentro del rango).
+// Horas reales de marcha por orden ya vencida: un rango por (orden, CERO) con el mismo criterio que SQL_HORAS_MES (MAX por instante, llegada dentro del rango).
 const SQL_HORAS_HASTA = `
-SELECT j.idx, SUM(t.seg) AS seg
+SET NOCOUNT ON;
+SELECT j.idx AS k, j.equipo_num, j.desde AS ini, j.hasta AS fin, DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, j.desde) AS desde, j.hasta AS tope
+INTO #rg
 FROM OPENJSON(@items) WITH (idx INT '$.idx', equipo_num SMALLINT '$.equipo_num', desde DATETIME2(3) '$.desde', hasta DATETIME2(3) '$.hasta') j
-CROSS APPLY (
-  SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM red.LecturasInversor5Min l
-  WHERE l.equipo_num = j.equipo_num
-    AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, j.desde) AND l.instante < j.hasta
-    AND DATEADD(MINUTE, l.atraso_min, l.instante) >= j.desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < j.hasta
-  GROUP BY l.instante
-) t
-GROUP BY j.idx
-OPTION (MAX_GRANT_PERCENT = 10, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
+WHERE j.desde < j.hasta;
+${sqlPartir()}
+SELECT x.idx, SUM(x.seg) AS seg
+FROM (
+  SELECT k AS idx, seg FROM #a
+  UNION ALL
+  SELECT tr.k, t.seg
+  FROM #tr tr
+  JOIN #rg g ON g.k = tr.k
+  CROSS APPLY (SELECT l.instante, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
+               FROM red.LecturasInversor5Min l WITH (FORCESEEK)
+               WHERE l.equipo_num = tr.equipo_num AND l.instante >= tr.a AND l.instante < tr.b
+                 AND DATEADD(MINUTE, l.atraso_min, l.instante) >= g.ini AND DATEADD(MINUTE, l.atraso_min, l.instante) < g.fin
+               GROUP BY l.instante) t
+) x
+GROUP BY x.idx
+OPTION (MAX_GRANT_PERCENT = 10)`;
 
 // tipo_componente: el repuesto generico del que es variante (Repuestos absorbio TiposComponente); sin generico, su propio nombre.
 const SQL_REPUESTOS = `
@@ -311,24 +377,54 @@ LEFT JOIN sistema.Catalogos ev ON ev.catalogo_id = p.especialidad_id AND ev.cata
 WHERE p.personal_codigo IS NOT NULL AND p.activo = 1
 ORDER BY p.personal_codigo`;
 
+// Horas por CERO y linea de un rango. La linea es la del inversor (el menor de cada instante) -> caja -> sistema de transporte, hoy.
+// Una fila del resumen solo sirve si sus inversores estan hoy en la misma linea. Rango sin lecturas (purgado): planta.ResumenDiarioEquipo
+// (diario, no se purga) por fecha de Colombia; los dias enteros solos perderian el primer dia del rango.
 const SQL_HORAS_MES = `
-SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(t.seg) AS seg
-FROM planta.Equipos e
-JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
--- Una vez por instante: si dos inversores reportan el mismo CERO a la vez, MAX(seg_marcha). Una busqueda por CERO: casi no pide memoria (ver SQL_CICLOS).
-CROSS APPLY (
-  SELECT l.instante, MIN(l.inversor_num) AS inversor_num, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM red.LecturasInversor5Min l
-  WHERE l.equipo_num = e.equipo_num
-    AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
-    AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
-  GROUP BY l.instante
-) t
-LEFT JOIN red.Inversores iv ON iv.inversor_num = t.inversor_num
+SET NOCOUNT ON;
+IF NOT EXISTS (SELECT 1 FROM red.LecturasInversor5Min WHERE instante >= @mes_desde AND instante < @mes_hasta)
+BEGIN
+  SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
+  FROM planta.ResumenDiarioEquipo r
+  JOIN planta.Equipos e ON e.equipo_num = r.equipo_num
+  JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
+  LEFT JOIN red.Inversores iv ON iv.inversor_num = r.inversor_num
+  LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+  LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
+  WHERE r.fecha >= CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_desde) AS DATE) AND r.fecha < CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_hasta) AS DATE)
+  GROUP BY e.equipo_num, e.codigo, s.numero;
+  RETURN;
+END;
+
+SELECT iv.inversor_num, s.numero AS linea
+INTO #iv
+FROM red.Inversores iv
 LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
-GROUP BY e.equipo_num, e.codigo, s.numero
-OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
+LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte';
+
+SELECT 0 AS k, e.equipo_num, @mes_desde AS ini, @mes_hasta AS fin, DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AS desde, @mes_hasta AS tope
+INTO #rg
+FROM planta.Equipos e
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO';
+${sqlPartir(`ISNULL((SELECT CAST(i.linea AS INT) FROM #iv i WHERE i.inversor_num = r.inversor_num), -1) = ISNULL((SELECT CAST(i.linea AS INT) FROM #iv i WHERE i.inversor_num = r.inversor_min_num), -1)`)}
+SELECT e.equipo_num, e.codigo, iv.linea, SUM(x.seg) AS seg
+FROM (
+  SELECT equipo_num, inversor_num, seg FROM #a
+  UNION ALL
+  -- Una vez por instante: si dos inversores reportan el mismo CERO a la vez, MAX(seg_marcha).
+  SELECT tr.equipo_num, t.inversor_num, t.seg
+  FROM #tr tr
+  CROSS APPLY (SELECT l.instante, MIN(l.inversor_num) AS inversor_num, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
+               FROM red.LecturasInversor5Min l WITH (FORCESEEK)
+               WHERE l.equipo_num = tr.equipo_num AND l.instante >= tr.a AND l.instante < tr.b
+                 AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
+               GROUP BY l.instante) t
+) x
+JOIN planta.Equipos e ON e.equipo_num = x.equipo_num
+LEFT JOIN #iv iv ON iv.inversor_num = x.inversor_num
+GROUP BY e.equipo_num, e.codigo, iv.linea
+ORDER BY e.equipo_num, iv.linea
+OPTION (MAX_GRANT_PERCENT = 10)`;
 
 /** Ultimo instante del mes leido sin atraso (una busqueda por indice): casi siempre ya es la ultima llegada. */
 const SQL_ULTIMA_SIN_ATRASO = `
@@ -338,31 +434,25 @@ WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 
 /** Ultima llegada de la PLANTA (todos los equipos) dentro del mes [mes_desde, mes_hasta). */
 const SQL_ULTIMA_LLEGADA = `
 -- Las lecturas con atraso_min = 0 (llegada = instante) dan u0 con una sola busqueda por indice; las de atraso_min <> 0 solo pueden superarla
--- si su instante >= u0 - 32768 min (atraso_min es smallint). Sin lecturas atraso 0 en el mes se revisan todas. En dos pasos para que el plan sea paralelo.
+-- si su instante >= u0 - 32768 min (atraso_min es smallint) y solo se buscan en los dias que las tienen (#td). Las de inversor sin equipo no estan
+-- en el resumen: se buscan aparte. Sin lecturas de atraso 0 en el mes se revisa todo el mes.
 SET NOCOUNT ON;
 DECLARE @u0 DATETIME2(3) = (SELECT TOP 1 l.instante FROM red.LecturasInversor5Min l
                             WHERE l.instante >= @mes_desde AND l.instante < @mes_hasta AND l.atraso_min = 0 ORDER BY l.instante DESC);
 DECLARE @ini DATETIME2(3) = DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde);
 IF @u0 IS NOT NULL AND DATEADD(MINUTE, -32768, @u0) > @ini SET @ini = DATEADD(MINUTE, -32768, @u0);
+DECLARE @t0 DATE = CAST(@ini AS DATE), @t1 DATE = CAST(@mes_hasta AS DATE);
+${sqlDiasConAtraso('@t0', '@t1')}
 SELECT MAX(t.v) AS ultima
 FROM (SELECT @u0 AS v
       UNION ALL
-      SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante)) FROM red.LecturasInversor5Min l
+      SELECT MAX(DATEADD(MINUTE, l.atraso_min, l.instante))
+      FROM (SELECT equipo_num, a, b FROM #td UNION ALL SELECT NULL, @ini, @mes_hasta) d
+      CROSS APPLY (SELECT x.instante, x.atraso_min FROM red.LecturasInversor5Min x WHERE x.equipo_num = d.equipo_num AND x.instante >= d.a AND x.instante < d.b
+                   UNION ALL
+                   SELECT x.instante, x.atraso_min FROM red.LecturasInversor5Min x WHERE d.equipo_num IS NULL AND x.equipo_num IS NULL AND x.instante >= d.a AND x.instante < d.b) l
       WHERE l.atraso_min <> 0 AND l.instante >= @ini AND l.instante < @mes_hasta
-        AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) t
-OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
-
-// Mes sin lecturas (purgado): planta.ResumenDiarioEquipo (diario, no se purga) en lugar de ResumenMensualEquipo.
-const SQL_HORAS_RESUMEN = `
-SELECT e.equipo_num, e.codigo, s.numero AS linea, SUM(CAST(r.seg_marcha AS BIGINT)) AS seg
-FROM planta.ResumenDiarioEquipo r
-JOIN planta.Equipos e ON e.equipo_num = r.equipo_num
-JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-LEFT JOIN red.Inversores iv ON iv.inversor_num = r.inversor_num
-LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-LEFT JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
-WHERE r.fecha >= CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_desde) AS DATE) AND r.fecha < CAST(DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, @mes_hasta) AS DATE)
-GROUP BY e.equipo_num, e.codigo, s.numero`;
+        AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) t`;
 
 // linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que red.conexion_en_instante);
 // paro sin equipo (para la linea completa): la linea del propio paro.
@@ -398,21 +488,34 @@ WHERE c.es_falla = 1 AND c.activo = 1
 GROUP BY c.codigo, c.nombre
 ORDER BY COUNT(p.paro_id) DESC, c.nombre`;
 
-// Tendencia: horas de TODOS los CEROS por mes de Colombia en una sola consulta (una busqueda por CERO sobre el rango; el mes sale de la llegada - 5 h).
+// Tendencia: horas de TODOS los CEROS por mes de Colombia en una sola consulta (el mes sale de la llegada - 5 h). El dia 1 UTC reparte entre dos
+// meses: siempre de las lecturas. Un mes sin lecturas (purgado) no sale.
 const SQL_HORAS_TENDENCIA = `
-SELECT t.mes, SUM(t.seg) AS seg
+SET NOCOUNT ON;
+SELECT 0 AS k, e.equipo_num, @mes_desde AS ini, @mes_hasta AS fin, DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AS desde, @mes_hasta AS tope
+INTO #rg
 FROM planta.Equipos e
-JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO'
-CROSS APPLY (
-  SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, DATEADD(MINUTE, MIN(l.atraso_min), l.instante)), 23) AS mes, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
-  FROM red.LecturasInversor5Min l
-  WHERE l.equipo_num = e.equipo_num
-    AND l.instante >= DATEADD(MINUTE, -${MARGEN_ATRASO_MIN}, @mes_desde) AND l.instante < @mes_hasta
-    AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
-  GROUP BY l.instante
-) t
-GROUP BY t.mes
-OPTION (RECOMPILE, USE HINT('ENABLE_PARALLEL_PLAN_PREFERENCE'))`;
+JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'CERO';
+${sqlPartir('DAY(r.fecha) <> 1')}
+SELECT m.mes, m.seg
+FROM (
+  SELECT x.mes, SUM(x.seg) AS seg
+  FROM (
+    SELECT CONVERT(CHAR(7), fecha, 23) AS mes, seg FROM #a
+    UNION ALL
+    SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, DATEADD(MINUTE, t.atr, t.instante)), 23), t.seg
+    FROM #tr tr
+    CROSS APPLY (SELECT l.instante, MIN(l.atraso_min) AS atr, MAX(CAST(l.seg_marcha AS BIGINT)) AS seg
+                 FROM red.LecturasInversor5Min l WITH (FORCESEEK)
+                 WHERE l.equipo_num = tr.equipo_num AND l.instante >= tr.a AND l.instante < tr.b
+                   AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta
+                 GROUP BY l.instante) t
+  ) x
+  GROUP BY x.mes
+) m
+CROSS APPLY (SELECT DATEADD(HOUR, ${OFFSET_COLOMBIA_H}, CAST(m.mes + '-01' AS DATETIME2(3))) AS ini) r
+WHERE EXISTS (SELECT 1 FROM red.LecturasInversor5Min l WHERE l.instante >= r.ini AND l.instante < DATEADD(MONTH, 1, r.ini))
+OPTION (MAX_GRANT_PERCENT = 10)`;
 
 const SQL_FALLAS_MESES = `
 SELECT CONVERT(CHAR(7), DATEADD(HOUR, -${OFFSET_COLOMBIA_H}, p.inicio), 23) AS mes, COUNT(*) AS fallas
@@ -478,63 +581,10 @@ export async function mesCerrado(mes: string): Promise<boolean> {
 export const leerOrdenes = (desde: Date, hasta: Date) => consulta<FilaOrden>(SQL_ORDENES, { desde, hasta });
 export const leerRepuestos = (mesDesde: Date, mesHasta: Date) => consulta<FilaRepuestoBd>(SQL_REPUESTOS, { mes_desde: mesDesde, mes_hasta: mesHasta });
 export const leerPersonal = () => consulta<FilaPersonalBd>(SQL_PERSONAL, {});
-const CACHE_HORAS_MAX = 24;
-const cacheHoras = new Map<string, FilaHorasMes[]>();
-/** Vacia la cache de horas por mes cerrado (pruebas). */
-export const vaciarCacheHoras = () => cacheHoras.clear();
-
-/** Parte [desde, hasta) en tramos por mes de Colombia (cada mes empieza el dia 1 a las 05:00 UTC). */
-export function tramosPorMes(desde: Date, hasta: Date): { desde: Date; hasta: Date; mes: string | null }[] {
-  const col = new Date(desde.getTime() - OFFSET_COLOMBIA_H * 3_600_000);
-  let y = col.getUTCFullYear();
-  let m = col.getUTCMonth();
-  const inicioMes = (yy: number, mm: number) => new Date(Date.UTC(yy, mm, 1, OFFSET_COLOMBIA_H));
-  const tramos: { desde: Date; hasta: Date; mes: string | null }[] = [];
-  let cur = desde;
-  while (cur < hasta) {
-    const finMes = inicioMes(y, m + 1);
-    const fin = finMes < hasta ? finMes : hasta;
-    const completo = cur.getTime() === inicioMes(y, m).getTime() && fin.getTime() === finMes.getTime();
-    tramos.push({ desde: cur, hasta: fin, mes: completo ? `${new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7)}-01` : null });
-    cur = fin;
-    m += 1;
-    if (m > 11) { m = 0; y += 1; }
-  }
-  return tramos;
-}
-
-/** Un tramo; los meses completos y cerrados (compilados) se guardan en memoria (clave desde|hasta, hasta CACHE_HORAS_MAX). */
-async function horasTramo(t: { desde: Date; hasta: Date; mes: string | null }): Promise<FilaHorasMes[]> {
-  const clave = `${t.desde.toISOString()}|${t.hasta.toISOString()}`;
-  const guardado = cacheHoras.get(clave);
-  if (guardado) return guardado;
-  const f = await consulta<FilaHorasMes>(SQL_HORAS_MES, { mes_desde: t.desde, mes_hasta: t.hasta });
-  if (t.mes && (await mesCerrado(t.mes))) {
-    if (cacheHoras.size >= CACHE_HORAS_MAX) cacheHoras.delete(cacheHoras.keys().next().value as string);
-    cacheHoras.set(clave, f);
-  }
-  return f;
-}
-
-/** Suma por (CERO, linea): igual que una sola consulta, porque cada lectura cae en un solo tramo (por llegada). */
-function sumarTramos(partes: FilaHorasMes[][]): FilaHorasMes[] {
-  const acc = new Map<string, FilaHorasMes>();
-  for (const parte of partes) {
-    for (const r of parte) {
-      const k = `${r.equipo_num}|${r.linea ?? ''}`;
-      const a = acc.get(k);
-      if (a) a.seg = Number(a.seg) + Number(r.seg);
-      else acc.set(k, { ...r, seg: Number(r.seg) });
-    }
-  }
-  return [...acc.values()];
-}
-
-/** Horas de marcha del rango por CERO: de las lecturas (por meses; los cerrados en cache); si ya no estan (purgadas), de planta.ResumenDiarioEquipo por rango de fechas (hora de Colombia). */
+/** Horas de marcha del rango por CERO y linea (ver SQL_HORAS_MES). */
 export async function leerHorasMes(mesDesde: Date, mesHasta: Date): Promise<FilaHorasMes[]> {
-  const tramos = tramosPorMes(mesDesde, mesHasta);
-  const f = sumarTramos(await Promise.all(tramos.map(horasTramo)));
-  return f.length ? f : consulta<FilaHorasMes>(SQL_HORAS_RESUMEN, { mes_desde: mesDesde, mes_hasta: mesHasta });
+  const f = await consulta<FilaHorasMes>(SQL_HORAS_MES, { mes_desde: mesDesde, mes_hasta: mesHasta });
+  return f.map((r) => ({ ...r, seg: Number(r.seg) }));
 }
 /** `causa` (codigo de CausasParo) filtra las fallas; null = todas. */
 export const leerFallasMes = (mesDesde: Date, mesHasta: Date, causa: string | null = null) =>

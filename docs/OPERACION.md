@@ -43,7 +43,7 @@
   Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V096-20261222.bak` (1,2 GB; Express no admite `COMPRESSION`). Backend y frontend desplegados como siempre; `/health` conectada,
   rutas de Producción 401 sin sesión, paquete `index-DFvjiDnl.js`.
 - **22/12/2026 (F07, commit `44d5928`):** solo backend. Producción (jul–dic): primera lectura 2,6–3,8 s (antes 3,6–5,2 s) y con el mes en memoria 0,3–1,0 s; mes en curso 1,3 s. Respuesta idéntica en los 6 meses.
-  Variable nueva en el `.env` del servidor: `VX_PREPARAR_PRODUCCION=1` (prepara los 6 últimos meses terminados al arrancar y cada 9 min; quitarla y reiniciar lo desactiva).
+  La preparación de meses en memoria de este despliegue se retira: Producción lee del resumen diario.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

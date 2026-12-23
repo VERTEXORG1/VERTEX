@@ -16,7 +16,7 @@ const CORTE = D('2026-08-01T05:00:00Z');
 const ciclo = (extra: object = {}) => ({
   equipo_num: 153, codigo: 'CERO-001', prev_ultimo: null, n_reinicios: 0, primera: D('2026-07-01T19:05:00Z'),
   plan_cada_dias: 90, plan_cada_horas: null, plan_desde: D('2026-07-01T00:00:00Z'),
-  seg_ciclo: 360 * 3600, seg_7d: 70 * 3600, n_7d: 2016, pendientes: 0, ...extra,
+  seg_ciclo: 360 * 3600, pendientes: 0, ...extra,
 });
 const ubic = { equipo_num: 153, codigo: 'CERO-001', lugar_nombre: 'Línea 2', lugar_linea: 2, conn_linea_codigo: 'L2', caja_codigo: 'L2-C03', rol: 'BOMBA' };
 
@@ -68,7 +68,7 @@ describe('ciclo de un CERO', () => {
   });
 
   it('CERO parado la ultima semana pero con horas en el ciclo: SI hay fechaHoras', () => {
-    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-14T05:00:00Z'), seg_ciclo: 180 * 3600, seg_7d: 0, n_7d: 0 }), ubic, CORTE);
+    const c = calcularCero(ciclo({ prev_ultimo: D('2026-07-14T05:00:00Z'), seg_ciclo: 180 * 3600 }), ubic, CORTE);
     expect(c.ritmoHorasDia).toBe(10);
     expect(c.fechaHoras).not.toBeNull();
   });
@@ -155,12 +155,14 @@ describe('corte efectivo y horasCalendario', () => {
 });
 
 describe('SQL: un CERO cuenta una vez por instante (dos inversores)', () => {
-  it('SQL_CICLOS y SQL_HORAS_MES usan CROSS APPLY/subconsulta con MAX(seg_marcha) por l.instante', async () => {
+  it('toda suma de seg_marcha de las lecturas agrupa con MAX por l.instante', async () => {
     const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../mantenimiento.repository.ts', import.meta.url), 'utf8'));
-    // ciclos: subconsulta por CERO (i.equipo_num) agrupada por instante, MAX de segundos y MIN de atraso
-    expect(src).toMatch(/SELECT l\.instante, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg, MIN\(l\.atraso_min\) AS atr\s+FROM red\.LecturasInversor5Min l\s+WHERE l\.equipo_num = i\.equipo_num[\s\S]*?GROUP BY l\.instante/);
-    // horas del mes: CROSS APPLY por CERO, MAX por instante
-    expect(src).toMatch(/CROSS APPLY \(\s+SELECT l\.instante, MIN\(l\.inversor_num\) AS inversor_num, MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg\s+FROM red\.LecturasInversor5Min l\s+WHERE l\.equipo_num = e\.equipo_num[\s\S]*?GROUP BY l\.instante/);
+    // ciclos, horas por orden, por mes y tendencia: cada lectura de seg_marcha toma el MAX por l.instante
+    const lecturas = src.match(/SELECT l\.instante, [^\n]*MAX\(CAST\(l\.seg_marcha AS BIGINT\)\) AS seg[^\n]*\s+FROM red\.LecturasInversor5Min l[\s\S]*?GROUP BY l\.instante/g);
+    expect(lecturas).toHaveLength(4);
+    expect(src.match(/CAST\(l\.seg_marcha/g)).toHaveLength(4);
+    // del resumen diario solo la marcha ya sin doble conteo
+    expect(src).toContain('CAST(r.seg_marcha_unica AS BIGINT)');
     // nunca se suma seg_marcha sin agrupar por instante
     expect(src).not.toMatch(/SUM\(CAST\(l\.seg_marcha/);
   });

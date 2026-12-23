@@ -14,6 +14,8 @@ GO
 --   @diferencias OUTPUT  numero de diferencias.
 -- Tolerancias (ConfiguracionSistema): RESUMEN_CONTROL_TOL_SEG (60 s de marcha), RESUMEN_CONTROL_TOL_KWH (0,05 kWh); las demas
 --   cifras (arranques, fallas, alarmas, muestras, piezas, reconexiones, seg_sin_red) deben ser iguales; m2 con 0,01.
+--   seg_marcha_unica, inversor_min_num y lecturas_tarde (V098): igualdad exacta, sin tolerancia; NULL solo es igual a NULL
+--   (un dia anterior a V098 sin rellenar aparece como DIFIERE).
 -- Devuelve el conjunto de diferencias: tabla (EQUIPO|CAJA), fecha, llave (equipo_num|caja_num), motivo (FALTA_EN_RESUMEN |
 --   SOBRA_EN_RESUMEN | DIFIERE), campo, resumen, detalle.
 -- BANDEJA: NO se deja aviso en la Bandeja. dbo.vw_Bandeja es una vista sobre tablas viejas con llaves guid (CambiosEstado exige
@@ -75,6 +77,16 @@ BEGIN
         ('muestras',   CAST(r.muestras AS decimal(18, 3)),   CAST(c.muestras AS decimal(18, 3)),   CAST(0 AS decimal(18, 3)))
     ) v (campo, resumen, detalle, tol)
     WHERE ABS(v.resumen - v.detalle) > v.tol;
+    -- V098: igualdad exacta y NULL-segura (EXCEPT trata NULL = NULL)
+    INSERT INTO @dif (tabla, fecha, llave, motivo, campo, resumen, detalle)
+    SELECT 'EQUIPO', c.fecha, c.equipo_num, 'DIFIERE', v.campo, v.resumen, v.detalle
+    FROM #ce c JOIN #re r ON r.fecha = c.fecha AND r.equipo_num = c.equipo_num
+    CROSS APPLY (VALUES
+        ('seg_marcha_unica', CAST(r.seg_marcha_unica AS decimal(18, 3)), CAST(c.seg_marcha_unica AS decimal(18, 3))),
+        ('inversor_min_num', CAST(r.inversor_min_num AS decimal(18, 3)), CAST(c.inversor_min_num AS decimal(18, 3))),
+        ('lecturas_tarde',   CAST(r.lecturas_tarde AS decimal(18, 3)),   CAST(c.lecturas_tarde AS decimal(18, 3)))
+    ) v (campo, resumen, detalle)
+    WHERE EXISTS (SELECT v.resumen EXCEPT SELECT v.detalle);
 
     -- ---------- Cajas ----------
     SELECT * INTO #cc FROM planta.calcular_resumen_diario_caja(@desde, @hasta) c WHERE EXISTS (SELECT 1 FROM #dias_caja z WHERE z.fecha = c.fecha);
