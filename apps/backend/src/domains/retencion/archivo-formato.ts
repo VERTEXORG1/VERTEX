@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { StringDecoder } from 'node:string_decoder';
 
 /*
  * Formato del archivo del mes (F07 · S2 · etapa 4, decisiones 12 y 14).
@@ -76,51 +76,111 @@ function campos(linea: string): string[] {
   return salida;
 }
 
+/* Funciones por línea del formato: las comparten la versión en memoria y la versión en flujo. */
+
+export const lineasCabecera = (mes: string, linea: number | null): string[] => [
+  `VERTEX-ARCHIVO-MENSUAL;${VERSION_FORMATO}`,
+  `mes;${mes}`,
+  `linea;${linea ?? 'planta'}`,
+  `escalas;${ESCALAS}`,
+];
+export const lineaTabla = (nombre: string, filas: number, columnas: string[]) => ['tabla', nombre, 'filas', String(filas), ...columnas].join(';');
+export const lineaFila = (columnas: string[], fila: Record<string, unknown>) => columnas.map((c) => codificar(fila[c])).join(';');
+export const lineaFin = (total: number) => `fin;${total}`;
+
+export type Evento = { tipo: 'tabla'; nombre: string; columnas: string[] } | { tipo: 'fila'; valores: Valor[] };
+
+/** Lee el archivo línea a línea y aplica todas las validaciones; `cerrar()` al terminar */
+export class LectorArchivo {
+  version = '';
+  mes = '';
+  /** null = archivo de planta */
+  linea: number | null = null;
+  escalas = '';
+  private numero = 0;
+  private total = 0;
+  private terminado = false;
+  private tabla = { nombre: '', columnas: [] as string[], filas: 0, leidas: 0 };
+
+  leerLinea(texto: string): Evento | null {
+    if (this.terminado) return null;
+    const i = this.numero++;
+    if (i === 0) {
+      const [marca, version] = campos(texto);
+      if (marca !== 'VERTEX-ARCHIVO-MENSUAL' || version !== VERSION_FORMATO) throw new Error('El archivo no es un archivo mensual de VERTEX en formato ' + VERSION_FORMATO);
+      this.version = version;
+    } else if (i === 1) this.mes = campos(texto)[1];
+    else if (i === 2) {
+      const l = campos(texto)[1];
+      this.linea = l === 'planta' ? null : Number(l);
+    } else if (i === 3) this.escalas = texto.slice('escalas;'.length);
+    else if (this.tabla.leidas < this.tabla.filas) {
+      const { nombre, columnas } = this.tabla;
+      const k = ++this.tabla.leidas;
+      const f = campos(texto);
+      if (f.length !== columnas.length) throw new Error(`Tabla ${nombre}: fila ${k} con ${f.length} campos (se esperaban ${columnas.length})`);
+      return { tipo: 'fila', valores: f.map(decodificar) };
+    } else {
+      const c = campos(texto);
+      if (c[0] === 'fin') {
+        if (Number(c[1]) !== this.total) throw new Error(`El archivo dice ${c[1]} filas y trae ${this.total}`);
+        this.terminado = true;
+        return null;
+      }
+      if (c[0] !== 'tabla') throw new Error(`Línea ${i + 1}: se esperaba «tabla»`);
+      this.tabla = { nombre: c[1], columnas: c.slice(4), filas: Number(c[3]), leidas: 0 };
+      this.total += this.tabla.filas;
+      return { tipo: 'tabla', nombre: this.tabla.nombre, columnas: this.tabla.columnas };
+    }
+    return null;
+  }
+
+  cerrar() {
+    if (!this.terminado) throw new Error('El archivo está incompleto (falta «fin»)');
+  }
+}
+
+/**
+ * Trozos de bytes → grupos de líneas. Separa SOLO por «\n» y no corta caracteres
+ * UTF-8 partidos entre dos trozos (readline también cortaría en «\r» y otros separadores).
+ */
+export async function* partirLineas(trozos: AsyncIterable<Buffer> | Iterable<Buffer>): AsyncGenerator<string[]> {
+  const utf8 = new StringDecoder('utf8');
+  let resto = '';
+  for await (const trozo of trozos) {
+    const partes = (resto + utf8.write(trozo)).split('\n');
+    resto = partes.pop() as string;
+    yield partes;
+  }
+  resto += utf8.end();
+  if (resto !== '') yield [resto];
+}
+
 export function serializar(mes: string, linea: number | null, tablas: { nombre: string; columnas: string[]; filas: Record<string, unknown>[] }[]): string {
-  const lineas = [`VERTEX-ARCHIVO-MENSUAL;${VERSION_FORMATO}`, `mes;${mes}`, `linea;${linea ?? 'planta'}`, `escalas;${ESCALAS}`];
+  const lineas = lineasCabecera(mes, linea);
   let total = 0;
   for (const t of tablas) {
-    lineas.push(['tabla', t.nombre, 'filas', String(t.filas.length), ...t.columnas].join(';'));
-    for (const f of t.filas) lineas.push(t.columnas.map((c) => codificar(f[c])).join(';'));
+    lineas.push(lineaTabla(t.nombre, t.filas.length, t.columnas));
+    for (const f of t.filas) lineas.push(lineaFila(t.columnas, f));
     total += t.filas.length;
   }
-  lineas.push(`fin;${total}`);
+  lineas.push(lineaFin(total));
   return lineas.join('\n') + '\n';
 }
 
 export function leer(texto: string): ContenidoArchivo {
   const ls = texto.split('\n');
   if (ls[ls.length - 1] === '') ls.pop();
-  const [marca, version] = campos(ls[0] ?? '');
-  if (marca !== 'VERTEX-ARCHIVO-MENSUAL' || version !== VERSION_FORMATO) throw new Error('El archivo no es un archivo mensual de VERTEX en formato ' + VERSION_FORMATO);
-  const mes = campos(ls[1])[1];
-  const lin = campos(ls[2])[1];
-  const escalas = ls[3].slice('escalas;'.length);
+  const lector = new LectorArchivo();
   const tablas: TablaArchivo[] = [];
-  let i = 4;
-  let total = 0;
-  while (i < ls.length) {
-    const c = campos(ls[i]);
-    if (c[0] === 'fin') {
-      if (Number(c[1]) !== total) throw new Error(`El archivo dice ${c[1]} filas y trae ${total}`);
-      return { version, mes, linea: lin === 'planta' ? null : Number(lin), escalas, tablas };
-    }
-    if (c[0] !== 'tabla') throw new Error(`Línea ${i + 1}: se esperaba «tabla»`);
-    const n = Number(c[3]);
-    const columnas = c.slice(4);
-    const filas: Valor[][] = [];
-    for (let k = 0; k < n; k++) {
-      const f = campos(ls[i + 1 + k] ?? '');
-      if (f.length !== columnas.length) throw new Error(`Tabla ${c[1]}: fila ${k + 1} con ${f.length} campos (se esperaban ${columnas.length})`);
-      filas.push(f.map(decodificar));
-    }
-    tablas.push({ nombre: c[1], columnas, filas });
-    total += n;
-    i += 1 + n;
+  for (const l of ls) {
+    const e = lector.leerLinea(l);
+    if (e?.tipo === 'tabla') tablas.push({ nombre: e.nombre, columnas: e.columnas, filas: [] });
+    else if (e?.tipo === 'fila') tablas[tablas.length - 1].filas.push(e.valores);
   }
-  throw new Error('El archivo está incompleto (falta «fin»)');
+  lector.cerrar();
+  return { version: lector.version, mes: lector.mes, linea: lector.linea, escalas: lector.escalas, tablas };
 }
 
-export const comprimir = (texto: string): Buffer => gzipSync(Buffer.from(texto, 'utf8'), { level: 9 });
-export const descomprimir = (datos: Buffer): string => gunzipSync(datos).toString('utf8');
+export const NIVEL_GZIP = 9;
 export const huella = (datos: Buffer): Buffer => createHash('sha256').update(datos).digest();

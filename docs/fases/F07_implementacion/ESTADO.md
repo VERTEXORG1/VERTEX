@@ -5,7 +5,33 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 25.ª) · limpieza desplegada; respaldo V101 y cierre de mes
+## Siguiente conversación (23/12/2026, 26.ª) · cierre de mes en el servidor
+**Estado:** consulta de lotes hecha y desplegada (`5f3d271`; detalle en la 25.ª, abajo). Push al día.
+**Tarea: plan APROBADO por el usuario el 23/12; se ejecuta sin repetir las cuatro líneas.** Dejar funcionando el cierre de mes en el servidor y probarlo con noviembre y Drive real, **sin purgar**. Opus directo, sin agentes, 50–70 mil tokens.
+**Archivos:** `database/scripts/crear_login_retencion.sql`; `apps/backend/src/domains/retencion/` (`cierre.service.ts`, `retencion.service.ts`, `retencion.db.ts`, `drive.ts`); `docs/OPERACION.md` (servidor). Acceso SSH en la memoria.
+**Visto en el servidor el 23/12 (solo lectura):**
+- Procedimientos de `retencion` ya están. Faltan: login `vertex_retencion`; en `/opt/vertex/apps/backend/.env`, `RETENCION_DIR`, `RETENCION_DB_USER`, `RETENCION_DB_PASSWORD`, `RCLONE_REMOTO`; la carpeta de archivos.
+- El servicio `vertex` corre con el usuario `vertex`, que no tiene `rclone.conf` (iría en `/opt/vertex/.config/rclone/`); los remotos `vertex-drive:`, `drive:` y `drive-cifrado:` son de root. Drive: 12,4 GB libres; disco: 21 GB libres.
+- `VERTEX_DEMO` registra copia DRIVE verificada de noviembre (5 archivos), pero es de la prueba en el PC: `vertex-drive:VERTEX_cierres` no existe. Al cerrar de nuevo se exporta otra vez y esas copias se invalidan.
+**Pasos:**
+1. Local: en el guion del login, cambiar `dbcreator` (puede borrar cualquier base, también `VERTEX_REAL`) por `CREATE ANY DATABASE`; si el login ya existe, quitarle `dbcreator`. Comprobar en `VERTEX_V2` que la restauración de prueba crea y borra su base temporal con ese permiso.
+2. Servidor: crear el login (**la clave la escribe el usuario**: darle el comando; no pedirla por el chat ni mostrarla), variables del `.env`, carpeta privada del usuario `vertex` y `rclone.conf` solo con `vertex-drive` (600). El usuario sabe que así VERTEX también puede ver `VERTEX-respaldos`.
+3. Reiniciar `vertex` (corte de segundos) y comprobar `/health`.
+4. **El usuario** pulsa «Cerrar mes» de noviembre en Administración › Cierres; Opus vigila el avance y la memoria.
+5. Comprobar 5 archivos en Drive con su huella y restauración con 0 diferencias. Queda COMPILADO «en espera de copias» (CORREO_1, CORREO_2 y USB, a mano). Julio–octubre siguen sin cerrar.
+6. Anotar en `OPERACION.md`; commit con «aprobado», push con orden expresa.
+**Avance (23/12, 26.ª):** paso 1 HECHO: guion sin `dbcreator` (con `CREATE ANY DATABASE` y enlace del usuario huérfano), login local cambiado; restauración de noviembre en `VERTEX_V2`: 1.218.708 filas, 419 conceptos, 0 diferencias.
+Paso 2 a medias: listos `/opt/vertex/retencion` (700), `rclone.conf` de `vertex` (600, solo `vertex-drive`), `RETENCION_DIR` y `RCLONE_REMOTO` en el `.env`; falta la clave (la escribe el usuario con `/root/vertex-retencion/clave_retencion.sh`). `vertex` sin reiniciar.
+**Memoria (con el «sí» del usuario):** el cierre cargaba cada archivo entero (1.250 MB; el servicio tiene `MemoryMax=400M`). Ahora exporta y restaura por partes, mismo formato: pico 253 MB en local con noviembre, 0 diferencias y contenido idéntico al del código anterior; `tsc` limpio y 35 pruebas de `retencion` en verde.
+Backend desplegado en el servidor y `vertex` reiniciado; allá, el archivo de planta (518.888 filas) se exporta en 30 s con pico de 141 MB bajo el tope de 400 MB.
+**HECHO (23/12, 13:31–13:40):** pasos 1–5. Clave puesta y cierre de noviembre pulsado por el usuario; 5 archivos en Drive con huella correcta (relectura aparte) y restauración independiente con 0 diferencias. Detalle en `OPERACION.md`.
+**Commit** hecho con «aprobado» (23/12); sin push. **Falta:** las copias a mano (CORREO_1, CORREO_2, USB).
+**Pendiente del «sí» (pedido del usuario, 23/12):** pantalla Cierres mensuales: chulo solo en lo ejecutado de verdad en ese mes. (1) «Archivo por línea» y «Drive» solo si los archivos existen en este servidor; (2) al pulsar «Cerrar mes» se quitan y vuelven uno a uno;
+(3) «Restauración de prueba» con chulo al dar 0 diferencias (hoy, solo al archivar); (4) selector de mes (hoy solo el más reciente), con imagen antes de programar. Causa: la base copiada del PC trajo las marcas del ensayo del 17/12.
+**No se hace:** purga (antes hay que comprobar que los números no cambian sin el detalle), pantallas, `VERTEX_REAL`.
+**Después, cada una con su «sí»:** respaldo local en V101 y su copia en Drive (una sola vez; reemplaza al V100); mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
+
+## (anterior) Siguiente conversación (23/12/2026, 25.ª) · limpieza desplegada; respaldo V101 y cierre de mes
 **Estado:** limpieza B, C y D HECHA y desplegada (`bb0c76a`), con «está bien» del usuario; detalle en `LIMPIEZA_2026-12-23.md`. `VERTEX_V2` y `VERTEX_DEMO` en V101; `VERTEX_REAL` no se tocó. Detalle en `OPERACION.md`.
 **Comprobado:** `tsc` de backend y frontend sin errores. Pruebas: frontend 513 y backend 667 (la caída intermitente de abajo obliga a repetir ese archivo solo). Rutas con los 7 usuarios: 137 de 139; las otras 2 son la carga SAP de los ingenieros de mantenimiento (400 donde el guion espera 403; igual antes de V101).
 **Sin probar:** rutas de Administración contra la base real (no hay usuario de prueba administrador).
@@ -17,7 +43,7 @@
    - Las fórmulas del detalle son copia de `calcular_corrida_por_cero`, `calcular_corrida_en_vivo` y `totales_corrida`: si cambia una, cambiar la otra.
    - **Servidor:** lista de 26–49 s a 0,2–0,3 s; detalle de los lotes largos (179 y 180) de 6,5–7,2 s a 1,1–1,9 s; lote 271 de 1,2 a 0,4 s; en curso 0,2 s. Mismas cifras en los 5. En el PC local los tiempos varían mucho (poca memoria libre; un pico de 44 s con 3 a la vez): medir en el servidor.
    - Idea pendiente: mostrar al instante lo último visto y actualizar por detrás (frontend, con su «sí»).
-2. Cierre de mes en el servidor: pasos en la 23.ª, abajo.
+2. Cierre de mes en el servidor: pasos en la 26.ª, arriba.
 3. Respaldo local en V101 (reemplaza al V100) y su copia en Drive, después de esos cambios y una sola vez.
 4. Auditoría y Gráficas, con el usuario.
 Push al día, incluido este archivo.

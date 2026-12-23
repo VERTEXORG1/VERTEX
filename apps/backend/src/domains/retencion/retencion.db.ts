@@ -4,7 +4,7 @@ import { traducir } from '../admin-planta/admin-planta.db';
 
 /*
  * La restauración de prueba crea y borra una base temporal: eso exige un login aparte con
- * permiso dbcreator (RETENCION_DB_USER / RETENCION_DB_PASSWORD). El usuario normal de la
+ * permiso CREATE ANY DATABASE (RETENCION_DB_USER / RETENCION_DB_PASSWORD). El usuario normal de la
  * aplicación nunca tiene ese poder. Sin esas variables se usa la conexión global (pruebas).
  */
 const contexto = new AsyncLocalStorage<sql.ConnectionPool>();

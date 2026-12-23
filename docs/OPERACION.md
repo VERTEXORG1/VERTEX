@@ -55,6 +55,10 @@
   3.016 a 264 MB. Respaldo `VERTEX_V2-V100-20261222.bak` subido a `vertex-drive:VERTEX-respaldos/VERTEX_V2/` (`rclone check`: 0 diferencias); borrada allí la huella suelta de V094.
 - **23/12/2026 (F07, commit `bb0c76a`, push `7793d82..bb0c76a`):** limpieza B, C y D. Backend y frontend, sin `npm ci`; paquete `index-Dnnh7GLR.js`, `/health` con la base conectada. V101 en `VERTEX_DEMO` después del código: 52 objetos menos,
   68 tablas, 0 dependencias rotas. 18 rutas comparadas antes y después: iguales (el árbol solo cambia su hora). Sin respaldo previo: no toca tablas ni datos; reversa desde git. `VERTEX_REAL` no se tocó.
+- **23/12/2026 (F07, cierre de mes en el servidor):** login `vertex_retencion` en `VERTEX_DEMO` con `CREATE ANY DATABASE` (sin `dbcreator`: no puede tocar `VERTEX_DEMO` ni `VERTEX_REAL`); la clave la puso el usuario con
+  `/root/vertex-retencion/clave_retencion.sh` (se repite si se pierde: cambia la clave, la guarda en el `.env` y reinicia `vertex`). Archivos en `/opt/vertex/retencion` (700) y `rclone.conf` propio de `vertex` (600, solo `vertex-drive`).
+  Backend: el cierre exporta y restaura por partes (antes 1.250 MB; `MemoryMax=400M`). Noviembre cerrado por el usuario en ~9 min, pico de 155 MB: 5 archivos en `vertex-drive:VERTEX_cierres/2026-11` con la misma huella
+  que la base y el disco; restauración independiente: 1.218.708 filas, 0 diferencias. Queda COMPILADO, en espera de CORREO_1, CORREO_2 y USB. Sin purga. Cada operación de rclone tarda ~1 min (sin investigar).
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
@@ -88,6 +92,8 @@ Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example
 | `SEED_DB_USER`, `SEED_DB_PASSWORD` | Solo `npm run seed:mediciones`: login de escritura creado con `database/scripts/04_crear_login_seed.sql` |
 | `JWT_SECRET` | Obligatorio. Generar con `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
 | `JWT_EXPIRES_IN` | `8h` |
+| `RETENCION_DIR`, `RCLONE_REMOTO` | Cierre de mes: carpeta de los archivos y destino en Drive (por defecto `./retencion` y `vertex-drive:VERTEX_cierres`) |
+| `RETENCION_DB_USER`, `RETENCION_DB_PASSWORD` | Cierre de mes: login de la restauración de prueba (`database/scripts/crear_login_retencion.sql`) |
 | `CORS_ORIGIN` | `http://localhost:5273` (lista separada por comas) |
 
 **`apps/frontend/.env`**

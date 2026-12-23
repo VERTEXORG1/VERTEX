@@ -1,10 +1,11 @@
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from 'mssql';
 import { convertirValor, tipoMssql } from '../carga-masiva';
-import { codificar, comprimir, decodificar, descomprimir, huella, leer, serializar } from '../archivo-formato';
+import { codificar, decodificar, huella, leer, partirLineas, serializar } from '../archivo-formato';
 
 type Fila = Record<string, unknown>;
 const res = (...sets: Fila[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
@@ -16,7 +17,10 @@ vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
 }));
 vi.mock('../retencion.db', () => ({ consultar, cargaMasiva, conLoginRetencion: (fn: () => Promise<unknown>) => fn() }));
 
-import { exportarMes, primerDia, reimportar, restaurarYComparar } from '../retencion.service';
+import { exportarLinea, exportarMes, primerDia, reimportar, restaurarYComparar } from '../retencion.service';
+
+const comprimir = (texto: string) => gzipSync(Buffer.from(texto, 'utf8'), { level: 9 });
+const descomprimir = (datos: Buffer) => gunzipSync(datos).toString('utf8');
 
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 
@@ -72,11 +76,25 @@ const respuestaColumnas = (texto: string, params: unknown[][] = []) => {
 };
 
 describe('reimportar', () => {
-  beforeEach(() => { consultar.mockReset(); cargaMasiva.mockReset(); });
+  let dir: string;
+  beforeEach(async () => {
+    consultar.mockReset();
+    cargaMasiva.mockReset();
+    dir = await mkdtemp(join(tmpdir(), 'vx-rei-'));
+  });
+  afterEach(async () => rm(dir, { recursive: true, force: true }));
+  const enDisco = async (datos: Buffer) => {
+    const ruta = join(dir, 'a.csv.gz');
+    await writeFile(ruta, datos);
+    return ruta;
+  };
+  const conColumnas = () => consultar.mockImplementation(async (t: string, p: unknown[][]) => respuestaColumnas(t, p) ?? { recordset: [], columnas: [] });
+  const nodos = (n: number) => Array.from({ length: n }, (_, i) => ({ instante: `2025-02-10T00:00:${String(i % 60).padStart(2, '0')}`, caja_num: 1 }));
+  const archivoNodos = (n: number) => serializar('2025-02-01', null, [{ nombre: 'LecturasNodo5Min', columnas: ['instante', 'caja_num'], filas: nodos(n) }]);
 
   it('no reimporta si la huella no coincide', async () => {
     const gz = comprimir(serializar('2025-02-01', 1, []));
-    await expect(reimportar('VERTEX_RESTAURA_X', gz, Buffer.alloc(32))).rejects.toThrow(/huella/);
+    await expect(reimportar('VERTEX_RESTAURA_X', await enDisco(gz), Buffer.alloc(32))).rejects.toThrow(/huella/);
     expect(consultar).not.toHaveBeenCalled();
   });
 
@@ -84,7 +102,7 @@ describe('reimportar', () => {
     consultar.mockImplementation(async (t: string, p: unknown[][]) => respuestaColumnas(t, p) ?? { recordset: [], columnas: [] });
     const filas = Array.from({ length: 501 }, (_, i) => ({ instante: `2025-02-10T00:00:${String(i % 60).padStart(2, '0')}`, caja_num: 1 }));
     const gz = comprimir(serializar('2025-02-01', null, [{ nombre: 'LecturasNodo5Min', columnas: ['instante', 'caja_num'], filas }]));
-    const r = await reimportar('VERTEX_RESTAURA_X', gz, huella(gz));
+    const r = await reimportar('VERTEX_RESTAURA_X', await enDisco(gz), huella(gz));
     expect(r).toEqual({ linea: null, filas: 501 });
     expect(cargaMasiva).toHaveBeenCalledTimes(1);
     const tabla = cargaMasiva.mock.calls[0][0];
@@ -96,11 +114,71 @@ describe('reimportar', () => {
 
   it('rechaza tablas que no son de detalle', async () => {
     const gz = comprimir(serializar('2025-02-01', null, [{ nombre: 'Usuarios', columnas: ['a'], filas: [{ a: 1 }] }]));
-    await expect(reimportar('VERTEX_RESTAURA_X', gz, huella(gz))).rejects.toThrow(/desconocida/);
+    await expect(reimportar('VERTEX_RESTAURA_X', await enDisco(gz), huella(gz))).rejects.toThrow(/desconocida/);
+  });
+
+  it('con la huella alterada no carga nada, aunque el archivo sea válido', async () => {
+    conColumnas();
+    const gz = comprimir(archivoNodos(10));
+    const otra = huella(comprimir(archivoNodos(11)));
+    await expect(reimportar('VERTEX_RESTAURA_X', await enDisco(gz), otra)).rejects.toThrow(/huella/);
+    expect(consultar).not.toHaveBeenCalled();
+    expect(cargaMasiva).not.toHaveBeenCalled();
+  });
+
+  it('rechaza un archivo truncado sin «fin» y uno con el total cambiado', async () => {
+    conColumnas();
+    for (const [texto, error] of [[archivoNodos(3).replace(/fin;3\n$/, ''), /incompleto/], [archivoNodos(3).replace('fin;3', 'fin;4'), /4 filas/]] as const) {
+      const gz = comprimir(texto);
+      await expect(reimportar('VERTEX_RESTAURA_X', await enDisco(gz), huella(gz))).rejects.toThrow(error);
+    }
+  });
+
+  it('carga más de 5.000 filas en lotes de 5.000', async () => {
+    conColumnas();
+    const gz = comprimir(archivoNodos(12_001));
+    const r = await reimportar('VERTEX_RESTAURA_X', await enDisco(gz), huella(gz));
+    expect(r.filas).toBe(12_001);
+    expect(cargaMasiva.mock.calls.map((x) => x[0].rows.length)).toEqual([5000, 5000, 2001]);
+  });
+
+  it('separa solo por «\\n» y no corta caracteres partidos entre trozos', async () => {
+    const texto = 'año;ñandú\r\u2028 €\n😀 fin\nsin salto';
+    const bytes = Buffer.from(texto, 'utf8');
+    for (const paso of [1, 2, 3, 5]) {
+      const trozos = Array.from({ length: Math.ceil(bytes.length / paso) }, (_, i) => bytes.subarray(i * paso, (i + 1) * paso));
+      const lineas: string[] = [];
+      for await (const grupo of partirLineas(trozos)) lineas.push(...grupo);
+      expect(lineas, `trozos de ${paso}`).toEqual(texto.split('\n'));
+    }
   });
 });
 
+const DATOS_BASE = (): Record<string, Fila[]> => ({
+  LecturasInversor5Min: [{ instante: new Date('2025-02-10T00:00:00Z'), inversor_num: 1 }, { instante: new Date('2025-02-10T00:05:00Z'), inversor_num: 1 }],
+  LecturasNodo5Min: [{ instante: new Date('2025-02-10T00:00:00Z'), caja_num: 7, bssid: Buffer.from('a1b2c3d4e5f6', 'hex') }],
+  BloquesEstado: [],
+});
+const COLUMNAS_BASE: Record<string, string[]> = {
+  LecturasInversor5Min: ['instante', 'inversor_num'],
+  LecturasNodo5Min: ['instante', 'caja_num', 'bssid'],
+  BloquesEstado: ['inicio'],
+};
+/** Conteo o filas de una tabla de detalle en [@mes, @sig); el inversor solo tiene datos en la línea 1 */
+function responderDetalle(texto: string, params: unknown[][], datos: Record<string, Fila[]>, columnas = COLUMNAS_BASE) {
+  const tabla = /FROM (?:red|planta)\.(\w+) x/.exec(texto)?.[1];
+  if (!tabla) return { recordset: [], columnas: [] };
+  const [desde, hasta] = [params[0][2] as Date, params[1][2] as Date];
+  const filas = texto.includes('l.numero IS NULL') ? [] : datos[tabla].filter((f) => {
+    const t = (f.instante ?? f.inicio) as Date;
+    return t >= desde && t < hasta;
+  });
+  if (texto.startsWith('SELECT COUNT_BIG(*)')) return { recordset: [{ filas: String(filas.length) }], columnas: ['filas'] };
+  return { recordset: filas, columnas: columnas[tabla] };
+}
+
 describe('exportar y restaurar (con base simulada)', () => {
+  let datos: Record<string, Fila[]>;
   let dir: string;
   // Base simulada: una línea con 2 lecturas del inversor y 1 de nodo; la base temporal recibe los INSERT
   let temporal: Record<string, number>;
@@ -108,6 +186,7 @@ describe('exportar y restaurar (con base simulada)', () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'vx-ret-'));
     temporal = {};
+    datos = DATOS_BASE();
     ejecutarSp.mockReset();
     consultar.mockReset();
     cargaMasiva.mockReset();
@@ -121,10 +200,7 @@ describe('exportar y restaurar (con base simulada)', () => {
       if (texto.startsWith('SELECT DB_ID(')) return { recordset: [{ id: null }], columnas: ['id'] };
       if (texto.includes('CHECKSUM_AGG')) return { recordset: [{ filas: 0, suma: 0 }], columnas: ['filas', 'suma'] };
       if (texto.startsWith('SELECT DISTINCT l.numero')) return { recordset: [{ linea: 1 }], columnas: ['linea'] };
-      if (texto.includes('FROM red.LecturasInversor5Min x') && texto.includes('l.numero = @linea'))
-        return { recordset: [{ instante: new Date('2025-02-10T00:00:00Z'), inversor_num: 1 }, { instante: new Date('2025-02-10T00:05:00Z'), inversor_num: 1 }], columnas: ['instante', 'inversor_num'] };
-      if (texto.includes('FROM red.LecturasNodo5Min x')) return { recordset: [{ instante: new Date('2025-02-10T00:00:00Z'), caja_num: 7, bssid: Buffer.from('a1b2c3d4e5f6', 'hex') }], columnas: ['instante', 'caja_num', 'bssid'] };
-      return { recordset: [], columnas: [] };
+      return responderDetalle(texto, params, datos);
     });
     let id = 0;
     ejecutarSp.mockImplementation(async (nombre: string) => {
@@ -180,6 +256,56 @@ describe('exportar y restaurar (con base simulada)', () => {
     await expect(comparar()).rejects.toThrow(/ya existe/);
     const textos = consultar.mock.calls.map((c) => c[0] as string);
     expect(textos.some((t) => /CREATE DATABASE|DROP DATABASE/.test(t))).toBe(false);
+  });
+
+  it('el archivo descomprimido es igual byte a byte al serializado y vuelve con los mismos valores', async () => {
+    const raro = 'a;b\\c\\N\nd\re — año ñ 😀'.repeat(7);
+    const filas: Fila[] = Array.from({ length: 6000 }, (_, i) => ({
+      instante: new Date(Date.UTC(2025, 1, 1 + (i % 28), 0, 0, Math.floor(i / 28) % 60)),
+      caja_num: i % 3 === 0 ? null : 7,
+      bssid: Buffer.from('a1b2c3d4e5f6', 'hex'),
+      nota: `${i} ${raro}`,
+    })).sort((a, b) => a.instante.getTime() - b.instante.getTime());
+    datos.LecturasNodo5Min = filas;
+    const columnas = { ...COLUMNAS_BASE, LecturasNodo5Min: ['instante', 'caja_num', 'bssid', 'nota'] };
+    const sim = [...COLUMNAS_SIM.LecturasNodo5Min];
+    COLUMNAS_SIM.LecturasNodo5Min = [...sim, col('nota', 'nvarchar', { max_length: -1 })];
+    try {
+      consultar.mockImplementation(async (t: string, p: unknown[][]) => respuestaColumnas(t, p) ?? responderDetalle(t, p, datos, columnas));
+      const a = await exportarLinea('2025-02', null, dir);
+      const gz = await readFile(a.ruta);
+      expect(a).toMatchObject({ filas: 6000, tamano: gz.length, huella: huella(gz), tablas: ['LecturasNodo5Min'] });
+      expect(gunzipSync(gz).equals(Buffer.from(serializar('2025-02-01', null, [
+        { nombre: 'LecturasInversor5Min', columnas: columnas.LecturasInversor5Min, filas: [] },
+        { nombre: 'LecturasNodo5Min', columnas: columnas.LecturasNodo5Min, filas },
+        { nombre: 'BloquesEstado', columnas: columnas.BloquesEstado, filas: [] },
+      ]), 'utf8'))).toBe(true);
+      expect(await readdir(dir)).toEqual([a.nombre]);
+      expect(await reimportar('VERTEX_RESTAURA_X', a.ruta, a.huella)).toEqual({ linea: null, filas: 6000 });
+      const cargadas = cargaMasiva.mock.calls.flatMap((x) => [...x[0].rows] as unknown[][]);
+      expect(cargadas).toEqual(filas.map((f) => [f.instante, f.caja_num, f.bssid, f.nota]));
+    } finally {
+      COLUMNAS_SIM.LecturasNodo5Min = sim;
+    }
+  });
+
+  it('si las filas escritas no coinciden con el conteo falla sin dejar archivo ni temporal', async () => {
+    const original = consultar.getMockImplementation()!;
+    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
+      texto.startsWith('SELECT COUNT_BIG(*) AS filas FROM red.LecturasInversor5Min')
+        ? { recordset: [{ filas: '3' }], columnas: ['filas'] }
+        : original(texto, ...resto));
+    await expect(exportarLinea('2025-02', 1, dir)).rejects.toThrow(/contaron 3 filas y se escribieron 2/);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('una línea sin filas se escribe; la planta sin filas no, y devuelve filas 0', async () => {
+    datos = { LecturasInversor5Min: [], LecturasNodo5Min: [], BloquesEstado: [] };
+    const l = await exportarLinea('2025-02', 1, dir);
+    const p = await exportarLinea('2025-02', null, dir);
+    expect([l.filas, p.filas, p.tablas]).toEqual([0, 0, []]);
+    expect(await readdir(dir)).toEqual([l.nombre]);
+    expect(descomprimir(await readFile(l.ruta))).toBe(serializar('2025-02-01', 1, [{ nombre: 'LecturasInversor5Min', columnas: ['instante', 'inversor_num'], filas: [] }]));
   });
 
   it('una copia alterada detiene la restauración', async () => {

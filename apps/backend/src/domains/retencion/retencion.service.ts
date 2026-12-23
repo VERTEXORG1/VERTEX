@@ -1,9 +1,23 @@
-import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { type FileHandle, mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pipeline as encadenar } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip, createGzip } from 'node:zlib';
 import sql from 'mssql';
 import { ejecutarSp } from '../admin-planta/admin-planta.db';
-import { comprimir, descomprimir, huella, leer, serializar, VERSION_FORMATO } from './archivo-formato';
+import {
+  LectorArchivo,
+  lineaFila,
+  lineaFin,
+  lineasCabecera,
+  lineaTabla,
+  NIVEL_GZIP,
+  partirLineas,
+  type Valor,
+  VERSION_FORMATO,
+} from './archivo-formato';
 import { armarTabla, type ColumnaDestino, SQL_COLUMNAS_DESTINO } from './carga-masiva';
 import { cargaMasiva, conLoginRetencion, consultar } from './retencion.db';
 
@@ -60,14 +74,46 @@ export async function lineasDelMes(mes: string): Promise<number[]> {
   return r.recordset.map((f) => Number(f.linea));
 }
 
-async function filasTabla(mes: string, tabla: (typeof TABLAS)[number], linea: number | null) {
+type Tabla = (typeof TABLAS)[number];
+
+/** Filas de una tabla en [@mes, @sig): `seleccion` = x.* o el conteo */
+function consultaTabla(seleccion: string, tabla: Tabla, linea: number | null, desde: Date, hasta: Date, orden = '') {
   const where = `x.${tabla.tiempo} >= @mes AND x.${tabla.tiempo} < @sig${tabla.filtro}`;
   const texto = tabla.porLinea
-    ? `SELECT x.* FROM ${tabla.esquema}.${tabla.nombre} x ${UNION_LINEA} WHERE ${where} AND ${linea === null ? 'l.numero IS NULL' : 'l.numero = @linea'} ORDER BY x.${tabla.tiempo}`
-    : `SELECT x.* FROM ${tabla.esquema}.${tabla.nombre} x WHERE ${where} ORDER BY x.${tabla.tiempo}`;
-  const params = parametrosMes(mes);
+    ? `SELECT ${seleccion} FROM ${tabla.esquema}.${tabla.nombre} x ${UNION_LINEA} WHERE ${where} AND ${linea === null ? 'l.numero IS NULL' : 'l.numero = @linea'}${orden}`
+    : `SELECT ${seleccion} FROM ${tabla.esquema}.${tabla.nombre} x WHERE ${where}${orden}`;
+  const params: Param[] = [
+    ['mes', sql.DateTime2(0), desde],
+    ['sig', sql.DateTime2(0), hasta],
+  ];
   if (linea !== null) params.push(['linea', sql.Int, linea]);
   return consultar(texto, params);
+}
+
+const DIA_MS = 86_400_000;
+const LINEAS_POR_BLOQUE = 1_000;
+
+/** Texto del archivo por bloques: las filas se consultan día a día para no tener el mes en memoria */
+async function* textoArchivo(mes: string, linea: number | null, tablas: { tabla: Tabla; filas: number }[]): AsyncGenerator<Buffer> {
+  const bloque = (lineas: string[]) => Buffer.from(lineas.join('\n') + '\n', 'utf8');
+  const [desde, hasta] = parametrosMes(mes).map((p) => (p[2] as Date).getTime());
+  yield bloque(lineasCabecera(`${mes}-01`, linea));
+  let total = 0;
+  for (const { tabla, filas } of tablas) {
+    let escritas = 0;
+    for (let d = desde; d < hasta; d += DIA_MS) {
+      const r = await consultaTabla('x.*', tabla, linea, new Date(d), new Date(d + DIA_MS), ` ORDER BY x.${tabla.tiempo}`);
+      // las columnas salen de la consulta, también con 0 filas
+      if (d === desde) yield bloque([lineaTabla(tabla.nombre, filas, r.columnas)]);
+      for (let i = 0; i < r.recordset.length; i += LINEAS_POR_BLOQUE) {
+        yield bloque(r.recordset.slice(i, i + LINEAS_POR_BLOQUE).map((f) => lineaFila(r.columnas, f)));
+      }
+      escritas += r.recordset.length;
+    }
+    if (escritas !== filas) throw new Error(`Tabla ${tabla.nombre}: se contaron ${filas} filas y se escribieron ${escritas}`);
+    total += escritas;
+  }
+  yield bloque([lineaFin(total)]);
 }
 
 export interface ArchivoExportado {
@@ -80,31 +126,53 @@ export interface ArchivoExportado {
   tablas: string[];
 }
 
-/** Arma y guarda en disco el archivo de una línea (o de planta con null) */
+/** Arma y guarda en disco el archivo de una línea (o de planta con null), en flujo */
 export async function exportarLinea(mes: string, linea: number | null, dir: string): Promise<ArchivoExportado> {
-  const tablas = [];
-  for (const t of TABLAS) {
-    if (linea !== null && !t.porLinea) continue;
-    const r = await filasTabla(mes, t, linea);
-    tablas.push({ nombre: t.nombre, columnas: r.columnas, filas: r.recordset });
+  const [desde, hasta] = parametrosMes(mes).map((p) => p[2] as Date);
+  const tablas: { tabla: Tabla; filas: number }[] = [];
+  for (const tabla of TABLAS) {
+    if (linea !== null && !tabla.porLinea) continue;
+    const r = await consultaTabla('COUNT_BIG(*) AS filas', tabla, linea, desde, hasta);
+    tablas.push({ tabla, filas: Number(r.recordset[0]?.filas ?? 0) });
   }
-  const datos = comprimir(serializar(`${mes}-01`, linea, tablas));
   const nombre = `VERTEX_${mes.replace('-', '')}_${linea === null ? 'planta' : `L${linea}`}_${VERSION_FORMATO}.csv.gz`;
-  const filas = tablas.reduce((s, t) => s + t.filas.length, 0);
+  const filas = tablas.reduce((s, t) => s + t.filas, 0);
   const ruta = join(dir, nombre);
+  const temporal = `${ruta}.${randomBytes(4).toString('hex')}.tmp`;
   // sin detalle de planta no se escribe archivo (no quedaría registrado)
-  if (linea !== null || filas > 0) {
-    await mkdir(dir, { recursive: true });
-    await writeFile(ruta, datos);
+  const escribir = linea !== null || filas > 0;
+  const hash = createHash('sha256');
+  let tamano = 0;
+  let destino: FileHandle | null = null;
+  try {
+    if (escribir) {
+      await mkdir(dir, { recursive: true });
+      destino = await open(temporal, 'wx');
+    }
+    await pipeline(textoArchivo(mes, linea, tablas), createGzip({ level: NIVEL_GZIP }), async (fuente: AsyncIterable<Buffer>) => {
+      for await (const trozo of fuente) {
+        hash.update(trozo);
+        tamano += trozo.length;
+        await destino?.writeFile(trozo);
+      }
+    });
+    if (destino) {
+      await destino.close();
+      destino = null;
+      await rename(temporal, ruta);
+    }
+  } finally {
+    await destino?.close();
+    await rm(temporal, { force: true });
   }
   return {
     linea,
     nombre,
     ruta,
-    huella: huella(datos),
-    tamano: datos.length,
+    huella: hash.digest(),
+    tamano,
     filas,
-    tablas: tablas.filter((t) => t.filas.length > 0).map((t) => t.nombre),
+    tablas: tablas.filter((t) => t.filas > 0).map((t) => t.tabla.nombre),
   };
 }
 
@@ -153,25 +221,51 @@ async function borrarBaseTemporal(nombre: string) {
   await consultar(`IF DB_ID(N'${nombre}') IS NOT NULL BEGIN ALTER DATABASE [${nombre}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${nombre}]; END`);
 }
 
-const LOTE_CARGA = 50_000;
+const LOTE_CARGA = 5_000;
 
-/** Descomprime, verifica la huella y reimporta un archivo en la base temporal */
-export async function reimportar(base: string, datos: Buffer, huellaEsperada: Buffer) {
+/** SHA-256 de un archivo leído en flujo */
+async function huellaArchivo(ruta: string): Promise<Buffer> {
+  const hash = createHash('sha256');
+  for await (const trozo of createReadStream(ruta)) hash.update(trozo as Buffer);
+  return hash.digest();
+}
+
+/** Verifica la huella y, en flujo, descomprime y reimporta un archivo en la base temporal */
+export async function reimportar(base: string, ruta: string, huellaEsperada: Buffer) {
   if (!NOMBRE_TEMPORAL.test(base)) throw new Error('Nombre de base temporal no permitido');
-  if (!huella(datos).equals(huellaEsperada)) throw new Error('La huella del archivo no coincide con la registrada');
-  const contenido = leer(descomprimir(datos));
+  if (!(await huellaArchivo(ruta)).equals(huellaEsperada)) throw new Error('La huella del archivo no coincide con la registrada');
+  const lector = new LectorArchivo();
+  let actual: { nombreCompleto: string; columnas: string[]; destino: ColumnaDestino[] } | null = null;
+  let lote: Valor[][] = [];
   let filas = 0;
-  for (const t of contenido.tablas) {
-    const def = TABLAS.find((x) => x.nombre.toLowerCase() === t.nombre.toLowerCase());
-    if (!def) throw new Error(`Tabla desconocida en el archivo: ${t.nombre}`);
-    const nombreCompleto = `[${base}].${def.esquema}.[${def.nombre}]`;
-    const destino = (await consultar(SQL_COLUMNAS_DESTINO(base), [['obj', sql.NVarChar(300), nombreCompleto]])).recordset as unknown as ColumnaDestino[];
-    for (let i = 0; i < t.filas.length; i += LOTE_CARGA) {
-      await cargaMasiva(armarTabla(nombreCompleto, t.columnas, destino, t.filas.slice(i, i + LOTE_CARGA)));
+  const cargarLote = async () => {
+    if (!actual || lote.length === 0) return;
+    await cargaMasiva(armarTabla(actual.nombreCompleto, actual.columnas, actual.destino, lote));
+    filas += lote.length;
+    lote = [];
+  };
+  const descomprimido = createGunzip();
+  // los errores de lectura o de gzip destruyen `descomprimido` y saltan en el `for await`
+  encadenar(createReadStream(ruta), descomprimido, () => {});
+  for await (const lineas of partirLineas(descomprimido)) {
+    for (const linea of lineas) {
+      const e = lector.leerLinea(linea);
+      if (e?.tipo === 'fila') {
+        lote.push(e.valores);
+        if (lote.length === LOTE_CARGA) await cargarLote();
+      } else if (e?.tipo === 'tabla') {
+        await cargarLote();
+        const def = TABLAS.find((x) => x.nombre.toLowerCase() === e.nombre.toLowerCase());
+        if (!def) throw new Error(`Tabla desconocida en el archivo: ${e.nombre}`);
+        const nombreCompleto = `[${base}].${def.esquema}.[${def.nombre}]`;
+        const destino = (await consultar(SQL_COLUMNAS_DESTINO(base), [['obj', sql.NVarChar(300), nombreCompleto]])).recordset as unknown as ColumnaDestino[];
+        actual = { nombreCompleto, columnas: e.columnas, destino };
+      }
     }
-    filas += t.filas.length;
   }
-  return { linea: contenido.linea, filas };
+  await cargarLote();
+  lector.cerrar();
+  return { linea: lector.linea, filas };
 }
 
 /**
@@ -192,9 +286,9 @@ async function restaurarYCompararEnSesion(mes: string, archivos: { ruta: string;
     let filas = 0;
     for (const a of archivos) {
       for (const copia of a.copias ?? []) {
-        if (!huella(await readFile(copia)).equals(a.huella)) throw new Error(`La copia ${copia} no coincide con la huella registrada`);
+        if (!(await huellaArchivo(copia)).equals(a.huella)) throw new Error(`La copia ${copia} no coincide con la huella registrada`);
       }
-      filas += (await reimportar(base, await readFile(a.copias?.[0] ?? a.ruta), a.huella)).filas;
+      filas += (await reimportar(base, a.copias?.[0] ?? a.ruta, a.huella)).filas;
     }
     // Por `consultar` (no ejecutarSp) para que corra en el login de retención, dueño de la base temporal
     const r = await consultar('EXEC retencion.comparar_restauracion @mes = @mes, @base_temporal = @base_temporal', [
