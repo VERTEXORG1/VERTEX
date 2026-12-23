@@ -6,9 +6,6 @@ export const AMBITOS: Record<Ambito, string> = { C: 'CERO', K: 'Caja', L: 'Líne
 
 /** 5 = 5 min, h = hora, d = día (día Colombia). Con 5 min se devuelven solo las últimas 48 h del rango (nota). */
 export type Agregacion = '5' | 'h' | 'd';
-export const AGREGACIONES: Record<Agregacion, string> = { '5': '5 min', h: 'Hora', d: 'Día' };
-
-export type Operacion = 'avg' | 'max' | 'min' | 'sum' | 'last';
 
 export type VariableId =
   | 'corr' | 'corrp' | 'frec' | 'fref' | 'pot' | 'volt' | 'busdc' | 'par' | 'sobre' | 'tdis' | 'kwh' | 'marcha' | 'arr'
@@ -77,11 +74,4 @@ export interface VistaGuardada {
   desde: string | null;
   hasta: string | null;
   creada: string;
-}
-
-export interface VistaNueva {
-  nombre: string;
-  j: VistaJson;
-  desde: string;
-  hasta: string;
 }

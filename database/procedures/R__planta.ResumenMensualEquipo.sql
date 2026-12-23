@@ -4,7 +4,7 @@ GO
 
 -- ============================================================
 -- R__planta.ResumenMensualEquipo.sql  (F07, esquema v2; V075/V076)
--- ResumenMensualToma/Equipo -> planta.ResumenMensualEquipo (sobre planta.ResumenDiarioEquipo); ResumenMensualNodo -> planta.ResumenMensualCaja (sobre planta.ResumenDiarioCaja).
+-- ResumenMensualToma/Equipo -> planta.ResumenMensualEquipo (sobre planta.ResumenDiarioEquipo).
 -- No hay tabla mensual: la granularidad guardada es diaria y el mes se agrega al consultar (dias UTC, mes = dia 1 del mes de la fecha). Paros, ordenes, horas-hombre y repuestos
 -- ya no se guardan por mes (se consultan en bandeja.Paros / mantenimiento.Intervenciones, que no se purgan). Re-ejecutable.
 -- ============================================================
@@ -17,12 +17,4 @@ SELECT mes = DATEFROMPARTS(YEAR(r.fecha), MONTH(r.fecha), 1), r.equipo_num, r.in
        min_mantenimiento = SUM(CAST(r.min_mantenimiento AS INT)), min_sin_datos = SUM(CAST(r.min_sin_datos AS INT)), dias = COUNT(*)
 FROM planta.ResumenDiarioEquipo r
 GROUP BY DATEFROMPARTS(YEAR(r.fecha), MONTH(r.fecha), 1), r.equipo_num, r.inversor_num;
-GO
-CREATE OR ALTER VIEW planta.ResumenMensualCaja AS
-SELECT mes = DATEFROMPARTS(YEAR(r.fecha), MONTH(r.fecha), 1), r.caja_num,
-       piezas = SUM(CAST(r.piezas AS BIGINT)), m2 = SUM(r.m2), perdida = SUM(CAST(r.perdida AS BIGINT)), obstruido_s = SUM(r.obstruido_s),
-       rssi_min = MIN(r.rssi_min), reconexiones = SUM(CAST(r.reconexiones AS BIGINT)), seg_sin_red = SUM(CAST(r.seg_sin_red AS BIGINT)),
-       muestras = SUM(CAST(r.muestras AS INT)), dias = COUNT(*)
-FROM planta.ResumenDiarioCaja r
-GROUP BY DATEFROMPARTS(YEAR(r.fecha), MONTH(r.fecha), 1), r.caja_num;
 GO

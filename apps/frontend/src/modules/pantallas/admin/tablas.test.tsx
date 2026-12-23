@@ -64,14 +64,10 @@ describe('Administración › Tablas', () => {
     expect(await screen.findByText('Sin filas · vacía permitida')).toBeTruthy();
   });
 
-  it('fuera de Parametros Editar y Agregar están deshabilitados', async () => {
+  it('fuera de Parametros, una tabla sin editor no muestra botones', async () => {
     montar();
     await screen.findByText('INV-1');
-    for (const n of ['+ Agregar', 'Editar', 'Guardar']) {
-      const b = screen.getByRole('button', { name: n });
-      expect((b as HTMLButtonElement).disabled).toBe(true);
-      expect(b.getAttribute('title')).toBe('Tanda siguiente');
-    }
+    for (const n of ['+ Agregar', 'Editar', 'Guardar']) expect(screen.queryByRole('button', { name: n })).toBeNull();
   });
 
   it('Parametros: vigentes, historial y POST de la vigencia', async () => {
@@ -154,12 +150,10 @@ describe('Administración › Tablas · edición 2c-1', () => {
     });
   });
 
-  it('botones según edición: H con Editar deshabilitado y title, VAE activo', async () => {
+  it('botones según edición: H sin Editar, VAE activo', async () => {
     montar('CostosUnitarios');
-    const ed = await screen.findByRole('button', { name: 'Editar' });
-    expect((ed as HTMLButtonElement).disabled).toBe(true);
-    expect(ed.getAttribute('title')).toBe('Historial inmutable: solo se agrega; la fila nueva cierra la vigente');
     expect(await screen.findByRole('button', { name: '+ Agregar vigencia' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
     cleanup();
     montar('Secciones');
     expect((await screen.findByRole('button', { name: 'Editar' }) as HTMLButtonElement).disabled).toBe(false);

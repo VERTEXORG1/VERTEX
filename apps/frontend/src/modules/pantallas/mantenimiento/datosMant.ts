@@ -13,20 +13,12 @@ export const claveMes = (i: number, anio = 2026): string => `${anio}-${String(i 
 export const BANCO_DE_GRUPO: Partial<Record<GrupoMapa, ClaveBanco>> = { B1: 'BANCO_1', B2: 'BANCO_2', DISP: 'DISPONIBLES' };
 /** Tope de seguridad por grupo (el mapa dibuja todos los CEROS, 12 por renglón) */
 export const MAX_POR_GRUPO = 200;
-/** CEROS por renglón del mapa de desgaste */
-export const POR_RENGLON = 12;
 
 export const frac = (a: number | null, b: number | null): number | null => (a == null || b == null || !(b > 0) ? null : a / b);
 
 /** CERO de la vista: solo el de la selección global si existe en los datos; sin elección no se escoge ninguno */
 export function ceroPorDefecto(ceros: CicloCero[], global: string | null): string | null {
   return global && ceros.some((c) => c.cero === global) ? global : null;
-}
-
-/** Rango real de horasCiclo de los CEROS con línea; null si no hay ninguno con dato */
-export function rangoHoras(ceros: CicloCero[]): [number, number] | null {
-  const hs = ceros.filter((c) => c.linea != null && c.horasCiclo != null).map((c) => c.horasCiclo as number);
-  return hs.length ? [Math.min(...hs), Math.max(...hs)] : null;
 }
 
 /** Fecha con que se ordena y se muestra una orden: inicio, fin o la que pidió SAP */

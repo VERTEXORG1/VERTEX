@@ -265,15 +265,6 @@ export function useSeleccion(): SeleccionCtx {
   return v;
 }
 
-/** Mes completo de un día (AAAA-MM-DD); si es el mes de las fechas iniciales (último con datos), termina donde termina esa regla */
-export function mesDeDia(dia: string, inicial: RangoDias): RangoDias {
-  const [a, m] = dia.split('-').map(Number);
-  const mes = dia.slice(0, 7);
-  if (inicial.desde.slice(0, 7) === mes) return { desde: inicial.desde, hasta: inicial.hasta };
-  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  return { desde: `${mes}-01`, hasta: `${mes}-${String(ultimo).padStart(2, '0')}` };
-}
-
 export const NOMBRE_BANCO: Record<ClaveBanco, string> = { BANCO_1: 'Banco 1', BANCO_2: 'Banco 2', DISPONIBLES: 'Disponibles' };
 
 /** «Línea 1 › CERO-011 › Tramo 3» (vacío si no hay selección) */

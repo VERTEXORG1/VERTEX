@@ -81,10 +81,6 @@ function FichaNodo({ k, apagada = false, onCerrar }: { k: NodoRed; apagada?: boo
             <dt>Fuente 110→5 V</dt><dd>—</dd>
           </dl>
         </section>
-        <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="btn" disabled title="Pendiente: Planta no abre una caja por código">Ver la caja</button>
-          <button type="button" className="btn" disabled title="Pendiente: sin ruta en el backend">Programar nodo</button>
-        </div>
       </div>
     </aside>
   );

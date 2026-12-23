@@ -108,14 +108,12 @@ describe('Energía y costos (boceto con datos reales)', () => {
 });
 
 describe('Menú «Equipos»', () => {
-  it('lista CEROS, tramos y otros sin datos (conteo 0 y «—»), soportes deshabilitado; desmarcar baja el total y atenúa el ventilador', () => {
+  it('lista CEROS, tramos y otros sin datos (conteo 0 y «—»), desmarcar baja el total y atenúa el ventilador', () => {
     const { container } = vista();
     fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     const panel = document.querySelector('.enpanel')!;
     expect(panel.textContent).toContain('CEROS 51.948,6 kWh');
     expect(panel.textContent).toContain('Tramos de correa 0—');
-    expect(panel.textContent).toContain('Soportes 0sin dato');
-    expect(panel.querySelector('[title="Aún no hay soportes en el modelo de datos"]')).not.toBeNull();
     expect(panel.querySelector('.entot')!.textContent).toContain('1.948,6 kWh');
     fireEvent.click(document.querySelector('[data-eopen="CERO"]')!);
     fireEvent.click(document.querySelector('[data-eeq="CERO:CERO-021"]')!);

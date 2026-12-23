@@ -5,7 +5,7 @@ import type { CicloCero, OrdenMant, RespuestaCargaSap, RespuestaKpi, RespuestaMa
 import { MantenimientoVista } from '../PantallaMantenimiento';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { CargaSap } from './CargaSap';
-import { ceroPorDefecto, consultaFia, rangoHoras } from './datosMant';
+import { ceroPorDefecto, consultaFia } from './datosMant';
 
 const m = vi.hoisted(() => ({ subirOrdenesSap: vi.fn(), leerSesion: vi.fn() }));
 vi.mock('./mant.service', async (orig) => ({ ...(await orig<object>()), subirOrdenesSap: m.subirOrdenesSap }));
@@ -455,8 +455,6 @@ describe('acciones y ayudas', () => {
     expect(ceroPorDefecto(DATOS.ceros, null)).toBeNull();
     expect(ceroPorDefecto(DATOS.ceros, 'CERO-999')).toBeNull();
     expect(ceroPorDefecto(DATOS.ceros, 'CERO-050')).toBe('CERO-050');
-    expect(rangoHoras(DATOS.ceros)).toEqual([300, 700]);
-    expect(rangoHoras([])).toBeNull();
     expect(consultaFia('mes', 5, 2026, null, '').kpi).toEqual({ desde: '2026-12-01T05:00:00.000Z', hasta: '2027-01-01T05:00:00.000Z' });
   });
 });

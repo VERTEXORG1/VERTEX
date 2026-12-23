@@ -3,13 +3,13 @@ SET ANSI_NULLS ON;
 GO
 
 -- ============================================================
--- R__retencion.listar_compilaciones.sql  (y graficas.guardar_grafica_mensual / graficas.obtener_grafica_mensual)  (F07, esquema v2; requiere V059)
+-- R__retencion.listar_compilaciones.sql  (y graficas.guardar_grafica_mensual)  (F07, esquema v2; requiere V059)
 -- retencion.listar_compilaciones: un mes por fila (la fila tipo COMPILACION de retencion.ArchivosMensuales), el mas reciente primero. Columnas como la vieja + planta_num:
 --   mes, estado, filas_detalle (= ArchivosDetalle.filas), filas_resumen, compilado_utc, purgado_utc, filas_purgadas, graficas, lineas_con_grafica (numeros de Sistemas), archivado_en,
 --   filas_ancha, filas_nodo, archivos (DATOS_5MIN), copias_verificadas, copias_requeridas.
 -- graficas.guardar_grafica_mensual @mes, @linea (Sistemas.numero), @svg [, @planta_num]: inserta/reemplaza la grafica MENSUAL (graficas.GraficasGuardadas tipo MENSUAL), comprimida (svg NULL).
 --   50400 datos invalidos / linea inexistente; 50404 mes no compilado; 50409 mes PURGADO. Devuelve mes, linea, generada_utc (= creada_en), bytes. @planta_id -> @planta_num.
--- graficas.obtener_grafica_mensual @mes, @linea [, @planta_num]: mes, linea, svg (descomprimido), generada_utc. Re-ejecutable.
+-- Re-ejecutable.
 -- ============================================================
 CREATE OR ALTER PROCEDURE retencion.listar_compilaciones
 AS
@@ -68,22 +68,5 @@ BEGIN
         INSERT INTO graficas.GraficasGuardadas (tipo, mes, sistema_id, svg, svg_comprimido, creada_en) VALUES ('MENSUAL', @mes, @sistema_id, NULL, @zip, @ahora);
     COMMIT TRANSACTION;
     SELECT @mes AS mes, @linea AS linea, @ahora AS generada_utc, DATALENGTH(@svg) AS bytes;
-END
-GO
-
-CREATE OR ALTER PROCEDURE graficas.obtener_grafica_mensual
-    @mes   DATE,
-    @linea INT,
-    @planta_num TINYINT = NULL
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT TOP (1) g.mes, s.numero AS linea,
-           COALESCE(g.svg, CAST(DECOMPRESS(g.svg_comprimido) AS NVARCHAR(MAX))) AS svg, g.creada_en AS generada_utc
-    FROM graficas.GraficasGuardadas g
-    JOIN planta.Sistemas s ON s.sistema_id = g.sistema_id
-    JOIN planta.Secciones sc ON sc.seccion_id = s.seccion_id
-    WHERE g.tipo = 'MENSUAL' AND g.mes = DATEFROMPARTS(YEAR(@mes), MONTH(@mes), 1) AND s.numero = @linea AND (@planta_num IS NULL OR sc.planta_num = @planta_num)
-    ORDER BY sc.planta_num;
 END
 GO

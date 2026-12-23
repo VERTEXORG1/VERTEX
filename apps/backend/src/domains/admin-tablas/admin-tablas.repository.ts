@@ -361,7 +361,3 @@ export async function abrirTransaccion(): Promise<TransaccionSp> {
     },
   };
 }
-
-/** Solo para pruebas: texto del SQL fijo de filas editables y de opciones */
-export const SQL_FILAS_EDITABLES_TEST = SQL_FILAS_EDITABLES;
-export const SQL_OPCIONES_TEST = SQL_OPCIONES;

@@ -15,4 +15,3 @@ export const esEnteroPositivo = (valor: unknown, max?: number): boolean => enter
 
 /** Limites de los tipos SQL de las llaves v2 */
 export const MAX_SMALLINT = 32_767;
-export const MAX_TINYINT = 255;

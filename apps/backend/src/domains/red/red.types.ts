@@ -1,8 +1,7 @@
 /* Copia literal de apps/frontend/src/contracts/red.ts (contrato fijado por el orquestador, 12/12/2026). */
 
-/** Umbrales del boceto (PARAM_NODO): señal débil < −75 dBm; meta −67 dBm */
+/** Umbrales del boceto (PARAM_NODO): señal débil < −75 dBm */
 export const RSSI_DEBIL = -75;
-export const RSSI_META = -67;
 
 export type EstadoNodo = 'ok' | 'debil' | 'sin';
 

@@ -3,11 +3,9 @@ import { diaCol, diaColIso } from '../comun/tiempo';
 
 export const LCOLV = ['', '#2BE0F0', '#FFEB3B', '#B28CFF', '#F6B83C', '#FF6FA8', '#FF8A4C'];
 export const SUBS_PROD: [string, string][] = [['editar', 'Programa'], ['flujo', 'Flujo'], ['cal', 'Calendario']];
-export const PENDIENTE = 'Pendiente: sin ruta en el backend';
 export const MAX_FILAS = 500;
 const MESES_NOMBRE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-export const EJEMPLO_PROG = 'Línea\tProducto\tFormato\tDesde\tHasta\tm² meta\tPiezas/min\n1\tKalahari Beige\t60×60\t2026-12-01\t2026-12-20\t25350\t42\n2\tTravertino Avorio\t45×90\t2026-12-01\t2026-12-31\t34440\t30\n4\tRústico Gris\t50×50\t2026-12-01\t2026-12-15\t22800\t56\n3\tPizarra Negra\t30×60\t2026-12-16\t2026-12-31\t18000\t60\n6\tMadera Roble\t20×120\t2026-12-03\t2026-12-31\t21900\t48';
 
 export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 export const fx = (n: number | null | undefined, d = 0): string => (n == null || Number.isNaN(Number(n)) ? '—' : Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }));
@@ -42,11 +40,6 @@ export function seisFilas(R: RespuestaProduccion): FilaFlujo[] {
   return [1, 2, 3, 4, 5, 6].map((n) => R.flujo.filas.find((f) => f.linea === n) ?? {
     linea: n, estadoCalendario: 'APAGADA_PROGRAMA', activa: false, ppm: null, formato: null, lote: null, m2: null, m2Total: null, kwh: null, kwhPorM2: null,
   });
-}
-
-/** Mayor m² total de las filas (≥ 1): la barra de m² de 250 px se escala a él */
-export function maxM2(filas: FilaFlujo[]): number {
-  return Math.max(1, ...filas.map((f) => f.m2Total ?? 0));
 }
 
 /** Línea a resaltar: la elegida; si no, la del lote que contiene el CERO elegido; si no, null */

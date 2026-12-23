@@ -68,26 +68,6 @@ export async function subirOrdenesSap(archivo: File, confirmar: 0 | 1): Promise<
   return { guardado: !!b.guardado, encontradas: b.encontradas ?? [], reconocidas: b.reconocidas ?? [], faltan: b.faltan ?? [], errores: b.errores ?? [], filas: b.filas ?? [], avisos: b.avisos ?? [] };
 }
 
-/** Descarga plantilla_ordenes_SAP.xlsx con la sesión (blob) */
-export async function descargarPlantillaSap(): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}/api/mantenimiento/ordenes/sap/plantilla`, { headers: cabeceraAuth() });
-  } catch {
-    throw new ErrorTemporal(NETWORK_ERROR);
-  }
-  if (!res.ok) {
-    const b = (await res.json().catch(() => null)) as { mensaje?: string; error?: string } | null;
-    throw errorDeRespuesta(res.status, b?.mensaje || b?.error || 'No se pudo descargar la plantilla');
-  }
-  const url = URL.createObjectURL(await res.blob());
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'plantilla_ordenes_SAP.xlsx';
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export interface RepNuevo { fila: number; codigo: string; nombre: string; precio: number; unidad?: string }
 export interface RepCambiado { fila: number; codigo: string; nombre: string; precioActual: number; precioNuevo: number }
 export interface RespuestaHojaRepuestos {

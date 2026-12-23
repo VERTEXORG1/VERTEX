@@ -137,7 +137,7 @@ describe('Red y nodos (boceto con datos reales)', () => {
     expect(r.container.querySelector('.rdRes')).toBeNull();
   });
 
-  it('ficha del nodo al clic en el nodo: datos de la base y «—» donde el contrato no trae; botones pendientes deshabilitados', () => {
+  it('ficha del nodo al clic en el nodo: datos de la base y «—» donde el contrato no trae; sin botones pendientes', () => {
     const r = vista();
     expect(r.container.querySelector('.rdDrawer')).toBeNull();
     fireEvent.click(r.container.querySelector('g.tm[data-red="2"]')!);
@@ -150,8 +150,7 @@ describe('Red y nodos (boceto con datos reales)', () => {
     expect(dd('Firmware')).toBe('—');
     expect(dd('Errores Modbus')).toBe('—');
     expect(dd('Reinicios')).toBe('0 · último: —');
-    expect((f.querySelector('button.btn') as HTMLButtonElement).disabled).toBe(true);
-    expect(Array.from(f.querySelectorAll('button.btn')).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(f.querySelector('button.btn')).toBeNull();
     // una fila de la tabla resalta pero no abre la ficha: la cierra (clic fuera)
     fireEvent.click(r.container.querySelector('tbody tr[data-red="1"]')!);
     expect(r.container.querySelector('.rdDrawer')).toBeNull();
@@ -195,7 +194,7 @@ describe('Panel «Atención» del árbol con la pestaña Red', () => {
     expect(p.textContent).toContain('Señal débil · ND-2');
     expect(p.textContent).toContain('-80 dBm');
     expect(p.textContent).not.toContain('ND-1');
-    expect((p.querySelector('button[disabled]') as HTMLButtonElement).title).toBe('Pendiente: sin ruta en el backend');
+    expect(p.querySelector('button[disabled]')).toBeNull();
     fireEvent.click(p.querySelector('[data-atencion="3"]')!);
     expect(container.querySelector('rect[data-foco]')!.getAttribute('data-foco')).toBe('3');
   });

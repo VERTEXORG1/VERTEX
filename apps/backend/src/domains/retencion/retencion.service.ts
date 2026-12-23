@@ -21,8 +21,7 @@ import { cargaMasiva, conLoginRetencion, consultar } from './retencion.db';
 type Fila = Record<string, unknown>;
 type Param = [string, sql.ISqlType | (() => sql.ISqlType), unknown];
 
-export const DESTINOS = ['DRIVE', 'CORREO_1', 'CORREO_2', 'USB'] as const;
-export type Destino = (typeof DESTINOS)[number];
+export type Destino = 'DRIVE' | 'CORREO_1' | 'CORREO_2' | 'USB';
 
 /** Tablas de detalle de 5 min: columna de tiempo y, si va por línea, cómo se llega al punto */
 const TABLAS = [
@@ -132,32 +131,6 @@ export async function exportarMes(actorId: string, mes: string, dir: string) {
   return salida;
 }
 
-/**
- * Copias simuladas (solo VERTEX_PRUEBA; el procedimiento lo exige): se copia el archivo a
- * <dir>/copias/<DESTINO>/, se vuelve a leer y se registra si su huella coincide.
- * Las copias reales (Drive, correos, USB) se conectan en S11.
- */
-export async function copiarSimulado(actorId: string, archivo: { archivoId: number; nombre: string; ruta: string; huella: Buffer }, dir: string, destinos: readonly Destino[] = DESTINOS) {
-  const datos = await readFile(archivo.ruta);
-  const resultado: { destino: Destino; ruta: string; huellaOk: boolean }[] = [];
-  for (const destino of destinos) {
-    const carpeta = join(dir, 'copias', destino);
-    await mkdir(carpeta, { recursive: true });
-    const ruta = join(carpeta, archivo.nombre);
-    await writeFile(ruta, datos);
-    const huellaOk = huella(await readFile(ruta)).equals(archivo.huella);
-    await ejecutarSp('retencion.registrar_copia_archivo', [
-      ['actor_id', sql.UniqueIdentifier, actorId],
-      ['archivo_id', sql.Int, archivo.archivoId],
-      ['destino', sql.VarChar(8), destino],
-      ['huella_ok', sql.Bit, huellaOk],
-      ['simulada', sql.Bit, true],
-    ]);
-    resultado.push({ destino, ruta, huellaOk });
-  }
-  return resultado;
-}
-
 const NOMBRE_TEMPORAL = /^VERTEX_(TEMP|RESTAURA)[A-Za-z0-9_]*$/;
 
 /** Crea la base temporal con las 5 tablas vacías (sin IDENTITY: UNION ALL lo quita) */
@@ -258,13 +231,6 @@ async function compararTablas(mes: string, base: string): Promise<Fila[]> {
   return salida;
 }
 
-/** El cierre con copias simuladas solo corre en VERTEX_PRUEBA (las copias reales llegan en S11) */
-async function exigirBasePrueba() {
-  const r = await consultar('SELECT DB_NAME() AS base');
-  const nombre = r.recordset[0]?.base;
-  if (nombre !== 'VERTEX_PRUEBA') throw new Error(`El cierre con copias simuladas solo corre en VERTEX_PRUEBA (conectado a ${String(nombre)})`);
-}
-
 export async function archivarMes(actorId: string, mes: string, restauracionOk: boolean, nota: string | null = null) {
   const r = await ejecutarSp('retencion.archivar_cierre_mes', [
     ['actor_id', sql.UniqueIdentifier, actorId],
@@ -282,32 +248,4 @@ export async function purgarMes(mes: string) {
     ['mes', sql.Date, primerDia(mes)],
   ]);
   return r.recordset[0] ?? null;
-}
-
-/**
- * Cierre completo de un mes ya COMPILADO: exportar → copias (simuladas) → restaurar y
- * comparar → archivar → purgar. Si la restauración tiene diferencias se detiene antes de
- * archivar (el mes sigue COMPILADO y su detalle intacto).
- */
-export async function cerrarMes(actorId: string, mes: string, dir: string, opciones: { purgar?: boolean } = {}) {
-  await exigirBasePrueba();
-  const archivos = await exportarMes(actorId, mes, dir);
-  if (archivos.length === 0) throw new Error(`El mes ${mes} no tiene detalle de 5 min para archivar`);
-  const copias: { archivo: string; copias: Awaited<ReturnType<typeof copiarSimulado>> }[] = [];
-  for (const a of archivos) copias.push({ archivo: a.nombre, copias: await copiarSimulado(actorId, a, dir) });
-  const restauracion = await restaurarYComparar(
-    mes,
-    archivos.map((a, i) => ({ ruta: a.ruta, huella: a.huella, copias: copias[i].copias.map((c) => c.ruta) })),
-  );
-  const resumen = {
-    mes,
-    archivos: archivos.map((a) => ({ nombre: a.nombre, linea: a.linea, filas: a.filas, bytes: a.tamano, huella: a.huella.toString('hex') })),
-    restauracion: { filas: restauracion.filas, conceptos: restauracion.conceptos, diferencias: restauracion.diferencias },
-    archivado: null as Fila | null,
-    purga: null as Fila | null,
-  };
-  if (restauracion.diferencias.length > 0) return resumen;
-  resumen.archivado = await archivarMes(actorId, mes, true, `Cierre ${mes}: ${archivos.length} archivos, restauración con diferencia 0`);
-  if (opciones.purgar !== false) resumen.purga = await purgarMes(mes);
-  return resumen;
 }

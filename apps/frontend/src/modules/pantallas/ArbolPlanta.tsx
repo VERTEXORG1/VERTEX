@@ -83,9 +83,6 @@ function AtencionRed() {
             </button>
           ))}
         </div>
-        <button type="button" className={styles.tr} disabled style={{ opacity: 0.45, cursor: 'not-allowed' }} title="Pendiente: sin ruta en el backend">
-          <span className={styles.lb}>Informe para TI</span>
-        </button>
       </div>
     </div>
   );

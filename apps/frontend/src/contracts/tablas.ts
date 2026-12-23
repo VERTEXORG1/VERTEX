@@ -3,7 +3,7 @@
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html — TAB_SEC (2111–2142: 8 sectores), tabT (2143), configAdmin (2245–2256),
  * ParametrosHistorial (2228–2229, «Ámbito» + «Parámetros vigentes»).
  * 2b = SOLO LECTURA de todas las tablas + «+ Agregar vigencia» en ParametrosHistorial (así PORCENTAJE_EVENTO es editable).
- * Editar/Agregar en las demás tablas queda para otra tanda: el botón se muestra deshabilitado con title «Tanda siguiente».
+ * Editar/Agregar en las demás tablas queda para otra tanda: sin botones.
  * Todo solo ADMINISTRADOR (401 sin sesión, 403 sin rol).
  *
  * GET /api/admin/tablas → RespuestaCatalogoTablas
@@ -85,7 +85,7 @@ export interface NuevaVigencia {
 
 /* ───────────────────────── Tanda 2c (11/12/2026): edición por tabla ─────────────────────────
  * 2c-1 = sector Energía: MedidoresEnergia (VAE), LecturasMedidorEnergia, TarifasEnergia, CostosUnitarios,
- * PreciosProducto, PreciosRepuesto (H). Las demás tablas siguen con Editar/Agregar deshabilitados «Tanda siguiente».
+ * PreciosProducto, PreciosRepuesto (H). Las demás tablas no muestran Editar/Agregar.
  * Boceto: configAdmin (2245–2256) — botones «+ Agregar» («+ Agregar vigencia» en H) y «Editar» (deshabilitado en H con
  * title «Historial inmutable: solo se agrega; la fila nueva cierra la vigente»), UN input «Motivo del cambio» y «Guardar»
  * para toda la tabla; tabT (2143): Editar abre las celdas salvo la 1.ª columna (clave), Agregar pone una fila vacía arriba;
@@ -283,6 +283,4 @@ export interface FormularioTabla {
   sinAlta?: boolean;
 }
 
-export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }
-export interface EditarFila { valores: ValoresFila; motivo: string; }
 export interface RespuestaGuardado { guardadas: number; }

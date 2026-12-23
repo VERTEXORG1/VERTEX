@@ -192,7 +192,6 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
     void ejecutar(async () => (await guardarFilas(info.tabla, filas, motivo.trim())).guardadas);
   }
 
-  const pocas = (txt: string) => <button type="button" className={a.btn} disabled title="Tanda siguiente">{txt}</button>;
   const h = info.edicion === 'H';
   return (
     <>
@@ -207,26 +206,15 @@ function PanelTabla({ info, sector, onGuardado }: { info: TablaCatalogo; sector:
             <span className={a.chip}>solo ver · la llena el sistema o se crea en su pestaña</span>
           ) : !admin ? (
             esParam ? null : <span className={a.chip}>solo lectura · edita el ADMINISTRADOR</span>
-          ) : esParam ? null : editor ? (
+          ) : editor ? (
             <>
               {/* Usuarios: el backend responde 405 al POST a propósito, solo se edita */}
               {datosForm && !datosForm.sinAlta && info.tabla !== 'Usuarios' && <button type="button" className={`${a.btn} ${modo === 'agregar' ? a.pri : ''}`} onClick={() => activar('agregar')}>{`+ Agregar${h ? ' vigencia' : ''}`}</button>}
-              {h ? (
-                <button type="button" className={a.btn} disabled title="Historial inmutable: solo se agrega; la fila nueva cierra la vigente">Editar</button>
-              ) : (
-                <button type="button" className={`${a.btn} ${modo === 'editar' ? a.pri : ''}`} onClick={() => activar('editar')}>Editar</button>
-              )}
+              {!h && <button type="button" className={`${a.btn} ${modo === 'editar' ? a.pri : ''}`} onClick={() => activar('editar')}>Editar</button>}
               <input className={a.inp} placeholder="Motivo del cambio" aria-label="Motivo del cambio" title="RegistroCambios (área Tablas)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
               <button type="button" className={`${a.btn} ${a.pri}`} disabled={guardando || !modo || !datosForm} onClick={guardar}>Guardar</button>
             </>
-          ) : (
-            <>
-              {pocas(`+ Agregar${h ? ' vigencia' : ''}`)}
-              {pocas('Editar')}
-              <input className={a.inp} placeholder="Motivo del cambio" disabled title="Tanda siguiente" aria-label="Motivo del cambio" />
-              {pocas('Guardar')}
-            </>
-          )}
+          ) : null}
         </span>
       </div>
       {error && <div className={a.err} role="alert"><span>{error}</span></div>}

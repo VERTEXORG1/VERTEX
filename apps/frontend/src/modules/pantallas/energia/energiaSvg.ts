@@ -121,8 +121,7 @@ export function crearEnergia(R: RespuestaEnergia, E: EstadoEnergia) {
       return `<div class="entipo"><label><input type="checkbox" data-etipo="${k}" ${on ? 'checked' : ''}> ${esc(nom)} <small>${its.length}</small></label><b>${kT == null ? '—' : fk(kT) + ' kWh'}</b><button type="button" class="enx" data-eopen="${k}" aria-label="Ver uno por uno" title="Ver uno por uno" aria-expanded="${ab}">${ab ? '▾' : '▸'}</button></div>` +
         (ab ? `<div class="enits">${its.length > 1 ? `<label class="todos${on ? '' : ' off'}"><input type="checkbox" data-etodos="${its.map((x) => `${k}:${esc(x.id)}`).join('|')}" ${its.every((x) => enOn(k, x.id)) ? 'checked' : ''} ${on ? '' : 'disabled'}> Todos<b>${its.filter((x) => enOn(k, x.id)).length} de ${its.length}</b></label>` : ''}${its.map((x) => `<label class="${on ? '' : 'off'}"><input type="checkbox" data-eeq="${k}:${esc(x.id)}" ${enOn(k, x.id) ? 'checked' : ''} ${on ? '' : 'disabled'}> ${esc(x.n)}<b>${kx(x) == null ? '—' : fk(kx(x))}</b></label>`).join('')}</div>` : '');
     }).join('');
-    const sop = '<div class="entipo" title="Aún no hay soportes en el modelo de datos"><label style="opacity:.45;cursor:default"><input type="checkbox" disabled title="Aún no hay soportes en el modelo de datos"> Soportes <small>0</small></label><b>sin dato</b></div>';
-    return `${filas}${sop}<div class="entot"><span>Total marcado</span><b>${fk(tot)} kWh</b></div>`;
+    return `${filas}<div class="entot"><span>Total marcado</span><b>${fk(tot)} kWh</b></div>`;
   }
 
   function cuerpoFlujo(): { cajas: CajaEnergia[]; html: string; panelEq: string } {

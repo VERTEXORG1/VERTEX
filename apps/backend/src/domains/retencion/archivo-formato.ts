@@ -124,10 +124,3 @@ export function leer(texto: string): ContenidoArchivo {
 export const comprimir = (texto: string): Buffer => gzipSync(Buffer.from(texto, 'utf8'), { level: 9 });
 export const descomprimir = (datos: Buffer): string => gunzipSync(datos).toString('utf8');
 export const huella = (datos: Buffer): Buffer => createHash('sha256').update(datos).digest();
-
-/** Literal T-SQL para reimportar un valor (SQL Server convierte el texto al tipo de la columna) */
-export function literalSql(v: Valor): string {
-  if (v === null) return 'NULL';
-  if (typeof v === 'object') return `0x${v.hex}`;
-  return `N'${v.replace(/'/g, "''")}'`;
-}

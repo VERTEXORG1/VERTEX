@@ -1,5 +1,5 @@
 import type { Agregacion, Ambito, Banda, SeriesGraficas, VariableId } from '../../../contracts/graficas';
-import { GAGR, GAMB, GOPN, GVI } from './datosGraficas';
+import { GVI } from './datosGraficas';
 import type { VarGraf } from './datosGraficas';
 
 /** Gráfica SVG, lectura, tabla y CSV de la pestaña Gráficas: port literal de gChart/gLect/gCSV del boceto C3 (2991–3160) */
@@ -211,7 +211,3 @@ export function svgExportable(sv: SVGElement, c: (k: string) => string): string 
   k.insertAdjacentHTML('afterbegin', `<style>text{font:10.5px Consolas,monospace;fill:${c('--mute')}}.gbt{font-size:9.5px}.ggl{stroke:${c('--ln')};fill:none}.gax{stroke:${c('--ln2')};fill:none}.gband{fill:${c('--dat')};opacity:.06}.gband.l1{opacity:.12}.gparo{fill:${c('--err')};opacity:.13}.gcorte{fill:${c('--off')};opacity:.28}.ghov{fill:transparent}</style><rect width="100%" height="100%" fill="${c('--pan')}"/>`);
   return k.outerHTML;
 }
-
-export const textoAgr = (a: Agregacion) => GAGR[a];
-export const textoOp = (v: VarGraf) => `${GOPN[v.a]}`;
-export const textoAmb = (a: Ambito) => GAMB[a];

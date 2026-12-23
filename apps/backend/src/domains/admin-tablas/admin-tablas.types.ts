@@ -3,7 +3,7 @@
  * Boceto: BOCETO_C3/boceto_C3_aprobado.html — TAB_SEC (2111–2142: 8 sectores), tabT (2143), configAdmin (2245–2256),
  * Parametros (antes ParametrosHistorial) (2228–2229, «Ámbito» + «Parámetros vigentes»).
  * 2b = SOLO LECTURA de todas las tablas + «+ Agregar vigencia» en Parametros (así PORCENTAJE_EVENTO es editable).
- * Editar/Agregar en las demás tablas queda para otra tanda: el botón se muestra deshabilitado con title «Tanda siguiente».
+ * Editar/Agregar en las demás tablas queda para otra tanda: sin botones.
  * Todo solo ADMINISTRADOR (401 sin sesión, 403 sin rol).
  *
  * GET /api/admin/tablas → RespuestaCatalogoTablas
@@ -124,6 +124,4 @@ export interface FormularioTabla {
   sinAlta?: boolean;               // reservado: VAE solo para editar (el POST responde 405). Usuarios ya no lo usa: el alta es solo de técnicos (ficha = TECNICO)
 }
 
-export interface GuardarFilas { filas: ValoresFila[]; motivo: string; }
-export interface EditarFila { valores: ValoresFila; motivo: string; }
 export interface RespuestaGuardado { guardadas: number; }

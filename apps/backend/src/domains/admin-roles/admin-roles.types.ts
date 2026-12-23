@@ -61,13 +61,6 @@ export interface GuardarPermisos {
   motivo: string;
 }
 
-/** Atajos del boceto (línea 3421), en códigos de la base */
-export const ATAJOS = {
-  todo: (p: string): NivelPestana => (p === 'ADMINISTRACION' ? 'NO' : 'EDITAR'),
-  pye: (p: string): NivelPestana => (['DASHBOARD', 'PLANTA', 'EQUIPOS'].includes(p) ? 'VER' : 'NO'),
-  prod: (p: string): NivelPestana => (p === 'PRODUCCION' ? 'EDITAR' : 'NO'),
-} as const;
-
 /** Acciones marcables por rol o por usuario (lista blanca de PUT /api/admin/roles/accion) */
 export const ACCIONES_PERMITIDAS = ['CARGAR_ORDENES_MANT'] as const;
 export type AccionPermiso = (typeof ACCIONES_PERMITIDAS)[number];

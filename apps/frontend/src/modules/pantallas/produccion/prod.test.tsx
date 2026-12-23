@@ -4,7 +4,7 @@ import type { FilaFlujo, RespuestaProduccion } from '../../../contracts/producci
 
 vi.mock('./prod.service', async (o) => ({ ...(await o<typeof import('./prod.service')>()), fetchLote: vi.fn(), fetchHistorial: vi.fn() }));
 vi.mock('../../consola/produccion/produccion.service', () => ({
-  validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn(), modificarPrograma: vi.fn(), corregirCierreLote: vi.fn(), verificarClave: vi.fn(), corregirInicioReal: vi.fn(),
+  validarPrograma: vi.fn(), cargarPrograma: vi.fn(), accionLote: vi.fn(), modificarPrograma: vi.fn(), verificarClave: vi.fn(), corregirInicioReal: vi.fn(),
 }));
 import { accionLote, modificarPrograma, validarPrograma, verificarClave } from '../../consola/produccion/produccion.service';
 import { fetchHistorial, fetchLote } from './prod.service';
@@ -12,7 +12,7 @@ import { ProduccionVista as Vista } from '../PantallaProduccion';
 import { ContextoPermisos, construirPermisos } from '../../auth/permisos';
 import { FranjaProvider, RanuraFranja } from '../franja';
 import { calendarioSvg } from './prodSvg';
-import { hoyEnMes, maxM2 } from './datosProd';
+import { hoyEnMes } from './datosProd';
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -75,8 +75,7 @@ describe('Producción (boceto con datos reales)', () => {
     expect(container.querySelector('svg[aria-label="Flujo de producción"]')!.textContent).toContain('—');
     expect(container.querySelector('svg')!.nextElementSibling).toBeDefined();
   });
-  it('maxM2 y hoyEnMes', () => {
-    expect(maxM2([fila(1)])).toBe(1);
+  it('hoyEnMes', () => {
     expect(hoyEnMes('2026-07', Date.parse('2026-07-04T15:00:00Z'))).toBe(4);
     expect(hoyEnMes('2026-08', Date.parse('2026-07-04T15:00:00Z'))).toBeNull();
   });
@@ -87,9 +86,6 @@ describe('Producción (boceto con datos reales)', () => {
     expect(h).not.toContain('rotación');
     expect(h).toContain('PARO PROGRAMADO'.slice(0, 0) + 'ACTIVA');
     expect(calendarioSvg(DATOS, Date.parse('2026-09-04T15:00:00Z'))).not.toContain('>hoy<');
-    render(<ProduccionVista datos={DATOS} />);
-    sub('Calendario');
-    expect(screen.getByText('Guardar periodo').hasAttribute('disabled')).toBe(true);
   });
   it('Cargar programa: corregir una fila conserva la hora (22:30) sin correr el día; la carpeta se apaga al verificar y vuelve con el borrador', async () => {
     vi.mocked(validarPrograma).mockResolvedValue({ resumen: { filas: 1, validas: 1, con_aviso: 0, rechazadas: 0, codigo_desde: null, codigo_hasta: null, cargadas: 0 }, filas: [{ fila: 1, producto: 'Kalahari', formato: '60×60', linea_txt: '1', inicio: '2026-12-02T03:30:00.000Z', fin: '2026-12-20T05:00:00.000Z', inicio_txt: '01/12/2026 22:30', fin_txt: '20/12/2026', m2: 25350, m2_txt: null, estado: 'VALIDA', mensaje: null, codigo: null }] });
@@ -151,15 +147,13 @@ describe('Producción (boceto con datos reales)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }));
     expect(onRango).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30');
   });
-  it('quien solo mira Producción: carga apagada y candado en el calendario; el programa y el historial sí se ven', () => {
+  it('quien solo mira Producción: carga apagada; el programa y el historial sí se ven', () => {
     const d = { ...DATOS, programa: { programaId: 1, mes: '2026-07', estado: 'CONFIRMADO', confirmadoEn: null, fechaLanzamiento: null, turnosDia: null, horasTurno: null, rendimientoPct: null, m2Total: null,
       filas: [{ loteId: 7, linea: 2, producto: 'K', formato: '60×60', desde: '2026-07-01T05:00:00Z', hasta: '2026-07-31T05:00:00Z', m2Meta: 100, ppm: null, m2Stock: null, umbralPct: null, m2Esperados: null, duracionEstimadaH: null, finTentativo: null }] } };
     render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles: { PRODUCCION: 'VER' } })}><ProduccionVista datos={d} /></ContextoPermisos.Provider>);
     expect(boton('Cargar programa').disabled).toBe(true);
     expect(boton('Cargar archivo').disabled).toBe(true);
     expect(boton('Historial').disabled).toBe(false);
-    sub('Calendario');
-    expect(boton('🔒 Guardar periodo').disabled).toBe(true);
   });
   it('Programa del mes: null → aviso; con programa, filas y modificaciones vacías', () => {
     const { rerender } = render(<ProduccionVista datos={DATOS} />);

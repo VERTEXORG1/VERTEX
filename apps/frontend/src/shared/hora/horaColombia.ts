@@ -48,16 +48,3 @@ export function formatearDiaMes(v: Entrada): string {
   const p = partes(v);
   return p ? `${p.day}/${p.month}` : '—';
 }
-
-/** Hora (0-23) en Colombia de un instante, para agrupar ejes */
-export function horaDelDiaColombia(v: Entrada): number {
-  const p = partes(v);
-  return p ? Number(p.hour) : 0;
-}
-
-/** Hora de Colombia escrita por el usuario (AAAA-MM-DDThh:mm) → instante UTC ISO (UTC = Colombia + 5 h) */
-export function colombiaAUtc(local: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(local)) return null;
-  const t = new Date(`${local.slice(0, 16)}:00-05:00`);
-  return Number.isNaN(t.getTime()) ? null : t.toISOString();
-}

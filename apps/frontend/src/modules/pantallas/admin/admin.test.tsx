@@ -110,7 +110,7 @@ describe('Administración de las pantallas', () => {
     expect(screen.getAllByText(/Aún no hay meses cerrados/).length).toBeGreaterThan(0);
   });
 
-  it('Modelos: el clic en la fila cambia el mapa de registros y el alta está deshabilitada', async () => {
+  it('Modelos: el clic en la fila cambia el mapa de registros', async () => {
     montar();
     fireEvent.click(screen.getByText('Modelos'));
     expect(await screen.findByText('FRECUENCIA_SALIDA')).toBeTruthy();
@@ -119,7 +119,6 @@ describe('Administración de las pantallas', () => {
     expect(screen.getByText('BUS_DC')).toBeTruthy();
     expect(screen.queryByText('FRECUENCIA_SALIDA')).toBeNull();
     expect(screen.getByText('por confirmar')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Dar de alta' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('Usuarios: «Gestionar usuarios» arriba de la lista abre la gestión', async () => {

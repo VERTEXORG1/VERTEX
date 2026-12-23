@@ -5,7 +5,7 @@ import type { ArbolData } from '../../../contracts/arbol';
 import type { CasoBandeja, RespuestaBandeja, SerieCaso } from '../../../contracts/bandeja';
 import { BandejaVista } from '../PantallaBandeja';
 import { FranjaProvider, RanuraFranja } from '../franja';
-import { etiquetaCorta, etiquetaHora } from './datosBandeja';
+import { etiquetaCorta } from './datosBandeja';
 
 afterEach(cleanup);
 
@@ -306,10 +306,6 @@ describe('Bandeja (reproducción del boceto con datos reales)', () => {
     expect(etiquetaCorta('2026-07-10T17:00:00Z', ahora)).toBe('hace 3 h');
     expect(etiquetaCorta('2026-07-10T12:00:00Z', ahora)).toBe('hoy 07:00');
     expect(etiquetaCorta('2026-07-09T21:40:00Z', ahora)).toBe('ayer');
-    expect(etiquetaHora('2026-07-10T15:05:00Z', ahora)).toBe('hoy 10:05');
-    expect(etiquetaHora('2026-07-09T21:40:00Z', ahora)).toBe('ayer 16:40');
-    expect(etiquetaHora('2026-07-01T15:05:00Z', ahora)).toBe('01/07 10:05');
-    expect(etiquetaHora(null, ahora)).toBe('—');
   });
 
   it('clic en el fondo vacío quita el equipo; en una tarjeta, no; con formulario abierto, tampoco', () => {

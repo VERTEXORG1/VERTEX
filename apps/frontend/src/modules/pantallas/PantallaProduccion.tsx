@@ -13,7 +13,7 @@ import type { CajaAbierta } from './desplegable';
 import { diaCol } from './energia/datosEnergia';
 import { EnFranja } from './franja';
 import { DEFS_PLANTA } from './planta/plantaSvg';
-import { calcM2, MAX_FILAS, lineaResaltada, nm, textoPct, mesNombre, PENDIENTE, SUBS_PROD, fx, respuestaProvisional } from './produccion/datosProd';
+import { calcM2, MAX_FILAS, lineaResaltada, nm, textoPct, mesNombre, SUBS_PROD, fx, respuestaProvisional } from './produccion/datosProd';
 import { CajaLote } from './produccion/CajaLote';
 import { CeldaFecha, CeldaProducto } from './produccion/celdas';
 import type { LoteOpcion } from './produccion/CajaLote';
@@ -21,43 +21,23 @@ import { FilasHistorial } from './produccion/HistorialLote';
 import { aTextoCanonico, leerArchivoPrograma, unirProgramas } from './produccion/leerArchivoPrograma';
 import { calendarioSvg, flujoHtml, procesoSvg } from './produccion/prodSvg';
 import { fetchLote, fetchProduccion } from './produccion/prod.service';
-import { SIN_PERMISO, usePermisos } from '../auth/permisos';
+import { usePermisos } from '../auth/permisos';
 import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import './produccion/prod.css';
-import { aTexto, Fecha, FechaHora } from './produccion/FechaHora';
+import { aTexto, FechaHora } from './produccion/FechaHora';
 
 const VACIA: RespuestaProduccion = {
   desde: '', hasta: '', meses: [], flujo: { filas: [], m2Total: null, kwhTotal: null, kwhPorM2Prom: null, mesCerrado: false },
   calendario: { mes: '', diasMes: 0, tramos: [] }, lotes: [], programa: null, modificaciones: [],
 };
 const LINEAS = [1, 2, 3, 4, 5, 6];
-const dis = { disabled: true, title: PENDIENTE } as const;
-/** Botón que exige modificar Producción: con candado y el letrero único para quien solo mira */
-const conCandado = { disabled: true, title: SIN_PERMISO } as const;
 
 function Calendario({ R, lineaSel = null }: { R: RespuestaProduccion; lineaSel?: number | null }) {
   const html = useMemo(() => calendarioSvg(R, Date.now(), lineaSel), [R, lineaSel]);
-  const puede = usePermisos().editar('PRODUCCION');
-  const activas = new Set(R.flujo.filas.filter((f) => f.activa).map((f) => f.linea));
-  return (
-    <>
-      <div dangerouslySetInnerHTML={{ __html: html }} />
-      <div className="prd-sec">Líneas activas en un periodo nuevo</div>
-      <div className="prd-row">
-        {LINEAS.map((n) => (
-          <label key={n} className={`prd-chip ${activas.has(n) ? 'prd-ok' : 'prd-o'}`} style={{ padding: '5px 10px' }}>
-            <input type="checkbox" checked={activas.has(n)} readOnly {...dis} /> L{n}
-          </label>
-        ))}
-        <Fecha etiqueta="Desde" titulo={PENDIENTE} disabled valor="" onCambio={() => {}} /> → <Fecha etiqueta="Hasta" titulo={PENDIENTE} disabled valor="" onCambio={() => {}} />
-        <button type="button" className="prd-btn prd-pri" {...(puede ? dis : conCandado)}>{puede ? '' : '🔒 '}Guardar periodo</button>
-      </div>
-    </>
-  );
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
-
 
 /** Fila de la tabla de verificación, en texto tal como irá al backend */
 interface FilaVer { linea: string; producto: string; formato: string; desde: string; hasta: string; m2: string }

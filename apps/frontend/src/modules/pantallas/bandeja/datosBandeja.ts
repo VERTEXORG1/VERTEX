@@ -9,7 +9,6 @@ export const TIPOS: Record<TipoCaso, [string, string]> = {
 
 const dia = (ms: number) => Math.floor((ms - OFFSET_COLOMBIA_MS) / 86400000);
 
-/** «hoy 10:05» / «ayer 16:40» / «09/07 10:05» */
 const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 /** «3 dic 10:42» (hora de Colombia) */
 export function fechaFrase(iso: string | null | undefined): string {
@@ -17,15 +16,6 @@ export function fechaFrase(iso: string | null | undefined): string {
   if (!Number.isFinite(ms)) return '—';
   const d = new Date(ms - OFFSET_COLOMBIA_MS);
   return `${d.getUTCDate()} ${MES3[d.getUTCMonth()]} ${formatearHora(iso)}`;
-}
-
-export function etiquetaHora(iso: string | null | undefined, ahora = Date.now()): string {
-  const ms = iso ? new Date(iso).getTime() : NaN;
-  if (!Number.isFinite(ms)) return '—';
-  const d = dia(ahora) - dia(ms);
-  if (d === 0) return `hoy ${formatearHora(iso)}`;
-  if (d === 1) return `ayer ${formatearHora(iso)}`;
-  return `${formatearDiaMes(iso)} ${formatearHora(iso)}`;
 }
 
 /** «hace 6 min» / «hace 2 h» / «hoy 14:02» / «ayer» / «09/07» */

@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sql from 'mssql';
 import { convertirValor, tipoMssql } from '../carga-masiva';
-import { codificar, comprimir, decodificar, descomprimir, huella, leer, literalSql, serializar } from '../archivo-formato';
+import { codificar, comprimir, decodificar, descomprimir, huella, leer, serializar } from '../archivo-formato';
 
 type Fila = Record<string, unknown>;
 const res = (...sets: Fila[][]) => ({ recordset: sets[0] ?? [], recordsets: sets });
@@ -16,7 +16,7 @@ vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
 }));
 vi.mock('../retencion.db', () => ({ consultar, cargaMasiva, conLoginRetencion: (fn: () => Promise<unknown>) => fn() }));
 
-import { cerrarMes, primerDia, reimportar } from '../retencion.service';
+import { exportarMes, primerDia, reimportar, restaurarYComparar } from '../retencion.service';
 
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 
@@ -51,12 +51,6 @@ describe('formato del archivo mensual', () => {
     expect(() => leer(texto.replace(/fin;2\n$/, ''))).toThrow(/incompleto|campos/);
     expect(() => leer(texto.replace('fin;2', 'fin;3'))).toThrow(/3 filas/);
     expect(() => leer(texto.replace('VX-CSV-1', 'VX-CSV-9'))).toThrow(/formato/);
-  });
-
-  it('literales T-SQL: comillas dobladas, binario y NULL', () => {
-    expect(literalSql("O'Hara")).toBe("N'O''Hara'");
-    expect(literalSql({ hex: 'AB' })).toBe('0xAB');
-    expect(literalSql(null)).toBe('NULL');
   });
 
   it('valida el mes', () => {
@@ -106,7 +100,7 @@ describe('reimportar', () => {
   });
 });
 
-describe('cerrarMes (flujo completo con base simulada)', () => {
+describe('exportar y restaurar (con base simulada)', () => {
   let dir: string;
   // Base simulada: una línea con 2 lecturas del inversor y 1 de nodo; la base temporal recibe los INSERT
   let temporal: Record<string, number>;
@@ -124,7 +118,6 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
     consultar.mockImplementation(async (texto: string, params: unknown[][]) => {
       const rc = respuestaColumnas(texto, params);
       if (rc) return rc;
-      if (texto === 'SELECT DB_NAME() AS base') return { recordset: [{ base: 'VERTEX_PRUEBA' }], columnas: ['base'] };
       if (texto.startsWith('SELECT DB_ID(')) return { recordset: [{ id: null }], columnas: ['id'] };
       if (texto.includes('CHECKSUM_AGG')) return { recordset: [{ filas: 0, suma: 0 }], columnas: ['filas', 'suma'] };
       if (texto.startsWith('SELECT DISTINCT l.numero')) return { recordset: [{ linea: 1 }], columnas: ['linea'] };
@@ -136,29 +129,22 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
     let id = 0;
     ejecutarSp.mockImplementation(async (nombre: string) => {
       if (nombre === 'retencion.registrar_archivo_mensual') return res([{ archivo_id: ++id }]);
-      if (nombre === 'retencion.comparar_restauracion') {
-        const filas = Object.values(temporal).reduce((s, n) => s + n, 0);
-        return res([{ concepto: 'FILAS_DATOS', clave: '', esperado: 3, obtenido: filas, diferencia: filas - 3 }]);
-      }
-      if (nombre === 'retencion.archivar_cierre_mes') return res([{ estado: 'ARCHIVADO' }]);
-      if (nombre === 'retencion.ejecutar_purga') return res([{ resultado: 'OK', filas_purgadas: 3 }]);
       return res([]);
     });
   });
   afterEach(async () => rm(dir, { recursive: true, force: true }));
 
-  it('exporta por línea y planta, copia a los 4 destinos, restaura con diferencia 0, archiva y purga', async () => {
-    const r = await cerrarMes(ACTOR, '2025-02', dir);
-    expect(r.archivos.map((a) => [a.linea, a.filas])).toEqual([[1, 2], [null, 1]]);
+  const comparar = async () => {
+    const archivos = await exportarMes(ACTOR, '2025-02', dir);
+    return { archivos, r: await restaurarYComparar('2025-02', archivos) };
+  };
+
+  it('exporta por línea y planta, restaura con diferencia 0 y borra la base temporal', async () => {
+    const { archivos, r } = await comparar();
+    expect(archivos.map((a) => [a.linea, a.filas])).toEqual([[1, 2], [null, 1]]);
     const registros = ejecutarSp.mock.calls.filter((c) => c[0] === 'retencion.registrar_archivo_mensual');
     expect(registros).toHaveLength(2);
-    const copias = ejecutarSp.mock.calls.filter((c) => c[0] === 'retencion.registrar_copia_archivo');
-    expect(copias).toHaveLength(8);
-    expect(copias.every((c) => c[1].find((p: unknown[]) => p[0] === 'huella_ok')[2] === true)).toBe(true);
-    expect(r.restauracion).toMatchObject({ filas: 3, diferencias: [] });
-    expect(r.archivado).toEqual({ estado: 'ARCHIVADO' });
-    expect(r.purga).toMatchObject({ resultado: 'OK' });
-    // la base temporal se crea y se borra
+    expect(r).toMatchObject({ filas: 3, diferencias: [] });
     const textos = consultar.mock.calls.map((c) => c[0] as string);
     expect(textos.some((t) => /^CREATE DATABASE \[VERTEX_RESTAURA_202502_[0-9a-f]{6}\]$/.test(t))).toBe(true);
     expect(textos.at(-1)).toMatch(/DROP DATABASE \[VERTEX_RESTAURA_202502_/);
@@ -167,61 +153,41 @@ describe('cerrarMes (flujo completo con base simulada)', () => {
     expect(registros[0][1].find((p: unknown[]) => p[0] === 'huella_sha256')[2]).toEqual(huella(gz));
   });
 
-  it('con diferencias no archiva ni purga, y borra la base temporal', async () => {
-    ejecutarSp.mockImplementation(async (nombre: string) => {
-      if (nombre === 'retencion.registrar_archivo_mensual') return res([{ archivo_id: 1 }]);
-      return res([]);
-    });
+  it('informa las diferencias del procedimiento y borra la base temporal', async () => {
     const original = consultar.getMockImplementation()!;
     consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
       texto.includes('retencion.comparar_restauracion')
         ? { recordset: [{ concepto: 'KWH_TOMA', clave: '1', esperado: 1, obtenido: 0.9, diferencia: -0.1 }], columnas: [] }
         : original(texto, ...resto),
     );
-    const r = await cerrarMes(ACTOR, '2025-02', dir);
-    expect(r.restauracion.diferencias).toHaveLength(1);
-    expect(r.archivado).toBeNull();
-    expect(ejecutarSp.mock.calls.some((c) => c[0] === 'retencion.archivar_cierre_mes' || c[0] === 'retencion.ejecutar_purga')).toBe(false);
+    expect((await comparar()).r.diferencias).toHaveLength(1);
     expect((consultar.mock.calls.at(-1)?.[0] as string) ?? '').toMatch(/DROP DATABASE/);
   });
 
-  it('fuera de VERTEX_PRUEBA no exporta ni purga', async () => {
-    const original = consultar.getMockImplementation()!;
-    consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
-      texto === 'SELECT DB_NAME() AS base' ? { recordset: [{ base: 'VERTEX_DEMO' }], columnas: ['base'] } : original(texto, ...resto));
-    await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/solo corre en VERTEX_PRUEBA/);
-    expect(ejecutarSp).not.toHaveBeenCalled();
-  });
-
-  it('una suma de verificación distinta en una tabla cuenta como diferencia y no archiva', async () => {
+  it('una suma de verificación distinta en una tabla cuenta como diferencia', async () => {
     const original = consultar.getMockImplementation()!;
     consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
       texto.includes('CHECKSUM_AGG') && texto.includes('[VERTEX_RESTAURA_') && texto.includes('[BloquesEstado]')
         ? { recordset: [{ filas: 0, suma: 123 }], columnas: ['filas', 'suma'] }
         : original(texto, ...resto));
-    const r = await cerrarMes(ACTOR, '2025-02', dir);
-    expect(r.restauracion.diferencias).toEqual([expect.objectContaining({ concepto: 'TABLA_SUMA', clave: 'BloquesEstado' })]);
-    expect(r.archivado).toBeNull();
+    expect((await comparar()).r.diferencias).toEqual([expect.objectContaining({ concepto: 'TABLA_SUMA', clave: 'BloquesEstado' })]);
   });
 
   it('si la base temporal ya existe no la crea ni la borra', async () => {
     const original = consultar.getMockImplementation()!;
     consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
       texto.startsWith('SELECT DB_ID(') ? { recordset: [{ id: 9 }], columnas: ['id'] } : original(texto, ...resto));
-    await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/ya existe/);
+    await expect(comparar()).rejects.toThrow(/ya existe/);
     const textos = consultar.mock.calls.map((c) => c[0] as string);
     expect(textos.some((t) => /CREATE DATABASE|DROP DATABASE/.test(t))).toBe(false);
   });
 
-  it('una copia alterada detiene la restauración y no archiva', async () => {
-    const original = ejecutarSp.getMockImplementation()!;
-    ejecutarSp.mockImplementation(async (nombre: string, p: unknown[][]) => {
-      if (nombre === 'retencion.registrar_copia_archivo' && p.find((x) => x[0] === 'destino')?.[2] === 'USB')
-        await writeFile(join(dir, 'copias', 'USB', 'VERTEX_202502_L1_VX-CSV-1.csv.gz'), 'dañado');
-      return original(nombre, p);
-    });
-    await expect(cerrarMes(ACTOR, '2025-02', dir)).rejects.toThrow(/no coincide/);
-    expect(ejecutarSp.mock.calls.some((c) => c[0] === 'retencion.archivar_cierre_mes')).toBe(false);
+  it('una copia alterada detiene la restauración', async () => {
+    const [a] = await exportarMes(ACTOR, '2025-02', dir);
+    const buena = join(dir, 'buena.gz'), mala = join(dir, 'mala.gz');
+    await copyFile(a.ruta, buena);
+    await writeFile(mala, 'dañado');
+    await expect(restaurarYComparar('2025-02', [{ ...a, copias: [buena, mala] }])).rejects.toThrow(/no coincide/);
   });
 });
 

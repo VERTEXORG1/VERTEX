@@ -21,7 +21,6 @@ GO
 --   Salvedad: planta.Ubicaciones NO tiene caja_id (Lugares.caja_id estaba NULL en todas las filas): para MANUAL, caja_num/caja_codigo salen NULL (igual que el viejo hoy).
 --   La linea en MANUAL/BALIZA sale de planta.Ubicaciones.sistema_id (viejo: Lugares.linea_id).
 -- Requiere V050, V051 y V052 (indice por equipo_num, instante en red.LecturasInversor5Min). Re-ejecutable (CREATE OR ALTER). Solo en VERTEX_V2.
--- planta.UbicacionCeroVigente = la misma foto ahora.
 -- ============================================================
 CREATE OR ALTER FUNCTION planta.ubicacion_cero_vigente_en (@instante DATETIME2(3))
 RETURNS TABLE
@@ -65,8 +64,4 @@ OUTER APPLY (SELECT TOP (1) x.baliza_id FROM planta.AsignacionesEquipo x
              WHERE x.equipo_num = eq.equipo_num AND x.baliza_id IS NOT NULL AND x.desde <= @instante AND (x.hasta IS NULL OR x.hasta > @instante)
              ORDER BY x.desde DESC) ab
 WHERE eq.activo = 1;
-GO
-
-CREATE OR ALTER VIEW planta.UbicacionCeroVigente AS
-SELECT u.* FROM planta.ubicacion_cero_vigente_en(CAST(SYSUTCDATETIME() AS DATETIME2(3))) u;
 GO

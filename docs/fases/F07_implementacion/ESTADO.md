@@ -5,14 +5,16 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 24.ª) · limpieza: bloques B, C y D
-**Estado:** Energía desplegada (`027c1b8`); bloque A de la limpieza hecho. Local en 3200/5273, base `VERTEX_V2` (V100). Respaldo V100 vigente en PC y Drive.
-**Tarea, ya APROBADA por el usuario el 23/12 (no pedir otro «sí» para empezar en local):** retirar lo listado en `LIMPIEZA_2026-12-23.md`, bloques B, C y D.
-- Dos Sonnet en paralelo: 07 (frontend, B y su parte de C) y 09 (base y backend, D y su parte de C). Escriben, no ejecutan. Opus revisa el diff y las llamadas indirectas.
-- Aplicar V101 solo en `VERTEX_V2`. Es borrado de objetos sin datos: se recuperan desde git.
-- Pantalla: la mira el usuario en localhost:5273; pruebas de frontend tras su «está bien». Backend y base los comprueba la IA (tsc, vitest y las rutas principales).
-- Commit con «aprobado»; push y servidor (V101, backend y frontend) con «sí» aparte.
-**Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas), y el «está bien» del calendario.
+## Siguiente conversación (23/12/2026, 25.ª) · limpieza: push y servidor
+**Estado:** limpieza B, C y D HECHA en local, con «está bien» del usuario; detalle en `LIMPIEZA_2026-12-23.md`. `VERTEX_V2` en V101; el servidor sigue en V100. Commit hecho el 23/12; **sin push**.
+**Comprobado:** `tsc` de backend y frontend sin errores. Pruebas: frontend 513 y backend 667 (la caída intermitente de abajo obliga a repetir ese archivo solo). Rutas con los 7 usuarios: 137 de 139; las otras 2 son la carga SAP de los ingenieros de mantenimiento (400 donde el guion espera 403; igual antes de V101).
+**Sin probar:** rutas de Administración contra la base real (no hay usuario de prueba administrador).
+**Falta:**
+1. Push y servidor, con «sí» aparte. En el servidor: primero backend y frontend, después V101. Antes, revisar que ninguna tarea programada llame a `retencion.aplicar_guardado`.
+2. Respaldo local nuevo en V101 (reemplaza al V100) y su copia en Drive, con «sí».
+**Hallazgos sin tocar:** `GET /api/produccion/lotes` tarda 32 a más de 40 s y el detalle de un lote 20 s (sin medida anterior; V101 no cambió esos procedimientos). `permisos-rutas.spec.ts` se cae a ratos (proceso, código 0xC0000409), también en `7793d82`.
+`database/tests/permisos_rutas_local.cjs` apunta al puerto 3100 y a rutas `/c3` que ya no existen (hoy 3200 y `/vista`).
+**Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas).
 
 ## (anterior) Siguiente conversación (23/12/2026, 23.ª) · contenedor común en Energía; después, cierre de mes en el servidor
 **Estado:** V100 y velocidad desplegadas (`6d19cba`); local en 3200/5273. Sin commit: `ESTADO.md` y `OPERACION.md` (pedir «aprobado»).

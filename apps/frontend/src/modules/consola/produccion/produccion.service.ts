@@ -189,16 +189,6 @@ export interface CambioLotePrograma {
 export const modificarPrograma = (programaId: number, motivo: string, password_actual: string, cambios: CambioLotePrograma[]) =>
   llamarAdmin<unknown>(`/api/produccion/programa/${programaId}`, { method: 'PUT', body: { motivo, password_actual, cambios } });
 
-/** Corrección de un cierre de lote: crea una versión nueva (solo digitados y fecha; el censado es un total del sensor; motivo 10–300 caracteres) */
-export interface CuerpoCierre {
-  digitadoPrimera: number | null;
-  digitadoSegunda: number | null;
-  digitadoRotura: number | null;
-  finReal: string | null;
-}
-export const corregirCierreLote = (loteId: number, c: CuerpoCierre, motivo: string, password_actual: string) =>
-  llamarAdmin<{ version: number }>(`/api/produccion/lotes/${loteId}/cierre`, { method: 'POST', body: { ...c, motivo, password_actual } });
-
 export interface M2Tramo {
   m2_primera: number;
   m2_segunda: number;
@@ -215,10 +205,6 @@ export const accionLote = (id: number, accion: AccionLote, nota: string, passwor
 /** Corrige el inicio real de un lote en proceso (pide la clave; queda en auditoría) */
 export const corregirInicioReal = (loteId: number, inicio_real: string, password_actual: string) =>
   llamarAdmin<unknown>(`/api/produccion/lotes/${loteId}/inicio-real`, { method: 'POST', body: { inicio_real, password_actual } });
-
-/** Solo tramos cerrados (p. ej. un lote detenido que aún no los tiene) */
-export const guardarM2 = (tramoId: number, m2: M2Tramo, nota: string, password_actual: string) =>
-  llamarAdmin<unknown>(`/api/produccion/tramos/${tramoId}/m2`, { method: 'PUT', body: { ...m2, nota, password_actual } });
 
 export const leerAjustes = () => llamarAdmin<{ ajustes: Ajuste[] }>('/api/produccion/config');
 
