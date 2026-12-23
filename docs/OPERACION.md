@@ -51,6 +51,9 @@
   rellenado del 01/07 al 12/12 (66 s). Backend y frontend, sin `npm ci` (dependencias iguales); paquete `index-yEWd_fu6.js`. Comparado antes y después de publicar: 0 diferencias en 97.018 valores.
   Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V100-20261222.bak` (1,2 GB).
 
+- **23/12/2026 (F07, commit `027c1b8`, push `6d19cba..027c1b8`):** solo frontend (contenedor común en Energía), sin `npm ci`; paquete `index-dC1Qx-kP.js`, `/health` con la base conectada. Log de `VERTEX_DEMO` reducido de
+  3.016 a 264 MB. Respaldo `VERTEX_V2-V100-20261222.bak` subido a `vertex-drive:VERTEX-respaldos/VERTEX_V2/` (`rclone check`: 0 diferencias); borrada allí la huella suelta de V094.
+
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
 - Lo dicho más arriba sobre migraciones aplicadas "en `VERTEX_DEMO` local" es historial: hoy no hay base local.

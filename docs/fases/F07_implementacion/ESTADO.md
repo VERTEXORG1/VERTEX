@@ -20,6 +20,8 @@ tsc sin errores; suite 510 de 514: 3 selectores de prueba corregidos y 1 por tie
 - Revisar: en L3, 01–11/12, el panel dice «10 de 10» CEROS y se ven 9 filas, que ya suman los 1.290,4 kWh. Decir al usuario la causa antes de corregir.
 - Un Sonnet 07; Opus revisa el diff. Sin pruebas hasta el «está bien» del usuario (localhost:5273); entonces tsc y vitest de frontend una vez, sin lanzar suites a la vez.
 
+**Desplegado el 23/12** (`027c1b8`, detalle en `OPERACION.md`): frontend, respaldo V100 en Drive y log de `VERTEX_DEMO` en 264 MB. En curso: limpieza de código, base y respaldos viejos (lista por aprobar).
+
 **Después, en orden (cada una con sus cuatro líneas y su «sí»):**
 2. **Cierre de mes en el servidor.** Está construido (consola › Cierres) pero sin configurar allí: falta el login `vertex_retencion` (`database/scripts/crear_login_retencion.sql`; la clave la pone el usuario) y en el `.env` `RETENCION_*` y
    `RCLONE_REMOTO`. Probar con noviembre y Drive real, sin purgar. Noviembre: compilado y con archivos solo en el PC; faltan CORREO_1, CORREO_2 y USB. Julio–octubre: sin cerrar. Nunca se ha purgado.
