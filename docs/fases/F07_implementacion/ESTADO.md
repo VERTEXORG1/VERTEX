@@ -10,16 +10,17 @@
 **Comprobado:** `tsc` de backend y frontend sin errores. Pruebas: frontend 513 y backend 667 (la caída intermitente de abajo obliga a repetir ese archivo solo). Rutas con los 7 usuarios: 137 de 139; las otras 2 son la carga SAP de los ingenieros de mantenimiento (400 donde el guion espera 403; igual antes de V101).
 **Sin probar:** rutas de Administración contra la base real (no hay usuario de prueba administrador).
 **Falta, en este orden (cada una con sus cuatro líneas y su «sí»):**
-1. Consulta de lotes lenta: **HECHA en local el 23/12** (`VERTEX_V2`; con commit, sin push y **sin aplicar en el servidor**, que pide otro «sí»). Solo la usa Administración › Planta › Producción.
+1. Consulta de lotes lenta: **HECHA y aplicada el 23/12 en `VERTEX_V2` y `VERTEX_DEMO`** (`f8c408b` y la corrección siguiente). Solo la usa Administración › Planta › Producción.
    - `listar_lotes`: se quitó el resultado 2 (totales que ninguna pantalla leía; la API devuelve `recuadros: {}`). De 3,5–15 s a menos de 0,2 s.
-   - `obtener_detalle_lote`: totales una vez (`#tot`) y lecturas por rango de fechas (`#lec`). Uno a uno: 0,8 a 2,8 s; los lotes largos rondan 2 s. Con lecturas en frío y 3 a la vez hubo picos de hasta 12 s: pesa `totales_corrida`, que en modo demo recalcula porque no se sella.
+   - `obtener_detalle_lote`: lee una vez (`#lec`) solo los CEROS de la línea del lote por fecha, y de ahí salen totales y desglose. Planes fijos (`KEEPFIXED PLAN`): sin ellos se recompila en cada llamada (más de 2 s).
    - Comprobado: los 95 lotes con cifras idénticas; `recalcular_fin_tentativo` igual en demo y en real, y un lote sellado igual (prueba deshecha). El orden de los dos motores de un CERO ahora es fijo (BOMBA, AGITADOR).
-   - La fórmula por CERO del detalle es copia de `calcular_corrida_por_cero`: si cambia una, cambiar la otra.
+   - Las fórmulas del detalle son copia de `calcular_corrida_por_cero`, `calcular_corrida_en_vivo` y `totales_corrida`: si cambia una, cambiar la otra.
+   - **Servidor:** lista de 26–49 s a 0,2–0,3 s; detalle de los lotes largos (179 y 180) de 6,5–7,2 s a 1,1–1,9 s; lote 271 de 1,2 a 0,4 s; en curso 0,2 s. Mismas cifras en los 5. En el PC local los tiempos varían mucho (poca memoria libre; un pico de 44 s con 3 a la vez): medir en el servidor.
    - Idea pendiente: mostrar al instante lo último visto y actualizar por detrás (frontend, con su «sí»).
 2. Cierre de mes en el servidor: pasos en la 23.ª, abajo.
 3. Respaldo local en V101 (reemplaza al V100) y su copia en Drive, después de esos cambios y una sola vez.
 4. Auditoría y Gráficas, con el usuario.
-Push pendiente (con orden expresa): `8457e30` y el commit de la consulta de lotes.
+Push al día, incluido este archivo.
 **Hallazgos sin tocar:** `permisos-rutas.spec.ts` se cae a ratos (proceso, código 0xC0000409), también en `7793d82`.
 `database/tests/permisos_rutas_local.cjs` apunta al puerto 3100 y a rutas `/c3` que ya no existen (hoy 3200 y `/vista`).
 **Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas).
