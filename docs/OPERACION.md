@@ -47,6 +47,9 @@
 - **22/12/2026 (F07, commits `68aa86f` y `e223eb3`, push `1eddee9..e223eb3`):** en `VERTEX_DEMO`, V098, V099 y los procedimientos `calcular_resumen_diario_equipo`, `recalcular_resumen_diario` y
   `controlar_resumen_diario`; resumen relleno del 01/07 al 12/12 (165 días, 20.102 filas, 46 s). Solo backend, sin `VX_PREPARAR_PRODUCCION` en el `.env`. Comparado antes de publicar y después: 0 diferencias en
   44.167 valores. Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V098-20261222.bak` (1,2 GB).
+- **22/12/2026 (F07, commits `d410c92` y `6d19cba`, push `e223eb3..6d19cba`):** en `VERTEX_DEMO`, V100, `calcular_resumen_diario_{equipo,caja}`, `recalcular_resumen_diario` y `controlar_resumen_diario`; resumen
+  rellenado del 01/07 al 12/12 (66 s). Backend y frontend, sin `npm ci` (dependencias iguales); paquete `index-yEWd_fu6.js`. Comparado antes y después de publicar: 0 diferencias en 97.018 valores.
+  Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V100-20261222.bak` (1,2 GB).
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

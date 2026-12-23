@@ -107,10 +107,10 @@ describe('Energía y costos (boceto con datos reales)', () => {
   });
 });
 
-describe('Menú «Agregar equipos»', () => {
+describe('Menú «Equipos»', () => {
   it('lista CEROS, tramos y otros sin datos (conteo 0 y «—»), soportes deshabilitado; desmarcar baja el total y atenúa el ventilador', () => {
     const { container } = vista();
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     const panel = document.querySelector('.enpanel')!;
     expect(panel.textContent).toContain('CEROS 51.948,6 kWh');
     expect(panel.textContent).toContain('Tramos de correa 0—');
@@ -120,12 +120,12 @@ describe('Menú «Agregar equipos»', () => {
     fireEvent.click(document.querySelector('[data-eopen="CERO"]')!);
     fireEvent.click(document.querySelector('[data-eeq="CERO:CERO-021"]')!);
     expect(document.querySelector('.entot')!.textContent).toContain('1.461,5 kWh');
-    expect(container.querySelector('svg')!.textContent).toContain('1.461,5');
+    expect(container.querySelector('svg.sheet')!.textContent).toContain('1.461,5');
     expect(container.querySelector('[data-cero="CERO-021"]')!.getAttribute('opacity')).toBe('0.25');
     expect(container.querySelector('[data-cero="CERO-022"]')!.getAttribute('opacity')).toBe('1');
     expect(container.querySelector('[data-cero="CERO-021"] .fan.on')).toBeNull();
     fireEvent.click(document.querySelector('[data-etipo="CERO"]')!);
-    expect(container.querySelector('svg')!.textContent).toContain('— kWh');
+    expect(container.querySelector('svg.sheet')!.textContent).toContain('— kWh');
   });
 });
 
@@ -201,7 +201,7 @@ describe('Opción A y clic vacío', () => {
     await waitFor(() => expect(document.querySelector('[data-lcaja="2"] .enNomL')!.textContent).toMatch(/^L2-2612-01/));
     fireEvent.click(document.querySelector('[data-lcaja="2"] rect')!);
     await waitFor(() => expect(screen.getByTestId('lin').textContent).toBe('2'));
-    fireEvent.click(document.querySelector('svg')!);
+    fireEvent.click(document.querySelector('svg.sheet')!);
     await waitFor(() => expect(screen.getByTestId('lin').textContent).toBe('null'));
   });
 });
@@ -227,7 +227,7 @@ describe('Clic en vacío con un lote elegido', () => {
 describe('«Todos» en la lista uno por uno', () => {
   it('es la primera opción: desmarca todos y vuelve a marcarlos; con uno suelto, los marca todos', () => {
     const { container } = vista();
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     fireEvent.click(document.querySelector('[data-eopen="CERO"]')!);
     const todos = () => document.querySelector<HTMLInputElement>('[data-etodos]')!;
     expect(document.querySelector('.enits label')!.textContent).toMatch(/^ Todos/);
@@ -236,7 +236,7 @@ describe('«Todos» en la lista uno por uno', () => {
     fireEvent.click(todos());
     expect(todos().checked).toBe(false);
     expect(document.querySelectorAll('[data-eeq^="CERO:"]:checked').length).toBe(0);
-    expect(container.querySelector('svg')!.textContent).toContain('— kWh');
+    expect(container.querySelector('svg.sheet')!.textContent).toContain('— kWh');
     fireEvent.click(document.querySelector('[data-eeq="CERO:CERO-021"]')!);
     fireEvent.click(todos());
     expect(todos().checked).toBe(true);
@@ -254,14 +254,14 @@ describe('Cable y correa de tramos', () => {
   it('un solo CERO marcado da un cable más delgado que todos marcados', () => {
     const { container } = vista({ datos: conTramos });
     const todos = ancho(container);
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     fireEvent.click(document.querySelector('[data-eopen="CERO"]')!);
     ['CERO-022', 'CERO-023', 'CERO-024', 'CERO-025'].forEach((c) => fireEvent.click(document.querySelector(`[data-eeq="CERO:${c}"]`)!));
     expect(ancho(container)).toBeLessThan(todos);
   });
 
   const desmarcar = (tipo: string, ids: string[]) => {
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     fireEvent.click(document.querySelector(`[data-eopen="${tipo}"]`)!);
     ids.forEach((c) => fireEvent.click(document.querySelector(`[data-eeq="${tipo}:${c}"]`)!));
   };
@@ -312,7 +312,7 @@ describe('Cable y correa de tramos', () => {
     expect(tr).toHaveLength(2);
     expect(tr[0].getAttribute('data-tramo')).toBe('L2-T01');
     expect(tr[0].querySelector('title')!.textContent).toBe('L2-T01 · tramo · sin lecturas (su inversor aún no se captura)');
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
     expect(container.querySelectorAll('.ene-tr')).toHaveLength(0);
   });
@@ -350,20 +350,20 @@ describe('Franja: menús de Energía', () => {
     const { container } = v();
     expect(document.querySelector('.enCajas')).toBeNull();
     expect(container.querySelector('.enpie, .enbar, select')).toBeNull();
-    expect(container.querySelector('svg')!.textContent).not.toContain('CADA VENTILADOR');
+    expect(container.querySelector('svg.sheet')!.textContent).not.toContain('CADA VENTILADOR');
     expect(screen.queryByRole('button', { name: /^Lote/ })).toBeNull();
     expect(document.querySelector('.enLoteW')).toBeNull();
-    expect(screen.getByRole('button', { name: /Agregar equipos/ }).getAttribute('aria-haspopup')).toBe('true');
-    expect(screen.getByRole('button', { name: /^Fechas: diciembre 2026/ }).getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('button', { name: /^Equipos/ }).getAttribute('aria-haspopup')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Fechas: Diciembre / }).getAttribute('aria-haspopup')).toBe('dialog');
     expect(screen.queryByRole('button', { name: /^Mes/ })).toBeNull();
     fireEvent.click(screen.getByText('Medidores'));
-    expect(screen.queryByText(/Agregar equipos/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Equipos/ })).toBeNull();
     expect(document.querySelector('.enCajas')).not.toBeNull();
   });
 
   it('abre cada menú, uno a la vez; Escape y clic fuera cierran y el Escape no sube a la ventana', () => {
     v();
-    const bE = screen.getByRole('button', { name: /Agregar equipos/ }), bM = screen.getByRole('button', { name: /^Fechas: / });
+    const bE = screen.getByRole('button', { name: /^Equipos/ }), bM = screen.getByRole('button', { name: /^Fechas: / });
     fireEvent.click(bE);
     expect(bE.getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('.enDrop .entot')).not.toBeNull();
@@ -389,11 +389,11 @@ describe('Franja: menús de Energía', () => {
 
   it('el botón de fechas muestra el mes o dd/mm a dd/mm y abre el calendario en el mes de inicio', () => {
     const { unmount } = v({ periodo: { desde: '2026-08-01T05:00:00Z', hasta: '2026-09-01T05:00:00Z' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Fechas: agosto 2026/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fechas: Agosto / }));
     expect(screen.getByRole('dialog', { name: /Agosto 2026/ })).toBeTruthy();
     unmount();
     v({ periodo: { desde: '2026-08-16T05:00:00Z', hasta: '2026-08-21T05:00:00Z' } });
-    expect(screen.getByRole('button', { name: /^Fechas: 16\/08 a 20\/08/ }).textContent).toBe('16/08 a 20/08 ▾');
+    expect(screen.getByRole('button', { name: /^Fechas: Agosto 16 al 20/ }).textContent).toBe('Agosto 16 al 20');
   });
 
   it('elegir el mes completo (clic en el nombre del mes) o un rango de días llama onRango con esas fechas', async () => {
@@ -505,7 +505,7 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
 
   it('desmarcar tramos cambia total, línea y menú', () => {
     const { container } = vista({ datos: D });
-    fireEvent.click(screen.getByText(/Agregar equipos/));
+    fireEvent.click(screen.getByRole('button', { name: /^Equipos/ }));
     expect(document.querySelector('.entot')!.textContent).toContain('2.198,6');
     fireEvent.click(document.querySelector('[data-etipo="TRAMO"]')!);
     expect(svg(container).textContent).toContain('Consumo total1.998,6 kWh');

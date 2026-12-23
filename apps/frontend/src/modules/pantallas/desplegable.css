@@ -1,5 +1,4 @@
 /* Desplegables de la franja y listas flotantes de las pantallas (compartido por Energía y Producción): panel en position:fixed, porque .hd recorta con overflow:hidden */
-.enSel{display:flex;align-items:center;gap:4px;flex:none}
 .enDd{display:inline-flex;align-items:center;flex:none}
 .enBtn{background:var(--pan,#0F1C22);border:1px solid var(--ln2);border-radius:5px;padding:7px 11px;font:600 12.5px var(--f);color:var(--ink,#DCE6E2);cursor:pointer;white-space:nowrap;flex:none}
 .enBtn:hover,.enBtn[aria-expanded="true"]{border-color:var(--dat,#2BE0F0)}

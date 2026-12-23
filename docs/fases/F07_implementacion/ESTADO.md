@@ -5,7 +5,31 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (22/12/2026, 22.ª) · Planta más rápida, revisar Energía por lote, commit y despliegue de V100
+## Siguiente conversación (23/12/2026, 23.ª) · contenedor común en Energía; después, cierre de mes en el servidor
+**Estado:** V100 y velocidad desplegadas (`6d19cba`); local en 3200/5273. Sin commit: `ESTADO.md` y `OPERACION.md` (pedir «aprobado»).
+
+**Tarea 1 HECHA el 23/12, con «está bien» del usuario:** contenedor `energia/CajaEnergia.tsx`. El «10 de 10» estaba bien: la lista medía 220 px y tapaba la fila 10 (CERO-070, apagado, 0 kWh); ahora 290 px.
+tsc sin errores; suite 510 de 514: 3 selectores de prueba corregidos y 1 por tiempo límite; los dos archivos repetidos pasan (40 y 28).
+
+**Tarea 1 · Energía y costos (diseño APROBADO por el usuario el 23/12, con imagen):** solo `apps/frontend/src/modules/pantallas`.
+- Barra: un solo contenedor `fecha › Línea N ▾ › Equipos ▾`, igual al de las otras pestañas (modelo más parecido: `CajaLote` de Producción; también `CajaEquipo.tsx`). Reemplaza «Agregar equipos» y `BotonFechas` sueltos.
+- Panel de equipos: **idéntico al actual** (casillas, kWh, «Todos», flecha «Ver uno por uno», Soportes, «Total marcado»); selección de varios. Sin buscador ni textos nuevos.
+- **Cerrado al entrar**; se abre solo con «Equipos ▾» y se cierra con otro clic, clic fuera o Esc.
+- La línea elegida es la misma del árbol; el lote se sigue eligiendo en el dibujo. Subpestañas y cálculos, sin cambios.
+- Archivos: `PantallaEnergia.tsx` (franja ~155–190), `energia/energiaSvg.ts` (panel ~110–125), `energia/energia.css`, `desplegable.tsx`, `franja.css`.
+- Revisar: en L3, 01–11/12, el panel dice «10 de 10» CEROS y se ven 9 filas, que ya suman los 1.290,4 kWh. Decir al usuario la causa antes de corregir.
+- Un Sonnet 07; Opus revisa el diff. Sin pruebas hasta el «está bien» del usuario (localhost:5273); entonces tsc y vitest de frontend una vez, sin lanzar suites a la vez.
+
+**Después, en orden (cada una con sus cuatro líneas y su «sí»):**
+2. **Cierre de mes en el servidor.** Está construido (consola › Cierres) pero sin configurar allí: falta el login `vertex_retencion` (`database/scripts/crear_login_retencion.sql`; la clave la pone el usuario) y en el `.env` `RETENCION_*` y
+   `RCLONE_REMOTO`. Probar con noviembre y Drive real, sin purgar. Noviembre: compilado y con archivos solo en el PC; faltan CORREO_1, CORREO_2 y USB. Julio–octubre: sin cerrar. Nunca se ha purgado.
+   **Antes de purgar:** comprobar que los números no cambian sin el detalle (los bordes del mes, 5 h por UTC−5, y Gráficas lo leen). No urge: la base usa 1,2 de 10 GB.
+   En el mismo paso, reducir el log de `VERTEX_DEMO` (3 GB casi vacíos, modelo SIMPLE) a 256 MB, como el 17/12.
+3. Auditoría y Gráficas, con el usuario. Planta: lo que pesa es Producción (0,95–1,18 s).
+4. Commit, despliegue, respaldo local nuevo y **una sola subida a Drive** (13 GB libres; en `VERTEX-respaldos/VERTEX_V2/` solo hay un `.sha256` de V094, sin su `.bak`).
+- **Respaldos que ya corren:** `respaldo-sinerbyte.timer`, 3 a. m., resultado OK: `VERTEX_REAL` a diario; `VERTEX_DEMO` los domingos, 2 copias; suben cifradas a Drive. Cierre **mensual**, no cada 15 días (decidido el 17/12).
+
+## (anterior) Siguiente conversación (22/12/2026, 22.ª) · Planta más rápida, revisar Energía por lote, commit y despliegue de V100
 **Estado:** todo lo de la 21.ª desde «Energía y Red» está en local, con commit `d410c92` y sin push. V100 aplicada solo en `VERTEX_V2`. El servidor tiene `e223eb3` y V099.
 Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin caché en memoria y sin cambiar ningún número.
 
@@ -27,10 +51,16 @@ Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin caché en memoria
 
 **Puertos locales (22/12):** VERTEX pasó a 3200 (backend) y 5273 (página); lista de todos los proyectos en `Desktop\Proyectos\PUERTOS.md`. En commit aparte, sin push (`.claude/launch.json`, `start-vertex.ps1`, `CLAUDE.md`, `README.md`, `apps/frontend/README.md`, `docs/OPERACION.md`). El servidor no cambió.
 
+**DESPLEGADO el 22/12 (push `e223eb3..6d19cba`):** V100, 2 funciones y 2 procedimientos en `VERTEX_DEMO`, resumen rellenado (165 días, 66 s), backend y frontend. 253 casos y 97.018 valores: 0 diferencias.
+Dentro del servidor: Planta completa 1,34 → 0,72–0,78 s (1 mes) y 2,27 → 0,98–1,0 s (2 meses); Red 1,4 → 0,19 s; Energía 2,2 → 0,39 s (nov). La red suma 0,3–0,6 s. Primera lectura de julio en Red: 0,86 s (no se repitieron los 33 s).
+**Respaldos del servidor (22/12, con «conforme»):** borrados V096 y V098; queda solo `VERTEX_DEMO-antes-V100-20261222.bak`, verificado.
+**Web con sesión (23/12, 1–12 dic, tiempo en el servidor, sin red):** Energía 0,54 s (antes 1–2), Red 0,22 s (antes 0,72), Planta 1,2 s (manda Producción, 0,95–1,18 s; las 6 líneas 0,27–0,55 s), ficha de Equipos 0,93 s, Bandeja 0,62 s, tendencia de Mantenimiento 0,35–1,4 s. Un mes y dos meses, sin medir en la web.
+**Falta:** subir a Drive el respaldo local `VERTEX_V2-V100-20261222.bak` (hecho y verificado; reemplazó al V099). El usuario notó Energía y Red lentas en la página LOCAL durante ese respaldo y con 1,3 GB de memoria libre en el PC; en el servidor no hubo carga.
+
 **Tarea que queda:**
 4. **Calendario:** falta el «está bien» del usuario (localhost:5273); tsc y vitest ya corridos.
-5. «aprobado» → commit. Con orden expresa: push, respaldo y despliegue de V100 (pasos en la 21.ª, abajo), y medir con la red. Vigilar la primera lectura de julio en Red (33 s una vez en local, no repetida).
-6. Después: Bandeja (hasta 1,9 s), ficha de Equipos (hasta 1,5 s) y Gráficas (sin medir). Con el «conforme», borrar en el servidor los respaldos `antes-V096` y `antes-V098`.
+5. HECHO el 22/12 (arriba): commit, push, respaldo y despliegue de V100 (pasos en la 21.ª, abajo), y medir con la red. Vigilar la primera lectura de julio en Red (33 s una vez en local, no repetida).
+6. Después: Bandeja (hasta 1,9 s), ficha de Equipos (hasta 1,5 s) y Gráficas (sin medir).
 
 ## (anterior) Siguiente conversación (22/12/2026, 21.ª) · velocidad: resumen diario, revisión del usuario, commit y despliegue
 **Hecho en local, con commit y sin push:** Producción y Mantenimiento leen los días UTC completos de `planta.ResumenDiarioEquipo` (V098: `seg_marcha_unica`,
@@ -46,7 +76,7 @@ Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin parches ni memori
 2. Hecho el 22/12 con orden del usuario: push `1eddee9..e223eb3` y despliegue a `VERTEX_DEMO` (V098, V099, 3 procedimientos, resumen relleno, backend, sin `VX_PREPARAR_PRODUCCION`).
    145 respuestas (6 meses, periodos parciales y 113 fichas de lote), 44.167 valores: 0 diferencias. Dentro del servidor: Producción 0,23–0,71 s; Mantenimiento 0,21–0,36 s
    (con indicadores y tendencia a la vez, 0,34–0,88 s). Primera lectura de una conexión nueva: 1,5 s. La red suma 0,2–0,5 s (medida aparte: petición sin sesión).
-   **Falta:** medir en la web con sesión iniciada; con el «conforme» del usuario, borrar en el servidor los respaldos `VERTEX_DEMO-antes-V096-20261222.bak` y `-antes-V098-20261222.bak`.
+   **Falta:** medir en la web con sesión iniciada; respaldos V096 y V098 ya borrados.
    **Energía y Red (22/12, en local, SIN commit ni despliegue):** V100 (10 columnas en `ResumenDiarioEquipo` y `ResumenDiarioCaja`), 2 funciones y 2 procedimientos, aplicada y rellenada en `VERTEX_V2`
    (96 s). Energía (3 consultas) y Red (3) leen de ahí los días completos. 37 casos, 57.177 valores: 0 diferencias; resumen contra lecturas, 0 diferencias en los 165 días. Local: Red 0,14–0,3 s
    (antes 1–5), Energía 0,5–1,3 s (antes 0,7–7). Red fija índices: sin ellos tardaba 16 s, por las cajas sin lecturas. Una primera lectura de julio en Red tardó 33 s y no se repitió: vigilar en el servidor.

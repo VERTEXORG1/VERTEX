@@ -5,13 +5,13 @@ import type { PeriodoUtc } from '../../contracts/momento';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { SUBS_ENERGIA, VACIA, diaCol } from './energia/datosEnergia';
-import { BotonFechas } from './BotonFechas';
+import { CajaEnergia } from './energia/CajaEnergia';
 import { crearEnergia } from './energia/energiaSvg';
 import { fetchEnergia } from './energia/energia.service';
 import { PreciosEditables } from './energia/PreciosEditables';
 import { leerSesion } from '../auth/auth.service';
 import { EnFranja } from './franja';
-import { Desplegable, ListaFlotante } from './desplegable';
+import { ListaFlotante } from './desplegable';
 import type { CajaAbierta } from './desplegable';
 import { useMotores } from './motores';
 import { useSeleccion } from './seleccion';
@@ -21,7 +21,6 @@ import './energia/energia.css';
 /** Agrega o quita una clave de un conjunto (sin mutar) */
 const alternar = (c: ReadonlySet<string>, k: string): Set<string> => { const n = new Set(c); if (!n.delete(k)) n.add(k); return n; };
 
-type Menu = 'e' | null;
 const fkw = (n: number | null | undefined): string => (n == null ? '—' : `${n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`);
 
 interface Props {
@@ -54,7 +53,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
   const [sub, setSub] = useState('flujo');
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
-  const [dd, setDd] = useState<Menu>(null);
+  const [dd, setDd] = useState(false); // panel de equipos
   const [caja, setCaja] = useState<CajaAbierta | null>(null);
   const [rh, setRh] = useState(124);
   const raiz = useRef<HTMLDivElement>(null);
@@ -64,10 +63,11 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
     [datos, sub, modo, loteSel, lotes, linea, cero, cargando, off, abiertos, rh, motores],
   );
   // Un menú a la vez; se cierran con clic fuera y Escape (el Escape no llega a «limpiar» de PantallasPage)
-  useCierraAfuera(dd != null, () => setDd(null), '[data-endrop]');
+  useCierraAfuera(dd, () => setDd(false), '[data-endrop]');
   useCierraAfuera(caja != null, () => setCaja(null), '[data-encaja],[data-lcaja]');
-  const abrir = (m: Exclude<Menu, null>) => { setCaja(null); setDd((a) => (a === m ? null : m)); };
-  const cambiarSub = (k: string) => { setSub(k); setDd(null); setCaja(null); };
+  const alternarEquipos = () => { setCaja(null); setDd((a) => !a); };
+  const cerrarMenus = () => { setDd(false); setCaja(null); };
+  const cambiarSub = (k: string) => { setSub(k); cerrarMenus(); };
   useEffect(() => {
     if (!caja) return;
     const c = () => setCaja(null);
@@ -105,7 +105,7 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
     const lc = t.closest('[data-lcaja]') as Element | null;
     if (lc) {
       const n = Number(lc.getAttribute('data-lcaja'));
-      setDd(null);
+      setDd(false);
       if (fl) {
         // Flecha ▾: abre (o cierra) la lista de lotes; si la línea no estaba elegida, la elige
         const b = lc.getBoundingClientRect();
@@ -159,12 +159,11 @@ export function EnergiaVista({ datos, cargando = false, modo, loteSel, lotes, ba
       <EnFranja>
         <div className="enFranja frFila">
           {sub === 'flujo' && (
-            <div className="enSel">
-              <Desplegable abierto={dd === 'e'} onAbrir={() => abrir('e')} etiqueta="Agregar equipos">
-                <div className="enpanel" onClick={alClicPanel} dangerouslySetInnerHTML={{ __html: r.panelEq ?? '' }} />
-              </Desplegable>
-              <BotonFechas periodo={periodo} ymAlt={ymAlt} onAbrir={() => setDd(null)} onRango={onRango} />
-            </div>
+            <CajaEnergia periodo={periodo} ymAlt={ymAlt} linea={linea} abierto={dd} onEquipos={alternarEquipos} onAbrir={cerrarMenus}
+              onRango={(d, h) => { setCaja(null); onRango?.(d, h); }}
+              onLinea={(n) => { setCaja(null); onLinea?.(n); }}>
+              <div className="enpanel" onClick={alClicPanel} dangerouslySetInnerHTML={{ __html: r.panelEq ?? '' }} />
+            </CajaEnergia>
           )}
           {r.cajas.length > 0 && (
             <div className="enCajas">

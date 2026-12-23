@@ -3,7 +3,7 @@
  * candado, enFan, vistaEnergia, precios (gráfica; las tablas editables son PreciosEditables.tsx), medidoresEnergia, informeCostosPlano y costoOportunidad.
  * Mismas cadenas HTML/SVG; solo cambian los datos (contrato src/contracts/energia.ts). Lo que falta es «—».
  * Las 3 cajas y las subpestañas van a la franja (las dibuja PantallaEnergia por portal): aquí se devuelven aparte del cuerpo.
- * Menú «Agregar equipos» (enPanel): CEROS de flujo.ceros o de R.equipos; tramos y otros solo si R.equipos los trae.
+ * Menú «Equipos» (enPanel): CEROS de flujo.ceros o de R.equipos; tramos y otros solo si R.equipos los trae.
  * Todo bucle de dibujo tiene tope (6 líneas, MAX_VENT ventiladores, MAX_SERIES, MAX_SEGS).
  */
 import type { EnergiaCero, LoteOpcion, PrecioProducto, RespuestaEnergia } from '../../../contracts/energia';
@@ -30,7 +30,7 @@ export interface EstadoEnergia {
   linea: number | null;
   cero: string | null;
   cargando?: boolean;
-  /** Equipos desmarcados en el menú «Agregar equipos»: 't:TIPO' (tipo entero) o 'TIPO:codigo' */
+  /** Equipos desmarcados en el menú «Equipos»: 't:TIPO' (tipo entero) o 'TIPO:codigo' */
   off?: ReadonlySet<string>;
   /** Tipos con la lista abierta (▾) */
   abiertos?: ReadonlySet<string>;
@@ -108,7 +108,7 @@ export function crearEnergia(R: RespuestaEnergia, E: EstadoEnergia) {
   const kLineaTodos = (L: { linea: number; kwh: number | null }): number | null =>
     !hayEq && off.size === 0 ? L.kwh : suma(todosEq().map(([, x]) => ap(x, L.linea)));
 
-  /* Contenido del menú «Agregar equipos» (lo pinta la franja); respeta la línea elegida */
+  /* Contenido del menú «Equipos» (lo pinta la franja); respeta la línea elegida */
   function panelEquipos(lsel: number | null): string {
     let tot = 0;
     const kx = (x: ItemEq): number | null => (lsel ? ap(x, lsel) : x.kwh);
