@@ -5,13 +5,12 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 25.ª) · limpieza: push y servidor
-**Estado:** limpieza B, C y D HECHA en local, con «está bien» del usuario; detalle en `LIMPIEZA_2026-12-23.md`. `VERTEX_V2` en V101; el servidor sigue en V100. Commit hecho el 23/12; **sin push**.
+## Siguiente conversación (23/12/2026, 25.ª) · limpieza desplegada; respaldo V101 y cierre de mes
+**Estado:** limpieza B, C y D HECHA y desplegada (`bb0c76a`), con «está bien» del usuario; detalle en `LIMPIEZA_2026-12-23.md`. `VERTEX_V2` y `VERTEX_DEMO` en V101; `VERTEX_REAL` no se tocó. Detalle en `OPERACION.md`.
 **Comprobado:** `tsc` de backend y frontend sin errores. Pruebas: frontend 513 y backend 667 (la caída intermitente de abajo obliga a repetir ese archivo solo). Rutas con los 7 usuarios: 137 de 139; las otras 2 son la carga SAP de los ingenieros de mantenimiento (400 donde el guion espera 403; igual antes de V101).
 **Sin probar:** rutas de Administración contra la base real (no hay usuario de prueba administrador).
 **Falta:**
-1. Push y servidor, con «sí» aparte. En el servidor: primero backend y frontend, después V101. Antes, revisar que ninguna tarea programada llame a `retencion.aplicar_guardado`.
-2. Respaldo local nuevo en V101 (reemplaza al V100) y su copia en Drive, con «sí».
+1. Respaldo local nuevo en V101 (reemplaza al V100) y su copia en Drive, con «sí».
 **Hallazgos sin tocar:** `GET /api/produccion/lotes` tarda 32 a más de 40 s y el detalle de un lote 20 s (sin medida anterior; V101 no cambió esos procedimientos). `permisos-rutas.spec.ts` se cae a ratos (proceso, código 0xC0000409), también en `7793d82`.
 `database/tests/permisos_rutas_local.cjs` apunta al puerto 3100 y a rutas `/c3` que ya no existen (hoy 3200 y `/vista`).
 **Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas).

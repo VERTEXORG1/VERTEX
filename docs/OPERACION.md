@@ -53,6 +53,8 @@
 
 - **23/12/2026 (F07, commit `027c1b8`, push `6d19cba..027c1b8`):** solo frontend (contenedor común en Energía), sin `npm ci`; paquete `index-dC1Qx-kP.js`, `/health` con la base conectada. Log de `VERTEX_DEMO` reducido de
   3.016 a 264 MB. Respaldo `VERTEX_V2-V100-20261222.bak` subido a `vertex-drive:VERTEX-respaldos/VERTEX_V2/` (`rclone check`: 0 diferencias); borrada allí la huella suelta de V094.
+- **23/12/2026 (F07, commit `bb0c76a`, push `7793d82..bb0c76a`):** limpieza B, C y D. Backend y frontend, sin `npm ci`; paquete `index-Dnnh7GLR.js`, `/health` con la base conectada. V101 en `VERTEX_DEMO` después del código: 52 objetos menos,
+  68 tablas, 0 dependencias rotas. 18 rutas comparadas antes y después: iguales (el árbol solo cambia su hora). Sin respaldo previo: no toca tablas ni datos; reversa desde git. `VERTEX_REAL` no se tocó.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
