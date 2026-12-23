@@ -12,6 +12,10 @@ vi.mock('../../admin-espacio/admin-espacio.service', async (importOriginal) => (
   ...(await importOriginal<typeof import('../../admin-espacio/admin-espacio.service')>()),
   listarCierres,
 }));
+vi.mock('../retencion.db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../retencion.db')>()),
+  consultar: vi.fn(async () => ({ recordset: [], columnas: [] })),
+}));
 vi.mock('../retencion.service', async (importOriginal) => ({ ...(await importOriginal<typeof import('../retencion.service')>()), purgarMes }));
 
 const app = createApp();
@@ -65,7 +69,7 @@ describe('cierre de mes desde la consola', () => {
     expect(purgarMes).toHaveBeenCalledWith('2026-11');
   });
 
-  it('cerrar un mes no compilado → 404', async () => {
+  it('cerrar un mes sin datos → 404', async () => {
     listarCierres.mockResolvedValue([]);
     expect((await request(app).post('/api/admin/cierres/2026-11/cerrar').set(admin)).status).toBe(404);
   });

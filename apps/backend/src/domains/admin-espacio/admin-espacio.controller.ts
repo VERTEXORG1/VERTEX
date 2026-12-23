@@ -3,6 +3,7 @@ import { PlantaError } from '../admin-planta/admin-planta.db';
 import { responderError } from '../identity/responder';
 import { generarCsv } from './csv';
 import * as svc from './admin-espacio.service';
+import { listarCierresPantalla } from '../retencion/cierre.service';
 
 function responder(res: Response, err: unknown, contexto: string) {
   if (err instanceof PlantaError) {
@@ -36,10 +37,10 @@ export async function getEspacio(_req: Request, res: Response) {
   }
 }
 
-/** GET /api/admin/cierres → { cierres: CierreMes[] } (mes, estado, archivos con huella y copias) */
+/** GET /api/admin/cierres → { cierres: CierrePantalla[] } (un mes con datos por fila: estado, pasos ejecutados, archivos y copias) */
 export async function getCierres(_req: Request, res: Response) {
   try {
-    res.json({ cierres: await svc.listarCierres() });
+    res.json({ cierres: await listarCierresPantalla() });
   } catch (err) {
     responder(res, err, 'cierres mensuales');
   }

@@ -45,6 +45,16 @@ export interface Cierre {
   restauracionOk: boolean | null;
   filasDetalle: number | null;
   archivos: ArchivoCierre[];
+  compilado: boolean;
+  pasos: Record<'compilar' | 'archivos' | 'drive' | 'restauracion', HitoCierre>;
+  enCurso: PasoCierre | null;
+  puedeCerrar: boolean;
+  /** Por qué no se puede cerrar («Primero julio», «Mes sin terminar»…) */
+  motivo: string | null;
+}
+export interface HitoCierre {
+  hecho: boolean;
+  fecha: string | null;
 }
 
 export interface GrupoEspacio {
@@ -145,7 +155,7 @@ export const editarFila = (tabla: string, id: number | string, valores: ValoresF
   llamarAdmin<RespuestaGuardado>(`/api/admin/tablas/${encodeURIComponent(tabla)}/filas/${id}`, { method: 'PUT', body: { valores, motivo } });
 
 /** Cierre de mes desde la consola: tarea de fondo con paso en curso (contrato del backend, 17/12/2026) */
-export type PasoCierre = 'EXPORTAR' | 'DRIVE' | 'RESTAURAR' | 'ARCHIVAR';
+export type PasoCierre = 'COMPILAR' | 'EXPORTAR' | 'DRIVE' | 'RESTAURAR' | 'ARCHIVAR';
 export interface EstadoTareaCierre {
   mes: string;
   estado: 'EN_CURSO' | 'LISTO' | 'ERROR' | 'SIN_TAREA';

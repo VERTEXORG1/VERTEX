@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nombreMes } from '../../consola/espacio/formato';
-import { fechaHoraColombia } from '../../consola/fechaColombia';
+import { fechaColombia, fechaHoraColombia } from '../../consola/fechaColombia';
 import { cerrarMes, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstadoCierre, purgarMes, registrarCopia, reintentarDrive } from './pantallaAdmin.service';
-import type { Cierre, PasoCierre } from './pantallaAdmin.service';
+import type { Cierre, DestinoCopia, EstadoCopia, PasoCierre } from './pantallaAdmin.service';
 import { fx, tamanoBytes } from './formato';
 import a from './admin.module.css';
 import s from './cierres.module.css';
@@ -13,29 +13,83 @@ const AMBAR = 'var(--warn)';
 const GRIS = 'var(--dim)';
 
 interface Paso { n: string; d: string; ok: 0 | 0.5 | 1 }
+interface Tarea { mes: string; paso: PasoCierre | null }
+const tareaDe = (cierres: Cierre[]): Tarea | null => {
+  const x = cierres.find((c) => c.enCurso);
+  return x ? { mes: x.mes, paso: x.enCurso } : null;
+};
 
-/** Los 5 pasos del cierre de un mes; sin mes (aún no hay cierres) todos quedan pendientes en gris */
+const PURGADO = (c: Cierre) => c.estado === 'PURGADO';
+const conFecha = (texto: string, fecha: string | null) => (fecha ? `${texto} · ${fechaColombia(fecha)}` : texto);
+/** Drive sale de pasos.drive; los demás destinos, de las copias verificadas de sus archivos */
+function destino(c: Cierre, d: DestinoCopia): EstadoCopia {
+  if (d !== 'DRIVE') return estadoDestino(c, d);
+  if (c.pasos.drive.hecho) return 'ok';
+  return estadoDestino(c, d) === 'parcial' ? 'parcial' : 'falta';
+}
+
+/** Los 5 pasos del cierre de un mes, solo con lo que informa el backend; sin mes, todos pendientes */
 export function pasosDe(c: Cierre | null): Paso[] {
-  if (!c) {
-    return [
-      { n: 'Compilar totales', d: 'ResumenMensual* · 4 tablas', ok: 0 },
-      { n: 'Archivo por línea', d: '6 archivos · SHA-256', ok: 0 },
-      { n: 'Copias', d: 'Drive · correo 1 · correo 2 · USB', ok: 0 },
-      { n: 'Restauración de prueba', d: 'diferencia 0 filas', ok: 0 },
-      { n: 'Purga del detalle', d: 'bloqueada hasta tener copias', ok: 0 },
-    ];
-  }
-  const tot = c.archivos.length;
-  const verif = DESTINOS.map((d) => estadoDestino(c, d.clave));
-  const copias: 0 | 0.5 | 1 = verif.every((v) => v === 'ok') && tot ? 1 : verif.some((v) => v !== 'falta') ? 0.5 : 0;
-  const purgado = /PURG/i.test(c.estado);
+  const verif = c ? DESTINOS.map((d) => destino(c, d.clave)) : [];
+  const bien = verif.filter((v) => v === 'ok').length;
+  const copias: 0 | 0.5 | 1 = bien === DESTINOS.length ? 1 : verif.some((v) => v !== 'falta') ? 0.5 : 0;
+  const compilar = c?.pasos.compilar;
+  const archivos = c?.pasos.archivos;
+  const restauracion = c?.pasos.restauracion;
+  const purgado = !!c && PURGADO(c);
   return [
-    { n: 'Compilar totales', d: 'ResumenMensual* · 4 tablas', ok: 1 },
-    { n: 'Archivo por línea', d: `${tot} archivos · SHA-256`, ok: tot ? 1 : 0 },
-    { n: 'Copias', d: 'Drive · correo 1 · correo 2 · USB', ok: copias },
-    { n: 'Restauración de prueba', d: c.restauracionOk ? 'diferencia 0 filas' : 'pendiente', ok: c.restauracionOk ? 1 : 0 },
-    { n: 'Purga del detalle', d: purgado ? 'detalle purgado' : 'bloqueada hasta tener copias', ok: purgado ? 1 : 0 },
+    { n: 'Compilar totales', d: compilar?.hecho ? (compilar.fecha ? fechaHoraColombia(compilar.fecha) : 'hecho') : 'pendiente', ok: compilar?.hecho ? 1 : 0 },
+    { n: 'Archivo por línea', d: archivos?.hecho ? conFecha(`${c?.archivos.length ?? 0} archivos`, archivos.fecha) : 'pendiente', ok: archivos?.hecho ? 1 : 0 },
+    { n: 'Copias', d: copias ? `${bien} de ${DESTINOS.length}` : 'pendiente', ok: copias },
+    { n: 'Restauración de prueba', d: restauracion?.hecho ? conFecha('0 diferencias', restauracion.fecha) : 'pendiente', ok: restauracion?.hecho ? 1 : 0 },
+    { n: 'Purga del detalle', d: purgado ? 'detalle purgado' : 'bloqueada', ok: purgado ? 1 : 0 },
   ];
+}
+
+/** Paso del dibujo que está trabajando en cada etapa de la tarea (ARCHIVAR no tiene círculo propio) */
+const EN_PASO: Partial<Record<PasoCierre, { i: number; texto: string }>> = {
+  COMPILAR: { i: 0, texto: 'compilando' },
+  EXPORTAR: { i: 1, texto: 'exportando' },
+  DRIVE: { i: 2, texto: 'copiando' },
+  RESTAURAR: { i: 3, texto: 'restaurando' },
+};
+
+/** Lo que se pinta: los pasos del mes y, si se está cerrando, el paso actual en ámbar */
+function vistaDe(c: Cierre | null, paso: PasoCierre | null): { pasos: Paso[]; corriendo: number } {
+  const pasos = pasosDe(c);
+  const x = paso ? EN_PASO[paso] : undefined;
+  if (!x) return { pasos, corriendo: -1 };
+  return { pasos: pasos.map((p, i) => (i === x.i ? { ...p, d: x.texto, ok: 0.5 as const } : p)), corriendo: x.i };
+}
+
+/** El que está en curso; si no, el más antiguo que se puede cerrar y no se ha restaurado; si no, el más reciente */
+function mesInicial(cierres: Cierre[]): string | null {
+  const orden = [...cierres].sort((x, y) => x.mes.localeCompare(y.mes));
+  const c = orden.find((x) => x.enCurso) ?? orden.find((x) => x.puedeCerrar && !x.pasos.restauracion.hecho) ?? orden[orden.length - 1];
+  return c?.mes ?? null;
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const mesCorto = (mes: string) => `${MESES_CORTOS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
+
+function Selector({ cierres, mes, tarea, onElegir }: { cierres: Cierre[]; mes: string | null; tarea: Tarea | null; onElegir: (mes: string) => void }) {
+  return (
+    <div className={s.meses} role="group" aria-label="Mes">
+      {[...cierres].sort((x, y) => x.mes.localeCompare(y.mes)).map((x) => {
+        const { pasos } = vistaDe(x, tarea?.mes === x.mes ? tarea.paso : null);
+        const hechos = pasos.filter((p) => p.ok === 1).length;
+        return (
+          <button key={x.mes} type="button" className={`${s.mes} ${x.mes === mes ? s.mesOn : ''}`} aria-pressed={x.mes === mes}
+            aria-label={`${nombreMes(x.mes)}: ${hechos} de ${pasos.length} pasos hechos`} onClick={() => onElegir(x.mes)}>
+            <span>{mesCorto(x.mes)}</span>
+            <span className={s.puntos} aria-hidden="true">
+              {pasos.map((p) => <i key={p.n} className={p.ok === 1 ? s.pHecho : p.ok ? s.pMedio : undefined} />)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 const reducido = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,9 +99,9 @@ export function detalleDePaso(i: number, p: Paso, c: Cierre | null): string {
   const falta = p.ok === 1 ? 'Listo.' : c ? 'Falta completarlo.' : 'Aún sin mes en cierre.';
   switch (i) {
     case 0: return `Compilar totales: suma el mes en las tablas de resumen. ${falta}`;
-    case 1: return `Archivo por línea: un archivo por línea con su huella SHA-256 (${p.d}). ${falta}`;
+    case 1: return `Archivo por línea: un archivo por línea con su huella SHA-256. ${falta}`;
     case 2: {
-      const pend = c ? DESTINOS.filter((d) => estadoDestino(c, d.clave) !== 'ok').map((d) => d.texto) : [];
+      const pend = c ? DESTINOS.filter((d) => destino(c, d.clave) !== 'ok').map((d) => d.texto) : [];
       return `Copias: cada archivo se guarda en Drive, correo 1, correo 2 y USB con la huella verificada. ${pend.length ? `Faltan: ${pend.join(', ')}.` : falta}`;
     }
     case 3: return `Restauración de prueba: se restaura una copia y se compara con la base (diferencia 0 filas). ${falta}`;
@@ -55,17 +109,19 @@ export function detalleDePaso(i: number, p: Paso, c: Cierre | null): string {
   }
 }
 
-function Dibujo({ c, pasos, elegido, onElegir }: { c: Cierre | null; pasos: Paso[]; elegido: number | null; onElegir: (i: number) => void }) {
+function Dibujo({ c, pasos, corriendo, elegido, onElegir }: { c: Cierre | null; pasos: Paso[]; corriendo: number; elegido: number | null; onElegir: (i: number) => void }) {
   const step = (W - 160) / (pasos.length - 1);
   const color = (ok: number) => (ok === 1 ? VERDE : ok ? AMBAR : GRIS);
   const cx = 80 + step * 2;
-  const avance = pasos.reduce((s, p) => s + p.ok, 0);
-  const actual = pasos.findIndex((p) => p.ok !== 1);
+  // La línea azul usa lo ya hecho (no el paso en curso): une un paso hecho con el siguiente hecho o a medias
+  const real = pasosDe(c);
+  const empezado = real.some((p) => p.ok > 0);
+  const actual = corriendo >= 0 ? corriendo : empezado ? pasos.findIndex((p) => p.ok !== 1) : -1;
   const quieto = reducido();
   return (
-    <svg className={a.sheet} viewBox={`0 0 ${W} 330`} role="img" aria-label="Cierre mensual">
+    <svg className={a.sheet} viewBox={`0 0 ${W} 280`} role="img" aria-label="Cierre mensual">
       <path d={`M80 100H${W - 80}`} stroke="var(--ln)" strokeWidth="8" />
-      {avance > 0 && <path d={`M80 100H${80 + Math.min(avance, pasos.length - 1) * step}`} stroke="var(--dat)" strokeWidth="8" opacity=".5" />}
+      {real.slice(1).map((p, i) => real[i].ok === 1 && p.ok > 0 && <path key={p.n} data-tramo={i} d={`M${80 + i * step} 100h${step}`} stroke="var(--dat)" strokeWidth="8" opacity=".5" />)}
       {pasos.map((p, i) => {
         const x = 80 + i * step;
         const col = i === actual ? AMBAR : color(p.ok);
@@ -82,10 +138,10 @@ function Dibujo({ c, pasos, elegido, onElegir }: { c: Cierre | null; pasos: Paso
         );
       })}
       {DESTINOS.map((d, k) => {
-        const e = c ? estadoDestino(c, d.clave) : 'falta';
+        const e = c ? destino(c, d.clave) : 'falta';
         const x = cx - 165 + k * 110;
         const col = e === 'ok' ? VERDE : e === 'parcial' ? AMBAR : GRIS;
-        const ruta = `M${cx} 132V184H${x}V204`;
+        const ruta = `M${cx} 162V184H${x}V204`;
         return (
           <g key={d.clave}>
             <path d={ruta} stroke={col} fill="none" />
@@ -102,13 +158,13 @@ function Dibujo({ c, pasos, elegido, onElegir }: { c: Cierre | null; pasos: Paso
           </g>
         );
       })}
-      <text x="80" y="312" className={a.lbl}>EL DETALLE DE 5 MIN DE UN MES SALE DE LA BASE SOLO DESPUÉS DE LAS COPIAS VERIFICADAS Y LA RESTAURACIÓN CORRECTA</text>
     </svg>
   );
 }
 
-/** Subvista Cierres mensuales: el mes más reciente en el dibujo de 5 pasos y la lista de meses cerrados */
+/** Subvista Cierres mensuales: selector de mes, el mes elegido en el dibujo de 5 pasos y la lista de meses cerrados */
 const PASO_TEXTO: Record<PasoCierre, string> = {
+  COMPILAR: 'Compilando los totales del mes…',
   EXPORTAR: 'Exportando archivos por línea…',
   DRIVE: 'Copiando a Drive…',
   RESTAURAR: 'Restaurando de prueba…',
@@ -117,35 +173,48 @@ const PASO_TEXTO: Record<PasoCierre, string> = {
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar la operación.');
 
 export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: () => void }) {
-  const c = cierres[0] ?? null;
-  const pasos = pasosDe(c);
+  const [mesElegido, setMesElegido] = useState(() => mesInicial(cierres));
+  // Una vez elegido, una recarga de datos no cambia el mes
+  if (mesElegido === null && cierres.length) setMesElegido(mesInicial(cierres));
+  const c = cierres.find((x) => x.mes === mesElegido) ?? cierres[0] ?? null;
   const bytes = c?.archivos.reduce((s, x) => s + x.tamanoBytes, 0) ?? 0;
-  const purgado = !!c && /PURG/i.test(c.estado);
+  const purgado = !!c && PURGADO(c);
   const mes = c?.mes ?? null;
-  const [paso, setPaso] = useState<PasoCierre | null>(null);
-  const [enCurso, setEnCurso] = useState(false);
+  // El mes que se está cerrando (puede no ser el que se mira)
+  const [tarea, setTarea] = useState<Tarea | null>(() => tareaDe(cierres));
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<number | null>(null);
   const vivo = useRef(true);
+  const pasoVisto = useRef<PasoCierre | null>(tarea?.paso ?? null);
   const recargar = useCallback(() => onCambio?.(), [onCambio]);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
 
-  // Mientras la tarea está EN_CURSO se consulta su estado cada 3 s; se detiene al terminar o al salir
+  // Si al abrir o recargar hay un mes en curso, el sondeo arranca solo
   useEffect(() => {
-    if (!enCurso || !mes) return;
+    const nueva = tareaDe(cierres);
+    if (nueva) setTarea((t) => t ?? nueva);
+  }, [cierres]);
+
+  // Mientras la tarea está EN_CURSO se consulta su estado cada 3 s; se detiene al terminar o al salir
+  const mesTarea = tarea?.mes ?? null;
+  useEffect(() => {
+    if (!mesTarea) return;
     const id = setInterval(() => {
-      fetchEstadoCierre(mes).then((e) => {
+      fetchEstadoCierre(mesTarea).then((e) => {
         if (!vivo.current) return;
-        if (e.estado === 'EN_CURSO') { setPaso(e.paso); return; }
-        setEnCurso(false);
-        setPaso(null);
+        if (e.estado === 'EN_CURSO') {
+          setTarea({ mes: mesTarea, paso: e.paso });
+          if (e.paso !== pasoVisto.current) { pasoVisto.current = e.paso; recargar(); }
+          return;
+        }
+        setTarea(null);
         if (e.estado === 'ERROR') setError(e.mensaje ?? 'El cierre terminó con error.');
         recargar();
-      }).catch((er) => { if (vivo.current) { setEnCurso(false); setError(mensajeDe(er)); } });
+      }).catch((er) => { if (vivo.current) { setTarea(null); setError(mensajeDe(er)); } });
     }, 3000);
     return () => clearInterval(id);
-  }, [enCurso, mes, recargar]);
+  }, [mesTarea, recargar]);
 
   const ejecutar = async (accion: () => Promise<unknown>, recarga = true) => {
     setError(null);
@@ -159,7 +228,7 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
       if (vivo.current) setOcupado(false);
     }
   };
-  const alCerrar = () => mes && ejecutar(async () => { await cerrarMes(mes); setEnCurso(true); setPaso(null); }, false);
+  const alCerrar = () => mes && ejecutar(async () => { await cerrarMes(mes); pasoVisto.current = null; setTarea({ mes, paso: null }); }, false);
   const alCopia = (clave: 'CORREO_1' | 'CORREO_2' | 'USB', texto: string) => {
     if (!mes || !window.confirm(`¿Guardaste el archivo en ${texto} y el SHA-256 coincide?`)) return;
     void ejecutar(() => registrarCopia(mes, clave));
@@ -168,14 +237,16 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
     if (!mes || window.prompt('Escribe PURGAR para borrar el detalle de 5 min de este mes') !== 'PURGAR') return;
     void ejecutar(() => purgarMes(mes));
   };
-  const bloqueado = enCurso || ocupado || !c;
-  const hayArchivos = !!c && c.archivos.length > 0;
-  const driveFalta = hayArchivos && estadoDestino(c, 'DRIVE') !== 'ok';
+  const bloqueado = !!tarea || ocupado || !c;
+  const { pasos, corriendo } = vistaDe(c, tarea && tarea.mes === mes ? tarea.paso : null);
+  const hayArchivos = !!c && c.pasos.archivos.hecho;
+  const driveFalta = hayArchivos && !c.pasos.drive.hecho;
   const archivado = c?.estado === 'ARCHIVADO';
-  const siguiente = hayArchivos ? DESTINOS.find((d) => estadoDestino(c, d.clave) !== 'ok') : undefined;
-  const pendientes = DESTINOS.filter((d) => d.clave !== 'DRIVE' && c && estadoDestino(c, d.clave) !== 'ok');
+  const pendientes = DESTINOS.filter((d) => d.clave !== 'DRIVE' && c && destino(c, d.clave) !== 'ok');
+  const compilados = cierres.filter((x) => x.compilado);
   return (
     <>
+      {cierres.length > 0 && <Selector cierres={cierres} mes={mes} tarea={tarea} onElegir={(m) => { setMesElegido(m); setError(null); }} />}
       <div className={a.strip}>
         <div><small>Mes en cierre</small><b>{c ? nombreMes(c.mes) : '—'}</b></div>
         <div><small>Archivos del mes</small><b>{c ? fx(c.archivos.length) : '—'}</b><i>{c ? 'SHA-256' : ''}</i></div>
@@ -185,12 +256,12 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
       {!c && <p className={a.aviso} role="status">Aún no hay meses cerrados (julio se cierra al pasar a VERTEX_DEMO).</p>}
       <div className={a.marco}>
         <span className={a.mt}>Cierre mensual{c ? ` · ${nombreMes(c.mes)}` : ''}</span>
-        <Dibujo c={c} pasos={pasos} elegido={elegido} onElegir={(i) => setElegido((x) => (x === i ? null : i))} />
+        <Dibujo c={c} pasos={pasos} corriendo={corriendo} elegido={elegido} onElegir={(i) => setElegido((x) => (x === i ? null : i))} />
         {elegido !== null && <p className={s.detalle} role="status">{detalleDePaso(elegido, pasos[elegido], c)}</p>}
-        {siguiente && <p className={s.sig}>Siguiente: {siguiente.clave === 'DRIVE' ? 'Reintentar Drive' : `Registrar copia en ${siguiente.texto.toLowerCase()}`}</p>}
       </div>
       <div className={a.row}>
-        <button type="button" className={a.btn} disabled={bloqueado || purgado} onClick={alCerrar}>Cerrar mes</button>
+        <button type="button" className={a.btn} disabled={bloqueado || !c?.puedeCerrar} onClick={alCerrar}>Cerrar mes</button>
+        {c && !c.puedeCerrar && c.motivo && <span className={s.motivo}>{c.motivo}</span>}
         {driveFalta && <button type="button" className={a.btn} disabled={bloqueado} onClick={() => mes && void ejecutar(() => reintentarDrive(mes))}>Reintentar Drive</button>}
         {hayArchivos && pendientes.map((d) => (
           <button key={d.clave} type="button" className={a.btn} disabled={bloqueado} onClick={() => alCopia(d.clave as 'CORREO_1' | 'CORREO_2' | 'USB', d.texto)}>
@@ -199,9 +270,9 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
         ))}
         <button type="button" className={`${a.btn} ${a.dan}`} disabled={bloqueado || !archivado} onClick={alPurgar}>{archivado ? 'Purgar detalle' : 'Purgar (bloqueado)'}</button>
       </div>
-      {enCurso && <p className={a.nota} role="status">{paso ? PASO_TEXTO[paso] : 'Cierre en curso…'}</p>}
+      {tarea && <p className={a.nota} role="status">{tarea.mes !== mes ? `${nombreMes(tarea.mes)}: ` : ''}{tarea.paso ? PASO_TEXTO[tarea.paso] : 'Cierre en curso…'}</p>}
       {error && <div className={a.err} role="alert"><span>{error}</span></div>}
-      {hayArchivos && (
+      {c && c.archivos.length > 0 && (
         <div className={a.lista}>
           <table className={a.tabla}>
             <thead><tr><th>Archivo</th><th>SHA-256</th><th></th></tr></thead>
@@ -224,17 +295,17 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
             <tr><th>Mes</th><th>Estado</th><th>Archivado</th><th>Filas del detalle</th><th>Archivos</th><th>Restauración</th></tr>
           </thead>
           <tbody>
-            {cierres.length === 0 ? (
+            {compilados.length === 0 ? (
               <tr><td colSpan={6} className={a.mute}>Sin meses cerrados</td></tr>
             ) : (
-              cierres.map((x) => (
+              compilados.map((x) => (
                 <tr key={x.mes}>
                   <td className={a.mute}>{nombreMes(x.mes)}</td>
                   <td>{x.estado}</td>
                   <td>{fechaHoraColombia(x.archivadoEn ?? '')}</td>
                   <td>{x.filasDetalle === null ? '—' : fx(x.filasDetalle)}</td>
                   <td>{x.archivos.length}</td>
-                  <td className={x.restauracionOk ? a.ok : a.warnT}>{x.restauracionOk ? 'diferencia 0' : 'pendiente'}</td>
+                  <td className={x.pasos.restauracion.hecho ? a.ok : a.warnT}>{x.pasos.restauracion.hecho ? 'diferencia 0' : 'pendiente'}</td>
                 </tr>
               ))
             )}

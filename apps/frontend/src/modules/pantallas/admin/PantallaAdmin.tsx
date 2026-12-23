@@ -48,7 +48,7 @@ function VistaEspacio() {
   const e = useBackend('adm|espacio', () => fetchEspacioAdmin());
   const c = useBackend('adm|cierres', () => fetchCierres());
   return (
-    <Carga estado={e} hijos={(esp) => (c.status === 'data' ? <EspacioVista e={esp} cierres={c.data} /> : <Carga estado={c} hijos={() => null} />)} />
+    <Carga estado={e} hijos={(esp) => (c.status === 'data' ? <EspacioVista e={esp} cierres={c.data.filter((x) => x.compilado)} /> : <Carga estado={c} hijos={() => null} />)} />
   );
 }
 

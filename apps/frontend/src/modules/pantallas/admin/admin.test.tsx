@@ -13,6 +13,8 @@ import { PantallaAdmin } from './PantallaAdmin';
 import { ArbolAdmin } from './ArbolAdmin';
 import { AdminProvider, useAdmin } from './adminContext';
 import { estadoDestino } from './pantallaAdmin.service';
+import type { Cierre, DestinoCopia } from './pantallaAdmin.service';
+import { Cierres, pasosDe } from './Cierres';
 import { fx } from './formato';
 
 const REG = { filas: [], contadores: { cambios: 0, manuales: 0, automaticos: 0, fallos: 0 }, porArea: { todo: 12, SEG: 5, PLA: 3, AJU: 2, PRO: 1, MAN: 1 }, desplazar: 0, tam: 50 };
@@ -138,6 +140,72 @@ describe('Administración de las pantallas', () => {
 
 });
 
+const SIN = { hecho: false, fecha: null };
+const HECHO = { hecho: true, fecha: '2026-12-20T15:00:00Z' };
+function mesDe(mes: string, extra: Partial<Cierre> = {}): Cierre {
+  return {
+    mes, estado: 'SIN_COMPILAR', archivadoEn: null, restauracionOk: null, filasDetalle: null, archivos: [], compilado: false,
+    pasos: { compilar: SIN, archivos: SIN, drive: SIN, restauracion: SIN }, enCurso: null, puedeCerrar: false, motivo: 'Primero julio', ...extra,
+  };
+}
+const JULIO = mesDe('2026-07', { puedeCerrar: true, motivo: null });
+const archivo = (destinos: DestinoCopia[]) => ({
+  archivoId: 1, linea: 1, lineaCodigo: 'L1', tipo: 'X', nombreArchivo: 'linea1', huellaHex: null, tamanoBytes: 1, filas: 1, generadoEn: null,
+  copiasRequeridas: 4, copiasVerificadas: destinos.length, destinosFaltantes: [],
+  copias: destinos.map((destino) => ({ destino, copiadoEn: HECHO.fecha, verificadoEn: HECHO.fecha, huellaOk: true, referencia: null, nota: null })),
+});
+const NOVIEMBRE = mesDe('2026-11', {
+  estado: 'COMPILADO', compilado: true, archivos: [archivo(['DRIVE'])],
+  pasos: { compilar: HECHO, archivos: HECHO, drive: HECHO, restauracion: HECHO },
+});
+const boton = (nombre: RegExp) => screen.getByRole('button', { name: nombre }) as HTMLButtonElement;
+const dibujo = () => screen.getByRole('img', { name: 'Cierre mensual' });
+
+describe('Cierres mensuales por mes', () => {
+  it('selector en orden cronológico, entra en el más antiguo por cerrar y cambia de mes', () => {
+    render(<Cierres cierres={[NOVIEMBRE, JULIO]} />);
+    const meses = within(screen.getByRole('group', { name: 'Mes' })).getAllByRole('button');
+    expect(meses.map((b) => b.textContent)).toEqual(['jul 2026', 'nov 2026']);
+    expect(boton(/^julio de 2026: 0 de 5/).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(boton(/^noviembre de 2026: 3 de 5/));
+    expect(boton(/^noviembre/).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Cierre mensual · noviembre de 2026')).toBeTruthy();
+  });
+
+  it('mes con 0 hechos: ningún ✓, sin «aquí vamos» ni línea azul', () => {
+    render(<Cierres cierres={[JULIO]} />);
+    expect(dibujo().textContent).not.toContain('✓');
+    expect(dibujo().textContent).not.toContain('aquí vamos');
+    expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(0);
+    expect(boton(/^Cerrar mes$/).disabled).toBe(false);
+    expect(screen.queryByRole('button', { name: /Registrar copia/ })).toBeNull();
+  });
+
+  it('noviembre con Drive y restauración: copias 1 de 4 y purga bloqueada', () => {
+    expect(pasosDe(NOVIEMBRE).map((p) => p.ok)).toEqual([1, 1, 0.5, 1, 0]);
+    render(<Cierres cierres={[NOVIEMBRE]} />);
+    expect(within(dibujo() as unknown as HTMLElement).getByText('1 de 4')).toBeTruthy();
+    expect(within(dibujo() as unknown as HTMLElement).getByText('0 diferencias · 20/12/2026')).toBeTruthy();
+    expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Reintentar Drive' })).toBeNull();
+    expect(boton(/Registrar copia en usb/).disabled).toBe(false);
+    expect(boton(/Purgar/).disabled).toBe(true);
+  });
+
+  it('sin poder cerrar: botón apagado con el motivo', () => {
+    render(<Cierres cierres={[mesDe('2026-08')]} />);
+    expect(boton(/^Cerrar mes$/).disabled).toBe(true);
+    expect(screen.getByText('Primero julio')).toBeTruthy();
+  });
+
+  it('tras recargar los datos se conserva el mes elegido', () => {
+    const { rerender } = render(<Cierres cierres={[NOVIEMBRE, JULIO]} />);
+    fireEvent.click(boton(/^noviembre/));
+    rerender(<Cierres cierres={[{ ...NOVIEMBRE }, { ...JULIO }]} />);
+    expect(boton(/^noviembre/).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
 describe('utilidades', () => {
   it('fx usa coma decimal', () => {
     expect(fx(2.5, 2)).toBe('2,50');
@@ -145,7 +213,7 @@ describe('utilidades', () => {
   it('estadoDestino: ok, parcial o falta', () => {
     const copia = (destino: 'DRIVE' | 'USB', v: string | null) => ({ destino, copiadoEn: v, verificadoEn: v, huellaOk: true, referencia: null, nota: null });
     const arch = (copias: ReturnType<typeof copia>[]) => ({ archivoId: 1, linea: 1, lineaCodigo: 'L1', tipo: 'X', nombreArchivo: 'a', huellaHex: null, tamanoBytes: 1, filas: 1, generadoEn: null, copiasRequeridas: 4, copiasVerificadas: 0, destinosFaltantes: [], copias });
-    const c = { mes: '2026-07', estado: 'COMPILADO', archivadoEn: null, restauracionOk: null, filasDetalle: null, archivos: [arch([copia('DRIVE', 'x')]), arch([])] };
+    const c = { ...mesDe('2026-07'), estado: 'COMPILADO', archivos: [arch([copia('DRIVE', 'x')]), arch([])] };
     expect(estadoDestino(c, 'DRIVE')).toBe('parcial');
     expect(estadoDestino(c, 'USB')).toBe('falta');
     expect(estadoDestino({ ...c, archivos: [arch([copia('DRIVE', 'x')])] }, 'DRIVE')).toBe('ok');

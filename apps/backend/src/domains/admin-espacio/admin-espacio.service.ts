@@ -134,6 +134,7 @@ export interface CierreMes {
   mes: string;
   estado: string;
   archivadoEn: string | null;
+  compiladoEn?: string | null;
   /** La restauración con diferencia 0 es requisito para archivar: ARCHIVADO/PURGADO = true; si no, false */
   restauracionOk: boolean;
   filasDetalle: number | null;
@@ -181,6 +182,7 @@ export async function listarCierres(): Promise<CierreMes[]> {
       mes,
       estado,
       archivadoEn: iso(c.archivado_en),
+      compiladoEn: iso(c.compilado_utc),
       restauracionOk: estado === 'ARCHIVADO' || estado === 'PURGADO',
       filasDetalle: num(c.filas_detalle),
       archivos: porMes.get(mes) ?? [],

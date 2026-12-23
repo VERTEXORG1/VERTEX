@@ -17,6 +17,11 @@ vi.mock('../../admin-planta/admin-planta.db', async (importOriginal) => ({
   ejecutarConsulta,
 }));
 
+vi.mock('../../retencion/retencion.db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../retencion/retencion.db')>()),
+  consultar: vi.fn(async () => ({ recordset: [], columnas: [] })),
+}));
+
 const app = createApp();
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 const auth = (rol: string[]) => ({
@@ -84,6 +89,7 @@ describe('GET /espacio', () => {
 });
 
 describe('GET /cierres', () => {
+  // Sin resúmenes diarios: solo salen los meses compilados
   it('une compilaciones con archivos y copias; sin archivos devuelve lista vacía por mes', async () => {
     ejecutarSp.mockImplementation(async (nombre: string) => {
       if (nombre.endsWith('listar_compilaciones')) return res([{ mes: new Date('2026-10-01T00:00:00Z'), estado: 'ARCHIVADO', filas_detalle: 10, archivado_en: new Date('2026-11-05T00:00:00Z') }, { mes: new Date('2026-11-01T00:00:00Z'), estado: 'COMPILADO', filas_detalle: 4 }]);
@@ -95,10 +101,10 @@ describe('GET /cierres', () => {
     const r = await request(app).get('/api/admin/cierres').set(admin);
     expect(r.status).toBe(200);
     expect(r.body.cierres).toHaveLength(2);
-    expect(r.body.cierres[0]).toMatchObject({ mes: '2026-10', estado: 'ARCHIVADO', restauracionOk: true, archivadoEn: '2026-11-05T00:00:00.000Z' });
-    expect(r.body.cierres[0].archivos[0]).toMatchObject({ archivoId: 1, linea: 2, huellaHex: 'abcd', copiasRequeridas: 4, copiasVerificadas: 1, destinosFaltantes: ['USB', 'CORREO_2'] });
-    expect(r.body.cierres[0].archivos[0].copias[0]).toMatchObject({ destino: 'DRIVE', huellaOk: true });
-    expect(r.body.cierres[1]).toMatchObject({ mes: '2026-11', restauracionOk: false, archivos: [] });
+    expect(r.body.cierres[1]).toMatchObject({ mes: '2026-10', estado: 'ARCHIVADO', restauracionOk: true, archivadoEn: '2026-11-05T00:00:00.000Z' });
+    expect(r.body.cierres[1].archivos[0]).toMatchObject({ archivoId: 1, linea: 2, huellaHex: 'abcd', copiasRequeridas: 4, copiasVerificadas: 1, destinosFaltantes: ['USB', 'CORREO_2'] });
+    expect(r.body.cierres[1].archivos[0].copias[0]).toMatchObject({ destino: 'DRIVE', huellaOk: true });
+    expect(r.body.cierres[0]).toMatchObject({ mes: '2026-11', restauracionOk: false, archivos: [] });
   });
 });
 
