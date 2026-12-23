@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     1. Verifica que SQL Server (servicio MSSQLSERVER) esta corriendo; si no, intenta arrancarlo.
-    2. Abre una terminal con el backend  (apps\backend  -> npm run dev, puerto 3000).
-    3. Abre una terminal con el frontend (apps\frontend -> npm run dev, puerto 5173).
+    2. Abre una terminal con el backend  (apps\backend  -> npm run dev, puerto 3200).
+    3. Abre una terminal con el frontend (apps\frontend -> npm run dev, puerto 5273).
     4. Espera a que el backend confirme la base de datos (GET /health -> db "conectada")
        y a que Vite responda; hace una peticion de calentamiento y abre el navegador.
 
@@ -19,8 +19,8 @@ $Root         = $PSScriptRoot
 $BackendDir   = Join-Path $Root 'apps\backend'
 $FrontendDir  = Join-Path $Root 'apps\frontend'
 $SqlService   = 'MSSQLSERVER'
-$BackendPort  = 3000
-$FrontendPort = 5173
+$BackendPort  = 3200
+$FrontendPort = 5273
 $FrontendUrl  = "http://localhost:$FrontendPort"
 $HealthUrl    = "http://localhost:$BackendPort/health"
 $EsperaMaxima = 90
@@ -71,8 +71,8 @@ function Get-DbState {
     }
 }
 
-function Start-DevTerminal($Title, $Dir) {
-    $cmd = "`$Host.UI.RawUI.WindowTitle = '$Title'; Set-Location -LiteralPath '$Dir'; npm run dev"
+function Start-DevTerminal($Title, $Dir, $Extra = '') {
+    $cmd = "`$Host.UI.RawUI.WindowTitle = '$Title'; Set-Location -LiteralPath '$Dir'; npm.cmd run dev$Extra"
     Start-Process powershell.exe -WorkingDirectory $Dir -ArgumentList '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $cmd
 }
 
@@ -153,7 +153,7 @@ Write-Step 'Iniciando frontend'
 if (Test-Port $FrontendPort) {
     Write-Warn "El puerto $FrontendPort ya esta en uso; se asume que el frontend ya esta corriendo."
 } else {
-    Start-DevTerminal 'VERTEX Frontend' $FrontendDir
+    Start-DevTerminal 'VERTEX Frontend' $FrontendDir " -- --port $FrontendPort --strictPort"
     Write-Ok "Terminal abierta ($FrontendUrl)"
 }
 

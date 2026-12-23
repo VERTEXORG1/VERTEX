@@ -1,12 +1,12 @@
 ﻿{
   "version": "0.0.1",
   "configurations": [
-    { "name": "backend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "apps/backend", "run", "dev"], "port": 3000 },
-    { "name": "frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "apps/frontend", "run", "dev"], "port": 5173 },
-    { "name": "backend-tunel", "runtimeExecutable": "node", "runtimeArgs": ["--env-file=C:/Users/ISLENDER/.vertex/pruebas/.env", "apps/backend/node_modules/tsx/dist/cli.mjs", "watch", "apps/backend/src/main.ts"], "port": 3000 },
+    { "name": "backend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "apps/backend", "run", "dev"], "port": 3200 },
+    { "name": "frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "apps/frontend", "run", "dev", "--", "--port", "5273", "--strictPort"], "port": 5273 },
+    { "name": "backend-tunel", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set PORT=3200&& set CORS_ORIGIN=http://localhost:5273&& node --env-file=C:/Users/ISLENDER/.vertex/pruebas/.env apps/backend/node_modules/tsx/dist/cli.mjs watch apps/backend/src/main.ts"], "port": 3200 },
     { "name": "bocetos", "runtimeExecutable": "node", "runtimeArgs": ["C:/Users/ISLENDER/.vertex/pruebas/servir.js", "docs/fases/F04_implementacion/investigacion_01dic"], "port": 5190 },
-    { "name": "vx-backend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/ISLENDER/Desktop/MARCO_DE_TRABAJO_VERTEX/06_PROYECTO/apps/backend", "run", "dev"], "port": 3000 },
-    { "name": "vx-frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/ISLENDER/Desktop/MARCO_DE_TRABAJO_VERTEX/06_PROYECTO/apps/frontend", "run", "dev"], "port": 5173 },
+    { "name": "vx-backend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/ISLENDER/Desktop/MARCO_DE_TRABAJO_VERTEX/06_PROYECTO/apps/backend", "run", "dev"], "port": 3200 },
+    { "name": "vx-frontend", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "C:/Users/ISLENDER/Desktop/MARCO_DE_TRABAJO_VERTEX/06_PROYECTO/apps/frontend", "run", "dev", "--", "--port", "5273", "--strictPort"], "port": 5273 },
     { "name": "boceto-c3", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "5191", "--bind", "127.0.0.1", "--directory", "docs/fases/F07_implementacion/boceto_C3"], "port": 5191 }
   ]
 }

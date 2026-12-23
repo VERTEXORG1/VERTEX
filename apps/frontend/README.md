@@ -14,7 +14,7 @@ React 19, TypeScript, Vite 8 y CSS Modules. Las gráficas (dona y tendencia) son
 ## Ejecutar
 ```powershell
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5273
 npm run build      # tsc -b && vite build → dist/
 npm run lint
 npm test           # Vitest + Testing Library (jsdom): mensajes de LoginForm

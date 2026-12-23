@@ -68,12 +68,12 @@ start-vertex.ps1       Arranque de desarrollo: SQL Server + backend + frontend +
 - Las variables CSS `--vx-*` están definidas en `dashboard.module.css` y no se redefinen.
 - No hay dependencias de gráficos: la dona y la tendencia son SVG puro. Los íconos son SVG inline.
 - Nunca guardar contraseñas, tokens ni hashes en archivos versionados.
-- **Commits y respaldos (30/11/2026):** cada avance funcional que el usuario aprueba ("aprobado") se guarda en un commit, para tener un punto de regreso. El push sigue necesitando su permiso cada vez. Antes de desplegar no se copia el código (git guarda cada versión); la base se respalda solo cuando cambian tablas o datos (un procedimiento se revierte aplicando su versión anterior de git). Antes de cualquier push, indicar qué cambios afectan al sitio de Cloudflare (`apps/frontend`) y revisarlos en local (`localhost:5173`). Netlify ya no está vinculado (desde el 18/11/2026).
+- **Commits y respaldos (30/11/2026):** cada avance funcional que el usuario aprueba ("aprobado") se guarda en un commit, para tener un punto de regreso. El push sigue necesitando su permiso cada vez. Antes de desplegar no se copia el código (git guarda cada versión); la base se respalda solo cuando cambian tablas o datos (un procedimiento se revierte aplicando su versión anterior de git). Antes de cualquier push, indicar qué cambios afectan al sitio de Cloudflare (`apps/frontend`) y revisarlos en local (`localhost:5273`). Netlify ya no está vinculado (desde el 18/11/2026).
 - Al probar en el navegador con Chrome headless, cerrar todos sus procesos (perfil temporal) al terminar: si quedan abiertos agotan la memoria y SQL Server deja de responder.
 
 ## Reglas de trabajo
 - Respuesta, economía de tokens y cambio de conversación: `CLAUDE.md` global del usuario (se carga solo; no releer este archivo a mano).
-- Frontend: mostrar en `localhost:5173` antes de aprobar.
+- Frontend: mostrar en `localhost:5273` antes de aprobar.
 
 ## Minado demo: los errores se corrigen directo (usuario, 11/12/2026)
 - Todo en VERTEX_PRUEBA es sembrado. Un dato sembrado mal se corrige directo, sin historial ni consulta aparte: fecha mal → se corre; CERO mal →

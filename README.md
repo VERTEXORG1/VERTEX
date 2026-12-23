@@ -105,7 +105,7 @@ npm run dev        # API en http://localhost:3000 (GET /health para comprobarla)
 ```powershell
 cd apps/frontend
 npm install
-npm run dev        # Dashboard en http://localhost:5173
+npm run dev        # Dashboard en http://localhost:5273
 ```
 
 Otros comandos: `npm run typecheck`, `npm test` y `npm run build` en `apps/backend`; `npm run lint`, `npm test` y `npm run build` en `apps/frontend`.

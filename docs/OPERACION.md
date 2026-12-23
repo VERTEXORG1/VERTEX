@@ -64,7 +64,7 @@
   - Build watch paths `apps/frontend/*`: Cloudflare solo compila cuando un push cambia `apps/frontend`.
 - Sirve el frontend en **modo demo**, sin backend: solo entra el usuario demo (`VITE_DEMO_EMAIL` / `VITE_DEMO_PASSWORD`); los usuarios de `dbo.Usuarios` no funcionan. Si se olvida la contraseña demo, está en el panel de Cloudflare o en el JavaScript publicado; al cambiarla hay que lanzar un despliegue nuevo.
 - Vite copia las variables `VITE_*` dentro del JavaScript público. La contraseña demo debe ser desechable.
-- **Reglas de publicación:** antes de cualquier push, indicar qué cambios afectan al sitio (`apps/frontend`). Todo push solo cuando el usuario diga "aprobado", después de revisar los cambios en local (`localhost:5173`).
+- **Reglas de publicación:** antes de cualquier push, indicar qué cambios afectan al sitio (`apps/frontend`). Todo push solo cuando el usuario diga "aprobado", después de revisar los cambios en local (`localhost:5273`).
 
 ## Variables de entorno
 
@@ -80,7 +80,7 @@ Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example
 | `SEED_DB_USER`, `SEED_DB_PASSWORD` | Solo `npm run seed:mediciones`: login de escritura creado con `database/scripts/04_crear_login_seed.sql` |
 | `JWT_SECRET` | Obligatorio. Generar con `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
 | `JWT_EXPIRES_IN` | `8h` |
-| `CORS_ORIGIN` | `http://localhost:5173` (lista separada por comas) |
+| `CORS_ORIGIN` | `http://localhost:5273` (lista separada por comas) |
 
 **`apps/frontend/.env`**
 
@@ -101,9 +101,9 @@ Ningún `.env` se sube a git (`.gitignore`). Cada carpeta tiene su `.env.example
 - comprueba que el servicio `MSSQLSERVER` está en marcha y, si no, lo arranca (pide permisos de administrador si hacen falta);
 - verifica el puerto `DB_PORT`;
 - ejecuta `npm install` si falta `node_modules`;
-- abre dos terminales ("VERTEX Backend" y "VERTEX Frontend") con `npm run dev`, sin duplicarlas si el 3000 o el 5173 ya están ocupados;
-- espera hasta 90 s a que `GET /health` diga `db: "conectada"` y a que Vite (5173) responda, con un aviso cada 15 s. Si no lo logra, **no abre el navegador** y explica si falla el backend o la base (revisar la ventana "VERTEX Backend", que muestra cada intento de conexión);
-- calienta las consultas del dashboard (`/bloques` y `/mediciones` de CERO-010, 30 días, una tras otra, con su tiempo; si fallan solo avisa) y abre `http://localhost:5173`.
+- abre dos terminales ("VERTEX Backend" y "VERTEX Frontend") con `npm run dev`, sin duplicarlas si el 3200 o el 5273 ya están ocupados;
+- espera hasta 90 s a que `GET /health` diga `db: "conectada"` y a que Vite (5273) responda, con un aviso cada 15 s. Si no lo logra, **no abre el navegador** y explica si falla el backend o la base (revisar la ventana "VERTEX Backend", que muestra cada intento de conexión);
+- calienta las consultas del dashboard (`/bloques` y `/mediciones` de CERO-010, 30 días, una tras otra, con su tiempo; si fallan solo avisa) y abre `http://localhost:5273`.
   - Si el dashboard aun así recibe un error, lo reintenta solo y ofrece "Reintentar"; no hace falta cerrar sesión.
   - Si el calentamiento agota los 30 s, falta memoria en SQL Server (ver **Memoria de SQL Server**).
 
@@ -118,7 +118,7 @@ npm run build && npm start
 # Frontend
 cd apps/frontend
 npm install
-npm run dev          # Vite, http://localhost:5173
+npm run dev          # Vite, http://localhost:5273
 npm run build        # tsc -b && vite build → dist/
 npm run lint         # oxlint
 ```

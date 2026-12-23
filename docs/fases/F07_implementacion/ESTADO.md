@@ -5,7 +5,34 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (22/12/2026, 21.ª) · velocidad: resumen diario, revisión del usuario, commit y despliegue
+## Siguiente conversación (22/12/2026, 22.ª) · Planta más rápida, revisar Energía por lote, commit y despliegue de V100
+**Estado:** todo lo de la 21.ª desde «Energía y Red» está en local, con commit `d410c92` y sin push. V100 aplicada solo en `VERTEX_V2`. El servidor tiene `e223eb3` y V099.
+Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin caché en memoria y sin cambiar ningún número.
+
+**Análisis del 22/12 (medido, sin contar red ni navegador; nada programado):**
+| Carga | Servidor hoy | Local, código nuevo |
+|---|---|---|
+| Red, 1 mes / 2 meses | 1,4–1,5 / 2,3–2,8 s | 0,14–0,21 / 0,19–0,25 s |
+| Planta completa, 1 mes / 2 meses | 1,2–1,5 / 2,1–2,3 s | 0,7 / 1,8–2,5 s |
+- **Red:** ya está resuelta en el código local; en la web sigue lenta porque no se ha desplegado.
+- **Planta:** pide 6 veces `/api/periodo/momento` (una por línea) y además Producción, a la vez. Los 6 momentos solos: 0,75–1,5 s un mes y 1,6–2,2 s dos meses en el servidor. Una línea sola: 0,3 / 0,6 s.
+  Faltó medir `/api/equipos` (`findEquipos`) y `/api/admin/distribucion` (`leerDistribucion`), que Planta también pide.
+
+**Puntos 1, 2 y 3 HECHOS en local (22/12, 22.ª), commit `d410c92`, sin push:**
+- **Planta** (`periodo.repository.ts`, `SQL_CEROS`): días UTC completos desde `planta.ResumenDiarioEquipo`; bordes, días sin calcular, filas no exactas y colchón de atrasadas, de las lecturas. Sin migración nueva.
+- **Energía** (`energia.repository.ts`): confirmada la lentitud en periodos cortos; la causa era recompilar la consulta en cada petición. Ahora `PLAN_FIJO` (`shared/resumenDiario.ts`) y `FORCESEEK`. En 2 días o 6 horas queda 0,04–0,1 s por encima del código anterior al resumen.
+- **Comparación:** Planta 216 casos y 39.841 valores (6 meses, parciales, 20 rangos al azar, 6 líneas), Energía 26 casos y 45.011 valores: 0 diferencias. La base no tiene lecturas atrasadas: se probaron inventadas en tablas temporales, 30 casos, 0 diferencias.
+- **Tiempos** (mediana, sin red): 6 momentos 1,1 → 0,16 s (nov) y 1,7 → 0,16 s (oct-nov); Planta completa 0,96 → 0,59 s y 1,95 → 0,95 s (máximo 1,6 s, una vez). Lo que más pesa ahora es Producción (0,36 / 0,64 s). No hizo falta una sola petición para las 6 líneas.
+- **Pruebas:** tsc y vitest de backend y frontend corridos una vez el 22/12; 4 pruebas de fechas corregidas por el calendario nuevo. No correr las suites a la vez: se agota el tiempo.
+
+**Puertos locales (22/12):** VERTEX pasó a 3200 (backend) y 5273 (página); lista de todos los proyectos en `Desktop\Proyectos\PUERTOS.md`. En commit aparte, sin push (`.claude/launch.json`, `start-vertex.ps1`, `CLAUDE.md`, `README.md`, `apps/frontend/README.md`, `docs/OPERACION.md`). El servidor no cambió.
+
+**Tarea que queda:**
+4. **Calendario:** falta el «está bien» del usuario (localhost:5273); tsc y vitest ya corridos.
+5. «aprobado» → commit. Con orden expresa: push, respaldo y despliegue de V100 (pasos en la 21.ª, abajo), y medir con la red. Vigilar la primera lectura de julio en Red (33 s una vez en local, no repetida).
+6. Después: Bandeja (hasta 1,9 s), ficha de Equipos (hasta 1,5 s) y Gráficas (sin medir). Con el «conforme», borrar en el servidor los respaldos `antes-V096` y `antes-V098`.
+
+## (anterior) Siguiente conversación (22/12/2026, 21.ª) · velocidad: resumen diario, revisión del usuario, commit y despliegue
 **Hecho en local, con commit y sin push:** Producción y Mantenimiento leen los días UTC completos de `planta.ResumenDiarioEquipo` (V098: `seg_marcha_unica`,
 `inversor_min_num`, `lecturas_tarde`) y el resto de las lecturas; V099 (piezas en `IX_LectNodo5_caja_instante`). Reglas en `apps/backend/src/shared/resumenDiario.ts`.
 Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin parches ni memoria en el proceso.
@@ -16,9 +43,16 @@ Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin parches ni memori
 
 **Falta, en orden:**
 1. Hecho: aprobado por el usuario el 22/12 y con commit.
-2. Con orden expresa, desplegar: respaldo de `VERTEX_DEMO` → V098 → V099 → `R__planta.{calcular_resumen_diario_equipo,recalcular_resumen_diario,controlar_resumen_diario}` →
-   `EXEC planta.recalcular_resumen_diario @desde='2026-07-01', @hasta='2026-12-12'` → backend (sin la base al día, el backend nuevo falla) → quitar `VX_PREPARAR_PRODUCCION`
-   del `.env` → comparar respuestas de los 6 meses antes/después y medir con la red.
+2. Hecho el 22/12 con orden del usuario: push `1eddee9..e223eb3` y despliegue a `VERTEX_DEMO` (V098, V099, 3 procedimientos, resumen relleno, backend, sin `VX_PREPARAR_PRODUCCION`).
+   145 respuestas (6 meses, periodos parciales y 113 fichas de lote), 44.167 valores: 0 diferencias. Dentro del servidor: Producción 0,23–0,71 s; Mantenimiento 0,21–0,36 s
+   (con indicadores y tendencia a la vez, 0,34–0,88 s). Primera lectura de una conexión nueva: 1,5 s. La red suma 0,2–0,5 s (medida aparte: petición sin sesión).
+   **Falta:** medir en la web con sesión iniciada; con el «conforme» del usuario, borrar en el servidor los respaldos `VERTEX_DEMO-antes-V096-20261222.bak` y `-antes-V098-20261222.bak`.
+   **Energía y Red (22/12, en local, SIN commit ni despliegue):** V100 (10 columnas en `ResumenDiarioEquipo` y `ResumenDiarioCaja`), 2 funciones y 2 procedimientos, aplicada y rellenada en `VERTEX_V2`
+   (96 s). Energía (3 consultas) y Red (3) leen de ahí los días completos. 37 casos, 57.177 valores: 0 diferencias; resumen contra lecturas, 0 diferencias en los 165 días. Local: Red 0,14–0,3 s
+   (antes 1–5), Energía 0,5–1,3 s (antes 0,7–7). Red fija índices: sin ellos tardaba 16 s, por las cajas sin lecturas. Una primera lectura de julio en Red tardó 33 s y no se repitió: vigilar en el servidor.
+   Despliegue, con orden: respaldo → V100 → `calcular_resumen_diario_{equipo,caja}` → `recalcular`/`controlar` → rellenar 01/07–12/12 → backend y frontend. Hace falta respaldo local nuevo (el vigente es V099).
+   **Calendario (22/12, sin commit, sin pruebas hasta que el usuario lo vea):** `Fecha` (en `FechaHora.tsx`) en los 16 campos de fecha; el rango del árbol toma ese aspecto y suma «Mes completo».
+   **Sigue:** revisión del usuario → tsc y vitest de frontend una vez → «aprobado» → Bandeja (hasta 1,9 s) y ficha de Equipos (hasta 1,5 s) por mirar; Gráficas sin medir.
 3. Respaldo local V099 hecho el 22/12 (reemplazó al V097); falta su copia en Drive (cuota de Google). La copia V097 del servidor (`/root/subida_v097`) queda superada.
 4. Lo pendiente de la 20.ª, abajo.
 
@@ -624,5 +658,5 @@ Quien escribe el guion de base no escribe ni corre sus pruebas.
 
 **Falta que el usuario lo vea en pantalla:** los puntos 0 y 1, Mantenimiento por línea y árbol de Planta en septiembre.
 **Sigue abierto de antes:** solo se corrigen errores de cálculo, no de minado; horas paradas por línea; pedir equipo o tramo al registrar un paro; la gráfica de un CERO doble mezcla motores; qué mide el contador de línea; m² del lote completo frente al mes; D-01 y D-08.
-**Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3100, página 5173, base `VERTEX_V2`).
+**Arranque local:** `INICIAR_VERTEX.cmd` (servidor 3200, página 5273 desde el 22/12; antes 3100 y 5173).
 **Archivos a leer:** solo esta sección; el código, después del «sí».
