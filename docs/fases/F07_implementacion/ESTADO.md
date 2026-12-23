@@ -9,9 +9,18 @@
 **Estado:** limpieza B, C y D HECHA y desplegada (`bb0c76a`), con «está bien» del usuario; detalle en `LIMPIEZA_2026-12-23.md`. `VERTEX_V2` y `VERTEX_DEMO` en V101; `VERTEX_REAL` no se tocó. Detalle en `OPERACION.md`.
 **Comprobado:** `tsc` de backend y frontend sin errores. Pruebas: frontend 513 y backend 667 (la caída intermitente de abajo obliga a repetir ese archivo solo). Rutas con los 7 usuarios: 137 de 139; las otras 2 son la carga SAP de los ingenieros de mantenimiento (400 donde el guion espera 403; igual antes de V101).
 **Sin probar:** rutas de Administración contra la base real (no hay usuario de prueba administrador).
-**Falta:**
-1. Respaldo local nuevo en V101 (reemplaza al V100) y su copia en Drive, con «sí».
-**Hallazgos sin tocar:** `GET /api/produccion/lotes` tarda 32 a más de 40 s y el detalle de un lote 20 s (sin medida anterior; V101 no cambió esos procedimientos). `permisos-rutas.spec.ts` se cae a ratos (proceso, código 0xC0000409), también en `7793d82`.
+**Falta, en este orden (cada una con sus cuatro líneas y su «sí»):**
+1. Consulta de lotes lenta: **HECHA en local el 23/12** (`VERTEX_V2`; con commit, sin push y **sin aplicar en el servidor**, que pide otro «sí»). Solo la usa Administración › Planta › Producción.
+   - `listar_lotes`: se quitó el resultado 2 (totales que ninguna pantalla leía; la API devuelve `recuadros: {}`). De 3,5–15 s a menos de 0,2 s.
+   - `obtener_detalle_lote`: totales una vez (`#tot`) y lecturas por rango de fechas (`#lec`). Uno a uno: 0,8 a 2,8 s; los lotes largos rondan 2 s. Con lecturas en frío y 3 a la vez hubo picos de hasta 12 s: pesa `totales_corrida`, que en modo demo recalcula porque no se sella.
+   - Comprobado: los 95 lotes con cifras idénticas; `recalcular_fin_tentativo` igual en demo y en real, y un lote sellado igual (prueba deshecha). El orden de los dos motores de un CERO ahora es fijo (BOMBA, AGITADOR).
+   - La fórmula por CERO del detalle es copia de `calcular_corrida_por_cero`: si cambia una, cambiar la otra.
+   - Idea pendiente: mostrar al instante lo último visto y actualizar por detrás (frontend, con su «sí»).
+2. Cierre de mes en el servidor: pasos en la 23.ª, abajo.
+3. Respaldo local en V101 (reemplaza al V100) y su copia en Drive, después de esos cambios y una sola vez.
+4. Auditoría y Gráficas, con el usuario.
+Push pendiente (con orden expresa): `8457e30` y el commit de la consulta de lotes.
+**Hallazgos sin tocar:** `permisos-rutas.spec.ts` se cae a ratos (proceso, código 0xC0000409), también en `7793d82`.
 `database/tests/permisos_rutas_local.cjs` apunta al puerto 3100 y a rutas `/c3` que ya no existen (hoy 3200 y `/vista`).
 **Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas).
 
