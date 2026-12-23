@@ -5,7 +5,20 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 26.ª) · cierre de mes en el servidor
+## Siguiente conversación (23/12/2026, 27.ª) · cerrar julio, agosto, septiembre y octubre en el servidor
+**Estado:** el cierre funciona en `VERTEX_DEMO` (login, Drive, por partes) y la pantalla por mes está desplegada (`16f86ba`). Noviembre: compilado, 5 archivos en Drive y restauración con 0 diferencias. Julio a octubre: sin compilar, con datos completos; julio tiene «Cerrar mes» encendido.
+**Sin push:** commits `4b9dc02`, `16f86ba` y el de documentos; al hacerlo se actualiza el sitio de demostración de Cloudflare (cambia `apps/frontend`).
+**Tarea (APROBADA por el usuario el 23/12):** cerrar julio, agosto, septiembre y octubre, en ese orden y de uno en uno. Opus directo, sin agentes.
+**Archivos:** `apps/backend/src/domains/retencion/cierre.service.ts` (solo si algo falla); `docs/OPERACION.md` (servidor). Acceso SSH en la memoria.
+**Pasos, por cada mes:**
+1. El usuario pulsa «Cerrar mes» en `vertex.sinerbyte.com` › Administración › Cierres mensuales (paso a paso, un paso por mensaje). Nunca en localhost.
+2. Opus vigila `MemoryPeak` y `NRestarts` del servicio `vertex` (`MemoryMax=400M`). **En julio, sobre todo al compilar con sus gráficas: no está medido en el servidor.** Julio trae más lecturas (889.858 filas del inversor; los demás, unas 700.000).
+3. Al terminar (~10 min; cada operación de rclone tarda ~1 min): huellas iguales en disco, base y Drive (`rclone hashsum sha256 --download`), `VERTEX_<aaaamm>_restauracion.json` presente, ninguna base `VERTEX_RESTAURA_*` y el mes siguiente encendido.
+4. Anotar en `OPERACION.md`; commit con «aprobado», push con orden expresa.
+**Después, cada una con su «sí»:** copias a mano de cada mes (CORREO_1, CORREO_2, USB) para archivarlo, guiando paso a paso; respaldo local en V101 y su copia en Drive (reemplaza al V100); mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
+**No se hace:** purga, ni nada en `VERTEX_REAL`.
+
+## (anterior) Siguiente conversación (23/12/2026, 26.ª) · cierre de mes en el servidor
 **Estado:** consulta de lotes hecha y desplegada (`5f3d271`; detalle en la 25.ª, abajo). Push al día.
 **Tarea: plan APROBADO por el usuario el 23/12; se ejecuta sin repetir las cuatro líneas.** Dejar funcionando el cierre de mes en el servidor y probarlo con noviembre y Drive real, **sin purgar**. Opus directo, sin agentes, 50–70 mil tokens.
 **Archivos:** `database/scripts/crear_login_retencion.sql`; `apps/backend/src/domains/retencion/` (`cierre.service.ts`, `retencion.service.ts`, `retencion.db.ts`, `drive.ts`); `docs/OPERACION.md` (servidor). Acceso SSH en la memoria.
@@ -26,8 +39,7 @@ Paso 2 a medias: listos `/opt/vertex/retencion` (700), `rclone.conf` de `vertex`
 Backend desplegado en el servidor y `vertex` reiniciado; allá, el archivo de planta (518.888 filas) se exporta en 30 s con pico de 141 MB bajo el tope de 400 MB.
 **HECHO (23/12, 13:31–13:40):** pasos 1–5. Clave puesta y cierre de noviembre pulsado por el usuario; 5 archivos en Drive con huella correcta (relectura aparte) y restauración independiente con 0 diferencias. Detalle en `OPERACION.md`.
 **Commit** hecho con «aprobado» (23/12); sin push. **Falta:** las copias a mano (CORREO_1, CORREO_2, USB).
-**Pendiente del «sí» (pedido del usuario, 23/12):** pantalla Cierres mensuales: chulo solo en lo ejecutado de verdad en ese mes. (1) «Archivo por línea» y «Drive» solo si los archivos existen en este servidor; (2) al pulsar «Cerrar mes» se quitan y vuelven uno a uno;
-(3) «Restauración de prueba» con chulo al dar 0 diferencias (hoy, solo al archivar); (4) selector de mes (hoy solo el más reciente), con imagen antes de programar. Causa: la base copiada del PC trajo las marcas del ensayo del 17/12.
+**Pantalla Cierres mensuales por mes:** aprobada, commit `16f86ba`, desplegada el 23/12 (dibujo: `dibujo_cierres_por_mes.png`; pruebas: 76 de backend y 36 de Administración).
 **No se hace:** purga (antes hay que comprobar que los números no cambian sin el detalle), pantallas, `VERTEX_REAL`.
 **Después, cada una con su «sí»:** respaldo local en V101 y su copia en Drive (una sola vez; reemplaza al V100); mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
 

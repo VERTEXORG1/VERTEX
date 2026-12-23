@@ -59,6 +59,8 @@
   `/root/vertex-retencion/clave_retencion.sh` (se repite si se pierde: cambia la clave, la guarda en el `.env` y reinicia `vertex`). Archivos en `/opt/vertex/retencion` (700) y `rclone.conf` propio de `vertex` (600, solo `vertex-drive`).
   Backend: el cierre exporta y restaura por partes (antes 1.250 MB; `MemoryMax=400M`). Noviembre cerrado por el usuario en ~9 min, pico de 155 MB: 5 archivos en `vertex-drive:VERTEX_cierres/2026-11` con la misma huella
   que la base y el disco; restauración independiente: 1.218.708 filas, 0 diferencias. Queda COMPILADO, en espera de CORREO_1, CORREO_2 y USB. Sin purga. Cada operación de rclone tarda ~1 min (sin investigar).
+- **23/12/2026 (F07, commit `16f86ba`, sin push):** Cierres mensuales por mes (selector, orden desde julio, «Cerrar mes» compila si falta). Backend y frontend, sin `npm ci`; paquete `index-DNV8sIBJ.js`, `/health` con la base conectada.
+  La restauración correcta queda en `/opt/vertex/retencion/VERTEX_<aaaamm>_restauracion.json`; la de noviembre se repitió (1.218.708 filas, 0 diferencias). Archivos y Drive cuentan como hechos solo si los archivos están en esa carpeta: no borrarla.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
