@@ -19,7 +19,7 @@ Meta del usuario: 1 s aceptable, 1,5 s máximo con la red, sin parches ni memori
 2. Con orden expresa, desplegar: respaldo de `VERTEX_DEMO` → V098 → V099 → `R__planta.{calcular_resumen_diario_equipo,recalcular_resumen_diario,controlar_resumen_diario}` →
    `EXEC planta.recalcular_resumen_diario @desde='2026-07-01', @hasta='2026-12-12'` → backend (sin la base al día, el backend nuevo falla) → quitar `VX_PREPARAR_PRODUCCION`
    del `.env` → comparar respuestas de los 6 meses antes/después y medir con la red.
-3. Respaldo local nuevo con V099 (reemplaza al V097) y su copia en Drive (pendiente por cuota de Google).
+3. Respaldo local V099 hecho el 22/12 (reemplazó al V097); falta su copia en Drive (cuota de Google). La copia V097 del servidor (`/root/subida_v097`) queda superada.
 4. Lo pendiente de la 20.ª, abajo.
 
 ## (anterior) Siguiente conversación (22/12/2026, 20.ª) · Producción: revisión del usuario en el servidor
