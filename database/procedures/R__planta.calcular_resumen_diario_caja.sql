@@ -10,6 +10,9 @@ GO
 -- m2 = SUM(piezas x area_m2 del tramo activo de la linea en ese instante); sin tramo activo el m2 de ese instante es 0.
 -- perdida = piezas de la primera caja con sensor de la linea (menor posicion) - piezas de esta; NULL en la primera.
 -- obstruido_s = SUM(obs_suma_ms) / SUM(piezas) / 1000.
+-- V100: rssi_suma / rssi_num = suma y cuenta de rssi_prom_dbm; rssi_debiles = lecturas con rssi_prom_dbm < rssi_umbral (-75 = RSSI_DEBIL del
+--   backend, red.types.ts); reinicios = lecturas con causa_reinicio; bssid_num = lecturas con bssid; bssid_distintos = bssid distintos;
+--   bssid = el unico del dia (NULL si hubo 0 o mas de uno). Dia sin lecturas: contadores 0, rssi_suma y bssid NULL.
 -- REVERSA: DROP FUNCTION planta.calcular_resumen_diario_caja;
 -- ============================================================
 CREATE OR ALTER FUNCTION planta.calcular_resumen_diario_caja (@desde date, @hasta date)
@@ -20,7 +23,11 @@ WITH n AS (
     SELECT CAST(x.instante AS date) AS fecha, x.caja_num AS caja_num,
            MIN(x.rssi_min_dbm) AS rssi_min,
            SUM(CAST(x.reconexiones AS int)) AS reconexiones, SUM(CAST(x.seg_sin_red AS int)) AS seg_sin_red,
-           COUNT(*) AS muestras
+           COUNT(*) AS muestras,
+           SUM(CAST(x.rssi_prom_dbm AS int)) AS rssi_suma, COUNT(x.rssi_prom_dbm) AS rssi_num,
+           SUM(CASE WHEN x.rssi_prom_dbm < -75 THEN 1 ELSE 0 END) AS rssi_debiles,   -- -75 = rssi_umbral de la salida
+           COUNT(x.causa_reinicio) AS reinicios,
+           MAX(x.bssid) AS bssid_max, COUNT(x.bssid) AS bssid_num, COUNT(DISTINCT x.bssid) AS bssid_distintos
     FROM red.LecturasNodo5Min x
     WHERE x.instante >= @desde AND x.instante < DATEADD(DAY, 1, @hasta)
     GROUP BY CAST(x.instante AS date), x.caja_num
@@ -47,7 +54,8 @@ k AS (
 j AS (
     SELECT k.fecha, k.caja_num, c.sistema_id, c.posicion, c.sensor_piezas,
            p.piezas, p.obs_ms, p.m2,
-           n.rssi_min, n.reconexiones, n.seg_sin_red, n.muestras
+           n.rssi_min, n.reconexiones, n.seg_sin_red, n.muestras,
+           n.rssi_suma, n.rssi_num, n.rssi_debiles, n.reinicios, n.bssid_max, n.bssid_num, n.bssid_distintos
     FROM k
     LEFT JOIN n ON n.fecha = k.fecha AND n.caja_num = k.caja_num
     LEFT JOIN p ON p.fecha = k.fecha AND p.caja_num = k.caja_num
@@ -73,7 +81,15 @@ SELECT f.fecha, f.caja_num,
        CAST(f.rssi_min AS smallint)                                                   AS rssi_min,
        CAST(ISNULL(f.reconexiones, 0) AS int)                                         AS reconexiones,
        CAST(ISNULL(f.seg_sin_red, 0) AS int)                                          AS seg_sin_red,
-       CAST(ISNULL(f.muestras, 0) AS smallint)                                        AS muestras
+       CAST(ISNULL(f.muestras, 0) AS smallint)                                        AS muestras,
+       CAST(f.rssi_suma AS int)                                                       AS rssi_suma,
+       CAST(ISNULL(f.rssi_num, 0) AS int)                                             AS rssi_num,
+       CAST(ISNULL(f.rssi_debiles, 0) AS int)                                         AS rssi_debiles,
+       CAST(-75 AS smallint)                                                          AS rssi_umbral,
+       CAST(ISNULL(f.reinicios, 0) AS int)                                            AS reinicios,
+       CAST(CASE WHEN f.bssid_distintos = 1 THEN f.bssid_max END AS binary(6))        AS bssid,
+       CAST(ISNULL(f.bssid_num, 0) AS int)                                            AS bssid_num,
+       CAST(ISNULL(f.bssid_distintos, 0) AS smallint)                                 AS bssid_distintos
 FROM f;
 GO
 GO

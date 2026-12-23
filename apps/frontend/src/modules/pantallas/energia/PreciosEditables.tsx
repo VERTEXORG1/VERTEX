@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PrecioProducto, RespuestaEnergia, Tarifa } from '../../../contracts/energia';
 import { DialogoClave } from '../../consola/produccion/DialogoClave';
 import { guardarPrecioProducto, guardarTarifa } from './energia.service';
+import { Fecha } from '../produccion/FechaHora';
 
 const IcoLapiz = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8-4 1z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
 const IcoDisquete = () => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h9l3 3v9H2z M5 2v4h6V2 M5 14v-5h6v5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>;
@@ -19,6 +20,7 @@ export function PreciosEditables({ datos, admin, onHecho }: { datos: RespuestaEn
   const [ed, setEd] = useState<Clave | null>(null);
   const [bor, setBor] = useState<Borrador | null>(null);
   const [dlg, setDlg] = useState(false);
+  const [hastaMal, setHastaMal] = useState(false);
   const tarifas = datos.precios.tarifas.slice(0, 60);
   const productos = [...datos.precios.productos.slice(0, 300)].sort((a, b) => `${a.producto} ${a.formato}`.localeCompare(`${b.producto} ${b.formato}`) || (orden[a.calidad] ?? 9) - (orden[b.calidad] ?? 9));
   const kT = (t: Tarifa, i: number) => String(t.costoId ?? `i${i}`);
@@ -40,6 +42,7 @@ export function PreciosEditables({ datos, admin, onHecho }: { datos: RespuestaEn
     const v = Number(bor.valor);
     if (bor.valor.trim() === '' || !Number.isFinite(v) || v < 0) return 'Escribe un valor válido (mayor o igual a 0)';
     if (!bor.desde) return 'Indica la fecha «Vigente desde»';
+    if (hastaMal) return 'La fecha «hasta» no es válida';
     if (bor.hasta && bor.hasta < bor.desde) return 'La fecha «hasta» no puede ser anterior a «desde»';
     return null;
   };
@@ -69,8 +72,8 @@ export function PreciosEditables({ datos, admin, onHecho }: { datos: RespuestaEn
                 <tr key={k} className={rc('kwh', k)}>
                   <td className="f">{t.franja ?? '—'}</td>
                   <td className="r">{e ? <input className="inp" type="number" aria-label="$/kWh" value={b.valor} onChange={(ev) => poner('valor', ev.target.value)} /> : t.copKwh == null ? '—' : `$ ${fx(t.copKwh)}`}</td>
-                  <td>{e ? <input className="inp" type="date" aria-label="Vigente desde" value={b.desde} onChange={(ev) => poner('desde', ev.target.value)} /> : t.desde}</td>
-                  <td>{e ? <input className="inp" type="date" aria-label="Hasta" value={b.hasta} onChange={(ev) => poner('hasta', ev.target.value)} /> : t.hasta ?? 'vigente'}</td>
+                  <td>{e ? <Fecha etiqueta="Vigente desde" borrable={false} valor={b.desde} onCambio={(v) => poner('desde', v)} /> : t.desde}</td>
+                  <td>{e ? <Fecha etiqueta="Hasta" onMal={setHastaMal} valor={b.hasta} onCambio={(v) => poner('hasta', v)} /> : t.hasta ?? 'vigente'}</td>
                   <td>{t.esEstimado ? 'estimado' : t.fuente ?? 'confirmado'}</td>
                   {admin && acc('kwh', k, borrador(t.copKwh, t.desde, t.hasta))}
                 </tr>
@@ -92,8 +95,8 @@ export function PreciosEditables({ datos, admin, onHecho }: { datos: RespuestaEn
                   <td>{p.calidad}{p.esEstimado ? ' · estimado' : ''}</td>
                   <td className="r">{e ? <input className="inp" type="number" aria-label="$/m² sin IVA" value={b.valor} onChange={(ev) => poner('valor', ev.target.value)} /> : p.copM2 == null ? <span style={{ color: 'var(--dim)' }}>sin precio</span> : `$ ${fx(p.copM2)}`}</td>
                   <td className="r" style={{ color: 'var(--mute)' }}>{e ? iva(b.valor) : p.copM2 == null ? '—' : `$ ${fx(Math.round(p.copM2 * IVA))}`}</td>
-                  <td>{e ? <input className="inp" type="date" aria-label="Vigente desde" value={b.desde} onChange={(ev) => poner('desde', ev.target.value)} /> : p.desde}</td>
-                  <td>{e ? <input className="inp" type="date" aria-label="Hasta" value={b.hasta} onChange={(ev) => poner('hasta', ev.target.value)} /> : p.hasta ?? 'vigente'}</td>
+                  <td>{e ? <Fecha etiqueta="Vigente desde" borrable={false} valor={b.desde} onCambio={(v) => poner('desde', v)} /> : p.desde}</td>
+                  <td>{e ? <Fecha etiqueta="Hasta" onMal={setHastaMal} valor={b.hasta} onCambio={(v) => poner('hasta', v)} /> : p.hasta ?? 'vigente'}</td>
                   {admin && acc('prod', k, borrador(p.copM2, p.desde, p.hasta))}
                 </tr>
               );

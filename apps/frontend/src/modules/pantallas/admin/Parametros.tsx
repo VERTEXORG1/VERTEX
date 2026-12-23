@@ -6,6 +6,7 @@ import { AMBITOS } from '../../../contracts/tablas';
 import type { Ambito, ParametroFila } from '../../../contracts/tablas';
 import { fetchParametros, guardarVigencia } from './pantallaAdmin.service';
 import a from './admin.module.css';
+import { Fecha } from '../produccion/FechaHora';
 
 /** Hoy en Colombia (AAAA-MM-DD) */
 const hoyColombia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
@@ -87,7 +88,7 @@ export function Parametros({ soloLectura = false }: { soloLectura?: boolean } = 
                       </select>
                     </td>
                     <td><input className={a.inp} aria-label="Elemento" value={nueva.ambitoId} disabled={nueva.ambito === 'GLOBAL'} onChange={(e) => cambiar({ ambitoId: e.target.value })} /></td>
-                    <td><input className={a.inp} type="date" aria-label="Vigente desde" value={nueva.desde} onChange={(e) => cambiar({ desde: e.target.value })} /></td>
+                    <td><Fecha lleno etiqueta="Vigente desde" valor={nueva.desde} onCambio={(v) => cambiar({ desde: v })} /></td>
                     {historial && <td />}
                     <td>
                       <input className={a.inp} aria-label="Motivo" value={nueva.motivo} onChange={(e) => cambiar({ motivo: e.target.value })} placeholder="Motivo del cambio" />

@@ -62,18 +62,20 @@ BEGIN
             WHERE r.fecha >= @d AND r.fecha <= @h AND EXISTS (SELECT 1 FROM #dias_eq z WHERE z.fecha = r.fecha);
             INSERT INTO planta.ResumenDiarioEquipo (fecha, equipo_num, inversor_num, seg_marcha, arranques, kwh, kwh_contador_ult, horas_oper_ult,
                    fallas, alarmas, bus_dc_min, temp_motor_max, min_encendido, min_apagado, min_evento, min_mantenimiento, min_sin_datos, muestras,
-                   seg_marcha_unica, inversor_min_num, lecturas_tarde)
+                   seg_marcha_unica, inversor_min_num, lecturas_tarde, instantes, pot_seg)
             SELECT c.fecha, c.equipo_num, c.inversor_num, c.seg_marcha, c.arranques, c.kwh, c.kwh_contador_ult, c.horas_oper_ult,
                    c.fallas, c.alarmas, c.bus_dc_min, c.temp_motor_max, c.min_encendido, c.min_apagado, c.min_evento, c.min_mantenimiento,
-                   c.min_sin_datos, c.muestras, c.seg_marcha_unica, c.inversor_min_num, c.lecturas_tarde
+                   c.min_sin_datos, c.muestras, c.seg_marcha_unica, c.inversor_min_num, c.lecturas_tarde, c.instantes, c.pot_seg
             FROM planta.calcular_resumen_diario_equipo(@d, @h) c
             WHERE EXISTS (SELECT 1 FROM #dias_eq z WHERE z.fecha = c.fecha);
             SET @x = @@ROWCOUNT; SET @fe += @x;
 
             DELETE r FROM planta.ResumenDiarioCaja r
             WHERE r.fecha >= @d AND r.fecha <= @h AND EXISTS (SELECT 1 FROM #dias_caja z WHERE z.fecha = r.fecha);
-            INSERT INTO planta.ResumenDiarioCaja (fecha, caja_num, piezas, m2, perdida, obstruido_s, rssi_min, reconexiones, seg_sin_red, muestras)
-            SELECT c.fecha, c.caja_num, c.piezas, c.m2, c.perdida, c.obstruido_s, c.rssi_min, c.reconexiones, c.seg_sin_red, c.muestras
+            INSERT INTO planta.ResumenDiarioCaja (fecha, caja_num, piezas, m2, perdida, obstruido_s, rssi_min, reconexiones, seg_sin_red, muestras,
+                   rssi_suma, rssi_num, rssi_debiles, rssi_umbral, reinicios, bssid, bssid_num, bssid_distintos)
+            SELECT c.fecha, c.caja_num, c.piezas, c.m2, c.perdida, c.obstruido_s, c.rssi_min, c.reconexiones, c.seg_sin_red, c.muestras,
+                   c.rssi_suma, c.rssi_num, c.rssi_debiles, c.rssi_umbral, c.reinicios, c.bssid, c.bssid_num, c.bssid_distintos
             FROM planta.calcular_resumen_diario_caja(@d, @h) c
             WHERE EXISTS (SELECT 1 FROM #dias_caja z WHERE z.fecha = c.fecha);
             SET @x = @@ROWCOUNT; SET @fc += @x;

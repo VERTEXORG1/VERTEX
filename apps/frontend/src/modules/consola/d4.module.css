@@ -1435,3 +1435,7 @@ textarea.campo {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.campoFecha {
+  margin: 4px 0 10px;
+}

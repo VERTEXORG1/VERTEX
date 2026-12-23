@@ -40,8 +40,7 @@
 .vxGraf .gbar .seg button{padding:5px 10px;white-space:nowrap}
 .vxGraf .gbar select.inp{flex:0 1 150px}
 .vxGraf .gper{display:flex;align-items:center;gap:6px;border:1px solid var(--ln2);border-radius:4px;padding:2px 8px;background:var(--pan);flex:none;color:var(--dim)}
-.vxGraf .gper input{background:none;border:0;color:var(--ink);font:12.5px var(--f);color-scheme:dark;width:122px}
-.temaClaro .vxGraf .gper input{color-scheme:light}
+.vxGraf .gper .fh-campo:not(.fh-mal){border-color:transparent;background:none}
 .vxGraf .gchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;min-width:0}
 .vxGraf .gchipnota{grid-column:1/-1;white-space:normal}
 .vxGraf .gpunto{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}

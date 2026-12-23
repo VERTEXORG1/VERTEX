@@ -34,3 +34,11 @@
 .fh-campo.fh-dos{width:92px;height:34px}
 .fh-dos .fh-inp{padding:3px 0 0 5px;font-size:10.5px;line-height:14px;resize:none;overflow:hidden}
 .fh-dos .fh-cal{width:20px}
+/* Variante sin hora */
+.fh-campo.fh-fecha{width:122px}
+.fh-raiz.fh-lleno{display:block;width:100%}
+.fh-lleno .fh-campo.fh-fecha{width:100%;min-width:112px}
+.fh-raiz .fh-panel button:disabled{opacity:.35;cursor:not-allowed;border-color:transparent}
+.fh-raiz .fh-panel .fh-btn:disabled{border-color:var(--ln2,#23363D)}
+/* Consola del administrador: allí --ink es tinta oscura; se fijan los colores del selector */
+.fh-raiz.fh-consola{--bg:#0B1418;--bg2:#0F1D22;--pan:#0F1D22;--ln2:#23363D;--ink:#D7E3E8;--mute:#7E939C;--dat:#2FD3C4;--err:#E5484D;--m:ui-monospace,monospace}

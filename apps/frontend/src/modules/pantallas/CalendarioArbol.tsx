@@ -193,7 +193,10 @@ export function CalendarioArbol({ anio, mes, rango, hoy, tope = hoy, onElegir, o
         {SEMANA.map((s, i) => <span key={i}>{s}</span>)}
       </div>
       <div className={styles.calDias} onMouseLeave={() => setSobre(null)}>{celdas}</div>
-      <div className={styles.calPie} aria-live="polite">{pie || '\u00a0'}</div>
+      <div className={styles.calPie}>
+        <button type="button" disabled={!mesEntero || !!ancla || (!!maxDias && ultimoHabil > maxDias)} onClick={() => { onElegir(idDia(anio, mes, 1), idDia(anio, mes, ultimoHabil)); onCerrar(true); }}>Mes completo</button>
+        <span aria-live="polite">{pie || '\u00a0'}</span>
+      </div>
     </div>
   );
 }

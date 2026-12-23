@@ -85,7 +85,7 @@ describe('RegistroCambiosPage', () => {
     await screen.findByText('Entró al sistema');
     fireEvent.click(screen.getByRole('button', { name: /^Planta/ }));
     await waitFor(() => expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('area') === 'PLA')).toBe(true));
-    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-30' } });
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '30/11/2026' } });
     await waitFor(() => expect(mock.mock.calls.some(([u]) => new URL(u).searchParams.get('desde') === '2026-11-30')).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     await waitFor(() => {

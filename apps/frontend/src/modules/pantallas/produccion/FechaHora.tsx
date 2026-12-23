@@ -34,8 +34,22 @@ export function deTexto(t: string): string | null {
   return f ? aValor(f) : null;
 }
 
-/** Máscara: pone '/', ' ' y ':' solos; un separador tecleado tras un dígito completa con 0. */
-function mascara(t: string): string {
+/** Solo fecha: 'YYYY-MM-DD' (a mediodía local: sin desfase por zona ni horario de verano) */
+function deDia(v: string): Date | null {
+  const r = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v);
+  return r ? armar(+r[1], +r[2], +r[3], 12, 0) : null;
+}
+const aDia = (d: Date) => aValor(d).slice(0, 10);
+const diaATexto = (v: string) => (deDia(v) ? `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '');
+function textoADia(t: string): string | null {
+  const r = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t.trim());
+  const f = r && armar(+r[3], +r[2], +r[1], 12, 0);
+  return f ? aDia(f) : null;
+}
+const hoyColombia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+
+/** Máscara: pone '/', ' ' y ':' solos; un separador tecleado tras un dígito completa con 0. `partes`: 5 con hora, 3 sin ella. */
+function mascara(t: string, partes = 5): string {
   const largo = [2, 2, 4, 2, 2];
   const sep = ['/', '/', ' ', ':'];
   const seg = [''];
@@ -43,11 +57,11 @@ function mascara(t: string): string {
   for (const c of t) {
     if (/\d/.test(c)) {
       if (seg[i].length === largo[i]) {
-        if (i === 4) break;
+        if (i === partes - 1) break;
         seg[++i] = '';
       }
       seg[i] += c;
-    } else if (i < 4 && seg[i] && (largo[i] === 2 || seg[i].length === 4)) {
+    } else if (i < partes - 1 && seg[i] && (largo[i] === 2 || seg[i].length === 4)) {
       seg[i] = seg[i].padStart(largo[i], '0');
       seg[++i] = '';
     }
@@ -55,7 +69,7 @@ function mascara(t: string): string {
   return seg.reduce((s, x, n) => (n ? s + sep[n - 1] + x : x), '');
 }
 
-export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, autoFocus, disabled, dosLineas }: {
+interface PropsSelector {
   valor: string;
   onCambio: (v: string) => void;
   inicioProg?: string | null;
@@ -65,8 +79,35 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
   disabled?: boolean;
   /** En tablas: la hora debajo de la fecha, para ocupar menos ancho */
   dosLineas?: boolean;
-}) {
-  const [texto, setTexto] = useState(() => aTexto(valor));
+  /** Variante sin hora: valor 'YYYY-MM-DD' */
+  soloFecha?: boolean;
+  min?: string;
+  max?: string;
+  borrable?: boolean;
+  /** Avisa si lo escrito no es una fecha válida (el valor entregado es '') */
+  onMal?: (mal: boolean) => void;
+  id?: string;
+  titulo?: string;
+  className?: string;
+  /** Ocupa todo el ancho de su contenedor */
+  lleno?: boolean;
+}
+
+export function FechaHora(props: Pick<PropsSelector, 'valor' | 'onCambio' | 'inicioProg' | 'etiqueta' | 'invalido' | 'autoFocus' | 'disabled' | 'dosLineas'>) {
+  return <Selector {...props} />;
+}
+
+/** Una sola fecha, con el mismo calendario; `valor` como en <input type="date"> ('' = vacío) */
+export function Fecha({ borrable = true, ...props }: Omit<PropsSelector, 'soloFecha' | 'dosLineas' | 'inicioProg'>) {
+  return <Selector {...props} borrable={borrable} soloFecha />;
+}
+
+function Selector({ valor, onCambio, inicioProg, etiqueta, invalido, autoFocus, disabled, dosLineas, soloFecha, min, max, borrable, onMal, id, titulo, className, lleno }: PropsSelector) {
+  const mostrar = soloFecha ? diaATexto : aTexto;
+  const leer = soloFecha ? textoADia : deTexto;
+  /** Fecha fuera de [min, max] (solo sin hora) */
+  const fuera = (v: string) => !!soloFecha && ((!!min && v < min) || (!!max && v > max));
+  const [texto, setTexto] = useState(() => mostrar(valor));
   const [mal, setMal] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [borrador, setBorrador] = useState(() => new Date());
@@ -78,8 +119,14 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
   const boton = useRef<HTMLButtonElement>(null);
   const horas = useRef<HTMLDivElement>(null);
   const minutos = useRef<HTMLDivElement>(null);
+  /** Se entregó '' por un texto inválido: se conserva lo escrito, marcado */
+  const rechazado = useRef(false);
 
-  useEffect(() => { setTexto(aTexto(valor)); setMal(false); }, [valor]);
+  useEffect(() => {
+    if (rechazado.current) { rechazado.current = false; if (!valor) return; }
+    setTexto(mostrar(valor));
+    setMal(false);
+  }, [valor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // El panel va en position:fixed para que las tablas con scroll no lo recorten.
   useLayoutEffect(() => {
@@ -95,17 +142,17 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
         left: Math.max(4, Math.min(c.left, window.innerWidth - w - 4)),
       });
     };
-    const fuera = (e: MouseEvent) => {
+    const alFuera = (e: MouseEvent) => {
       if (!raiz.current?.contains(e.target as Node)) setAbierto(false);
     };
     ubicar();
     window.addEventListener('resize', ubicar);
     window.addEventListener('scroll', ubicar, true);
-    document.addEventListener('mousedown', fuera);
+    document.addEventListener('mousedown', alFuera);
     return () => {
       window.removeEventListener('resize', ubicar);
       window.removeEventListener('scroll', ubicar, true);
-      document.removeEventListener('mousedown', fuera);
+      document.removeEventListener('mousedown', alFuera);
     };
   }, [abierto]);
 
@@ -122,26 +169,46 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
 
   const entregar = (v: string) => {
     setMal(false);
-    setTexto(aTexto(v));
+    setTexto(mostrar(v));
     if (v !== valor) onCambio(v);
   };
 
+  // Sin hora, como <input type="date">: un texto inválido o fuera de rango no deja valor.
+  const rechazar = () => {
+    setMal(true);
+    if (soloFecha && valor) { rechazado.current = true; onCambio(''); }
+  };
+
+  useEffect(() => { onMal?.(mal); }, [mal]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const confirmarTexto = () => {
     if (!texto.trim()) { entregar(''); return; }
-    const v = deTexto(texto);
-    if (v) entregar(v); else setMal(true);
+    const v = leer(texto);
+    if (v && !fuera(v)) entregar(v); else rechazar();
   };
 
   const poner = (d: Date) => { setBorrador(d); setVista(new Date(d.getFullYear(), d.getMonth(), 1)); };
 
   const abrir = () => {
     if (abierto) { setAbierto(false); return; }
-    poner(deValor(deTexto(texto) ?? valor) ?? new Date());
+    if (soloFecha) {
+      let v = textoADia(texto) ?? (valor || hoyColombia());
+      if (min && v < min) v = min;
+      if (max && v > max) v = max;
+      poner(deDia(v) ?? new Date());
+    } else {
+      poner(deValor(deTexto(texto) ?? valor) ?? new Date());
+    }
     setAbierto(true);
   };
 
   const cerrar = () => { setAbierto(false); boton.current?.focus(); };
-  const confirmar = (d: Date) => { entregar(aValor(d)); cerrar(); };
+  const confirmar = (d: Date) => {
+    const v = soloFecha ? aDia(d) : aValor(d);
+    if (fuera(v)) return;
+    entregar(v);
+    cerrar();
+  };
 
   const conDia = (a: number, m: number, d: number) => new Date(a, m, d, borrador.getHours(), borrador.getMinutes());
   const conHora = (h: number, mi: number) => new Date(borrador.getFullYear(), borrador.getMonth(), borrador.getDate(), h, mi);
@@ -153,7 +220,8 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
       cerrar();
     } else if (salto) {
       panel.current?.focus();
-      poner(conDia(borrador.getFullYear(), borrador.getMonth(), borrador.getDate() + salto));
+      const d = conDia(borrador.getFullYear(), borrador.getMonth(), borrador.getDate() + salto);
+      if (!fuera(aDia(d))) poner(d);
     } else if (e.key === 'Enter' && !(e.target as HTMLElement).dataset.nav) {
       confirmar(borrador);
     } else {
@@ -164,13 +232,15 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
   };
 
   const prog = inicioProg ? new Date(inicioProg) : null;
-  const hoy = new Date();
+  const diaHoy = soloFecha ? hoyColombia() : '';
+  const hoy = (soloFecha && deDia(diaHoy)) || new Date();
   const campoTexto = {
+    id,
     className: 'fh-inp',
     inputMode: 'numeric' as const,
     autoComplete: 'off',
-    placeholder: 'dd/mm/aaaa hh:mm',
-    maxLength: 16,
+    placeholder: soloFecha ? 'dd/mm/aaaa' : 'dd/mm/aaaa hh:mm',
+    maxLength: soloFecha ? 10 : 16,
     'aria-label': etiqueta,
     'aria-invalid': mal || invalido || undefined,
     autoFocus,
@@ -179,8 +249,14 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
     onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const t = e.target.value;
       // Solo se enmascara al escribir al final; editar en medio no corre los dígitos.
-      setTexto(e.target.selectionStart === t.length ? mascara(t) : t.replace(/[^\d/: ]/g, ''));
+      const nuevo = e.target.selectionStart === t.length ? mascara(t, soloFecha ? 3 : 5) : t.replace(/[^\d/: ]/g, '');
+      setTexto(nuevo);
       setMal(false);
+      // Sin hora, la fecha completa se entrega al instante (como el campo nativo).
+      if (soloFecha && /^\d\d\/\d\d\/\d{4}$/.test(nuevo)) {
+        const v = textoADia(nuevo);
+        if (v && !fuera(v)) entregar(v); else rechazar();
+      }
     },
     onBlur: confirmarTexto,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => { if (e.key === 'Enter') { e.preventDefault(); confirmarTexto(); } },
@@ -192,8 +268,8 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
   listaMin.sort((a, b) => a - b);
 
   return (
-    <span className="fh-raiz" ref={raiz}>
-      <span className={`fh-campo${mal || invalido ? ' fh-mal' : ''}${disabled ? ' fh-off' : ''}${dosLineas ? ' fh-dos' : ''}`} ref={campo}>
+    <span className={`fh-raiz${lleno ? ' fh-lleno' : ''}${className ? ` ${className}` : ''}`} ref={raiz} title={titulo}>
+      <span className={`fh-campo${mal || invalido ? ' fh-mal' : ''}${disabled ? ' fh-off' : ''}${dosLineas ? ' fh-dos' : ''}${soloFecha ? ' fh-fecha' : ''}`} ref={campo}>
         {dosLineas ? <textarea rows={2} {...campoTexto} /> : <input type="text" {...campoTexto} />}
         <button type="button" ref={boton} className="fh-cal" title="Calendario" aria-label="Abrir calendario" aria-expanded={abierto} disabled={disabled}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrir(); }}>
@@ -203,7 +279,7 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
         </button>
       </span>
       {abierto && !disabled && (
-        <div ref={panel} className="fh-panel" role="dialog" aria-label={etiqueta ?? 'Fecha y hora'} tabIndex={-1}
+        <div ref={panel} className="fh-panel" role="dialog" aria-label={etiqueta ?? (soloFecha ? 'Fecha' : 'Fecha y hora')} tabIndex={-1}
           style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
           onKeyDown={teclas}
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
@@ -222,14 +298,14 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
                   const sel = d.toDateString() === borrador.toDateString();
                   const esHoy = d.toDateString() === hoy.toDateString();
                   return (
-                    <button type="button" key={i} aria-pressed={sel}
+                    <button type="button" key={i} aria-pressed={sel} disabled={fuera(aDia(d))}
                       className={`fh-dia${sel ? ' fh-sel' : ''}${esHoy ? ' fh-hoy' : ''}`}
                       onClick={() => setBorrador(d)} onDoubleClick={() => confirmar(d)}>{i + 1}</button>
                   );
                 })}
               </div>
             </div>
-            {([
+            {!soloFecha && ([
               ['HH', horas, HORAS, borrador.getHours(), (n: number) => conHora(n, borrador.getMinutes())],
               ['MM', minutos, listaMin, borrador.getMinutes(), (n: number) => conHora(borrador.getHours(), n)],
             ] as const).map(([titulo, ref, lista, actual, nuevo]) => (
@@ -245,11 +321,18 @@ export function FechaHora({ valor, onCambio, inicioProg, etiqueta, invalido, aut
             ))}
           </div>
           <div className="fh-pie">
-            <button type="button" className="fh-btn" data-nav="1" title="Fecha y hora actual" onClick={() => poner(new Date())}>Ahora</button>
+            {soloFecha ? (
+              <>
+                <button type="button" className="fh-btn" data-nav="1" disabled={fuera(diaHoy)} onClick={() => poner(hoy)}>Hoy</button>
+                {borrable && <button type="button" className="fh-btn" data-nav="1" onClick={() => { entregar(''); cerrar(); }}>Borrar</button>}
+              </>
+            ) : (
+              <button type="button" className="fh-btn" data-nav="1" title="Fecha y hora actual" onClick={() => poner(new Date())}>Ahora</button>
+            )}
             {prog && !Number.isNaN(prog.getTime()) && (
               <button type="button" className="fh-btn" data-nav="1" title={aTexto(aValor(prog))} onClick={() => poner(prog)}>Inicio prog.</button>
             )}
-            <button type="button" className="fh-btn fh-ok" title="Confirmar" aria-label="Confirmar" onClick={() => confirmar(borrador)}>
+            <button type="button" className="fh-btn fh-ok" title="Confirmar" aria-label="Confirmar" disabled={fuera(aDia(borrador))} onClick={() => confirmar(borrador)}>
               <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" /></svg>
             </button>
           </div>

@@ -13,6 +13,7 @@ import { construirSeries, estadisticas, fxA, gCSV, gChart, gDM, gLect, gT, nombr
 import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import './graficas/graficas.css';
+import { Fecha } from './produccion/FechaHora';
 
 type Eje = Partial<Record<VariableId, 'I' | 'D'>>;
 interface Bandas { lote: boolean; paro: boolean; corte: boolean }
@@ -266,10 +267,10 @@ export function GraficasConsola() {
             </select>
             <div className="gper">
               <label htmlFor="gDesde">Desde</label>
-              <input type="date" id="gDesde" min={mes.desde} max={mes.hasta} value={e.desde} onChange={(ev) => g.set({ desde: ev.target.value })} />
+              <Fecha id="gDesde" etiqueta="Desde" borrable={false} min={mes.desde} max={mes.hasta} valor={e.desde} onCambio={(v) => g.set({ desde: v })} />
               <span>→</span>
               <label htmlFor="gHasta">Hasta</label>
-              <input type="date" id="gHasta" min={mes.desde} max={mes.hasta} value={e.hasta} onChange={(ev) => g.set({ hasta: ev.target.value })} />
+              <Fecha id="gHasta" etiqueta="Hasta" borrable={false} min={mes.desde} max={mes.hasta} valor={e.hasta} onCambio={(v) => g.set({ hasta: v })} />
             </div>
             <label>Agregación</label>
             <div className="seg">

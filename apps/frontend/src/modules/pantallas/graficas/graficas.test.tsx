@@ -59,8 +59,8 @@ describe('Gráficas (boceto con datos reales)', () => {
     await esperar();
     expect(vi.mocked(fetchSeries)).toHaveBeenCalledWith(expect.objectContaining({ amb: 'C', obj: 'CERO-021', vars: ['corr', 'temp'], desde: '2026-07-01', hasta: '2026-07-31', agr: 'h' }), expect.anything());
     const d = document.querySelector<HTMLInputElement>('#gDesde')!;
-    expect(d.min).toBe('2026-07-01');
-    expect(d.max).toBe('2026-07-31');
+    expect(d.value).toBe('01/07/2026');
+    expect(document.querySelector<HTMLInputElement>('#gHasta')!.value).toBe('31/07/2026');
     expect(document.querySelectorAll('.gchip')).toHaveLength(2);
     expect(document.querySelector('.gparo')).not.toBeNull();
     expect(document.querySelector('.gcorte')).not.toBeNull();
@@ -155,7 +155,7 @@ describe('Gráficas (boceto con datos reales)', () => {
     montar();
     await esperar();
     vi.mocked(fetchSeries).mockClear();
-    fireEvent.change(document.querySelector('#gHasta')!, { target: { value: '2026-08-02' } });
+    fireEvent.change(document.querySelector('#gHasta')!, { target: { value: '02/08/2026' } });
     expect(document.body.textContent).toContain('El período debe estar dentro del mes con datos');
     expect(vi.mocked(fetchSeries)).not.toHaveBeenCalled();
   });
@@ -187,8 +187,8 @@ describe('Gráficas (boceto con datos reales)', () => {
     await waitFor(() => expect(document.querySelector('[data-vista="5"]')).not.toBeNull());
     fireEvent.click(screen.getByText('Línea'));
     fireEvent.click(document.querySelector('[data-gabrir="5"]')!);
-    await waitFor(() => expect((document.querySelector('#gDesde') as HTMLInputElement).value).toBe('2026-07-02'));
-    expect((document.querySelector('#gHasta') as HTMLInputElement).value).toBe('2026-07-03');
+    await waitFor(() => expect((document.querySelector('#gDesde') as HTMLInputElement).value).toBe('02/07/2026'));
+    expect((document.querySelector('#gHasta') as HTMLInputElement).value).toBe('03/07/2026');
     expect((document.querySelector('#gObj') as HTMLSelectElement).value).toBe('CERO-021');
     // borrar
     fireEvent.click(screen.getByLabelText('Borrar Mi vista'));

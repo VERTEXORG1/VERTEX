@@ -7,6 +7,7 @@ import { useAdmin, SUBVISTAS } from './adminContext';
 import { fetchCatalogoTablas } from './pantallaAdmin.service';
 import styles from '../pantallas.module.css';
 import a from './admin.module.css';
+import { Fecha } from '../produccion/FechaHora';
 
 const nivel = (n: number) => ({ '--nivel': n }) as CSSProperties;
 
@@ -104,11 +105,11 @@ export function ArbolAdmin() {
                   <div className={a.fechas}>
                     <label>
                       Desde
-                      <input type="date" value={r.desde} max={r.hasta || undefined} onChange={(e) => r.setDesde(e.target.value)} />
+                      <Fecha etiqueta="Desde" lleno valor={r.desde} max={r.hasta || undefined} onCambio={r.setDesde} />
                     </label>
                     <label>
                       Hasta
-                      <input type="date" value={r.hasta} min={r.desde || undefined} onChange={(e) => r.setHasta(e.target.value)} />
+                      <Fecha etiqueta="Hasta" lleno valor={r.hasta} min={r.desde || undefined} onCambio={r.setHasta} />
                     </label>
                     <button type="button" className={a.btn} onClick={r.limpiar}>
                       Limpiar filtros

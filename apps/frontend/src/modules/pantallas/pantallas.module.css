@@ -115,34 +115,34 @@
 .tr:disabled:hover { background: none; }
 .tr:focus-visible, .dia:focus-visible, .x:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
 .op > .tw:has(svg) { transform: none; }
-.cal { margin: 3px 10px 8px 30px; background: var(--bg); border: 1px solid var(--ln2); border-radius: 6px; padding: 8px 8px 6px; color: var(--ink); }
+.cal { margin: 3px 10px 8px 30px; background: var(--pan); border: 1px solid var(--dat); border-radius: 4px; padding: 8px; color: var(--ink); font-family: var(--m); }
 .calFlota { position: fixed; z-index: 200; width: 270px; }
 .calFlota .cal { margin: 0; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
 .calMes { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; font-size: 13px; color: var(--ink); }
-.calMes button { border: 1px solid var(--ln2); background: var(--pan2); color: var(--dat); font-size: 14px; line-height: 1; width: 24px; height: 24px; padding: 0; border-radius: 4px; cursor: pointer; display: grid; place-items: center; }
+.calMes button { border: 1px solid var(--ln2); background: transparent; color: var(--ink); font: 17px var(--m); line-height: 1; width: 28px; height: 24px; padding: 0; border-radius: 3px; cursor: pointer; display: grid; place-items: center; }
+.calMes button:hover:not(:disabled), .calMes button:focus-visible { border-color: var(--dat); }
 .calMes button:disabled { color: var(--dim); opacity: 0.4; cursor: default; }
-.calMes .calNom { width: auto; height: 24px; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--ink); border-radius: 12px; background: color-mix(in srgb, var(--dat) 18%, transparent); border-color: var(--dat); cursor: pointer; }
-.calMes .calNom:disabled { color: var(--ink); opacity: 1; border-color: transparent; background: transparent; cursor: default; pointer-events: none; }
+.calMes .calNom { width: auto; height: 24px; padding: 0 10px; font-size: 12px; border-color: transparent; }
+.calMes .calNom:disabled { color: var(--ink); opacity: 1; cursor: default; pointer-events: none; }
 .calCurso .calMes button:not(.calNom) { width: 34px; height: 30px; font-size: 18px; border-color: var(--dat); }
-.calMes .calNom:hover { background: color-mix(in srgb, var(--dat) 30%, transparent); }
 .calSem, .calDias { display: grid; grid-template-columns: repeat(7, 1fr); }
-.calSem span { text-align: center; font-size: 10px; letter-spacing: 0.1em; color: var(--dim); padding: 2px 0 4px; font-weight: 600; }
-.calSem span:nth-child(n + 6) { color: var(--mute); }
-.dia { height: 28px; border: 0; background: none; position: relative; font: 13px var(--f); color: var(--ink); display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
-.dia > span { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
-.fs > span { color: var(--mute); }
-.dia:hover:not(:disabled) > span { background: var(--pan2); box-shadow: inset 0 0 0 1px var(--ln2); }
-.hoy > span { box-shadow: inset 0 0 0 1px var(--qry); }
-.rg::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; bottom: 2px; background: color-mix(in srgb, var(--dat) 18%, transparent); }
+.calSem span { text-align: center; font-size: 10px; color: var(--mute); padding: 2px 0 6px; }
+.dia { height: 28px; border: 0; background: none; position: relative; font: 12px var(--m); color: var(--ink); display: grid; place-items: center; padding: 0; border-radius: 0; cursor: pointer; }
+.dia > span { position: relative; z-index: 1; width: 100%; max-width: 30px; height: 28px; border: 1px solid transparent; border-radius: 3px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.dia:hover:not(:disabled) > span { border-color: var(--dat); }
+.hoy > span { border-color: var(--dat); }
+.rg::before { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--dat) 18%, transparent); }
 .rg.pv::before { background: color-mix(in srgb, var(--dat) 10%, transparent); }
-.lun.rg::before { border-radius: 15px 0 0 15px; left: 2px; }
-.dom.rg::before { border-radius: 0 15px 15px 0; right: 2px; }
 .ini::before { left: 50%; border-radius: 0; }
 .fin::before { right: 50%; border-radius: 0; }
 .ini.fin::before { display: none; }
 .ini > span, .fin > span { background: var(--dat); color: var(--bg); font-weight: 700; }
 .dia:disabled { color: var(--dim); opacity: 0.35; cursor: not-allowed; }
-.calPie { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--ln); font-size: 11px; color: var(--mute); text-align: center; }
+.calPie { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ln2); font-size: 11px; color: var(--mute); }
+.calPie button { flex: none; height: 28px; padding: 0 10px; background: transparent; border: 1px solid var(--ln2); border-radius: 3px; color: var(--ink); font: 12px var(--m); cursor: pointer; }
+.calPie button:hover:not(:disabled), .calPie button:focus-visible { border-color: var(--dat); }
+.calPie button:disabled { opacity: 0.35; cursor: not-allowed; }
+.calPie span { min-width: 0; text-align: right; }
 
 /* señales al pie */
 .ley { flex: none; margin-top: auto; padding: 0 0 6px; border-top: 1px solid var(--ln); font-size: 12px; color: var(--mute); }

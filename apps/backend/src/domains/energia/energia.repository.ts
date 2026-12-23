@@ -1,4 +1,5 @@
 import sql from 'mssql';
+import { FILA_EXACTA, PLAN_FIJO, SQL_PARTIR_VENTANAS, sqlDiasCalculados } from '../../shared/resumenDiario';
 import { errorDeBase } from '../equipos/equipos.service';
 
 /*
@@ -37,47 +38,105 @@ export interface FilaHorasTecnico { linea: number; horas: number | null }
 export interface FilaRepuestos { linea: number; und: number | null; cop: number | null }
 
 // Misma regla de energia.energia_equipos_sistema (Σ energia_wh; seg_marcha una vez por instante aunque el CERO tenga dos motores), pero todas las líneas y
-// todos los equipos en UNA pasada por las lecturas. #iv va en tabla temporal: unida directamente, el plan recorre las lecturas una vez por línea.
-const SQL_ENERGIA = `
-SET NOCOUNT ON;
+// todos los equipos a la vez. Los días UTC completos salen de planta.ResumenDiarioEquipo (V098, V100) si la fila es exacta y sus dos inversores son de la
+// misma línea (#fr); bordes y días sin calcular, de las lecturas por inversor, y los (equipo, día) restantes por equipo.
+const SQL_INVERSORES_LINEA = `
 SELECT iv.inversor_num, ln.numero AS linea INTO #iv
 FROM red.Inversores iv
 JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte'
-WHERE @linea IS NULL OR ln.numero = @linea;
+JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte';`;
+const SQL_UN_PERIODO = `
+SELECT 0 AS k, @desde AS a, @hasta AS b INTO #w;
+${sqlDiasCalculados('CAST(@desde AS DATE)', 'CAST(@hasta AS DATE)')}
+${SQL_PARTIR_VENTANAS}`;
+const DIA_DE_F = `li.instante >= CAST(f.fecha AS DATETIME2(3)) AND li.instante < DATEADD(DAY, 1, CAST(f.fecha AS DATETIME2(3)))`;
+
+const SQL_ENERGIA = `
+SET NOCOUNT ON;
+${SQL_INVERSORES_LINEA}
+${SQL_UN_PERIODO}
+SELECT r.fecha, r.equipo_num, CASE WHEN ${FILA_EXACTA} AND r.instantes IS NOT NULL AND r.pot_seg IS NOT NULL AND x.linea = y.linea THEN x.linea END AS linea,
+       ISNULL(CAST(r.kwh * 1000 AS BIGINT), 0) AS wh, CAST(r.seg_marcha_unica AS BIGINT) AS seg, r.instantes AS n, r.pot_seg AS ws INTO #fr
+FROM #vd d
+JOIN planta.ResumenDiarioEquipo r ON r.fecha = d.fecha
+LEFT JOIN #iv x ON x.inversor_num = r.inversor_num
+LEFT JOIN #iv y ON y.inversor_num = r.inversor_min_num
+WHERE r.muestras > 0
+${PLAN_FIJO};
+
+SELECT l.linea, l.equipo_num, l.instante, SUM(CAST(ISNULL(l.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(l.seg_marcha, 0) AS BIGINT)) AS seg,
+       SUM(CAST(ISNULL(l.pot_prom_w, 0) AS BIGINT) * ISNULL(l.seg_marcha, 0)) AS ws INTO #p
+FROM (SELECT i.linea, a.equipo_num, a.instante, a.energia_wh, a.seg_marcha, a.pot_prom_w
+      FROM #g g CROSS JOIN #iv i
+      CROSS APPLY (SELECT li.equipo_num, li.instante, li.energia_wh, li.seg_marcha, li.pot_prom_w FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.inversor_num = i.inversor_num AND li.instante >= g.a AND li.instante < g.b AND li.equipo_num IS NOT NULL) a
+      WHERE @linea IS NULL OR i.linea = @linea
+      UNION ALL
+      SELECT i.linea, a.equipo_num, a.instante, a.energia_wh, a.seg_marcha, a.pot_prom_w
+      FROM #fr f
+      CROSS APPLY (SELECT li.inversor_num, li.equipo_num, li.instante, li.energia_wh, li.seg_marcha, li.pot_prom_w FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.equipo_num = f.equipo_num AND ${DIA_DE_F}) a
+      JOIN #iv i ON i.inversor_num = a.inversor_num
+      WHERE f.linea IS NULL AND (@linea IS NULL OR i.linea = @linea)) l
+GROUP BY l.linea, l.equipo_num, l.instante
+${PLAN_FIJO};
+
 SELECT x.linea, x.equipo_num, eq.codigo, CAST(CASE WHEN te.grupo = 'CERO' THEN 1 ELSE 0 END AS BIT) AS es_cero, x.kwh, x.seg_marcha, x.ventanas, x.wh_ventana
-FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, COUNT(*) AS ventanas,
+FROM (SELECT g.linea, g.equipo_num, CAST(SUM(g.wh) / 1000.0 AS DECIMAL(12, 3)) AS kwh, CAST(SUM(g.seg) AS INT) AS seg_marcha, SUM(g.n) AS ventanas,
              CAST(SUM(g.ws) / 3600.0 AS FLOAT) AS wh_ventana
-      FROM (SELECT i.linea, li.equipo_num, li.instante, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh, MAX(CAST(ISNULL(li.seg_marcha, 0) AS BIGINT)) AS seg,
-                   SUM(CAST(ISNULL(li.pot_prom_w, 0) AS BIGINT) * ISNULL(li.seg_marcha, 0)) AS ws
-            FROM red.LecturasInversor5Min li
-            JOIN #iv i ON i.inversor_num = li.inversor_num
-            WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
-            GROUP BY i.linea, li.equipo_num, li.instante) g
+      FROM (SELECT linea, equipo_num, wh, seg, 1 AS n, ws FROM #p
+            UNION ALL
+            SELECT linea, equipo_num, wh, seg, n, ws FROM #fr WHERE linea IS NOT NULL AND (@linea IS NULL OR linea = @linea)) g
       GROUP BY g.linea, g.equipo_num) x
 JOIN planta.Equipos eq ON eq.equipo_num = x.equipo_num
 JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num
 ORDER BY x.linea, eq.codigo
-OPTION (RECOMPILE);`;
+${PLAN_FIJO};`;
 
-// kWh por lote (CEROS + tramos + otros de su línea) dentro de [max(inicio lote, @desde), min(fin_real ?? @ahora, @hasta)): una sola pasada por las lecturas.
+// kWh por lote (CEROS + tramos + otros de su línea) dentro de [max(inicio lote, @desde), min(fin_real ?? @ahora, @hasta)): días UTC completos de cada ventana
+// desde el resumen y bordes desde las lecturas.
 const SQL_ENERGIA_LOTES = `
 SET NOCOUNT ON;
-SELECT iv.inversor_num, ln.numero AS linea INTO #iv
-FROM red.Inversores iv
-JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
-JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id AND ln.tipo = 'transporte';
-SELECT w.lote_id, CAST(SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) / 1000.0 AS DECIMAL(14, 3)) AS kwh
+${SQL_INVERSORES_LINEA}
+SELECT v.lote_id AS k, v.linea, v.ini AS a, v.fin AS b INTO #w
 FROM (SELECT l.lote_id, ln.numero AS linea,
              CASE WHEN COALESCE(l.inicio_real, l.inicio_prog) > @desde THEN COALESCE(l.inicio_real, l.inicio_prog) ELSE @desde END AS ini,
              CASE WHEN COALESCE(l.fin_real, @ahora) < @hasta THEN COALESCE(l.fin_real, @ahora) ELSE @hasta END AS fin
       FROM produccion.Lotes l JOIN planta.Sistemas ln ON ln.sistema_id = l.sistema_id
-      WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) IS NOT NULL) w
-JOIN #iv i ON i.linea = w.linea
-JOIN red.LecturasInversor5Min li ON li.inversor_num = i.inversor_num AND li.equipo_num IS NOT NULL AND li.instante >= w.ini AND li.instante < w.fin
-WHERE w.ini < w.fin
-GROUP BY w.lote_id
-OPTION (RECOMPILE);`;
+      WHERE l.cancelado_en IS NULL AND COALESCE(l.inicio_real, l.inicio_prog) IS NOT NULL) v
+WHERE v.ini < v.fin;
+DECLARE @d0 DATE, @d1 DATE;
+SELECT @d0 = CAST(MIN(a) AS DATE), @d1 = CAST(MAX(b) AS DATE) FROM #w;
+${sqlDiasCalculados('@d0', '@d1')}
+${SQL_PARTIR_VENTANAS}
+SELECT d.k, w.linea AS linea_lote, r.fecha, r.equipo_num, CASE WHEN ${FILA_EXACTA} AND x.linea = y.linea THEN x.linea END AS linea,
+       ISNULL(CAST(r.kwh * 1000 AS BIGINT), 0) AS wh INTO #fr
+FROM #vd d
+JOIN #w w ON w.k = d.k
+JOIN planta.ResumenDiarioEquipo r ON r.fecha = d.fecha
+LEFT JOIN #iv x ON x.inversor_num = r.inversor_num
+LEFT JOIN #iv y ON y.inversor_num = r.inversor_min_num
+WHERE r.muestras > 0
+${PLAN_FIJO};
+
+SELECT t.k AS lote_id, CAST(SUM(t.wh) / 1000.0 AS DECIMAL(14, 3)) AS kwh
+FROM (SELECT g.k, a.wh
+      FROM #g g JOIN #w w ON w.k = g.k JOIN #iv i ON i.linea = w.linea
+      CROSS APPLY (SELECT SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.inversor_num = i.inversor_num AND li.instante >= g.a AND li.instante < g.b AND li.equipo_num IS NOT NULL
+                   GROUP BY li.inversor_num) a
+      UNION ALL
+      SELECT k, wh FROM #fr WHERE linea = linea_lote
+      UNION ALL
+      SELECT f.k, a.wh
+      FROM #fr f
+      CROSS APPLY (SELECT li.inversor_num, SUM(CAST(ISNULL(li.energia_wh, 0) AS BIGINT)) AS wh FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.equipo_num = f.equipo_num AND ${DIA_DE_F}
+                   GROUP BY li.inversor_num) a
+      JOIN #iv i ON i.inversor_num = a.inversor_num AND i.linea = f.linea_lote
+      WHERE f.linea IS NULL) t
+GROUP BY t.k
+${PLAN_FIJO};`;
 
 // Último instante con lectura (va por la PK: inmediata)
 const SQL_ULTIMO_INSTANTE = `SELECT MAX(instante) AS instante FROM red.LecturasInversor5Min`;
@@ -90,20 +149,48 @@ LEFT JOIN planta.Sistemas ln ON ln.sistema_id = eq.sistema_id
 WHERE eq.activo = 1
 ORDER BY eq.codigo`;
 
-// Se cuenta por inversor y equipo antes de unir los nombres: una sola pasada por las lecturas
+// Se cuenta por caja y equipo antes de unir los nombres. Del resumen solo las filas exactas con los dos inversores en la misma caja
 const SQL_CAJAS = `
+SET NOCOUNT ON;
+SELECT inversor_num, caja_num INTO #iv FROM red.Inversores;
+${SQL_UN_PERIODO}
+SELECT r.fecha, r.equipo_num, CASE WHEN ${FILA_EXACTA} AND x.caja_num = y.caja_num THEN x.caja_num END AS caja_num, CAST(r.muestras AS INT) AS n INTO #fr
+FROM #vd d
+JOIN planta.ResumenDiarioEquipo r ON r.fecha = d.fecha
+LEFT JOIN #iv x ON x.inversor_num = r.inversor_num
+LEFT JOIN #iv y ON y.inversor_num = r.inversor_min_num
+WHERE r.muestras > 0
+${PLAN_FIJO};
+
+SELECT t.caja_num, t.equipo_num, SUM(t.n) AS n INTO #p
+FROM (SELECT i.caja_num, a.equipo_num, a.n
+      FROM #g g CROSS JOIN #iv i
+      CROSS APPLY (SELECT li.equipo_num, COUNT(*) AS n FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.inversor_num = i.inversor_num AND li.instante >= g.a AND li.instante < g.b AND li.equipo_num IS NOT NULL
+                   GROUP BY li.equipo_num) a
+      UNION ALL
+      SELECT i.caja_num, f.equipo_num, a.n
+      FROM #fr f
+      CROSS APPLY (SELECT li.inversor_num, COUNT(*) AS n FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+                   WHERE li.equipo_num = f.equipo_num AND ${DIA_DE_F}
+                   GROUP BY li.inversor_num) a
+      JOIN #iv i ON i.inversor_num = a.inversor_num
+      WHERE f.caja_num IS NULL
+      UNION ALL
+      SELECT caja_num, equipo_num, n FROM #fr WHERE caja_num IS NOT NULL) t
+GROUP BY t.caja_num, t.equipo_num
+${PLAN_FIJO};
+
 SELECT ln.numero AS linea, cj.codigo AS caja, g.equipo_num, SUM(g.n) AS ventanas
-FROM (SELECT li.inversor_num, li.equipo_num, COUNT(*) AS n
-      FROM red.LecturasInversor5Min li
-      WHERE li.equipo_num IS NOT NULL AND li.instante >= @desde AND li.instante < @hasta
-      GROUP BY li.inversor_num, li.equipo_num) g
-JOIN red.Inversores iv ON iv.inversor_num = g.inversor_num
-JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+FROM #p g
+JOIN red.Cajas cj ON cj.caja_num = g.caja_num
 JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id
 JOIN planta.Equipos eq ON eq.equipo_num = g.equipo_num
 JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
 WHERE @linea IS NULL OR ln.numero = @linea
-GROUP BY ln.numero, cj.codigo, g.equipo_num`;
+GROUP BY ln.numero, cj.codigo, g.equipo_num
+ORDER BY ln.numero, cj.codigo, g.equipo_num
+${PLAN_FIJO};`;
 
 // Ultima lectura del periodo por CERO: una busqueda por indice por equipo (IX_LectInv5_equipo). Empate de instante (CEROS de dos motores): inversor_num mayor.
 const SQL_ULTIMA = `

@@ -405,8 +405,7 @@ describe('Franja: menús de Energía', () => {
     await waitFor(() => expect(document.body.textContent).toContain('2.435,8 kWh'));
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
-    // Ya no hay botón «Mes completo»: el clic en el nombre del mes lo elige
-    expect(screen.queryByText('Mes completo')).toBeNull();
+    // El clic en el nombre del mes (y «Mes completo» al pie) eligen el mes entero
     fireEvent.click(screen.getByRole('button', { name: /^Agosto 2026$/ }));
     expect(onRango).toHaveBeenLastCalledWith('2026-08-01', '2026-08-31');
     fireEvent.click(screen.getByRole('button', { name: /^Fechas: / }));
@@ -581,7 +580,7 @@ describe('Precios editables (lápiz y disquete)', () => {
     expect(guardar.disabled).toBe(false);
     fireEvent.click(guardar);
     fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: 'Clave123' } });
-    fireEvent.change(document.querySelector('textarea, input[type="text"]')!, { target: { value: 'Ajuste de lista diciembre' } });
+    fireEvent.change([...document.querySelectorAll('textarea, input[type="text"]')].at(-1)!, { target: { value: 'Ajuste de lista diciembre' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardarPrecioProducto).toHaveBeenCalledWith({ productoId: 3, formatoId: 4, calidad: 'PRIMERA', copM2: 42000, desde: '2026-11-01', hasta: null, motivo: 'Ajuste de lista diciembre', password_actual: 'Clave123' }));
     await waitFor(() => expect(onRec).toHaveBeenCalled());
@@ -595,7 +594,7 @@ describe('Precios editables (lápiz y disquete)', () => {
     fireEvent.change(screen.getByLabelText('$/kWh'), { target: { value: '830' } });
     fireEvent.click(screen.getAllByLabelText('Guardar fila')[0]);
     fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: 'Clave123' } });
-    fireEvent.change(document.querySelector('textarea, input[type="text"]')!, { target: { value: 'Nueva tarifa del operador' } });
+    fireEvent.change([...document.querySelectorAll('textarea, input[type="text"]')].at(-1)!, { target: { value: 'Nueva tarifa del operador' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(guardarTarifa).toHaveBeenCalledWith({ copKwh: 830, desde: '2026-11-01', hasta: null, franja: 'UNICA', motivo: 'Nueva tarifa del operador', password_actual: 'Clave123' }));
   });

@@ -26,7 +26,7 @@ import { conM, useMotores } from './motores';
 import { useSeleccion } from './seleccion';
 import { useCierraAfuera } from './useCierraAfuera';
 import './produccion/prod.css';
-import { aTexto, FechaHora } from './produccion/FechaHora';
+import { aTexto, Fecha, FechaHora } from './produccion/FechaHora';
 
 const VACIA: RespuestaProduccion = {
   desde: '', hasta: '', meses: [], flujo: { filas: [], m2Total: null, kwhTotal: null, kwhPorM2Prom: null, mesCerrado: false },
@@ -51,7 +51,7 @@ function Calendario({ R, lineaSel = null }: { R: RespuestaProduccion; lineaSel?:
             <input type="checkbox" checked={activas.has(n)} readOnly {...dis} /> L{n}
           </label>
         ))}
-        <input className="prd-inp" type="date" aria-label="Desde" {...dis} /> → <input className="prd-inp" type="date" aria-label="Hasta" {...dis} />
+        <Fecha etiqueta="Desde" titulo={PENDIENTE} disabled valor="" onCambio={() => {}} /> → <Fecha etiqueta="Hasta" titulo={PENDIENTE} disabled valor="" onCambio={() => {}} />
         <button type="button" className="prd-btn prd-pri" {...(puede ? dis : conCandado)}>{puede ? '' : '🔒 '}Guardar periodo</button>
       </div>
     </>

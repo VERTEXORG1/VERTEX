@@ -82,7 +82,7 @@ describe('Administración › Tablas', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Agregar vigencia' }));
     fireEvent.change(screen.getByLabelText('Clave'), { target: { value: 'PORCENTAJE_EVENTO' } });
     fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '5' } });
-    fireEvent.change(screen.getByLabelText('Vigente desde'), { target: { value: '2026-12-10' } });
+    fireEvent.change(screen.getByLabelText('Vigente desde'), { target: { value: '10/12/2026' } });
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'ajuste' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(llamar).toHaveBeenCalledWith('/api/admin/parametros', {

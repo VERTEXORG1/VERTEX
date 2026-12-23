@@ -7,6 +7,7 @@ import type { FilaRegistro } from './registro.service';
 import { useRegistro } from './useRegistro';
 import { ACCIONES_POR_AREA, AREAS, NOMBRE_AREA, TEXTO_RESULTADO, cambiosDeValores, diaColombia, horaColombia, textoAccion, textoDia, textoDonde, textoUtc } from './textos';
 import styles from './registro.module.css';
+import { Fecha } from '../../pantallas/produccion/FechaHora';
 
 /** Usuario; sin usuario: "Sistema" si fue automático, "Desconocido" si fue una persona (p. ej. usuario que no existe) */
 const quienDe = (f: FilaRegistro) => f.usuario ?? (f.origen === 'AUTOMATICO' ? 'Sistema' : 'Desconocido');
@@ -173,11 +174,11 @@ export function RegistroCambiosPage({ marco = SIN_MARCO, onLogout = () => undefi
       <div className={colStyles.fechas}>
         <label className={colStyles.fecha}>
           Desde
-          <input type="date" value={r.desde} max={r.hasta || undefined} onChange={(e) => r.setDesde(e.target.value)} />
+          <Fecha etiqueta="Desde" lleno className="fh-consola" valor={r.desde} max={r.hasta || undefined} onCambio={r.setDesde} />
         </label>
         <label className={colStyles.fecha}>
           Hasta
-          <input type="date" value={r.hasta} min={r.desde || undefined} onChange={(e) => r.setHasta(e.target.value)} />
+          <Fecha etiqueta="Hasta" lleno className="fh-consola" valor={r.hasta} min={r.desde || undefined} onCambio={r.setHasta} />
         </label>
         <button type="button" className={colStyles.limpiar} onClick={limpiar}>
           Limpiar filtros

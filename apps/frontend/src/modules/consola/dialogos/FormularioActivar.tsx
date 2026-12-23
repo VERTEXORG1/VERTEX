@@ -8,6 +8,7 @@ import type { Caja } from '../planta.types';
 import { Ico } from '../Iconos';
 import { Modal } from './Modal';
 import styles from '../d4.module.css';
+import { Fecha } from '../../pantallas/produccion/FechaHora';
 
 interface FormularioActivarProps {
   caja: Caja;
@@ -151,7 +152,7 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
               <label htmlFor={`${id}-fec`} className={styles.etiqueta}>
                 Fecha de instalación
               </label>
-              <input id={`${id}-fec`} type="date" className={styles.campo} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              <Fecha id={`${id}-fec`} etiqueta="Fecha de instalación" lleno className={`fh-consola ${styles.campoFecha}`} valor={fecha} onCambio={setFecha} />
             </div>
             <div>
               <label htmlFor={`${id}-int`} className={styles.etiqueta}>

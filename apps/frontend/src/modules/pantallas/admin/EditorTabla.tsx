@@ -1,6 +1,7 @@
 import type { CampoFormulario, FilaEditable, PrecioCelda, ValoresFila } from '../../../contracts/tablas';
 import { leerSesion } from '../../auth/auth.service';
 import a from './admin.module.css';
+import { Fecha } from '../produccion/FechaHora';
 
 /** Mejora 18: solo el ADMINISTRADOR ve Agregar/Editar/Guardar en Tablas (el backend también lo exige) */
 export const esAdministrador = (): boolean => !!leerSesion()?.rol.includes('ADMINISTRADOR');
@@ -131,8 +132,8 @@ export function PlanoPrecios({ precios, ivaPct, edits, onChange }: { precios: Pr
                     placeholder={p.calidadActiva ? 'sin precio · por definir' : 'sin precio · desactivada'} onChange={(ev) => onChange(k, { precio: ev.target.value })} />
                 </td>
                 <td className={`${a.rt} ${a.mute}`}>{conIva}</td>
-                <td><input className={a.inp} type="date" aria-label={`Vigente desde ${g.nombre} ${p.calidad}`} value={e.desde ?? p.desde ?? ''} disabled={!p.calidadActiva} onChange={(ev) => onChange(k, { desde: ev.target.value })} /></td>
-                <td><input className={a.inp} type="date" aria-label={`Vigente hasta ${g.nombre} ${p.calidad}`} value={e.hasta ?? p.hasta ?? ''} disabled={!p.calidadActiva} onChange={(ev) => onChange(k, { hasta: ev.target.value })} /></td>
+                <td><Fecha lleno etiqueta={`Vigente desde ${g.nombre} ${p.calidad}`} valor={e.desde ?? p.desde ?? ''} disabled={!p.calidadActiva} onCambio={(v) => onChange(k, { desde: v })} /></td>
+                <td><Fecha lleno etiqueta={`Vigente hasta ${g.nombre} ${p.calidad}`} valor={e.hasta ?? p.hasta ?? ''} disabled={!p.calidadActiva} onCambio={(v) => onChange(k, { hasta: v })} /></td>
               </tr>
             );
           }))}

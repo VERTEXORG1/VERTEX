@@ -14,6 +14,7 @@ GO
 -- V098: seg_marcha_unica = suma por instante del MAX(seg_marcha) (seg_marcha suma todos los inversores);
 --   inversor_min_num = MIN(inversor_num), NULL si hubo mas de dos inversores (leer el detalle) o no hubo lecturas;
 --   lecturas_tarde = lecturas con atraso_min <> 0. Dia sin lecturas: 0 / NULL / 0.
+-- V100: instantes = instantes distintos del equipo en el dia; pot_seg = suma de pot_prom_w x seg_marcha (NULL cuenta 0). Dia sin lecturas: 0 / 0.
 -- REVERSA: DROP FUNCTION planta.calcular_resumen_diario_equipo;
 -- ============================================================
 CREATE OR ALTER FUNCTION planta.calcular_resumen_diario_equipo (@desde date, @hasta date)
@@ -31,7 +32,8 @@ l AS (
            SUM(CAST(x.seg_marcha AS int)) AS seg_marcha, SUM(CAST(x.arranques AS int)) AS arranques,
            SUM(CAST(x.energia_wh AS bigint)) AS wh, MAX(x.kwh_contador_dkwh) AS kc, MAX(x.horas_oper_contador) AS hc,
            MIN(x.bus_dc_min_v) AS bus, MAX(x.temp_motor_max_dc) AS tm, COUNT(*) AS muestras, COUNT(DISTINCT x.instante) AS instantes,
-           SUM(CASE WHEN x.atraso_min <> 0 THEN 1 ELSE 0 END) AS tarde
+           SUM(CASE WHEN x.atraso_min <> 0 THEN 1 ELSE 0 END) AS tarde,
+           SUM(CAST(ISNULL(x.pot_prom_w, 0) AS bigint) * ISNULL(x.seg_marcha, 0)) AS pot_seg
     FROM red.LecturasInversor5Min x
     WHERE x.instante >= @desde AND x.instante < DATEADD(DAY, 1, @hasta) AND x.equipo_num IS NOT NULL
     GROUP BY CAST(x.instante AS date), x.equipo_num
@@ -100,7 +102,9 @@ CAST(CASE WHEN dm.minutos - (ISNULL(bl.seg_enc, 0) + ISNULL(bl.seg_apa, 0) + ISN
        CAST(ISNULL(l.muestras, 0) AS smallint)                            AS muestras,
        CAST(ISNULL(u.seg_unica, 0) AS int)                                AS seg_marcha_unica,
        CAST(CASE WHEN l.inversores <= 2 THEN l.inversor_min END AS smallint) AS inversor_min_num,
-       CAST(ISNULL(l.tarde, 0) AS int)                                    AS lecturas_tarde
+       CAST(ISNULL(l.tarde, 0) AS int)                                    AS lecturas_tarde,
+       CAST(ISNULL(l.instantes, 0) AS int)                                AS instantes,
+       CAST(ISNULL(l.pot_seg, 0) AS bigint)                               AS pot_seg
 FROM k
 LEFT JOIN l  ON l.fecha  = k.fecha AND l.equipo_num  = k.equipo_num
 LEFT JOIN u  ON u.fecha  = k.fecha AND u.equipo_num  = k.equipo_num

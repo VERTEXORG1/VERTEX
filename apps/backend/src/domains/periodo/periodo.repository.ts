@@ -1,4 +1,5 @@
 import sql from 'mssql';
+import { FILA_EXACTA, PLAN_FIJO, SQL_PARTIR_VENTANAS, sqlDiasCalculados } from '../../shared/resumenDiario';
 import { errorDeBase } from '../equipos/equipos.service';
 
 /*
@@ -30,6 +31,7 @@ export interface FilaCero {
   caja_num: number | null;
   caja_codigo: string | null;
   ventanas: number | null;
+  /** Solo vale compararlo con 0: un día leído del resumen cuenta 1 si hubo marcha */
   ventanas_marcha: number | null;
   seg_marcha: number | null;
   ultima_llegada: Date | null;
@@ -69,6 +71,8 @@ ORDER BY cj.posicion`;
 
 // Activo = hubo ventanas con el inversor en marcha (seg_marcha > 0) atribuidas por sonda al CERO, con llegada en el periodo.
 // Las conexiones de la línea se leen una sola vez (#cx) y sirven al filtro de lecturas y al resultado.
+// Los días UTC completos salen de planta.ResumenDiarioEquipo (V098, V100) si la fila es exacta: sin atrasadas, llegada = instante. Los bordes, los días sin
+// calcular, las filas no exactas y el colchón anterior a @desde (solo lecturas atrasadas) salen de las lecturas, afinadas por llegada.
 const SQL_CEROS = `
 SET NOCOUNT ON;
 -- Una fila por CERO (un CERO doble trae una fila por inversor): la del inversor de menor numero, como la conexion de siempre.
@@ -81,6 +85,26 @@ FROM (SELECT r.equipo_num, r.equipo_codigo, r.caja_num, r.caja_codigo, cj.posici
       JOIN red.Cajas cj ON cj.caja_num = r.caja_num
       WHERE r.inversor_num IS NOT NULL AND r.sistema_id = @sistema_id) x
 WHERE x.orden = 1;
+-- [@desde, @hasta] con los dos bordes incluidos: b es exclusivo, un milisegundo después (DATETIME2(3)).
+SELECT 0 AS k, @desde AS a, DATEADD(MILLISECOND, 1, @hasta) AS b INTO #w;
+${sqlDiasCalculados('CAST(@desde AS DATE)', 'CAST(@hasta AS DATE)')}
+${SQL_PARTIR_VENTANAS}
+INSERT INTO #g (k, a, b) VALUES (0, @instante_min, @desde);
+SELECT r.equipo_num, r.fecha, CASE WHEN ${FILA_EXACTA} AND r.instantes IS NOT NULL THEN 1 ELSE 0 END AS exacta, r.instantes AS n, r.seg_marcha_unica AS seg INTO #fr
+FROM #vd d
+JOIN planta.ResumenDiarioEquipo r ON r.fecha = d.fecha
+WHERE r.muestras > 0 AND r.equipo_num IN (SELECT x.equipo_num FROM #cx x)
+${PLAN_FIJO};
+-- Una fila por instante: en un CERO de doble motor la máquina marcha lo que marcha el motor que más marchó (no la suma).
+SELECT t.equipo_num, a.instante, MAX(a.seg_marcha) AS seg, MAX(a.llegada) AS llegada INTO #p
+FROM (SELECT c.equipo_num, g.a, g.b FROM #cx c CROSS JOIN #g g
+      UNION ALL
+      SELECT f.equipo_num, CAST(f.fecha AS DATETIME2(3)), DATEADD(DAY, 1, CAST(f.fecha AS DATETIME2(3))) FROM #fr f WHERE f.exacta = 0) t
+CROSS APPLY (SELECT li.instante, li.seg_marcha, DATEADD(MINUTE, li.atraso_min, li.instante) AS llegada FROM red.LecturasInversor5Min li WITH (FORCESEEK)
+             WHERE li.equipo_num = t.equipo_num AND li.instante >= t.a AND li.instante < t.b) a
+WHERE a.llegada >= @desde AND a.llegada <= @hasta
+GROUP BY t.equipo_num, a.instante
+${PLAN_FIJO};
 SELECT c.equipo_num, c.equipo_codigo AS codigo, c.caja_num, c.caja_codigo,
        a.ventanas, a.ventanas_marcha, a.seg_marcha, a.ultima_llegada, mc.en_marcha_cierre
 FROM #cx c
@@ -94,22 +118,21 @@ OUTER APPLY (SELECT MAX(CASE WHEN z.seg_marcha > 0 THEN 1 ELSE 0 END) AS en_marc
                    WHERE li.equipo_num = c.equipo_num AND li.instante >= DATEADD(MINUTE, -15, u.ultimo) AND li.instante <= u.ultimo) z
              WHERE z.orden = 1) mc
 LEFT JOIN (
-    SELECT l.equipo_num,
-           COUNT(*) AS ventanas,
-           SUM(CASE WHEN l.seg_marcha > 0 THEN 1 ELSE 0 END) AS ventanas_marcha,
-           SUM(CAST(l.seg_marcha AS INT)) AS seg_marcha,
-           MAX(l.llegada) AS ultima_llegada
-    -- Una fila por instante: en un CERO de doble motor la máquina marcha lo que marcha el motor que más marchó (no la suma).
-    FROM (SELECT li.equipo_num, li.instante, MAX(li.seg_marcha) AS seg_marcha, MAX(DATEADD(MINUTE, li.atraso_min, li.instante)) AS llegada
-    FROM red.LecturasInversor5Min li
-    WHERE li.instante >= @instante_min AND li.instante <= @hasta
-      AND li.equipo_num IN (SELECT x.equipo_num FROM #cx x)
-      AND DATEADD(MINUTE, li.atraso_min, li.instante) >= @desde
-      AND DATEADD(MINUTE, li.atraso_min, li.instante) <= @hasta
-    GROUP BY li.equipo_num, li.instante) l
+    SELECT l.equipo_num, SUM(l.n) AS ventanas, SUM(l.marcha) AS ventanas_marcha, SUM(l.seg) AS seg_marcha, MAX(l.llegada) AS ultima_llegada
+    FROM (SELECT p.equipo_num, 1 AS n, CASE WHEN p.seg > 0 THEN 1 ELSE 0 END AS marcha, CAST(p.seg AS INT) AS seg, p.llegada FROM #p p
+          UNION ALL
+          SELECT f.equipo_num, f.n, CASE WHEN f.seg > 0 THEN 1 ELSE 0 END, f.seg, NULL FROM #fr f WHERE f.exacta = 1
+          UNION ALL
+          -- última llegada de los días del resumen: el último instante de su último día
+          SELECT z.equipo_num, 0, 0, 0, m.ultimo
+          FROM (SELECT f.equipo_num, MAX(f.fecha) AS fecha FROM #fr f WHERE f.exacta = 1 GROUP BY f.equipo_num) z
+          CROSS APPLY (SELECT MAX(li.instante) AS ultimo FROM red.LecturasInversor5Min li
+                       WHERE li.equipo_num = z.equipo_num AND li.instante >= CAST(z.fecha AS DATETIME2(3))
+                         AND li.instante < DATEADD(DAY, 1, CAST(z.fecha AS DATETIME2(3)))) m) l
     GROUP BY l.equipo_num
 ) a ON a.equipo_num = c.equipo_num
-ORDER BY c.caja_posicion, c.equipo_codigo`;
+ORDER BY c.caja_posicion, c.equipo_codigo
+${PLAN_FIJO}`;
 
 // Lotes de la linea cuyo intervalo real [inicio_real, fin_real] se cruza con el periodo (fin_real NULL = abierto).
 const SQL_LOTES = `
