@@ -5,7 +5,16 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 23.ª) · contenedor común en Energía; después, cierre de mes en el servidor
+## Siguiente conversación (23/12/2026, 24.ª) · limpieza: bloques B, C y D
+**Estado:** Energía desplegada (`027c1b8`); bloque A de la limpieza hecho. Local en 3200/5273, base `VERTEX_V2` (V100). Respaldo V100 vigente en PC y Drive.
+**Tarea, ya APROBADA por el usuario el 23/12 (no pedir otro «sí» para empezar en local):** retirar lo listado en `LIMPIEZA_2026-12-23.md`, bloques B, C y D.
+- Dos Sonnet en paralelo: 07 (frontend, B y su parte de C) y 09 (base y backend, D y su parte de C). Escriben, no ejecutan. Opus revisa el diff y las llamadas indirectas.
+- Aplicar V101 solo en `VERTEX_V2`. Es borrado de objetos sin datos: se recuperan desde git.
+- Pantalla: la mira el usuario en localhost:5273; pruebas de frontend tras su «está bien». Backend y base los comprueba la IA (tsc, vitest y las rutas principales).
+- Commit con «aprobado»; push y servidor (V101, backend y frontend) con «sí» aparte.
+**Después:** lo pendiente de la 23.ª, abajo (cierre de mes en el servidor, Auditoría y Gráficas), y el «está bien» del calendario.
+
+## (anterior) Siguiente conversación (23/12/2026, 23.ª) · contenedor común en Energía; después, cierre de mes en el servidor
 **Estado:** V100 y velocidad desplegadas (`6d19cba`); local en 3200/5273. Sin commit: `ESTADO.md` y `OPERACION.md` (pedir «aprobado»).
 
 **Tarea 1 HECHA el 23/12, con «está bien» del usuario:** contenedor `energia/CajaEnergia.tsx`. El «10 de 10» estaba bien: la lista medía 220 px y tapaba la fila 10 (CERO-070, apagado, 0 kWh); ahora 290 px.
@@ -20,7 +29,7 @@ tsc sin errores; suite 510 de 514: 3 selectores de prueba corregidos y 1 por tie
 - Revisar: en L3, 01–11/12, el panel dice «10 de 10» CEROS y se ven 9 filas, que ya suman los 1.290,4 kWh. Decir al usuario la causa antes de corregir.
 - Un Sonnet 07; Opus revisa el diff. Sin pruebas hasta el «está bien» del usuario (localhost:5273); entonces tsc y vitest de frontend una vez, sin lanzar suites a la vez.
 
-**Desplegado el 23/12** (`027c1b8`, detalle en `OPERACION.md`): frontend, respaldo V100 en Drive y log de `VERTEX_DEMO` en 264 MB. En curso: limpieza de código, base y respaldos viejos (lista por aprobar).
+**Desplegado el 23/12** (`027c1b8`, detalle en `OPERACION.md`): frontend, respaldo V100 en Drive y log de `VERTEX_DEMO` en 264 MB. Limpieza: ver la 24.ª, arriba.
 
 **Después, en orden (cada una con sus cuatro líneas y su «sí»):**
 2. **Cierre de mes en el servidor.** Está construido (consola › Cierres) pero sin configurar allí: falta el login `vertex_retencion` (`database/scripts/crear_login_retencion.sql`; la clave la pone el usuario) y en el `.env` `RETENCION_*` y
