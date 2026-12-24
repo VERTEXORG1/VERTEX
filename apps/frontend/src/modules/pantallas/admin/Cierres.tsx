@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nombreMes } from '../../consola/espacio/formato';
 import { fechaColombia, fechaHoraColombia } from '../../consola/fechaColombia';
-import { cerrarMes, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstadoCierre, purgarMes, registrarCopia, reintentarDrive } from './pantallaAdmin.service';
+import { cerrarMes, copiarPorCorreo, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstadoCierre, purgarMes, reintentarDrive } from './pantallaAdmin.service';
 import type { Cierre, DestinoCopia, EstadoCopia, PasoCierre } from './pantallaAdmin.service';
+import { copiarAUsb } from './copiaUsb';
 import { fx, tamanoBytes } from './formato';
 import a from './admin.module.css';
 import s from './cierres.module.css';
@@ -51,10 +52,11 @@ const EN_PASO: Partial<Record<PasoCierre, { i: number; texto: string }>> = {
   COMPILAR: { i: 0, texto: 'compilando' },
   EXPORTAR: { i: 1, texto: 'exportando' },
   DRIVE: { i: 2, texto: 'copiando' },
+  CORREO: { i: 2, texto: 'enviando' },
   RESTAURAR: { i: 3, texto: 'restaurando' },
 };
 
-/** Lo que se pinta: los pasos del mes y, si se está cerrando, el paso actual en ámbar */
+/** Lo que se pinta: los pasos del mes y, si hay tarea en marcha, el paso actual en ámbar */
 function vistaDe(c: Cierre | null, paso: PasoCierre | null): { pasos: Paso[]; corriendo: number } {
   const pasos = pasosDe(c);
   const x = paso ? EN_PASO[paso] : undefined;
@@ -167,6 +169,7 @@ const PASO_TEXTO: Record<PasoCierre, string> = {
   COMPILAR: 'Compilando los totales del mes…',
   EXPORTAR: 'Exportando archivos por línea…',
   DRIVE: 'Copiando a Drive…',
+  CORREO: 'Enviando por correo y comprobando las huellas',
   RESTAURAR: 'Restaurando de prueba…',
   ARCHIVAR: 'Archivando el mes…',
 };
@@ -185,6 +188,8 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<number | null>(null);
+  // Copia a la USB en marcha, con el mes con el que empezó
+  const [usb, setUsb] = useState<{ mes: string; n: number; total: number } | null>(null);
   const vivo = useRef(true);
   const pasoVisto = useRef<PasoCierre | null>(tarea?.paso ?? null);
   const recargar = useCallback(() => onCambio?.(), [onCambio]);
@@ -209,7 +214,7 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
           return;
         }
         setTarea(null);
-        if (e.estado === 'ERROR') setError(e.mensaje ?? 'El cierre terminó con error.');
+        if (e.estado === 'ERROR') setError(e.mensaje ?? 'La tarea terminó con error.');
         recargar();
       }).catch((er) => { if (vivo.current) { setTarea(null); setError(mensajeDe(er)); } });
     }, 3000);
@@ -229,9 +234,20 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
     }
   };
   const alCerrar = () => mes && ejecutar(async () => { await cerrarMes(mes); pasoVisto.current = null; setTarea({ mes, paso: null }); }, false);
-  const alCopia = (clave: 'CORREO_1' | 'CORREO_2' | 'USB', texto: string) => {
-    if (!mes || !window.confirm(`¿Guardaste el archivo en ${texto} y el SHA-256 coincide?`)) return;
-    void ejecutar(() => registrarCopia(mes, clave));
+  const alCorreo = (clave: 'CORREO_1' | 'CORREO_2', texto: string) => {
+    if (!mes || !window.confirm(`¿Enviar los archivos de ${nombreMes(mes)} a ${texto.toLowerCase()}?`)) return;
+    void ejecutar(async () => { await copiarPorCorreo(mes, clave); pasoVisto.current = 'CORREO'; setTarea({ mes, paso: 'CORREO' }); }, false);
+  };
+  // Sin confirmación ni esperas previas: el selector de carpeta exige el gesto del usuario
+  const alUsb = () => {
+    if (!c) return;
+    void ejecutar(async () => {
+      try {
+        if (await copiarAUsb(c.mes, c.archivos, (n, total) => { if (vivo.current) setUsb({ mes: c.mes, n, total }); })) recargar();
+      } finally {
+        if (vivo.current) setUsb(null);
+      }
+    }, false);
   };
   const alPurgar = () => {
     if (!mes || window.prompt('Escribe PURGAR para borrar el detalle de 5 min de este mes') !== 'PURGAR') return;
@@ -264,13 +280,14 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
         {c && !c.puedeCerrar && c.motivo && <span className={s.motivo}>{c.motivo}</span>}
         {driveFalta && <button type="button" className={a.btn} disabled={bloqueado} onClick={() => mes && void ejecutar(() => reintentarDrive(mes))}>Reintentar Drive</button>}
         {hayArchivos && pendientes.map((d) => (
-          <button key={d.clave} type="button" className={a.btn} disabled={bloqueado} onClick={() => alCopia(d.clave as 'CORREO_1' | 'CORREO_2' | 'USB', d.texto)}>
-            Registrar copia en {d.texto.toLowerCase()}
+          <button key={d.clave} type="button" className={a.btn} disabled={bloqueado} onClick={() => (d.clave === 'USB' ? alUsb() : alCorreo(d.clave as 'CORREO_1' | 'CORREO_2', d.texto))}>
+            Copiar a {d.clave === 'USB' ? d.texto : d.texto.toLowerCase()}
           </button>
         ))}
         <button type="button" className={`${a.btn} ${a.dan}`} disabled={bloqueado || !archivado} onClick={alPurgar}>{archivado ? 'Purgar detalle' : 'Purgar (bloqueado)'}</button>
       </div>
       {tarea && <p className={a.nota} role="status">{tarea.mes !== mes ? `${nombreMes(tarea.mes)}: ` : ''}{tarea.paso ? PASO_TEXTO[tarea.paso] : 'Cierre en curso…'}</p>}
+      {usb && <p className={a.nota} role="status">{usb.mes !== mes ? `${nombreMes(usb.mes)}: ` : ''}Copiando a la USB: {usb.n} de {usb.total}</p>}
       {error && <div className={a.err} role="alert"><span>{error}</span></div>}
       {c && c.archivos.length > 0 && (
         <div className={a.lista}>

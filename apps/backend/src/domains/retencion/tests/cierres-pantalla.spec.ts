@@ -124,7 +124,7 @@ describe('pantalla de cierres mensuales', () => {
     await expect(iniciarCierre(ACTOR, '2026-08')).rejects.toMatchObject({ status: 409, message: 'Primero julio' });
     base = [await mesCerrado('2026-07', 1)];
     expect(await hechos('2026-07')).toEqual([true, true, true, true]);
-    expect((await fila('2026-07')).puedeCerrar).toBe(true);
+    expect(await fila('2026-07')).toMatchObject({ puedeCerrar: false, motivo: 'Mes cerrado' });
     expect((await fila('2026-08')).puedeCerrar).toBe(true);
     expect((await fila('2026-09')).motivo).toBe('Primero agosto');
   });
@@ -176,7 +176,10 @@ describe('pantalla de cierres mensuales', () => {
   });
 
   it('repetir un mes compilado: no compila, borra la restauración anterior y un fallo de Drive no sale como hecho', async () => {
-    base = [await mesCerrado('2026-07', 1)];
+    const a = archivo('2026-07', 1);
+    await enDisco(a);
+    await guardarJson('2026-07');
+    base = [compilado('2026-07', [a])];
     const restaurar = pendiente();
     m.copiarADrive.mockRejectedValue(new Error('sin red'));
     m.restaurarYComparar.mockImplementation(async () => {

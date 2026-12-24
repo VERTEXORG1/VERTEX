@@ -178,7 +178,7 @@ describe('Cierres mensuales por mes', () => {
     expect(dibujo().textContent).not.toContain('aquí vamos');
     expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(0);
     expect(boton(/^Cerrar mes$/).disabled).toBe(false);
-    expect(screen.queryByRole('button', { name: /Registrar copia/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Copiar a/ })).toBeNull();
   });
 
   it('noviembre con Drive y restauración: copias 1 de 4 y purga bloqueada', () => {
@@ -188,7 +188,7 @@ describe('Cierres mensuales por mes', () => {
     expect(within(dibujo() as unknown as HTMLElement).getByText('0 diferencias · 20/12/2026')).toBeTruthy();
     expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Reintentar Drive' })).toBeNull();
-    expect(boton(/Registrar copia en usb/).disabled).toBe(false);
+    expect(boton(/^Copiar a USB$/).disabled).toBe(false);
     expect(boton(/Purgar/).disabled).toBe(true);
   });
 
@@ -196,6 +196,35 @@ describe('Cierres mensuales por mes', () => {
     render(<Cierres cierres={[mesDe('2026-08')]} />);
     expect(boton(/^Cerrar mes$/).disabled).toBe(true);
     expect(screen.getByText('Primero julio')).toBeTruthy();
+  });
+
+  it('copiar a correo: confirma, llama al endpoint y muestra el avance solo en Copias', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    llamar.mockResolvedValue({ mes: '2026-11', estado: 'EN_CURSO' });
+    render(<Cierres cierres={[NOVIEMBRE]} />);
+    fireEvent.click(boton(/^Copiar a correo 1$/));
+    expect(confirmar).toHaveBeenCalledWith('¿Enviar los archivos de noviembre de 2026 a correo 1?');
+    expect(llamar).toHaveBeenCalledWith('/api/admin/cierres/2026-11/copias/correo', { method: 'POST', body: { destino: 'CORREO_1' } });
+    expect(await screen.findByText('Enviando por correo y comprobando las huellas')).toBeTruthy();
+    expect(dibujo().textContent).toContain('enviando');
+    expect(boton(/^Copiar a correo 2$/).disabled).toBe(true);
+    expect(boton(/^Copiar a USB$/).disabled).toBe(true);
+    confirmar.mockRestore();
+  });
+
+  it('copiar a correo sin confirmar no llama al servidor', () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<Cierres cierres={[NOVIEMBRE]} />);
+    fireEvent.click(boton(/^Copiar a correo 2$/));
+    expect(llamar).not.toHaveBeenCalled();
+    confirmar.mockRestore();
+  });
+
+  it('al recargar durante el envío retoma el seguimiento', () => {
+    render(<Cierres cierres={[{ ...NOVIEMBRE, enCurso: 'CORREO' }]} />);
+    expect(screen.getByText('Enviando por correo y comprobando las huellas')).toBeTruthy();
+    expect(boton(/^Copiar a correo 1$/).disabled).toBe(true);
+    expect(boton(/^noviembre de 2026: 3 de 5/)).toBeTruthy();
   });
 
   it('tras recargar los datos se conserva el mes elegido', () => {

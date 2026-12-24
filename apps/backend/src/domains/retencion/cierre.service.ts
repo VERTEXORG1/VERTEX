@@ -3,19 +3,20 @@ import { join, resolve } from 'node:path';
 import sql from 'mssql';
 import { ejecutarSp, PlantaError } from '../admin-planta/admin-planta.db';
 import { compilarMes, listarCierres, textoMes, type ArchivoCierre, type CierreMes } from '../admin-espacio/admin-espacio.service';
+import { enviarCopia, leerConfigCorreo, type ConfigCorreo, type DestinoCorreo } from './correo.cierre';
 import { copiarADrive } from './drive';
 import { consultar } from './retencion.db';
 import { archivarMes, exportarMes, purgarMes, restaurarYComparar, type Destino } from './retencion.service';
 
 /*
  * Cierre de mes desde la consola de Administración, con copias reales (Drive por rclone,
- * correos y USB confirmados a mano). Reutiliza exportarMes, restaurarYComparar, archivarMes y
+ * correo enviado y comprobado desde el servidor, USB comprobada por la consola). Reutiliza exportarMes, restaurarYComparar, archivarMes y
  * purgarMes. Nunca purga solo: la purga es una orden aparte sobre un mes ARCHIVADO.
  */
 
-export const MANUALES = ['CORREO_1', 'CORREO_2', 'USB'] as const;
+export const DESTINOS_CORREO = ['CORREO_1', 'CORREO_2'] as const;
 export type EstadoTarea = 'EN_CURSO' | 'LISTO' | 'ERROR' | 'SIN_TAREA';
-export type Paso = 'COMPILAR' | 'EXPORTAR' | 'DRIVE' | 'RESTAURAR' | 'ARCHIVAR';
+export type Paso = 'COMPILAR' | 'EXPORTAR' | 'DRIVE' | 'RESTAURAR' | 'ARCHIVAR' | 'CORREO';
 interface Tarea { estado: EstadoTarea; paso: Paso | null; mensaje: string | null; actualizado: Date }
 
 const tareas = new Map<string, Tarea>();
@@ -181,19 +182,67 @@ export async function reintentarDrive(actorId: string, mes: string) {
   return { copias, archivado };
 }
 
-/** Registro manual (correo 1, correo 2 o USB): el administrador confirma que el SHA-256 coincide */
-export async function registrarCopiaManual(actorId: string, mes: string, destino: (typeof MANUALES)[number]) {
+/** Registro de la copia en USB: el navegador ya copió y comprobó el SHA-256 */
+export async function registrarCopiaUsb(actorId: string, mes: string) {
   const c = await obtenerCierre(mes, ['COMPILADO', 'ARCHIVADO']);
   const archivos = archivosDatos(c);
   if (archivos.length === 0) throw new PlantaError(409, `El mes ${mes} no tiene archivos exportados.`, null);
   const copias: { archivoId: number; destino: Destino; huellaOk: boolean }[] = [];
   for (const a of archivos) {
-    await registrar(actorId, a.archivoId, destino, true, 'Registro manual; huella confirmada por el administrador');
-    copias.push({ archivoId: a.archivoId, destino, huellaOk: true });
+    await registrar(actorId, a.archivoId, 'USB', true, 'USB verificada por la consola');
+    copias.push({ archivoId: a.archivoId, destino: 'USB', huellaOk: true });
   }
   const archivado = c.estado === 'COMPILADO' ? (await intentarArchivar(actorId, mes)).archivado : false;
-  if (archivado) fijar(mes, 'LISTO', 'ARCHIVAR', `Mes ${mes} archivado`);
+  // Si hay un envío por correo en curso, su estado (que excluye otro cierre) no se toca
+  if (archivado && tareas.get(mes)?.estado !== 'EN_CURSO') fijar(mes, 'LISTO', 'ARCHIVAR', `Mes ${mes} archivado`);
   return { copias, archivado };
+}
+
+const NOMBRE_DESTINO: Record<string, string> = { DRIVE: 'Drive', CORREO_1: 'Correo 1', CORREO_2: 'Correo 2', USB: 'USB' };
+
+/** Envía en segundo plano la copia del mes a un correo y la registra solo si se comprueba. Nunca purga */
+export async function iniciarCopiaCorreo(actorId: string, mes: string, destino: DestinoCorreo) {
+  if (reservado !== null || hayCierreEnCurso()) throw new PlantaError(409, 'Cierre en curso', null);
+  reservado = mes;
+  try {
+    const cfg = leerConfigCorreo(destino);
+    const c = await obtenerCierre(mes, ['COMPILADO', 'ARCHIVADO']);
+    const archivos = archivosDatos(c);
+    if (archivos.length === 0) throw new PlantaError(409, `El mes ${mes} no tiene archivos exportados.`, null);
+    fijar(mes, 'EN_CURSO', 'CORREO', 'Comprobando los archivos antes de enviar');
+    void ejecutarCopiaCorreo(actorId, mes, destino, cfg, archivos);
+    return { mes, estado: 'EN_CURSO' as const };
+  } finally {
+    reservado = null;
+  }
+}
+
+async function ejecutarCopiaCorreo(actorId: string, mes: string, destino: DestinoCorreo, cfg: ConfigCorreo, archivos: ArchivoCierre[]) {
+  const nombre = NOMBRE_DESTINO[destino];
+  let registrada = false;
+  try {
+    const locales = archivos.map((a) => ({ nombre: a.nombreArchivo, ruta: join(directorioRetencion(), a.nombreArchivo), huella: a.huellaHex }));
+    await enviarCopia(cfg, mes, locales, (m) => fijar(mes, 'EN_CURSO', 'CORREO', `${nombre}: ${m}`));
+    for (const a of archivos) await registrar(actorId, a.archivoId, destino, true, 'Enviado por correo desde la consola; huella comprobada en la copia enviada');
+    registrada = true;
+    // Se vuelve a leer: mientras se enviaba, otra copia pudo haber archivado el mes
+    let c = await obtenerCierre(mes, ['COMPILADO', 'ARCHIVADO']);
+    let motivo: string | null = null;
+    if (c.estado === 'COMPILADO') {
+      fijar(mes, 'EN_CURSO', 'CORREO', `${nombre} verificado; revisando si el mes se puede archivar`);
+      const r = await intentarArchivar(actorId, mes);
+      if (r.archivado) return fijar(mes, 'LISTO', 'CORREO', `${nombre} verificado. Mes ${mes} archivado`);
+      motivo = r.motivo;
+      c = await obtenerCierre(mes);
+    } else {
+      return fijar(mes, 'LISTO', 'CORREO', `${nombre} verificado. El mes ${mes} ya está archivado`);
+    }
+    const faltan = [...new Set(archivosDatos(c).flatMap((a) => a.destinosFaltantes))].map((d) => NOMBRE_DESTINO[d] ?? d);
+    const resto = faltan.length > 0 ? `Faltan copias en: ${faltan.join(', ')}` : (motivo ?? 'El mes aún no se archivó');
+    fijar(mes, 'LISTO', 'CORREO', `${nombre} verificado. ${resto}`);
+  } catch (err) {
+    fijar(mes, 'ERROR', 'CORREO', registrada ? `${nombre} quedó registrado, pero no se pudo archivar: ${texto(err)}` : texto(err));
+  }
 }
 
 async function existe(ruta: string) {
@@ -307,13 +356,15 @@ export async function listarCierresPantalla(): Promise<CierrePantalla[]> {
     let pasos = comp ? await pasosDeLaBase(comp) : (Object.fromEntries(CLAVES.map((k) => [k, paso(false, null)])) as Record<ClavePaso, PasoCierre>);
     const t = tareas.get(mes);
     const enCurso = t?.estado === 'EN_CURSO' ? t.paso : null;
-    if (enCurso) pasos = pasosEnCurso(c, pasos, await restauracionVigente(c), enCurso);
+    // El envío por correo no rehace ningún paso: se muestran los que ya están hechos
+    if (enCurso && enCurso !== 'CORREO') pasos = pasosEnCurso(c, pasos, await restauracionVigente(c), enCurso);
     const cerrado = archivado(c.estado) || (pasos.drive.hecho && pasos.restauracion.hecho);
     let motivo: string | null = null;
     if (archivado(c.estado)) motivo = 'Mes archivado';
     else if (hayCierreEnCurso()) motivo = 'Cierre en curso';
+    else if (cerrado) motivo = 'Mes cerrado';
     else if (mes >= mesActual) motivo = 'Mes sin terminar';
-    else if (pendiente && !cerrado) {
+    else if (pendiente) {
       const anio = pendiente.slice(0, 4) === mes.slice(0, 4) ? '' : ` ${pendiente.slice(0, 4)}`;
       motivo = `Primero ${NOMBRES_MES[Number(pendiente.slice(5)) - 1]}${anio}`;
     }

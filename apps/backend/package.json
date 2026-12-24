@@ -10,12 +10,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "exceljs": "^4.4.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
+    "exceljs": "^4.4.0",
     "express": "^5.3.0",
+    "imapflow": "^2.15.2",
     "jsonwebtoken": "^9.0.3",
-    "mssql": "^12.7.4"
+    "mssql": "^12.7.4",
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

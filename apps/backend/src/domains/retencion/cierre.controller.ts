@@ -44,16 +44,27 @@ export async function postCopiaDrive(req: Request, res: Response) {
   }
 }
 
-export async function postCopiaManual(req: Request, res: Response) {
+export async function postCopiaUsb(req: Request, res: Response) {
+  try {
+    const mes = leerMes(req);
+    if (!mes) return rechazar(res, MSG_MES);
+    if (req.body?.destino !== 'USB') return rechazar(res, 'El destino debe ser USB.');
+    if (req.body?.huellaConfirmada !== true) return rechazar(res, 'Confirma que el SHA-256 del archivo guardado coincide (huellaConfirmada: true).');
+    res.json(await svc.registrarCopiaUsb(req.usuario!.userId, mes));
+  } catch (err) {
+    responder(res, err, 'copia en USB');
+  }
+}
+
+export async function postCopiaCorreo(req: Request, res: Response) {
   try {
     const mes = leerMes(req);
     if (!mes) return rechazar(res, MSG_MES);
     const destino: unknown = req.body?.destino;
-    if (typeof destino !== 'string' || !(svc.MANUALES as readonly string[]).includes(destino)) return rechazar(res, 'El destino debe ser CORREO_1, CORREO_2 o USB.');
-    if (req.body?.huellaConfirmada !== true) return rechazar(res, 'Confirma que el SHA-256 del archivo guardado coincide (huellaConfirmada: true).');
-    res.json(await svc.registrarCopiaManual(req.usuario!.userId, mes, destino as (typeof svc.MANUALES)[number]));
+    if (typeof destino !== 'string' || !(svc.DESTINOS_CORREO as readonly string[]).includes(destino)) return rechazar(res, 'El destino debe ser CORREO_1 o CORREO_2.');
+    res.status(202).json(await svc.iniciarCopiaCorreo(req.usuario!.userId, mes, destino as (typeof svc.DESTINOS_CORREO)[number]));
   } catch (err) {
-    responder(res, err, 'copia manual');
+    responder(res, err, 'copia por correo');
   }
 }
 

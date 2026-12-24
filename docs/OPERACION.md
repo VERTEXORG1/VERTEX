@@ -61,6 +61,10 @@
   que la base y el disco; restauración independiente: 1.218.708 filas, 0 diferencias. Queda COMPILADO, en espera de CORREO_1, CORREO_2 y USB. Sin purga. Cada operación de rclone tarda ~1 min (sin investigar).
 - **23/12/2026 (F07, commit `16f86ba`, sin push):** Cierres mensuales por mes (selector, orden desde julio, «Cerrar mes» compila si falta). Backend y frontend, sin `npm ci`; paquete `index-DNV8sIBJ.js`, `/health` con la base conectada.
   La restauración correcta queda en `/opt/vertex/retencion/VERTEX_<aaaamm>_restauracion.json`; la de noviembre se repitió (1.218.708 filas, 0 diferencias). Archivos y Drive cuentan como hechos solo si los archivos están en esa carpeta: no borrarla.
+- **23/12/2026 (F07, cierres de julio a octubre):** los cerró el usuario desde la consola, de uno en uno; ~7–11 min cada uno. Filas: julio 1.768.459, agosto 1.296.058, septiembre 1.283.795, octubre 1.330.262.
+  Cada mes: 5 archivos con la misma huella en base, disco y Drive, restauración correcta y ninguna base temporal. Quedan COMPILADO, en espera de CORREO_1, CORREO_2 y USB. Sin purga.
+  Memoria del servicio (`MemoryMax=400M`): picos de 233, 252, 280 y 304 MB, 0 reinicios. Entre cierres no se libera toda (en reposo 177, 193, 214 y 237 MB; recién arrancado, 60): antes de otra tanda, reiniciar `vertex`.
+  rclone tarda ~1 min por operación porque usa la credencial compartida de Google (`rateLimitExceeded`); se resolvería con un `client_id` propio.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

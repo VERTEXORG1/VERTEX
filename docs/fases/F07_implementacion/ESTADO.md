@@ -5,7 +5,16 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 27.ª) · cerrar julio, agosto, septiembre y octubre en el servidor
+## Siguiente conversación (23/12/2026, 28.ª) · copias por correo y USB de julio a noviembre
+**Estado:** julio a noviembre cerrados en `VERTEX_DEMO` (COMPILADO, 5 archivos por mes con la misma huella en base, disco y Drive; restauración correcta; sin purga). Detalle en `docs/OPERACION.md`.
+**Copias desde los botones (usuario, 23/12):** «Copiar a correo 1/2» envía por SMTP, comprueba las huellas en Enviados (IMAP) y registra; «Copiar a USB» escribe con el navegador (Chrome o Edge), relee, compara y registra. «Cerrar mes» se apaga con «Mes cerrado». Con las cuatro copias el mes se archiva solo; purgar sigue siendo orden aparte del usuario.
+**USB:** los cinco meses ya están en `D:\VERTEX_cierres` con huellas comprobadas; falta registrarlos con el botón (elegir esa carpeta).
+**Correo:** `scripts/servidor/configurar_correo.sh` lo corre el usuario en el servidor (cuenta que envía, dos destinos y contraseña de aplicación; nunca por el chat). Probar primero solo julio.
+**Archivos:** `apps/backend/src/domains/retencion/{cierre.service,correo.cierre}.ts`, `apps/frontend/src/modules/pantallas/admin/{Cierres.tsx,copiaUsb.ts}`.
+**Después, cada una con su «sí»:** respaldo local en V101 y su copia en Drive (reemplaza al V100); credencial propia de Google para rclone; mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
+**No se hace:** purga, ni nada en `VERTEX_REAL`.
+
+## (anterior) Siguiente conversación (23/12/2026, 27.ª) · cerrar julio, agosto, septiembre y octubre en el servidor
 **Estado:** el cierre funciona en `VERTEX_DEMO` (login, Drive, por partes) y la pantalla por mes está desplegada (`16f86ba`). Noviembre: compilado, 5 archivos en Drive y restauración con 0 diferencias. Julio a octubre: sin compilar, con datos completos; julio tiene «Cerrar mes» encendido.
 **Sin push:** commits `4b9dc02`, `16f86ba` y el de documentos; al hacerlo se actualiza el sitio de demostración de Cloudflare (cambia `apps/frontend`).
 **Tarea (APROBADA por el usuario el 23/12):** cerrar julio, agosto, septiembre y octubre, en ese orden y de uno en uno. Opus directo, sin agentes.
