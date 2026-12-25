@@ -65,6 +65,9 @@
   Cada mes: 5 archivos con la misma huella en base, disco y Drive, restauración correcta y ninguna base temporal. Quedan COMPILADO, en espera de CORREO_1, CORREO_2 y USB. Sin purga.
   Memoria del servicio (`MemoryMax=400M`): picos de 233, 252, 280 y 304 MB, 0 reinicios. Entre cierres no se libera toda (en reposo 177, 193, 214 y 237 MB; recién arrancado, 60): antes de otra tanda, reiniciar `vertex`.
   rclone tarda ~1 min por operación porque usa la credencial compartida de Google (`rateLimitExceeded`); se resolvería con un `client_id` propio.
+- **23/12/2026 (F07, commit `bdaecc8`, sin push):** copias por correo y USB desde la consola; backend con `npm ci` y frontend, paquete `index-B0SeRO_C.js`, `/health` con la base conectada.
+- **25/12/2026 (F07, copias de julio a noviembre):** el usuario configuró el correo con `/root/vertex-retencion/configurar_correo.sh` e hizo las copias desde la consola. Los cinco meses quedaron con 5 archivos verificados en Drive, Correo 1, Correo 2 y USB; sin purga. Cada correo tarda ~2 min (dos partes).
+  Pantalla de Cierres publicada tres veces ese día (solo frontend, sin reiniciar `vertex`); vigente `index-DFyo2lZt.js`. Memoria tras los envíos: 211 MB, pico 218 MB, 0 reinicios.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

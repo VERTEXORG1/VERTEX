@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { nombreMes } from '../../consola/espacio/formato';
 import { fechaColombia, fechaHoraColombia } from '../../consola/fechaColombia';
 import { cerrarMes, copiarPorCorreo, descargarArchivoCierre, DESTINOS, estadoDestino, fetchEstadoCierre, purgarMes, reintentarDrive } from './pantallaAdmin.service';
+import type { KeyboardEvent } from 'react';
 import type { Cierre, DestinoCopia, EstadoCopia, PasoCierre } from './pantallaAdmin.service';
 import { copiarAUsb } from './copiaUsb';
 import { fx, tamanoBytes } from './formato';
@@ -12,9 +13,20 @@ const W = 1500;
 const VERDE = 'var(--ok)';
 const AMBAR = 'var(--warn)';
 const GRIS = 'var(--dim)';
+const CELESTE = 'var(--dat)';
+const ROJO = 'var(--err)';
 
 interface Paso { n: string; d: string; ok: 0 | 0.5 | 1 }
-interface Tarea { mes: string; paso: PasoCierre | null }
+interface Tarea { mes: string; paso: PasoCierre | null; destino?: DestinoCopia | null; mensaje?: string | null }
+/** Copia que se está haciendo ahora mismo, para pintarla en su caja */
+interface CopiaViva { destino: DestinoCopia; texto: string }
+/** El backend antepone el destino al mensaje («Correo 1: Enviando parte 1 de 2») */
+const destinoDe = (mensaje: string | null) => DESTINOS.find((d) => mensaje?.startsWith(d.texto))?.clave ?? null;
+function copiaViva(t: Tarea | null): CopiaViva | null {
+  if (t?.paso === 'DRIVE') return { destino: 'DRIVE', texto: 'copiando' };
+  if (t?.paso !== 'CORREO' || !t.destino) return null;
+  return { destino: t.destino, texto: /comprob|verificado/i.test(t.mensaje ?? '') ? 'comprobando' : 'enviando' };
+}
 const tareaDe = (cierres: Cierre[]): Tarea | null => {
   const x = cierres.find((c) => c.enCurso);
   return x ? { mes: x.mes, paso: x.enCurso } : null;
@@ -39,11 +51,11 @@ export function pasosDe(c: Cierre | null): Paso[] {
   const restauracion = c?.pasos.restauracion;
   const purgado = !!c && PURGADO(c);
   return [
-    { n: 'Compilar totales', d: compilar?.hecho ? (compilar.fecha ? fechaHoraColombia(compilar.fecha) : 'hecho') : 'pendiente', ok: compilar?.hecho ? 1 : 0 },
+    { n: 'Cerrar mes', d: compilar?.hecho ? (compilar.fecha ? fechaHoraColombia(compilar.fecha) : 'hecho') : 'pendiente', ok: compilar?.hecho ? 1 : 0 },
     { n: 'Archivo por línea', d: archivos?.hecho ? conFecha(`${c?.archivos.length ?? 0} archivos`, archivos.fecha) : 'pendiente', ok: archivos?.hecho ? 1 : 0 },
     { n: 'Copias', d: copias ? `${bien} de ${DESTINOS.length}` : 'pendiente', ok: copias },
     { n: 'Restauración de prueba', d: restauracion?.hecho ? conFecha('0 diferencias', restauracion.fecha) : 'pendiente', ok: restauracion?.hecho ? 1 : 0 },
-    { n: 'Purga del detalle', d: purgado ? 'detalle purgado' : 'bloqueada', ok: purgado ? 1 : 0 },
+    { n: 'Purgar detalle', d: purgado ? 'detalle purgado' : c?.estado === 'ARCHIVADO' ? 'se puede purgar' : 'bloqueada', ok: purgado ? 1 : 0 },
   ];
 }
 
@@ -100,18 +112,33 @@ const reducido = () => typeof window !== 'undefined' && typeof window.matchMedia
 export function detalleDePaso(i: number, p: Paso, c: Cierre | null): string {
   const falta = p.ok === 1 ? 'Listo.' : c ? 'Falta completarlo.' : 'Aún sin mes en cierre.';
   switch (i) {
-    case 0: return `Compilar totales: suma el mes en las tablas de resumen. ${falta}`;
+    case 0: return `Cerrar mes: compila los totales, crea los archivos, los copia a Drive y hace la restauración de prueba. ${falta}`;
     case 1: return `Archivo por línea: un archivo por línea con su huella SHA-256. ${falta}`;
     case 2: {
       const pend = c ? DESTINOS.filter((d) => destino(c, d.clave) !== 'ok').map((d) => d.texto) : [];
       return `Copias: cada archivo se guarda en Drive, correo 1, correo 2 y USB con la huella verificada. ${pend.length ? `Faltan: ${pend.join(', ')}.` : falta}`;
     }
     case 3: return `Restauración de prueba: se restaura una copia y se compara con la base (diferencia 0 filas). ${falta}`;
-    default: return `Purga del detalle: borra de la base el detalle de 5 min, solo con copias verificadas y restauración correcta. ${falta}`;
+    default: return `Purgar detalle: borra de la base el detalle de 5 min, solo con copias verificadas y restauración correcta. ${falta}`;
   }
 }
 
-function Dibujo({ c, pasos, corriendo, elegido, onElegir }: { c: Cierre | null; pasos: Paso[]; corriendo: number; elegido: number | null; onElegir: (i: number) => void }) {
+/** Acción de un círculo o de una caja: solo existe cuando se puede pulsar */
+type Accion = (() => void) | null;
+interface Acciones { cerrar: Accion; purgar: Accion; copias: Partial<Record<DestinoCopia, () => void>> }
+const alTeclado = (accion: () => void) => (ev: KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); accion(); } };
+const nombreCopia = (d: { clave: DestinoCopia; texto: string }) => (d.clave === 'DRIVE' ? 'Reintentar Drive' : `Copiar a ${d.clave === 'USB' ? d.texto : d.texto.toLowerCase()}`);
+
+/** Iconos de los círculos, centrados en (x, 100) */
+const Play = ({ x }: { x: number }) => <path data-icono="cerrar" d={`M${x - 7} 88L${x + 12} 100L${x - 7} 112Z`} fill={CELESTE} />;
+const Papelera = ({ x }: { x: number }) => (
+  <path data-icono="papelera" d={`M${x - 11} 92h22M${x - 4} 92v-4h8v4M${x - 9} 92l1.5 20h15l1.5-20M${x - 3} 97v10M${x + 3} 97v10`} fill="none" stroke={ROJO} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+);
+const Candado = ({ x }: { x: number }) => (
+  <path data-icono="candado" d={`M${x - 9} 98h18v13h-18zM${x - 5} 98v-5a5 5 0 0 1 10 0v5`} fill="none" stroke="var(--mute)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+);
+
+function Dibujo({ c, pasos, corriendo, viva, avance, acciones, elegido, onElegir }: { c: Cierre | null; pasos: Paso[]; corriendo: number; viva: CopiaViva | null; avance: string | null; acciones: Acciones; elegido: number | null; onElegir: (i: number) => void }) {
   const step = (W - 160) / (pasos.length - 1);
   const color = (ok: number) => (ok === 1 ? VERDE : ok ? AMBAR : GRIS);
   const cx = 80 + step * 2;
@@ -126,30 +153,35 @@ function Dibujo({ c, pasos, corriendo, elegido, onElegir }: { c: Cierre | null; 
       {real.slice(1).map((p, i) => real[i].ok === 1 && p.ok > 0 && <path key={p.n} data-tramo={i} d={`M${80 + i * step} 100h${step}`} stroke="var(--dat)" strokeWidth="8" opacity=".5" />)}
       {pasos.map((p, i) => {
         const x = 80 + i * step;
-        const col = i === actual ? AMBAR : color(p.ok);
-        const aqui = i === actual;
+        const accion = i === 0 ? acciones.cerrar : i === 4 ? acciones.purgar : null;
+        const aqui = i === actual && !accion;
+        const col = accion ? (i === 0 ? CELESTE : ROJO) : aqui ? AMBAR : color(p.ok);
+        const pulsar = accion ?? (() => onElegir(i));
         return (
-          <g key={p.n} className={s.pasoBtn} role="button" tabIndex={0} aria-label={`${p.n}: ver detalle`} aria-pressed={elegido === i}
-            onClick={() => onElegir(i)} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onElegir(i); } }}>
-            <circle cx={x} cy="100" r={aqui ? 31 : 24} fill="var(--bg2)" stroke={col} strokeWidth={aqui || elegido === i ? 5 : 3} />
-            <text x={x} y="107" textAnchor="middle" fontSize="18" fill={col}>{p.ok === 1 ? '✓' : p.ok ? '…' : i + 1}</text>
-            <text x={x} y="34" textAnchor="middle" className={s.pasoG}>{p.n}</text>
+          <g key={p.n} className={`${s.pasoBtn} ${accion ? s.accion : ''}`} role="button" tabIndex={0} aria-label={accion ? p.n : `${p.n}: ver detalle`} aria-pressed={accion ? undefined : elegido === i}
+            onClick={pulsar} onKeyDown={alTeclado(pulsar)}>
+            <circle cx={x} cy="100" r={aqui || accion ? 31 : 24} fill={accion ? 'var(--pan2)' : 'var(--bg2)'} stroke={col} strokeWidth={aqui || elegido === i ? 5 : 3} />
+            {accion ? (i === 0 ? <Play x={x} /> : <Papelera x={x} />) : i === 4 && p.ok === 0 ? <Candado x={x} />
+              : <text x={x} y="107" textAnchor="middle" fontSize="18" fill={col}>{p.ok === 1 ? '✓' : p.ok ? '…' : i + 1}</text>}
+            <text x={x} y="34" textAnchor="middle" className={s.pasoG} style={accion ? { fill: col } : undefined}>{p.n}</text>
             {aqui && <text x={x} y="56" textAnchor="middle" className={s.aqui}>▼ aquí vamos</text>}
-            <text x={x} y="152" textAnchor="middle" className={s.lblmG}>{p.d}</text>
+            <text x={x} y="152" textAnchor="middle" className={s.lblmG}>{accion && i === 0 ? (p.ok === 1 ? 'continuar' : 'pulsar') : p.d}</text>
           </g>
         );
       })}
       {DESTINOS.map((d, k) => {
         const e = c ? destino(c, d.clave) : 'falta';
         const x = cx - 165 + k * 110;
-        const col = e === 'ok' ? VERDE : e === 'parcial' ? AMBAR : GRIS;
+        const activa = viva?.destino === d.clave && e !== 'ok';
+        const accion = e === 'ok' ? undefined : acciones.copias[d.clave];
+        const col = e === 'ok' ? VERDE : activa ? AMBAR : accion ? CELESTE : e === 'parcial' ? AMBAR : GRIS;
         const ruta = `M${cx} 162V184H${x}V204`;
         return (
-          <g key={d.clave}>
+          <g key={d.clave} {...(accion ? { className: `${s.pasoBtn} ${s.accion}`, role: 'button', tabIndex: 0, 'aria-label': nombreCopia(d), onClick: accion, onKeyDown: alTeclado(accion) } : {})}>
             <path d={ruta} stroke={col} fill="none" />
-            <rect x={x - 48} y="204" width="96" height="50" className={a.hb} stroke={e === 'falta' ? undefined : col} strokeDasharray={e === 'ok' ? undefined : '4 3'} />
+            <rect x={x - 48} y="204" width="96" height="50" className={a.hb} style={accion ? { fill: 'var(--pan2)', stroke: col } : e === 'falta' && !activa ? undefined : { stroke: col }} strokeDasharray={e === 'ok' || activa || accion ? undefined : '4 3'} />
             <text x={x} y="224" textAnchor="middle" className={s.cajaT}>{d.texto}</text>
-            <text x={x} y="244" textAnchor="middle" className={s.lblmG} fill={col}>{e === 'ok' ? 'huella ✓' : e === 'parcial' ? 'incompleta' : c ? 'pendiente' : 'sin datos'}</text>
+            <text x={x} y="244" textAnchor="middle" className={s.lblmG} style={{ fill: e === 'falta' && !activa && !accion ? undefined : col }}>{e === 'ok' ? 'huella ✓' : activa ? viva.texto : accion ? (d.clave === 'DRIVE' ? 'reintentar' : 'copiar') : e === 'parcial' ? 'incompleta' : c ? 'pendiente' : 'sin datos'}</text>
             {e === 'ok' && (quieto ? (
               <circle data-senal={d.clave} cx={x} cy="204" r="6" fill={VERDE} />
             ) : (
@@ -157,9 +189,17 @@ function Dibujo({ c, pasos, corriendo, elegido, onElegir }: { c: Cierre | null; 
                 <animateMotion dur="3s" repeatCount="indefinite" path={ruta} keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear" />
               </circle>
             ))}
+            {activa && (quieto ? (
+              <circle data-viva={d.clave} cx={x} cy="204" r="7" fill={AMBAR} />
+            ) : (
+              <circle data-viva={d.clave} r="7" fill={AMBAR}>
+                <animateMotion dur="1.4s" repeatCount="indefinite" path={ruta} />
+              </circle>
+            ))}
           </g>
         );
       })}
+      {avance && <text data-avance x={cx} y="273" textAnchor="middle" className={s.avance} aria-live="polite">{avance}</text>}
     </svg>
   );
 }
@@ -209,7 +249,7 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
       fetchEstadoCierre(mesTarea).then((e) => {
         if (!vivo.current) return;
         if (e.estado === 'EN_CURSO') {
-          setTarea({ mes: mesTarea, paso: e.paso });
+          setTarea((t) => ({ mes: mesTarea, paso: e.paso, mensaje: e.mensaje, destino: destinoDe(e.mensaje) ?? t?.destino ?? null }));
           if (e.paso !== pasoVisto.current) { pasoVisto.current = e.paso; recargar(); }
           return;
         }
@@ -234,9 +274,9 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
     }
   };
   const alCerrar = () => mes && ejecutar(async () => { await cerrarMes(mes); pasoVisto.current = null; setTarea({ mes, paso: null }); }, false);
-  const alCorreo = (clave: 'CORREO_1' | 'CORREO_2', texto: string) => {
-    if (!mes || !window.confirm(`¿Enviar los archivos de ${nombreMes(mes)} a ${texto.toLowerCase()}?`)) return;
-    void ejecutar(async () => { await copiarPorCorreo(mes, clave); pasoVisto.current = 'CORREO'; setTarea({ mes, paso: 'CORREO' }); }, false);
+  const alCorreo = (clave: 'CORREO_1' | 'CORREO_2') => {
+    if (!mes) return;
+    void ejecutar(async () => { await copiarPorCorreo(mes, clave); pasoVisto.current = 'CORREO'; setTarea({ mes, paso: 'CORREO', destino: clave }); }, false);
   };
   // Sin confirmación ni esperas previas: el selector de carpeta exige el gesto del usuario
   const alUsb = () => {
@@ -254,11 +294,29 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
     void ejecutar(() => purgarMes(mes));
   };
   const bloqueado = !!tarea || ocupado || !c;
-  const { pasos, corriendo } = vistaDe(c, tarea && tarea.mes === mes ? tarea.paso : null);
+  const tareaMes = tarea?.mes === mes ? tarea : null;
+  const usbMes = usb?.mes === mes;
+  const { pasos, corriendo } = vistaDe(c, tareaMes?.paso ?? (usbMes ? 'DRIVE' : null));
+  const viva: CopiaViva | null = usbMes ? { destino: 'USB', texto: 'copiando' } : copiaViva(tareaMes);
+  // Avance de la tarea o de la USB, dentro del dibujo; si es de otro mes, lo nombra
+  const deMes = (m: string) => (m !== mes ? `${nombreMes(m)} · ` : '');
+  const textoTarea = (x: Tarea) => (x.paso === 'CORREO' && x.mensaje) || (x.paso ? PASO_TEXTO[x.paso] : 'Cierre en curso…');
+  const avance = tarea ? deMes(tarea.mes) + textoTarea(tarea) : usb ? `${deMes(usb.mes)}USB: copiando ${usb.n} de ${usb.total}` : null;
   const hayArchivos = !!c && c.pasos.archivos.hecho;
   const driveFalta = hayArchivos && !c.pasos.drive.hecho;
   const archivado = c?.estado === 'ARCHIVADO';
-  const pendientes = DESTINOS.filter((d) => d.clave !== 'DRIVE' && c && destino(c, d.clave) !== 'ok');
+  // Solo lo que se puede pulsar ahora; con una tarea en marcha no hay acciones
+  const acciones: Acciones = { cerrar: null, purgar: null, copias: {} };
+  if (!bloqueado && mes) {
+    if (c?.puedeCerrar) acciones.cerrar = () => void alCerrar();
+    if (archivado) acciones.purgar = alPurgar;
+    if (driveFalta) acciones.copias.DRIVE = () => void ejecutar(() => reintentarDrive(mes));
+    if (hayArchivos) {
+      acciones.copias.CORREO_1 = () => alCorreo('CORREO_1');
+      acciones.copias.CORREO_2 = () => alCorreo('CORREO_2');
+      acciones.copias.USB = alUsb;
+    }
+  }
   const compilados = cierres.filter((x) => x.compilado);
   return (
     <>
@@ -272,22 +330,10 @@ export function Cierres({ cierres, onCambio }: { cierres: Cierre[]; onCambio?: (
       {!c && <p className={a.aviso} role="status">Aún no hay meses cerrados (julio se cierra al pasar a VERTEX_DEMO).</p>}
       <div className={a.marco}>
         <span className={a.mt}>Cierre mensual{c ? ` · ${nombreMes(c.mes)}` : ''}</span>
-        <Dibujo c={c} pasos={pasos} corriendo={corriendo} elegido={elegido} onElegir={(i) => setElegido((x) => (x === i ? null : i))} />
+        <Dibujo c={c} pasos={pasos} corriendo={corriendo} viva={viva} avance={avance} acciones={acciones} elegido={elegido} onElegir={(i) => setElegido((x) => (x === i ? null : i))} />
         {elegido !== null && <p className={s.detalle} role="status">{detalleDePaso(elegido, pasos[elegido], c)}</p>}
       </div>
-      <div className={a.row}>
-        <button type="button" className={a.btn} disabled={bloqueado || !c?.puedeCerrar} onClick={alCerrar}>Cerrar mes</button>
-        {c && !c.puedeCerrar && c.motivo && <span className={s.motivo}>{c.motivo}</span>}
-        {driveFalta && <button type="button" className={a.btn} disabled={bloqueado} onClick={() => mes && void ejecutar(() => reintentarDrive(mes))}>Reintentar Drive</button>}
-        {hayArchivos && pendientes.map((d) => (
-          <button key={d.clave} type="button" className={a.btn} disabled={bloqueado} onClick={() => (d.clave === 'USB' ? alUsb() : alCorreo(d.clave as 'CORREO_1' | 'CORREO_2', d.texto))}>
-            Copiar a {d.clave === 'USB' ? d.texto : d.texto.toLowerCase()}
-          </button>
-        ))}
-        <button type="button" className={`${a.btn} ${a.dan}`} disabled={bloqueado || !archivado} onClick={alPurgar}>{archivado ? 'Purgar detalle' : 'Purgar (bloqueado)'}</button>
-      </div>
-      {tarea && <p className={a.nota} role="status">{tarea.mes !== mes ? `${nombreMes(tarea.mes)}: ` : ''}{tarea.paso ? PASO_TEXTO[tarea.paso] : 'Cierre en curso…'}</p>}
-      {usb && <p className={a.nota} role="status">{usb.mes !== mes ? `${nombreMes(usb.mes)}: ` : ''}Copiando a la USB: {usb.n} de {usb.total}</p>}
+      {c && !c.puedeCerrar && !c.pasos.restauracion.hecho && c.motivo && <p className={s.motivo}>{c.motivo}</p>}
       {error && <div className={a.err} role="alert"><span>{error}</span></div>}
       {c && c.archivos.length > 0 && (
         <div className={a.lista}>

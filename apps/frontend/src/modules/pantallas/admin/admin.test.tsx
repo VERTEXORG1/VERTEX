@@ -99,7 +99,7 @@ describe('Administración de las pantallas', () => {
     montar();
     expect(await screen.findByText(/Aún no hay meses cerrados/)).toBeTruthy();
     const dibujo = screen.getByRole('img', { name: 'Cierre mensual' });
-    expect(within(dibujo as unknown as HTMLElement).getByText('Purga del detalle')).toBeTruthy();
+    expect(within(dibujo as unknown as HTMLElement).getByText('Purgar detalle')).toBeTruthy();
     expect(dibujo.querySelectorAll('circle')).toHaveLength(5);
     expect(dibujo.textContent).not.toContain('✓');
   });
@@ -159,6 +159,7 @@ const NOVIEMBRE = mesDe('2026-11', {
   pasos: { compilar: HECHO, archivos: HECHO, drive: HECHO, restauracion: HECHO },
 });
 const boton = (nombre: RegExp) => screen.getByRole('button', { name: nombre }) as HTMLButtonElement;
+const accion = (nombre: RegExp) => screen.queryByRole('button', { name: nombre });
 const dibujo = () => screen.getByRole('img', { name: 'Cierre mensual' });
 
 describe('Cierres mensuales por mes', () => {
@@ -177,8 +178,8 @@ describe('Cierres mensuales por mes', () => {
     expect(dibujo().textContent).not.toContain('✓');
     expect(dibujo().textContent).not.toContain('aquí vamos');
     expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(0);
-    expect(boton(/^Cerrar mes$/).disabled).toBe(false);
-    expect(screen.queryByRole('button', { name: /Copiar a/ })).toBeNull();
+    expect(boton(/^Cerrar mes$/).querySelector('[data-icono="cerrar"]')).toBeTruthy();
+    expect(accion(/Copiar a/)).toBeNull();
   });
 
   it('noviembre con Drive y restauración: copias 1 de 4 y purga bloqueada', () => {
@@ -188,43 +189,55 @@ describe('Cierres mensuales por mes', () => {
     expect(within(dibujo() as unknown as HTMLElement).getByText('0 diferencias · 20/12/2026')).toBeTruthy();
     expect(dibujo().querySelectorAll('[data-tramo]')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Reintentar Drive' })).toBeNull();
-    expect(boton(/^Copiar a USB$/).disabled).toBe(false);
-    expect(boton(/Purgar/).disabled).toBe(true);
+    expect(accion(/^Copiar a USB$/)).toBeTruthy();
+    expect(accion(/^Cerrar mes$/)).toBeNull();
+    expect(accion(/^Purgar detalle$/)).toBeNull();
+    expect(dibujo().querySelector('[data-icono="candado"]')).toBeTruthy();
   });
 
   it('sin poder cerrar: botón apagado con el motivo', () => {
     render(<Cierres cierres={[mesDe('2026-08')]} />);
-    expect(boton(/^Cerrar mes$/).disabled).toBe(true);
+    expect(accion(/^Cerrar mes$/)).toBeNull();
     expect(screen.getByText('Primero julio')).toBeTruthy();
   });
 
-  it('copiar a correo: confirma, llama al endpoint y muestra el avance solo en Copias', async () => {
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('copiar a correo: envía sin preguntar y muestra el avance dentro del dibujo', async () => {
+    const confirmar = vi.spyOn(window, 'confirm');
     llamar.mockResolvedValue({ mes: '2026-11', estado: 'EN_CURSO' });
     render(<Cierres cierres={[NOVIEMBRE]} />);
+    expect(dibujo().querySelector('[data-avance]')).toBeNull();
     fireEvent.click(boton(/^Copiar a correo 1$/));
-    expect(confirmar).toHaveBeenCalledWith('¿Enviar los archivos de noviembre de 2026 a correo 1?');
+    expect(confirmar).not.toHaveBeenCalled();
     expect(llamar).toHaveBeenCalledWith('/api/admin/cierres/2026-11/copias/correo', { method: 'POST', body: { destino: 'CORREO_1' } });
-    expect(await screen.findByText('Enviando por correo y comprobando las huellas')).toBeTruthy();
-    expect(dibujo().textContent).toContain('enviando');
-    expect(boton(/^Copiar a correo 2$/).disabled).toBe(true);
-    expect(boton(/^Copiar a USB$/).disabled).toBe(true);
+    await waitFor(() => expect(dibujo().querySelector('[data-avance]')?.textContent).toBe('Enviando por correo y comprobando las huellas'));
+    expect(dibujo().querySelector('[data-viva="CORREO_1"]')).toBeTruthy();
+    expect(accion(/^Copiar a/)).toBeNull();
     confirmar.mockRestore();
   });
 
-  it('copiar a correo sin confirmar no llama al servidor', () => {
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('si el envío falla, el error queda a la vista y el avance desaparece', async () => {
+    llamar.mockRejectedValue(new Error('Cierre en curso'));
     render(<Cierres cierres={[NOVIEMBRE]} />);
     fireEvent.click(boton(/^Copiar a correo 2$/));
-    expect(llamar).not.toHaveBeenCalled();
-    confirmar.mockRestore();
+    expect((await screen.findByRole('alert')).textContent).toContain('Cierre en curso');
+    expect(dibujo().querySelector('[data-avance]')).toBeNull();
   });
 
   it('al recargar durante el envío retoma el seguimiento', () => {
     render(<Cierres cierres={[{ ...NOVIEMBRE, enCurso: 'CORREO' }]} />);
     expect(screen.getByText('Enviando por correo y comprobando las huellas')).toBeTruthy();
-    expect(boton(/^Copiar a correo 1$/).disabled).toBe(true);
+    expect(accion(/^Copiar a/)).toBeNull();
     expect(boton(/^noviembre de 2026: 3 de 5/)).toBeTruthy();
+  });
+
+  it('archivado: la papelera pide escribir PURGAR y sin eso no llama al servidor', () => {
+    const pedir = vi.spyOn(window, 'prompt').mockReturnValue('no');
+    render(<Cierres cierres={[{ ...NOVIEMBRE, estado: 'ARCHIVADO', archivos: [archivo(['DRIVE', 'CORREO_1', 'CORREO_2', 'USB'])] }]} />);
+    expect(accion(/^Copiar a/)).toBeNull();
+    fireEvent.click(boton(/^Purgar detalle$/));
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(llamar).not.toHaveBeenCalled();
+    pedir.mockRestore();
   });
 
   it('tras recargar los datos se conserva el mes elegido', () => {

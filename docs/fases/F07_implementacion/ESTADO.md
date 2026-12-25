@@ -5,7 +5,15 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (23/12/2026, 28.ª) · copias por correo y USB de julio a noviembre
+## Siguiente conversación (25/12/2026, 29.ª) · cierres con sus cuatro copias
+**Estado:** julio a noviembre con las 4 copias verificadas (Drive, Correo 1, Correo 2, USB) y sin purgar; comprobado en la base del servidor. La purga está habilitada en pantalla (papelera roja): solo con orden expresa del usuario.
+**Pantalla (publicada el 25/12, vista y aprobada por el usuario):** en Cierres mensuales los botones están en el dibujo: «Cerrar mes» (play), cajas de copia y «Purgar detalle» (candado o papelera; pide escribir PURGAR). El avance sale tenue bajo las cajas solo mientras trabaja; los correos se envían sin confirmar. `tsc` 0 errores; Administración 48/48.
+**Archivos:** `apps/frontend/src/modules/pantallas/admin/{Cierres.tsx,cierres.module.css,admin.test.tsx}`.
+**Pendiente:** push de los commits locales (solo con orden expresa).
+**Después, cada una con su «sí»:** respaldo local en V101 y su copia en Drive (reemplaza al V100); credencial propia de Google para rclone; mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
+**No se hace:** purga, ni nada en `VERTEX_REAL`.
+
+## (anterior) Siguiente conversación (23/12/2026, 28.ª) · copias por correo y USB de julio a noviembre
 **Estado:** julio a noviembre cerrados en `VERTEX_DEMO` (COMPILADO, 5 archivos por mes con la misma huella en base, disco y Drive; restauración correcta; sin purga). Detalle en `docs/OPERACION.md`.
 **Copias desde los botones (usuario, 23/12):** «Copiar a correo 1/2» envía por SMTP, comprueba las huellas en Enviados (IMAP) y registra; «Copiar a USB» escribe con el navegador (Chrome o Edge), relee, compara y registra. «Cerrar mes» se apaga con «Mes cerrado». Con las cuatro copias el mes se archiva solo; purgar sigue siendo orden aparte del usuario.
 **USB:** los cinco meses ya están en `D:\VERTEX_cierres` con huellas comprobadas; falta registrarlos con el botón (elegir esa carpeta).

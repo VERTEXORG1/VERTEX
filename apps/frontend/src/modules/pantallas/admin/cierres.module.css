@@ -1,10 +1,12 @@
 /* Cierre mensual: letra del dibujo (+2 px sobre admin.module.css) y panel «Gráfica guardada del mes» */
 .pasoG { font-size: 15px; fill: var(--ink); }
 .lblmG { font: 11.5px var(--m); fill: var(--mute); }
+.avance { font: 12px var(--m); fill: var(--mute); }
 .cajaT { font-size: 13px; fill: var(--ink); }
 .aqui { font-size: 12px; fill: var(--warn); font-weight: 600; letter-spacing: 0.04em; }
 .pasoBtn { cursor: pointer; outline: none; }
 .pasoBtn:focus-visible circle { stroke-width: 5; }
+.accion:hover circle:first-of-type, .accion:hover rect, .accion:focus-visible rect { stroke-width: 4; }
 .detalle { color: var(--ink); font-size: 12.5px; margin: 6px 2px 0; }
 .motivo { color: var(--warn); font-size: 12.5px; }
 
