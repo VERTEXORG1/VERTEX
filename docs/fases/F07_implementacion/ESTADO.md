@@ -9,8 +9,9 @@
 **Estado:** julio a noviembre con las 4 copias verificadas (Drive, Correo 1, Correo 2, USB) y sin purgar; comprobado en la base del servidor. La purga está habilitada en pantalla (papelera roja): solo con orden expresa del usuario.
 **Pantalla (publicada el 25/12, vista y aprobada por el usuario):** en Cierres mensuales los botones están en el dibujo: «Cerrar mes» (play), cajas de copia y «Purgar detalle» (candado o papelera; pide escribir PURGAR). El avance sale tenue bajo las cajas solo mientras trabaja; los correos se envían sin confirmar. `tsc` 0 errores; Administración 48/48.
 **Archivos:** `apps/frontend/src/modules/pantallas/admin/{Cierres.tsx,cierres.module.css,admin.test.tsx}`.
-**Pendiente:** push de los commits locales (solo con orden expresa).
-**Después, cada una con su «sí»:** respaldo local en V101 y su copia en Drive (reemplaza al V100); credencial propia de Google para rclone; mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
+**Push:** hecho el 25/12 (`7ef6cd3`); `main` igual a GitHub.
+**Respaldo (25/12):** `VERTEX_V2-V101-20261225.bak` (696 MB) en `C:\Users\Public\vertex` y en `vertex-drive:VERTEX-respaldos/VERTEX_V2/`, huella SHA-256 igual en ambos; V100 borrado de los dos.
+**Después, cada una con su «sí»:** credencial propia de Google para rclone; mostrar al instante lo último visto en Programa de producción; Auditoría y Gráficas con el usuario.
 **No se hace:** purga, ni nada en `VERTEX_REAL`.
 
 ## (anterior) Siguiente conversación (23/12/2026, 28.ª) · copias por correo y USB de julio a noviembre
