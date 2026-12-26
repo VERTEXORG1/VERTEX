@@ -1,9 +1,9 @@
 -- ============================================================
 -- rellenar_tramos_mes_abierto.sql  (F07, punto 34)  ESCRITO, SIN CORRER. Una sola vez por base, despues de aplicar, en este orden,
---   migrations/V102__tramos_con_acumulados.sql y R__planta.recalcular_estados_equipo.sql. Con login administrador:
+--   migrations/V102__recalculo_por_evento_y_orden.sql y procedures/R__planta.recalcular_estados_equipo.sql. Con login administrador:
 --   sqlcmd -S localhost -E -C -d <BASE> -I -f 65001 -b -i rellenar_tramos_mes_abierto.sql
--- QUE HACE: calcula desde el inicio del mes abierto los tramos (con sus acumulados) de cada equipo con lecturas. No toca meses cerrados.
---   Un equipo por transaccion: si uno falla se informa y sigue. Re-ejecutable.
+-- QUE HACE: rehace desde el inicio del mes abierto los tramos de estado (clase 'T') de cada equipo con lecturas en el; reemplaza los
+--   calculados con la regla anterior. No toca meses cerrados. Un equipo por transaccion: si uno falla se informa y sigue. Re-ejecutable.
 -- ============================================================
 SET NOCOUNT ON;
 DECLARE @piso DATETIME2(3) = (SELECT DATEADD(MONTH, 1, MAX(mes)) FROM retencion.ArchivosMensuales WHERE tipo = 'COMPILACION');

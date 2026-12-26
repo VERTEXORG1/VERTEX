@@ -89,7 +89,7 @@ function AtencionRed() {
 }
 
 /** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas) y «Mantenimiento» (bancos) */
-const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Mantenimiento'];
+const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Insumos de gas', 'Mantenimiento'];
 
 /** Árbol único: áreas de la planta; dentro de «Líneas de esmaltado», las líneas */
 export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
@@ -160,7 +160,7 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
         </div>
         </>}
         <div className={styles.tree}>
-          {AREAS.slice(3, 6).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
+          {AREAS.slice(3, 7).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
           <Nodo texto="Mantenimiento" cuenta={totalFuera} activo={false} abierto={mantAb} expande onClick={() => setMantAb((v) => !v)} />
         </div>
         {mantAb && (
