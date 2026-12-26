@@ -1,11 +1,13 @@
 import sql from 'mssql';
+import { actualizarTramos } from './tramosEstado';
 
 /*
  * Mantiene planta.ResumenDiarioEquipo y planta.ResumenDiarioCaja al día: Producción y Mantenimiento leen de ahí los días completos.
+ * - Cada 5 min, antes del resumen, calcula los tramos de estado pendientes (tramosEstado.ts); VX_TRAMOS_ESTADO=0 apaga solo eso.
  * - Cada 5 min recalcula los últimos 3 días (hoy incluido) o, si el servidor estuvo parado, desde el último día calculado.
  * - A las 3 a. m. de Colombia compara los últimos 35 días con las lecturas y recalcula solo los que difieran (lecturas que llegaron
  *   días después: atraso_min admite hasta 22 días, o sesiones reasignadas a otro equipo).
- * Si falla, las pantallas leen esos días de las lecturas: el número no cambia, solo tarda más. VX_RESUMEN_DIARIO=0 la apaga.
+ * Si falla, las pantallas leen esos días de las lecturas: el número no cambia, solo tarda más. VX_RESUMEN_DIARIO=0 apaga toda la tarea.
  */
 const CADA_MS = 5 * 60_000;
 const DIA_MS = 86_400_000;
@@ -53,6 +55,17 @@ export async function controlarResumen(ahora: Date = new Date()): Promise<string
   return dias;
 }
 
+/** Tramos de estado antes del resumen; si fallan, el resumen se calcula igual */
+async function ponerTramosAlDia(): Promise<void> {
+  if (process.env.VX_TRAMOS_ESTADO === '0') return;
+  try {
+    const { fallos } = await actualizarTramos();
+    if (fallos.length) console.warn(`Tramos de estado: ${fallos.length} equipos con fallo (${fallos.slice(0, 3).join('; ')})`);
+  } catch (err) {
+    console.warn(`Tramos de estado: actualización fallida (${err instanceof Error ? err.message : String(err)})`);
+  }
+}
+
 export function iniciarResumenDiario(): NodeJS.Timeout | null {
   if (process.env.VX_RESUMEN_DIARIO === '0' || process.env.NODE_ENV === 'test' || process.env.VITEST) return null;
   let enMarcha = false;
@@ -61,6 +74,7 @@ export function iniciarResumenDiario(): NodeJS.Timeout | null {
     if (enMarcha) return;
     enMarcha = true;
     try {
+      await ponerTramosAlDia();
       const ahora = new Date();
       await actualizarResumen(ahora);
       if (ahora.getUTCHours() === HORA_CONTROL_UTC && controlado !== dia(ahora.getTime())) {

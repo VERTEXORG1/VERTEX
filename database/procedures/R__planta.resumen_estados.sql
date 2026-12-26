@@ -233,7 +233,7 @@ BEGIN
                    OVER (PARTITION BY ciclo ORDER BY event_time ROWS UNBOUNDED PRECEDING) AS reg_enc_marca,
                SUM(CAST(marca AS INT)) OVER (PARTITION BY ciclo ORDER BY event_time ROWS UNBOUNDED PRECEDING) AS marcas_ciclo,
                CASE WHEN DATEDIFF_BIG(SECOND, event_time, fin) > tol_seg THEN 1 ELSE 0 END AS hueco,
-               CASE WHEN EXISTS (SELECT 1 FROM #man m WHERE m.ini < ISNULL(fin, event_time) AND m.fin >= event_time)
+               CASE WHEN EXISTS (SELECT 1 FROM #man m WHERE m.ini < ISNULL(k.fin, k.event_time) AND m.fin >= k.event_time)
                     THEN 1 ELSE 0 END AS mant
         FROM k
     ), e AS (

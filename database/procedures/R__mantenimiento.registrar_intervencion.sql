@@ -12,6 +12,7 @@ GO
 -- Cambios internos: el ultimo dato del equipo sale solo de red.LecturasInversor5Min (dbo.Mediciones no existe en v2; el filtro por motor de la vieja se pierde);
 --   el ciclo del motor es mantenimiento.CiclosMotor clase 'C' (ciclo, inicio, fin; intervencion_num en vez de reiniciado_por). Columnas nuevas de mantenimiento.Intervenciones que aqui quedan NULL:
 --   especialidad, fecha_sugerida_vertex, horas_reales_al_ejecutar, condicion.
+-- Si la orden empieza en o antes de la ultima lectura, marca planta.Equipos.calculo_pendiente_desde / calculo_version (recalculo de estados).
 -- Devuelve: intervencion_num, equipo_num, motor_id, tipo_mantenimiento, fecha_inicio, fecha_fin, reinicia_ciclo, creado_en, clase, estado, prioridad, es_retroactivo, causa_id, paro_id, marca_revisar_apagada.
 -- Requiere R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE mantenimiento.registrar_intervencion;
 -- ============================================================
@@ -123,6 +124,13 @@ BEGIN
          @clase, @numero_sap, @estado, @ubicacion_id, @repuesto_id, @causa_id, @paro_id, @retirado_en, @regreso_en,
          @trabajo_min, @espera_repuesto_min, @origen, @prioridad, @llegada_lugar_en);
     SET @intervencion_num = CAST(SCOPE_IDENTITY() AS INT);
+
+    -- La orden cubre lecturas ya recibidas: los estados se recalculan desde su inicio
+    IF @fecha_inicio <= @ultima
+        UPDATE planta.Equipos
+        SET calculo_pendiente_desde = CASE WHEN calculo_pendiente_desde < @fecha_inicio THEN calculo_pendiente_desde ELSE @fecha_inicio END,
+            calculo_version = ISNULL(calculo_version, 0) + 1
+        WHERE equipo_num = @equipo_num;
 
     IF @paro_id IS NOT NULL
         UPDATE bandeja.Paros SET intervencion_num = @intervencion_num WHERE paro_id = @paro_id AND intervencion_num IS NULL;

@@ -11,6 +11,8 @@ R__planta.planta_por_codigo.sql
 R__produccion.duracion_estimada_horas.sql
 R__produccion.calcular_corrida_en_vivo.sql
 R__produccion.totales_corrida.sql
+R__planta.recalcular_estados_equipo.sql
+R__planta.listar_estados_pendientes.sql
 R__planta.calcular_resumen_diario_caja.sql
 R__planta.calcular_resumen_diario_equipo.sql
 R__planta.ubicacion_cero_vigente_en.sql
