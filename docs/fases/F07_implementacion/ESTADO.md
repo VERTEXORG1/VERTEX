@@ -5,7 +5,18 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (26/12/2026, 34.ª) · tramos con la regla del Dashboard: despliegue; después, mejoras de la auditoría
+## Siguiente conversación (26/12/2026, 35.ª) · V102 desplegada; siguen las mejoras de la auditoría
+**Estado:** los commits `3cec8b5` y `58bd94e` están en GitHub y desplegados en `VERTEX_DEMO` (26/12, 16:10). `VERTEX_REAL` no se tocó.
+**Base:** V102 con sus dos triggers, `recalcular_estados_equipo`, `listar_estados_pendientes`, `resumen_estados`; relleno de 152 equipos en 21 s, 0 errores; resumen del 1 al 12 de diciembre (1.674 filas de equipo, 550 de caja); sección `INSUMOS_GAS` (id 11).
+**Comprobado:** huellas de tramos (T y R) y resúmenes por mes idénticas PC–servidor, 910 tramos de diciembre incluidos, y julio–noviembre iguales a antes del despliegue; procedimientos, vistas, funciones y triggers iguales; `apps/` del servidor igual a `58bd94e`; `/health` conectada; la tarea de 5 min dejó en 0 los 4 equipos pendientes, sin errores.
+**Corregido en local:** `produccion.cambiar_estado_lote` tenía las tildes dañadas en `VERTEX_V2` (aplicado antes sin `-f 65001`); se volvió a aplicar el archivo del repositorio. El servidor estaba bien.
+**nginx:** compresión en `/etc/nginx/sites-available/vertex` (no en `nginx.conf`, compartido con Synerbot). Probada con un JSON de prueba y con el paquete JS; no medida en una respuesta de la API con sesión.
+**Copia previa:** `/var/opt/mssql/backup/VERTEX_DEMO-antes-V102-20261226.bak` (1,26 GB, verificada). El respaldo vigente (local y Drive) sigue siendo el de V101.
+**Despliegues:** sacar el código con `git -c core.autocrlf=false archive`; sin eso los archivos llegan con CRLF y todos parecen distintos.
+**Sin probar:** lo que ya listaba la 34.ª.
+**Sigue, con su propio plan y su «sí»:** mejoras 1 (Ficha) y 2 (Bandeja por páginas) de la 34.ª, detalle en `auditoria_20261226.md`; después, 3 y 4, y la conexión de `Desktop\Proyecto_tanques_glp`.
+
+## (anterior) Siguiente conversación (26/12/2026, 34.ª) · tramos con la regla del Dashboard: despliegue; después, mejoras de la auditoría
 **Estado:** todo en `VERTEX_V2` local. Dos commits locales sin push: `3cec8b5` (punto 34, regla vieja) y el siguiente (regla nueva, V102 nueva, área «Insumos de gas» y auditoría). El servidor no se ha tocado.
 **Decisión del usuario (26/12):** los tramos usan la regla del Dashboard (`series.service.ts`, `construirBloques`): EVENTO solo mientras dura (sin fin, 5 min; FALLA, SOBRECARGA, ALARMA); MANTENIMIENTO de retiro a regreso, sin anuladas. Prioridad: MANTENIMIENTO > EVENTO > SIN_SENAL > ENCENDIDO > APAGADO. El Dashboard muestra SIN_SENAL como APAGADO.
 **Lo que reemplaza de la 33.ª:** ya no hay acumulados ni semilla 'R'. La V102 vieja se borró; `V102__recalculo_por_evento_y_orden.sql` crea dos triggers (`bandeja.TR_EventosInversor_estado_pendiente`, `mantenimiento.TR_Intervenciones_estado_pendiente`) que marcan el recálculo, también con órdenes SAP. `registrar_intervencion` vuelve a su versión anterior. `CK_v2_Bloques_forma` no cambia.
