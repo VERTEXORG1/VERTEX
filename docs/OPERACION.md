@@ -68,6 +68,8 @@
 - **23/12/2026 (F07, commit `bdaecc8`, sin push):** copias por correo y USB desde la consola; backend con `npm ci` y frontend, paquete `index-B0SeRO_C.js`, `/health` con la base conectada.
 - **25/12/2026 (F07, copias de julio a noviembre):** el usuario configuró el correo con `/root/vertex-retencion/configurar_correo.sh` e hizo las copias desde la consola. Los cinco meses quedaron con 5 archivos verificados en Drive, Correo 1, Correo 2 y USB; sin purga. Cada correo tarda ~2 min (dos partes).
   Pantalla de Cierres publicada tres veces ese día (solo frontend, sin reiniciar `vertex`); vigente `index-DFyo2lZt.js`. Memoria tras los envíos: 211 MB, pico 218 MB, 0 reinicios.
+- **26/12/2026 (F07, commit `9507b75`, push `6af4813..9507b75`):** consultas rápidas. En `VERTEX_DEMO`, `graficas.obtener_series_grafica` y `seguridad.listar_auditoria`; solo backend, sin `npm ci`; `/health` con la base conectada.
+  15 consultas comparadas antes y después en el servidor: 0 diferencias (tiempos en `ESTADO.md`, 31.ª). Sin respaldo previo: no toca tablas ni datos; reversa desde git. `VERTEX_REAL` no se tocó.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

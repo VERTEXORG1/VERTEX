@@ -5,8 +5,8 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (26/12/2026, 31.ª) · consultas rápidas: revisión del usuario, commit y despliegue
-**Hecho (26/12, solo local, SIN COMMIT):** estudio de las 68 tablas terminado (`estudio_tablas_20261226/informe_final.md`) y aceleradas las cuatro consultas lentas.
+## Siguiente conversación (26/12/2026, 31.ª) · consultas rápidas desplegadas; sigue el punto 34 liviano
+**Hecho (26/12, commit `9507b75`, push y desplegado en `VERTEX_DEMO` con orden del usuario):** estudio de las 68 tablas terminado (`estudio_tablas_20261226/informe_final.md`) y aceleradas las cuatro consultas lentas.
 **Archivos:** `database/procedures/{R__graficas.obtener_series_grafica,R__seguridad.listar_auditoria}.sql` (aplicados en `VERTEX_V2`), `apps/backend/src/domains/bandeja/bandeja.repository.ts`, `apps/backend/src/domains/equipos/ficha.repository.ts`.
 | Consulta (ms, SQL o repositorio en local, en caliente) | Antes | Ahora |
 |---|---|---|
@@ -21,8 +21,10 @@
 **Con 6 usuarios a la vez (peor caso, gráficas):** planta 12 días 22,8 → 2,5 s; L2 noviembre 7,1 → 1,3 s; planta noviembre 52 → 6–7 s.
 **Ajustes tras la primera verificación:** el bloque de nodos reutilizaba el plan de un CERO para toda la planta (defecto anterior; hubo cortes de 180 s) y ahora calcula su plan en cada llamada; `MAXDOP 2`, el mejor con 6 usuarios. Con poca memoria libre en el PC las consultas hacen fila (`RESOURCE_SEMAPHORE`).
 **Verificado contra la versión anterior, 0 diferencias de datos:** gráficas, versión final (1.138 casos: todos los CEROS, cajas, tramos, líneas y planta), Auditoría (304 casos), Bandeja (20) y Ficha (180: 70 CEROS en noviembre, 16 en jul-dic y dos días). `tsc` 0 errores; pruebas de los cuatro dominios 109/109.
-**Sin probar:** pantallas, servidor, y varios usuarios a la vez en Bandeja, Ficha y Auditoría.
-**Falta:** que el usuario mire las cuatro pantallas; «aprobado» para el commit; despliegue con su «sí». El commit NO incluye los archivos del punto 34 (`domains/retencion/*`, `R__planta.{recalcular_estados_equipo,listar_estados_pendientes}.sql`, `orden_aplicacion.txt`, `rellenar_tramos_mes_abierto.sql`): siguen EN PAUSA. En el servidor se aplican solo los dos procedimientos, uno por uno, no con el guion general.
+**En el servidor (mediana, ms, antes → ahora; 15 consultas, 0 diferencias):** planta 12 días 4.407 → 1.935; L2 noviembre 3.020 → 1.352; planta noviembre 16 variables 51.592 → 6.354; Bandeja jul-dic 3.996 → 2.849; Ficha jul-dic 3.386 → 2.209; Ficha noviembre 574–716 → 236–425; Auditoría 359 → 79. Caja por hora, 5 días: 271 → 393 (única más lenta).
+**Sin probar:** pantallas (las mira el usuario) y varios usuarios a la vez en Bandeja, Ficha y Auditoría. Con 2 núcleos, los periodos largos siguen sobre 1 s en el servidor.
+**Punto 34, decisión pendiente:** hace falta para datos reales (sin él, los minutos encendido/apagado/evento no se calculan). Recomendado: rehacerlo para guardar solo los tramos 'T' (398 filas hoy) sin la clase 'R' (1,55 millones). Los archivos actuales siguen SIN COMMIT y sin aplicar.
+**ESP32:** no hace falta para el punto 34. `captura.repository.ts` envía `@registros` y `red.recibir_lote_ventanas_5min` lo rechaza («formato piloto retirado»); el programa de prueba del ESP32 usa ese formato viejo. Corregir y probar con paquetes simulados antes de conectarlo.
 **Después, cada uno con su «sí»:** 1) limpiar `red.PaquetesRecibidos` a 14 días (hasta ~340 MB); 2) quitar `sistema.EquivalenciasLlaves` y unir `sistema.TareasProgramadas` con `seguridad.Auditoria` (68 → 66 tablas); 3) recepción del ESP32: según el código, el backend envía el formato viejo y el procedimiento lo rechaza (sin probar; antes de conectar equipos reales); 4) rehacer el punto 34 sin depender de la clase R; 5) puntos 35 y 28, y Gráficas.
 
 ## (anterior) Siguiente conversación (25/12/2026, 30.ª) · estudio para reducir tablas y peso de la base
