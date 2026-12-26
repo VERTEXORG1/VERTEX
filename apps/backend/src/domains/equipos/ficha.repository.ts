@@ -237,6 +237,15 @@ JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
 WHERE h.equipo_num = @equipo_num AND h.inversor_num IS NOT NULL
 ORDER BY h.desde DESC`;
 
+// Las lecturas del CERO se leen UNA vez (IX_LectInv5_equipo) a #lx y de ahi salen senales, series y ultimas; solo vive dentro del mismo lote.
+// @instante_min <= @desde, asi que #lx cubre tambien las ultimas lecturas.
+const SQL_CARGA_LECTURAS = `
+SET NOCOUNT ON;
+SELECT equipo_num, instante, inversor_num, atraso_min, seg_marcha, frec_prom_chz, corr_prom_ca, pot_prom_w, temp_motor_prom_dc, bus_dc_prom_v, energia_wh
+INTO #lx FROM red.LecturasInversor5Min WITH (INDEX(IX_LectInv5_equipo), FORCESEEK)
+WHERE equipo_num = @equipo_num AND instante >= @instante_min AND instante <= @hasta;
+CREATE CLUSTERED INDEX ix_lx ON #lx (instante, inversor_num);`;
+
 // Promedios solo de ventanas en marcha (seg_marcha > 0); energia y segundos, suma de todas.
 const SQL_SENALES = `
 SELECT COUNT(*) AS ventanas,
@@ -250,7 +259,7 @@ SELECT COUNT(*) AS ventanas,
        SUM(CASE WHEN l.orden = 1 THEN CAST(l.seg_marcha AS BIGINT) END) AS seg_marcha,
        MAX(x.llegada) AS ultima_llegada
 FROM (SELECT li.*, ROW_NUMBER() OVER (PARTITION BY li.instante ORDER BY li.seg_marcha DESC, li.inversor_num) AS orden
-      FROM red.LecturasInversor5Min li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
+      FROM #lx li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
 CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
 WHERE l.equipo_num = @equipo_num
   AND l.instante >= @instante_min AND l.instante <= @hasta
@@ -261,7 +270,7 @@ const SQL_ULTIMAS = `
 WITH l AS (
   SELECT li.inversor_num, li.instante, li.seg_marcha, li.frec_prom_chz, li.corr_prom_ca, li.pot_prom_w, li.temp_motor_prom_dc,
          ROW_NUMBER() OVER (PARTITION BY li.inversor_num ORDER BY li.instante DESC) AS orden, MAX(li.instante) OVER () AS ultimo
-  FROM red.LecturasInversor5Min li
+  FROM #lx li
   WHERE li.equipo_num = @equipo_num AND li.instante >= @desde AND li.instante <= @hasta
 )
 SELECT l.inversor_num, l.instante, l.seg_marcha, l.frec_prom_chz / 100.0 AS frec_hz, l.corr_prom_ca / 100.0 AS corr_a,
@@ -278,7 +287,7 @@ SELECT y.t,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.temp_motor_prom_dc AS FLOAT) END) / 10.0 AS temp_c,
        SUM(CASE WHEN l.orden = 1 THEN CAST(l.seg_marcha AS INT) END) AS seg_marcha
 FROM (SELECT li.*, ROW_NUMBER() OVER (PARTITION BY li.instante ORDER BY li.seg_marcha DESC, li.inversor_num) AS orden
-      FROM red.LecturasInversor5Min li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
+      FROM #lx li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
 CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
 CROSS APPLY (SELECT ${cubo} AS t) y
 WHERE x.llegada >= @desde AND x.llegada <= @hasta
@@ -292,7 +301,7 @@ SELECT l.inversor_num, y.t,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.pot_prom_w AS FLOAT) END) / 1000.0 AS pot_kw,
        AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.temp_motor_prom_dc AS FLOAT) END) / 10.0 AS temp_c,
        SUM(CAST(l.seg_marcha AS INT)) AS seg_marcha
-FROM red.LecturasInversor5Min l
+FROM #lx l
 CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
 CROSS APPLY (SELECT ${cubo} AS t) y
 WHERE l.equipo_num = @equipo_num
@@ -311,6 +320,16 @@ const SQL_SERIE_MOTOR_HORA = SERIE_MOTOR_SELECT(CUBO_HORA);
 // Plan de mantenimiento; las horas y dias del ciclo al corte salen de domains/mantenimiento (cicloDeCero).
 const SQL_MANT = `
 SELECT TOP 1 c.cada_horas, c.cada_dias FROM mantenimiento.CicloEquipo c WHERE c.equipo_num = @equipo_num`;
+
+/** Un solo lote: carga #lx y devuelve, en este orden, senales, serie, serie por motor y ultimas. */
+const sqlLecturas = (porHora: boolean) =>
+  [
+    SQL_CARGA_LECTURAS,
+    SQL_SENALES,
+    porHora ? SQL_SERIE_HORA : SQL_SERIE_5MIN,
+    porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN,
+    SQL_ULTIMAS,
+  ].join(';\n') + ';\nDROP TABLE #lx;';
 
 // Ultima marcha: instante mas reciente <= hasta con algun inversor en marcha, sin limite inferior (si estuvo apagado todo el periodo, da la anterior).
 const SQL_ULTIMA_MARCHA = `
@@ -333,17 +352,20 @@ ORDER BY r.nombre, h.desde DESC`;
 
 export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, porHora: boolean): Promise<DatosFicha> {
   try {
-    const consulta = async <T>(texto: string, conLecturas = false) => {
+    const peticion = () => {
       const rq = new sql.Request();
       rq.input('equipo_num', sql.SmallInt, cero.equipo_num);
       rq.input('hasta', sql.DateTime2(3), hasta);
-      if (conLecturas) {
-        rq.input('desde', sql.DateTime2(3), desde);
-        rq.input('instante_min', sql.DateTime2(3), new Date(desde.getTime() - MARGEN_ATRASO_MIN * 60_000));
-      }
-      return (await rq.query(texto)).recordset as unknown as T[];
+      return rq;
     };
-    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, senales, serie, mant, orden, comps, ultimas, serieMotor, sondaH, marcha] = await Promise.all([
+    const consulta = async <T>(texto: string) => (await peticion().query(texto)).recordset as unknown as T[];
+    const consultaLecturas = async () => {
+      const rq = peticion();
+      rq.input('desde', sql.DateTime2(3), desde);
+      rq.input('instante_min', sql.DateTime2(3), new Date(desde.getTime() - MARGEN_ATRASO_MIN * 60_000));
+      return (await rq.query(sqlLecturas(porHora))).recordsets as unknown as [FilaSenales[], FilaSerie[], FilaSerieMotor[], FilaUltima[]];
+    };
+    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, lecturas, mant, orden, comps, sondaH, marcha] = await Promise.all([
       consulta<{ rol: string }>(SQL_ROL),
       consulta<FilaMotor>(SQL_MOTORES),
       consulta<FilaSonda>(SQL_SONDAS),
@@ -352,16 +374,14 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       consulta<{ lugar: string | null; desde: Date | null }>(SQL_LUGAR_VIGENTE),
       consulta<FilaLugar>(SQL_LUGAR_HIST),
       consulta<FilaTomaHist>(SQL_TOMA_HIST),
-      consulta<FilaSenales>(SQL_SENALES, true),
-      consulta<FilaSerie>(porHora ? SQL_SERIE_HORA : SQL_SERIE_5MIN, true),
+      consultaLecturas(),
       consulta<FilaMantenimiento>(SQL_MANT),
       consulta<FilaOrden>(SQL_ORDEN),
       consulta<FilaComponente>(SQL_COMPONENTES),
-      consulta<FilaUltima>(SQL_ULTIMAS, true),
-      consulta<FilaSerieMotor>(porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN, true),
       consulta<FilaSondaHist>(SQL_SONDA_HIST),
       consulta<{ instante: Date }>(SQL_ULTIMA_MARCHA),
     ]);
+    const [senales, serie, serieMotor, ultimas] = lecturas;
     return {
       rol: rol[0]?.rol ?? null,
       motores,

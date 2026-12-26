@@ -5,7 +5,47 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (25/12/2026, 29.ª) · cierres con sus cuatro copias
+## Siguiente conversación (26/12/2026, 31.ª) · consultas rápidas: revisión del usuario, commit y despliegue
+**Hecho (26/12, solo local, SIN COMMIT):** estudio de las 68 tablas terminado (`estudio_tablas_20261226/informe_final.md`) y aceleradas las cuatro consultas lentas.
+**Archivos:** `database/procedures/{R__graficas.obtener_series_grafica,R__seguridad.listar_auditoria}.sql` (aplicados en `VERTEX_V2`), `apps/backend/src/domains/bandeja/bandeja.repository.ts`, `apps/backend/src/domains/equipos/ficha.repository.ts`.
+| Consulta (ms, SQL o repositorio en local, en caliente) | Antes | Ahora |
+|---|---|---|
+| Gráfica planta, 12 días, corriente y potencia | 2.352 | ~505 |
+| Gráfica L2, noviembre | 3.575 | ~310 |
+| Gráfica planta, noviembre, las 16 variables del inversor | 12.709 | ~1.650 |
+| Bandeja, julio a diciembre | 1.755 | 1.075 |
+| Ficha, julio a diciembre (CERO-001 / CERO-003) | 1.134 / 2.353 | 657 / 1.146 |
+| Ficha, noviembre (CERO-001 / CERO-003) | 735 / 677 | 155 / 274 |
+| Auditoría, sin filtros | 220 | 46 |
+
+**Con 6 usuarios a la vez (peor caso, gráficas):** planta 12 días 22,8 → 2,5 s; L2 noviembre 7,1 → 1,3 s; planta noviembre 52 → 6–7 s.
+**Ajustes tras la primera verificación:** el bloque de nodos reutilizaba el plan de un CERO para toda la planta (defecto anterior; hubo cortes de 180 s) y ahora calcula su plan en cada llamada; `MAXDOP 2`, el mejor con 6 usuarios. Con poca memoria libre en el PC las consultas hacen fila (`RESOURCE_SEMAPHORE`).
+**Verificado contra la versión anterior, 0 diferencias de datos:** gráficas, versión final (1.138 casos: todos los CEROS, cajas, tramos, líneas y planta), Auditoría (304 casos), Bandeja (20) y Ficha (180: 70 CEROS en noviembre, 16 en jul-dic y dos días). `tsc` 0 errores; pruebas de los cuatro dominios 109/109.
+**Sin probar:** pantallas, servidor, y varios usuarios a la vez en Bandeja, Ficha y Auditoría.
+**Falta:** que el usuario mire las cuatro pantallas; «aprobado» para el commit; despliegue con su «sí». El commit NO incluye los archivos del punto 34 (`domains/retencion/*`, `R__planta.{recalcular_estados_equipo,listar_estados_pendientes}.sql`, `orden_aplicacion.txt`, `rellenar_tramos_mes_abierto.sql`): siguen EN PAUSA. En el servidor se aplican solo los dos procedimientos, uno por uno, no con el guion general.
+**Después, cada uno con su «sí»:** 1) limpiar `red.PaquetesRecibidos` a 14 días (hasta ~340 MB); 2) quitar `sistema.EquivalenciasLlaves` y unir `sistema.TareasProgramadas` con `seguridad.Auditoria` (68 → 66 tablas); 3) recepción del ESP32: según el código, el backend envía el formato viejo y el procedimiento lo rechaza (sin probar; antes de conectar equipos reales); 4) rehacer el punto 34 sin depender de la clase R; 5) puntos 35 y 28, y Gráficas.
+
+## (anterior) Siguiente conversación (25/12/2026, 30.ª) · estudio para reducir tablas y peso de la base
+**Decisión del usuario (25/12):** primero el estudio; el punto 34 (tramos de estado) queda escrito y EN PAUSA. Lo más importante es el tiempo de respuesta: hoy lo más lento son ~2 s, quisiera < 1 s. Ideal suyo: tablas al mínimo (piensa en unas 37; idea, no meta fija).
+**Tarea (aprobada, SOLO LECTURA):** por cada una de las 68 tablas de `VERTEX_V2`: quién la escribe, quién la lee (procedimientos, vistas, funciones, disparadores, backend), filas, MB y si repite información. Medir las pantallas que pasan de 1 s. Entregar una lista: quitar, unir, dejar o cambiar por un índice, con ahorro, riesgo y efecto en los cierres. No se cambia nada: cada cambio va después con su «sí» y se compara en tiempo contra lo de hoy.
+**Agentes:** 2 Sonnet en paralelo (09 base, 08 backend), máx. 30 llamadas cada uno; Opus consolida. ~200 k tokens entre todos.
+**Medido el 25/12 en local:** 68 tablas, 7,53 millones de filas, 937 MB.
+| Tabla | Filas | MB | % |
+|---|---|---|---|
+| `red.LecturasInversor5min` | 3.999.287 | 416 | 44,4 |
+| `red.PaquetesRecibidos` | 16.939 | 342 | 36,5 |
+| `red.LecturasNodo5min` | 1.857.228 | 115 | 12,3 |
+| `planta.BloquesEstado` | 1.555.102 | 35 | 3,7 |
+
+41 tablas tienen entre 1 y 100 filas y 1 está vacía: pesan casi nada.
+**Preguntas del estudio:** 1) `PaquetesRecibidos`: qué guarda, quién lo lee y si se aplica `CRUDO_RETENCION_DIAS` = 14 (sin investigar). 2) `BloquesEstado`: la clase 'R' sale de las lecturas y Equipos calcula los estados en vivo (`planta.resumen_estados`) sin usarla; la 'T' la leen `calcular_resumen_diario_equipo` y `obtener_series_grafica`; ¿se puede reducir o quitar? Los cierres archivan y cuentan la 'R' (`retencion.detalle_filas_mes`, `ejecutar_purga`, `comparar_restauracion`): julio a noviembre están cerrados con sus 4 copias y no se rehacen. 3) `sistema.EquivalenciasLlaves` (3 MB): ¿sigue en uso?
+**Punto 34 en pausa, SIN COMMIT y sin aplicar en ninguna base** (revisado por Opus; solo sintaxis validada): `database/procedures/R__planta.recalcular_estados_equipo.sql`, `R__planta.listar_estados_pendientes.sql`, `orden_aplicacion.txt`, `database/scripts/rellenar_tramos_mes_abierto.sql`, `apps/backend/src/domains/retencion/{tramosEstado.ts,resumenDiario.tarea.ts}` (`tsc` sin errores).
+- No desplegar ni correr el guion de aplicar procedimientos hasta decidir: los crearía. Si el backend local arranca así, solo avisa una vez que falta el procedimiento.
+- Si se retoma: solo diciembre y solo local; guardar antes tramos, ciclos y resumen; medir con 3 equipos; rellenar; recalcular el resumen; otro agente compara contra `resumen_estados` y comprueba julio a noviembre. Faltan pruebas. El servidor, con «sí» aparte.
+**Después del estudio:** lo que se apruebe de él, puntos 34, 35 (la purga puede ejecutarse sola al 80 %) y 28 de `PENDIENTES_MEJORA.md`, y luego Gráficas.
+**No se hace:** cambios en la base, purga, ni nada en `VERTEX_REAL`.
+
+## (anterior) Siguiente conversación (25/12/2026, 29.ª) · cierres con sus cuatro copias
 **Estado:** julio a noviembre con las 4 copias verificadas (Drive, Correo 1, Correo 2, USB) y sin purgar; comprobado en la base del servidor. La purga está habilitada en pantalla (papelera roja): solo con orden expresa del usuario.
 **Pantalla (publicada el 25/12, vista y aprobada por el usuario):** en Cierres mensuales los botones están en el dibujo: «Cerrar mes» (play), cajas de copia y «Purgar detalle» (candado o papelera; pide escribir PURGAR). El avance sale tenue bajo las cajas solo mientras trabaja; los correos se envían sin confirmar. `tsc` 0 errores; Administración 48/48.
 **Archivos:** `apps/frontend/src/modules/pantallas/admin/{Cierres.tsx,cierres.module.css,admin.test.tsx}`.

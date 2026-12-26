@@ -14,6 +14,7 @@ GO
 --   EstadoTramos -> planta.BloquesEstado clase 'T'. CambiosEstado: cambio_id -> cambio_num; la caja sale de ce.caja_num (si es NULL, del inversor).
 --   Paros: detiene_linea -> detiene_sistema, linea_id -> sistema_id. CatalogosValores -> sistema.Catalogos (valor_id -> catalogo_id).
 --   Temporales -> variables de tabla (tempdb Modern_Spanish_CI_AS vs base Latin1_General_CI_AS).
+-- 26/12: LI5 y LN5 se agregan directo por intervalo (antes copiaba cada lectura a @li); @li queda solo como pares (instante, caja) en ambito 'C'. Mismos resultados.
 -- DEPENDENCIAS DIA 3 (tablas aun NO creadas; se usa el nombre destino de ESQUEMA_67_TABLAS.md, se resuelven al ejecutar, el procedimiento compila).
 --   COLUMNAS SUPUESTAS = las viejas con las llaves guid cambiadas a numero; VERIFICAR cuando existan las migraciones de Produccion / Mantenimiento / Costos:
 --   [D3-MANT]  mantenimiento.Intervenciones (intervencion_num, equipo_num, fecha_inicio), mantenimiento.PersonalIntervencion (intervencion_num, horas)  <- IntervencionesMantenimiento.
@@ -127,25 +128,103 @@ BEGIN
     DECLARE @dmax DATETIME2(3) = (SELECT MAX(instante) FROM red.LecturasInversor5Min);
 
     -- ---------- lecturas del inversor (LI5) ----------
-    DECLARE @li TABLE (
-        t DATETIME2(0) NOT NULL, instante DATETIME2(3) NOT NULL, caja_num SMALLINT NOT NULL, planta_num SMALLINT NULL,
-        corr FLOAT, corrp FLOAT, frec FLOAT, fref FLOAT, pot FLOAT, volt FLOAT, busdc FLOAT, par FLOAT, sobre FLOAT, tdis FLOAT,
-        kwh FLOAT, marcha FLOAT, arr FLOAT, anom FLOAT, temp FLOAT, vel FLOAT, cop FLOAT);
-
-    IF EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('corr','corrp','frec','fref','pot','volt','busdc','par','sobre','tdis','kwh','marcha','arr','anom','temp','vel','cop'))
-       OR EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('rssi','recon','cola','mberr','tnodo','bat','perd') AND @ambito = 'C')
+    -- Se agrega directo desde la tabla por intervalo y se despivota el resumen; la operacion de cada columna es la de @cat.
+    -- vel: sin @m_min queda NULL. Un grupo sin valores (NULL) no genera fila en @res.
+    IF EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('corr','corrp','frec','fref','pot','volt','busdc','par','sobre','tdis','kwh','marcha','arr','anom','temp','vel'))
     BEGIN
-        INSERT @li (t, instante, caja_num, planta_num, corr, corrp, frec, fref, pot, volt, busdc, par, sobre, tdis, kwh, marcha, arr, anom, temp, vel)
-        SELECT CASE @agr
+        -- #g y #kw (solo numeros y fechas, sin choque de intercalacion): INSERT en variable de tabla impide el plan en paralelo. MAXDOP 2: con 6 usuarios a la vez rinde mas que 4 u 8.
+        SELECT b.t,
+                   AVG(b.corr) AS corr, MAX(b.corrp) AS corrp, AVG(b.frec) AS frec, AVG(b.fref) AS fref, AVG(b.pot) AS pot,
+                   AVG(b.volt) AS volt, MIN(b.busdc) AS busdc, AVG(b.par) AS par, MAX(b.sobre) AS sobre, MAX(b.tdis) AS tdis,
+                   SUM(b.kwh) AS kwh, SUM(b.marcha) AS marcha, SUM(b.arr) AS arr, AVG(b.anom) AS anom, MAX(b.temp) AS temp,
+                   AVG(b.vel) AS vel
+        INTO #g
+              FROM (SELECT CASE @agr
+                       WHEN 'd' THEN DATEADD(HOUR, 5, CAST(CAST(DATEADD(HOUR, -5, li.instante) AS DATE) AS DATETIME2(0)))
+                       WHEN 'h' THEN DATEADD(HOUR, DATEDIFF(HOUR, @e, li.instante), @e)
+                       ELSE DATEADD(MINUTE, (DATEDIFF(MINUTE, @e, li.instante) / 5) * 5, @e) END AS t,
+                     CAST(li.corr_prom_ca / 100.0 AS FLOAT) AS corr,
+                     CAST(li.corr_pico_arranque_ca / 100.0 AS FLOAT) AS corrp,
+                     CAST(li.frec_prom_chz / 100.0 AS FLOAT) AS frec,
+                     CAST(li.frec_ref_chz / 100.0 AS FLOAT) AS fref,
+                     CAST(li.pot_prom_w / 1000.0 AS FLOAT) AS pot,
+                     CAST(li.volt_sal_prom_dv / 10.0 AS FLOAT) AS volt,
+                     CAST(li.bus_dc_min_v AS FLOAT) AS busdc,
+                     CAST(li.par_prom_dpct / 10.0 AS FLOAT) AS par,
+                     CAST(li.sobrecarga_max_dpct / 10.0 AS FLOAT) AS sobre,
+                     CAST(li.t_disipador_max_c AS FLOAT) AS tdis,
+                     CAST(li.energia_wh / 1000.0 AS FLOAT) AS kwh,
+                     CAST(li.seg_marcha / 60.0 AS FLOAT) AS marcha,
+                     CAST(li.arranques AS FLOAT) AS arr,
+                     CAST(li.anomalia_idx_m / 1000.0 AS FLOAT) AS anom,
+                     CAST(li.temp_motor_max_dc / 10.0 AS FLOAT) AS temp,
+                     CAST(li.frec_prom_chz / 100.0 * @m_min AS FLOAT) AS vel
+                    FROM red.LecturasInversor5Min li
+                    JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
+                    JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+                    JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id
+                    JOIN planta.Secciones se ON se.seccion_id = ln.seccion_id
+                    WHERE li.instante >= @desde AND li.instante < @hasta
+                      AND (   (@ambito = 'C' AND li.equipo_num = @eq_num)
+                           OR (@ambito = 'T' AND li.equipo_num IN (SELECT q.equipo_num FROM planta.Equipos q WHERE q.tramo_id = @tramo_id))
+                           OR (@ambito IN ('K', 'L', 'P') AND cj.caja_num IN (SELECT caja_num FROM @cajas)))) b
+              GROUP BY b.t
+        OPTION (RECOMPILE, MAXDOP 2);
+
+        INSERT @res (t, var_id, valor)
+        SELECT g.t, u.var_id, u.val
+        FROM #g g
+        CROSS APPLY (VALUES ('corr', g.corr), ('corrp', g.corrp), ('frec', g.frec), ('fref', g.fref), ('pot', g.pot), ('volt', g.volt),
+                                  ('busdc', g.busdc), ('par', g.par), ('sobre', g.sobre), ('tdis', g.tdis), ('kwh', g.kwh),
+                                  ('marcha', g.marcha), ('arr', g.arr), ('anom', g.anom), ('temp', g.temp), ('vel', g.vel)) u(var_id, val)
+        JOIN @vars v ON v.var_id = u.var_id
+        WHERE u.val IS NOT NULL;
+    END
+
+    -- Costo de energia: kWh x tarifa vigente de la planta (franja UNICA) a la fecha Colombia de la lectura; sin tarifa = NULL y no suma.
+    -- Se suman antes los kWh por (intervalo, fecha Colombia, planta) y luego se aplica la tarifa.
+    IF EXISTS (SELECT 1 FROM @vars WHERE var_id = 'cop')
+    BEGIN
+        DECLARE @franja SMALLINT = (SELECT TOP (1) catalogo_id FROM sistema.Catalogos WHERE catalogo = 'FRANJA_TARIFA' AND codigo = 'UNICA');
+
+        SELECT b.t, b.fecha, b.planta_num, SUM(b.kwh) AS kwh
+        INTO #kw
+        FROM (SELECT CASE @agr
                  WHEN 'd' THEN DATEADD(HOUR, 5, CAST(CAST(DATEADD(HOUR, -5, li.instante) AS DATE) AS DATETIME2(0)))
                  WHEN 'h' THEN DATEADD(HOUR, DATEDIFF(HOUR, @e, li.instante), @e)
-                 ELSE DATEADD(MINUTE, (DATEDIFF(MINUTE, @e, li.instante) / 5) * 5, @e) END,
-               li.instante, cj.caja_num, se.planta_num,
-               li.corr_prom_ca / 100.0, li.corr_pico_arranque_ca / 100.0, li.frec_prom_chz / 100.0, li.frec_ref_chz / 100.0,
-               li.pot_prom_w / 1000.0, li.volt_sal_prom_dv / 10.0, li.bus_dc_min_v, li.par_prom_dpct / 10.0,
-               li.sobrecarga_max_dpct / 10.0, li.t_disipador_max_c, li.energia_wh / 1000.0, li.seg_marcha / 60.0, li.arranques,
-               li.anomalia_idx_m / 1000.0, li.temp_motor_max_dc / 10.0,
-               CASE WHEN @m_min IS NULL THEN NULL ELSE li.frec_prom_chz / 100.0 * @m_min END
+                 ELSE DATEADD(MINUTE, (DATEDIFF(MINUTE, @e, li.instante) / 5) * 5, @e) END AS t,
+               CAST(DATEADD(HOUR, -5, li.instante) AS DATE) AS fecha, se.planta_num,
+               CAST(li.energia_wh / 1000.0 AS FLOAT) AS kwh
+              FROM red.LecturasInversor5Min li
+              JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
+              JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
+              JOIN planta.Sistemas ln ON ln.sistema_id = cj.sistema_id
+              JOIN planta.Secciones se ON se.seccion_id = ln.seccion_id
+              WHERE li.instante >= @desde AND li.instante < @hasta
+                AND (   (@ambito = 'C' AND li.equipo_num = @eq_num)
+                     OR (@ambito = 'T' AND li.equipo_num IN (SELECT q.equipo_num FROM planta.Equipos q WHERE q.tramo_id = @tramo_id))
+                     OR (@ambito IN ('K', 'L', 'P') AND cj.caja_num IN (SELECT caja_num FROM @cajas)))) b
+        GROUP BY b.t, b.fecha, b.planta_num
+        OPTION (RECOMPILE, MAXDOP 2);
+
+        INSERT @res (t, var_id, valor)
+        SELECT k.t, 'cop', SUM(k.kwh * tf.cop_kwh)
+        FROM #kw k
+        CROSS APPLY (SELECT TOP (1) te.cop_kwh FROM energia.CostosUnitarios te                -- [D3-COST] antes TarifasEnergia
+                     WHERE te.planta_num = k.planta_num AND te.franja_catalogo_id = @franja
+                       AND te.desde <= k.fecha AND (te.hasta IS NULL OR te.hasta >= k.fecha)
+                     ORDER BY te.desde DESC) tf
+        GROUP BY k.t
+        HAVING SUM(k.kwh * tf.cop_kwh) IS NOT NULL
+        OPTION (RECOMPILE);
+    END
+
+    -- Solo ambito C: pares (instante, caja) del CERO para nodos y ventanas perdidas (se usan con EXISTS, duplicados inofensivos)
+    DECLARE @li TABLE (instante DATETIME2(3) NOT NULL, caja_num SMALLINT NOT NULL, INDEX ix_li CLUSTERED (instante, caja_num));
+    IF @ambito = 'C' AND EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('rssi','recon','cola','mberr','tnodo','bat','perd'))
+    BEGIN
+        INSERT @li (instante, caja_num)
+        SELECT li.instante, cj.caja_num
         FROM red.LecturasInversor5Min li
         JOIN red.Inversores iv ON iv.inversor_num = li.inversor_num
         JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
@@ -156,58 +235,33 @@ BEGIN
                OR (@ambito = 'T' AND li.equipo_num IN (SELECT q.equipo_num FROM planta.Equipos q WHERE q.tramo_id = @tramo_id))
                OR (@ambito IN ('K', 'L', 'P') AND cj.caja_num IN (SELECT caja_num FROM @cajas)))
         OPTION (RECOMPILE);
-
-        -- Costo de energia: kWh x tarifa vigente de la planta (franja UNICA) a la fecha Colombia de la lectura; sin tarifa = NULL
-        IF EXISTS (SELECT 1 FROM @vars WHERE var_id = 'cop')
-        BEGIN
-            DECLARE @franja SMALLINT = (SELECT TOP (1) catalogo_id FROM sistema.Catalogos WHERE catalogo = 'FRANJA_TARIFA' AND codigo = 'UNICA');
-            UPDATE l SET cop = l.kwh * tf.cop_kwh
-            FROM @li l
-            CROSS APPLY (SELECT TOP (1) te.cop_kwh FROM energia.CostosUnitarios te            -- [D3-COST] antes TarifasEnergia
-                         WHERE te.planta_num = l.planta_num AND te.franja_catalogo_id = @franja
-                           AND te.desde <= CAST(DATEADD(HOUR, -5, l.instante) AS DATE)
-                           AND (te.hasta IS NULL OR te.hasta >= CAST(DATEADD(HOUR, -5, l.instante) AS DATE))
-                         ORDER BY te.desde DESC) tf;
-        END
-
-        INSERT @res (t, var_id, valor)
-        SELECT x.t, x.var_id,
-               CASE v.op WHEN 'sum' THEN SUM(x.val) WHEN 'avg' THEN AVG(x.val) WHEN 'max' THEN MAX(x.val) WHEN 'min' THEN MIN(x.val) END
-        FROM (SELECT l.t, u.var_id, u.val
-              FROM @li l
-              CROSS APPLY (VALUES ('corr', l.corr), ('corrp', l.corrp), ('frec', l.frec), ('fref', l.fref), ('pot', l.pot), ('volt', l.volt),
-                                  ('busdc', l.busdc), ('par', l.par), ('sobre', l.sobre), ('tdis', l.tdis), ('kwh', l.kwh), ('marcha', l.marcha),
-                                  ('arr', l.arr), ('anom', l.anom), ('temp', l.temp), ('vel', l.vel), ('cop', l.cop)) u(var_id, val)) x
-        JOIN @vars v ON v.var_id = x.var_id
-        WHERE x.val IS NOT NULL
-        GROUP BY x.t, x.var_id, v.op;
     END
 
     -- ---------- nodos (LN5): el nodo es la caja ----------
     IF @ambito <> 'T' AND EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('rssi','recon','cola','mberr','tnodo','bat'))
     BEGIN
-        DECLARE @ln TABLE (t DATETIME2(0) NOT NULL, rssi FLOAT, recon FLOAT, cola FLOAT, mberr FLOAT, tnodo FLOAT, bat FLOAT);
-        INSERT @ln (t, rssi, recon, cola, mberr, tnodo, bat)
-        SELECT CASE @agr
+        -- Se agrega directo a #n (plan propio por llamada); con @ln el plan de un CERO se reutilizaba para toda la planta.
+        SELECT b.t, AVG(b.rssi) AS rssi, SUM(b.recon) AS recon, MAX(b.cola) AS cola, SUM(b.mberr) AS mberr, AVG(b.tnodo) AS tnodo, AVG(b.bat) AS bat
+        INTO #n
+        FROM (SELECT CASE @agr
                  WHEN 'd' THEN DATEADD(HOUR, 5, CAST(CAST(DATEADD(HOUR, -5, r.instante) AS DATE) AS DATETIME2(0)))
                  WHEN 'h' THEN DATEADD(HOUR, DATEDIFF(HOUR, @e, r.instante), @e)
-                 ELSE DATEADD(MINUTE, (DATEDIFF(MINUTE, @e, r.instante) / 5) * 5, @e) END,
-               r.rssi_prom_dbm, r.reconexiones, r.cola, r.modbus_errores, r.t_nodo_c, r.bateria_pct
-        FROM red.LecturasNodo5Min r
-        WHERE r.instante >= @desde AND r.instante < @hasta
-          AND (   (@ambito = 'C' AND EXISTS (SELECT 1 FROM @li l WHERE l.instante = r.instante AND l.caja_num = r.caja_num))
-               OR (@ambito <> 'C' AND r.caja_num IN (SELECT caja_num FROM @cajas)))
-        OPTION (RECOMPILE);
+                 ELSE DATEADD(MINUTE, (DATEDIFF(MINUTE, @e, r.instante) / 5) * 5, @e) END AS t,
+               CAST(r.rssi_prom_dbm AS FLOAT) AS rssi, CAST(r.reconexiones AS FLOAT) AS recon, CAST(r.cola AS FLOAT) AS cola,
+               CAST(r.modbus_errores AS FLOAT) AS mberr, CAST(r.t_nodo_c AS FLOAT) AS tnodo, CAST(r.bateria_pct AS FLOAT) AS bat
+              FROM red.LecturasNodo5Min r
+              WHERE r.instante >= @desde AND r.instante < @hasta
+                AND (   (@ambito = 'C' AND EXISTS (SELECT 1 FROM @li l WHERE l.instante = r.instante AND l.caja_num = r.caja_num))
+                     OR (@ambito <> 'C' AND r.caja_num IN (SELECT caja_num FROM @cajas)))) b
+        GROUP BY b.t
+        OPTION (RECOMPILE, MAXDOP 2);
 
         INSERT @res (t, var_id, valor)
-        SELECT x.t, x.var_id,
-               CASE v.op WHEN 'sum' THEN SUM(x.val) WHEN 'avg' THEN AVG(x.val) WHEN 'max' THEN MAX(x.val) END
-        FROM (SELECT l.t, u.var_id, u.val
-              FROM @ln l
-              CROSS APPLY (VALUES ('rssi', l.rssi), ('recon', l.recon), ('cola', l.cola), ('mberr', l.mberr), ('tnodo', l.tnodo), ('bat', l.bat)) u(var_id, val)) x
-        JOIN @vars v ON v.var_id = x.var_id
-        WHERE x.val IS NOT NULL
-        GROUP BY x.t, x.var_id, v.op;
+        SELECT g.t, u.var_id, u.val
+        FROM #n g
+        CROSS APPLY (VALUES ('rssi', g.rssi), ('recon', g.recon), ('cola', g.cola), ('mberr', g.mberr), ('tnodo', g.tnodo), ('bat', g.bat)) u(var_id, val)
+        JOIN @vars v ON v.var_id = u.var_id
+        WHERE u.val IS NOT NULL;
     END
 
     -- Ventanas perdidas: esperadas (1 por caja activa cada 5 min) - recibidas. Solo hasta la ultima ventana recibida de la tabla.

@@ -91,23 +91,49 @@ const EXPR_METRICA: Record<Exclude<MetricaSerie, 'nodo'>, string> = {
   temp: 'CAST(l.temp_motor_prom_dc AS FLOAT) / 10.0',
 };
 
-/** Rol, lote, precio y datos de costo del instante X (alias de la fila base: eq, f, ln). */
-const apply = (x: string) => `
+/**
+ * Lotes, corridas y precios PRIMERA copiados a #temp antes de cruzar, para las consultas de muchas filas (eventos y sobrecargas).
+ * Va en el mismo lote que la consulta. Las demas fuentes leen las tablas directamente.
+ */
+const PRECARGA_COSTO = `
+SET NOCOUNT ON;
+SELECT pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pl.sistema_id, pl.inicio_real, pl.fin_real, pp.nombre AS producto, pf.codigo AS formato
+INTO #lt
+FROM produccion.Lotes pl
+LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
+LEFT JOIN produccion.Formatos pf ON pf.formato_id = pl.formato_id
+WHERE pl.inicio_real IS NOT NULL;
+CREATE CLUSTERED INDEX ix_lt ON #lt (sistema_id, inicio_real);
+SELECT lote_id, inicio_real, piezas_prom, area_m2 INTO #tc FROM produccion.CorridasLote;
+CREATE CLUSTERED INDEX ix_tc ON #tc (lote_id, inicio_real);
+SELECT pr.producto_id, pr.formato_id, pr.desde, pr.hasta, pr.cop_m2 INTO #pc
+FROM produccion.PreciosProducto pr
+JOIN sistema.Catalogos cq ON cq.catalogo_id = pr.calidad_catalogo_id AND cq.catalogo = 'CALIDAD_PRODUCTO' AND cq.codigo = 'PRIMERA';
+CREATE CLUSTERED INDEX ix_pc ON #pc (producto_id, desde);
+`;
+
+const LOTES = `(SELECT pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pl.sistema_id, pl.inicio_real, pl.fin_real, pp.nombre AS producto, pf.codigo AS formato
+             FROM produccion.Lotes pl
+             LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
+             LEFT JOIN produccion.Formatos pf ON pf.formato_id = pl.formato_id)`;
+const PRECIOS = `(SELECT pr.producto_id, pr.formato_id, pr.desde, pr.hasta, pr.cop_m2
+             FROM produccion.PreciosProducto pr
+             JOIN sistema.Catalogos cq ON cq.catalogo_id = pr.calidad_catalogo_id AND cq.catalogo = 'CALIDAD_PRODUCTO' AND cq.codigo = 'PRIMERA')`;
+
+/** Rol, lote, precio y datos de costo del instante X (alias de la fila base: eq, f, ln). `precargado` = usa las #temp de PRECARGA_COSTO. */
+const apply = (x: string, precargado = false) => `
 OUTER APPLY (SELECT TOP 1 r.rol FROM planta.AsignacionesEquipo r
              WHERE r.equipo_num = COALESCE(eq.equipo_num, g.equipo_num_asignado) AND r.rol IS NOT NULL AND r.desde <= ${x} AND (r.hasta IS NULL OR r.hasta > ${x})
              ORDER BY r.desde DESC) rl
-OUTER APPLY (SELECT TOP 1 pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pp.nombre AS producto, pf.codigo AS formato
-             FROM produccion.Lotes pl
-             LEFT JOIN produccion.Productos pp ON pp.producto_id = pl.producto_id
-             LEFT JOIN produccion.Formatos pf ON pf.formato_id = pl.formato_id
+OUTER APPLY (SELECT TOP 1 pl.lote_id, pl.codigo, pl.producto_id, pl.formato_id, pl.producto, pl.formato
+             FROM ${precargado ? '#lt' : LOTES} pl
              WHERE pl.sistema_id = ln.sistema_id AND pl.inicio_real IS NOT NULL
                AND pl.inicio_real <= ${x} AND (pl.fin_real IS NULL OR pl.fin_real >= ${x})
              ORDER BY pl.inicio_real DESC) lt
-OUTER APPLY (SELECT TOP 1 tr.piezas_prom, tr.area_m2 FROM produccion.CorridasLote tr
+OUTER APPLY (SELECT TOP 1 tr.piezas_prom, tr.area_m2 FROM ${precargado ? '#tc' : 'produccion.CorridasLote'} tr
              WHERE tr.lote_id = lt.lote_id AND tr.inicio_real <= ${x}
              ORDER BY tr.inicio_real DESC) tc
-OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM produccion.PreciosProducto pr
-             JOIN sistema.Catalogos cq ON cq.catalogo_id = pr.calidad_catalogo_id AND cq.catalogo = 'CALIDAD_PRODUCTO' AND cq.codigo = 'PRIMERA'
+OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM ${precargado ? '#pc' : PRECIOS} pr
              WHERE pr.producto_id = lt.producto_id AND (pr.formato_id IS NULL OR pr.formato_id = lt.formato_id)
                AND pr.desde <= CAST(${x} AS DATE) AND (pr.hasta IS NULL OR pr.hasta >= CAST(${x} AS DATE))
              ORDER BY pr.desde DESC) pc`;
@@ -182,7 +208,7 @@ const COMUNES = `
        tc.piezas_prom AS piezas_min, tc.area_m2`;
 
 /** Eventos del inversor; `base` y `extra` permiten usar la misma consulta sobre las sobrecargas ya agrupadas. */
-const eventoInversor = (donde: string, base = 'bandeja.EventosInversor', extra = '', agrupada = false): string => `
+const eventoInversor = (donde: string, base = 'bandeja.EventosInversor', extra = '', agrupada = false, precargado = false): string => `
 SELECT 'EVENTO_INVERSOR' AS origen, CONVERT(VARCHAR(36), e.evento_id) AS clave, e.instante AS instante, e.fin AS fin,
        e.tipo AS tipo_raw, CAST(NULL AS VARCHAR(12)) AS estado_raw,
        CAST(${agrupada ? 'ISNULL(e.todos_cerrados, 0)' : `CASE WHEN g.estado IN ${ESTADOS_CERRADOS} THEN 1 ELSE 0 END`} AS BIT) AS resuelto,
@@ -197,7 +223,7 @@ LEFT JOIN red.CodigosFallaInversor cf ON cf.codigo_falla_id = e.codigo_falla_id
 LEFT JOIN sistema.Catalogos mv ON mv.catalogo_id = e.motivo_valor_id
 LEFT JOIN #f f ON f.k = e.evento_id
 LEFT JOIN planta.Sistemas ln ON ln.sistema_id = f.sistema_id
-${apply('e.instante')}
+${apply('e.instante', precargado)}
 WHERE e.tipo <> 'POSTURA' AND ${donde}`;
 
 /** Texto de cada fuente; `donde` = filtro sobre la tabla base (periodo o clave). Linea se filtra afuera. */
@@ -361,9 +387,13 @@ export async function listarCasos(
 ): Promise<FilaCaso[]> {
   try {
     const consultas = [
-      ...ORIGENES.map((o) => ({ donde: PERIODO[o], texto: FUENTES[o], antes: (d: string) => previa(o, d), cero: filtroCero(...CLAVE_CERO[o]) })),
-      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, '#s', EXTRA_SOBRECARGA, true), agrupada: true, cero: filtroCero(...CLAVE_CERO.EVENTO_INVERSOR),
-        antes: (d: string) => `SET NOCOUNT ON;\nSELECT q.* INTO #s FROM ${SOBRECARGAS_AGRUPADAS} q;${previaConexion({ ...BASES.EVENTO_INVERSOR!, tabla: '#s' }, d)}` },
+      ...ORIGENES.map((o) => ({
+        donde: PERIODO[o],
+        // Eventos del inversor es la fuente grande: lleva lotes, corridas y precios precargados
+        texto: o === 'EVENTO_INVERSOR' ? (d: string) => eventoInversor(d, undefined, '', false, true) : FUENTES[o],
+        antes: (d: string) => (o === 'EVENTO_INVERSOR' ? PRECARGA_COSTO : '') + previa(o, d), cero: filtroCero(...CLAVE_CERO[o]) })),
+      { donde: 'e.evento_id IS NOT NULL', texto: (d: string) => eventoInversor(d, '#s', EXTRA_SOBRECARGA, true, true), agrupada: true, cero: filtroCero(...CLAVE_CERO.EVENTO_INVERSOR),
+        antes: (d: string) => `${PRECARGA_COSTO}SELECT q.* INTO #s FROM ${SOBRECARGAS_AGRUPADAS} q;${previaConexion({ ...BASES.EVENTO_INVERSOR!, tabla: '#s' }, d)}` },
     ];
     const resultados = await Promise.all(
       consultas.map(async (c) => {

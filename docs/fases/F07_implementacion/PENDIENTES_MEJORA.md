@@ -4,7 +4,7 @@ Decisión del usuario (10/12/2026): seguir avanzando y dejar las mejoras para el
 al terminar el avance se toman uno por uno.
 
 **Depurada el 25/12/2026** contra el código y la base local (solo lectura): 9 puntos cerrados, 8 vigentes, 4 sin confirmar y 2 nuevos (34 y 35).
-Orden recomendado: 34, 35, 28 y después Gráficas.
+Orden (26/12): estudio de tablas hecho; lo que sigue está en `ESTADO.md`, 31.ª.
 
 | # | Fecha | Dónde | Qué mejorar | Origen |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ Orden recomendado: 34, 35, 28 y después Gráficas.
 | 31 | 13/12 | (CERRADO 25/12: V101 retiró ese cálculo; sigue en el punto 34) Cálculo de estados › tramos T al recalcular | Al recalcular con @completo=1 cambia el número de tramos T (equipo 154: 35 → 1; 155: 43 → 59), igual en el viejo y en v2: la clasificación de tramos no es estable entre el cálculo incremental y el completo. Revisar la regla. | Verificador v2 13/12 |
 | 32 | 13/12 | (CERRADO 25/12: la base vieja se borró: no hay con qué comparar) cambios_estado_listar v2 | Con @limite=5 la vieja devuelve 96 líneas y la v2 160 (probable historial con LECT_SIN_IDENT y EventosRed); confirmar al pasar el backend el día 4. | Verificador v2 13/12 |
 | 33 | 18/12 | (CERRADO 25/12: queda una sola vista, `planta.EquipoUbicacionVigente`) Vistas de ubicación vigente | `EquipoLugarVigente` y `UbicacionCeroVigente` responden lo mismo (dónde está cada CERO: sonda → baliza → anotación → disponibles) por caminos distintos. Decidido 17/12: en el cambio de nombres solo se renombran; después dejar una sola. | Nombres claros (17/12) |
-| 34 | 25/12 | (VIGENTE, prioridad 1) Tramos de estado, `planta.BloquesEstado` | V101 retiró `planta.recalcular_estados_equipo`, el único procedimiento que llenaba la tabla (la app ya no lo llamaba). La leen `planta.calcular_resumen_diario_equipo` y `graficas.obtener_series_grafica`. La demo conserva sus tramos; con datos reales no se crearían nuevos. Decidir cómo se calculan (el procedimiento está en git, `7793d82`). | Depuración 25/12 |
+| 34 | 25/12 | (EN PAUSA 25/12: escrito sin aplicar; primero el estudio de tablas, ver `ESTADO.md`, 30.ª) Tramos de estado, `planta.BloquesEstado` | V101 retiró `planta.recalcular_estados_equipo`, el único procedimiento que llenaba la tabla (la app ya no lo llamaba). La leen `planta.calcular_resumen_diario_equipo` y `graficas.obtener_series_grafica`. La demo conserva sus tramos; con datos reales no se crearían nuevos. Decidir cómo se calculan (el procedimiento está en git, `7793d82`). | Depuración 25/12 |
 | 35 | 25/12 | (VIGENTE, prioridad 2) Purga automática, `tareaDiaria` (`admin-espacio.service.ts`) | Al arrancar y cada 24 h purga los meses ARCHIVADOS con sus cuatro copias si el espacio llega a `retencion_umbral_pct` (80 %; servidor en 11,6 % el 25/12, siempre omitida). Choca con «purga solo con orden expresa»: quitarla de la tarea y dejar solo el botón. | Depuración 25/12 |
 
 ## Día 5 frontend v2 (13/12/2026, 32.ª) — decidir al final
