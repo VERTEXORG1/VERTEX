@@ -123,11 +123,11 @@ describe('pestañas según permisos (contrato por perfil)', () => {
   const OP = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'PRODUCCION', 'ENERGIA', 'RED'];
   const TODO = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENTO', 'PRODUCCION', 'ENERGIA', 'RED', 'GRAFICAS'];
   const PERFILES: { perfil: string; ver: string[]; editar: string[]; texto: string[] }[] = [
-    { perfil: 'TECNICO_OPERATIVO', ver: OP, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Producción', 'Energía y costos', 'Red y nodos'] },
-    { perfil: 'TECNICO', ver: [...OP, 'MANTENIMIENTO', 'BANDEJA'], editar: ['BANDEJA'], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos'] },
-    { perfil: 'ING_MANTENIMIENTO', ver: TODO, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
-    { perfil: 'DIRECTOR_PRODUCCION', ver: ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'ENERGIA', 'RED', 'GRAFICAS', 'BANDEJA', 'PRODUCCION'], editar: ['PRODUCCION'], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
-    { perfil: 'GERENTE', ver: TODO, editar: [], texto: ['Dashboard', 'Planta', 'Equipos', 'Bandeja', 'Mantenimiento', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+    { perfil: 'TECNICO_OPERATIVO', ver: OP, editar: [], texto: ['Dashboard', 'Equipos', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos'] },
+    { perfil: 'TECNICO', ver: [...OP, 'MANTENIMIENTO', 'BANDEJA'], editar: ['BANDEJA'], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Mantenimiento', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos'] },
+    { perfil: 'ING_MANTENIMIENTO', ver: TODO, editar: [], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Mantenimiento', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+    { perfil: 'DIRECTOR_PRODUCCION', ver: ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'ENERGIA', 'RED', 'GRAFICAS', 'BANDEJA', 'PRODUCCION'], editar: ['PRODUCCION'], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
+    { perfil: 'GERENTE', ver: TODO, editar: [], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Mantenimiento', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
   ];
   const con = (ver: string[], editar: string[] = []) => {
     const niveles = Object.fromEntries(PEST.map((p) => [p, editar.includes(p) ? 'EDITAR' : ver.includes(p) ? 'VER' : 'NO'])) as never;

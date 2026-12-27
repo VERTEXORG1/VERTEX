@@ -32,13 +32,13 @@ import './claro.css';
 
 export type ClavePestana = 'planta' | 'dash' | 'equipos' | 'graf' | 'bandeja' | 'mant' | 'prod' | 'energia' | 'red' | 'admin';
 
-/** Orden y nombres del boceto C3 (las teclas 1–9 siguen este orden; Administración va al final, con ⚙) */
+/** Nombres del boceto C3; Planta va antes de Producción desde el 27/12/2026 (las teclas 1–9 siguen este orden; Administración va al final, con ⚙) */
 export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
   { clave: 'dash', num: '01', texto: 'Dashboard' },
-  { clave: 'planta', num: '02', texto: 'Planta' },
-  { clave: 'equipos', num: '03', texto: 'Equipos' },
-  { clave: 'bandeja', num: '04', texto: 'Bandeja' },
-  { clave: 'mant', num: '05', texto: 'Mantenimiento' },
+  { clave: 'equipos', num: '02', texto: 'Equipos' },
+  { clave: 'bandeja', num: '03', texto: 'Bandeja' },
+  { clave: 'mant', num: '04', texto: 'Mantenimiento' },
+  { clave: 'planta', num: '05', texto: 'Planta' },
   { clave: 'prod', num: '06', texto: 'Producción' },
   { clave: 'energia', num: '07', texto: 'Energía y costos' },
   { clave: 'red', num: '08', texto: 'Red y nodos' },

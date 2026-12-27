@@ -183,7 +183,7 @@ describe('PantallasPage: teclado y carga', () => {
     expect((await screen.findAllByText('Línea 2')).length).toBeGreaterThan(0);
     // Entrada en Dashboard
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Dashboard');
-    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '2' });
     expect(document.querySelector('[aria-current="page"]')!.textContent).toBe('Equipos');
     expect(screen.getByText('Selecciona un equipo')).toBeTruthy();
     fireEvent.click(nodo('Línea 1'));
@@ -343,7 +343,7 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
   it('Equipos entra con la fecha y la línea del árbol, y con el primer CERO que trabajó ya elegido', async () => {
     await arrancarEq();
     fireEvent.click(nodo('Línea 1'));
-    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '2' });
     const caja = await screen.findByTestId('caja-equipo');
     expect(fechasBtn().textContent).toBe('Julio 1 al 31');
     expect(caja.textContent).toContain('Línea 1');
@@ -375,7 +375,7 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
   it('el calendario de Equipos elige un rango de varios meses y, al cambiar de pestaña, pasa a ser la fecha común', async () => {
     await arrancarEq();
     fireEvent.click(nodo('Línea 1'));
-    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '2' });
     await equipoBtn();
     fireEvent.click(fechasBtn());
     fireEvent.click(dia(1));
@@ -386,14 +386,14 @@ describe('PantallasPage: pestaña Equipos con el contenedor de fechas › línea
     expect(screen.queryByText(/solo en esta pestaña/)).toBeNull();
     fireEvent.keyDown(window, { key: '7' });
     await waitFor(() => expect(screen.queryByTestId('caja-equipo')).toBeNull());
-    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '2' });
     await waitFor(() => expect(fechasBtn().textContent).toBe('01/07 al 12/08/2026'));
   });
 
   it('en Equipos se puede pasar de CERO a Tramo (sin ficha) y volver a CERO', async () => {
     await arrancarEq();
     fireEvent.click(nodo('Línea 1'));
-    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '2' });
     fireEvent.click(await equipoBtn());
     fireEvent.click(within(screen.getByRole('group', { name: 'Tipo de equipo' })).getByRole('button', { name: /Tramo/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /elegido: Tramo 1/ })).toBeTruthy());

@@ -5,7 +5,21 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (26/12/2026, 35.ª) · V102 desplegada; siguen las mejoras de la auditoría
+## Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida, en local; falta commit y despliegue
+**Hecho en `VERTEX_V2` y en el código local, sin commit:** V103 (índice `IX_LectInv5_equipo` con frecuencia, potencia y bus DC, 81 → 97 MB) y `ficha.repository.ts` (un solo agrupado; las últimas lecturas solo miran los 15 min finales).
+| Ficha, ms en local (mediana) | Antes | Ahora |
+|---|---|---|
+| CERO-003, julio a diciembre | 1.116 | 545 |
+| CERO-001, julio a diciembre | 539 | 243 |
+| CERO-003 / CERO-001, noviembre | 276 / 145 | 138 / 106 |
+| CERO-003, una semana / un día | 79 / 34 | 64 / 21 |
+
+**Verificado:** 190 equipos en 4 periodos (760 casos), 0 diferencias con la versión anterior; Energía, Producción y Periodo, mismos datos y no más lentos (9 casos); `tsc` 0 errores; pruebas de `equipos` 20/20.
+**Sin probar:** tiempos en el servidor y varios usuarios a la vez.
+**Despliegue (con su «sí»):** commit y push; respaldo de `VERTEX_DEMO`; V103 (en Express bloquea las escrituras de lecturas mientras crea el índice; en el PC tardó 14 s); backend; comprobar 0 diferencias y tiempos.
+**Sigue, con su propio plan:** Bandeja por páginas (mejora 2 de la 34.ª).
+
+## (anterior) Siguiente conversación (26/12/2026, 35.ª) · V102 desplegada; siguen las mejoras de la auditoría
 **Estado:** los commits `3cec8b5` y `58bd94e` están en GitHub y desplegados en `VERTEX_DEMO` (26/12, 16:10). `VERTEX_REAL` no se tocó.
 **Base:** V102 con sus dos triggers, `recalcular_estados_equipo`, `listar_estados_pendientes`, `resumen_estados`; relleno de 152 equipos en 21 s, 0 errores; resumen del 1 al 12 de diciembre (1.674 filas de equipo, 550 de caja); sección `INSUMOS_GAS` (id 11).
 **Comprobado:** huellas de tramos (T y R) y resúmenes por mes idénticas PC–servidor, 910 tramos de diciembre incluidos, y julio–noviembre iguales a antes del despliegue; procedimientos, vistas, funciones y triggers iguales; `apps/` del servidor igual a `58bd94e`; `/health` conectada; la tarea de 5 min dejó en 0 los 4 equipos pendientes, sin errores.

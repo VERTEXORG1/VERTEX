@@ -269,67 +269,74 @@ WHERE l.equipo_num = @equipo_num
 const SQL_ULTIMAS = `
 WITH l AS (
   SELECT li.inversor_num, li.instante, li.seg_marcha, li.frec_prom_chz, li.corr_prom_ca, li.pot_prom_w, li.temp_motor_prom_dc,
-         ROW_NUMBER() OVER (PARTITION BY li.inversor_num ORDER BY li.instante DESC) AS orden, MAX(li.instante) OVER () AS ultimo
+         ROW_NUMBER() OVER (PARTITION BY li.inversor_num ORDER BY li.instante DESC) AS orden
   FROM #lx li
-  WHERE li.equipo_num = @equipo_num AND li.instante >= @desde AND li.instante <= @hasta
+  WHERE li.instante >= @desde AND li.instante <= @hasta
+    AND li.instante >= DATEADD(MINUTE, -15, (SELECT MAX(u.instante) FROM #lx u WHERE u.instante >= @desde AND u.instante <= @hasta))
 )
 SELECT l.inversor_num, l.instante, l.seg_marcha, l.frec_prom_chz / 100.0 AS frec_hz, l.corr_prom_ca / 100.0 AS corr_a,
        l.pot_prom_w / 1000.0 AS pot_kw, l.temp_motor_prom_dc / 10.0 AS temp_c
-FROM l WHERE l.orden = 1 AND l.instante >= DATEADD(MINUTE, -15, l.ultimo)
+FROM l WHERE l.orden = 1
 ORDER BY l.inversor_num`;
 
-// Serie de la maquina: promedios de los motores; segundos de marcha una vez por instante (doble motor: el que mas marcho).
-const SERIE_SELECT = (cubo: string) => `
-SELECT y.t,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_prom_chz AS FLOAT) END) / 100.0 AS frec_hz,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.corr_prom_ca AS FLOAT) END) / 100.0 AS corr_a,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.pot_prom_w AS FLOAT) END) / 1000.0 AS pot_kw,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.temp_motor_prom_dc AS FLOAT) END) / 10.0 AS temp_c,
-       SUM(CASE WHEN l.orden = 1 THEN CAST(l.seg_marcha AS INT) END) AS seg_marcha
+// Las series salen de #g: #lx agrupado UNA vez por cubo y motor, con sumas y conteos (solo ventanas en marcha).
+// orden = 1 marca, por instante y antes del filtro por llegada, el motor que mas marcho (segundos de la maquina).
+const MAGNITUDES = [
+  ['frec_prom_chz', 'frec_hz', '100.0'],
+  ['corr_prom_ca', 'corr_a', '100.0'],
+  ['pot_prom_w', 'pot_kw', '1000.0'],
+  ['temp_motor_prom_dc', 'temp_c', '10.0'],
+] as const;
+const GRUPO_SELECT = (cubo: string) => `
+SELECT y.t, l.inversor_num,
+       ${MAGNITUDES.map(
+         ([col, m]) =>
+           `SUM(CASE WHEN l.seg_marcha > 0 THEN CAST(l.${col} AS BIGINT) END) AS s_${m}, COUNT(CASE WHEN l.seg_marcha > 0 THEN l.${col} END) AS n_${m}`,
+       ).join(',\n       ')},
+       SUM(CAST(l.seg_marcha AS INT)) AS seg_motor,
+       SUM(CASE WHEN l.orden = 1 THEN CAST(l.seg_marcha AS INT) END) AS seg_maquina
+INTO #g
 FROM (SELECT li.*, ROW_NUMBER() OVER (PARTITION BY li.instante ORDER BY li.seg_marcha DESC, li.inversor_num) AS orden
       FROM #lx li WHERE li.equipo_num = @equipo_num AND li.instante >= @instante_min AND li.instante <= @hasta) l
 CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
 CROSS APPLY (SELECT ${cubo} AS t) y
 WHERE x.llegada >= @desde AND x.llegada <= @hasta
-GROUP BY y.t
-ORDER BY y.t`;
-// Igual, pero una serie por motor (inversor): mismos cubos y conversiones.
-const SERIE_MOTOR_SELECT = (cubo: string) => `
-SELECT l.inversor_num, y.t,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.frec_prom_chz AS FLOAT) END) / 100.0 AS frec_hz,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.corr_prom_ca AS FLOAT) END) / 100.0 AS corr_a,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.pot_prom_w AS FLOAT) END) / 1000.0 AS pot_kw,
-       AVG(CASE WHEN l.seg_marcha > 0 THEN CAST(l.temp_motor_prom_dc AS FLOAT) END) / 10.0 AS temp_c,
-       SUM(CAST(l.seg_marcha AS INT)) AS seg_marcha
-FROM #lx l
-CROSS APPLY (SELECT DATEADD(MINUTE, l.atraso_min, l.instante) AS llegada) x
-CROSS APPLY (SELECT ${cubo} AS t) y
-WHERE l.equipo_num = @equipo_num
-  AND l.instante >= @instante_min AND l.instante <= @hasta
-  AND x.llegada >= @desde AND x.llegada <= @hasta
-GROUP BY l.inversor_num, y.t
-ORDER BY l.inversor_num, y.t`;
+GROUP BY y.t, l.inversor_num`;
+// Serie de la maquina: suma de sumas / suma de conteos (no promedio de promedios).
+const SQL_SERIE = `
+SELECT g.t,
+       ${MAGNITUDES.map(([, m, div]) => `CAST(SUM(g.s_${m}) AS FLOAT) / NULLIF(SUM(g.n_${m}), 0) / ${div} AS ${m}`).join(',\n       ')},
+       SUM(g.seg_maquina) AS seg_marcha
+FROM #g g
+GROUP BY g.t
+ORDER BY g.t`;
+// Una serie por motor (inversor): mismos cubos.
+const SQL_SERIE_MOTOR = `
+SELECT g.inversor_num, g.t,
+       ${MAGNITUDES.map(([, m, div]) => `CAST(g.s_${m} AS FLOAT) / NULLIF(g.n_${m}, 0) / ${div} AS ${m}`).join(',\n       ')},
+       g.seg_motor AS seg_marcha
+FROM #g g
+ORDER BY g.inversor_num, g.t`;
 // Constantes fijas (sin datos del usuario): ventana de 5 min por llegada, o agregada por hora.
 const CUBO_5MIN = 'x.llegada';
 const CUBO_HORA = `DATEADD(HOUR, DATEDIFF(HOUR, CAST('19000101' AS DATETIME2(0)), x.llegada), CAST('19000101' AS DATETIME2(0)))`;
-const SQL_SERIE_5MIN = SERIE_SELECT(CUBO_5MIN);
-const SQL_SERIE_HORA = SERIE_SELECT(CUBO_HORA);
-const SQL_SERIE_MOTOR_5MIN = SERIE_MOTOR_SELECT(CUBO_5MIN);
-const SQL_SERIE_MOTOR_HORA = SERIE_MOTOR_SELECT(CUBO_HORA);
+const SQL_GRUPO_5MIN = GRUPO_SELECT(CUBO_5MIN);
+const SQL_GRUPO_HORA = GRUPO_SELECT(CUBO_HORA);
 
 // Plan de mantenimiento; las horas y dias del ciclo al corte salen de domains/mantenimiento (cicloDeCero).
 const SQL_MANT = `
 SELECT TOP 1 c.cada_horas, c.cada_dias FROM mantenimiento.CicloEquipo c WHERE c.equipo_num = @equipo_num`;
 
-/** Un solo lote: carga #lx y devuelve, en este orden, senales, serie, serie por motor y ultimas. */
+/** Un solo lote: carga #lx, agrupa en #g y devuelve, en este orden, senales, serie, serie por motor y ultimas. */
 const sqlLecturas = (porHora: boolean) =>
   [
     SQL_CARGA_LECTURAS,
     SQL_SENALES,
-    porHora ? SQL_SERIE_HORA : SQL_SERIE_5MIN,
-    porHora ? SQL_SERIE_MOTOR_HORA : SQL_SERIE_MOTOR_5MIN,
+    porHora ? SQL_GRUPO_HORA : SQL_GRUPO_5MIN,
+    SQL_SERIE,
+    SQL_SERIE_MOTOR,
     SQL_ULTIMAS,
-  ].join(';\n') + ';\nDROP TABLE #lx;';
+  ].join(';\n') + ';\nDROP TABLE #g;\nDROP TABLE #lx;';
 
 // Ultima marcha: instante mas reciente <= hasta con algun inversor en marcha, sin limite inferior (si estuvo apagado todo el periodo, da la anterior).
 const SQL_ULTIMA_MARCHA = `
