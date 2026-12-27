@@ -5,7 +5,7 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida y orden de botones: desplegado; sigue Bandeja por páginas
+## Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida y orden de botones: desplegado
 **Estado:** commit `fd4fba1` en GitHub y desplegado en `VERTEX_DEMO` (27/12). `VERTEX_REAL` no se tocó.
 **Hecho:** V103 (índice `IX_LectInv5_equipo` con frecuencia, potencia y bus DC, 81 → 97 MB) y `ficha.repository.ts` (un solo agrupado; las últimas lecturas solo miran los 15 min finales).
 | Ficha, ms en local (mediana) | Antes | Ahora |
@@ -21,7 +21,8 @@
 **Comprobado:** huellas de tramos y resúmenes iguales antes y después; procedimientos, funciones, vistas y triggers iguales al PC; `apps/` del servidor igual a `fd4fba1`; `/health` conectada.
 **Copia previa:** `/var/opt/mssql/backup/VERTEX_DEMO-antes-V103-20261227.bak` (1,26 GB, verificada); también sigue allí la de antes de V102. El respaldo vigente (local y Drive) es el de V101.
 **Sin probar:** varios usuarios a la vez.
-**Sigue, con su propio plan:** Bandeja por páginas (mejora 2 de la 34.ª).
+**Bandeja por páginas: DESCARTADA por el usuario (27/12).** Se queda como está: todos los casos llegan de una vez. No volver a proponerla. El prototipo se deshizo sin commit.
+**Sigue, con su propio plan y su «sí»:** mejoras 3 y 4 de la 34.ª (retirar lo que nadie usa y utilidades comunes del backend) y la conexión de `Desktop\Proyecto_tanques_glp`.
 
 ## (anterior) Siguiente conversación (26/12/2026, 35.ª) · V102 desplegada; siguen las mejoras de la auditoría
 **Estado:** los commits `3cec8b5` y `58bd94e` están en GitHub y desplegados en `VERTEX_DEMO` (26/12, 16:10). `VERTEX_REAL` no se tocó.
