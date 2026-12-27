@@ -5,8 +5,9 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida, en local; falta commit y despliegue
-**Hecho en `VERTEX_V2` y en el código local, sin commit:** V103 (índice `IX_LectInv5_equipo` con frecuencia, potencia y bus DC, 81 → 97 MB) y `ficha.repository.ts` (un solo agrupado; las últimas lecturas solo miran los 15 min finales).
+## Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida y orden de botones: desplegado; sigue Bandeja por páginas
+**Estado:** commit `fd4fba1` en GitHub y desplegado en `VERTEX_DEMO` (27/12). `VERTEX_REAL` no se tocó.
+**Hecho:** V103 (índice `IX_LectInv5_equipo` con frecuencia, potencia y bus DC, 81 → 97 MB) y `ficha.repository.ts` (un solo agrupado; las últimas lecturas solo miran los 15 min finales).
 | Ficha, ms en local (mediana) | Antes | Ahora |
 |---|---|---|
 | CERO-003, julio a diciembre | 1.116 | 545 |
@@ -15,8 +16,11 @@
 | CERO-003, una semana / un día | 79 / 34 | 64 / 21 |
 
 **Verificado:** 190 equipos en 4 periodos (760 casos), 0 diferencias con la versión anterior; Energía, Producción y Periodo, mismos datos y no más lentos (9 casos); `tsc` 0 errores; pruebas de `equipos` 20/20.
-**Sin probar:** tiempos en el servidor y varios usuarios a la vez.
-**Despliegue (con su «sí»):** commit y push; respaldo de `VERTEX_DEMO`; V103 (en Express bloquea las escrituras de lecturas mientras crea el índice; en el PC tardó 14 s); backend; comprobar 0 diferencias y tiempos.
+**Botones (aprobado por el usuario, con Arturo y Alfonso):** Dashboard, Equipos, Bandeja, Mantenimiento, Planta, Producción, Energía, Red, Gráficas; las teclas siguen ese orden. Frontend: `tsc` 0 errores, 530/530 pruebas.
+**Servidor:** V103 en 37 s. Consulta anterior → nueva, ambas ya con el índice nuevo (ms): CERO-003 julio a diciembre 1.710 → 997, noviembre 335 → 205; CERO-001 720 → 455 y 203 → 123; semana y día, sin cambio. 8 casos, 0 diferencias.
+**Comprobado:** huellas de tramos y resúmenes iguales antes y después; procedimientos, funciones, vistas y triggers iguales al PC; `apps/` del servidor igual a `fd4fba1`; `/health` conectada.
+**Copia previa:** `/var/opt/mssql/backup/VERTEX_DEMO-antes-V103-20261227.bak` (1,26 GB, verificada); también sigue allí la de antes de V102. El respaldo vigente (local y Drive) es el de V101.
+**Sin probar:** varios usuarios a la vez.
 **Sigue, con su propio plan:** Bandeja por páginas (mejora 2 de la 34.ª).
 
 ## (anterior) Siguiente conversación (26/12/2026, 35.ª) · V102 desplegada; siguen las mejoras de la auditoría
