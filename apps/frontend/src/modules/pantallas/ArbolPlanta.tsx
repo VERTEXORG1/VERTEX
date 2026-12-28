@@ -129,21 +129,14 @@ interface NodoGas {
   tanque?: Tanque;
   hijos?: NodoGas[];
 }
-const lugarGas = (texto: string, lugar = texto): NodoGas => ({ texto, accion: { lugar } });
+/** Solo información: el movimiento (tanques, bombas, regulación, descargue) va sobre la maqueta (usuario, 28/12) */
 const NODOS_GAS: NodoGas[] = [
-  lugarGas('Toda la estación', 'General'),
+  { texto: 'Toda la estación', accion: { lugar: 'General' } },
+  { texto: 'Ver todos', accion: { boton: 'cuadros' } },
   ...TANQUES.map((t): NodoGas => ({ texto: `Tanque ${t.slice(1)}`, tanque: t, accion: { tanque: t } })),
-  lugarGas('Bombas'),
-  lugarGas('Regulación'),
-  lugarGas('Descargue'),
+  { texto: 'Resumen', accion: { boton: 'resumen' } },
+  { texto: 'Opciones', accion: { boton: 'simulador' } },
 ];
-
-const LUPA = (
-  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-    <circle cx="7" cy="7" r="4.5" />
-    <path d="M10.4 10.4L14 14M7 5v4M5 7h4" />
-  </svg>
-);
 
 function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?: number }) {
   const [abiertos, setAbiertos] = useState<string[]>([]);
@@ -157,7 +150,7 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
         const x = t ? e?.tanques[t] : undefined;
         const a = n.accion;
         const aqui = a && 'lugar' in a ? a.lugar : t;
-        const activo = !!x?.elegido || (!hayElegido && aqui === lugar);
+        const activo = a && 'boton' in a ? !!e?.activo[a.boton] : !!x?.elegido || (!hayElegido && aqui === lugar);
         const abierto = abiertos.includes(n.texto);
         return (
           <div key={n.texto}>
@@ -178,11 +171,6 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
                   if (a) gas.accion(a);
                 }}
               />
-              {t && (
-                <button type="button" className={styles.cam} title="Acercar" aria-label={`Acercar al tanque ${t.slice(1)}`} onClick={() => gas.accion({ acercar: t })}>
-                  {LUPA}
-                </button>
-              )}
             </div>
             {n.hijos && abierto && <RamaGas nodos={n.hijos} gas={gas} nivel={nivel + 1} />}
           </div>

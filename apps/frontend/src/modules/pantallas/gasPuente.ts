@@ -9,13 +9,14 @@ export type Tanque = (typeof TANQUES)[number];
 export const CAMARAS = ['General', 'Frente', 'Arriba', 'Atrás'] as const;
 const LUGARES = ['Bombas', 'Regulación', 'Descargue'];
 const ROTULOS = [...TANQUES, 'CIS'];
-const IDS_OCULTOS = ['b-todos', 'b-mas', 'b-interior', 'b-registro'];
-const VISTAS_OCULTAS: string[] = [...CAMARAS, ...TANQUES, ...LUGARES];
-const IDS_NECESARIOS = [...IDS_OCULTOS, 'arriba', 'vistas', 'senales', 'graves', 'origen', 'cuadros', 'mas', 'panel', 'cerrar', 'descargue', 'f-cerrar'];
+/** Lo que ya está en el árbol o en la barra; el movimiento, «Aislar» y «Recircular» se quedan sobre la maqueta (usuario, 28/12) */
+const IDS_OCULTOS = ['b-resumen', 'b-todos', 'b-mas', 'b-interior'];
+const VISTAS: string[] = [...CAMARAS, ...TANQUES, ...LUGARES];
+const IDS_NECESARIOS = [...IDS_OCULTOS, 'b-registro', 'resumen', 'arriba', 'vistas', 'senales', 'graves', 'origen', 'cuadros', 'mas', 'panel', 'cerrar', 'descargue', 'f-cerrar'];
 const OCULTO = 'data-vertex-oculto';
 
-export type BotonGas = 'alarmas' | 'dentro' | 'cuadros' | 'datos' | 'registro' | 'simulador';
-export type AccionGas = { boton: BotonGas } | { camara: string } | { lugar: string } | { tanque: Tanque } | { acercar: Tanque };
+export type BotonGas = 'alarmas' | 'dentro' | 'cuadros' | 'datos' | 'registro' | 'simulador' | 'resumen';
+export type AccionGas = { boton: BotonGas } | { camara: string } | { lugar: string } | { tanque: Tanque };
 
 export interface TanqueGas { nivel: string; alarma: boolean; fuera: boolean; elegido: boolean }
 export interface EstadoGas {
@@ -57,7 +58,7 @@ export function inspeccionar(marco: HTMLIFrameElement): 'espera' | 'error' | 'in
     if (!d) return 'error';
     if (d.URL === 'about:blank' || !d.body) return 'espera';
     if (d.contentType.includes('json')) return d.readyState === 'complete' ? 'error' : 'espera';
-    if (IDS_NECESARIOS.every((id) => d.getElementById(id)) && VISTAS_OCULTAS.every((n) => botonVista(d, n)) && ROTULOS.every((t) => rotulo(d, t))) return 'completa';
+    if (IDS_NECESARIOS.every((id) => d.getElementById(id)) && VISTAS.every((n) => botonVista(d, n)) && ROTULOS.every((t) => rotulo(d, t))) return 'completa';
     return d.readyState === 'complete' && d.querySelector('button') ? 'incompleta' : 'espera';
   } catch {
     return 'error';
@@ -71,11 +72,12 @@ const CSS_NUEVA = `
 body>#vx-nueva{position:fixed;left:12px;bottom:12px;z-index:99}`;
 
 const CSS_MARCO = `
-[${OCULTO}],#origen.vivo{display:none!important}
+[${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo{display:none!important}
 html.vx-sin-arriba #mas,html.vx-sin-arriba #panel{top:12px!important;max-height:calc(100% - 24px)!important}
 #senales{max-width:min(430px,calc(100% - 350px))!important}
-@media(max-width:767px){#senales{max-width:calc(100% - 24px)!important}}
-html.vx-sin-vistas .tira{bottom:8px!important}html.vx-sin-vistas .tira.varios{max-height:calc(100% - 62px)!important}
+@media(max-width:899px){#senales{max-width:calc(100% - 116px)!important}}
+.tira{bottom:8px!important}
+@media(min-width:900px){.tira.varios{right:0!important;max-height:calc(100% - 150px)!important}body:has(.tira.varios) :is(#vistas,#guias){visibility:hidden}}
 .tira.varios{justify-content:safe center}
 html.sim:not(.veral) #graves{display:none!important}.tira.varios .cuadro{width:252px!important;zoom:var(--cabe5,1);max-height:calc(66vh/var(--cabe5,1))}
 html.ambar #origen{background:#ffb547;color:#1b1200}
@@ -141,6 +143,9 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
 
   const pulsar = () => { avisos.alUsar(); avisos.alPulsar(); };
   const usar = () => avisos.alUsar();
+  /** El lugar también cambia con los botones de movimiento de la maqueta */
+  const mirar = (e: Event) => { const b = (e.target as Element | null)?.closest?.('#vistas button'); if (b) lugar = b.textContent || lugar; };
+  d.addEventListener('click', mirar, true);
   d.addEventListener('pointerdown', pulsar, true);
   d.addEventListener('wheel', usar, { capture: true, passive: true });
   d.addEventListener('keydown', usar, true);
@@ -148,13 +153,10 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   /** Oculta lo conocido; un contenedor solo si no le queda ningún control visible (se repite en cada lectura) */
   function ocultar() {
     IDS_OCULTOS.forEach((id) => el(id)?.setAttribute(OCULTO, ''));
-    VISTAS_OCULTAS.forEach((n) => botonVista(d, n)?.setAttribute(OCULTO, ''));
-    for (const id of ['arriba', 'vistas']) {
-      const c = el(id);
-      const vacio = [...c.children].every((h) => h.hasAttribute(OCULTO) || (h as HTMLElement).hidden);
-      c.toggleAttribute(OCULTO, vacio);
-      raiz.classList.toggle(`vx-sin-${id}`, vacio);
-    }
+    const c = el('arriba');
+    const vacio = [...c.children].every((h) => h.hasAttribute(OCULTO) || (h as HTMLElement).hidden);
+    c.toggleAttribute(OCULTO, vacio);
+    raiz.classList.toggle('vx-sin-arriba', vacio);
   }
   function ajustar() {
     const z = Math.min(1, (marco.clientWidth - 56) / (5 * 252));
@@ -224,6 +226,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
     },
     registro: () => (el<HTMLDialogElement>('descargue').open ? el('f-cerrar') : el('b-registro')).click(),
     simulador: () => el('b-mas').click(),
+    resumen: () => el('b-resumen').click(),
   };
 
   return {
@@ -239,8 +242,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       const tanques = {} as Record<Tanque, TanqueGas>;
       for (const t of TANQUES) {
         const r = rotulo(d, t);
-        const m = /([\d,]+) %/.exec(r?.querySelector('b')?.textContent || '');
-        tanques[t] = { nivel: m ? `${m[1]} %` : '', alarma: grave(r), fuera: !!r?.classList.contains('fuera'), elegido: abierto(t) || mostrada(t) };
+        tanques[t] = { nivel: r?.dataset.nivel ?? '', alarma: grave(r), fuera: !!r?.classList.contains('fuera'), elegido: abierto(t) || mostrada(t) };
       }
       const l = conAlarma();
       const conTodos = el('b-todos').getAttribute('aria-pressed') === 'true';
@@ -259,6 +261,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
           datos: abierto('CIS') && !conTodos,
           registro: !!el<HTMLDialogElement>('descargue').open,
           simulador: !el('mas').hidden,
+          resumen: !el('resumen').hidden,
         },
       };
     },
@@ -272,8 +275,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
         ROTULOS.forEach(cerrarCuadro);
         ROTULOS.filter(mostrada).forEach((t) => { rotulo(d, t)?.click(); cerrarCuadro(t); });
         vista(a.lugar);
-      } else if ('tanque' in a) tocar(a.tanque);
-      else { vista(a.acercar); lugar = a.acercar; }
+      } else tocar(a.tanque);
     },
     /** El diálogo de descargue o el de anotar una lectura */
     formularioAbierto: () => !!d.querySelector('#descargue[open], .cuadro.anota:not([hidden])'),
@@ -283,11 +285,12 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       medidas?.disconnect();
       d.removeEventListener('pointerdown', pulsar, true);
       d.removeEventListener('wheel', usar, true);
+      d.removeEventListener('click', mirar, true);
       d.removeEventListener('keydown', usar, true);
       nueva.remove();
       estilo.remove();
       todos(d, `[${OCULTO}]`).forEach((x) => x.removeAttribute(OCULTO));
-      raiz.classList.remove('vx-sin-arriba', 'vx-sin-vistas', 'sim', 'veral', 'ambar');
+      raiz.classList.remove('vx-sin-arriba', 'sim', 'veral', 'ambar');
     },
   };
 }

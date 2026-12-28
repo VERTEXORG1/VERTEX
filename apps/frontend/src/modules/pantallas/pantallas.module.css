@@ -233,12 +233,7 @@
 .cta { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #c62828; color: #fff; font: 600 11px var(--m); }
 .menuPop.menuCam { right: auto; min-width: 0; }
 .fil { position: relative; }
-.fil .tr { padding-right: 38px; }
 .fil .h2 { padding-left: 46px; }
-.cam { position: absolute; right: 8px; top: 1px; width: 24px; height: 21px; padding: 0; border: 0; border-radius: 4px; background: none; display: grid; place-items: center; cursor: pointer; }
-.root .cam { color: var(--mute); }
-.root .cam:hover { color: var(--dat); }
-.cam svg { width: 14px; height: 14px; }
 .pt3 { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 .pt3.al { background: var(--err); }
 .pt3.fu { background: var(--off); }
@@ -304,8 +299,6 @@
   .root[data-panel] .col { visibility: visible; transform: none; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.45); }
   .velo { display: block; position: fixed; z-index: 39; top: var(--cab); right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.5); }
   .col .tr { min-height: 44px; font-size: 13px; }
-  .cam { top: 0; width: 40px; height: 44px; right: 2px; }
-  .fil .tr { padding-right: 46px; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
@@ -324,7 +317,6 @@
   .col { overflow-y: auto; }
   .colsc { flex: none; overflow: visible; }
   .col .tr { min-height: 40px; }
-  .cam { height: 40px; }
   .calFlota { top: 6px !important; max-height: calc(100dvh - 12px); overflow-y: auto; }
   /* todo en una pantalla; si las barras de Chrome quitan alto, se desplaza la página (y Chrome las esconde) con la fila de ☰ fija */
   .root:not(.gas) { height: 100dvh; min-height: 360px; overflow: visible; overflow-x: clip; padding-top: var(--cab); }
