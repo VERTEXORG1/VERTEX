@@ -5,7 +5,18 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (28/12/2026, 40.ª) · elegir el siguiente trabajo
+## Siguiente conversación (28/12/2026, 41.ª) · revisión del celular y siguiente trabajo
+
+**Hecho (40.ª):** VERTEX acomodado a celular (vertical y acostado) y a ventana angosta (768–1439 px); desde 1440 px no cambia. Commits `54a1cfc` y siguiente, desplegado en la web; `apps/` del servidor igual a GitHub. Solo frontend: base, `VERTEX_REAL` y maqueta sin tocar.
+**Cómo quedó:** árbol y señales en un panel con ☰; pestañas, fecha y variables en filas que se deslizan; recuadros en columna; tablas, planos y dibujos se deslizan dentro de su recuadro. Archivos y cortes: última línea de `apps/frontend/CAMBIOS.md`.
+**Pruebas:** `tsc` 0 errores; frontend 548/548 (con el equipo cargado, 7 pasaron de 5 s; sin carga pasan todas).
+**Falta que el usuario lo mire en su celular.** Sin mirar: subpestañas (Componentes, Órdenes, Repuestos, Flujo, Calendario, Medidores, Precios), Administración fuera de Cierres, diálogos abiertos, rol solo-GLP y un teléfono real.
+**Imperfecto conocido:** en ~1062 px se enciman textos de «SAP lo pide / por horas / ritmo» en Mantenimiento y se corta el título de Tendencia; en Producción (celular) los iconos quedan sobre el título.
+**Norma nueva:** acomodar al tamaño una pantalla ya definida no es diseño: no se lanzan Arturo ni Alfonso.
+**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive`; sin eso los archivos llegan con saltos de línea de Windows.
+**Pendientes, cada uno con su plan y su «sí»:** los cuatro de la 40.ª, abajo. La cisterna del 28/12 (lecturas reales, presión sacada al T5) va en `Proyecto_tanques_glp`.
+
+## (anterior) Siguiente conversación (28/12/2026, 40.ª) · elegir el siguiente trabajo
 
 **Situación:** lo anterior está terminado y subido; PC, GitHub y servidor iguales. Nada a medias.
 **Archivos según el trabajo elegido:** permisos, `CONTRATO_PERMISOS_AREAS.md`; estación de GLP, secciones 37.ª y 38.ª de este archivo.
