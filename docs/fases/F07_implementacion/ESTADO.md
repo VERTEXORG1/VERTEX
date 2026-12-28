@@ -5,7 +5,19 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (28/12/2026, 39.ª) · permisos por área y gestión de usuarios
+## Siguiente conversación (28/12/2026, 40.ª) · elegir el siguiente trabajo
+
+**Situación:** lo anterior está terminado y subido; PC, GitHub y servidor iguales. Nada a medias.
+**Archivos según el trabajo elegido:** permisos, `CONTRATO_PERMISOS_AREAS.md`; estación de GLP, secciones 37.ª y 38.ª de este archivo.
+**Pendientes, cada uno con su plan y su «sí»:**
+1. «Insumos de gas»: ajustes que el usuario dijo que faltan y qué botones nuevos de la maqueta («Aislar», «Recircular») pasan al árbol o a la barra.
+2. «Insumos de gas», parte 2: guardar las lecturas en la base (hoy quedan solo en el navegador).
+3. Separar del todo LINEAS y MANTENIMIENTO; solo importa cuando un rol tenga una y no la otra.
+4. Mejoras 3 y 4 de la auditoría (34.ª).
+**Los cambios dentro de la maqueta** (tanques, cuadros, datos generales) se hacen en la conversación de `Proyecto_tanques_glp`, no aquí. Aquí solo «sube la maqueta».
+**Avisar el peso de la conversación** (usuario, 28/12): ver la norma 4 del `CLAUDE.md` del marco.
+
+## (anterior) Siguiente conversación (28/12/2026, 39.ª) · permisos por área y gestión de usuarios
 
 **Hecho (V105):** el rol define las áreas del árbol y el usuario sus pestañas; vale el nivel menor de los dos. Reglas en `CONTRATO_PERMISOS_AREAS.md`. Áreas y pestañas sin permiso salen en gris; el servidor niega sus datos. En Administración › Usuarios, cada fila tiene lápiz, pausa, llave y papelera, y «Crear usuario» abre un diálogo; la página aparte se eliminó.
 **Pruebas:** backend 752, frontend 548 y recorrido real en local (solo gas, solo LINEAS, solo MANTENIMIENTO, cambio de rol y suspensión con sesión abierta, retiro y borrado).
@@ -14,7 +26,7 @@
 - Un suspendido con la estación abierta la sigue viendo hasta que venza su pase.
 - BANCO_1, BANCO_2 y DISPONIBLES no tienen sección: `planta.listar_ceros` solo los da al administrador (ya era así).
 **Servidor (28/12):** commit `8304a43` y V105 en `VERTEX_DEMO`; `apps/` y rutinas iguales a las del PC.
-**Falta:** pasar al invitado de la estación al rol `CONSULTA_GLP` en la web y comprobar con su sesión qué ve y qué se le niega.
+**Invitado de la estación (28/12):** ya tiene el rol `CONSULTA_GLP` en la web; el usuario entró con su sesión y confirmó que solo ve la estación. No se repitió en la web la prueba de pedir datos ajenos directamente al servidor (en local, negados).
 
 ## (anterior) Siguiente conversación (28/12/2026, 38.ª) · usuario de solo consulta de la estación de GLP
 **Hecho:** rol `CONSULTA_GLP` (V104). El backend solo le deja la estación y sus propios permisos (lista blanca en `soloGas.ts`); todo lo demás, 403. En pantalla entra directo a la estación: árbol solo con «Insumos de gas», sin salir, sin «Llegó cisterna» y sin anotar lecturas. Simulador, válvulas, «Aislar» y «Recircular» siguen, y no guardan nada en el servidor.
