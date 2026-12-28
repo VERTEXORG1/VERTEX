@@ -31,7 +31,7 @@ describe('usuario que solo puede ver la estación de GLP', () => {
     expect(screen.queryByText('Tu usuario no tiene pestañas asignadas.')).toBeNull();
     const arbol = screen.getByRole('complementary', { name: 'Árbol de la planta' });
     const nodos = [...arbol.querySelectorAll('button[aria-pressed]')].map((b) => b.textContent!.replace('▶', ''));
-    expect(nodos).toEqual(['Insumos de gas', 'Toda la estación', 'Ver todos', 'Tanque 1', 'Tanque 2', 'Tanque 3', 'Tanque 4', 'Tanque 5', 'Resumen', 'Opciones']);
+    expect(nodos).toEqual(['Insumos de gas', 'Datos generales', 'Ver todos', 'Tanque 1', 'Tanque 2', 'Tanque 3', 'Tanque 4', 'Tanque 5', 'Resumen', 'Opciones']);
     const grises = [...arbol.querySelectorAll('button[aria-disabled="true"]')] as HTMLButtonElement[];
     expect(grises.map((b) => b.textContent)).toEqual(['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Líneas de esmaltado', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Mantenimiento']);
     expect(grises.every((b) => b.title === SIN_PERMISO)).toBe(true);

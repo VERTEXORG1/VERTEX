@@ -235,9 +235,13 @@
 .fil { position: relative; }
 .fil .h2 { padding-left: 46px; }
 .pt3 { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.pt3.am { background: var(--warn); }
 .pt3.al { background: var(--err); }
 .pt3.fu { background: var(--off); }
-.tr .n.al { color: #ff9aa5; font-weight: 700; }
+/* Porcentaje de cada tanque: verde normal, ámbar aviso, rojo alarma o sobre el tope */
+.tr .n.ve { color: var(--ok); }
+.tr .n.am { color: var(--warn); font-weight: 700; }
+.tr .n.al { color: #ff7b8a; font-weight: 700; }
 
 /* ---------- Pantallas angostas y celular (28/12). Desde 1440 px no cambia nada ---------- */
 .hamb, .velo { display: none; }

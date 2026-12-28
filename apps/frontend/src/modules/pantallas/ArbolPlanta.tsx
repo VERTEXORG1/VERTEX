@@ -4,7 +4,7 @@ import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
 import { SIN_PERMISO, usePermisos } from '../auth/permisos';
 import { nodosAtencion } from './red/datosRed';
 import { TANQUES } from './gasPuente';
-import type { AccionGas, Tanque } from './gasPuente';
+import type { AccionGas, ColorGas, Tanque } from './gasPuente';
 import { SenalesGas } from './PantallaGas';
 import type { Gas } from './PantallaGas';
 import { Senales } from './Senales';
@@ -31,12 +31,13 @@ interface NodoProps {
   mes?: number;
   onClick: () => void;
   desactivado?: boolean;
-  /** La cuenta en rojo (alarma) */
-  alarma?: boolean;
+  /** Color de la cuenta en la estación de gas: avisa igual que el punto */
+  color?: ColorGas;
   /** Sangría propia (niveles más hondos) */
   sangria?: number;
 }
-function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado, alarma, sangria }: NodoProps) {
+const TONO = { rojo: 'al', ambar: 'am', verde: 've' } as const;
+function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado, color, sangria }: NodoProps) {
   return (
     <button
       type="button"
@@ -53,7 +54,7 @@ function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, h
         {texto}
         {nota && <small>{nota}</small>}
       </span>
-      {cuenta != null && <span className={`${styles.n} ${alarma ? styles.al : ''}`}>{cuenta}</span>}
+      {cuenta != null && <span className={`${styles.n} ${color ? styles[TONO[color]] : ''}`}>{cuenta}</span>}
     </button>
   );
 }
@@ -131,7 +132,7 @@ interface NodoGas {
 }
 /** Solo información: el movimiento (tanques, bombas, regulación, descargue) va sobre la maqueta (usuario, 28/12) */
 const NODOS_GAS: NodoGas[] = [
-  { texto: 'Toda la estación', accion: { lugar: 'General' } },
+  { texto: 'Datos generales', accion: { boton: 'datos' } },
   { texto: 'Ver todos', accion: { boton: 'cuadros' } },
   ...TANQUES.map((t): NodoGas => ({ texto: `Tanque ${t.slice(1)}`, tanque: t, accion: { tanque: t } })),
   { texto: 'Resumen', accion: { boton: 'resumen' } },
@@ -149,8 +150,9 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
         const t = n.tanque;
         const x = t ? e?.tanques[t] : undefined;
         const a = n.accion;
-        const aqui = a && 'lugar' in a ? a.lugar : t;
-        const activo = a && 'boton' in a ? !!e?.activo[a.boton] : !!x?.elegido || (!hayElegido && aqui === lugar);
+        const color = x?.fuera ? '' : (x?.color ?? '');
+        const general = a && 'boton' in a && a.boton === 'datos' ? e?.general : undefined;
+        const activo = a && 'boton' in a ? !!e?.activo[a.boton] : !!x?.elegido || (!hayElegido && !!t && t === lugar);
         const abierto = abiertos.includes(n.texto);
         return (
           <div key={n.texto}>
@@ -159,13 +161,13 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
                 texto={n.texto}
                 nota={x?.fuera ? 'fuera de servicio' : undefined}
                 cuenta={x?.nivel || null}
-                alarma={x?.alarma}
+                color={color}
                 activo={activo}
                 abierto={abierto}
                 expande={!!n.hijos}
                 hijo
                 sangria={nivel > 1 ? 46 + 14 * (nivel - 1) : undefined}
-                icono={t ? <i className={`${styles.pt3} ${!e?.vivo || x?.fuera ? styles.fu : x?.alarma ? styles.al : ''}`} /> : undefined}
+                icono={t ? <i className={`${styles.pt3} ${color ? styles[TONO[color]] : styles.fu}`} /> : general && general !== 'verde' ? <i className={`${styles.pt3} ${styles[TONO[general]]}`} /> : undefined}
                 onClick={() => {
                   if (n.hijos) setAbiertos(abierto ? [] : [n.texto]);
                   if (a) gas.accion(a);
