@@ -11,6 +11,7 @@ import { PantallaAdmin } from './admin/PantallaAdmin';
 import { AdminProvider, hayVolverAUsuarios, tituloSub, useAdmin } from './admin/adminContext';
 import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolPlanta } from './ArbolPlanta';
+import { BarraGas, PantallaGas, useGas } from './PantallaGas';
 import { DashCabecera } from './DashCabecera';
 import { PantallaDashboard } from './PantallaDashboard';
 import { PantallaBandeja } from './PantallaBandeja';
@@ -181,6 +182,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   }, [cambiarPestana, visibles, bloqueada]);
   const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
+  const gas = useGas();
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
   // El árbol mide la señal al cierre del período; el panel del árbol y las señales siguen la fecha del árbol, y las pestañas la efectiva (un solo pedido si coinciden)
@@ -212,6 +214,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
     const alTeclear = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || esCampo(e.target)) return;
       if (document.querySelector('[role="dialog"]')) return;
+      if (gas.abierto) return; // en gas no hay pestañas ni se toca la selección
       if (e.key === 'Escape') return limpiar();
       if (/^[1-9]$/.test(e.key)) {
         const p = visibles[Number(e.key) - 1];
@@ -220,7 +223,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
     };
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [limpiar, visibles, setPestana]);
+  }, [limpiar, visibles, setPestana, gas.abierto]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
   const enGraf = pestana === 'graf';
@@ -242,7 +245,9 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   const texto = textoSeleccion(seleccion);
 
   let contenido: React.ReactNode;
-  if (enAdmin) {
+  if (gas.abierto) {
+    contenido = <PantallaGas gas={gas} />;
+  } else if (enAdmin) {
     contenido = <PantallaAdmin onUsuarios={onUsuarios} onLogout={onLogout} />;
   } else if (esperando && pestana !== 'graf') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
@@ -279,7 +284,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   }
 
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''} ${gas.abierto ? styles.gas : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
       <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
         <span className={styles.emb}>
           <img src={emblema} alt="" />
@@ -290,6 +295,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
         </span>
       </div>
       <header className={styles.top}>
+        {gas.abierto ? <BarraGas gas={gas} pestana={actual.texto} /> : (
         <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${visibles.length}, minmax(0, 1fr))` }}>
           {visibles.map((p) => (
             <button
@@ -305,6 +311,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
             </button>
           ))}
         </nav>
+        )}
         <div className={styles.dere}>
           {MOSTRAR_EN_BARRA && esAdmin && pestana === 'dash' && <AnilloBateria b={dash.bateria} />}
           {MOSTRAR_EN_BARRA && esAdmin && <AnilloDisco />}
@@ -348,7 +355,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
       ) : (
         <aside className={styles.col} aria-label="Árbol de la planta">
           {arbolDelArbol.status === 'data' ? (
-            <ArbolPlanta arbol={arbolDelArbol.data} />
+            <ArbolPlanta arbol={arbolDelArbol.data} gas={gas} />
           ) : arbolDelArbol.status === 'error' ? (
             <div className={styles.estado} role="alert">
               <p>{arbolDelArbol.message}</p>

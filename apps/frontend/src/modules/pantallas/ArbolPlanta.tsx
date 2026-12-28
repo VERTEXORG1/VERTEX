@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
 import { nodosAtencion } from './red/datosRed';
+import { TANQUES } from './gasPuente';
+import type { AccionGas, Tanque } from './gasPuente';
+import { SenalesGas } from './PantallaGas';
+import type { Gas } from './PantallaGas';
 import { Senales } from './Senales';
 import { NOMBRE_BANCO, useSeleccion } from './seleccion';
 import styles from './pantallas.module.css';
@@ -26,8 +30,12 @@ interface NodoProps {
   mes?: number;
   onClick: () => void;
   desactivado?: boolean;
+  /** La cuenta en rojo (alarma) */
+  alarma?: boolean;
+  /** Sangría propia (niveles más hondos) */
+  sangria?: number;
 }
-function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado }: NodoProps) {
+function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado, alarma, sangria }: NodoProps) {
   return (
     <button
       type="button"
@@ -37,13 +45,14 @@ function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, h
       aria-expanded={expande ? abierto : undefined}
       data-mes={mes}
       disabled={desactivado}
+      style={sangria ? { paddingLeft: sangria } : undefined}
     >
       <span className={styles.tw} aria-hidden="true">{icono ?? (expande ? '▶' : null)}</span>
       <span className={styles.lb}>
         {texto}
         {nota && <small>{nota}</small>}
       </span>
-      {cuenta != null && <span className={styles.n}>{cuenta}</span>}
+      {cuenta != null && <span className={`${styles.n} ${alarma ? styles.al : ''}`}>{cuenta}</span>}
     </button>
   );
 }
@@ -88,11 +97,86 @@ function AtencionRed() {
   );
 }
 
-/** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas) y «Mantenimiento» (bancos) */
+/** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas), «Insumos de gas» (estación de GLP) y «Mantenimiento» (bancos) */
 const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Insumos de gas', 'Mantenimiento'];
 
+/** Nodos de «Insumos de gas»: datos con hijos, para poder añadir niveles (p. ej. Recirculación → Tanque 2 → …) */
+interface NodoGas {
+  texto: string;
+  /** Lo que hace en la estación */
+  accion?: AccionGas;
+  tanque?: Tanque;
+  hijos?: NodoGas[];
+}
+const lugarGas = (texto: string, lugar = texto): NodoGas => ({ texto, accion: { lugar } });
+const NODOS_GAS: NodoGas[] = [
+  lugarGas('Toda la estación', 'General'),
+  ...TANQUES.map((t): NodoGas => ({ texto: `Tanque ${t.slice(1)}`, tanque: t, accion: { tanque: t } })),
+  lugarGas('Bombas'),
+  lugarGas('Regulación'),
+  lugarGas('Descargue'),
+];
+
+const LUPA = (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+    <circle cx="7" cy="7" r="4.5" />
+    <path d="M10.4 10.4L14 14M7 5v4M5 7h4" />
+  </svg>
+);
+
+function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?: number }) {
+  const [abiertos, setAbiertos] = useState<string[]>([]);
+  const e = gas.estado;
+  const hayElegido = !!e && TANQUES.some((t) => e.tanques[t].elegido);
+  const lugar = e?.lugar ?? 'General';
+  return (
+    <>
+      {nodos.map((n) => {
+        const t = n.tanque;
+        const x = t ? e?.tanques[t] : undefined;
+        const a = n.accion;
+        const aqui = a && 'lugar' in a ? a.lugar : t;
+        const activo = !!x?.elegido || (!hayElegido && aqui === lugar);
+        const abierto = abiertos.includes(n.texto);
+        return (
+          <div key={n.texto}>
+            <div className={styles.fil}>
+              <Nodo
+                texto={n.texto}
+                nota={x?.fuera ? 'fuera de servicio' : undefined}
+                cuenta={x?.nivel || null}
+                alarma={x?.alarma}
+                activo={activo}
+                abierto={abierto}
+                expande={!!n.hijos}
+                hijo
+                sangria={nivel > 1 ? 46 + 14 * (nivel - 1) : undefined}
+                icono={t ? <i className={`${styles.pt3} ${!e?.vivo || x?.fuera ? styles.fu : x?.alarma ? styles.al : ''}`} /> : undefined}
+                onClick={() => {
+                  if (n.hijos) setAbiertos(abierto ? [] : [n.texto]);
+                  if (a) gas.accion(a);
+                }}
+              />
+              {t && (
+                <button type="button" className={styles.cam} title="Acercar" aria-label={`Acercar al tanque ${t.slice(1)}`} onClick={() => gas.accion({ acercar: t })}>
+                  {LUPA}
+                </button>
+              )}
+            </div>
+            {n.hijos && abierto && <RamaGas nodos={n.hijos} gas={gas} nivel={nivel + 1} />}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Sin estación de gas (el árbol suelto): la rama queda cerrada */
+const sinEfecto = () => {};
+const SIN_GAS: Gas = { abierto: false, rama: false, setRama: sinEfecto, fase: 'carga', url: null, estado: null, entrar: sinEfecto, salir: sinEfecto, accion: sinEfecto, recargar: sinEfecto, setMarco: sinEfecto };
+
 /** Árbol único: áreas de la planta; dentro de «Líneas de esmaltado», las líneas */
-export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
+export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: Gas }) {
   const [linAb, setLinAb] = useState(true);
   const [mantAb, setMantAb] = useState(false);
   const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, irAArbol, setCajaTramo } = useSeleccion();
@@ -123,7 +207,36 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
   const enLineas = arbol.lineas.reduce((n, l) => n + l.ceros.length, 0);
   const totalFuera = arbol.fuera.reduce((n, f) => n + f.ceros.length, 0);
 
+  // Al entrar en gas se recogen las otras ramas; al volver con «‹ pestaña» quedan como estaban
+  const antesDeGas = useRef<{ lin: boolean; mant: boolean } | null>(null);
+  useEffect(() => {
+    if (gas.abierto || !antesDeGas.current) return;
+    setLinAb(antesDeGas.current.lin);
+    setMantAb(antesDeGas.current.mant);
+    antesDeGas.current = null;
+  }, [gas.abierto]);
+  const abrirGas = () => {
+    if (!gas.abierto) {
+      antesDeGas.current = { lin: linAb, mant: mantAb };
+      gas.entrar();
+    } else gas.setRama(!gas.rama);
+    if (!gas.abierto || !gas.rama) {
+      setLinAb(false);
+      setMantAb(false);
+    }
+  };
+  /** Abrir líneas o mantenimiento cierra la rama de gas (la estación sigue a la vista) */
+  const alternar = (abierta: boolean, poner: (v: boolean) => void) => {
+    if (!abierta) gas.setRama(false);
+    poner(!abierta);
+  };
+
   const ir = (d: Destino) => {
+    // Un nodo de línea o banco sale de gas
+    if (gas.abierto) {
+      antesDeGas.current = null;
+      gas.salir();
+    }
     // Misma línea sin nada local y con la compartida ahí: no hay nada que mover
     if ((d.linea || d.banco) && d.linea === seleccionArbol.linea && d.banco === seleccionArbol.banco && !hayLocal && comp.linea === d.linea && comp.banco === d.banco) return;
     irAArbol(d);
@@ -138,13 +251,13 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
         </div>
         <div className={styles.tree}>
           {AREAS.slice(0, 3).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
-          <Nodo texto="Líneas de esmaltado" cuenta={`${enLineas} CEROS`} activo={false} abierto={linAb} expande onClick={() => setLinAb((v) => !v)} />
+          <Nodo texto="Líneas de esmaltado" cuenta={`${enLineas} CEROS`} activo={false} abierto={linAb} expande onClick={() => alternar(linAb, setLinAb)} />
         </div>
         {linAb && <>
         <div className={styles.tree} ref={grupoLineas}>
-          <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={nada} onClick={() => ir({ linea: null, banco: null })} />
+          <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={!gas.abierto && nada} onClick={() => ir({ linea: null, banco: null })} />
           {arbol.lineas.map((l) => {
-            const on = lineaSel === l.numero;
+            const on = !gas.abierto && lineaSel === l.numero;
             return (
               <div key={l.numero} className={styles.lin}>
                 <Nodo
@@ -160,13 +273,15 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
         </div>
         </>}
         <div className={styles.tree}>
-          {AREAS.slice(3, 7).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
-          <Nodo texto="Mantenimiento" cuenta={totalFuera} activo={false} abierto={mantAb} expande onClick={() => setMantAb((v) => !v)} />
+          {AREAS.slice(3, 6).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
+          <Nodo texto={AREAS[6]} activo={false} abierto={gas.rama} expande onClick={abrirGas} />
+          {gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
+          <Nodo texto="Mantenimiento" cuenta={totalFuera} activo={false} abierto={mantAb} expande onClick={() => alternar(mantAb, setMantAb)} />
         </div>
         {mantAb && (
           <div className={styles.tree}>
             {arbol.fuera.map((f) => {
-              const on = bancoSel === f.clave;
+              const on = !gas.abierto && bancoSel === f.clave;
               return (
                 <div key={f.clave} className={styles.lin}>
                   <Nodo texto={f.nombre || NOMBRE_BANCO[f.clave]} cuenta={f.ceros.length} activo={on} onClick={() => ir({ linea: null, banco: f.clave })} />
@@ -175,9 +290,9 @@ export function ArbolPlanta({ arbol }: { arbol: ArbolData }) {
             })}
           </div>
         )}
-        <AtencionRed />
+        {!gas.abierto && <AtencionRed />}
       </div>
-      <Senales arbol={arbol} />
+      {gas.abierto ? <SenalesGas gas={gas} /> : <Senales arbol={arbol} />}
     </>
   );
 }

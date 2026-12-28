@@ -209,3 +209,31 @@
 
 /* 19/12: en el Dashboard la barra y la franja empiezan 4 px más a la izquierda, al borde del contenedor de la dona */
 .root[data-pestana='dash'] .top, .root[data-pestana='dash'] .hd { padding-left: 16px; }
+
+/* ---------- Insumos de gas: la estación de GLP en 3D (diseño de Arturo, 27/12) ---------- */
+.gas .main { grid-row: 2 / 4; overflow: hidden; padding: 12px 16px 16px; background: var(--bg); }
+.gas .hd { display: none; }
+.gas .top { padding-left: 16px; }
+.marco3d { position: relative; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; background: #a9bccb; box-shadow: 0 2px 12px rgba(46, 117, 182, 0.35); }
+.root:not(.claro) .marco3d { box-shadow: 0 0 0 1px var(--ln2); }
+/* Simulación: ámbar. El rojo queda para las alarmas */
+.root .marco3d.simula { box-shadow: 0 0 0 4px #ffb547; }
+.marco3d iframe { display: block; width: 100%; height: 100%; border: 0; }
+.carga { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: 14px; color: #1f3864; background: #a9bccb; }
+.salir { flex: none; margin: 6px 10px 6px 0; padding: 0 14px 0 11px; border: 1px solid var(--ln2); border-radius: 22px; background: var(--pan2); font-size: 12px; display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.root .salir { color: var(--ink); font-size: 12px; }
+.root .salir:hover { color: var(--dat); border-color: var(--dat); }
+.tab:focus-visible, .salir:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
+.cta { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #c62828; color: #fff; font: 600 11px var(--m); }
+.menuPop.menuCam { right: auto; min-width: 0; }
+.fil { position: relative; }
+.fil .tr { padding-right: 38px; }
+.fil .h2 { padding-left: 46px; }
+.cam { position: absolute; right: 8px; top: 1px; width: 24px; height: 21px; padding: 0; border: 0; border-radius: 4px; background: none; display: grid; place-items: center; cursor: pointer; }
+.root .cam { color: var(--mute); }
+.root .cam:hover { color: var(--dat); }
+.cam svg { width: 14px; height: 14px; }
+.pt3 { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.pt3.al { background: var(--err); }
+.pt3.fu { background: var(--off); }
+.tr .n.al { color: #ff9aa5; font-weight: 700; }
