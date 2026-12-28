@@ -182,7 +182,7 @@
 .vxPlanta .hpq:hover .hpq-tip{opacity:1}
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .vxPlanta{padding:12px 8px 16px}
   .vxPlanta:has(.plin){height:auto;min-height:0}
   .vxPlanta .plin{flex:none}
@@ -197,4 +197,11 @@
   .vxPlanta .plDrawer{max-width:100vw;max-height:100dvh;overflow:auto}
   .vxPlanta .sec,.vxPlanta .hoja{font-size:11px}
   .vxPlanta td,.vxPlanta td.ck,.vxPlanta td.r,.vxPlanta td.f{font-size:11px}
+}
+
+/* ---------- Celular acostado (28/12): todo en una pantalla; lo largo se desplaza dentro de su recuadro ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  .vxPlanta{padding:6px 8px}
+  .vxPlanta:has(.plin){min-height:0;padding-bottom:6px}
+  .vxPlanta .sec{margin:6px 0 4px}
 }

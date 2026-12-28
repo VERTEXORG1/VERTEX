@@ -100,7 +100,7 @@
 .vxGraf .gtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--dat);border-radius:4px;padding:8px 14px;font-size:12.5px;color:var(--ink);z-index:50;max-width:80vw}
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .vxGraf .gbar{overflow-x:auto;scrollbar-width:none}
   .vxGraf .gbar>*{flex-shrink:0}
   .vxGraf .gx,.vxGraf .ggrid>*{min-width:0}
@@ -111,4 +111,16 @@
   .vxGraf .tabla{display:block;overflow-x:auto}
   .vxGraf .gchip button,.vxGraf small,.vxGraf .tabla th,.vxGraf .tabla td,.vxGraf .plt span{font-size:11px}
   .vxGraf .on small,.vxGraf button small{font-size:11px}
+}
+
+/* ---------- Celular acostado (28/12): todo en una pantalla; lo largo se desplaza dentro de su recuadro ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  .vxGraf .gx{gap:4px}
+  .vxGraf .gbar{overflow-x:auto;scrollbar-width:none}
+  .vxGraf .gbar>*{flex-shrink:0}
+  .vxGraf .gchips{gap:4px}
+  .vxGraf .gchipnota{display:none}
+  .vxGraf .ggrid{grid-template-columns:minmax(0,1fr) 220px;gap:8px}
+  .vxGraf .ggraf{height:calc(100dvh - 232px);min-height:130px}
+  .vxGraf .gside{max-height:calc(100dvh - 180px);min-height:180px;overflow-y:auto}
 }

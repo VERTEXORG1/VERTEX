@@ -127,7 +127,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
   const caja = useRef<HTMLDivElement>(null);
   const [dim, setDim] = useState({ w: 600, h: 150 });
   useEffect(() => {
-    const medir = () => { const e = caja.current; if (e && e.clientWidth > 0) setDim({ w: e.clientWidth, h: Math.max(110, e.clientHeight) }); };
+    const medir = () => { const e = caja.current; if (e && e.clientWidth > 0) setDim({ w: e.clientWidth, h: Math.max(60, e.clientHeight) }); };
     medir();
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);

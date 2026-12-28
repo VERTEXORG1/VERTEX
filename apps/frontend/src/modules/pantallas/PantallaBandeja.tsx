@@ -63,7 +63,7 @@ interface Props {
 type Borrador = { motivo?: string; nota?: string; destino?: string; notaAnot?: string };
 type FormCaso = 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
 
-const CELULAR = '(max-width:767px), (orientation:landscape) and (max-height:500px)';
+const CELULAR = '(max-width:767px) and (min-height:501px)';
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [], verCostos: false };
 const CLAVES = '[data-toast],[data-bjamp],[data-bjflotx],[data-bjflot],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
 
@@ -132,9 +132,6 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     const mk = e?.closest('.marco') as HTMLElement | null;
     const cd = cg?.querySelector('.casod') as HTMLElement | null;
     if (!raizEl || !cg || !e || !mk || !cd || !itemEf || !cg.clientWidth) return;
-    let v: HTMLElement | null = raizEl.parentElement;
-    while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
-    if (!v) return;
     // Celular (una columna, lo fija el CSS): sin ajuste de columnas, la gráfica con alto propio
     if (window.matchMedia?.(CELULAR).matches) {
       cg.style.gridTemplateColumns = '';
@@ -147,6 +144,9 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
       if (s) { s.style.height = '260px'; s.style.width = '100%'; }
       return;
     }
+    let v: HTMLElement | null = raizEl.parentElement;
+    while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
+    if (!v) return;
     const orig = cd.innerHTML;
     cd.innerHTML = '';
     const vb = e.viewBox?.baseVal;

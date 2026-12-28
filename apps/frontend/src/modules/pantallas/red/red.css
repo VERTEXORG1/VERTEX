@@ -93,7 +93,7 @@
 .temaClaro .rdAviso{background:#fff}
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .vxRed{padding:12px 8px 16px}
   .vxRed .marco{overflow-x:auto;min-width:0;padding-top:8px}
   .vxRed .marco>.mt{position:sticky;left:0;top:0;display:block;width:max-content;max-width:100%;margin:0 0 6px;padding:0;font-size:11px;letter-spacing:.1em}
@@ -102,4 +102,15 @@
   .vxRed .rdDrawerHost{width:min(360px,100%)}
   .vxRed .sec,.vxRed .rdTab th{font-size:11px;letter-spacing:.06em}
   .vxRed .lblm,.vxRed .tabla td{font-size:11px}
+}
+
+/* ---------- Celular acostado (28/12): todo en una pantalla; lo largo se desplaza dentro de su recuadro ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  .vxRed{height:100%;padding:12px 8px 6px}
+  .vxRed>div:has(>.rdTab){display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:4px 10px;height:100%}
+  .vxRed>div:has(>.rdTab)>:nth-child(-n+4){grid-column:1}
+  .vxRed>div:has(>.rdTab)>.sec{margin:2px 0;letter-spacing:.06em}
+  .vxRed>div:has(>.rdTab)>:nth-child(4){min-height:0;overflow:auto}
+  .vxRed>div:has(>.rdTab)>:nth-child(5){grid-column:2;grid-row:1;align-self:start}
+  .vxRed>div:has(>.rdTab)>.rdTab{grid-column:2;grid-row:1/5;margin-top:22px;max-height:none;min-height:0;overflow:auto}
 }

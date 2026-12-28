@@ -54,6 +54,7 @@ interface PantallasProps {
 }
 
 export function PantallasPage(props: PantallasProps) {
+  usePantallaCompleta();
   const perm = usePermisos();
   const planta = perm.area('LINEAS') !== 'NO' || perm.area('MANTENIMIENTO') !== 'NO';
   if (perm.esAdmin || (planta && PESTANAS.some((p) => p.clave !== 'admin' && perm.ver(CODIGO_PESTANA[p.clave])))) return <PantallasCompletas {...props} />;
@@ -112,11 +113,52 @@ function useCajon() {
   return { abierto, boton, velo, alElegir };
 }
 
+/**
+ * Teléfono acostado: pantalla completa para que Chrome esconda sus barras. Se intenta al girar y, si el navegador
+ * pide una acción, en el primer toque. Quien sale con «atrás» se queda fuera hasta volver a girar.
+ */
+function usePantallaCompleta() {
+  useEffect(() => {
+    const raiz = document.documentElement;
+    if (typeof window.matchMedia !== 'function' || !raiz.requestFullscreen) return;
+    const acostado = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+    const vertical = window.matchMedia('(orientation: portrait)');
+    let salio = false;
+    const entrar = () => {
+      if (!acostado.matches || salio || document.fullscreenElement) return;
+      raiz.requestFullscreen({ navigationUI: 'show' }).catch(() => undefined);
+    };
+    const salir = () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+    };
+    const alGirar = () => {
+      if (!vertical.matches) return;
+      salio = false;
+      salir();
+    };
+    const alCambiar = () => {
+      if (!document.fullscreenElement && !vertical.matches) salio = true;
+    };
+    acostado.addEventListener('change', entrar);
+    vertical.addEventListener('change', alGirar);
+    document.addEventListener('fullscreenchange', alCambiar);
+    window.addEventListener('click', entrar);
+    return () => {
+      acostado.removeEventListener('change', entrar);
+      vertical.removeEventListener('change', alGirar);
+      document.removeEventListener('fullscreenchange', alCambiar);
+      window.removeEventListener('click', entrar);
+      salir();
+    };
+  }, []);
+}
+
 /** La pestaña activa se lleva a la vista cuando la fila se desliza */
 function useActivaALaVista(clave: string) {
   const barra = useRef<HTMLElement>(null);
   useEffect(() => {
     barra.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    document.documentElement.scrollTop = 0; // acostado se desplaza la página entera
   }, [clave]);
   return barra;
 }

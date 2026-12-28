@@ -132,7 +132,7 @@
 .dialogos button[type='submit'] { color: var(--pan); }
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .pag{padding:12px 8px 16px;grid-template-columns:minmax(0,1fr)}
   .pag>*{min-width:0}
   .strip{flex-wrap:wrap}

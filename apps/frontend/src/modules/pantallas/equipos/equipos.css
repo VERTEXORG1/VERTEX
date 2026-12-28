@@ -199,7 +199,7 @@
 @keyframes vxe-titila-q{50%{opacity:.25}}
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .vxEquipos:not(.eqFranja){padding:10px 8px 16px}
   .vxEquipos.fit{height:auto;overflow:visible;display:block}
   .vxEquipos.fit>div{display:block}
@@ -211,4 +211,10 @@
   .vxEquipos #eqcard .tabla{display:block;overflow-x:auto}
   .vxEquipos .plt,.vxEquipos .mini b,.vxEquipos .mini small,.vxEquipos .eqvdias,.vxEquipos .marco>.mt,.vxEquipos .tabla th{font-size:11px;letter-spacing:.04em}
   .vxEquipos .eqsen .mini svg{min-height:70px}
+}
+
+/* ---------- Celular acostado (28/12): todo en una pantalla; lo largo se desplaza dentro de su recuadro ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  .vxEquipos:not(.eqFranja){padding:6px 8px}
+  .eqFranja .frSubs .frSub{flex:0 0 auto;padding:0 10px}
 }

@@ -326,6 +326,12 @@
   .col .tr { min-height: 40px; }
   .cam { height: 40px; }
   .calFlota { top: 6px !important; max-height: calc(100dvh - 12px); overflow-y: auto; }
+  /* todo en una pantalla; si las barras de Chrome quitan alto, se desplaza la página (y Chrome las esconde) con la fila de ☰ fija */
+  .root:not(.gas) { height: 100dvh; min-height: 360px; overflow: visible; overflow-x: clip; padding-top: var(--cab); }
+  .root:not(.gas) .top { position: fixed; z-index: 30; top: 0; left: 0; right: 0; background: var(--marcoFijo, #0a1013); }
+  .root:not(.gas) .hamb { position: fixed; z-index: 41; top: 0; left: 0; }
+  .root.claro { --marcoFijo: #e8eef3; }
+  .col { overscroll-behavior: contain; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

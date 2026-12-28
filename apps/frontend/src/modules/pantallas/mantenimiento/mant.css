@@ -148,7 +148,7 @@
 [data-tema]:has(.vxMant) .frSubs{margin-right:14px}
 
 /* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
-@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+@media (max-width:767px) and (min-height:501px){
   .vxMant:not(.mtFranja){padding:12px 8px 16px}
   .vxMant.alto{height:auto;display:block;overflow:visible}
   .vxMant.alto>.mtCuerpo,.vxMant.alto>.mtCuerpo.conFia{display:block;overflow:visible;scrollbar-gutter:auto}
@@ -168,4 +168,19 @@
   .vxMant .fia{margin-left:0;margin-right:0;min-width:0;max-width:100%}
   .vxMant .sec,.vxMant small,.vxMant .tabla td{font-size:11px}
   .vxMant .t small,.vxMant .k small,.vxMant .f,.vxMant .r{font-size:11px}
+}
+
+/* ---------- Celular acostado (28/12): todo en una pantalla; lo largo se desplaza dentro de su recuadro ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  .vxMant:not(.mtFranja){padding-left:8px;padding-right:8px;padding-top:4px}
+  .vxMant.alto{padding-bottom:6px}
+  .vxMant .grid2,.vxMant.alto>.mtCuerpo.conFia>.grid2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+  .vxMant .derMarco>.der{overflow-y:auto}
+  .vxMant .derMarco>.der>.derArr,.vxMant .derMarco>.der>.tendBajo{flex:none}
+  .vxMant svg.reloj{flex:none;height:120px}
+  .vxMant .tendBajo svg.tend{flex:none;height:110px}
+  .vxMant .tres{gap:4px}
+  .vxMant .tres .t{padding:4px 5px}
+  .vxMant .tres small{font-size:9px;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
+  .vxMant .tres b{font-size:11.5px;letter-spacing:-.02em}
 }
