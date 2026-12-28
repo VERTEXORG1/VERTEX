@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
+import { SIN_PERMISO, usePermisos } from '../auth/permisos';
 import { nodosAtencion } from './red/datosRed';
 import { TANQUES } from './gasPuente';
 import type { AccionGas, Tanque } from './gasPuente';
@@ -97,9 +98,28 @@ function AtencionRed() {
   );
 }
 
-/** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas), «Insumos de gas» (estación de GLP) y «Mantenimiento» (bancos) */
-const AREA_GAS = 'Insumos de gas';
-const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', AREA_GAS, 'Mantenimiento'];
+/** Área que el rol no da: en gris y en su lugar, sin flecha ni cuenta; el motivo sale al pasar el cursor */
+function AreaGris({ texto }: { texto: string }) {
+  return (
+    <button type="button" className={`${styles.tr} ${styles.sinPer}`} aria-disabled="true" title={SIN_PERMISO}>
+      <span className={styles.tw} aria-hidden="true" />
+      <span className={styles.lb}>{texto}</span>
+    </button>
+  );
+}
+
+/** Áreas de la planta (V017, dec. 83), con su código de permisos; por ahora se despliegan «Líneas de esmaltado» (líneas), «Insumos de gas» (estación de GLP) y «Mantenimiento» (bancos) */
+const AREAS = [
+  { codigo: 'PASTA', texto: 'Preparación de pasta' },
+  { codigo: 'ESMALTE', texto: 'Preparación de esmalte' },
+  { codigo: 'PRENSAS', texto: 'Prensas' },
+  { codigo: 'LINEAS', texto: 'Líneas de esmaltado' },
+  { codigo: 'HORNOS', texto: 'Hornos' },
+  { codigo: 'SELECCION_EMPAQUE', texto: 'Selección y empaque' },
+  { codigo: 'SEMIELABORADOS', texto: 'Semielaborados' },
+  { codigo: 'INSUMOS_GAS', texto: 'Insumos de gas' },
+  { codigo: 'MANTENIMIENTO', texto: 'Mantenimiento' },
+];
 
 /** Nodos de «Insumos de gas»: datos con hijos, para poder añadir niveles (p. ej. Recirculación → Tanque 2 → …) */
 interface NodoGas {
@@ -176,7 +196,7 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
 const sinEfecto = () => {};
 const SIN_GAS: Gas = { abierto: false, rama: false, setRama: sinEfecto, fase: 'carga', url: null, estado: null, entrar: sinEfecto, salir: sinEfecto, accion: sinEfecto, recargar: sinEfecto, setMarco: sinEfecto };
 
-/** Árbol del usuario de consulta de GLP: solo «Insumos de gas». No usa la selección ni pide datos de la planta */
+/** Árbol de quien solo puede ver la estación: todas las áreas en gris menos «Insumos de gas». No usa la selección ni pide datos de la planta */
 export function ArbolSoloGas({ gas }: { gas: Gas }) {
   return (
     <>
@@ -186,8 +206,12 @@ export function ArbolSoloGas({ gas }: { gas: Gas }) {
           <span>Planta</span>
         </div>
         <div className={styles.tree}>
-          <Nodo texto={AREA_GAS} activo={false} abierto={gas.rama} expande onClick={() => gas.setRama(!gas.rama)} />
-          {gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
+          {AREAS.map(({ codigo, texto }) => (codigo !== 'INSUMOS_GAS' ? <AreaGris key={codigo} texto={texto} /> : (
+            <div key={codigo}>
+              <Nodo texto={texto} activo={false} abierto={gas.rama} expande onClick={() => gas.setRama(!gas.rama)} />
+              {gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
+            </div>
+          )))}
         </div>
       </div>
       <SenalesGas gas={gas} />
@@ -197,6 +221,8 @@ export function ArbolSoloGas({ gas }: { gas: Gas }) {
 
 /** Árbol único: áreas de la planta; dentro de «Líneas de esmaltado», las líneas */
 export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: Gas }) {
+  const { area } = usePermisos();
+  const conLineas = area('LINEAS') !== 'NO';
   const [linAb, setLinAb] = useState(true);
   const [mantAb, setMantAb] = useState(false);
   const { seleccion, seleccionArbol, seleccionCompartida: comp, hayLocal, irAArbol, setCajaTramo } = useSeleccion();
@@ -262,6 +288,12 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
     irAArbol(d);
   };
 
+  /** Nodo del área, o el área en gris si el rol no la da. Las que aún no se despliegan no hacen nada */
+  const nodoArea = (codigo: string, propio: Partial<NodoProps> = {}) => {
+    const { texto } = AREAS.find((x) => x.codigo === codigo)!;
+    return area(codigo) === 'NO' ? <AreaGris key={codigo} texto={texto} /> : <Nodo key={codigo} texto={texto} activo={false} expande onClick={sinEfecto} {...propio} />;
+  };
+
   return (
     <>
       <div className={styles.colsc} ref={columna}>
@@ -270,10 +302,10 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
           <span>Planta</span>
         </div>
         <div className={styles.tree}>
-          {AREAS.slice(0, 3).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
-          <Nodo texto="Líneas de esmaltado" cuenta={`${enLineas} CEROS`} activo={false} abierto={linAb} expande onClick={() => alternar(linAb, setLinAb)} />
+          {['PASTA', 'ESMALTE', 'PRENSAS'].map((c) => nodoArea(c))}
+          {nodoArea('LINEAS', { cuenta: `${enLineas} CEROS`, abierto: linAb, onClick: () => alternar(linAb, setLinAb) })}
         </div>
-        {linAb && <>
+        {conLineas && linAb && <>
         <div className={styles.tree} ref={grupoLineas}>
           <Nodo texto="Todas las líneas" nota="vista general" cuenta={enLineas} activo={!gas.abierto && nada} onClick={() => ir({ linea: null, banco: null })} />
           {arbol.lineas.map((l) => {
@@ -293,12 +325,12 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
         </div>
         </>}
         <div className={styles.tree}>
-          {AREAS.slice(3, 6).map((n) => <Nodo key={n} texto={n} activo={false} expande onClick={() => {}} />)}
-          <Nodo texto={AREAS[6]} activo={false} abierto={gas.rama} expande onClick={abrirGas} />
-          {gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
-          <Nodo texto="Mantenimiento" cuenta={totalFuera} activo={false} abierto={mantAb} expande onClick={() => alternar(mantAb, setMantAb)} />
+          {['HORNOS', 'SELECCION_EMPAQUE', 'SEMIELABORADOS'].map((c) => nodoArea(c))}
+          {nodoArea('INSUMOS_GAS', { abierto: gas.rama, onClick: abrirGas })}
+          {area('INSUMOS_GAS') !== 'NO' && gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
+          {nodoArea('MANTENIMIENTO', { cuenta: totalFuera, abierto: mantAb, onClick: () => alternar(mantAb, setMantAb) })}
         </div>
-        {mantAb && (
+        {area('MANTENIMIENTO') !== 'NO' && mantAb && (
           <div className={styles.tree}>
             {arbol.fuera.map((f) => {
               const on = !gas.abierto && bancoSel === f.clave;
@@ -310,9 +342,9 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
             })}
           </div>
         )}
-        {!gas.abierto && <AtencionRed />}
+        {!gas.abierto && conLineas && <AtencionRed />}
       </div>
-      {gas.abierto ? <SenalesGas gas={gas} /> : <Senales arbol={arbol} />}
+      {gas.abierto ? <SenalesGas gas={gas} /> : conLineas && <Senales arbol={arbol} />}
     </>
   );
 }

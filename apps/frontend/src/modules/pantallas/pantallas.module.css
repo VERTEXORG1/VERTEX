@@ -113,6 +113,12 @@
 .tr.on .tw svg, .tr:hover .tw svg { color: var(--dat); }
 .tr:disabled { opacity: 0.4; cursor: not-allowed; }
 .tr:disabled:hover { background: none; }
+/* Sin permiso (pestaña o área): en su lugar y legible, pero sin fondo ni respuesta al cursor */
+.root .sinPer, .root .sinPer:hover { color: #73888d; background: none; border-color: var(--ln); cursor: not-allowed; }
+.root.claro .sinPer, .root.claro .sinPer:hover { color: rgba(255, 255, 255, 0.55); }
+.root .tab.sinPer, .root .tab.sinPer:hover { color: #687c81; border: 1px dashed var(--ln2); }
+/* En claro la barra va sobre fondo claro y el árbol sobre azul */
+.root.claro .tab.sinPer, .root.claro .tab.sinPer:hover { color: #566873; border-color: #b8c7d3; }
 .tr:focus-visible, .dia:focus-visible, .x:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
 .op > .tw:has(svg) { transform: none; }
 .cal { margin: 3px 10px 8px 30px; background: var(--pan); border: 1px solid var(--dat); border-radius: 4px; padding: 8px; color: var(--ink); font-family: var(--m); }

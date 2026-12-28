@@ -36,7 +36,7 @@ BEGIN
     -- Permiso: EDITAR en MANTENIMIENTO, o la accion CARGAR_ORDENES_MANT (seguridad.tiene_accion). Con la accion se valida contra los roles activos del usuario
     -- (verificar_actor no cambia); si no tiene ninguno de los dos caminos, verificar_actor por pestana deja DENEGADO auditado y lanza 50403.
     DECLARE @roles_actor VARCHAR(400) = NULL;
-    IF seguridad.tiene_accion(@actor_id, 'CARGAR_ORDENES_MANT') = 1
+    IF seguridad.tiene_accion(@actor_id, 'CARGAR_ORDENES_MANT') = 1 AND seguridad.nivel_area(@actor_id, 'MANTENIMIENTO') <> 'NO'  -- V105
         SELECT @roles_actor = STRING_AGG(CAST(r.codigo AS VARCHAR(50)), ',')
           FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id AND r.activo = 1 WHERE ur.usuario_id = @actor_id;
     IF @roles_actor IS NOT NULL

@@ -54,6 +54,16 @@ export interface NuevoUsuario {
   nombre: string;
   email: string | null;
   rol: string;
+  /** Pestañas con las que nace viendo */
+  pestanas?: { pestana: string; nivel: string }[];
+}
+
+/** Cambios de seguridad.guardar_usuario; lo omitido no cambia; email '' lo quita */
+export interface CambiosUsuario {
+  nombre?: string;
+  email?: string;
+  rol?: string;
+  activo?: boolean;
 }
 
 /**
@@ -173,8 +183,38 @@ export function crearUsuario(actorId: string, datos: NuevoUsuario, hash: string,
       .input('rol_codigo', sql.VarChar(50), datos.rol)
       .input('password_hash', sql.NVarChar(255), hash)
       .input('ip_origen', sql.VarChar(45), ip)
+      .input('pestanas_json', sql.NVarChar(sql.MAX), datos.pestanas ? JSON.stringify(datos.pestanas) : null)
       .execute<{ usuario_id: string }>('seguridad.crear_usuario');
     return result.recordset[0].usuario_id;
+  });
+}
+
+/** seguridad.guardar_usuario by id */
+export function editarUsuario(actorId: string, usuarioId: string, cambios: CambiosUsuario, motivo: string, ip: string | null): Promise<void> {
+  return ejecutar(async () => {
+    await new sql.Request()
+      .input('actor_id', sql.UniqueIdentifier, actorId)
+      .input('usuario_id', sql.UniqueIdentifier, usuarioId)
+      .input('nombre', sql.NVarChar(200), cambios.nombre ?? null)
+      .input('email', sql.NVarChar(300), cambios.email ?? null)
+      .input('rol_codigo', sql.VarChar(50), cambios.rol ?? null)
+      .input('activo', sql.Bit, cambios.activo ?? null)
+      .input('motivo', sql.NVarChar(300), motivo)
+      .input('ip_origen', sql.VarChar(45), ip)
+      .execute('seguridad.guardar_usuario');
+  });
+}
+
+/** seguridad.retirar_usuario → true: borrado; false: tenía historial y quedó retirado */
+export function retirarUsuario(actorId: string, usuarioId: string, motivo: string, ip: string | null): Promise<boolean> {
+  return ejecutar(async () => {
+    const result = await new sql.Request()
+      .input('actor_id', sql.UniqueIdentifier, actorId)
+      .input('usuario_id', sql.UniqueIdentifier, usuarioId)
+      .input('motivo', sql.NVarChar(300), motivo)
+      .input('ip_origen', sql.VarChar(45), ip)
+      .execute<{ borrado: boolean }>('seguridad.retirar_usuario');
+    return Boolean(result.recordset[0].borrado);
   });
 }
 
@@ -190,7 +230,7 @@ export function listarUsuarios(): Promise<UsuarioListado[]> {
       FROM seguridad.Usuarios u
       LEFT JOIN seguridad.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
       LEFT JOIN seguridad.Roles r         ON r.rol_id = ur.rol_id AND r.activo = 1
-      WHERE u.puede_entrar = 1
+      WHERE u.puede_entrar = 1 AND u.retirado_en IS NULL
       GROUP BY u.usuario_id, u.username, u.nombre, u.email, u.activo,
                u.debe_cambiar_password, u.bloqueado_hasta, u.ultimo_acceso, u.creado_en
       ORDER BY u.username

@@ -1,3 +1,5 @@
+import { areaNegada, cerosDeArea } from '../../shared/middleware/area';
+import { permisosDe } from '../../shared/permisos';
 import type { Request, Response } from 'express';
 import {
   DbUnavailableError,
@@ -87,7 +89,13 @@ async function responder(res: Response, que: string, consulta: () => Promise<unk
  * (dashboard tree), only those of the sections the user can see.
  */
 export async function getEquipos(req: Request, res: Response) {
-  await responder(res, 'equipos', async () => ({ equipos: await findEquipos(req.usuario!.userId) }));
+  await responder(res, 'equipos', async () => {
+    const equipos = await findEquipos(req.usuario!.userId);
+    const negada = areaNegada(await permisosDe(req.usuario!.userId));
+    if (!negada) return { equipos };
+    const fuera = await cerosDeArea(negada);
+    return { equipos: equipos.filter((e) => !fuera.has(e.codigo.toUpperCase())) };
+  });
 }
 
 /** GET /api/equipos/:codigo → { encontrado, codigo, nombre, area } */

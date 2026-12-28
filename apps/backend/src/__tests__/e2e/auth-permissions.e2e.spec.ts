@@ -153,3 +153,47 @@ describe('restablecer contraseñas', () => {
     expect((await restablecer(token, 'no-es-un-id')).status).toBe(404);
   });
 });
+
+describe('editar, suspender y eliminar usuarios', () => {
+  const pedir = (token: string, metodo: 'put' | 'post' | 'delete', ruta: string, body: object = {}) =>
+    request(app)[metodo](`/api/identity/usuarios/${ruta}`).set('Authorization', `Bearer ${token}`).send({ password_actual: CLAVE, ...body });
+  const cambios = { nombre: 'Nombre nuevo', email: '', rol: 'AUDITOR' };
+
+  it('edita (email vacío lo quita), suspende, reactiva y elimina', async () => {
+    const admin = await tokenDe('admin');
+    const tec = fake.porNombre('tec.mec')!;
+    expect((await pedir(admin, 'put', tec.usuario_id, cambios)).body).toEqual({ ok: true });
+    expect(tec).toMatchObject({ nombre: 'Nombre nuevo', email: null, roles: ['AUDITOR'] });
+
+    expect((await pedir(admin, 'post', `${tec.usuario_id}/suspender`)).body).toEqual({ ok: true });
+    expect((await request(app).post('/api/identity/login').send({ credential: 'tec.mec', password: CLAVE })).status).toBe(401);
+    expect((await pedir(admin, 'post', `${tec.usuario_id}/reactivar`)).body).toEqual({ ok: true });
+    await tokenDe('tec.mec');
+
+    // Ya entró: queda retirado, fuera del listado y sin edición; quien nunca entró se borra
+    expect((await pedir(admin, 'delete', tec.usuario_id)).body).toEqual({ borrado: false });
+    expect((await pedir(admin, 'delete', fake.porNombre('consulta')!.usuario_id)).body).toEqual({ borrado: true });
+    const lista = await request(app).get('/api/identity/usuarios').set('Authorization', `Bearer ${admin}`);
+    expect(lista.body.usuarios).toHaveLength(2);
+    expect((await pedir(admin, 'post', `${tec.usuario_id}/reactivar`)).status).toBe(409);
+  });
+
+  it('exige administrador, clave propia y datos válidos; nadie se quita a sí mismo', async () => {
+    const admin = await tokenDe('admin');
+    const yo = fake.porNombre('admin')!.usuario_id;
+    const tec = fake.porNombre('tec.mec')!.usuario_id;
+    expect((await pedir(await tokenDe('ing.mant'), 'delete', tec)).status).toBe(403);
+    expect((await pedir(admin, 'delete', tec, { password_actual: 'no-es-mi-clave' })).status).toBe(403);
+    expect((await pedir(admin, 'post', `${tec}/suspender`, { password_actual: undefined })).status).toBe(400);
+    expect((await pedir(admin, 'put', tec, { ...cambios, email: 'sin-arroba' })).status).toBe(400);
+    expect((await pedir(admin, 'delete', 'no-es-un-id')).status).toBe(404);
+    expect((await pedir(admin, 'delete', yo)).status).toBe(403);
+    expect((await pedir(admin, 'post', `${yo}/suspender`)).status).toBe(403);
+    expect((await pedir(admin, 'put', yo, cambios)).status).toBe(403);
+  });
+
+  it('el alta rechaza pestañas con HEREDA', async () => {
+    const res = await crear(await tokenDe('admin'), { ...NUEVO, pestanas: [{ pestana: 'PLANTA', nivel: 'HEREDA' }], password_actual: CLAVE });
+    expect(res.status).toBe(400);
+  });
+});

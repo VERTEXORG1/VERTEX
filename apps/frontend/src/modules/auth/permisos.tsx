@@ -10,9 +10,10 @@ export interface RespuestaPermisos {
   verCostos: boolean;
   /** Acción CARGAR_ORDENES_MANT (puede faltar en respuestas viejas) */
   cargarOrdenes?: boolean;
+  /** Niveles efectivos por pestaña: el menor entre el del usuario y el de su área */
   niveles: Record<string, NivelPermiso>;
-  /** Rol CONSULTA_GLP: solo la estación de GLP, sin anotar (puede faltar en respuestas viejas) */
-  soloGas?: boolean;
+  /** Áreas del árbol que da el rol; sin dato, NO */
+  areas?: Record<string, NivelPermiso>;
 }
 
 export interface Permisos {
@@ -22,8 +23,8 @@ export interface Permisos {
   /** Puede subir órdenes de mantenimiento (SAP) aunque no edite la pestaña */
   cargarOrdenes: boolean;
   esAdmin: boolean;
-  /** Solo la estación de GLP, en modo solo mirar */
-  soloGas: boolean;
+  /** Nivel del área del árbol (código de planta.Secciones) */
+  area: (codigo: string) => NivelPermiso;
 }
 
 /** Letrero único de todo lo que sale con candado (dictado por el usuario, 16/12/2026) */
@@ -36,7 +37,7 @@ const DEMO: Permisos = {
   verCostos: true,
   cargarOrdenes: true,
   esAdmin: false,
-  soloGas: false,
+  area: () => 'EDITAR',
 };
 
 export function construirPermisos(r: RespuestaPermisos): Permisos {
@@ -46,7 +47,7 @@ export function construirPermisos(r: RespuestaPermisos): Permisos {
     verCostos: r.verCostos === true,
     cargarOrdenes: r.cargarOrdenes === true || r.esAdmin === true,
     esAdmin: r.esAdmin === true,
-    soloGas: r.soloGas === true,
+    area: (a) => (r.esAdmin === true ? 'EDITAR' : (r.areas?.[a] ?? 'NO')),
   };
 }
 

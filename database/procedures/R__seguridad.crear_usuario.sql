@@ -20,7 +20,8 @@ CREATE OR ALTER PROCEDURE seguridad.crear_usuario
     @email         NVARCHAR(150) = NULL,
     @rol_codigo    VARCHAR(50),
     @password_hash NVARCHAR(255),
-    @ip_origen     VARCHAR(45)   = NULL
+    @ip_origen     VARCHAR(45)   = NULL,
+    @pestanas_json NVARCHAR(MAX) = NULL     -- V105: [{"pestana","nivel"}] con las que nace viendo
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -78,6 +79,22 @@ BEGIN
         THROW 50403, N'Solo un administrador puede crear otro administrador.', 1;
     END
 
+    DECLARE @m TABLE (pestana VARCHAR(20) COLLATE DATABASE_DEFAULT PRIMARY KEY, nivel VARCHAR(6) COLLATE DATABASE_DEFAULT NOT NULL);
+    IF @pestanas_json IS NOT NULL AND @rol_codigo <> 'ADMINISTRADOR'
+    BEGIN
+        IF ISJSON(@pestanas_json) <> 1 THROW 50400, N'Las pestanas no son un JSON valido.', 1;
+        INSERT INTO @m (pestana, nivel) SELECT UPPER(pestana), UPPER(nivel) FROM OPENJSON(@pestanas_json) WITH (pestana VARCHAR(20), nivel VARCHAR(6));
+        IF EXISTS (SELECT 1 FROM @m WHERE nivel NOT IN ('NO', 'VER', 'EDITAR')) THROW 50400, N'El nivel debe ser NO, VER o EDITAR.', 1;
+        IF EXISTS (SELECT 1 FROM @m WHERE pestana = 'ADMINISTRACION' AND nivel <> 'NO') THROW 50400, N'La pestana ADMINISTRACION solo la ve el administrador.', 1;
+        IF EXISTS (SELECT 1 FROM @m x WHERE NOT EXISTS (SELECT 1 FROM sistema.Catalogos c WHERE c.catalogo = 'PESTANA' AND c.codigo = x.pestana AND c.activo = 1))
+            THROW 50400, N'Hay una pestana que no existe en el catalogo PESTANA.', 1;
+    END
+
+    IF EXISTS (SELECT 1 FROM seguridad.Usuarios WHERE retirado_en IS NOT NULL AND username = @username)
+        THROW 50409, N'Ese nombre de usuario pertenece a un usuario retirado; usa otro.', 1;
+    IF @email IS NOT NULL AND EXISTS (SELECT 1 FROM seguridad.Usuarios WHERE retirado_en IS NOT NULL AND email = @email)
+        THROW 50409, N'Ese correo pertenece a un usuario retirado; usa otro.', 1;
+
     IF EXISTS (SELECT 1 FROM seguridad.Usuarios
                WHERE username = @username OR (@email IS NOT NULL AND email = @email))
         THROW 50409, N'Ya existe un usuario con ese nombre de usuario o correo.', 1;
@@ -91,10 +108,13 @@ BEGIN
     INSERT INTO seguridad.UsuarioRoles (usuario_id, rol_id, asignado_por)
     SELECT usuario_id, @rol_id, @actor_id FROM @nuevo;
 
+    INSERT INTO seguridad.Permisos (usuario_id, pestana, nivel, cambiado_por, cambiado_en)
+    SELECT n.usuario_id, m.pestana, m.nivel, @actor_id, SYSUTCDATETIME() FROM @nuevo n CROSS JOIN @m m;
+
     INSERT INTO seguridad.Auditoria
         (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, valor_nuevo, detalle, ip_origen)
     SELECT @actor_id, @actor_username, 'CREAR_USUARIO', 'Usuarios', CAST(usuario_id AS NVARCHAR(100)), 'EXITO', @contexto,
-           (SELECT @username AS username, @nombre AS nombre, @email AS email, @rol_codigo AS rol
+           (SELECT @username AS username, @nombre AS nombre, @email AS email, @rol_codigo AS rol, JSON_QUERY(@pestanas_json) AS pestanas
             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES),
            N'Usuario creado con contrasena temporal; cambio obligatorio al entrar.', @ip_origen
     FROM @nuevo;

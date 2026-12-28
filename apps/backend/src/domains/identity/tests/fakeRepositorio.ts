@@ -26,6 +26,8 @@ interface UsuarioFake {
   bloqueado_hasta: number | null;
   roles: string[];
   ultimo_acceso: Date | null;
+  activo: boolean;
+  retirado: boolean;
 }
 
 export interface Auditado {
@@ -64,6 +66,8 @@ class FakeRepositorio {
       bloqueado_hasta: null,
       roles: datos.roles,
       ultimo_acceso: null,
+      activo: true,
+      retirado: false,
     };
     this.usuarios.set(usuario.usuario_id, usuario);
     return usuario;
@@ -107,10 +111,11 @@ class FakeRepositorio {
         ['LOGIN', 'REAUTENTICAR', 'CAMBIAR_PASSWORD'].includes(a.accion) &&
         a.fecha > this.reloj - BLOQUEO_MS,
     ).length;
-    const encontrados = [...this.usuarios.values()].filter((u) =>
-      'usuarioId' in buscar
-        ? u.usuario_id === buscar.usuarioId
-        : u.username === buscar.credencial || u.email === buscar.credencial,
+    const encontrados = [...this.usuarios.values()].filter(
+      (u) =>
+        u.activo &&
+        !u.retirado &&
+        ('usuarioId' in buscar ? u.usuario_id === buscar.usuarioId : u.username === buscar.credencial || u.email === buscar.credencial),
     );
     return {
       ipBloqueada: fallosIp >= MAX_INTENTOS,
@@ -171,12 +176,40 @@ class FakeRepositorio {
     return u.usuario_id;
   };
 
+  private objetivo(actorId: string, usuarioId: string) {
+    this.actor(actorId, 'USUARIO_EDITAR', null);
+    const u = this.usuarios.get(usuarioId);
+    if (!u) throw regla(404, 'El usuario no existe.');
+    return u;
+  }
+
+  editarUsuario: typeof Repo.editarUsuario = async (actorId, usuarioId, cambios, _motivo, ip) => {
+    const u = this.objetivo(actorId, usuarioId);
+    if (u.retirado) throw regla(409, 'El usuario fue retirado; no se puede editar ni reactivar.');
+    if (usuarioId === actorId && cambios.activo === false) throw regla(403, 'No puedes suspenderte a ti mismo.');
+    if (usuarioId === actorId && cambios.rol && cambios.rol !== 'ADMINISTRADOR') throw regla(403, 'No puedes quitarte tu propio rol de administrador.');
+    if (cambios.nombre !== undefined) u.nombre = cambios.nombre;
+    if (cambios.email !== undefined) u.email = cambios.email || null;
+    if (cambios.rol !== undefined) u.roles = [cambios.rol];
+    if (cambios.activo !== undefined) u.activo = cambios.activo;
+    this.auditar(actorId, 'USUARIO_EDITAR', 'EXITO', ip);
+  };
+
+  retirarUsuario: typeof Repo.retirarUsuario = async (actorId, usuarioId, _motivo, ip) => {
+    const u = this.objetivo(actorId, usuarioId);
+    if (usuarioId === actorId) throw regla(403, 'No puedes eliminarte a ti mismo.');
+    const borrado = u.ultimo_acceso === null;
+    if (borrado) this.usuarios.delete(usuarioId);
+    else Object.assign(u, { activo: false, retirado: true });
+    this.auditar(actorId, borrado ? 'USUARIO_BORRAR' : 'USUARIO_RETIRAR', 'EXITO', ip);
+    return borrado;
+  };
+
   listarUsuarios: typeof Repo.listarUsuarios = async () =>
-    [...this.usuarios.values()].map((u) => {
-      const { password_hash: _hash, intentos_fallidos: _i, bloqueado_hasta, ultimo_acceso, ...resto } = u;
+    [...this.usuarios.values()].filter((u) => !u.retirado).map((u) => {
+      const { password_hash: _hash, intentos_fallidos: _i, bloqueado_hasta, ultimo_acceso, retirado: _r, ...resto } = u;
       return {
         ...resto,
-        activo: true,
         bloqueado: bloqueado_hasta !== null && bloqueado_hasta > this.reloj,
         ultimo_acceso: ultimo_acceso?.toISOString() ?? null,
         creado_en: new Date(0).toISOString(),
@@ -200,4 +233,6 @@ export const repositorioFalso = {
   crearUsuario: fake.crearUsuario,
   listarUsuarios: fake.listarUsuarios,
   listarRoles: fake.listarRoles,
+  editarUsuario: fake.editarUsuario,
+  retirarUsuario: fake.retirarUsuario,
 };

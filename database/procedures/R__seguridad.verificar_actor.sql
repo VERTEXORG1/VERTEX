@@ -9,8 +9,8 @@ GO
 --                                 escribe DENEGADO en seguridad.Auditoria y lanza 50403. Devuelve username y contexto por OUTPUT.
 --   seguridad.auditar          escribe una fila EXITO en seguridad.Auditoria (valor_anterior / valor_nuevo / detalle / motivo).
 -- V088 (16/12/2026): parametro nuevo al final @pestanas VARCHAR(200) = NULL (lista de pestanas por comas). NULL = como siempre (lista de roles). Con valor:
---   puede quien tenga nivel EDITAR (seguridad.nivel_pestana) en ALGUNA de esas pestanas (el ADMINISTRADOR siempre); @roles se ignora. Denegado igual: DENEGADO + 50403.
---   Los demas llamadores no cambian. Requiere antes R__seguridad.nivel_pestana.sql.
+--   puede quien tenga nivel EDITAR (V105: seguridad.nivel_efectivo) en ALGUNA de esas pestanas (el ADMINISTRADOR siempre); @roles se ignora. Denegado igual: DENEGADO + 50403.
+--   Los demas llamadores no cambian. Requiere antes R__seguridad.nivel_efectivo.sql.
 -- Re-ejecutable. REVERSA: DROP PROCEDURE seguridad.verificar_actor; DROP PROCEDURE seguridad.auditar;
 -- ============================================================
 CREATE OR ALTER PROCEDURE seguridad.verificar_actor
@@ -46,7 +46,7 @@ BEGIN
     BEGIN
         SELECT @username = u.username FROM seguridad.Usuarios u WHERE u.usuario_id = @actor_id AND u.activo = 1;
         IF @username IS NOT NULL AND EXISTS (SELECT 1 FROM STRING_SPLIT(@pestanas, ',') s
-                                             WHERE LTRIM(RTRIM(s.value)) <> '' AND seguridad.nivel_pestana(@actor_id, UPPER(LTRIM(RTRIM(s.value)))) = 'EDITAR')
+                                             WHERE LTRIM(RTRIM(s.value)) <> '' AND seguridad.nivel_efectivo(@actor_id, UPPER(LTRIM(RTRIM(s.value)))) = 'EDITAR')
             SET @puede = 1;
     END
 

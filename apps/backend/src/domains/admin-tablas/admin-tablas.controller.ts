@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { ipDe, responderError } from '../identity/responder';
+import { vaciarCachePermisos } from '../../shared/permisos';
 import * as svc from './admin-tablas.service';
 
 export async function getCatalogo(_req: Request, res: Response) {
@@ -47,6 +48,8 @@ export async function postFilas(req: Request, res: Response) {
     res.json(await svc.guardarFilas(req.usuario!.userId, String(req.params.tabla), req.body, ipDe(req)));
   } catch (err) {
     responderError(res, err, 'guardar filas');
+  } finally {
+    vaciarCachePermisos(); // pudo cambiar un usuario, rol o permiso
   }
 }
 
@@ -55,5 +58,7 @@ export async function putFila(req: Request, res: Response) {
     res.json(await svc.editarFila(req.usuario!.userId, String(req.params.tabla), req.params.id, req.body, ipDe(req)));
   } catch (err) {
     responderError(res, err, 'editar fila');
+  } finally {
+    vaciarCachePermisos();
   }
 }

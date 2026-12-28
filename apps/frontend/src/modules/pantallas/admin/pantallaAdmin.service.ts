@@ -2,7 +2,7 @@ import { ErrorAdmin, llamarAdmin } from '../../consola/adminApi';
 import { API_URL } from '../../../shared/api';
 import { getStoredToken } from '../../auth/auth.service';
 import type { Espacio } from '../../consola/espacio/espacio.service';
-import type { GuardarAccion, GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
+import type { GuardarAccion, GuardarAreas, GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
 import type { FormularioTabla, NuevaVigencia, RespuestaCatalogoTablas, RespuestaGuardado, RespuestaParametros, RespuestaTabla, ValoresFila } from '../../../contracts/tablas';
 
 /** Servicios de la pestaña Administración de las pantallas: solo ADMINISTRADOR; las fechas llegan en UTC */
@@ -98,23 +98,9 @@ export interface ModeloInversor {
   registros: RegistroModelo[];
 }
 
-export interface UsuarioAdmin {
-  usuario_id: string;
-  username: string;
-  nombre: string | null;
-  email: string | null;
-  activo: boolean;
-  roles: string[];
-  debe_cambiar_password: boolean;
-  bloqueado: boolean;
-  ultimo_acceso: string | null;
-  creado_en: string | null;
-}
-
 export const fetchCierres = () => llamarAdmin<{ cierres: Cierre[] }>('/api/admin/cierres').then((r) => [...r.cierres].sort((a, b) => b.mes.localeCompare(a.mes)));
 export const fetchEspacioAdmin = () => llamarAdmin<EspacioAdmin>('/api/admin/espacio');
 export const fetchModelos = () => llamarAdmin<{ modelos: ModeloInversor[] }>('/api/admin/modelos').then((r) => r.modelos);
-export const fetchUsuarios = () => llamarAdmin<{ usuarios: UsuarioAdmin[] }>('/api/identity/usuarios').then((r) => r.usuarios);
 export { leerCompilaciones as fetchCompilaciones } from '../../consola/espacio/espacio.service';
 
 /** Estado de un destino de copia en un cierre: todos los archivos con copia verificada, algunos, o ninguno */
@@ -125,9 +111,9 @@ export function estadoDestino(c: Cierre, destino: DestinoCopia): EstadoCopia {
   return bien === c.archivos.length ? 'ok' : bien > 0 ? 'parcial' : 'falta';
 }
 
-/** Roles: matriz de permisos por pestaña (contrato en src/contracts/roles.ts) */
+/** Roles: áreas por rol y pestañas por usuario (contrato en src/contracts/roles.ts) */
 export const fetchRoles = () => llamarAdmin<RespuestaRoles>('/api/admin/roles');
-export const guardarRolesRol = (codigo: string, cuerpo: GuardarPermisos) =>
+export const guardarRolesRol = (codigo: string, cuerpo: GuardarAreas) =>
   llamarAdmin<RespuestaRoles>(`/api/admin/roles/rol/${encodeURIComponent(codigo)}`, { method: 'PUT', body: cuerpo });
 /** Marca o desmarca una acción (p. ej. cargar órdenes) por rol o usuario; pide la clave del administrador */
 export const guardarAccionRol = (cuerpo: GuardarAccion) =>

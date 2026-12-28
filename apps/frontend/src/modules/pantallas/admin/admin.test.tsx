@@ -9,6 +9,11 @@ vi.mock('../../consola/ConsolaPage', () => ({
   ConsolaPage: ({ embebida }: { embebida?: boolean }) => <div data-testid="consola-stub">{embebida ? 'Distribución' : 'sin embeber'}</div>,
 }));
 
+vi.mock('../../auth/auth.service', async (orig) => ({
+  ...(await orig<object>()),
+  apiFetch: async (ruta: string) => (ruta.endsWith('/roles') ? { roles: [{ codigo: 'ADMINISTRADOR', nombre: 'Administrador' }, { codigo: 'CONSULTA', nombre: 'Consulta' }] } : USUARIOS),
+}));
+
 import { PantallaAdmin } from './PantallaAdmin';
 import { ArbolAdmin } from './ArbolAdmin';
 import { AdminProvider, useAdmin } from './adminContext';
@@ -34,14 +39,15 @@ const MODELOS = {
 const USUARIOS = { usuarios: [{ usuario_id: 'u1', username: 'admin.demo', nombre: 'Administración', email: null, activo: true, roles: ['ADMINISTRADOR'], debe_cambiar_password: false, bloqueado: false, ultimo_acceso: '2026-12-09T15:00:00Z', creado_en: null }] };
 
 const ROLES_RESP = {
+  areas: [{ codigo: 'LINEAS', nombre: 'Líneas de esmaltado', orden: 1 }, { codigo: 'INSUMOS_GAS', nombre: 'Insumos de gas', orden: 2 }],
   pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
   filas: [
-    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' }, propios: [] },
-    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' }, propios: ['DASHBOARD'] },
+    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
+    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
   ],
   roles: [
-    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
-    { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
+    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, areas: { LINEAS: 'EDITAR', INSUMOS_GAS: 'EDITAR' } },
+    { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, areas: { LINEAS: 'VER' } },
   ],
 };
 const respuestas: Record<string, unknown> = {
@@ -49,7 +55,6 @@ const respuestas: Record<string, unknown> = {
   '/api/admin/compilaciones': { compilaciones: [] },
   '/api/admin/espacio': ESPACIO,
   '/api/admin/modelos': MODELOS,
-  '/api/identity/usuarios': USUARIOS,
   '/api/admin/roles': ROLES_RESP,
 };
 
@@ -62,12 +67,12 @@ function Abrir() {
   useEffect(() => abrir(), [abrir]);
   return null;
 }
-const montar = (extra?: React.ReactNode, onUsuarios?: () => void) =>
+const montar = (extra?: React.ReactNode) =>
   render(
     <AdminProvider>
       <Abrir />
       <ArbolAdmin />
-      <PantallaAdmin onUsuarios={onUsuarios} />
+      <PantallaAdmin />
       {extra}
     </AdminProvider>,
   );
@@ -123,13 +128,15 @@ describe('Administración de las pantallas', () => {
     expect(screen.getByText('por confirmar')).toBeTruthy();
   });
 
-  it('Usuarios: «Gestionar usuarios» arriba de la lista abre la gestión', async () => {
-    const abrir = vi.fn();
-    montar(undefined, abrir);
+  it('Usuarios: la lista trae sus iconos y «Crear usuario», con el árbol a la vista', async () => {
+    montar();
     fireEvent.click(screen.getByRole('tree').querySelectorAll('button')[3]);
     await screen.findByText('admin.demo');
-    fireEvent.click(screen.getByRole('button', { name: 'Gestionar usuarios' }));
-    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Editar a admin.demo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gestionar usuarios' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear usuario' }));
+    expect(screen.getByRole('dialog', { name: 'Crear usuario' })).toBeTruthy();
+    expect(screen.getByRole('tree')).toBeTruthy();
   });
 
   it('Registros: el árbol muestra las áreas con su número', async () => {
@@ -278,12 +285,12 @@ describe('utilidades', () => {
       expect(screen.getAllByText('🔒')).toHaveLength(2);
       expect(screen.getByText('Por rol')).toBeTruthy();
       expect(screen.getByText('Por usuario')).toBeTruthy();
-      // Sin fila propia: Hereda con el nivel efectivo; ADMINISTRACION va deshabilitada en ambos bloques
-      expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('HEREDA');
-      expect(within(screen.getByLabelText('tec.l2 Producción')).getByText('Hereda (Ver)')).toBeTruthy();
+      // Por rol, áreas; por usuario, pestañas con No/Ver/Editar y sin «Hereda»
+      expect(Array.from((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).options).map((o) => o.value)).toEqual(['NO', 'VER', 'EDITAR']);
       expect((screen.getByLabelText('tec.l2 Administración') as HTMLSelectElement).disabled).toBe(true);
-      expect((screen.getByLabelText('TECNICO Administración') as HTMLSelectElement).disabled).toBe(true);
-      expect((screen.getByLabelText('TECNICO Producción') as HTMLSelectElement).value).toBe('VER');
+      expect(screen.queryByLabelText('TECNICO Producción')).toBeNull();
+      expect((screen.getByLabelText('TECNICO Líneas de esmaltado') as HTMLSelectElement).value).toBe('VER');
+      expect((screen.getByLabelText('TECNICO Insumos de gas') as HTMLSelectElement).value).toBe('NO');
       expect(screen.getByText('Los cambios de permisos quedan en Registros (área Roles).')).toBeTruthy();
       const sel = screen.getByLabelText('Usuario del atajo') as HTMLSelectElement;
       expect(Array.from(sel.options).map((o) => o.text)).toEqual(['tec.l2']);
@@ -319,24 +326,14 @@ describe('utilidades', () => {
       expect(puts()[1][1].body).toEqual({ accion: 'CARGAR_ORDENES_MANT', permitido: true, password_actual: 'mi-clave', rolCodigo: 'TECNICO' });
     });
 
-    it('Hereda envía HEREDA solo de esa pestaña', async () => {
+    it('cambiar un rol hace PUT por rol con solo el área que cambia', async () => {
       await abrirRoles();
       llamar.mockImplementationOnce(async () => ROLES_RESP);
-      fireEvent.change(screen.getByLabelText('tec.l2 Dashboard'), { target: { value: 'HEREDA' } });
-      await waitFor(() => expect(puts()).toHaveLength(1));
-      expect(puts()[0][0]).toBe('/api/admin/roles/u2');
-      expect(puts()[0][1].body.matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'HEREDA' }]);
-      expect(puts()[0][1].body.motivo).toBe('tec.l2: Dashboard pasa a «Hereda»');
-    });
-
-    it('cambiar un rol hace PUT por rol con solo la pestaña que cambia', async () => {
-      await abrirRoles();
-      llamar.mockImplementationOnce(async () => ROLES_RESP);
-      fireEvent.change(screen.getByLabelText('TECNICO Producción'), { target: { value: 'EDITAR' } });
+      fireEvent.change(screen.getByLabelText('TECNICO Insumos de gas'), { target: { value: 'EDITAR' } });
       await waitFor(() => expect(puts()).toHaveLength(1));
       expect(puts()[0][0]).toBe('/api/admin/roles/rol/TECNICO');
-      expect(puts()[0][1].body.matriz).toEqual([{ pestana: 'PRODUCCION', nivel: 'EDITAR' }]);
-      expect(puts()[0][1].body.motivo).toBe('TECNICO: Producción pasa a «Editar»');
+      expect(puts()[0][1].body.matriz).toEqual([{ area: 'INSUMOS_GAS', nivel: 'EDITAR' }]);
+      expect(puts()[0][1].body.motivo).toBe('TECNICO: Insumos de gas pasa a «Editar»');
     });
 
     it('un atajo guarda toda la matriz del usuario elegido', async () => {
@@ -354,7 +351,7 @@ describe('utilidades', () => {
       llamar.mockImplementationOnce(async () => { throw new Error('rechazado'); });
       fireEvent.change(screen.getByLabelText('tec.l2 Producción'), { target: { value: 'EDITAR' } });
       expect((await screen.findByRole('alert')).textContent).toContain('rechazado');
-      await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('HEREDA'));
+      await waitFor(() => expect((screen.getByLabelText('tec.l2 Producción') as HTMLSelectElement).value).toBe('VER'));
     });
   });
 

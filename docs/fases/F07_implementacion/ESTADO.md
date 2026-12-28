@@ -5,10 +5,20 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (28/12/2026, 38.ª) · usuario de solo consulta de la estación de GLP
+## Siguiente conversación (28/12/2026, 39.ª) · permisos por área y gestión de usuarios
+
+**Hecho (V105):** el rol define las áreas del árbol y el usuario sus pestañas; vale el nivel menor de los dos. Reglas en `CONTRATO_PERMISOS_AREAS.md`. Áreas y pestañas sin permiso salen en gris; el servidor niega sus datos. En Administración › Usuarios, cada fila tiene lápiz, pausa, llave y papelera, y «Crear usuario» abre un diálogo; la página aparte se eliminó.
+**Pruebas:** backend 752, frontend 548 y recorrido real en local (solo gas, solo LINEAS, solo MANTENIMIENTO, cambio de rol y suspensión con sesión abierta, retiro y borrado).
+**Limitaciones conocidas:**
+- LINEAS y MANTENIMIENTO no están del todo separadas: sin MANTENIMIENTO aún se ven CEROS de banco en Bandeja, Energía, Red y Gráficas; sin LINEAS, la pestaña Mantenimiento muestra CEROS en líneas.
+- Un suspendido con la estación abierta la sigue viendo hasta que venza su pase.
+- BANCO_1, BANCO_2 y DISPONIBLES no tienen sección: `planta.listar_ceros` solo los da al administrador (ya era así).
+**Falta:** pasar al invitado de la estación al rol `CONSULTA_GLP` en la web y comprobar con su sesión qué ve y qué se le niega.
+
+## (anterior) Siguiente conversación (28/12/2026, 38.ª) · usuario de solo consulta de la estación de GLP
 **Hecho:** rol `CONSULTA_GLP` (V104). El backend solo le deja la estación y sus propios permisos (lista blanca en `soloGas.ts`); todo lo demás, 403. En pantalla entra directo a la estación: árbol solo con «Insumos de gas», sin salir, sin «Llegó cisterna» y sin anotar lecturas. Simulador, válvulas, «Aislar» y «Recircular» siguen, y no guardan nada en el servidor.
 **Probado en el PC con un usuario real de ese rol:** clave temporal, cambio obligatorio, clave final con espacios y tilde, 12 rutas ajenas en 403 y la pantalla completa. Backend 743/743, frontend 533/533, `tsc` 0 errores. Queda desactivado `prueba.glp.local` en `VERTEX_V2` (la auditoría impide borrarlo).
-**Crear el usuario (lo hace el administrador en Administración → Usuarios):** `ingeniero.baez`, rol «Consulta GLP»; entrar una vez con la clave temporal y poner la definitiva. La clave no se escribe en ningún documento.
+**Crear el usuario (lo hace el administrador en Administración → Usuarios):** usuario nuevo, rol «Consulta GLP»; entrar una vez con la clave temporal y poner la definitiva. La clave no se escribe en ningún documento.
 **Servidor (28/12):** commit `b0826b7` y V104 en `VERTEX_DEMO`; `apps/` igual al commit; maqueta v51, la misma del PC. Falta comprobarlo allá con el usuario ya creado.
 **nginx (28/12):** ya no anota `/api/gas/ver/` (bloque propio en `sites-available/vertex`; copia previa en `/root/nginx-vertex.previo`).
 **«Actualizar todo» incluye la maqueta:** copiar `ESTACION_GLP.html` y `ESTACION_DATOS.js` a la carpeta de `GLP_DIR` (usuario, 28/12). También con «sube la maqueta».

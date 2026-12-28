@@ -23,10 +23,9 @@ async function consultar<T>(ruta: string, method: 'GET' | 'POST', signal: AbortS
 }
 
 /** Estado de la estación de gas: la usan la barra, el árbol, las señales y el 3D. Fuera de gas no hace nada */
-export function useGas(soloGas = false) {
-  // Usuario de consulta de GLP: entra con la estación abierta
-  const [abierto, setAbierto] = useState(soloGas);
-  const [rama, setRama] = useState(soloGas);
+export function useGas(abiertaAlEntrar = false, soloMirar = false) {
+  const [abierto, setAbierto] = useState(abiertaAlEntrar);
+  const [rama, setRama] = useState(abiertaAlEntrar);
   const [fase, setFase] = useState<Fase>('carga');
   const [pase, setPase] = useState<Pase | null>(null);
   const [intento, setIntento] = useState(0);
@@ -134,7 +133,7 @@ export function useGas(soloGas = false) {
     };
     const reloj = window.setInterval(() => {
       // Antes que el puente y aunque este falle: el bloqueo no depende de que la maqueta esté completa
-      if (soloGas) bloquearAnotaciones(marco);
+      if (soloMirar) bloquearAnotaciones(marco);
       if (roto) return;
       const p = puente.current;
       if (!p) {
@@ -162,7 +161,7 @@ export function useGas(soloGas = false) {
       }
       puente.current = null;
     };
-  }, [marco, leer, recargar, soloGas]);
+  }, [marco, leer, recargar, soloMirar]);
 
   // Versión nueva: cada 10 s, sin solapar consultas; un error se ignora
   useEffect(() => {
@@ -196,9 +195,9 @@ const BARRA: [BotonGas | 'camara', string][] = [
 ];
 
 /** Barra de arriba en gas: la salida a la pestaña donde estaba y los controles de la estación */
-export function BarraGas({ gas, pestana, soloGas = false }: { gas: Gas; pestana?: string; soloGas?: boolean }) {
-  // Solo consulta: sin salida de gas y sin «Llegó cisterna» (anota)
-  const barra = soloGas ? BARRA.filter(([k]) => k !== 'registro') : BARRA;
+export function BarraGas({ gas, pestana, soloMirar = false }: { gas: Gas; pestana?: string; soloMirar?: boolean }) {
+  // Sin pestaña a la que volver no hay salida; solo mirando no hay «Llegó cisterna» (anota)
+  const barra = soloMirar ? BARRA.filter(([k]) => k !== 'registro') : BARRA;
   const [menu, setMenu] = useState<{ left: number; top: number; width: number } | null>(null);
   const botonCam = useRef<HTMLButtonElement>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -226,7 +225,7 @@ export function BarraGas({ gas, pestana, soloGas = false }: { gas: Gas; pestana?
   const e = gas.estado;
   return (
     <>
-      {!soloGas && (
+      {pestana && (
         <button type="button" className={styles.salir} title={`Volver a ${pestana}`} onClick={gas.salir}>
           <svg viewBox="0 0 6 10" width="7" height="11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 1L1 5l4 4" />

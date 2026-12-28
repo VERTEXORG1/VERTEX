@@ -1,4 +1,4 @@
-import { construirPermisos, ContextoPermisos } from '../auth/permisos';
+import { construirPermisos, ContextoPermisos, SIN_PERMISO } from '../auth/permisos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -18,9 +18,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+const AREAS = { LINEAS: 'VER', MANTENIMIENTO: 'VER', INSUMOS_GAS: 'VER' } as const;
 const PEST = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENTO', 'PRODUCCION', 'ENERGIA', 'RED', 'GRAFICAS', 'ADMINISTRACION'];
 const conPermisos = (ui: React.ReactElement) => {
-  const r = construirPermisos({ esAdmin: admin.valor, verCostos: admin.valor, niveles: Object.fromEntries(PEST.map((p) => [p, admin.valor || (p !== 'GRAFICAS' && p !== 'ADMINISTRACION') ? 'EDITAR' : 'NO'])) as never });
+  const r = construirPermisos({ esAdmin: admin.valor, verCostos: admin.valor, areas: AREAS, niveles: Object.fromEntries(PEST.map((p) => [p, admin.valor || (p !== 'GRAFICAS' && p !== 'ADMINISTRACION') ? 'EDITAR' : 'NO'])) as never });
   return <ContextoPermisos.Provider value={r}>{ui}</ContextoPermisos.Provider>;
 };
 const montar = () => render(conPermisos(<PantallasPage onLogout={() => {}} />));
@@ -129,26 +130,55 @@ describe('pestañas según permisos (contrato por perfil)', () => {
     { perfil: 'DIRECTOR_PRODUCCION', ver: ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'ENERGIA', 'RED', 'GRAFICAS', 'BANDEJA', 'PRODUCCION'], editar: ['PRODUCCION'], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
     { perfil: 'GERENTE', ver: TODO, editar: [], texto: ['Dashboard', 'Equipos', 'Bandeja', 'Mantenimiento', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas'] },
   ];
-  const con = (ver: string[], editar: string[] = []) => {
+  const con = (ver: string[], editar: string[] = [], areas: Record<string, 'NO' | 'VER' | 'EDITAR'> = AREAS) => {
     const niveles = Object.fromEntries(PEST.map((p) => [p, editar.includes(p) ? 'EDITAR' : ver.includes(p) ? 'VER' : 'NO'])) as never;
-    return render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles })}><PantallasPage onLogout={() => {}} /></ContextoPermisos.Provider>);
+    return render(<ContextoPermisos.Provider value={construirPermisos({ esAdmin: false, verCostos: false, niveles, areas })}><PantallasPage onLogout={() => {}} /></ContextoPermisos.Provider>);
   };
-  const nombres = () => Array.from(screen.getByRole('navigation', { name: 'Pestañas' }).querySelectorAll('button')).map((b) => b.textContent);
+  const botones = () => Array.from(screen.getByRole('navigation', { name: 'Pestañas' }).querySelectorAll('button'));
+  const nombres = () => botones().filter((b) => b.getAttribute('aria-disabled') !== 'true').map((b) => b.textContent);
+  const arbol = () => screen.getByRole('complementary', { name: 'Árbol de la planta' });
   const actual = () => screen.getByRole('navigation', { name: 'Pestañas' }).querySelector('[aria-current="page"]')?.textContent;
 
   for (const { perfil, ver, editar, texto } of PERFILES) {
-    it(`${perfil}: ve solo sus pestañas (sin Administración)`, () => {
+    it(`${perfil}: solo abre sus pestañas; las demás van en gris en su lugar (sin Administración)`, () => {
       con(ver, editar);
       expect(nombres()).toEqual(texto);
+      expect(botones().map((b) => b.textContent)).toEqual(['Dashboard', 'Equipos', 'Bandeja', 'Mantenimiento', 'Planta', 'Producción', 'Energía y costos', 'Red y nodos', 'Gráficas']);
     });
   }
 
-  it('una pestaña prohibida no se abre con el teclado: la tecla 5 abre la quinta VISIBLE', () => {
+  it('una pestaña prohibida no se abre con el teclado ni con el ratón; la tecla es el lugar en la barra', () => {
     con(PERFILES[3].ver, PERFILES[3].editar);
-    fireEvent.keyDown(window, { key: '5' });
+    fireEvent.keyDown(window, { key: '6' });
     expect(actual()).toBe('Producción');
-    fireEvent.keyDown(window, { key: '9' });
+    fireEvent.keyDown(window, { key: '4' });
     expect(actual()).toBe('Producción');
+    const mant = screen.getByRole('button', { name: 'Mantenimiento' });
+    expect(mant.title).toBe(SIN_PERMISO);
+    fireEvent.click(mant);
+    expect(actual()).toBe('Producción');
+  });
+
+  it('árbol sin LINEAS ni gas: en gris, sin conteos ni líneas ni señales; Mantenimiento sigue', async () => {
+    con(['MANTENIMIENTO'], [], { MANTENIMIENTO: 'VER' });
+    await waitFor(() => expect(arbol().textContent).toContain('Líneas de esmaltado'));
+    const gris = (n: string) => [...arbol().querySelectorAll('button')].find((b) => b.textContent!.replace('▶', '').startsWith(n))!;
+    expect(gris('Líneas de esmaltado').getAttribute('aria-disabled')).toBe('true');
+    expect(gris('Líneas de esmaltado').textContent).toBe('Líneas de esmaltado');
+    expect(gris('Mantenimiento').getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByText('Todas las líneas')).toBeNull();
+    expect(screen.queryByText('SEÑALES')).toBeNull();
+    fireEvent.click(gris('Insumos de gas'));
+    expect(screen.queryByRole('navigation', { name: 'Estación de gas' })).toBeNull();
+  });
+
+  it('usuario de planta con gas en VER: entra a la estación sin «Llegó cisterna» y con salida', async () => {
+    con(['DASHBOARD']);
+    await waitFor(() => expect(arbol().textContent).toContain('Insumos de gas'));
+    fireEvent.click(screen.getByRole('button', { name: 'Insumos de gas' }));
+    expect(screen.getByRole('navigation', { name: 'Estación de gas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Llegó cisterna' })).toBeNull();
+    expect(screen.getByTitle('Volver a Dashboard')).toBeTruthy();
   });
 
   it('si Dashboard no está permitido entra a la primera visible', () => {
@@ -158,7 +188,7 @@ describe('pestañas según permisos (contrato por perfil)', () => {
   });
 
   it('sin ninguna pestaña: aviso y sin barra', () => {
-    con([]);
+    con([], [], {});
     expect(screen.getByText('Tu usuario no tiene pestañas asignadas.')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Pestañas' })).toBeNull();
   });

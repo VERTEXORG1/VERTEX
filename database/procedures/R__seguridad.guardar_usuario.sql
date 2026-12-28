@@ -16,13 +16,14 @@ GO
 -- ============================================================
 CREATE OR ALTER PROCEDURE seguridad.guardar_usuario
     @actor_id   UNIQUEIDENTIFIER,
-    @username   VARCHAR(50),
+    @username   VARCHAR(50)   = NULL,
     @nombre     NVARCHAR(200) = NULL,
     @email      NVARCHAR(300) = NULL,
     @rol_codigo VARCHAR(50)   = NULL,
     @activo     BIT           = NULL,
     @motivo     NVARCHAR(300),
-    @ip_origen  VARCHAR(45)   = NULL
+    @ip_origen  VARCHAR(45)   = NULL,
+    @usuario_id UNIQUEIDENTIFIER = NULL     -- V105: en lugar de @username
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -35,6 +36,12 @@ BEGIN
     DECLARE @borrar_email   BIT = 0;
     DECLARE @msg            NVARCHAR(300);
 
+    IF @usuario_id IS NOT NULL
+    BEGIN
+        SET @username = NULL;
+        SELECT @username = username FROM seguridad.Usuarios WHERE usuario_id = @usuario_id;
+        IF @username IS NULL THROW 50404, N'El usuario no existe.', 1;
+    END
     SET @username   = LTRIM(RTRIM(@username));
     SET @nombre     = NULLIF(LTRIM(RTRIM(@nombre)), N'');
     SET @motivo     = NULLIF(LTRIM(RTRIM(@motivo)), N'');
@@ -101,6 +108,15 @@ BEGIN
         THROW 50404, N'El usuario no existe.', 1;
     END
 
+    IF EXISTS (SELECT 1 FROM seguridad.Usuarios WHERE usuario_id = @uid AND retirado_en IS NOT NULL)
+    BEGIN
+        INSERT INTO seguridad.Auditoria
+            (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, detalle, motivo, ip_origen)
+        VALUES (@actor_id, @actor_username, 'USUARIO_EDITAR', 'Usuarios', CAST(@uid AS NVARCHAR(100)), 'DENEGADO', @contexto,
+                N'El usuario fue retirado.', @motivo, @ip_origen);
+        THROW 50409, N'El usuario fue retirado; no se puede editar ni reactivar.', 1;
+    END
+
     DECLARE @es_propio BIT = CASE WHEN @uid = @actor_id THEN 1 ELSE 0 END;
     DECLARE @obj_es_admin BIT = CASE WHEN EXISTS (SELECT 1 FROM seguridad.UsuarioRoles ur JOIN seguridad.Roles r ON r.rol_id = ur.rol_id
                                                   WHERE ur.usuario_id = @uid AND r.codigo = 'ADMINISTRADOR') THEN 1 ELSE 0 END;
@@ -112,7 +128,7 @@ BEGIN
         WHEN @rol_codigo = 'ADMINISTRADOR' AND @actor_es_admin = 0
             THEN N'Solo un administrador asigna el rol administrador.'
         WHEN @es_propio = 1 AND @activo = 0
-            THEN N'No puedes desactivarte a ti mismo.'
+            THEN N'No puedes suspenderte a ti mismo.'
         WHEN @es_propio = 1 AND @obj_es_admin = 1 AND @rol_codigo IS NOT NULL AND @rol_codigo <> 'ADMINISTRADOR'
             THEN N'No puedes quitarte tu propio rol de administrador.'
         END;
@@ -168,6 +184,13 @@ BEGIN
                 DELETE FROM seguridad.UsuarioRoles WHERE usuario_id = @uid;
                 INSERT INTO seguridad.UsuarioRoles (usuario_id, rol_id, asignado_por) VALUES (@uid, @rol_id, @actor_id);
             END
+
+            -- V105: siempre queda un administrador activo (dos cambios a la vez)
+            IF @obj_es_admin = 1 AND NOT EXISTS (SELECT 1 FROM seguridad.Usuarios u WITH (UPDLOCK, HOLDLOCK)
+                    JOIN seguridad.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
+                    JOIN seguridad.Roles r ON r.rol_id = ur.rol_id AND r.activo = 1
+                    WHERE r.codigo = 'ADMINISTRADOR' AND u.activo = 1 AND u.puede_entrar = 1)
+                THROW 50409, N'Debe quedar al menos un administrador activo.', 1;
 
             SET @despues = (SELECT @username AS username, @nom_nuevo AS nombre, @mail_nuevo AS email, @rol_nuevo AS rol, @act_nuevo AS activo
                             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);

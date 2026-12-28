@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { ATAJOS } from '../../../contracts/roles';
-import type { GuardarAccion, GuardarPermisos, NivelGuardado, NivelPestana, RespuestaRoles } from '../../../contracts/roles';
+import type { AreaCatalogo, GuardarAccion, GuardarAreas, GuardarPermisos, NivelPestana, PestanaCatalogo, RespuestaRoles } from '../../../contracts/roles';
 import { ReauthModal } from '../../auth/ReauthModal';
 import { fetchRoles, guardarAccionRol, guardarRoles, guardarRolesRol } from './pantallaAdmin.service';
 import a from './admin.module.css';
+
+/** Mismo orden que el árbol; un área nueva sale al final */
+const ORDEN_ARBOL = ['PASTA', 'ESMALTE', 'PRENSAS', 'LINEAS', 'HORNOS', 'SELECCION_EMPAQUE', 'SEMIELABORADOS', 'INSUMOS_GAS', 'MANTENIMIENTO'];
+const lugar = (codigo: string) => (ORDEN_ARBOL.indexOf(codigo) + 1 || 99);
 
 const TEXTO: Record<NivelPestana, string> = { NO: '—', VER: 'Ver', EDITAR: 'Editar' };
 const CLASE: Record<NivelPestana, string> = { NO: a.nivNo, VER: a.nivVer, EDITAR: a.nivEditar };
@@ -18,10 +22,10 @@ interface FilaVista {
   verCostos: boolean;
   cargarOrdenes: boolean;
   niveles: Record<string, NivelPestana>;
-  propios: string[] | null; // null: es un rol (no hereda)
+  esRol: boolean;
 }
 
-/** Subvista Roles (boceto rolesMatriz): permisos por pestaña, por rol y por usuario; cada cambio se guarda al instante */
+/** Subvista Roles (boceto rolesMatriz): áreas del árbol por rol y pestañas por usuario; cada cambio se guarda al instante */
 export function Roles({ datos }: { datos: RespuestaRoles }) {
   const [d, setD] = useState(datos);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -43,18 +47,18 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     }
   }
 
-  function cambiarUsuario(usuarioId: string, codigo: string, nivel: NivelGuardado) {
+  function cambiarUsuario(usuarioId: string, codigo: string, nivel: NivelPestana) {
     const f = d.filas.find((x) => x.usuarioId === usuarioId);
     const p = d.pestanas.find((x) => x.codigo === codigo);
     if (!f || !p) return;
-    const cuerpo: GuardarPermisos = { matriz: [{ pestana: codigo, nivel }], motivo: `${f.username}: ${p.nombre} pasa a «${nivel === 'HEREDA' ? 'Hereda' : TEXTO[nivel]}»` };
+    const cuerpo: GuardarPermisos = { matriz: [{ pestana: codigo, nivel }], motivo: `${f.username}: ${p.nombre} pasa a «${TEXTO[nivel]}»` };
     void guardar(() => guardarRoles(usuarioId, cuerpo));
   }
 
-  function cambiarRol(rol: string, codigo: string, nivel: NivelGuardado) {
-    const p = d.pestanas.find((x) => x.codigo === codigo);
-    if (!p || nivel === 'HEREDA') return;
-    const cuerpo: GuardarPermisos = { matriz: [{ pestana: codigo, nivel }], motivo: `${rol}: ${p.nombre} pasa a «${TEXTO[nivel]}»` };
+  function cambiarRol(rol: string, codigo: string, nivel: NivelPestana) {
+    const p = d.areas.find((x) => x.codigo === codigo);
+    if (!p) return;
+    const cuerpo: GuardarAreas = { matriz: [{ area: codigo, nivel }], motivo: `${rol}: ${p.nombre} pasa a «${TEXTO[nivel]}»` };
     void guardar(() => guardarRolesRol(rol, cuerpo));
   }
 
@@ -77,30 +81,28 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     }
   }
 
-  function tabla(filas: FilaVista[], cabecera: string, onCambio: (clave: string, pestana: string, nivel: NivelGuardado) => void) {
+  function tabla(filas: FilaVista[], cabecera: string, columnas: (AreaCatalogo | PestanaCatalogo)[], onCambio: (clave: string, codigo: string, nivel: NivelPestana) => void) {
     return (
       <div className={a.lista}>
-        <table className={a.tabla}>
+        <table className={`${a.tabla} ${a.matriz}`}>
           <thead>
-            <tr><th>{cabecera}</th>{d.pestanas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}<th>Pesos</th><th>Cargar órdenes</th></tr>
+            <tr><th>{cabecera}</th>{columnas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}<th>Pesos</th><th>Cargar órdenes</th></tr>
           </thead>
           <tbody>
             {filas.map((f) => (
               <tr key={f.clave}>
                 <td className={a.celdaRol}>{f.titulo}<br /><small>{f.sub}</small></td>
-                {d.pestanas.map((p) => {
+                {columnas.map((p) => {
                   const n: NivelPestana = f.esAdmin ? 'EDITAR' : (f.niveles[p.codigo] ?? 'NO');
-                  const hereda = f.propios !== null && !f.esAdmin && !f.propios.includes(p.codigo);
                   return (
                     <td key={p.codigo}>
                       <select
                         className={`${a.selR} ${CLASE[n]}`}
                         aria-label={`${f.titulo} ${p.nombre}`}
-                        value={hereda ? 'HEREDA' : n}
+                        value={n}
                         disabled={f.esAdmin || ocupado || p.codigo === 'ADMINISTRACION'}
-                        onChange={(e) => onCambio(f.clave, p.codigo, e.target.value as NivelGuardado)}
+                        onChange={(e) => onCambio(f.clave, p.codigo, e.target.value as NivelPestana)}
                       >
-                        {f.propios !== null && <option value="HEREDA">{hereda ? `Hereda (${TEXTO[n]})` : 'Hereda'}</option>}
                         {(['NO', 'VER', 'EDITAR'] as NivelPestana[]).map((v) => <option key={v} value={v}>{TEXTO[v]}</option>)}
                       </select>
                     </td>
@@ -113,7 +115,7 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
                     aria-label={`${f.titulo} Cargar órdenes`}
                     checked={f.cargarOrdenes}
                     disabled={f.esAdmin || ocupado}
-                    onChange={(e) => setPendiente({ clave: f.clave, esRol: f.propios === null, titulo: f.titulo, permitido: e.target.checked })}
+                    onChange={(e) => setPendiente({ clave: f.clave, esRol: f.esRol, titulo: f.titulo, permitido: e.target.checked })}
                   />
                 </td>
               </tr>
@@ -124,14 +126,14 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     );
   }
 
-  const filasRol: FilaVista[] = (d.roles ?? []).map((r) => ({ clave: r.codigo, titulo: r.codigo, sub: r.nombre, esAdmin: r.esAdmin, verCostos: r.verCostos, cargarOrdenes: r.cargarOrdenes === true, niveles: r.niveles, propios: null }));
-  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, cargarOrdenes: f.cargarOrdenes === true, niveles: f.niveles, propios: f.propios ?? [] }));
+  const filasRol: FilaVista[] = d.roles.map((r) => ({ clave: r.codigo, titulo: r.codigo, sub: r.nombre, esAdmin: r.esAdmin, verCostos: r.verCostos, cargarOrdenes: r.cargarOrdenes === true, niveles: r.areas, esRol: true }));
+  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, cargarOrdenes: f.cargarOrdenes === true, niveles: f.niveles, esRol: false }));
 
   return (
     <>
       {aviso && <p className={`${a.nota} ${a.dan}`} role="alert">{aviso}</p>}
       <p className={a.nota} style={{ margin: '0 0 6px' }}>Por rol</p>
-      {tabla(filasRol, 'Rol', cambiarRol)}
+      {tabla(filasRol, 'Rol', [...d.areas].sort((x, y) => lugar(x.codigo) - lugar(y.codigo)), cambiarRol)}
       <p className={a.nota} style={{ margin: '14px 0 6px' }}>Por usuario</p>
       <div className={a.row} style={{ marginBottom: 10 }}>
         <span className={a.nota} style={{ margin: 0 }}>Atajos:</span>
@@ -142,7 +144,7 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
           {editables.map((f) => <option key={f.usuarioId} value={f.usuarioId}>{f.username}</option>)}
         </select>
       </div>
-      {tabla(filasUsuario, 'Usuario', cambiarUsuario)}
+      {tabla(filasUsuario, 'Usuario', d.pestanas, cambiarUsuario)}
       <p className={a.nota}>Los cambios de permisos quedan en Registros (área Roles).</p>
       {pendiente && (
         <ReauthModal

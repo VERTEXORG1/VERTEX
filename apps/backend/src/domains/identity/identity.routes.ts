@@ -5,7 +5,7 @@ import { reauthenticate } from '../../shared/middleware/reauthenticate';
 import { cambiarPassword, login } from './identity.controller';
 import { getPermisos } from './permisos.controller';
 import { ROLES_ADMIN_USUARIOS } from './types/auth.types';
-import { crear, listar, restablecer, roles } from './usuarios.controller';
+import { crear, editar, eliminar, listar, reactivar, restablecer, roles, suspender } from './usuarios.controller';
 
 export const identityRouter = Router();
 
@@ -22,3 +22,7 @@ identityRouter.get('/usuarios', ...admin, listar);
 identityRouter.get('/roles', ...admin, roles);
 identityRouter.post('/usuarios', ...admin, reauthenticate, crear);
 identityRouter.post('/usuarios/:id/restablecer', ...admin, reauthenticate, restablecer);
+identityRouter.put('/usuarios/:id', ...admin, reauthenticate, editar);
+identityRouter.post('/usuarios/:id/suspender', ...admin, reauthenticate, suspender);
+identityRouter.post('/usuarios/:id/reactivar', ...admin, reauthenticate, reactivar);
+identityRouter.delete('/usuarios/:id', ...admin, reauthenticate, eliminar);

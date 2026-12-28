@@ -30,15 +30,13 @@ interface ConsolaPageProps {
   seccionInicial?: SeccionConsola;
   /** Dentro de la pestaña Administración de las pantallas: sin logo ni barra propios (los da la pantalla principal); solo un selector de sección */
   embebida?: boolean;
-  /** Gestión de usuarios (solo administrador): botón en el selector de secciones de la pestaña Administración */
-  onUsuarios?: () => void;
 }
 
 /**
  * Consola de administrador, copia fiel del boceto D4: "Dashboard" vuelve a VERTEX y "Distribución" muestra el plano de la planta.
  * Un clic en una caja abre SOLO esa caja (árbol, figura y ficha); la barra muestra entonces "Detalle" y un botón "← Volver" regresa a la Distribución. Nunca se ve en la demo.
  */
-export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionInicial = 'distribucion', embebida = false, onUsuarios }: ConsolaPageProps) {
+export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionInicial = 'distribucion', embebida = false }: ConsolaPageProps) {
   const [codigo, setCodigo] = useState<string | null>(cajaInicial);
   const [foco, setFoco] = useState<number | null>(null);
   const [activar, setActivar] = useState(false);
@@ -154,11 +152,6 @@ export function ConsolaPage({ onVolver, onLogout, cajaInicial = null, seccionIni
                 {x.texto}
               </button>
             ))}
-            {onUsuarios && (
-              <button type="button" onClick={onUsuarios} style={{ padding: '5px 11px', cursor: 'pointer', font: 'inherit' }}>
-                Usuarios
-              </button>
-            )}
           </nav>
           {cuerpo}
         </div>

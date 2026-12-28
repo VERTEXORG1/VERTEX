@@ -9,12 +9,12 @@ vi.mock('../shared/permisos', async (importOriginal) => ({
   vaciarCachePermisos: vi.fn(),
 }));
 
-// Cada token firmado registra los roles de su usuario, como si la base los tuviera
-const firmar = jwt.sign.bind(jwt) as (...a: unknown[]) => unknown;
-vi.spyOn(jwt, 'sign').mockImplementation(((payload: unknown, ...resto: unknown[]) => {
-  const p = payload as { userId?: unknown; rol?: unknown } | null;
+// Cada token verificado registra los roles de su usuario, como si la base los tuviera (ver estado.rolesBase)
+const verificar = jwt.verify.bind(jwt) as (...a: unknown[]) => unknown;
+vi.spyOn(jwt, 'verify').mockImplementation(((...a: unknown[]) => {
+  const p = verificar(...a) as { userId?: unknown; rol?: unknown } | null;
   if (typeof p?.userId === 'string' && Array.isArray(p.rol)) estado.roles.set(p.userId.toLowerCase(), p.rol as string[]);
-  return firmar(payload, ...resto);
-}) as typeof jwt.sign);
+  return p;
+}) as typeof jwt.verify);
 
 afterEach(() => reiniciar());

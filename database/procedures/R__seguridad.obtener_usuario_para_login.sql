@@ -47,6 +47,7 @@ BEGIN
     LEFT JOIN seguridad.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
     LEFT JOIN seguridad.Roles r         ON r.rol_id = ur.rol_id AND r.activo = 1
     WHERE u.activo = 1
+      AND u.retirado_en IS NULL          -- V105
       AND u.puede_entrar = 1
       AND u.password_hash IS NOT NULL
       AND (    (@usuario_id IS NOT NULL AND u.usuario_id = @usuario_id)

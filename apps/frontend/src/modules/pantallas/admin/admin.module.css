@@ -56,6 +56,10 @@
 .nivEditar { color: var(--dat); }
 .nivVer { color: var(--ok); }
 .nivNo { color: var(--dim); }
+/* Matriz: los títulos largos bajan de línea para que quepan todas las columnas sin desplazarse */
+.matriz th { white-space: normal; letter-spacing: 0.04em; line-height: 1.2; vertical-align: bottom; }
+.matriz th, .matriz td { padding-left: 4px; padding-right: 4px; }
+.matriz .selR { padding: 3px 2px; }
 .celdaRol small { color: var(--mute); }
 .cen { text-align: center; }
 
@@ -81,7 +85,6 @@
 .tbot .inp { width: 150px; padding: 3px 6px; font-size: 11px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--ln2); border-radius: 2px; padding: 1px 6px; font: 10.5px var(--m); color: var(--mute); }
 .chip.w { color: var(--warn); border-color: rgba(246, 184, 60, 0.5); }
-.pl { position: relative; border: 1px solid var(--ln2); background: rgba(15, 26, 32, 0.78); border-radius: 3px; padding: 10px 12px; min-width: 0; overflow: auto; }
 .plt { font: 600 10.5px var(--m); letter-spacing: 0.16em; color: var(--mute); text-transform: uppercase; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
 .plt span:last-child { color: var(--dim); font-weight: 400; letter-spacing: 0.06em; text-align: right; }
 .filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -103,3 +106,27 @@
 /* Registros: la hoja ocupa todo el alto y solo la tabla se desplaza */
 .pagLlena { height: 100%; box-sizing: border-box; padding: 10px 20px; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
 .hojaLlena { height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+
+
+/* Usuarios: lista con las acciones al final de la fila; lo largo se corta para que los iconos siempre se vean */
+.avisoUsuarios { margin: 0; }
+.avisoUsuarios:empty { display: none; }
+.desliza { overflow-x: auto; }
+.usuarios { min-width: 640px; }
+.usuarios .corta { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usuarios .celdaIconos { padding: 2px 0 2px 8px; width: 1px; }
+.iconos { display: flex; justify-content: flex-end; gap: 4px; }
+.icono { width: 28px; height: 26px; flex: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.iconos .icono { color: var(--mute); }
+.iconos .icono:hover:not(:disabled) { color: var(--dat); }
+.iconos .iconoPeligro, .iconos .iconoPeligro:hover:not(:disabled) { margin-left: 10px; color: var(--err); }
+.iconos .iconoPeligro:hover:not(:disabled) { border-color: var(--err); }
+@media (max-width: 1200px) { .usuarios .correo { display: none; } }
+@media (pointer: coarse) { .iconos .icono { width: 36px; height: 36px; } }
+/* Los diálogos (y el de la clave) toman los colores de las pantallas, claro y oscuro */
+.dialogos {
+  display: contents;
+  --vx-white: var(--pan); --vx-neutral: var(--bg2); --vx-accent: var(--pan2); --vx-border: var(--ln2);
+  --vx-text: var(--ink); --vx-text-muted: var(--mute); --vx-primary: var(--ink); --vx-secondary: var(--dat);
+}
+.dialogos button[type='submit'] { color: var(--pan); }

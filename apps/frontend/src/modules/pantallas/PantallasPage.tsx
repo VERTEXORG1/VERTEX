@@ -4,14 +4,16 @@ import { leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { useBackend } from '../dashboard/useBackend';
 import { fechaHoraColombia } from '../consola/fechaColombia';
-import { usePermisos } from '../auth/permisos';
+import { SIN_PERMISO, usePermisos } from '../auth/permisos';
 import { guardarTema, useTema } from '../consola/tema';
 import { AnilloBateria, AnilloDisco } from './Anillos';
 import { PantallaAdmin } from './admin/PantallaAdmin';
-import { AdminProvider, hayVolverAUsuarios, tituloSub, useAdmin } from './admin/adminContext';
+import { AdminProvider, tituloSub, useAdmin } from './admin/adminContext';
 import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolPlanta, ArbolSoloGas } from './ArbolPlanta';
 import { BarraGas, PantallaGas, useGas } from './PantallaGas';
+import { CODIGO_PESTANA, PESTANAS } from './pestanas';
+import type { ClavePestana } from './pestanas';
 import { DashCabecera } from './DashCabecera';
 import { PantallaDashboard } from './PantallaDashboard';
 import { PantallaBandeja } from './PantallaBandeja';
@@ -31,34 +33,12 @@ import { PESTANAS_PERIODO_LARGO, SeleccionProvider, textoSeleccion, useSeleccion
 import styles from './pantallas.module.css';
 import './claro.css';
 
-export type ClavePestana = 'planta' | 'dash' | 'equipos' | 'graf' | 'bandeja' | 'mant' | 'prod' | 'energia' | 'red' | 'admin';
-
-/** Nombres del boceto C3; Planta va antes de Producción desde el 27/12/2026 (las teclas 1–9 siguen este orden; Administración va al final, con ⚙) */
-export const PESTANAS: { clave: ClavePestana; num: string; texto: string }[] = [
-  { clave: 'dash', num: '01', texto: 'Dashboard' },
-  { clave: 'equipos', num: '02', texto: 'Equipos' },
-  { clave: 'bandeja', num: '03', texto: 'Bandeja' },
-  { clave: 'mant', num: '04', texto: 'Mantenimiento' },
-  { clave: 'planta', num: '05', texto: 'Planta' },
-  { clave: 'prod', num: '06', texto: 'Producción' },
-  { clave: 'energia', num: '07', texto: 'Energía y costos' },
-  { clave: 'red', num: '08', texto: 'Red y nodos' },
-  { clave: 'graf', num: '09', texto: 'Gráficas' },
-  { clave: 'admin', num: '⚙', texto: 'Administración' },
-];
-
 /**
  * Decisión 09/12: Movimiento y los anillos Batería y Disco salen de la barra (más ancho para las pestañas).
  * El código queda; ponga `true` para volver a mostrarlos. Disco ya vive en Señales (fila «Espacio de la base», administrador).
  * Batería: pendiente de que el usuario confirme si hace falta (el nodo hoy se alimenta de 110 V).
  */
 const MOSTRAR_EN_BARRA = false;
-
-/** Código de la matriz de permisos de cada pestaña */
-export const CODIGO_PESTANA: Record<ClavePestana, string> = {
-  dash: 'DASHBOARD', planta: 'PLANTA', equipos: 'EQUIPOS', bandeja: 'BANDEJA', mant: 'MANTENIMIENTO', prod: 'PRODUCCION',
-  energia: 'ENERGIA', red: 'RED', graf: 'GRAFICAS', admin: 'ADMINISTRACION',
-};
 
 /** Pestañas que necesitan un CERO elegido */
 const NECESITAN_CERO: ClavePestana[] = [];
@@ -71,12 +51,21 @@ function esCampo(t: EventTarget | null): boolean {
 
 interface PantallasProps {
   onLogout: () => void;
-  onUsuarios?: () => void;
 }
 
 export function PantallasPage(props: PantallasProps) {
-  // Solo GLP: otra página, sin montar ningún hook que pida datos de la planta
-  return usePermisos().soloGas ? <PantallaSoloGas onLogout={props.onLogout} /> : <PantallasCompletas {...props} />;
+  const perm = usePermisos();
+  const planta = perm.area('LINEAS') !== 'NO' || perm.area('MANTENIMIENTO') !== 'NO';
+  if (perm.esAdmin || (planta && PESTANAS.some((p) => p.clave !== 'admin' && perm.ver(CODIGO_PESTANA[p.clave])))) return <PantallasCompletas {...props} />;
+  // Sin planta que mostrar: otra página, sin montar ningún hook que pida sus datos (el servidor responde 403)
+  const gas = perm.area('INSUMOS_GAS');
+  if (gas !== 'NO') return <PantallaSoloGas onLogout={props.onLogout} soloMirar={gas !== 'EDITAR'} />;
+  return (
+    <div className={styles.root} role="alert">
+      <p className={styles.vacioCentro}>Tu usuario no tiene pestañas asignadas.</p>
+      <button type="button" className={styles.menuIt} onClick={props.onLogout}>Cerrar sesión</button>
+    </div>
+  );
 }
 
 function Logo() {
@@ -93,16 +82,16 @@ function Logo() {
   );
 }
 
-/** Usuario de consulta de GLP: el mismo marco de gas, abierto al entrar y sin salida */
-function PantallaSoloGas({ onLogout }: { onLogout: () => void }) {
-  const gas = useGas(true);
+/** Usuario que solo puede ver la estación de GLP: el mismo marco de gas, abierto al entrar y sin salida */
+function PantallaSoloGas({ onLogout, soloMirar }: { onLogout: () => void; soloMirar: boolean }) {
+  const gas = useGas(true, soloMirar);
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
   return (
     <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${styles.gas}`} data-tema={claro ? 'claro' : 'oscuro'}>
       <Logo />
       <header className={styles.top}>
-        <BarraGas gas={gas} soloGas />
+        <BarraGas gas={gas} soloMirar={soloMirar} />
         <div className={styles.dere}>
           <MenuUsuario
             nombre={sesion?.nombre || sesion?.username || ''}
@@ -210,13 +199,16 @@ function useArbolCorte(hasta: string | null, desde: string | null) {
 }
 
 /** `sinFecha`: aún no se sabe el último mes con datos; la barra ya funciona, pero no se pide nada con fecha */
-function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & { sinFecha: boolean }) {
+function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: boolean }) {
   // Entrada siempre en Dashboard; nada se recuerda entre sesiones
-  const [pestanaE, setPestanaE] = useState<ClavePestana>(() => (hayVolverAUsuarios() ? 'admin' : 'dash'));
-  // Solo las pestañas permitidas; Administración, solo el administrador. Si la actual no lo es, va la primera visible
+  const [pestanaE, setPestanaE] = useState<ClavePestana>('dash');
+  // La barra muestra todas (las que no tiene, en gris); Administración, solo al administrador. Si la actual no se puede abrir, va la primera permitida
   const perm = usePermisos();
   const esAdmin = perm.esAdmin;
-  const visibles = useMemo(() => PESTANAS.filter((p) => (p.clave === 'admin' ? esAdmin : perm.ver(CODIGO_PESTANA[p.clave]))), [perm, esAdmin]);
+  const enBarra = useMemo(() => PESTANAS.filter((p) => p.clave !== 'admin' || esAdmin), [esAdmin]);
+  const visibles = useMemo(() => enBarra.filter((p) => p.clave === 'admin' || perm.ver(CODIGO_PESTANA[p.clave])), [enBarra, perm]);
+  const conLineas = perm.area('LINEAS') !== 'NO';
+  const nivelGas = perm.area('INSUMOS_GAS');
   const pestana: ClavePestana = visibles.some((p) => p.clave === pestanaE) ? pestanaE : (visibles[0]?.clave ?? 'dash');
   const { seleccion, limpiar, rango, rangoArbol, setRangoLocal, cambiarPestana, periodo, setPeriodo, periodoLargo, irA, elegirCero } = useSeleccion();
   // Con periodo largo (> 62 días) solo valen Dashboard, Bandeja y Mantenimiento (y Administración, que no depende de fechas)
@@ -232,7 +224,12 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   }, [cambiarPestana, visibles, bloqueada]);
   const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
-  const gas = useGas();
+  const gas = useGas(false, nivelGas !== 'EDITAR');
+  // Le quitaron el área con la estación abierta: vuelve a su pestaña
+  const { abierto: gasAbierto, salir: salirGas } = gas;
+  useEffect(() => {
+    if (gasAbierto && nivelGas === 'NO') salirGas();
+  }, [gasAbierto, nivelGas, salirGas]);
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
   // El árbol mide la señal al cierre del período; el panel del árbol y las señales siguen la fecha del árbol, y las pestañas la efectiva (un solo pedido si coinciden)
@@ -245,13 +242,18 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   useEffect(() => {
     if (!periodoLargo || !arbolDatos) return;
     if (!seleccion.linea && !seleccion.banco) {
+      if (!conLineas) {
+        const b = arbolDatos.fuera.find((x) => x.ceros.length) ?? arbolDatos.fuera[0];
+        if (b) irA({ banco: b.clave });
+        return;
+      }
       const l = arbolDatos.lineas.find((x) => !x.apagada && x.ceros.length) ?? arbolDatos.lineas.find((x) => x.ceros.length) ?? arbolDatos.lineas[0];
       if (l) irA({ linea: l.numero });
     } else if (seleccion.linea && !seleccion.cero && !seleccion.tramo) {
       const c = [...(arbolDatos.lineas.find((x) => x.numero === seleccion.linea)?.ceros ?? [])].sort((a, b) => (a.caja_codigo ?? '~').localeCompare(b.caja_codigo ?? '~') || a.codigo.localeCompare(b.codigo))[0];
       if (c) elegirCero(c.codigo);
     }
-  }, [periodoLargo, arbolDatos, seleccion.linea, seleccion.banco, seleccion.cero, seleccion.tramo, irA, elegirCero]);
+  }, [periodoLargo, arbolDatos, conLineas, seleccion.linea, seleccion.banco, seleccion.cero, seleccion.tramo, irA, elegirCero]);
   // El contenido espera a que el período (UTC) corresponda a las fechas efectivas
   useEffect(() => setPeriodo({ desde: perDesde, hasta: perHasta }), [perDesde, perHasta, setPeriodo]);
   const esperando = sinFecha || periodo?.desde !== perDesde || periodo?.hasta !== perHasta;
@@ -267,13 +269,13 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
       if (gas.abierto) return; // en gas no hay pestañas ni se toca la selección
       if (e.key === 'Escape') return limpiar();
       if (/^[1-9]$/.test(e.key)) {
-        const p = visibles[Number(e.key) - 1];
+        const p = enBarra[Number(e.key) - 1]; // el número es el lugar en la barra; setPestana no abre las grises
         if (p && p.clave !== 'admin') setPestana(p.clave);
       }
     };
     window.addEventListener('keydown', alTeclear);
     return () => window.removeEventListener('keydown', alTeclear);
-  }, [limpiar, visibles, setPestana, gas.abierto]);
+  }, [limpiar, enBarra, setPestana, gas.abierto]);
 
   const enAdmin = pestana === 'admin' && esAdmin;
   const enGraf = pestana === 'graf';
@@ -281,14 +283,6 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   useEffect(() => {
     if (enAdmin) abrirAdmin();
   }, [enAdmin, abrirAdmin]);
-  if (visibles.length === 0) {
-    return (
-      <div className={styles.root} role="alert">
-        <p className={styles.vacioCentro}>Tu usuario no tiene pestañas asignadas.</p>
-        <button type="button" className={styles.menuIt} onClick={onLogout}>Cerrar sesión</button>
-      </div>
-    );
-  }
   // Los botones de salto a una pestaña prohibida se ocultan por CSS (claro.css, [data-sin])
   const sinAcceso = PESTANAS.filter((p) => !visibles.some((v) => v.clave === p.clave)).map((p) => p.clave).join(' ') || undefined;
   const actual = PESTANAS.find((p) => p.clave === pestana)!;
@@ -298,7 +292,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
   if (gas.abierto) {
     contenido = <PantallaGas gas={gas} />;
   } else if (enAdmin) {
-    contenido = <PantallaAdmin onUsuarios={onUsuarios} onLogout={onLogout} />;
+    contenido = <PantallaAdmin onLogout={onLogout} />;
   } else if (esperando && pestana !== 'graf') {
     contenido = <p className={styles.vacioCentro}>Cargando…</p>;
   } else if (pestana === 'dash') {
@@ -337,21 +331,26 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
     <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''} ${gas.abierto ? styles.gas : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
       <Logo />
       <header className={styles.top}>
-        {gas.abierto ? <BarraGas gas={gas} pestana={actual.texto} /> : (
-        <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${visibles.length}, minmax(0, 1fr))` }}>
-          {visibles.map((p) => (
-            <button
-              key={p.clave}
-              type="button"
-              className={`${styles.tab} ${pestana === p.clave ? styles.tabOn : ''}`}
-              aria-current={pestana === p.clave ? 'page' : undefined}
-              disabled={bloqueada(p.clave)}
-              title={bloqueada(p.clave) ? 'Solo con periodos de hasta 62 días' : undefined}
-              onClick={() => setPestana(p.clave)}
-            >
-              {p.texto}
-            </button>
-          ))}
+        {gas.abierto ? <BarraGas gas={gas} pestana={actual.texto} soloMirar={nivelGas !== 'EDITAR'} /> : (
+        <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${enBarra.length}, minmax(0, 1fr))` }}>
+          {enBarra.map((p) => {
+            // Sin permiso va con aria-disabled y no con disabled: así recibe el foco y muestra el motivo
+            const sin = !visibles.includes(p);
+            return (
+              <button
+                key={p.clave}
+                type="button"
+                className={`${styles.tab} ${pestana === p.clave ? styles.tabOn : ''} ${sin ? styles.sinPer : ''}`}
+                aria-current={pestana === p.clave ? 'page' : undefined}
+                aria-disabled={sin || undefined}
+                disabled={!sin && bloqueada(p.clave)}
+                title={sin ? SIN_PERMISO : bloqueada(p.clave) ? 'Solo con periodos de hasta 62 días' : undefined}
+                onClick={() => setPestana(p.clave)}
+              >
+                {p.texto}
+              </button>
+            );
+          })}
         </nav>
         )}
         <div className={styles.dere}>

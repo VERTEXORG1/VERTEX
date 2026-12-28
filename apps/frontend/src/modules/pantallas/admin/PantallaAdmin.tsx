@@ -4,7 +4,7 @@ import { useBackend } from '../../dashboard/useBackend';
 import type { BackendState } from '../../dashboard/useBackend';
 import { ConsolaPage } from '../../consola/ConsolaPage';
 import { RegistroCambiosPage } from '../../consola/registro/RegistroCambiosPage';
-import { fetchCierres, fetchEspacioAdmin, fetchModelos, fetchRoles, fetchUsuarios } from './pantallaAdmin.service';
+import { fetchCierres, fetchEspacioAdmin, fetchModelos, fetchRoles } from './pantallaAdmin.service';
 import { Cierres } from './Cierres';
 import { GraficasMes } from './GraficasMes';
 import { EspacioVista } from './EspacioAdmin';
@@ -53,17 +53,16 @@ function VistaEspacio() {
 }
 
 /** Pestaña ⚙ Administración de las pantallas (solo ADMINISTRADOR): la subvista elegida en el árbol */
-export function PantallaAdmin({ onUsuarios, onLogout }: { onUsuarios?: () => void; onLogout?: () => void }) {
+export function PantallaAdmin({ onLogout }: { onLogout?: () => void }) {
   const { sub, registro } = useAdmin();
   const modelos = useBackend(sub === 'modelos' ? 'adm|modelos' : null, () => fetchModelos());
-  const usuarios = useBackend(sub === 'usuarios' ? 'adm|usuarios' : null, () => fetchUsuarios());
   const roles = useBackend(sub === 'roles' ? 'adm|roles' : null, () => fetchRoles());
   let cuerpo: React.ReactNode;
   switch (sub) {
     case 'cierres': cuerpo = <VistaCierres />; break;
     case 'espacio': cuerpo = <VistaEspacio />; break;
     case 'modelos': cuerpo = <Carga estado={modelos} hijos={(m) => <Modelos modelos={m} />} />; break;
-    case 'usuarios': cuerpo = <Carga estado={usuarios} hijos={(u) => <Usuarios usuarios={u} onUsuarios={onUsuarios} />} />; break;
+    case 'usuarios': cuerpo = <Usuarios />; break;
     case 'roles': cuerpo = <Carga estado={roles} hijos={(r) => <Roles datos={r} />} />; break;
     case 'tablas': cuerpo = <Tablas />; break;
     case 'planta': cuerpo = <ConsolaPage embebida onVolver={() => undefined} onLogout={onLogout ?? (() => undefined)} />; break;

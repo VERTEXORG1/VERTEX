@@ -34,7 +34,7 @@ BEGIN
     DECLARE @id_texto NVARCHAR(100) = CAST(@cambio_num AS NVARCHAR(100));
     -- Permiso (V088): pestana BANDEJA con nivel EDITAR (el ADMINISTRADOR siempre); antes, lista fija de roles (igual que bandeja.clasificar_paro)
     SELECT @username = u.username FROM seguridad.Usuarios u WHERE u.usuario_id = @actor_id AND u.activo = 1;
-    IF @username IS NOT NULL AND seguridad.nivel_pestana(@actor_id, 'BANDEJA') = 'EDITAR' SET @es_admin = 1;
+    IF @username IS NOT NULL AND seguridad.nivel_efectivo(@actor_id, 'BANDEJA') = 'EDITAR' SET @es_admin = 1;
     IF @es_admin = 0
     BEGIN
         INSERT INTO seguridad.Auditoria (usuario_id, username, accion, entidad, entidad_id, resultado, contexto_bd, detalle, ip_origen)

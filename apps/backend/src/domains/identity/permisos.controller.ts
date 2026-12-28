@@ -1,13 +1,12 @@
 import type { Request, Response } from 'express';
-import { esSoloGas } from '../../shared/middleware/soloGas';
-import { permisosDe, sinPermisos } from '../../shared/permisos';
+import { permisosDe } from '../../shared/permisos';
 import { responderError } from './responder';
 
-/** GET /api/identity/permisos: nivel efectivo por pestaña y si ve pesos (cualquier sesión); soloGas: rol de la estación de GLP, sin pestañas */
+/** GET /api/identity/permisos: niveles efectivos por pestaña, áreas y si ve pesos (cualquier sesión) */
 export async function getPermisos(req: Request, res: Response) {
   try {
-    const soloGas = esSoloGas(req.usuario!);
-    res.json({ ...(soloGas ? sinPermisos() : await permisosDe(req.usuario!.userId)), soloGas });
+    const { activo: _activo, roles: _roles, ...permisos } = await permisosDe(req.usuario!.userId);
+    res.json(permisos);
   } catch (err) {
     responderError(res, err, 'permisos');
   }

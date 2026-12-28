@@ -7,8 +7,9 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app';
+import { estado } from './permisosFalso';
 
-/* Rol CONSULTA_GLP: solo la estación de gas; el resto del API responde 403 (lista blanca). Sin base. */
+/* Usuario sin áreas de planta (CONSULTA_GLP): solo la estación de gas; el resto del API responde 403 (lista blanca). Sin base. */
 
 const app = createApp();
 const clave = process.env.JWT_SECRET as string;
@@ -77,10 +78,18 @@ describe('rol CONSULTA_GLP', () => {
     expect(r.body).toEqual(NEGADO);
   });
 
-  it('junto con ADMINISTRADOR sigue restringido', async () => {
-    const auth = token(['ADMINISTRADOR', 'CONSULTA_GLP']);
-    for (const [metodo, ruta] of NEGADAS) expect((await pedir(metodo, ruta, auth)).body).toEqual(NEGADO);
-    expect((await pedir('get', '/api/identity/permisos', auth)).body).toMatchObject({ soloGas: true, esAdmin: false });
+  it('sin ningún área: ni la estación de gas', async () => {
+    const auth = token([]);
+    for (const [metodo, ruta] of [...NEGADAS, ['post', '/api/gas/pase'], ['get', '/api/gas/version']] as [Metodo, string][]) {
+      expect((await pedir(metodo, ruta, auth)).status, ruta).toBe(403);
+    }
+  });
+
+  it('usuario de planta sin INSUMOS_GAS: gas 403', async () => {
+    estado.areas.set('u-glp', { INSUMOS_GAS: 'NO' });
+    const auth = token(['TECNICO']);
+    expect((await pedir('post', '/api/gas/pase', auth)).status).toBe(403);
+    expect((await pedir('get', '/api/gas/version', auth)).status).toBe(403);
   });
 
   it('pase, versión y permisos funcionan (también con barra final)', async () => {
@@ -91,7 +100,8 @@ describe('rol CONSULTA_GLP', () => {
     expect((await pedir('get', '/api/gas/version', auth)).status).toBe(200);
     expect((await pedir('get', '/api/gas/version/', auth)).status).toBe(200);
     const permisos = await pedir('get', '/api/identity/permisos', auth);
-    expect(permisos.body).toMatchObject({ soloGas: true, esAdmin: false, verCostos: false, cargarOrdenes: false });
+    expect(permisos.body).toMatchObject({ esAdmin: false, verCostos: false, cargarOrdenes: false, areas: { LINEAS: 'NO', INSUMOS_GAS: 'VER' } });
+    expect(permisos.body).not.toHaveProperty('roles');
     expect(new Set(Object.values(permisos.body.niveles))).toEqual(new Set(['NO']));
   });
 
@@ -125,7 +135,7 @@ describe('rol CONSULTA_GLP', () => {
 
   it('un CONSULTA normal no cambia', async () => {
     const auth = token(['CONSULTA']);
-    expect((await pedir('get', '/api/identity/permisos', auth)).body.soloGas).toBe(false);
+    expect((await pedir('get', '/api/identity/permisos', auth)).body.areas.LINEAS).toBe('EDITAR');
     expect((await pedir('get', '/api/arbol', auth)).body).not.toEqual(NEGADO);
     expect((await pedir('post', '/api/identity/password/cambiar', auth).send({})).status).toBe(400);
   });

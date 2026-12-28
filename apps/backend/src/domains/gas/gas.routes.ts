@@ -1,12 +1,14 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
+import { area } from '../../shared/middleware/area';
 import { authenticate } from '../../shared/middleware/authenticate';
 import { getArchivo, getVersion, postPase } from './gas.controller';
 
 export const gasRouter = Router();
 
 // Solo lectura: estación de GLP
-gasRouter.post('/pase', authenticate, postPase);
-gasRouter.get('/version', authenticate, getVersion);
+const ver = [authenticate, area('VER', 'INSUMOS_GAS')];
+gasRouter.post('/pase', ...ver, postPase);
+gasRouter.get('/version', ...ver, getVersion);
 gasRouter.get('/ver/:pase/:archivo', getArchivo);
 
 // Una ruta mal codificada no debe llegar al manejador de Express, que muestra rutas del disco

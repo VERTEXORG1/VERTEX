@@ -2,7 +2,7 @@ import sql from 'mssql';
 import { ejecutarConsulta, ejecutarSp, escritura } from '../admin-planta/admin-planta.db';
 
 /*
- * Matriz de permisos por pestaña (V028). Lectura: seguridad.listar_permisos_pestana + sistema.Catalogos PESTANA +
+ * Áreas por rol y pestañas por usuario (V105). Lectura: seguridad.listar_permisos_pestana + sistema.Catalogos PESTANA +
  * seguridad.UsuarioRoles/seguridad.Roles + seguridad.Permisos (accion VER_COSTOS por rol). Escritura: seguridad.guardar_permisos_pestana (todo o nada).
  */
 
@@ -43,24 +43,26 @@ export const guardarMatriz = async (
   ]);
 };
 
-/** Por usuario activo y pestaña: nivel EFECTIVO (seguridad.nivel_pestana) y si tiene fila propia */
-export const leerEfectivos = (): Promise<Fila[]> =>
+/** Usuarios activos que pueden cargar órdenes (seguridad.tiene_accion) */
+export const leerCargaOrdenes = (): Promise<Fila[]> =>
   ejecutarConsulta(`
-    SELECT u.usuario_id, c.codigo AS pestana, seguridad.nivel_pestana(u.usuario_id, c.codigo) AS nivel,
-           CAST(seguridad.tiene_accion(u.usuario_id, 'CARGAR_ORDENES_MANT') AS BIT) AS cargar_ordenes,
-           CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos p WHERE p.usuario_id = u.usuario_id AND p.pestana = c.codigo) THEN 1 ELSE 0 END AS BIT) AS propio
+    SELECT u.usuario_id
     FROM seguridad.Usuarios u
-    CROSS JOIN sistema.Catalogos c
-    WHERE u.activo = 1 AND c.catalogo = 'PESTANA' AND c.activo = 1`);
+    WHERE u.activo = 1 AND seguridad.tiene_accion(u.usuario_id, 'CARGAR_ORDENES_MANT') = 1`);
 
-/** Roles activos y su nivel guardado por pestaña (pestana NULL = el rol no tiene filas) */
+/** Áreas: planta.Secciones activas */
+export const leerAreas = (): Promise<Fila[]> =>
+  ejecutarConsulta(`SELECT codigo, nombre, orden FROM planta.Secciones WHERE activa = 1 ORDER BY orden, seccion_id`);
+
+/** Roles activos y su nivel guardado por área (area NULL = el rol no tiene filas) */
 export const leerRoles = (): Promise<Fila[]> =>
   ejecutarConsulta(`
-    SELECT r.codigo, r.nombre, p.pestana, p.nivel,
+    SELECT r.codigo, r.nombre, a.codigo AS area, a.nivel,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos v WHERE v.rol_id = r.rol_id AND v.accion = 'VER_COSTOS' AND v.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS ver_costos,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM seguridad.Permisos c WHERE c.rol_id = r.rol_id AND c.accion = 'CARGAR_ORDENES_MANT' AND c.nivel = 'EDITAR') THEN 1 ELSE 0 END AS BIT) AS cargar_ordenes
     FROM seguridad.Roles r
-    LEFT JOIN seguridad.Permisos p ON p.rol_id = r.rol_id AND p.pestana IS NOT NULL
+    LEFT JOIN (SELECT p.rol_id, s.codigo, p.nivel
+               FROM seguridad.Permisos p JOIN planta.Secciones s ON s.seccion_id = p.seccion_id AND s.activa = 1) a ON a.rol_id = r.rol_id
     WHERE r.activo = 1
     ORDER BY r.nombre`);
 

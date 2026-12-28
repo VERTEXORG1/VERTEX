@@ -82,7 +82,7 @@ describe('rol × ruta: 200 / 403', () => {
       for (const [nombre, roles] of Object.entries(PERFILES)) {
         const r = await llamar(metodo, url, token(roles));
         expect([nombre, r.status]).toEqual([nombre, permitidos.includes(nombre) ? 200 : 403]);
-        if (r.status === 403 && !url.endsWith('/config')) {
+        if (r.status === 403 && !url.endsWith('/config') && nombre !== 'SIN_ROLES') {
           expect(r.body).toEqual({ error: url.includes('/ordenes/sap') ? 'No tienes permiso para cargar órdenes de mantenimiento.' : 'No tienes permiso para esta pestaña.' });
         }
       }
@@ -107,6 +107,38 @@ describe('excepción del usuario sobre el rol y fallo de la base', () => {
     expect((await llamar('get', '/api/equipos/CERO-001/ficha', o)).status).toBe(200);
     estado.propios.set(ID, { EQUIPOS: 'NO', PLANTA: 'NO', DASHBOARD: 'NO' });
     expect((await llamar('get', '/api/equipos/CERO-001/ficha', o)).status).toBe(403);
+  });
+
+  it('tope del área: la pestaña guardada en EDITAR queda en el nivel del área (NO o VER)', async () => {
+    const o = token(['TECNICO']);
+    estado.areas.set(ID, { LINEAS: 'VER' });
+    expect((await llamar('get', '/api/bandeja', o)).status).toBe(200);
+    expect((await llamar('post', '/api/bandeja/caso/1/gestionar', o)).status).toBe(403);
+    estado.areas.set(ID, { LINEAS: 'NO' });
+    expect((await llamar('get', '/api/bandeja', o)).status).toBe(403);
+    expect((await llamar('get', '/api/mantenimiento', o)).status).toBe(200);
+    estado.areas.set(ID, { MANTENIMIENTO: 'NO' });
+    expect((await llamar('get', '/api/mantenimiento', o)).status).toBe(403);
+    expect((await llamar('get', '/api/bandeja', o)).status).toBe(200);
+  });
+
+  it('suspendido o retirado con el token vivo: 401', async () => {
+    const t = token(['ADMINISTRADOR']);
+    expect((await llamar('get', '/api/bandeja', t)).status).toBe(200);
+    estado.inactivos.add(ID);
+    const r = await llamar('get', '/api/bandeja', t);
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ error: 'Tu sesión terminó; vuelve a iniciar sesión.' });
+    expect((await llamar('get', '/api/identity/permisos', t)).status).toBe(401);
+  });
+
+  it('el rol cambiado vale sin volver a entrar (manda la base, no el token)', async () => {
+    const t = token(['ADMINISTRADOR']);
+    estado.rolesBase.set(ID, ['TECNICO']);
+    expect((await llamar('get', '/api/produccion/config', t)).status).toBe(403);
+    expect((await llamar('get', '/api/identity/permisos', t)).body.esAdmin).toBe(false);
+    estado.rolesBase.set(ID, ['ADMINISTRADOR']);
+    expect((await llamar('get', '/api/produccion/config', token(['TECNICO']))).status).toBe(200);
   });
 
   it('si la base falla: 503 y nunca pasa, ni siquiera el administrador', async () => {

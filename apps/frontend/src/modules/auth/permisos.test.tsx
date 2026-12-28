@@ -54,5 +54,12 @@ describe('ProveedorPermisos', () => {
     const p = construirPermisos({ esAdmin: false, verCostos: false, niveles: {} });
     expect(p.ver('RED')).toBe(false);
     expect(p.editar('RED')).toBe(false);
+    expect(p.area('LINEAS')).toBe('NO');
+  });
+
+  it('construirPermisos: áreas del rol; el administrador, todas', () => {
+    const p = construirPermisos({ esAdmin: false, verCostos: false, niveles: {}, areas: { INSUMOS_GAS: 'VER' } });
+    expect([p.area('INSUMOS_GAS'), p.area('HORNOS')]).toEqual(['VER', 'NO']);
+    expect(construirPermisos({ esAdmin: true, verCostos: true, niveles: {} }).area('HORNOS')).toBe('EDITAR');
   });
 });

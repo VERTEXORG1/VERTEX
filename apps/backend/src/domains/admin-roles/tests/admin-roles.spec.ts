@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 import { ReglaError } from '../../identity/identity.repository';
 
-const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol, guardarPermisoAccion } = vi.hoisted(() => ({
+const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion } = vi.hoisted(() => ({
   guardarPermisoAccion: vi.fn(),
-  leerEfectivos: vi.fn(),
+  leerCargaOrdenes: vi.fn(),
+  leerAreas: vi.fn(),
   leerRoles: vi.fn(),
   guardarMatrizRol: vi.fn(),
   leerMatriz: vi.fn(),
@@ -14,7 +15,7 @@ const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivo
   leerRolesUsuarios: vi.fn(),
   guardarMatriz: vi.fn(),
 }));
-vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerEfectivos, leerRoles, guardarMatrizRol, guardarPermisoAccion }));
+vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion }));
 vi.mock('../../identity/identity.service', async (orig) => ({
   ...(await orig<object>()),
   verificarPasswordPropia: vi.fn(async (_id: string, password: string) => {
@@ -49,17 +50,17 @@ beforeEach(() => {
   guardarMatriz.mockReset().mockResolvedValue(undefined);
   guardarMatrizRol.mockReset().mockResolvedValue(undefined);
   guardarPermisoAccion.mockReset().mockResolvedValue(undefined);
-  // Nivel efectivo y filas propias (el técnico tiene PLANTA propia en VER; DASHBOARD le viene del rol)
-  leerEfectivos.mockReset().mockResolvedValue([
-    { usuario_id: TEC_ID, pestana: 'DASHBOARD', nivel: 'VER', propio: 0, cargar_ordenes: 1 },
-    { usuario_id: TEC_ID, pestana: 'PLANTA', nivel: 'VER', propio: 1 },
+  leerCargaOrdenes.mockReset().mockResolvedValue([{ usuario_id: TEC_ID }]);
+  leerAreas.mockReset().mockResolvedValue([
+    { codigo: 'LINEAS', nombre: 'Líneas', orden: 1 },
+    { codigo: 'MANTENIMIENTO', nombre: 'Mantenimiento', orden: 2 },
   ]);
   leerRoles.mockReset().mockResolvedValue([
-    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', pestana: null, nivel: null, ver_costos: 0 },
-    { codigo: 'TECNICO', nombre: 'Técnico', pestana: 'DASHBOARD', nivel: 'VER', ver_costos: 0 },
-    { codigo: 'TECNICO', nombre: 'Técnico', pestana: 'PLANTA', nivel: 'EDITAR', ver_costos: 0 },
-    { codigo: 'GERENTE', nombre: 'Gerente', pestana: null, nivel: null, ver_costos: 1 },
-    { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', pestana: null, nivel: null, ver_costos: 0, cargar_ordenes: 1 },
+    { codigo: 'ADMINISTRADOR', nombre: 'Administrador', area: null, nivel: null, ver_costos: 0 },
+    { codigo: 'TECNICO', nombre: 'Técnico', area: 'LINEAS', nivel: 'VER', ver_costos: 0 },
+    { codigo: 'TECNICO', nombre: 'Técnico', area: 'MANTENIMIENTO', nivel: 'EDITAR', ver_costos: 0 },
+    { codigo: 'GERENTE', nombre: 'Gerente', area: null, nivel: null, ver_costos: 1 },
+    { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', area: null, nivel: null, ver_costos: 0, cargar_ordenes: 1 },
   ]);
 });
 
@@ -70,22 +71,23 @@ describe('GET /api/admin/roles', () => {
     expect(leerMatriz).not.toHaveBeenCalled();
   });
 
-  it('arma pestañas y filas: NULL→NO, admin todo EDITAR, rol base y verCostos', async () => {
+  it('arma pestañas y filas: áreas por rol, niveles guardados (NULL→NO), admin todo EDITAR', async () => {
     const r = await request(app).get('/api/admin/roles').set(auth(['ADMINISTRADOR']));
     expect(r.status).toBe(200);
+    expect(r.body.areas.map((a: { codigo: string }) => a.codigo)).toEqual(['LINEAS', 'MANTENIMIENTO']);
     expect(r.body.pestanas).toEqual([
       { codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 },
       { codigo: 'PLANTA', nombre: 'Planta', orden: 2 },
     ]);
     expect(r.body.filas).toEqual([
-      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' }, propios: [] },
-      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'VER', PLANTA: 'VER' }, propios: ['PLANTA'] },
+      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' } },
+      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'VER', PLANTA: 'NO' } },
     ]);
     expect(r.body.roles).toEqual([
-      { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' } },
-      { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PLANTA: 'EDITAR' } },
-      { codigo: 'GERENTE', nombre: 'Gerente', esAdmin: false, verCostos: true, cargarOrdenes: false, niveles: { DASHBOARD: 'NO', PLANTA: 'NO' } },
-      { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', esAdmin: false, verCostos: false, cargarOrdenes: true, niveles: { DASHBOARD: 'NO', PLANTA: 'NO' } },
+      { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, areas: { LINEAS: 'EDITAR', MANTENIMIENTO: 'EDITAR' } },
+      { codigo: 'TECNICO', nombre: 'Técnico', esAdmin: false, verCostos: false, cargarOrdenes: false, areas: { LINEAS: 'VER', MANTENIMIENTO: 'EDITAR' } },
+      { codigo: 'GERENTE', nombre: 'Gerente', esAdmin: false, verCostos: true, cargarOrdenes: false, areas: { LINEAS: 'NO', MANTENIMIENTO: 'NO' } },
+      { codigo: 'ING_MANT_MECANICO', nombre: 'Ing. mecánico', esAdmin: false, verCostos: false, cargarOrdenes: true, areas: { LINEAS: 'NO', MANTENIMIENTO: 'NO' } },
     ]);
   });
 });
@@ -126,19 +128,16 @@ describe('PUT /api/admin/roles/:usuarioId', () => {
   });
 });
 
-describe('HEREDA y PUT /api/admin/roles/rol/:codigo', () => {
+describe('PUT /api/admin/roles/rol/:codigo', () => {
   const putUsuario = (body: unknown) => request(app).put(`/api/admin/roles/${TEC_ID}`).set(auth(['ADMINISTRADOR'])).send(body as object);
   const putRol = (codigo: string, body: unknown, rol = ['ADMINISTRADOR']) => request(app).put(`/api/admin/roles/rol/${codigo}`).set(auth(rol)).send(body as object);
-  const delRol = { matriz: [{ pestana: 'MANTENIMIENTO', nivel: 'VER' }], motivo: 'Rol TECNICO: Mantenimiento pasa a «Ver»' };
+  const delRol = { matriz: [{ area: 'MANTENIMIENTO', nivel: 'VER' }], motivo: 'Rol TECNICO: Mantenimiento pasa a «Ver»' };
 
-  it('el usuario acepta HEREDA y lo envía tal cual al procedimiento', async () => {
-    const m = [{ pestana: 'PLANTA', nivel: 'HEREDA' }];
-    expect((await putUsuario({ ...cuerpo, matriz: m })).status).toBe(200);
-    expect(guardarMatriz).toHaveBeenCalledWith(ADMIN_ID, TEC_ID, cuerpo.motivo, JSON.stringify(m), expect.anything());
-  });
-
-  it('el rol NO acepta HEREDA (400) y exige ADMINISTRADOR (401/403)', async () => {
-    expect((await putRol('TECNICO', { ...delRol, matriz: [{ pestana: 'PLANTA', nivel: 'HEREDA' }] })).status).toBe(400);
+  it('HEREDA → 400 (usuario y rol); el rol pide áreas y exige ADMINISTRADOR (401/403)', async () => {
+    expect((await putUsuario({ ...cuerpo, matriz: [{ pestana: 'PLANTA', nivel: 'HEREDA' }] })).status).toBe(400);
+    expect(guardarMatriz).not.toHaveBeenCalled();
+    expect((await putRol('TECNICO', { ...delRol, matriz: [{ area: 'LINEAS', nivel: 'HEREDA' }] })).status).toBe(400);
+    expect((await putRol('TECNICO', { ...delRol, matriz: [{ pestana: 'PLANTA', nivel: 'VER' }] })).status).toBe(400);
     expect((await putRol('TECNICO', { ...delRol, motivo: 'corto' })).status).toBe(400);
     expect((await putRol('mal codigo!', delRol)).status).toBe(400);
     expect((await request(app).put('/api/admin/roles/rol/TECNICO').send(delRol)).status).toBe(401);
