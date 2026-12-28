@@ -5,14 +5,16 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (27/12/2026, 37.ª) · «Insumos de gas» abre la estación de GLP (parte 1); falta el servidor
+## Siguiente conversación (27/12/2026, 37.ª) · «Insumos de gas» abre la estación de GLP (parte 1): desplegado
 **Hecho en el PC, con commit:** el área «Insumos de gas» abre la maqueta 3D viva de `Desktop\Proyecto_tanques_glp` con el diseño de Arturo (elegido por el usuario): árbol y barra se mantienen, la barra cambia a los botones de la estación, y al simular hay borde y aviso ámbar.
 **Cómo funciona:** el backend (`domains/gas`, solo lectura) lee `ESTACION_GLP.html` y `ESTACION_DATOS.js` de `GLP_DIR` (`.env`) y los entrega con un pase que vence con la sesión. VERTEX mira cada 10 s si hay versión nueva: sin uso, la carga sola; en uso, sale «Nueva versión»; con una lectura a medio anotar, espera. Todo lo que toca la maqueta vive en `gasPuente.ts`.
 **No cambiar en la maqueta sin avisar aquí:** los nombres de esos dos archivos ni los `id` de sus botones; si falta uno, VERTEX deja los botones originales. Lo que se añada allá (hoy «Aislar» y «Recircular») se ve solo, dentro del 3D.
 **La maqueta y los datos de planta NO van a GitHub (es público).**
 **Probado con una copia de la maqueta:** sesión, botones, simulación, versión nueva, archivo a medias, archivo ausente y botón renombrado. El usuario lo miró con su sesión: se ve bien. `tsc` 0 errores; backend 702/702; frontend 529/530 en la suite, y la restante (teclado) solo pasó de 5 s: repetida sola, 3 de 3.
 **Sin probar:** teléfono.
-**Pendiente:** 1) servidor, con el «sí» del usuario: código, copia privada de los dos archivos, `GLP_DIR` y reinicio; allá solo se actualiza cuando diga «sube la maqueta»; revisar que el registro de nginx no guarde el pase de `/api/gas/ver/`. 2) Los ajustes que el usuario dijo que faltan, y qué botones nuevos pasan al árbol (preparado para niveles: Recirculación → Tanque 2 → Válvulas de líquido). 3) Parte 2, con su propio plan: guardar en la base las lecturas; hoy las anotadas dentro de VERTEX quedan solo en ese navegador.
+**Servidor (27/12):** commit `ad928c0` y copia privada de la maqueta v51 (carpeta de `GLP_DIR`, fuera de la web). Comprobado: `apps/` igual al commit, `/health` conectada, sin sesión no entrega nada. Sin probar allá con sesión. `VERTEX_REAL` y la base no se tocaron.
+**«Sube la maqueta»:** copiar `ESTACION_GLP.html` y `ESTACION_DATOS.js` a esa carpeta (con nombre provisional y `mv`); sin compilar ni reiniciar.
+**Pendiente:** 1) Con «sí»: que nginx no anote la ruta `/api/gas/ver/` (hoy guarda el pase, que vence con la sesión y solo abre la maqueta). 2) Los ajustes que el usuario dijo que faltan, y qué botones nuevos pasan al árbol (preparado para niveles: Recirculación → Tanque 2 → Válvulas de líquido). 3) Parte 2, con su propio plan: guardar en la base las lecturas; hoy las anotadas dentro de VERTEX quedan solo en ese navegador.
 
 ## (anterior) Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida y orden de botones: desplegado
 **Estado:** commit `fd4fba1` en GitHub y desplegado en `VERTEX_DEMO` (27/12). `VERTEX_REAL` no se tocó.
