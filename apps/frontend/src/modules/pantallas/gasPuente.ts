@@ -83,6 +83,38 @@ html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 
 const ICONO_NUEVA = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4"/><path d="M13.7 1.8v3h-3"/></svg>Nueva versión';
 
+/**
+ * Controles de la maqueta que anotan o guardan datos (lecturas, descargues, registro). Los cuadros se
+ * vuelven a dibujar: por eso van por selector (CSS y clic/envío en captura). Uno que ya no exista no estorba.
+ */
+export const SELECTORES_ANOTAR = [
+  '.c-anota', '.c-lee', '.c-form', '#t-form', '#t-cambio', '#t-llego', '#t-volver', '#t-nada', '[data-cierra]',
+  '.c-mas', '#b-registro', '#descargue',
+];
+const ID_CONSULTA = 'vx-consulta';
+
+/** Solo mirar: oculta e impide anotar dentro de la maqueta. Se puede llamar en cada paso; actúa una vez por documento */
+export function bloquearAnotaciones(marco: HTMLIFrameElement) {
+  try {
+    const d = marco.contentDocument;
+    if (!d?.head || !d.body || d.getElementById(ID_CONSULTA)) return;
+    const estilo = d.createElement('style');
+    estilo.id = ID_CONSULTA;
+    estilo.textContent = `${SELECTORES_ANOTAR.join(',')}{display:none!important}`;
+    d.head.append(estilo);
+    const todo = SELECTORES_ANOTAR.join(',');
+    const frenar = (e: Event) => {
+      if (!(e.target as Element | null)?.closest?.(todo)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    d.addEventListener('click', frenar, true);
+    d.addEventListener('submit', frenar, true);
+  } catch {
+    // la maqueta aún no está: se reintenta en el siguiente paso
+  }
+}
+
 interface Avisos {
   /** La persona tocó la estación (clic, rueda o tecla) */
   alUsar: () => void;

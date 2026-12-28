@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cabeceraAuth } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { API_URL, errorDeRespuesta } from '../../shared/api';
-import { CAMARAS, TANQUES, crearPuente, inspeccionar } from './gasPuente';
+import { CAMARAS, TANQUES, bloquearAnotaciones, crearPuente, inspeccionar } from './gasPuente';
 import type { AccionGas, BotonGas, EstadoGas, PuenteGas } from './gasPuente';
 import styles from './pantallas.module.css';
 
@@ -23,9 +23,10 @@ async function consultar<T>(ruta: string, method: 'GET' | 'POST', signal: AbortS
 }
 
 /** Estado de la estación de gas: la usan la barra, el árbol, las señales y el 3D. Fuera de gas no hace nada */
-export function useGas() {
-  const [abierto, setAbierto] = useState(false);
-  const [rama, setRama] = useState(false);
+export function useGas(soloGas = false) {
+  // Usuario de consulta de GLP: entra con la estación abierta
+  const [abierto, setAbierto] = useState(soloGas);
+  const [rama, setRama] = useState(soloGas);
   const [fase, setFase] = useState<Fase>('carga');
   const [pase, setPase] = useState<Pase | null>(null);
   const [intento, setIntento] = useState(0);
@@ -132,6 +133,8 @@ export function useGas() {
       }
     };
     const reloj = window.setInterval(() => {
+      // Antes que el puente y aunque este falle: el bloqueo no depende de que la maqueta esté completa
+      if (soloGas) bloquearAnotaciones(marco);
       if (roto) return;
       const p = puente.current;
       if (!p) {
@@ -159,7 +162,7 @@ export function useGas() {
       }
       puente.current = null;
     };
-  }, [marco, leer, recargar]);
+  }, [marco, leer, recargar, soloGas]);
 
   // Versión nueva: cada 10 s, sin solapar consultas; un error se ignora
   useEffect(() => {
@@ -193,7 +196,9 @@ const BARRA: [BotonGas | 'camara', string][] = [
 ];
 
 /** Barra de arriba en gas: la salida a la pestaña donde estaba y los controles de la estación */
-export function BarraGas({ gas, pestana }: { gas: Gas; pestana: string }) {
+export function BarraGas({ gas, pestana, soloGas = false }: { gas: Gas; pestana?: string; soloGas?: boolean }) {
+  // Solo consulta: sin salida de gas y sin «Llegó cisterna» (anota)
+  const barra = soloGas ? BARRA.filter(([k]) => k !== 'registro') : BARRA;
   const [menu, setMenu] = useState<{ left: number; top: number; width: number } | null>(null);
   const botonCam = useRef<HTMLButtonElement>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -221,17 +226,19 @@ export function BarraGas({ gas, pestana }: { gas: Gas; pestana: string }) {
   const e = gas.estado;
   return (
     <>
-      <button type="button" className={styles.salir} title={`Volver a ${pestana}`} onClick={gas.salir}>
-        <svg viewBox="0 0 6 10" width="7" height="11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 1L1 5l4 4" />
-        </svg>
-        {pestana}
-      </button>
+      {!soloGas && (
+        <button type="button" className={styles.salir} title={`Volver a ${pestana}`} onClick={gas.salir}>
+          <svg viewBox="0 0 6 10" width="7" height="11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 1L1 5l4 4" />
+          </svg>
+          {pestana}
+        </button>
+      )}
       {gas.fase === 'original' ? (
         <div className={styles.tabs} />
       ) : (
-        <nav className={styles.tabs} aria-label="Estación de gas" style={{ gridTemplateColumns: `repeat(${BARRA.length}, minmax(0, 1fr))` }}>
-          {BARRA.map(([k, texto]) => {
+        <nav className={styles.tabs} aria-label="Estación de gas" style={{ gridTemplateColumns: `repeat(${barra.length}, minmax(0, 1fr))` }}>
+          {barra.map(([k, texto]) => {
             const on = k === 'camara' ? !!menu : !!e?.activo[k];
             return (
               <button

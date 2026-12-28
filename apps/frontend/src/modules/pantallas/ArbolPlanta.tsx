@@ -98,7 +98,8 @@ function AtencionRed() {
 }
 
 /** Áreas de la planta (V017, dec. 83); por ahora se despliegan «Líneas de esmaltado» (líneas), «Insumos de gas» (estación de GLP) y «Mantenimiento» (bancos) */
-const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Insumos de gas', 'Mantenimiento'];
+const AREA_GAS = 'Insumos de gas';
+const AREAS = ['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Hornos', 'Selección y empaque', 'Semielaborados', AREA_GAS, 'Mantenimiento'];
 
 /** Nodos de «Insumos de gas»: datos con hijos, para poder añadir niveles (p. ej. Recirculación → Tanque 2 → …) */
 interface NodoGas {
@@ -174,6 +175,25 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
 /** Sin estación de gas (el árbol suelto): la rama queda cerrada */
 const sinEfecto = () => {};
 const SIN_GAS: Gas = { abierto: false, rama: false, setRama: sinEfecto, fase: 'carga', url: null, estado: null, entrar: sinEfecto, salir: sinEfecto, accion: sinEfecto, recargar: sinEfecto, setMarco: sinEfecto };
+
+/** Árbol del usuario de consulta de GLP: solo «Insumos de gas». No usa la selección ni pide datos de la planta */
+export function ArbolSoloGas({ gas }: { gas: Gas }) {
+  return (
+    <>
+      <div className={styles.colsc}>
+        <div className={styles.th}>
+          <span>Áreas</span>
+          <span>Planta</span>
+        </div>
+        <div className={styles.tree}>
+          <Nodo texto={AREA_GAS} activo={false} abierto={gas.rama} expande onClick={() => gas.setRama(!gas.rama)} />
+          {gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
+        </div>
+      </div>
+      <SenalesGas gas={gas} />
+    </>
+  );
+}
 
 /** Árbol único: áreas de la planta; dentro de «Líneas de esmaltado», las líneas */
 export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: Gas }) {

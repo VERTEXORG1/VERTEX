@@ -47,6 +47,7 @@
   - reglas en los procedimientos de V007 (`sp_vx_login_*`, `sp_vx_password_*`, `sp_vx_usuario_crear`); bcrypt de 12 rondas en Node, también en el `DUMMY_HASH`;
   - pruebas: `npm test` (Vitest + Supertest, repositorio en memoria en `identity/tests/fakeRepositorio.ts`).
 - **`/api/gas`** (`src/domains/gas/`, 27/12/2026): entrega la maqueta de la estación de GLP leída de `GLP_DIR` (solo lectura, nunca en el repositorio). Un pase firmado sustituye a la cabecera de sesión en el iframe.
+- **Rol `CONSULTA_GLP`** (`src/shared/middleware/soloGas.ts`, 28/12/2026): `authenticate` le niega todo lo que no esté en su lista blanca, aunque tenga otros roles. Toda ruta nueva debe pasar por `authenticate`.
 - **`POST /api/captura/lotes`** (`src/domains/captura/`, 24/11/2026): recibe los lotes del dispositivo de captura (ESP32).
   - Autenticación del dispositivo, no de usuario: `X-Dispositivo: <codigo>` y `Authorization: Bearer <clave>`; Node compara el SHA-256 de la clave con `Dispositivos.clave_hash` (`sp_vx_dispositivo_credencial`, `timingSafeEqual`). Dispositivo inexistente o clave errónea: el mismo 401.
   - Body: lista de 1 a 120 lecturas `{ equipo, seq, event_time: "…Z", lecturas: { CODIGO: número | null } }`, todas del CERO del dispositivo (si no, 400).

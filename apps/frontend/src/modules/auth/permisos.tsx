@@ -11,6 +11,8 @@ export interface RespuestaPermisos {
   /** Acción CARGAR_ORDENES_MANT (puede faltar en respuestas viejas) */
   cargarOrdenes?: boolean;
   niveles: Record<string, NivelPermiso>;
+  /** Rol CONSULTA_GLP: solo la estación de GLP, sin anotar (puede faltar en respuestas viejas) */
+  soloGas?: boolean;
 }
 
 export interface Permisos {
@@ -20,6 +22,8 @@ export interface Permisos {
   /** Puede subir órdenes de mantenimiento (SAP) aunque no edite la pestaña */
   cargarOrdenes: boolean;
   esAdmin: boolean;
+  /** Solo la estación de GLP, en modo solo mirar */
+  soloGas: boolean;
 }
 
 /** Letrero único de todo lo que sale con candado (dictado por el usuario, 16/12/2026) */
@@ -32,6 +36,7 @@ const DEMO: Permisos = {
   verCostos: true,
   cargarOrdenes: true,
   esAdmin: false,
+  soloGas: false,
 };
 
 export function construirPermisos(r: RespuestaPermisos): Permisos {
@@ -41,6 +46,7 @@ export function construirPermisos(r: RespuestaPermisos): Permisos {
     verCostos: r.verCostos === true,
     cargarOrdenes: r.cargarOrdenes === true || r.esAdmin === true,
     esAdmin: r.esAdmin === true,
+    soloGas: r.soloGas === true,
   };
 }
 

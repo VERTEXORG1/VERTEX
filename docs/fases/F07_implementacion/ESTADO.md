@@ -5,7 +5,15 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (27/12/2026, 37.ª) · «Insumos de gas» abre la estación de GLP (parte 1): desplegado
+## Siguiente conversación (28/12/2026, 38.ª) · usuario de solo consulta de la estación de GLP
+**Hecho:** rol `CONSULTA_GLP` (V104). El backend solo le deja la estación y sus propios permisos (lista blanca en `soloGas.ts`); todo lo demás, 403. En pantalla entra directo a la estación: árbol solo con «Insumos de gas», sin salir, sin «Llegó cisterna» y sin anotar lecturas. Simulador, válvulas, «Aislar» y «Recircular» siguen, y no guardan nada en el servidor.
+**Probado en el PC con un usuario real de ese rol:** clave temporal, cambio obligatorio, clave final con espacios y tilde, 12 rutas ajenas en 403 y la pantalla completa. Backend 743/743, frontend 533/533, `tsc` 0 errores. Queda desactivado `prueba.glp.local` en `VERTEX_V2` (la auditoría impide borrarlo).
+**Crear el usuario (lo hace el administrador en Administración → Usuarios):** `ingeniero.baez`, rol «Consulta GLP»; entrar una vez con la clave temporal y poner la definitiva. La clave no se escribe en ningún documento.
+**nginx (28/12):** ya no anota `/api/gas/ver/` (bloque propio en `sites-available/vertex`; copia previa en `/root/nginx-vertex.previo`).
+**«Actualizar todo» incluye la maqueta:** copiar `ESTACION_GLP.html` y `ESTACION_DATOS.js` a la carpeta de `GLP_DIR` (usuario, 28/12). También con «sube la maqueta».
+**Pendiente:** los ajustes que el usuario dijo que faltan, qué botones nuevos pasan al árbol y la parte 2 (guardar lecturas en la base), cada uno con su plan. Sin probar: teléfono.
+
+## (anterior) Siguiente conversación (27/12/2026, 37.ª) · «Insumos de gas» abre la estación de GLP (parte 1): desplegado
 **Hecho en el PC, con commit:** el área «Insumos de gas» abre la maqueta 3D viva de `Desktop\Proyecto_tanques_glp` con el diseño de Arturo (elegido por el usuario): árbol y barra se mantienen, la barra cambia a los botones de la estación, y al simular hay borde y aviso ámbar.
 **Cómo funciona:** el backend (`domains/gas`, solo lectura) lee `ESTACION_GLP.html` y `ESTACION_DATOS.js` de `GLP_DIR` (`.env`) y los entrega con un pase que vence con la sesión. VERTEX mira cada 10 s si hay versión nueva: sin uso, la carga sola; en uso, sale «Nueva versión»; con una lectura a medio anotar, espera. Todo lo que toca la maqueta vive en `gasPuente.ts`.
 **No cambiar en la maqueta sin avisar aquí:** los nombres de esos dos archivos ni los `id` de sus botones; si falta uno, VERTEX deja los botones originales. Lo que se añada allá (hoy «Aislar» y «Recircular») se ve solo, dentro del 3D.
@@ -14,7 +22,7 @@
 **Sin probar:** teléfono.
 **Servidor (27/12):** commit `ad928c0` y copia privada de la maqueta v51 (carpeta de `GLP_DIR`, fuera de la web). Comprobado: `apps/` igual al commit, `/health` conectada, sin sesión no entrega nada. Sin probar allá con sesión. `VERTEX_REAL` y la base no se tocaron.
 **«Sube la maqueta»:** copiar `ESTACION_GLP.html` y `ESTACION_DATOS.js` a esa carpeta (con nombre provisional y `mv`); sin compilar ni reiniciar.
-**Pendiente:** 1) Con «sí»: que nginx no anote la ruta `/api/gas/ver/` (hoy guarda el pase, que vence con la sesión y solo abre la maqueta). 2) Los ajustes que el usuario dijo que faltan, y qué botones nuevos pasan al árbol (preparado para niveles: Recirculación → Tanque 2 → Válvulas de líquido). 3) Parte 2, con su propio plan: guardar en la base las lecturas; hoy las anotadas dentro de VERTEX quedan solo en ese navegador.
+**Pendiente:** 1) Los ajustes que el usuario dijo que faltan, y qué botones nuevos pasan al árbol (preparado para niveles: Recirculación → Tanque 2 → Válvulas de líquido). 2) Parte 2, con su propio plan: guardar en la base las lecturas; hoy las anotadas dentro de VERTEX quedan solo en ese navegador.
 
 ## (anterior) Siguiente conversación (27/12/2026, 36.ª) · Ficha más rápida y orden de botones: desplegado
 **Estado:** commit `fd4fba1` en GitHub y desplegado en `VERTEX_DEMO` (27/12). `VERTEX_REAL` no se tocó.

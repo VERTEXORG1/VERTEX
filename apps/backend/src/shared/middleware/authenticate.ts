@@ -1,11 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { TokenPayload } from '../../domains/identity/types/auth.types';
+import { esSoloGas, rutaPermitidaSoloGas } from './soloGas';
 
 /**
  * Requires a valid "Authorization: Bearer <JWT>" and leaves its claims in
  * req.usuario. A token with debe_cambiar (temporary password) only passes
- * where the password change is allowed.
+ * where the password change is allowed. CONSULTA_GLP only passes its whitelist
+ * (soloGas.ts).
  */
 function crearAuthenticate(permitirCambioPendiente: boolean) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -29,6 +31,11 @@ function crearAuthenticate(permitirCambioPendiente: boolean) {
 
     if (payload.debe_cambiar && !permitirCambioPendiente) {
       res.status(403).json({ error: 'Debes cambiar tu contraseña antes de continuar.', debe_cambiar: true });
+      return;
+    }
+
+    if (esSoloGas(payload) && !rutaPermitidaSoloGas(req, payload)) {
+      res.status(403).json({ error: 'Tu usuario solo puede consultar la estación de GLP.' });
       return;
     }
 

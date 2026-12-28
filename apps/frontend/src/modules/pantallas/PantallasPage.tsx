@@ -10,7 +10,7 @@ import { AnilloBateria, AnilloDisco } from './Anillos';
 import { PantallaAdmin } from './admin/PantallaAdmin';
 import { AdminProvider, hayVolverAUsuarios, tituloSub, useAdmin } from './admin/adminContext';
 import { ArbolAdmin } from './admin/ArbolAdmin';
-import { ArbolPlanta } from './ArbolPlanta';
+import { ArbolPlanta, ArbolSoloGas } from './ArbolPlanta';
 import { BarraGas, PantallaGas, useGas } from './PantallaGas';
 import { DashCabecera } from './DashCabecera';
 import { PantallaDashboard } from './PantallaDashboard';
@@ -75,6 +75,56 @@ interface PantallasProps {
 }
 
 export function PantallasPage(props: PantallasProps) {
+  // Solo GLP: otra página, sin montar ningún hook que pida datos de la planta
+  return usePermisos().soloGas ? <PantallaSoloGas onLogout={props.onLogout} /> : <PantallasCompletas {...props} />;
+}
+
+function Logo() {
+  return (
+    <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
+      <span className={styles.emb}>
+        <img src={emblema} alt="" />
+      </span>
+      <span className={styles.nom}>
+        <b>VERTEX</b>
+        <small>Monitoreo de planta</small>
+      </span>
+    </div>
+  );
+}
+
+/** Usuario de consulta de GLP: el mismo marco de gas, abierto al entrar y sin salida */
+function PantallaSoloGas({ onLogout }: { onLogout: () => void }) {
+  const gas = useGas(true);
+  const sesion = leerSesion();
+  const claro = useTema() === 'claro';
+  return (
+    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${styles.gas}`} data-tema={claro ? 'claro' : 'oscuro'}>
+      <Logo />
+      <header className={styles.top}>
+        <BarraGas gas={gas} soloGas />
+        <div className={styles.dere}>
+          <MenuUsuario
+            nombre={sesion?.nombre || sesion?.username || ''}
+            correo={(sesion as { email?: string } | null)?.email}
+            claro={claro}
+            onTema={() => guardarTema(claro ? 'oscuro' : 'claro')}
+            onLogout={onLogout}
+          />
+        </div>
+      </header>
+      <div className={styles.hd} />
+      <aside className={styles.col} aria-label="Árbol de la planta">
+        <ArbolSoloGas gas={gas} />
+      </aside>
+      <main className={styles.main}>
+        <PantallaGas gas={gas} />
+      </main>
+    </div>
+  );
+}
+
+function PantallasCompletas(props: PantallasProps) {
   // Entra con el último mes con datos: el árbol sin fecha trae la última lectura. Sin respuesta, el mes en curso
   const ultimo = useBackend('arbol-ultimo', (s) => fetchArbol(s));
   const lectura = ultimo.status === 'data' ? ultimo.data.datosHasta : null;
@@ -285,15 +335,7 @@ function PantallasInterior({ onLogout, onUsuarios, sinFecha }: PantallasProps & 
 
   return (
     <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''} ${gas.abierto ? styles.gas : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
-      <div className={styles.logo} aria-label="VERTEX · Monitoreo de planta">
-        <span className={styles.emb}>
-          <img src={emblema} alt="" />
-        </span>
-        <span className={styles.nom}>
-          <b>VERTEX</b>
-          <small>Monitoreo de planta</small>
-        </span>
-      </div>
+      <Logo />
       <header className={styles.top}>
         {gas.abierto ? <BarraGas gas={gas} pestana={actual.texto} /> : (
         <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${visibles.length}, minmax(0, 1fr))` }}>
