@@ -130,3 +130,18 @@
   --vx-text: var(--ink); --vx-text-muted: var(--mute); --vx-primary: var(--ink); --vx-secondary: var(--dat);
 }
 .dialogos button[type='submit'] { color: var(--pan); }
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .pag{padding:12px 8px 16px;grid-template-columns:minmax(0,1fr)}
+  .pag>*{min-width:0}
+  .strip{flex-wrap:wrap}
+  .strip>div{flex:1 1 45%}
+  .strip small,.tabla th{font-size:11px;letter-spacing:.06em}
+  .tabla td{font-size:11px}
+  .marco{overflow-x:auto;padding-top:8px}
+  .mt{position:sticky;left:0;top:0;display:block;width:max-content;max-width:100%;margin:0 0 6px;padding:0;font-size:11px;letter-spacing:.1em}
+  .marco>.sheet{min-width:720px;height:auto}
+  .sec{font-size:11px}
+
+}

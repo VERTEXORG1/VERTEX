@@ -214,3 +214,21 @@
 .prd-hist-ven b{color:var(--ink,#DCE6E2);font-size:12px;font-weight:500}
 .prd-hist-ven svg{vertical-align:-1px}
 .prd-vo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .prd-raiz{padding:12px 8px 16px}
+  .prd-marco{min-width:0;margin-top:34px}
+  .prd-pm .prd-marco{margin:48px 0 0!important}
+  .prd-marco>.prd-mi,.prd-marco>.prd-mi.prd-mig{top:-48px}
+  .prd-marco>.prd-mt,.prd-strip small{font-size:11px;letter-spacing:.06em}
+  .prd-strip{flex-wrap:wrap}
+  .prd-strip>div{flex:1 1 45%}
+  .prd-raiz table th{font-size:11px;white-space:nowrap}
+  .prd-ico,.prd-mig .prd-ico,.prd-msel .prd-ico{width:32px;height:32px}
+  .prd-ov{padding:8px}
+  .prd-ov>*{max-width:100%;max-height:calc(100dvh - 16px);overflow:auto}
+  .prd-tabla td,.prd-tabla td span,.prd-tabla td.prd-fh small{font-size:11px}
+  .prd-r,.prd-tipc,.prd-prod>span{font-size:11px}
+  .prd-raiz td,.prd-raiz td span,.prd-raiz td.prd-fh small,.prd-raiz .prd-r,.prd-raiz .prd-tipc{font-size:11px}
+}

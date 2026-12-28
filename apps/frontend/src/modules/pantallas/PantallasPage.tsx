@@ -82,14 +82,56 @@ function Logo() {
   );
 }
 
+/** Celular: el árbol y las señales van en un panel que abre ☰ (en computador, el CSS oculta el botón y el velo) */
+function useCajon() {
+  const [abierto, setAbierto] = useState(false);
+  const cerrar = useCallback(() => setAbierto(false), []);
+  useEffect(() => {
+    if (!abierto) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation(); // Escape solo cierra el panel, no limpia la selección
+      setAbierto(false);
+    };
+    window.addEventListener('keydown', alTeclear, true);
+    return () => window.removeEventListener('keydown', alTeclear, true);
+  }, [abierto]);
+  const boton = (
+    <button type="button" className={styles.hamb} aria-label="Áreas" aria-expanded={abierto} aria-controls="panel-areas" onClick={() => setAbierto((a) => !a)}>
+      <svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d="M1 1h18M1 7h18M1 13h18" />
+      </svg>
+    </button>
+  );
+  const velo = abierto && <div className={styles.velo} onClick={cerrar} />;
+  /** Elegir (botón que no despliega nada) cierra el panel; abrir o recoger un grupo no */
+  const alElegir = (e: React.MouseEvent) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (b && !b.hasAttribute('aria-expanded') && !b.hasAttribute('aria-disabled')) cerrar();
+  };
+  return { abierto, boton, velo, alElegir };
+}
+
+/** La pestaña activa se lleva a la vista cuando la fila se desliza */
+function useActivaALaVista(clave: string) {
+  const barra = useRef<HTMLElement>(null);
+  useEffect(() => {
+    barra.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [clave]);
+  return barra;
+}
+
 /** Usuario que solo puede ver la estación de GLP: el mismo marco de gas, abierto al entrar y sin salida */
 function PantallaSoloGas({ onLogout, soloMirar }: { onLogout: () => void; soloMirar: boolean }) {
   const gas = useGas(true, soloMirar);
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
+  const cajon = useCajon();
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${styles.gas}`} data-tema={claro ? 'claro' : 'oscuro'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${styles.gas}`} data-tema={claro ? 'claro' : 'oscuro'} data-panel={cajon.abierto || undefined}>
       <Logo />
+      {cajon.boton}
+      {cajon.velo}
       <header className={styles.top}>
         <BarraGas gas={gas} soloMirar={soloMirar} />
         <div className={styles.dere}>
@@ -103,7 +145,7 @@ function PantallaSoloGas({ onLogout, soloMirar }: { onLogout: () => void; soloMi
         </div>
       </header>
       <div className={styles.hd} />
-      <aside className={styles.col} aria-label="Árbol de la planta">
+      <aside id="panel-areas" className={styles.col} aria-label="Árbol de la planta" onClick={cajon.alElegir}>
         <ArbolSoloGas gas={gas} />
       </aside>
       <main className={styles.main}>
@@ -279,6 +321,8 @@ function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: 
 
   const enAdmin = pestana === 'admin' && esAdmin;
   const enGraf = pestana === 'graf';
+  const cajon = useCajon();
+  const barra = useActivaALaVista(gas.abierto ? 'gas' : pestana);
   const { sub: subAdmin, abrir: abrirAdmin } = useAdmin();
   useEffect(() => {
     if (enAdmin) abrirAdmin();
@@ -328,9 +372,11 @@ function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: 
   }
 
   return (
-    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''} ${gas.abierto ? styles.gas : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'}>
+    <div className={`${styles.root} ${claro ? `${styles.claro} temaClaro` : ''} ${quieto ? styles.quieto : ''} ${gas.abierto ? styles.gas : ''}`} data-sin={sinAcceso} data-tema={claro ? 'claro' : 'oscuro'} data-pestana={pestana} data-movimiento={quieto ? 'quieto' : 'activo'} data-panel={cajon.abierto || undefined}>
       <Logo />
-      <header className={styles.top}>
+      {cajon.boton}
+      {cajon.velo}
+      <header ref={barra} className={styles.top}>
         {gas.abierto ? <BarraGas gas={gas} pestana={actual.texto} soloMirar={nivelGas !== 'EDITAR'} /> : (
         <nav className={styles.tabs} aria-label="Pestañas" style={{ gridTemplateColumns: `repeat(${enBarra.length}, minmax(0, 1fr))` }}>
           {enBarra.map((p) => {
@@ -386,15 +432,15 @@ function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: 
       </div>
       <GraficasProvider activo={enGraf}>
       {enAdmin ? (
-        <aside className={styles.col} aria-label="Administración">
+        <aside id="panel-areas" className={styles.col} aria-label="Administración" onClick={cajon.alElegir}>
           <ArbolAdmin />
         </aside>
       ) : enGraf ? (
-        <aside className={styles.col} aria-label="Variables de las gráficas">
+        <aside id="panel-areas" className={styles.col} aria-label="Variables de las gráficas">
           <div className={styles.colsc}><GraficasCol /></div>
         </aside>
       ) : (
-        <aside className={styles.col} aria-label="Árbol de la planta">
+        <aside id="panel-areas" className={styles.col} aria-label="Árbol de la planta" onClick={cajon.alElegir}>
           {arbolDelArbol.status === 'data' ? (
             <ArbolPlanta arbol={arbolDelArbol.data} gas={gas} />
           ) : arbolDelArbol.status === 'error' ? (

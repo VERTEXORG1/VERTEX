@@ -203,7 +203,7 @@
 
 /* Modo claro (boceto C3): marco en «L» azul marino + contenido claro con cuadrícula 12/60 px + tarjetas blancas */
 .root.claro { --bg: #e8eef3; --bg2: #f5f5f5; --pan: #ffffff; --pan2: #eef5fb; --ln: #e0e0e0; --ln2: #b8c7d3; --ink: #0d2b38; --mute: #37576a; --dim: #566873; --dat: #1c6a80; --ok: #1f7a33; --warn: #935700; --err: #c62828; --off: #5f7480; --qry: #935700; --pow: #b0451a; --net: #2a69a4; --yel: #7d620d; --hon: var(--qry); --honT: #fff; color-scheme: light; }
-.claro .logo, .claro .top, .claro .col { --bg: #17294b; --bg2: #17294b; --pan: #1f3864; --pan2: #284677; --ln: rgba(255, 255, 255, 0.14); --ln2: rgba(255, 255, 255, 0.24); --ink: #ffffff; --mute: rgba(255, 255, 255, 0.72); --dim: rgba(255, 255, 255, 0.5); --dat: #35e0d2; --ok: #5fe29a; --warn: #ffb547; --err: #ff5468; --qry: #ffb547; --off: #90a4ae; }
+.claro .logo, .claro .top, .claro .col, .claro .hamb { --bg: #17294b; --bg2: #17294b; --pan: #1f3864; --pan2: #284677; --ln: rgba(255, 255, 255, 0.14); --ln2: rgba(255, 255, 255, 0.24); --ink: #ffffff; --mute: rgba(255, 255, 255, 0.72); --dim: rgba(255, 255, 255, 0.5); --dat: #35e0d2; --ok: #5fe29a; --warn: #ffb547; --err: #ff5468; --qry: #ffb547; --off: #90a4ae; }
 .claro .logo { background-color: #1f3864; }
 .claro .tabOn, .claro .tabOn:hover { background: linear-gradient(180deg, #284677, #1f3864); box-shadow: inset 0 0 0 1px rgba(53, 224, 210, 0.35); }
 .claro .tr.on, .claro .tr.on:hover { background: rgba(255, 255, 255, 0.14); box-shadow: inset 2px 0 0 #35e0d2; }
@@ -243,3 +243,93 @@
 .pt3.al { background: var(--err); }
 .pt3.fu { background: var(--off); }
 .tr .n.al { color: #ff9aa5; font-weight: 700; }
+
+/* ---------- Pantallas angostas y celular (28/12). Desde 1440 px no cambia nada ---------- */
+.hamb, .velo { display: none; }
+
+@media (max-width: 1439px) {
+  /* la fila de pestañas se desliza antes que montar nombres */
+  .tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .root.root .tabs { scrollbar-width: none; }
+  .tabs .tab { flex: 1 0 auto; white-space: nowrap; }
+  .root .menuPop.menuCam { left: auto !important; right: 8px !important; width: auto !important; }
+}
+
+/* ventana angosta: árbol más estrecho */
+@media (min-width: 768px) and (max-width: 1199px) and (min-height: 501px) {
+  .root { --colw: 256px; }
+  /* señales y áreas en una línea, sin «…» */
+  .col .lt, .col .li2 { white-space: nowrap; }
+  .col .lt { padding-left: 8px; padding-right: 8px; letter-spacing: 0.1em; }
+  .col .li2 { gap: 4px; padding-left: 16px; padding-right: 6px; font-size: 11.5px; }
+  .col .tr { padding-right: 6px; gap: 4px; }
+  .col .lb small { margin-left: 4px; }
+  .root .top { padding: 0 10px; }
+  .root .hd { padding-left: 10px; padding-right: 10px; }
+  .emb { width: 74px; height: 74px; border-radius: 18px; }
+  .nom b { font-size: 27px; }
+  .nom small { font-size: 9px; letter-spacing: 0.06em; }
+  .tabs { gap: 3px; }
+  .tabs .tab { font-size: 10.5px; padding: 0 3px; }
+  .menuBtn { width: 62px; }
+}
+
+/* celular vertical y acostado: una columna; árbol y señales en un panel con ☰ */
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .root { --cab: 48px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  .hamb { display: grid; place-items: center; grid-column: 1; grid-row: 1; justify-self: start; align-self: start; width: 48px; height: var(--cab); padding: 0; border: 0; background: none; cursor: pointer; position: relative; z-index: 5; }
+  .root .hamb { color: var(--ink); }
+  .hamb:focus-visible { outline: 2px solid var(--dat); outline-offset: -4px; }
+
+  .logo { grid-column: 1; grid-row: 1; align-self: start; height: var(--cab); gap: 8px; padding: 0 0 0 48px; border-right: 0; z-index: 2; }
+  .emb { width: 30px; height: 30px; border-radius: 8px; }
+  .nom b { font-size: 18px; letter-spacing: 0.08em; }
+  .nom small { display: none; }
+
+  .root .top, .root[data-pestana='dash'] .top { grid-column: 1; grid-row: 1; flex-wrap: wrap; gap: 0 6px; padding: 0 8px; }
+  .dere { order: -1; margin-left: auto; height: var(--cab); padding: 0; }
+  .salir { order: -2; margin: 2px 0 2px auto; height: 44px; }
+  .salir ~ .dere { margin-left: 0; }
+  .menuBtn { width: 66px; }
+  .tabs { flex: 1 0 100%; padding: 4px 0; gap: 4px; }
+  .tabs .tab { height: 44px; padding: 0 12px; font-size: 13px; }
+
+  .root .hd, .root[data-pestana='dash'] .hd { --altoCaja: 44px; grid-column: 1; grid-row: 2; flex-wrap: wrap; gap: 6px 10px; min-width: 0; min-height: 0; padding: 4px 8px 6px; }
+  .hd h1 { font-size: 16px; }
+  .main { grid-column: 1; grid-row: 3; }
+  .gas .main { grid-row: 2 / 4; padding: 4px 6px 6px; }
+
+  /* panel lateral: cerrado queda oculto y no recibe foco */
+  .col { position: fixed; z-index: 40; top: var(--cab); bottom: 0; left: 0; width: min(300px, 86vw); visibility: hidden; transform: translateX(-100%); }
+  .root[data-panel] .col { visibility: visible; transform: none; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.45); }
+  .velo { display: block; position: fixed; z-index: 39; top: var(--cab); right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.5); }
+  .col .tr { min-height: 44px; font-size: 13px; }
+  .cam { top: 0; width: 40px; height: 44px; right: 2px; }
+  .fil .tr { padding-right: 46px; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .root { --cab: 46px; }
+  .logo { display: none; }
+  .root .hamb { width: 42px; height: 40px; margin: 3px 0 0 3px; border-radius: 6px; background: var(--pan); }
+  .root .top, .root[data-pestana='dash'] .top { flex-wrap: nowrap; height: var(--cab); padding: 0 8px 0 48px; }
+  .dere { order: 0; margin-left: 0; }
+  .salir { order: 0; margin: 3px 0; height: 40px; }
+  .tabs { flex: 1 1 0; padding: 3px 0; }
+  .tabs .tab { height: 40px; }
+  .menuBtn { height: 40px; }
+  .root .hd, .root[data-pestana='dash'] .hd { --altoCaja: 40px; flex-wrap: nowrap; overflow-x: auto; padding: 2px 8px 4px; }
+  .hd h1, .ruta { flex: none; white-space: nowrap; }
+  /* se desplaza todo el panel: las señales quedan al final */
+  .col { overflow-y: auto; }
+  .colsc { flex: none; overflow: visible; }
+  .col .tr { min-height: 40px; }
+  .cam { height: 40px; }
+  .calFlota { top: 6px !important; max-height: calc(100dvh - 12px); overflow-y: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+    .col { transition: transform 0.2s ease, visibility 0.2s; }
+  }
+}

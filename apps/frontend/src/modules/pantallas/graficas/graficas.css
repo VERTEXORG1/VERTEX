@@ -98,3 +98,17 @@
 .vxGraf .gcat button em{font:normal 10.5px var(--m);color:var(--mute)}
 .vxGraf .gcat button code{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vxGraf .gtoast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--dat);border-radius:4px;padding:8px 14px;font-size:12.5px;color:var(--ink);z-index:50;max-width:80vw}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxGraf .gbar{overflow-x:auto;scrollbar-width:none}
+  .vxGraf .gbar>*{flex-shrink:0}
+  .vxGraf .gx,.vxGraf .ggrid>*{min-width:0}
+  .vxGraf .gcab{flex-wrap:wrap}
+  .vxGraf .gcab>b{flex:1 0 100%}
+  .vxGraf .ggraf{height:auto;overflow-x:auto}
+  .vxGraf .ggraf .gsvg{width:100%;min-width:760px;height:auto}
+  .vxGraf .tabla{display:block;overflow-x:auto}
+  .vxGraf .gchip button,.vxGraf small,.vxGraf .tabla th,.vxGraf .tabla td,.vxGraf .plt span{font-size:11px}
+  .vxGraf .on small,.vxGraf button small{font-size:11px}
+}

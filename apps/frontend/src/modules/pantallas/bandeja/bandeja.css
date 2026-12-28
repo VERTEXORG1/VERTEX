@@ -225,3 +225,24 @@
 .vxBandeja .caso.ampliado .casog{display:none}
 .vxBandeja .caso.ampliado .sec.cmp{margin-top:0}
 .vxBandeja .caso.ampliado .hist1{max-height:none;height:calc(100vh - 290px);min-height:240px}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxBandeja{padding:12px 8px 16px}
+  .vxBandeja .bjgrid{grid-template-columns:minmax(0,1fr)}
+  .vxBandeja .bjgrid>.lcol{order:0}
+  .vxBandeja .lwrap{flex:none;height:340px;min-height:0}
+  .vxBandeja .casog{grid-template-columns:minmax(0,1fr)!important}
+  .vxBandeja .casog>.marco{justify-content:flex-start;overflow-x:auto;min-width:0}
+  .vxBandeja .casog>.marco>svg.esc{min-width:500px;height:auto;max-height:none!important}
+  .vxBandeja .casod{min-width:0;overflow-x:auto}
+  .vxBandeja .cad1{overflow-x:auto}
+  .vxBandeja .cad1 .es1{min-width:84px}
+  .vxBandeja .cad1 .es1 small,.vxBandeja .cad1.cmp .es1 small,.vxBandeja .cad1.cmp .es1 div,.vxBandeja .strip small,.vxBandeja .marco>.mt,.vxBandeja .seg button{font-size:11px;letter-spacing:.04em}
+  .vxBandeja .seg{overflow-x:auto}
+  .vxBandeja .seg button{flex:1 0 auto}
+  .vxBandeja .frm{grid-template-columns:minmax(0,1fr)}
+  .bjFranja .bjFilG{margin-left:8px;flex:none}
+  .bjFranja .frSubs .bjFilG .frSub{flex:0 0 auto;padding:0 10px}
+  .vxBandeja .chip,.vxBandeja .t,.vxBandeja .sec,.vxBandeja small{font-size:11px}
+}

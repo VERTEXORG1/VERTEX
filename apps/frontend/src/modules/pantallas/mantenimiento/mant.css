@@ -146,3 +146,26 @@
 /* 19/12: en Mantenimiento, subpestañas y menú de usuario corridos a la izquierda para cerrar con el borde derecho del contenedor de la dona */
 [data-tema]:has(.vxMant)>header{padding-right:34px}
 [data-tema]:has(.vxMant) .frSubs{margin-right:14px}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxMant:not(.mtFranja){padding:12px 8px 16px}
+  .vxMant.alto{height:auto;display:block;overflow:visible}
+  .vxMant.alto>.mtCuerpo,.vxMant.alto>.mtCuerpo.conFia{display:block;overflow:visible;scrollbar-gutter:auto}
+  .vxMant .grid2,.vxMant.alto .grid2,.vxMant.alto>.mtCuerpo.conFia>.grid2{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;flex:none;gap:16px;margin-bottom:12px}
+  .vxMant .mapaScr{flex:none;overflow:auto;max-height:70vh}
+  .vxMant .derArr,.vxMant .tendBajo,.vxMant .derMarco>.der,.vxMant .derMarco>.der>.lista{flex:none}
+  .vxMant .derMarco,.vxMant .derMarco>.der>.lista{min-width:0;overflow-x:auto}
+  .vxMant svg.reloj{flex:none;height:280px}
+  .vxMant .tendBajo svg.tend{flex:none;height:220px}
+  .vxMant .ordCols{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  .vxMant .ordCols .scr,.vxMant .ordFilas{flex:none;max-height:360px}
+  .vxMant .ordTar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vxMant .lista{overflow-x:auto;min-width:0}
+  .vxMant .marco{min-width:0}
+  .vxMant .marco>.mt,.vxMant .tabla th{font-size:11px;letter-spacing:.06em}
+  .vxMant .tres{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .vxMant .fia{margin-left:0;margin-right:0;min-width:0;max-width:100%}
+  .vxMant .sec,.vxMant small,.vxMant .tabla td{font-size:11px}
+  .vxMant .t small,.vxMant .k small,.vxMant .f,.vxMant .r{font-size:11px}
+}

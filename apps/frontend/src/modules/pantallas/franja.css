@@ -39,3 +39,18 @@
 .frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:var(--mute);background:var(--bg2);border-color:var(--ln2);font-weight:400}
 .temaClaro .frFila .frSub[aria-expanded="true"]{color:#fff;background:#1f3864;border-color:#1f3864}
 .temaClaro .frFila:has(.frSub[aria-expanded="true"]) .frSub.on:not([aria-expanded="true"]){color:#3d4f5c;background:#fff;border-color:#c3cfd9}
+
+/* Angosto y celular (28/12): la fila de la franja se desliza; los menús son fijos y no se recortan */
+@media (max-width:1439px){
+  .frFila{overflow-x:auto;scrollbar-width:none}
+}
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .frFila{--frBtn:112px;flex:1 0 100%;min-width:0;max-width:100%}
+  .frFila.bjFranja,.frFila.eqFranja,.frFila.mtFranja{display:flex}
+  .frFila>*{flex-shrink:0}
+  .frSubs .frSub,.frSubs .enDd{flex:0 0 var(--frBtn)}
+  .frFila .enBtn.plFrase.plAncha{flex:none}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .frFila{flex:1 1 0}
+}

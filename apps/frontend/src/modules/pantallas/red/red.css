@@ -91,3 +91,15 @@
 
 .temaClaro .rdNodo{background:#fff;border-color:#d3dde6;color:#0d2b38}
 .temaClaro .rdAviso{background:#fff}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxRed{padding:12px 8px 16px}
+  .vxRed .marco{overflow-x:auto;min-width:0;padding-top:8px}
+  .vxRed .marco>.mt{position:sticky;left:0;top:0;display:block;width:max-content;max-width:100%;margin:0 0 6px;padding:0;font-size:11px;letter-spacing:.1em}
+  .vxRed .marco>svg.sheet{min-width:900px;height:auto}
+  .vxRed .rdTab{overflow:auto;max-height:320px}
+  .vxRed .rdDrawerHost{width:min(360px,100%)}
+  .vxRed .sec,.vxRed .rdTab th{font-size:11px;letter-spacing:.06em}
+  .vxRed .lblm,.vxRed .tabla td{font-size:11px}
+}

@@ -198,3 +198,48 @@ select.pcaja:focus-visible{outline:2px solid var(--dat);outline-offset:1px}
 :global(.temaClaro) .dbst { color: color-mix(in srgb, var(--c) 60%, #000); }
 :global(.temaClaro) .dbinfo dd[style] { filter: brightness(0.7); }
 
+/* ---------- Franja en pantallas angostas y celular (28/12) ---------- */
+@media (max-width:1439px){
+  /* fecha y variables en dos filas si no caben en una: sin «…» */
+  .dbtop{display:flex;flex-wrap:wrap;gap:6px 10px}
+  .dbper{flex:1 1 330px;padding:0 12px;justify-content:flex-start}
+  .dbper .rt{justify-content:flex-start}
+  .dbvars{display:flex;flex:2 1 max-content;gap:4px}
+  .dbvb{flex:1 0 auto;padding:0 8px}
+  .dbvb span{overflow:visible}
+}
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .dbtop{flex:1 0 100%}
+  .dbper,.dbvars{flex:1 0 100%;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .dbper{justify-content:flex-start;gap:8px;padding:0 10px;height:var(--altoCaja,44px)}
+  .rt{flex:1 0 auto;gap:8px}
+  .rt>span{overflow:visible}
+  .fbtn{height:40px}
+  .cbtn{height:36px;min-width:108px}
+  .dbvars{height:var(--altoCaja,44px)}
+  .dbvb{padding:0 14px;font-size:13px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .dbtop{flex:1 1 0;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .dbper,.dbvars{flex:none;max-width:none;overflow:visible}
+}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .pagina{height:auto;min-height:100%;overflow:visible;padding:8px}
+  .dbx{display:flex;flex-direction:column;height:auto;gap:10px}
+  .dbcard{flex:none;min-width:0;padding:10px}
+  .dbcol:first-child>.dbcard:first-child{height:360px}
+  .dbcol:last-child>.dbcard:first-child{height:340px}
+  .dbtab{flex:none;max-height:320px;overflow:auto}
+  .dbtab .tabla td{font-size:11.5px;line-height:15px;padding:4px 8px;white-space:nowrap}
+  .dbtab .tabla th{font-size:11px;white-space:nowrap}
+  .dbhm{font-size:11px}
+  .dbley,.dbley b,.dbley span{font-size:11px}
+  .dbmap{flex:none;overflow-x:auto}
+  .dbmapa{width:100%;min-width:900px;height:auto}
+  .dbh{flex-wrap:wrap}
+  .dbh>b{flex:1 0 100%}
+  .dbinfo dd,.dbinfo .dbprod{font-size:11px!important}
+  .dbinfo .dbprod{white-space:normal}
+}

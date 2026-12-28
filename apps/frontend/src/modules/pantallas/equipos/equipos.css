@@ -197,3 +197,18 @@
 .vxEquipos .hpq .titila-q{animation:vxe-titila-q 1.2s infinite}
 .vxEquipos .hpq:hover .hpq-tip{opacity:1}
 @keyframes vxe-titila-q{50%{opacity:.25}}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxEquipos:not(.eqFranja){padding:10px 8px 16px}
+  .vxEquipos.fit{height:auto;overflow:visible;display:block}
+  .vxEquipos.fit>div{display:block}
+  .vxEquipos .eqgrid,.vxEquipos .eqgrid.fit{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:14px}
+  .vxEquipos .eqgrid.fit .eqizq>.marco{overflow-x:auto}
+  .vxEquipos .eqgrid.fit .marco>svg.esc{flex:none;min-width:560px;width:100%;height:auto}
+  .vxEquipos .eqgrid.fit #eqcard,.vxEquipos .eqgrid.fit #eqcard>.pl{flex:none;overflow:visible;font-size:12px}
+  .vxEquipos .eqgrid.fit #eqcard.res{font-size:13px}
+  .vxEquipos #eqcard .tabla{display:block;overflow-x:auto}
+  .vxEquipos .plt,.vxEquipos .mini b,.vxEquipos .mini small,.vxEquipos .eqvdias,.vxEquipos .marco>.mt,.vxEquipos .tabla th{font-size:11px;letter-spacing:.04em}
+  .vxEquipos .eqsen .mini svg{min-height:70px}
+}

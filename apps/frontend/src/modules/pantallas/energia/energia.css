@@ -112,3 +112,16 @@
 .vxEne .eneIco.on{border-color:#2BE0F0;color:#2BE0F0}
 .vxEne .tabla tr.eneFed td{background:rgba(43,224,240,.08)}
 .vxEne .tabla.pr td.r input.inp{width:110px}
+
+/* ---------- Celular (28/12): una columna; lo ancho se desliza dentro de su recuadro ---------- */
+@media (max-width:767px), (orientation:landscape) and (max-height:500px){
+  .vxEne,.vxEne.enFlujo{padding:12px 8px 16px}
+  .vxEne .marco{overflow-x:auto;min-width:0;padding-top:8px}
+  .vxEne .marco>.mt{position:sticky;left:0;top:0;display:block;width:max-content;max-width:100%;margin:0 0 6px;padding:0;font-size:11px;letter-spacing:.1em}
+  .vxEne .marco>svg.sheet{min-width:1000px;height:auto}
+  .vxEne .strip{flex-wrap:wrap}
+  .vxEne .strip>div{flex:1 1 45%}
+  .vxEne .strip small{font-size:11px;letter-spacing:.06em}
+  .vxEne .frm{grid-template-columns:minmax(0,1fr)}
+  .vxEne table{display:block;overflow-x:auto}
+}

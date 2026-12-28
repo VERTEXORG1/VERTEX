@@ -63,6 +63,7 @@ interface Props {
 type Borrador = { motivo?: string; nota?: string; destino?: string; notaAnot?: string };
 type FormCaso = 'DESCARTAR' | 'REVISION' | 'ASIGNAR';
 
+const CELULAR = '(max-width:767px), (orientation:landscape) and (max-height:500px)';
 const VACIA: RespuestaBandeja = { periodo: { desde: null, hasta: null }, causas: [], casos: [], pareto: [], verCostos: false };
 const CLAVES = '[data-toast],[data-bjamp],[data-bjflotx],[data-bjflot],[data-bjg],[data-band],[data-bjf],[data-eq],[data-caja]';
 
@@ -134,6 +135,18 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
     let v: HTMLElement | null = raizEl.parentElement;
     while (v && !/(auto|scroll)/.test(getComputedStyle(v).overflowY)) v = v.parentElement;
     if (!v) return;
+    // Celular (una columna, lo fija el CSS): sin ajuste de columnas, la gráfica con alto propio
+    if (window.matchMedia?.(CELULAR).matches) {
+      cg.style.gridTemplateColumns = '';
+      e.style.maxHeight = '';
+      const ancho = cd.getBoundingClientRect().width;
+      const gc = serie === 'cargando' ? '' : grafCaso(itemEf, serie && typeof serie === 'object' ? serie : null, Math.max(240, Math.round((520 * 260) / Math.max(1, ancho))));
+      if (!gc) return;
+      cd.innerHTML = gc;
+      const s = cd.querySelector('svg');
+      if (s) { s.style.height = '260px'; s.style.width = '100%'; }
+      return;
+    }
     const orig = cd.innerHTML;
     cd.innerHTML = '';
     const vb = e.viewBox?.baseVal;
@@ -171,6 +184,12 @@ export function BandejaVista({ arbol, planta = null, equipos = null, linea = nul
   const alinear = useCallback(() => {
     const f = franja.current, r = raiz.current;
     if (!f || !r) return;
+    if (window.matchMedia?.(CELULAR).matches) {
+      const grupo = f.querySelector('.bjFilG') as HTMLElement | null;
+      if (grupo) grupo.style.width = '';
+      f.style.paddingRight = '';
+      return;
+    }
     const dcha = r.querySelector('.bjgrid > .lcol') as HTMLElement | null;
     // Todos/Advertencias/Paros: el mismo ancho del contenedor de las alarmas
     const g = f.querySelector('.bjFilG') as HTMLElement | null;

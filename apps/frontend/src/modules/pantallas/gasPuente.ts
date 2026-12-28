@@ -74,6 +74,7 @@ const CSS_MARCO = `
 [${OCULTO}],#origen.vivo{display:none!important}
 html.vx-sin-arriba #mas,html.vx-sin-arriba #panel{top:12px!important;max-height:calc(100% - 24px)!important}
 #senales{max-width:min(430px,calc(100% - 350px))!important}
+@media(max-width:767px){#senales{max-width:calc(100% - 24px)!important}}
 html.vx-sin-vistas .tira{bottom:8px!important}html.vx-sin-vistas .tira.varios{max-height:calc(100% - 62px)!important}
 .tira.varios{justify-content:safe center}
 html.sim:not(.veral) #graves{display:none!important}.tira.varios .cuadro{width:252px!important;zoom:var(--cabe5,1);max-height:calc(66vh/var(--cabe5,1))}
