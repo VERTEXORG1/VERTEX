@@ -76,6 +76,7 @@
   Niveles por usuario y pestaña comparados antes y después: 230 iguales. Rutinas del PC y del servidor iguales. Sin respaldo completo previo; la reversa está en la migración. Maqueta sin cambios. `VERTEX_REAL` no se tocó.
 - **28/12/2026 (F07, commit `54a1cfc`, push `a59e34c..54a1cfc` y su historial):** celular y ventana angosta. Solo frontend, sin `npm ci`; paquete `index-qk50M_pf.js`, `/health` con la base conectada, `apps/` igual a GitHub. Copiar con `git -c core.autocrlf=false -c core.eol=lf archive`.
 - **28/12/2026 (F07, commit `09d24d7`):** celular acostado en una pantalla y a pantalla completa. Solo frontend, sin `npm ci`; paquete `index-CrPnCipZ.js`, `/health` con la base conectada, `apps/` igual a GitHub. La subida por tubería (`git archive | ssh`) se colgó: mejor `--format=tar.gz`, `scp`, comprobar la huella y extraer allá.
+- **28/12/2026 (F07, commit `b3ff13a`):** árbol de la estación de GLP solo con información y maqueta v59 en `GLP_DIR`. Solo frontend, sin `npm ci`; paquete `index-CUuA9x0C.js`, `/health` con la base conectada, `apps/frontend` igual a GitHub. Base y `VERTEX_REAL` sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

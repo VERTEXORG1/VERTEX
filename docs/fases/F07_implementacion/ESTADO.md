@@ -12,6 +12,7 @@
 **Acostado (pedido del usuario):** cada pestaña en una sola pantalla, con la distribución del computador; el Dashboard, los cuatro recuadros en 2×2. Pantalla completa al girar o al primer toque, con los botones del teléfono a la vista (`navigationUI: 'show'`); «atrás» la quita hasta volver a girar. Con las barras de Chrome puestas quedan ~240 px de alto y la página se desplaza (mínimo 360).
 **Tamaños para revisar:** 750×380 (acostado sin barras), 750×240 (con barras), 390×750, 1062×620 y 1440×900. Archivos: últimas líneas de `apps/frontend/CAMBIOS.md`.
 **Pruebas:** `tsc` 0 errores; frontend 548/548.
+**Después (28/12, commit `b3ff13a`, desplegado):** en la estación de GLP el árbol lleva solo información (Ver todos, tanques con su % calculado, Resumen y Opciones); el movimiento queda sobre la maqueta (v59). El usuario decide al verlo si se quitan «Todos los tanques» y «Simulador» de la barra, que quedan repetidos.
 **Falta en un teléfono real:** que Chrome entre en pantalla completa y deje los botones. Sin mirar con datos: Medidores, Precios, Repuestos, Calendario, Equipos › Componentes, diálogos y rol solo-GLP. Gráficas y Cierres se desplazan hacia abajo para ver lo que sigue.
 **Imperfecto conocido:** en ~1062 px se enciman textos de «SAP lo pide / por horas / ritmo» en Mantenimiento y se corta el título de Tendencia.
 **Norma nueva:** acomodar al tamaño una pantalla ya definida no es diseño: no se lanzan Arturo ni Alfonso.
