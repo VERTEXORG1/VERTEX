@@ -13,6 +13,7 @@
 - LINEAS y MANTENIMIENTO no están del todo separadas: sin MANTENIMIENTO aún se ven CEROS de banco en Bandeja, Energía, Red y Gráficas; sin LINEAS, la pestaña Mantenimiento muestra CEROS en líneas.
 - Un suspendido con la estación abierta la sigue viendo hasta que venza su pase.
 - BANCO_1, BANCO_2 y DISPONIBLES no tienen sección: `planta.listar_ceros` solo los da al administrador (ya era así).
+**Servidor (28/12):** commit `8304a43` y V105 en `VERTEX_DEMO`; `apps/` y rutinas iguales a las del PC.
 **Falta:** pasar al invitado de la estación al rol `CONSULTA_GLP` en la web y comprobar con su sesión qué ve y qué se le niega.
 
 ## (anterior) Siguiente conversación (28/12/2026, 38.ª) · usuario de solo consulta de la estación de GLP

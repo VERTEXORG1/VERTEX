@@ -72,6 +72,8 @@
   15 consultas comparadas antes y después en el servidor: 0 diferencias (tiempos en `ESTADO.md`, 31.ª). Sin respaldo previo: no toca tablas ni datos; reversa desde git. `VERTEX_REAL` no se tocó.
 - **27/12/2026 (F07, commit `ad928c0`, push `200ef2d..ad928c0`):** «Insumos de gas» abre la estación de GLP. Backend y frontend, sin `npm ci`; paquete `index-BekgfNFa.js`, `/health` con la base conectada. Nuevo en el `.env` del servidor: `GLP_DIR` (copia privada de la maqueta, v51). Sin cambios de base; reversa desde git.
 - **28/12/2026 (F07, commit `b0826b7`, push `e747f35..b0826b7`):** rol de solo consulta de la estación de GLP. Backend y frontend, sin `npm ci`; paquete `index-CbzwuIHu.js`, `/health` con la base conectada. V104 en `VERTEX_DEMO` (una fila en `seguridad.Roles`; sin respaldo previo, la reversa está en la migración). nginx: `/api/gas/ver/` ya no se anota. `VERTEX_REAL` no se tocó.
+- **28/12/2026 (F07, commit `8304a43`, push `8034198..8304a43`):** permisos por área y gestión de usuarios. V105, 11 rutinas de `seguridad`, `bandeja.clasificar_cambio_estado` y `mantenimiento.cargar_ordenes_sap` en `VERTEX_DEMO`; backend y frontend, sin `npm ci`; paquete `index-B5YTZZs-.js`, `/health` con la base conectada.
+  Niveles por usuario y pestaña comparados antes y después: 230 iguales. Rutinas del PC y del servidor iguales. Sin respaldo completo previo; la reversa está en la migración. Maqueta sin cambios. `VERTEX_REAL` no se tocó.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
