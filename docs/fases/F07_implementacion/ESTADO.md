@@ -9,6 +9,7 @@
 **Hecho:** rol `CONSULTA_GLP` (V104). El backend solo le deja la estación y sus propios permisos (lista blanca en `soloGas.ts`); todo lo demás, 403. En pantalla entra directo a la estación: árbol solo con «Insumos de gas», sin salir, sin «Llegó cisterna» y sin anotar lecturas. Simulador, válvulas, «Aislar» y «Recircular» siguen, y no guardan nada en el servidor.
 **Probado en el PC con un usuario real de ese rol:** clave temporal, cambio obligatorio, clave final con espacios y tilde, 12 rutas ajenas en 403 y la pantalla completa. Backend 743/743, frontend 533/533, `tsc` 0 errores. Queda desactivado `prueba.glp.local` en `VERTEX_V2` (la auditoría impide borrarlo).
 **Crear el usuario (lo hace el administrador en Administración → Usuarios):** `ingeniero.baez`, rol «Consulta GLP»; entrar una vez con la clave temporal y poner la definitiva. La clave no se escribe en ningún documento.
+**Servidor (28/12):** commit `b0826b7` y V104 en `VERTEX_DEMO`; `apps/` igual al commit; maqueta v51, la misma del PC. Falta comprobarlo allá con el usuario ya creado.
 **nginx (28/12):** ya no anota `/api/gas/ver/` (bloque propio en `sites-available/vertex`; copia previa en `/root/nginx-vertex.previo`).
 **«Actualizar todo» incluye la maqueta:** copiar `ESTACION_GLP.html` y `ESTACION_DATOS.js` a la carpeta de `GLP_DIR` (usuario, 28/12). También con «sube la maqueta».
 **Pendiente:** los ajustes que el usuario dijo que faltan, qué botones nuevos pasan al árbol y la parte 2 (guardar lecturas en la base), cada uno con su plan. Sin probar: teléfono.
