@@ -5,16 +5,12 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (29/12/2026, 42.ª) · subir y desplegar la barra de GLP y la maqueta v67
+## Siguiente conversación (29/12/2026, 43.ª) · elegir el siguiente trabajo
 
-**Situación:** hecho y con commit solo en el PC, en dos repositorios: VERTEX (`06_PROYECTO`) y la maqueta (`Desktop\Proyecto_tanques_glp`, v67). **Falta push y despliegue de los dos;** el servidor sigue con el commit `78e87bb` y la maqueta v64.
-**VERTEX (solo frontend):** barra de 9 botones; Bombas, Regulación, Descargue y Cámaras en el árbol; ventana «selecciona el tanque» de Aislar y Recircular; T1 a T5 dentro del contenedor de la dona. Detalle en la última línea de `apps/frontend/CAMBIOS.md`.
-**Maqueta v65 a v67:** Resumen nuevo (cuatro tanques, total, kilogramos, vapor y presión; sin «Si llega una cisterna») y color del porcentaje por margen, también en el árbol: verde 75–85, amarillo 60–75, rojo desde 86 o por debajo de 60.
-**Primera tarea:** listar lo que incluye la actualización y, con el «sí», push de los dos repositorios, despliegue del frontend y copia de la maqueta; al final, comprobar que PC, GitHub y servidor queden iguales.
-**Pruebas:** `tsc` 0 errores; frontend 550 de 551: `pantallas.test.tsx` «1–9 cambian de pestaña…» pasó de los 5 s de límite; repetido solo ese archivo, 28 de 28. Maqueta: pasan todas.
+**Situación:** la barra de la estación de GLP (`867cfbc`) y la maqueta v67 (`09a33bd`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
 **Sin confirmar en pantalla:** tocar el cuerpo del tanque con Aislar encendido, tableta (`--nav:197px`, calculado) y celular.
-**Norma nueva:** cambios visuales sencillos, sin imagen previa y sin pruebas (`CLAUDE.md` del marco, puntos 2 y 5).
-**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive`; sin eso los archivos llegan con saltos de línea de Windows. «Actualizar todo» incluye la maqueta: buscar esa frase en la sección 38.ª.
+**Norma:** cambios visuales sencillos, sin imagen previa y sin pruebas (`CLAUDE.md` del marco, puntos 2 y 5).
+**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive --format=tar.gz`, `scp`, comprobar la huella y extraer allá. «Actualizar todo» incluye la maqueta: buscar esa frase en la sección 38.ª.
 **Pendientes, cada uno con su plan y su «sí»:**
 1. «Insumos de gas», parte 2: guardar las lecturas en la base (hoy quedan solo en el navegador).
 2. Separar del todo LINEAS y MANTENIMIENTO; solo importa cuando un rol tenga una y no la otra.

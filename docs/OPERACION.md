@@ -82,6 +82,7 @@
 - **28/12/2026 (F07):** maqueta v62 y sus datos en `GLP_DIR` (la anterior, en `glp_anterior_v61`; borradas de la v51 a la v59 por orden del usuario). Frontend, backend y bases sin tocar.
 - **28/12/2026 (F07):** maqueta v63 y sus datos en `GLP_DIR` (la anterior, en `glp_anterior_v62`). Frontend, backend y bases sin tocar.
 - **28/12/2026 (F07):** maqueta v64 en `GLP_DIR` (la anterior, en `glp_anterior_v63`). Frontend, backend y bases sin tocar.
+- **29/12/2026 (F07, commit `867cfbc`, push `78e87bb..867cfbc`):** barra de 9 botones de la estación de GLP, zonas y cámaras en el árbol, ventana para elegir el tanque, y maqueta v67 en `GLP_DIR` (la anterior, en `glp_anterior_v64`). Solo frontend, sin `npm ci`; paquete `index-CdJxXKJE.js`, `/health` con la base conectada. Backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
