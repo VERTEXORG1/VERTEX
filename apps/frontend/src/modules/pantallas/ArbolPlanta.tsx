@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { ArbolData, CeroArbol, ClaveBanco } from '../../contracts/arbol';
 import { SIN_PERMISO, usePermisos } from '../auth/permisos';
 import { nodosAtencion } from './red/datosRed';
-import { TANQUES } from './gasPuente';
+import { TANQUES, CAMARAS, LUGARES } from './gasPuente';
 import type { AccionGas, ColorGas, Tanque } from './gasPuente';
 import { SenalesGas } from './PantallaGas';
 import type { Gas } from './PantallaGas';
@@ -130,11 +130,11 @@ interface NodoGas {
   tanque?: Tanque;
   hijos?: NodoGas[];
 }
-/** Solo información; «Datos generales» y «Todos los tanques» están en la barra, y el movimiento (tanques, bombas, regulación, descargue) va sobre la maqueta (usuario, 28/12) */
+/** Tanques y a dónde mirar; lo demás está en la barra. Sobre la maqueta solo quedan la dona de movimiento y T1 a T5 (usuario, 28/12) */
 const NODOS_GAS: NodoGas[] = [
   ...TANQUES.map((t): NodoGas => ({ texto: `Tanque ${t.slice(1)}`, tanque: t, accion: { tanque: t } })),
-  { texto: 'Resumen', accion: { boton: 'resumen' } },
-  { texto: 'Opciones', accion: { boton: 'simulador' } },
+  ...LUGARES.map((v): NodoGas => ({ texto: v, accion: { vista: v } })),
+  { texto: 'Cámaras', hijos: CAMARAS.map((v): NodoGas => ({ texto: v, accion: { vista: v } })) },
 ];
 
 function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?: number }) {
@@ -149,7 +149,8 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
         const x = t ? e?.tanques[t] : undefined;
         const a = n.accion;
         const color = x?.fuera ? '' : (x?.color ?? '');
-        const activo = a && 'boton' in a ? !!e?.activo[a.boton] : !!x?.elegido || (!hayElegido && !!t && t === lugar);
+        // uno solo encendido: el tanque elegido o, si no hay, el lugar que se está mirando
+        const activo = !!x?.elegido || (!hayElegido && (t ?? (a && 'vista' in a ? a.vista : '')) === lugar);
         const abierto = abiertos.includes(n.texto);
         return (
           <div key={n.texto}>

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { construirPermisos, ContextoPermisos, SIN_PERMISO } from '../auth/permisos';
 import { PantallasPage } from './PantallasPage';
-import { bloquearAnotaciones } from './gasPuente';
+import { bloquearAnotaciones, crearPuente } from './gasPuente';
 
 let pedidas: string[] = [];
 beforeEach(() => {
@@ -31,19 +31,27 @@ describe('usuario que solo puede ver la estación de GLP', () => {
     expect(screen.queryByText('Tu usuario no tiene pestañas asignadas.')).toBeNull();
     const arbol = screen.getByRole('complementary', { name: 'Árbol de la planta' });
     const nodos = [...arbol.querySelectorAll('button[aria-pressed]')].map((b) => b.textContent!.replace('▶', ''));
-    expect(nodos).toEqual(['Insumos de gas', 'Tanque 1', 'Tanque 2', 'Tanque 3', 'Tanque 4', 'Tanque 5', 'Resumen', 'Opciones']);
+    expect(nodos).toEqual(['Insumos de gas', 'Tanque 1', 'Tanque 2', 'Tanque 3', 'Tanque 4', 'Tanque 5', 'Bombas', 'Regulación', 'Descargue', 'Cámaras']);
     const grises = [...arbol.querySelectorAll('button[aria-disabled="true"]')] as HTMLButtonElement[];
     expect(grises.map((b) => b.textContent)).toEqual(['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Líneas de esmaltado', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Mantenimiento']);
     expect(grises.every((b) => b.title === SIN_PERMISO)).toBe(true);
     expect(container.querySelector('button[title^="Volver a"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cisterna y consumo' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Simulador' })).toBeTruthy();
+    const barra = screen.getByRole('navigation', { name: 'Estación de gas' });
+    expect([...barra.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Alarmas', 'Resumen', 'Datos generales', 'Todos los tanques', 'Por dentro', 'Aislar', 'Recircular', 'Opciones']);
     expect(screen.queryByRole('navigation', { name: 'Pestañas' })).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.keyDown(window, { key: '1' });
     expect(screen.getByRole('navigation', { name: 'Estación de gas' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Menú de usuario' }));
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Modo oscuro', 'Cerrar sesión']);
+  });
+
+  it('con gas en EDITAR, los nueve botones en orden', async () => {
+    montar('EDITAR');
+    await pasar(100);
+    const barra = screen.getByRole('navigation', { name: 'Estación de gas' });
+    expect([...barra.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Alarmas', 'Resumen', 'Datos generales', 'Todos los tanques', 'Por dentro', 'Aislar', 'Recircular', 'Cisterna y consumo', 'Opciones']);
   });
 
   it('solo pide el pase y la versión de la estación', async () => {
@@ -86,3 +94,40 @@ describe('usuario que solo puede ver la estación de GLP', () => {
     expect(clics).toEqual(['b-interior']);
   });
 });
+
+describe('puente con la maqueta: guías y botones de tanque', () => {
+  /** Maqueta mínima en ventana ancha: el menú de guías se llena al pulsar «Aislar», sin T1 */
+  const maqueta = () => {
+    const d = document.implementation.createHTMLDocument('maqueta');
+    d.body.innerHTML = '<div id="arriba"></div><div id="panel" hidden></div><div id="n-mandos"></div><nav id="vistas"><button>General</button><button>T1</button><button>T3</button></nav>'
+      + '<nav id="guias"><button data-menu="aislar">Aislar</button><div id="g-menu"></div></nav>';
+    Object.defineProperty(d, 'defaultView', { value: { matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) } });
+    const guias: string[] = [];
+    d.querySelector<HTMLElement>('[data-menu]')!.onclick = () => {
+      d.getElementById('g-menu')!.innerHTML = '<button data-t="T3">T3</button>';
+      d.querySelector<HTMLElement>('#g-menu button')!.onclick = () => guias.push('T3');
+    };
+    const avisos = { alUsar: () => {}, alPulsar: () => {}, alNueva: () => {}, alCambiar: () => {} };
+    return { d, guias, puente: crearPuente({ contentDocument: d } as unknown as HTMLIFrameElement, true, avisos) };
+  };
+
+  it('«Aislar» y un tanque del árbol pulsa la guía de ese tanque; T1 no empieza nada', () => {
+    const { guias, puente } = maqueta();
+    puente.accion({ guia: 'aislar' });
+    puente.accion({ tanque: 'T1' });
+    expect(guias).toEqual([]);
+    puente.accion({ tanque: 'T3' });
+    expect(guias).toEqual(['T3']);
+  });
+
+  it('T1 a T5 van al contenedor de la dona y soltar() devuelve #vistas a su sitio', () => {
+    const { d, puente } = maqueta();
+    const vistas = d.getElementById('vistas')!;
+    expect(vistas.parentElement!.id).toBe('n-mandos');
+    puente.soltar();
+    expect(vistas.parentElement).toBe(d.body);
+    expect(vistas.nextElementSibling!.id).toBe('guias');
+    expect(d.querySelector('[data-vertex-oculto]')).toBeNull();
+  });
+});
+

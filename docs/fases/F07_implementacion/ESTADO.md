@@ -5,21 +5,21 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (28/12/2026, 41.ª) · revisión del celular y siguiente trabajo
+## Siguiente conversación (29/12/2026, 42.ª) · subir y desplegar la barra de GLP y la maqueta v67
 
-**Hecho (40.ª):** VERTEX acomodado a celular (vertical y acostado) y a ventana angosta (768–1439 px); desde 1440 px no cambia. Commits `54a1cfc` y siguiente, desplegado en la web; `apps/` del servidor igual a GitHub. Solo frontend: base, `VERTEX_REAL` y maqueta sin tocar.
-**Vertical:** árbol y señales en un panel con ☰; pestañas, fecha y variables deslizables; recuadros en columna.
-**Acostado (pedido del usuario):** cada pestaña en una sola pantalla, con la distribución del computador; el Dashboard, los cuatro recuadros en 2×2. Pantalla completa al girar o al primer toque, con los botones del teléfono a la vista (`navigationUI: 'show'`); «atrás» la quita hasta volver a girar. Con las barras de Chrome puestas quedan ~240 px de alto y la página se desplaza (mínimo 360).
-**Tamaños para revisar:** 750×380 (acostado sin barras), 750×240 (con barras), 390×750, 1062×620 y 1440×900. Archivos: últimas líneas de `apps/frontend/CAMBIOS.md`.
-**Pruebas:** `tsc` 0 errores; frontend 548/548.
-**Después (28/12, commit `b3ff13a`, desplegado):** en la estación de GLP el árbol lleva solo información (Ver todos, tanques con su % calculado, Resumen y Opciones); el movimiento queda sobre la maqueta (v59). El usuario decide al verlo si se quitan «Todos los tanques» y «Simulador» de la barra, que quedan repetidos.
-
-**Después (28/12, commit `a57cad8`, desplegado con la maqueta v61):** un solo botón encendido a la vez en la barra, cada uno con lo suyo; «Alarmas» en rojo con su número cuando están ocultas; «Cisterna y consumo» en vez de «Llegó cisterna»; fuera del árbol «Ver todos» y «Datos generales». Falta la opinión del usuario.
-**Falta en un teléfono real:** que Chrome entre en pantalla completa y deje los botones. Sin mirar con datos: Medidores, Precios, Repuestos, Calendario, Equipos › Componentes, diálogos y rol solo-GLP. Gráficas y Cierres se desplazan hacia abajo para ver lo que sigue.
-**Imperfecto conocido:** en ~1062 px se enciman textos de «SAP lo pide / por horas / ritmo» en Mantenimiento y se corta el título de Tendencia.
-**Norma nueva:** acomodar al tamaño una pantalla ya definida no es diseño: no se lanzan Arturo ni Alfonso.
-**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive`; sin eso los archivos llegan con saltos de línea de Windows.
-**Pendientes, cada uno con su plan y su «sí»:** los cuatro de la 40.ª, abajo. La cisterna del 28/12 (lecturas reales, presión sacada al T5) va en `Proyecto_tanques_glp`.
+**Situación:** hecho y con commit solo en el PC, en dos repositorios: VERTEX (`06_PROYECTO`) y la maqueta (`Desktop\Proyecto_tanques_glp`, v67). **Falta push y despliegue de los dos;** el servidor sigue con el commit `78e87bb` y la maqueta v64.
+**VERTEX (solo frontend):** barra de 9 botones; Bombas, Regulación, Descargue y Cámaras en el árbol; ventana «selecciona el tanque» de Aislar y Recircular; T1 a T5 dentro del contenedor de la dona. Detalle en la última línea de `apps/frontend/CAMBIOS.md`.
+**Maqueta v65 a v67:** Resumen nuevo (cuatro tanques, total, kilogramos, vapor y presión; sin «Si llega una cisterna») y color del porcentaje por margen, también en el árbol: verde 75–85, amarillo 60–75, rojo desde 86 o por debajo de 60.
+**Primera tarea:** listar lo que incluye la actualización y, con el «sí», push de los dos repositorios, despliegue del frontend y copia de la maqueta; al final, comprobar que PC, GitHub y servidor queden iguales.
+**Pruebas:** `tsc` 0 errores; frontend 550 de 551: `pantallas.test.tsx` «1–9 cambian de pestaña…» pasó de los 5 s de límite; repetido solo ese archivo, 28 de 28. Maqueta: pasan todas.
+**Sin confirmar en pantalla:** tocar el cuerpo del tanque con Aislar encendido, tableta (`--nav:197px`, calculado) y celular.
+**Norma nueva:** cambios visuales sencillos, sin imagen previa y sin pruebas (`CLAUDE.md` del marco, puntos 2 y 5).
+**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive`; sin eso los archivos llegan con saltos de línea de Windows. «Actualizar todo» incluye la maqueta: buscar esa frase en la sección 38.ª.
+**Pendientes, cada uno con su plan y su «sí»:**
+1. «Insumos de gas», parte 2: guardar las lecturas en la base (hoy quedan solo en el navegador).
+2. Separar del todo LINEAS y MANTENIMIENTO; solo importa cuando un rol tenga una y no la otra.
+3. Mejoras 3 y 4 de la auditoría (34.ª).
+4. Celular en un teléfono real: pantalla completa en Chrome; en ~1062 px se enciman textos en Mantenimiento y se corta el título de Tendencia.
 
 ## (anterior) Siguiente conversación (28/12/2026, 40.ª) · elegir el siguiente trabajo
 

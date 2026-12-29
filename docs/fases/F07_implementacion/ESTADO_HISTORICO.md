@@ -2,6 +2,22 @@
 
 > No leer completo: buscar el título y leer solo ese rango.
 
+## (anterior) Siguiente conversación (28/12/2026, 41.ª) · revisión del celular y siguiente trabajo
+
+**Hecho (40.ª):** VERTEX acomodado a celular (vertical y acostado) y a ventana angosta (768–1439 px); desde 1440 px no cambia. Commits `54a1cfc` y siguiente, desplegado en la web; `apps/` del servidor igual a GitHub. Solo frontend: base, `VERTEX_REAL` y maqueta sin tocar.
+**Vertical:** árbol y señales en un panel con ☰; pestañas, fecha y variables deslizables; recuadros en columna.
+**Acostado (pedido del usuario):** cada pestaña en una sola pantalla, con la distribución del computador; el Dashboard, los cuatro recuadros en 2×2. Pantalla completa al girar o al primer toque, con los botones del teléfono a la vista (`navigationUI: 'show'`); «atrás» la quita hasta volver a girar. Con las barras de Chrome puestas quedan ~240 px de alto y la página se desplaza (mínimo 360).
+**Tamaños para revisar:** 750×380 (acostado sin barras), 750×240 (con barras), 390×750, 1062×620 y 1440×900. Archivos: últimas líneas de `apps/frontend/CAMBIOS.md`.
+**Pruebas:** `tsc` 0 errores; frontend 548/548.
+**Después (28/12, commit `b3ff13a`, desplegado):** en la estación de GLP el árbol lleva solo información (Ver todos, tanques con su % calculado, Resumen y Opciones); el movimiento queda sobre la maqueta (v59). El usuario decide al verlo si se quitan «Todos los tanques» y «Simulador» de la barra, que quedan repetidos.
+
+**Después (28/12, commit `a57cad8`, desplegado con la maqueta v61):** un solo botón encendido a la vez en la barra, cada uno con lo suyo; «Alarmas» en rojo con su número cuando están ocultas; «Cisterna y consumo» en vez de «Llegó cisterna»; fuera del árbol «Ver todos» y «Datos generales». Falta la opinión del usuario.
+**Falta en un teléfono real:** que Chrome entre en pantalla completa y deje los botones. Sin mirar con datos: Medidores, Precios, Repuestos, Calendario, Equipos › Componentes, diálogos y rol solo-GLP. Gráficas y Cierres se desplazan hacia abajo para ver lo que sigue.
+**Imperfecto conocido:** en ~1062 px se enciman textos de «SAP lo pide / por horas / ritmo» en Mantenimiento y se corta el título de Tendencia.
+**Norma nueva:** acomodar al tamaño una pantalla ya definida no es diseño: no se lanzan Arturo ni Alfonso.
+**Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive`; sin eso los archivos llegan con saltos de línea de Windows.
+**Pendientes, cada uno con su plan y su «sí»:** los cuatro de la 40.ª, abajo. La cisterna del 28/12 (lecturas reales, presión sacada al T5) va en `Proyecto_tanques_glp`.
+
 ## Punto de partida
 - Código: `main` en 389a54b (GitHub), todo lo de F04 desplegado y aceptado por el usuario.
 - Modelo: `docs/modelo_de_datos_y_plan_del_proyecto/` (diccionario y migraciones V017–V028 en papel; charter v0.2 con sprints). Pendiente del «aprobado» del usuario para su commit.

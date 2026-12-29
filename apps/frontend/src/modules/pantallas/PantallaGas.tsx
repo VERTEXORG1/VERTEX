@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cabeceraAuth } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { API_URL, errorDeRespuesta } from '../../shared/api';
-import { CAMARAS, TANQUES, bloquearAnotaciones, crearPuente, inspeccionar } from './gasPuente';
-import type { AccionGas, BotonGas, EstadoGas, PuenteGas } from './gasPuente';
+import { TANQUES, bloquearAnotaciones, crearPuente, inspeccionar } from './gasPuente';
+import type { AccionGas, BotonGas, EstadoGas, Modo, PuenteGas } from './gasPuente';
 import styles from './pantallas.module.css';
 
 const ESPERA_ABRIR_MS = 25_000;
@@ -123,6 +123,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
           // Cierra los menús de VERTEX: el clic dentro del 3D no llega a la página
           alPulsar: () => document.dispatchEvent(new MouseEvent('mousedown')),
           alNueva: recargar,
+          alCambiar: leer,
         });
         setFase(completo ? 'lista' : 'original');
         leer();
@@ -189,39 +190,61 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
 
 export type Gas = ReturnType<typeof useGas>;
 
-const BARRA: [BotonGas | 'camara', string][] = [
-  ['alarmas', 'Alarmas'], ['dentro', 'Por dentro'], ['cuadros', 'Todos los tanques'], ['datos', 'Datos generales'],
-  ['registro', 'Cisterna y consumo'], ['simulador', 'Simulador'], ['camara', 'Cámara'],
+const BARRA: [BotonGas | Modo, string][] = [
+  ['alarmas', 'Alarmas'], ['resumen', 'Resumen'], ['datos', 'Datos generales'], ['cuadros', 'Todos los tanques'], ['dentro', 'Por dentro'],
+  ['aislar', 'Aislar'], ['recircular', 'Recircular'], ['registro', 'Cisterna y consumo'], ['simulador', 'Opciones'],
 ];
+const esModo = (k: BotonGas | Modo): k is Modo => k === 'aislar' || k === 'recircular';
+const enLista = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l.join(''));
+
+/** Ventana «selecciona el tanque», anclada bajo su botón. No se cierra con clics fuera: con uno de ellos se elige el tanque */
+function AvisoGuia({ modo, conGuia, ancla, cerrar }: { modo: Modo; conGuia: string[]; ancla: React.RefObject<HTMLElement | null>; cerrar: () => void }) {
+  const [sitio, setSitio] = useState({ left: 8, top: 0, width: 300 });
+  useLayoutEffect(() => {
+    const colocar = () => {
+      const c = ancla.current?.querySelector(`[data-b="${modo}"]`)?.getBoundingClientRect();
+      if (!c) return;
+      const width = Math.min(300, window.innerWidth - 16);
+      // sin salirse de la pantalla, tampoco si el botón quedó corrido en el celular
+      setSitio({ width, top: c.bottom + 8, left: Math.max(8, Math.min(c.left + c.width / 2 - width / 2, window.innerWidth - width - 8)) });
+    };
+    colocar();
+    window.addEventListener('resize', colocar);
+    window.addEventListener('scroll', colocar, true);
+    return () => {
+      window.removeEventListener('resize', colocar);
+      window.removeEventListener('scroll', colocar, true);
+    };
+  }, [modo, ancla]);
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cerrar();
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [cerrar]);
+  const titulo = `${modo === 'aislar' ? 'Aislar' : 'Recircular'}: selecciona el tanque`;
+  return (
+    <div className={styles.avisoGas} style={sitio} role="dialog" aria-label={titulo}>
+      <button type="button" aria-label="Cerrar" onClick={cerrar}>×</button>
+      <b>{titulo}</b>
+      <ol>
+        <li>Toca el tanque en la figura o en el árbol.</li>
+        <li>Lee los avisos y pulsa Empezar.</li>
+        <li>Las válvulas titilan una por una: haz lo que dice cada paso y márcalo.</li>
+      </ol>
+      {conGuia.length > 0 && <p>Con guía: {enLista(conGuia)}.</p>}
+    </div>
+  );
+}
 
 /** Barra de arriba en gas: la salida a la pestaña donde estaba y los controles de la estación */
 export function BarraGas({ gas, pestana, soloMirar = false }: { gas: Gas; pestana?: string; soloMirar?: boolean }) {
   // Sin pestaña a la que volver no hay salida; solo mirando no hay «Cisterna y consumo» (anota)
   const barra = soloMirar ? BARRA.filter(([k]) => k !== 'registro') : BARRA;
-  const [menu, setMenu] = useState<{ left: number; top: number; width: number } | null>(null);
-  const botonCam = useRef<HTMLButtonElement>(null);
-  const caja = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const alClic = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!caja.current?.contains(t) && !botonCam.current?.contains(t)) setMenu(null);
-    };
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(null);
-    };
-    document.addEventListener('mousedown', alClic);
-    window.addEventListener('keydown', alTeclear);
-    return () => {
-      document.removeEventListener('mousedown', alClic);
-      window.removeEventListener('keydown', alTeclear);
-    };
-  }, [menu]);
-  const camara = () => {
-    const b = botonCam.current;
-    if (menu || !b) return setMenu(null);
-    setMenu({ left: b.offsetLeft, top: b.offsetTop + b.offsetHeight + 4, width: b.offsetWidth });
-  };
+  const nav = useRef<HTMLElement>(null);
+  const { accion } = gas;
+  const cerrar = useCallback(() => accion({ guia: '' }), [accion]);
   const e = gas.estado;
   return (
     <>
@@ -236,54 +259,29 @@ export function BarraGas({ gas, pestana, soloMirar = false }: { gas: Gas; pestan
       {gas.fase === 'original' ? (
         <div className={styles.tabs} />
       ) : (
-        <nav className={styles.tabs} aria-label="Estación de gas" style={{ gridTemplateColumns: `repeat(${barra.length}, minmax(0, 1fr))` }}>
+        <nav ref={nav} className={`${styles.tabs} ${styles.tabsGas}`} aria-label="Estación de gas" style={{ gridTemplateColumns: `repeat(${barra.length}, minmax(0, 1fr))` }}>
           {barra.map(([k, texto]) => {
-            // Uno solo encendido: con el menú de cámara abierto se apaga el de la vista
-            const on = k === 'camara' ? !!menu : !menu && !!e?.activo[k];
+            // Uno solo encendido: con «Aislar» o «Recircular» el puente apaga el de la vista
+            const on = esModo(k) ? e?.modo === k : !!e?.activo[k];
             const pendientes = k === 'alarmas' && !!e?.alarmas && !e.activo.alarmas;
             return (
               <button
                 key={k}
-                ref={k === 'camara' ? botonCam : undefined}
+                data-b={k}
                 type="button"
                 className={`${styles.tab} ${on ? styles.tabOn : ''} ${pendientes ? styles.tabRojo : ''}`}
                 aria-pressed={on}
                 disabled={gas.fase !== 'lista'}
-                onClick={() => {
-                  if (k === 'camara') return camara();
-                  setMenu(null);
-                  gas.accion({ boton: k });
-                }}
+                onClick={() => gas.accion(esModo(k) ? { guia: k } : { boton: k })}
               >
                 {texto}
                 {k === 'alarmas' && !!e?.alarmas && <span className={styles.cta}>{e.alarmas}</span>}
-                {k === 'camara' && (
-                  <svg viewBox="0 0 10 6" width="9" height="6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M1 1l4 4 4-4" />
-                  </svg>
-                )}
               </button>
             );
           })}
         </nav>
       )}
-      {menu && (
-        <div className={`${styles.menuPop} ${styles.menuCam}`} style={menu} ref={caja}>
-          {CAMARAS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={styles.menuIt}
-              onClick={() => {
-                setMenu(null);
-                gas.accion({ camara: v });
-              }}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      )}
+      {e?.modo && <AvisoGuia modo={e.modo} conGuia={e.conGuia} ancla={nav} cerrar={cerrar} />}
     </>
   );
 }

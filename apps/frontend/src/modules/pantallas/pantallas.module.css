@@ -233,7 +233,15 @@
 .tabs .tabRojo, .tabs .tabRojo:hover { background: #c62828; border-color: #c62828; color: #fff; }
 .tabRojo .cta { background: #fff; color: #c62828; }
 .cta { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #c62828; color: #fff; font: 600 11px var(--m); }
-.menuPop.menuCam { right: auto; min-width: 0; }
+/* Ventana «selecciona el tanque» de Aislar y Recircular */
+.avisoGas { position: fixed; z-index: 45; box-sizing: border-box; max-height: calc(100dvh - 90px); overflow: auto; padding: 12px 14px; background: #fff; color: #1f3864; border: 1px solid #8fa9cc; border-top: 3px solid #35e0d2; border-radius: 8px; box-shadow: 0 8px 28px #0d1b3355; font-size: 13px; line-height: 1.35; }
+.avisoGas b { display: block; font-size: 15px; padding-right: 24px; }
+.avisoGas ol { margin: 8px 0 0; padding-left: 19px; }
+.avisoGas li { margin: 3px 0; }
+.avisoGas p { margin: 8px 0 0; font-size: 12px; color: #51647a; }
+.root .avisoGas button { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border: 0; background: none; color: #1f3864; font-size: 20px; cursor: pointer; }
+/* La barra de gas tiene nueve botones: a lo ancho, el texto cabe en dos renglones */
+@media (min-width: 1440px) { .tabs.tabsGas .tab { white-space: normal; line-height: 1.12; padding: 0 6px; overflow: hidden; } }
 .fil { position: relative; }
 .fil .h2 { padding-left: 46px; }
 .pt3 { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
@@ -253,7 +261,6 @@
   .tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
   .root.root .tabs { scrollbar-width: none; }
   .tabs .tab { flex: 1 0 auto; white-space: nowrap; }
-  .root .menuPop.menuCam { left: auto !important; right: 8px !important; width: auto !important; }
 }
 
 /* ventana angosta: árbol más estrecho */
