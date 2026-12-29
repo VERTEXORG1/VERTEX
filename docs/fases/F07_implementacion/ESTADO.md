@@ -13,6 +13,8 @@
 **Tamaños para revisar:** 750×380 (acostado sin barras), 750×240 (con barras), 390×750, 1062×620 y 1440×900. Archivos: últimas líneas de `apps/frontend/CAMBIOS.md`.
 **Pruebas:** `tsc` 0 errores; frontend 548/548.
 **Después (28/12, commit `b3ff13a`, desplegado):** en la estación de GLP el árbol lleva solo información (Ver todos, tanques con su % calculado, Resumen y Opciones); el movimiento queda sobre la maqueta (v59). El usuario decide al verlo si se quitan «Todos los tanques» y «Simulador» de la barra, que quedan repetidos.
+
+**Después (28/12, commit `a57cad8`, desplegado con la maqueta v61):** un solo botón encendido a la vez en la barra, cada uno con lo suyo; «Alarmas» en rojo con su número cuando están ocultas; «Cisterna y consumo» en vez de «Llegó cisterna»; fuera del árbol «Ver todos» y «Datos generales». Falta la opinión del usuario.
 **Falta en un teléfono real:** que Chrome entre en pantalla completa y deje los botones. Sin mirar con datos: Medidores, Precios, Repuestos, Calendario, Equipos › Componentes, diálogos y rol solo-GLP. Gráficas y Cierres se desplazan hacia abajo para ver lo que sigue.
 **Imperfecto conocido:** en ~1062 px se enciman textos de «SAP lo pide / por horas / ritmo» en Mantenimiento y se corta el título de Tendencia.
 **Norma nueva:** acomodar al tamaño una pantalla ya definida no es diseño: no se lanzan Arturo ni Alfonso.
