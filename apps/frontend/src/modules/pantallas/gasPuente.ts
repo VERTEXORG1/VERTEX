@@ -9,12 +9,22 @@ export type Tanque = (typeof TANQUES)[number];
 export const CAMARAS = ['General', 'Frente', 'Arriba', 'Atrás'] as const;
 const LUGARES = ['Bombas', 'Regulación', 'Descargue'];
 /** Lo que ya está en el árbol o en la barra; el movimiento, «Aislar» y «Recircular» se quedan sobre la maqueta (usuario, 28/12) */
-const IDS_OCULTOS = ['b-resumen', 'b-datos', 'b-todos', 'b-mas', 'b-interior'];
+const IDS_OCULTOS = ['b-resumen', 'b-datos', 'b-todos', 'b-mas', 'b-interior', 'b-alarmas'];
 const VISTAS: string[] = [...CAMARAS, ...TANQUES, ...LUGARES];
 const IDS_NECESARIOS = [...IDS_OCULTOS, 'b-registro', 'resumen', 'arriba', 'vistas', 'senales', 'graves', 'origen', 'cuadros', 'mas', 'panel', 'cerrar', 'descargue', 'f-cerrar'];
 const OCULTO = 'data-vertex-oculto';
 
 export type BotonGas = 'alarmas' | 'dentro' | 'cuadros' | 'datos' | 'registro' | 'simulador' | 'resumen';
+/** Botón de la maqueta que corresponde a cada uno; la maqueta deja uno solo encendido y lo dice en <html data-vista> */
+const BOTONES: Record<BotonGas, { id: string; vista: string }> = {
+  alarmas: { id: 'b-alarmas', vista: 'alarmas' },
+  dentro: { id: 'b-interior', vista: 'dentro' },
+  cuadros: { id: 'b-todos', vista: 'todos' },
+  datos: { id: 'b-datos', vista: 'datos' },
+  registro: { id: 'b-registro', vista: 'registro' },
+  simulador: { id: 'b-mas', vista: 'opciones' },
+  resumen: { id: 'b-resumen', vista: 'resumen' },
+};
 export type AccionGas = { boton: BotonGas } | { camara: string } | { tanque: Tanque };
 
 /** Lo decide la maqueta: rojo, alarma o zona roja del reloj; ámbar, aviso; verde, normal. Vacío: sin datos de la planta */
@@ -27,8 +37,6 @@ export interface EstadoGas {
   hora: string;
   total: string;
   alarmas: number;
-  /** Avisos generales de la estación, los de «Datos generales» */
-  general: ColorGas;
   lugar: string;
   activo: Record<BotonGas, boolean>;
 }
@@ -77,7 +85,6 @@ const CSS_MARCO = `
 [${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo{display:none!important}
 #senales{max-width:min(430px,calc(100% - 350px))!important}
 @media(max-width:899px){#senales{max-width:calc(100% - 116px)!important}}
-html.sim:not(.veral) #graves{display:none!important}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 #senales{display:flex;flex-direction:column;overflow:hidden!important}#senales>*{flex:none}#senales>#graves{flex:0 1 auto;min-height:0;overflow:auto}`;
@@ -160,22 +167,9 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   const cuadro = (t: string) => d.querySelector<HTMLElement>(`.cuadro[data-id="${t}"]`);
   const abierto = (t: string) => { const c = cuadro(t); return !!c && !c.hidden; };
   const simula = () => { const o = el('origen'); return !(o.classList.contains('vivo') || o.hidden); };
-  const tiene = (t: string) => {
-    const r = rotulo(d, t);
-    if (!r) return false;
-    return r.classList.contains('avisa') || (!simula() && r.classList.contains('alerta'));
-  };
   const colorDe = (n?: HTMLElement): ColorGas => (simula() ? '' : ((n?.dataset.color ?? '') as ColorGas));
-  const mostrada = (t: string) => {
-    if (simula()) return false;
-    const r = rotulo(d, t);
-    return !!r && r.classList.contains('alerta') && !r.classList.contains('avisa') && !abierto(t);
-  };
-  const conAlarma = () => TANQUES.filter(tiene);
-  /** Aviso general que no sale en la lista de la izquierda */
-  const hayGeneral = () => el('b-datos').classList.contains('avisa');
+  const mostrada = (t: string) => !simula() && rotulo(d, t)?.dataset.alarma === 'vista';
   const vista = (n: string) => botonVista(d, n)?.click();
-  const cerrarCuadro = (t: string) => { if (abierto(t)) cuadro(t)!.querySelector<HTMLElement>('.c-cab')?.click(); };
   const enPantalla = (t: string) => {
     const r = rotulo(d, t);
     if (!r) return false;
@@ -187,38 +181,12 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
     if (!enPantalla(t)) { vista('General'); lugar = 'General'; }
     rotulo(d, t)?.click();
   };
-  function alarmas() {
-    if (simula()) { raiz.classList.toggle('veral'); return; }
-    const l = conAlarma();
-    if (l.some((t) => !mostrada(t)) || (hayGeneral() && !abierto('CIS'))) {
-      vista('General');
-      lugar = 'General';
-      [...TANQUES, 'CIS'].forEach(cerrarCuadro);
-      l.filter((t) => !mostrada(t)).forEach((t) => rotulo(d, t)?.click());
-      if (hayGeneral()) el('b-datos').click();
-    } else {
-      cerrarCuadro('CIS');
-      l.forEach((t) => { rotulo(d, t)?.click(); cerrarCuadro(t); });
-    }
-  }
-  const BOTONES: Record<BotonGas, () => void> = {
-    alarmas,
-    dentro: () => el('b-interior').click(),
-    cuadros: () => { el('b-todos').click(); lugar = 'General'; },
-    datos: () => el('b-datos').click(),
-    registro: () => (el<HTMLDialogElement>('descargue').open ? el('f-cerrar') : el('b-registro')).click(),
-    simulador: () => el('b-mas').click(),
-    resumen: () => el('b-resumen').click(),
-  };
-
   return {
     completo,
     leer() {
       if (!completo) return null;
       ocultar();
       const vivo = !simula();
-      raiz.classList.toggle('sim', !vivo);
-      if (vivo) raiz.classList.remove('veral');
       const simulando = el('cuadros').classList.contains('simulando');
       raiz.classList.toggle('ambar', simulando);
       const tanques = {} as Record<Tanque, TanqueGas>;
@@ -226,32 +194,25 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
         const r = rotulo(d, t);
         tanques[t] = { nivel: r?.dataset.nivel ?? '', color: colorDe(r), fuera: !!r?.classList.contains('fuera'), elegido: abierto(t) || mostrada(t) };
       }
-      const l = conAlarma();
-      const conTodos = el('b-todos').getAttribute('aria-pressed') === 'true';
+      const elegida = raiz.dataset.vista ?? '';
       return {
         tanques,
         vivo,
         simulando,
         hora: (/\d{1,2}:\d{2}/.exec(el('origen').textContent || '') || [''])[0],
         total: el('b-datos').dataset.total || '—',
-        general: colorDe(el('b-datos')),
-        alarmas: l.length + (hayGeneral() ? 1 : 0) + el('graves').querySelectorAll('button').length,
+        alarmas: Number(el('b-alarmas').dataset.cuantas) || 0,
         lugar,
-        activo: {
-          alarmas: !vivo ? raiz.classList.contains('veral') : (l.length > 0 || hayGeneral()) && l.every(mostrada) && (!hayGeneral() || abierto('CIS')),
-          dentro: el('b-interior').getAttribute('aria-pressed') === 'true',
-          cuadros: conTodos,
-          datos: abierto('CIS') && !conTodos,
-          registro: !!el<HTMLDialogElement>('descargue').open,
-          simulador: !el('mas').hidden,
-          resumen: !el('resumen').hidden,
-        },
+        activo: Object.fromEntries(Object.entries(BOTONES).map(([k, b]) => [k, b.vista === elegida])) as Record<BotonGas, boolean>,
       };
     },
     accion(a) {
       if (!completo) return;
       if (!('camara' in a) && !el('panel').hidden) el('cerrar').click();
-      if ('boton' in a) BOTONES[a.boton]();
+      if ('boton' in a) {
+        el(BOTONES[a.boton].id).click();
+        if (a.boton === 'cuadros' || a.boton === 'alarmas') lugar = 'General';
+      }
       else if ('camara' in a) { vista(a.camara); lugar = a.camara; }
       else tocar(a.tanque);
     },
@@ -266,7 +227,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       nueva.remove();
       estilo.remove();
       todos(d, `[${OCULTO}]`).forEach((x) => x.removeAttribute(OCULTO));
-      raiz.classList.remove('sim', 'veral', 'ambar');
+      raiz.classList.remove('ambar');
     },
   };
 }

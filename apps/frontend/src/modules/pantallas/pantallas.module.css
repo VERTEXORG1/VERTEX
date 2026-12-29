@@ -230,6 +230,8 @@
 .root .salir { color: var(--ink); font-size: 12px; }
 .root .salir:hover { color: var(--dat); border-color: var(--dat); }
 .tab:focus-visible, .salir:focus-visible { outline: 2px solid var(--dat); outline-offset: -2px; }
+.tabs .tabRojo, .tabs .tabRojo:hover { background: #c62828; border-color: #c62828; color: #fff; }
+.tabRojo .cta { background: #fff; color: #c62828; }
 .cta { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #c62828; color: #fff; font: 600 11px var(--m); }
 .menuPop.menuCam { right: auto; min-width: 0; }
 .fil { position: relative; }

@@ -130,10 +130,8 @@ interface NodoGas {
   tanque?: Tanque;
   hijos?: NodoGas[];
 }
-/** Solo información: el movimiento (tanques, bombas, regulación, descargue) va sobre la maqueta (usuario, 28/12) */
+/** Solo información; «Datos generales» y «Todos los tanques» están en la barra, y el movimiento (tanques, bombas, regulación, descargue) va sobre la maqueta (usuario, 28/12) */
 const NODOS_GAS: NodoGas[] = [
-  { texto: 'Datos generales', accion: { boton: 'datos' } },
-  { texto: 'Ver todos', accion: { boton: 'cuadros' } },
   ...TANQUES.map((t): NodoGas => ({ texto: `Tanque ${t.slice(1)}`, tanque: t, accion: { tanque: t } })),
   { texto: 'Resumen', accion: { boton: 'resumen' } },
   { texto: 'Opciones', accion: { boton: 'simulador' } },
@@ -151,7 +149,6 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
         const x = t ? e?.tanques[t] : undefined;
         const a = n.accion;
         const color = x?.fuera ? '' : (x?.color ?? '');
-        const general = a && 'boton' in a && a.boton === 'datos' ? e?.general : undefined;
         const activo = a && 'boton' in a ? !!e?.activo[a.boton] : !!x?.elegido || (!hayElegido && !!t && t === lugar);
         const abierto = abiertos.includes(n.texto);
         return (
@@ -167,7 +164,7 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
                 expande={!!n.hijos}
                 hijo
                 sangria={nivel > 1 ? 46 + 14 * (nivel - 1) : undefined}
-                icono={t ? <i className={`${styles.pt3} ${color ? styles[TONO[color]] : styles.fu}`} /> : general && general !== 'verde' ? <i className={`${styles.pt3} ${styles[TONO[general]]}`} /> : undefined}
+                icono={t ? <i className={`${styles.pt3} ${color ? styles[TONO[color]] : styles.fu}`} /> : undefined}
                 onClick={() => {
                   if (n.hijos) setAbiertos(abierto ? [] : [n.texto]);
                   if (a) gas.accion(a);

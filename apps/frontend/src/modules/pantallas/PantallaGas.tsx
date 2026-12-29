@@ -191,12 +191,12 @@ export type Gas = ReturnType<typeof useGas>;
 
 const BARRA: [BotonGas | 'camara', string][] = [
   ['alarmas', 'Alarmas'], ['dentro', 'Por dentro'], ['cuadros', 'Todos los tanques'], ['datos', 'Datos generales'],
-  ['registro', 'Llegó cisterna'], ['simulador', 'Simulador'], ['camara', 'Cámara'],
+  ['registro', 'Cisterna y consumo'], ['simulador', 'Simulador'], ['camara', 'Cámara'],
 ];
 
 /** Barra de arriba en gas: la salida a la pestaña donde estaba y los controles de la estación */
 export function BarraGas({ gas, pestana, soloMirar = false }: { gas: Gas; pestana?: string; soloMirar?: boolean }) {
-  // Sin pestaña a la que volver no hay salida; solo mirando no hay «Llegó cisterna» (anota)
+  // Sin pestaña a la que volver no hay salida; solo mirando no hay «Cisterna y consumo» (anota)
   const barra = soloMirar ? BARRA.filter(([k]) => k !== 'registro') : BARRA;
   const [menu, setMenu] = useState<{ left: number; top: number; width: number } | null>(null);
   const botonCam = useRef<HTMLButtonElement>(null);
@@ -238,13 +238,15 @@ export function BarraGas({ gas, pestana, soloMirar = false }: { gas: Gas; pestan
       ) : (
         <nav className={styles.tabs} aria-label="Estación de gas" style={{ gridTemplateColumns: `repeat(${barra.length}, minmax(0, 1fr))` }}>
           {barra.map(([k, texto]) => {
-            const on = k === 'camara' ? !!menu : !!e?.activo[k];
+            // Uno solo encendido: con el menú de cámara abierto se apaga el de la vista
+            const on = k === 'camara' ? !!menu : !menu && !!e?.activo[k];
+            const pendientes = k === 'alarmas' && !!e?.alarmas && !e.activo.alarmas;
             return (
               <button
                 key={k}
                 ref={k === 'camara' ? botonCam : undefined}
                 type="button"
-                className={`${styles.tab} ${on ? styles.tabOn : ''}`}
+                className={`${styles.tab} ${on ? styles.tabOn : ''} ${pendientes ? styles.tabRojo : ''}`}
                 aria-pressed={on}
                 disabled={gas.fase !== 'lista'}
                 onClick={() => {

@@ -172,12 +172,12 @@ describe('pestañas según permisos (contrato por perfil)', () => {
     expect(screen.queryByRole('navigation', { name: 'Estación de gas' })).toBeNull();
   });
 
-  it('usuario de planta con gas en VER: entra a la estación sin «Llegó cisterna» y con salida', async () => {
+  it('usuario de planta con gas en VER: entra a la estación sin «Cisterna y consumo» y con salida', async () => {
     con(['DASHBOARD']);
     await waitFor(() => expect(arbol().textContent).toContain('Insumos de gas'));
     fireEvent.click(screen.getByRole('button', { name: 'Insumos de gas' }));
     expect(screen.getByRole('navigation', { name: 'Estación de gas' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Llegó cisterna' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cisterna y consumo' })).toBeNull();
     expect(screen.getByTitle('Volver a Dashboard')).toBeTruthy();
   });
 
