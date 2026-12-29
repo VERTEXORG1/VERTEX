@@ -7,7 +7,7 @@
 
 ## Siguiente conversación (29/12/2026, 43.ª) · elegir el siguiente trabajo
 
-**Situación:** la estación de GLP en VERTEX (`4ae0eaa`) y la maqueta v76 (`cd8232b`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
+**Situación:** la estación de GLP en VERTEX (`4ae0eaa`) y la maqueta v77 (`9c6d330`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
 **Subido y desplegado (29/12, `4ae0eaa`):** `gasPuente.ts` (T2 a T5 y las cuatro vistas al pie de la dona), el Tanque 1 del árbol y la maqueta v76 (`cd8232b`).
 **Hecho:** el consumo de la estación. Detalle en el `ESTADO.md` de la maqueta, sección «Siguiente conversación» (los datos de planta no se escriben aquí: este repositorio es público).
 **Subido y desplegado (29/12):** recarga sola por versión nueva (`src/shared/version.ts`). Empieza a servir desde el despliegue siguiente al que la publique.
