@@ -8,6 +8,8 @@
 ## Siguiente conversación (29/12/2026, 43.ª) · elegir el siguiente trabajo
 
 **Situación:** la barra de la estación de GLP (`867cfbc`) y la maqueta v67 (`09a33bd`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
+**Con commit, sin push ni despliegue (29/12):** `gasPuente.ts` (T2 a T5 y las cuatro vistas al pie de la dona), el Tanque 1 del árbol y la maqueta v76 (`cd8232b`). Van juntos al desplegar.
+**Hecho:** el consumo de la estación. Detalle en el `ESTADO.md` de la maqueta, sección «Siguiente conversación» (los datos de planta no se escriben aquí: este repositorio es público).
 **Sin confirmar en pantalla:** tocar el cuerpo del tanque con Aislar encendido, tableta (`--nav:197px`, calculado) y celular.
 **Norma:** cambios visuales sencillos, sin imagen previa y sin pruebas (`CLAUDE.md` del marco, puntos 2 y 5).
 **Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive --format=tar.gz`, `scp`, comprobar la huella y extraer allá. «Actualizar todo» incluye la maqueta: buscar esa frase en la sección 38.ª.

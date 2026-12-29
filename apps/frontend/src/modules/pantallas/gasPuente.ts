@@ -16,6 +16,10 @@ const IDS_OCULTOS = ['b-resumen', 'b-datos', 'b-todos', 'b-mas', 'b-interior', '
 const VISTAS: string[] = [...CAMARAS, ...TANQUES, ...LUGARES];
 const IDS_NECESARIOS = [...IDS_OCULTOS, 'b-registro', 'resumen', 'arriba', 'vistas', 'senales', 'graves', 'origen', 'cuadros', 'mas', 'panel', 'cerrar', 'descargue', 'f-cerrar', 'n-mandos', 'guias', 'g-menu'];
 const OCULTO = 'data-vertex-oculto';
+/** General, Frente, Arriba y Atrás: al pie de la dona en el computador; en el celular, solo en el árbol */
+const CAMARA = 'data-vertex-camara';
+/** T1, fuera de servicio: no va en el contenedor de la dona (usuario, 29/12) */
+const SIN_T1 = 'data-vertex-t1';
 
 export type BotonGas = 'alarmas' | 'dentro' | 'cuadros' | 'datos' | 'registro' | 'simulador' | 'resumen';
 /** Botón de la maqueta que corresponde a cada uno; la maqueta deja uno solo encendido y lo dice en <html data-vista> */
@@ -90,7 +94,7 @@ const CSS_NUEVA = `
 body>#vx-nueva{position:fixed;left:12px;bottom:12px;z-index:99}`;
 
 const CSS_MARCO = `
-[${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo{display:none!important}
+[${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo,[${CAMARA}]{display:none!important}
 #senales{max-width:min(430px,calc(100% - 350px))!important}
 @media(max-width:899px){#senales{max-width:calc(100% - 116px)!important}}
 @media(min-width:900px){
@@ -101,6 +105,14 @@ body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:153px!important}
 #n-mandos #vistas button:hover{background:var(--celeste)}#n-mandos #vistas button.vx-va{background:#1f3864;color:#fff}}
 @media(min-width:900px) and (pointer:coarse){
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:197px!important}
+#n-mandos #vistas button{height:36px}}
+@media(min-width:900px) and (min-height:481px){
+body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,120px) + 69px)!important}
+#n-mandos #vistas{grid-template-columns:repeat(4,1fr)}
+#n-mandos #vistas button{height:26px;font-size:13px}
+#n-mandos #vistas button[${CAMARA}]{display:block!important;order:1;font-size:12px}#n-mandos #vistas button[${SIN_T1}]{display:none}}
+@media(min-width:900px) and (min-height:481px) and (pointer:coarse){
+body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,152px) + 89px)!important}
 #n-mandos #vistas button{height:36px}}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
@@ -234,7 +246,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   d.addEventListener('wheel', usar, { capture: true, passive: true });
   d.addEventListener('keydown', usar, true);
 
-  /** Ventana ancha: T1 a T5 van al pie del contenedor de la dona; angosta, en su sitio */
+  /** Ventana ancha: los tanques y las vistas van al pie del contenedor de la dona; angosta, en su sitio */
   const vistas = d.getElementById('vistas');
   const casa = vistas && { padre: vistas.parentNode!, sigue: vistas.nextSibling };
   const ancha = d.defaultView?.matchMedia?.('(min-width:900px)');
@@ -257,7 +269,9 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
     // uno a uno: lo que la maqueta añada a #guias o a #vistas se sigue viendo
     // el tercero es «Guías», el que junta los dos en el celular
     [...MODOS, 'aislar recircular'].forEach((m) => d.querySelector(`#guias [data-menu="${m}"]`)?.setAttribute(OCULTO, ''));
-    [...CAMARAS, ...LUGARES].forEach((n) => botonVista(d, n)?.setAttribute(OCULTO, ''));
+    LUGARES.forEach((n) => botonVista(d, n)?.setAttribute(OCULTO, ''));
+    CAMARAS.forEach((n) => botonVista(d, n)?.setAttribute(CAMARA, ''));
+    botonVista(d, 'T1')?.setAttribute(SIN_T1, '');
     const c = el('arriba');
     c.toggleAttribute(OCULTO, [...c.children].every((h) => h.hasAttribute(OCULTO) || (h as HTMLElement).hidden));
   }
@@ -291,6 +305,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       const simulando = el('cuadros').classList.contains('simulando');
       raiz.classList.toggle('ambar', simulando);
       const tanques = {} as Record<Tanque, TanqueGas>;
+      CAMARAS.forEach((v) => botonVista(d, v)?.classList.toggle('vx-va', lugar === v));
       for (const t of TANQUES) {
         const r = rotulo(d, t);
         tanques[t] = { nivel: r?.dataset.nivel ?? '', color: colorDe(r), fuera: !!r?.classList.contains('fuera'), elegido: elegido(t) };
@@ -343,7 +358,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       d.removeEventListener('keydown', usar, true);
       nueva.remove();
       estilo.remove();
-      todos(d, `[${OCULTO}]`).forEach((x) => x.removeAttribute(OCULTO));
+      [OCULTO, CAMARA, SIN_T1].forEach((m) => todos(d, `[${m}]`).forEach((x) => x.removeAttribute(m)));
       raiz.classList.remove('ambar');
     },
   };
