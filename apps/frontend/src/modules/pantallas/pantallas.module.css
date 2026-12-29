@@ -100,6 +100,7 @@
 .lb { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb small { color: var(--mute); margin-left: 6px; font-size: 10.5px; }
 .n { font: 11px var(--m); color: var(--mute); flex: none; }
+.n small { font-family: var(--f); font-size: 10.5px; }
 
 /* etiqueta de selección */
 .selchip { margin: 8px 10px 0; padding: 5px 8px 5px 10px; border: 1px solid var(--dat); border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }

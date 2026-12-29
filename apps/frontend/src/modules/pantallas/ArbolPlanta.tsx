@@ -20,7 +20,7 @@ type Destino = { linea: number | null; banco: ClaveBanco | null };
 interface NodoProps {
   texto: string;
   nota?: string;
-  cuenta?: number | string | null;
+  cuenta?: ReactNode;
   activo: boolean;
   abierto?: boolean;
   /** Muestra aria-expanded (el nodo despliega algo) */
@@ -157,8 +157,7 @@ function RamaGas({ nodos, gas, nivel = 1 }: { nodos: NodoGas[]; gas: Gas; nivel?
             <div className={styles.fil}>
               <Nodo
                 texto={n.texto}
-                nota={x?.fuera ? 'fuera de servicio' : undefined}
-                cuenta={x?.nivel || null}
+                cuenta={x?.fuera ? <small>fuera de servicio</small> : x?.nivel || null}
                 color={color}
                 activo={activo}
                 abierto={abierto}
