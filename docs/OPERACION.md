@@ -80,6 +80,7 @@
 - **28/12/2026 (F07, commit `ca96a0e`):** porcentaje con color y «Datos generales» en el árbol de la estación de GLP, y maqueta v60 en `GLP_DIR` (la anterior, en `glp_anterior_v59`). Solo frontend, sin `npm ci`; paquete `index-CQkRBv5O.js`, `/health` con la base conectada, `apps/frontend` igual a GitHub. Base y `VERTEX_REAL` sin tocar.
 - **28/12/2026 (F07, commit `a57cad8`):** barra de la estación de GLP con un solo botón encendido y maqueta v61 en `GLP_DIR` (la anterior, en `glp_anterior_v60`). Solo frontend, sin `npm ci`; paquete `index-BokJGJTm.js`, `/health` con la base conectada, `apps/frontend` igual a GitHub. En Windows, `git archive` con `-c core.autocrlf=false`: sin eso sube los archivos con CRLF. Base y `VERTEX_REAL` sin tocar.
 - **28/12/2026 (F07):** maqueta v62 y sus datos en `GLP_DIR` (la anterior, en `glp_anterior_v61`; borradas de la v51 a la v59 por orden del usuario). Frontend, backend y bases sin tocar.
+- **28/12/2026 (F07):** maqueta v63 y sus datos en `GLP_DIR` (la anterior, en `glp_anterior_v62`). Frontend, backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
