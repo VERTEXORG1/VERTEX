@@ -84,6 +84,7 @@
 - **28/12/2026 (F07):** maqueta v64 en `GLP_DIR` (la anterior, en `glp_anterior_v63`). Frontend, backend y bases sin tocar.
 - **29/12/2026 (F07, commit `867cfbc`, push `78e87bb..867cfbc`):** barra de 9 botones de la estación de GLP, zonas y cámaras en el árbol, ventana para elegir el tanque, y maqueta v67 en `GLP_DIR` (la anterior, en `glp_anterior_v64`). Solo frontend, sin `npm ci`; paquete `index-CdJxXKJE.js`, `/health` con la base conectada. Backend y bases sin tocar.
 - **29/12/2026 (F07, commit `4ae0eaa`, push `db8881c..4ae0eaa`):** T2 a T5 y las cuatro vistas al pie de la dona, «fuera de servicio» del Tanque 1 a la derecha en el árbol, y maqueta v76 en `GLP_DIR` (la anterior, en `glp_anterior_v67`). Solo frontend, sin `npm ci`; paquete `index-Ci3e5CE0.js`, servicio activo. Backend y bases sin tocar.
+- **29/12/2026 (F07, commit `bd41bf6`, push `883b7fd..bd41bf6`):** VERTEX se recarga solo cuando hay una versión nueva (`src/shared/version.ts`); las páginas abiertas desde antes necesitan una última recarga a mano. Solo frontend, sin `npm ci`; paquete `index-eJvmya2V.js`, `/health` con la base conectada, `apps/frontend` igual a GitHub. Maqueta, backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
