@@ -29,6 +29,7 @@ import { useDashEstado } from './dashEstado';
 import { fetchArbol } from './arbol.service';
 import type { ArbolData } from '../../contracts/arbol';
 import { finExclusivoUtc, inicioDiaUtc, ultimoMes } from './dash.service';
+import { anotarSitio, olvidarSitio, sitioPrevio } from '../../shared/version';
 import { PESTANAS_PERIODO_LARGO, SeleccionProvider, textoSeleccion, useSeleccion } from './seleccion';
 import styles from './pantallas.module.css';
 import './claro.css';
@@ -284,8 +285,8 @@ function useArbolCorte(hasta: string | null, desde: string | null) {
 
 /** `sinFecha`: aún no se sabe el último mes con datos; la barra ya funciona, pero no se pide nada con fecha */
 function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: boolean }) {
-  // Entrada siempre en Dashboard; nada se recuerda entre sesiones
-  const [pestanaE, setPestanaE] = useState<ClavePestana>('dash');
+  // Entrada siempre en Dashboard; nada se recuerda entre sesiones. Solo la recarga por versión nueva vuelve a donde estaba
+  const [pestanaE, setPestanaE] = useState<ClavePestana>(() => PESTANAS.find((p) => p.clave === sitioPrevio()?.pestana)?.clave ?? 'dash');
   // La barra muestra todas (las que no tiene, en gris); Administración, solo al administrador. Si la actual no se puede abrir, va la primera permitida
   const perm = usePermisos();
   const esAdmin = perm.esAdmin;
@@ -308,12 +309,18 @@ function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: 
   }, [cambiarPestana, visibles, bloqueada]);
   const irPestana = useCallback((p: ClavePestana) => setPestana(p, true), [setPestana]);
   const dash = useDashEstado();
-  const gas = useGas(false, nivelGas !== 'EDITAR');
+  const [gasPrevio] = useState(() => nivelGas !== 'NO' && !!sitioPrevio()?.gas);
+  const gas = useGas(gasPrevio, nivelGas !== 'EDITAR');
   // Le quitaron el área con la estación abierta: vuelve a su pestaña
   const { abierto: gasAbierto, salir: salirGas } = gas;
   useEffect(() => {
     if (gasAbierto && nivelGas === 'NO') salirGas();
   }, [gasAbierto, nivelGas, salirGas]);
+  useEffect(() => olvidarSitio(), []);
+  useEffect(() => {
+    anotarSitio({ pestana, gas: gasAbierto });
+    return () => anotarSitio(null);
+  }, [pestana, gasAbierto]);
   // Fechas de la pestaña: las del árbol o, si se eligieron en la pestaña, las locales (temporales)
   const perDesde = inicioDiaUtc(rango.desde), perHasta = finExclusivoUtc(rango.hasta);
   // El árbol mide la señal al cierre del período; el panel del árbol y las señales siguen la fecha del árbol, y las pestañas la efectiva (un solo pedido si coinciden)

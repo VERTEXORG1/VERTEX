@@ -10,6 +10,7 @@
 **Situación:** la estación de GLP en VERTEX (`4ae0eaa`) y la maqueta v76 (`cd8232b`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
 **Subido y desplegado (29/12, `4ae0eaa`):** `gasPuente.ts` (T2 a T5 y las cuatro vistas al pie de la dona), el Tanque 1 del árbol y la maqueta v76 (`cd8232b`).
 **Hecho:** el consumo de la estación. Detalle en el `ESTADO.md` de la maqueta, sección «Siguiente conversación» (los datos de planta no se escriben aquí: este repositorio es público).
+**Subido y desplegado (29/12):** recarga sola por versión nueva (`src/shared/version.ts`). Empieza a servir desde el despliegue siguiente al que la publique.
 **Sin confirmar en pantalla:** tocar el cuerpo del tanque con Aislar encendido, tableta (`--nav:197px`, calculado) y celular.
 **Norma:** cambios visuales sencillos, sin imagen previa y sin pruebas (`CLAUDE.md` del marco, puntos 2 y 5).
 **Al desplegar desde el PC:** `git -c core.autocrlf=false -c core.eol=lf archive --format=tar.gz`, `scp`, comprobar la huella y extraer allá. «Actualizar todo» incluye la maqueta: buscar esa frase en la sección 38.ª.
