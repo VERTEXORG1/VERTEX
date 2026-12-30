@@ -50,7 +50,7 @@ export interface EquipoArbol {
    * (02/12/2026): planta.listar_ceros aún no lo devuelve; se calcula con la sonda de temperatura
    * (la misma regla de estado_actual de planta.resumen_estados). Mientras no llegue, el punto queda hueco.
    */
-  estado?: 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO' | null;
+  estado?: 'ACTIVO' | 'INACTIVO' | 'EVENTO' | 'MANTENIMIENTO' | null;
 }
 
 /**

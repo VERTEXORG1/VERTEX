@@ -50,7 +50,7 @@ El viaje siempre es de ida y vuelta:
   día en que se consulte, y un equipo que dejó de enviar datos no aparece
   vacío.
 - **La lógica de negocio vive en los procedimientos almacenados.** La regla
-  que decide si el motor estaba ENCENDIDO, APAGADO, en EVENTO o en
+  que decide si el motor estaba ACTIVO, INACTIVO, en EVENTO o en
   MANTENIMIENTO está escrita una sola vez, en `dbo.sp_vx_resumen_estados`.
   El backend solo lo ejecuta y el frontend solo lo dibuja. Así la dona, la
   tabla y la gráfica nunca se contradicen.
@@ -384,9 +384,9 @@ minuto y suma los minutos. Paso a paso:
    |---|---|---|
    | 1 | Hasta el siguiente registro pasan más de 30 min (hueco) | **MANTENIMIENTO**, y el siguiente registro abre un ciclo nuevo |
    | 3 | El ciclo entró en "estado de evento" (ver abajo) | **EVENTO** |
-   | 4a | Corriente > 0,1 A (sin corriente: `ESTADO_MOTOR` ≠ 0) | **ENCENDIDO** |
+   | 4a | Corriente > 0,1 A (sin corriente: `ESTADO_MOTOR` ≠ 0) | **ACTIVO** |
    | 4b | Corriente ≤ 0,1 A y hubo alguna marca desde el último mantenimiento | **EVENTO** |
-   | 4c | Corriente ≤ 0,1 A sin marcas | **APAGADO** |
+   | 4c | Corriente ≤ 0,1 A sin marcas | **INACTIVO** |
 
    **La regla 2 (contadores del ciclo).** Un *ciclo* es el tramo entre dos
    mantenimientos. En cada ciclo se van contando, registro por registro, las
@@ -403,11 +403,11 @@ minuto y suma los minutos. Paso a paso:
    - Un ciclo lleva 1 000 registros encendidos y 12 tienen marca: 1,2 %. No
      entra en evento.
    - El motor se detiene (corriente 0,03 A) después de esas 12 marcas: esos
-     minutos de parada son EVENTO por la regla 4b, no APAGADO.
+     minutos de parada son EVENTO por la regla 4b, no INACTIVO.
 7. **Recorta al período y forma bloques** (tabla `#t`). A cada registro se le
    recorta su tramo para que no se salga del período. Los registros seguidos
    con el mismo estado se numeran como un mismo **bloque** (por ejemplo, "de
-   06:17 a 21:45 ENCENDIDO").
+   06:17 a 21:45 ACTIVO").
 8. **Devuelve cuatro conjuntos de resultados:**
 
    | # | Contenido | Columnas principales |
@@ -488,13 +488,13 @@ transformaciones:
   "desde": "2026-09-29T03:59:00.000Z",
   "primer_registro": "2026-07-13T00:00:00.000Z",
   "ultimo_registro": "2026-10-14T03:59:00.000Z",
-  "horas": { "ENCENDIDO": 182.58, "APAGADO": 167.4, "EVENTO": 0, "MANTENIMIENTO": 10.02 },
-  "estado_actual": "APAGADO",
+  "horas": { "ACTIVO": 182.58, "INACTIVO": 167.4, "EVENTO": 0, "MANTENIMIENTO": 10.02 },
+  "estado_actual": "INACTIVO",
   "bloques": [
     { "inicio": "2026-10-13T21:45:00.000Z", "fin": "2026-10-14T03:59:00.000Z",
-      "duracion_min": 374, "segmento": "APAGADO", "regla": "4c corriente 0 sin marcas", "marcas": 0 },
+      "duracion_min": 374, "segmento": "INACTIVO", "regla": "4c corriente 0 sin marcas", "marcas": 0 },
     { "inicio": "2026-10-13T06:17:00.000Z", "fin": "2026-10-13T21:45:00.000Z",
-      "duracion_min": 928, "segmento": "ENCENDIDO", "regla": "4a corriente > 0", "marcas": 0 }
+      "duracion_min": 928, "segmento": "ACTIVO", "regla": "4a corriente > 0", "marcas": 0 }
   ]
 }
 ```
@@ -589,7 +589,7 @@ El primer punto tiene 44 lecturas y no 60 porque el motor encendió a las
   - CERO-013 lanza "Equipo no encontrado" para probar el error.
 - La gráfica sale de `medicionesDemo()` → `demoMedicionesData()`
   (`operacion.service.ts`), que inventa una lectura por minuto en los
-  bloques ENCENDIDO y las agrupa igual que el procedimiento D.2.
+  bloques ACTIVO y las agrupa igual que el procedimiento D.2.
 
 ---
 
@@ -861,7 +861,7 @@ La forma de JSON de `/mediciones` (ver 4.E).
 **G. Modo demo**
 
 `medicionesDemo()` → `demoMedicionesData()` inventa una lectura por minuto en
-cada bloque ENCENDIDO simulado:
+cada bloque ACTIVO simulado:
 
 ```
 valor = base + calentamiento × (1 − e^(−horas desde las 06:00 ÷ 2,5)) + ruido

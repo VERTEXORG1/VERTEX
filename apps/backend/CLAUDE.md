@@ -25,7 +25,7 @@
   - sin parámetros: toda la historia (`/resumen` exige uno de los dos).
   - 400 si no son válidos; 404 / 503 / 500 con `{ mensaje }`. Nunca se usa el reloj del servidor.
 - **`GET /api/equipos/:codigo/bloques`**: lo usa el dashboard para la dona y la tabla (una sola ejecución del SP).
-  - 200 `{ fecha_referencia, desde, primer_registro, ultimo_registro, horas: { ENCENDIDO, APAGADO, EVENTO, MANTENIMIENTO }, estado_actual, bloques: [{ inicio, fin, duracion_min, segmento, regla, marcas }], ciclos: [{ inicio, fin, completo, horas, tramos: [{ inicio, fin, segmento, regla, marcas }] }] }`, bloques del más reciente al más antiguo.
+  - 200 `{ fecha_referencia, desde, primer_registro, ultimo_registro, horas: { ACTIVO, INACTIVO, EVENTO, MANTENIMIENTO }, estado_actual, bloques: [{ inicio, fin, duracion_min, segmento, regla, marcas }], ciclos: [{ inicio, fin, completo, horas, tramos: [{ inicio, fin, segmento, regla, marcas }] }] }`, bloques del más reciente al más antiguo.
   - `ciclos`: los ciclos **completos** que toca el período (del fin del mantenimiento anterior al fin del que lo cierra, o al último registro si sigue en curso, `completo: false`), del más antiguo al más reciente, con sus horas y bloques sin recortar. El SP se ejecuta con `@ciclos = 1`.
 - **`GET /api/equipos/:codigo/resumen`**: horas por estado más el detalle de cálculo (el dashboard ya no lo usa).
   - 200 `{ fecha_referencia, desde, primer_registro, ultimo_registro, horas, estado_actual, ciclos, mantenimientos }`.

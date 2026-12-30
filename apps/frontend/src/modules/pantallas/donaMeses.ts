@@ -61,7 +61,7 @@ export function donaMeses(lt: Linea, desde: number, T0: number, T1: number, mtto
 
   const sinAng = (tipo: Pieza['tipo'], inicio: number, fin: number, mtto: number): Pieza => {
     const q = new Date(inicio - BOG);
-    return { tipo, anio: q.getUTCFullYear(), mes: q.getUTCMonth(), inicio, fin, a0: 0, a1: 0, horas: { ENCENDIDO: 0, APAGADO: 0, EVENTO: 0, MANTENIMIENTO: 0 }, franjas: [], ciclo: inicios.findLastIndex((x) => x <= inicio), mtto };
+    return { tipo, anio: q.getUTCFullYear(), mes: q.getUTCMonth(), inicio, fin, a0: 0, a1: 0, horas: { ACTIVO: 0, INACTIVO: 0, EVENTO: 0, MANTENIMIENTO: 0 }, franjas: [], ciclo: inicios.findLastIndex((x) => x <= inicio), mtto };
   };
   const ps: Pieza[] = [];
   for (const s of segs) {

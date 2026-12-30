@@ -3,13 +3,14 @@ SET ANSI_NULLS ON;
 GO
 -- ============================================================
 -- R__planta.recalcular_estados_equipo.sql  (F07, esquema v2)
+-- ESTADOS (numero, V107): 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin senal.
 -- ESCRITA, SIN APLICAR. Calculo INCREMENTAL de estados de UN equipo, solo del MES ABIERTO. Re-ejecutable.
 -- QUE HACE: llena planta.BloquesEstado clase 'T' (tramos [inicio, fin), hasta la ultima lectura) y planta.Equipos.calculo_ultimo /
 --   calculo_pendiente_desde. No lee ni escribe filas 'R' ni mantenimiento.CiclosMotor. reg_enc, reg_enc_marca, marca y sin_dato quedan NULL.
 --   Todo tramo se parte en cada primero de mes a las 00:00: una lectura atrasada nunca necesita releer un mes cerrado.
 -- REGLA (la del Dashboard, series.service construirBloques; ya no es la de planta.resumen_estados):
---   base de cada lectura hasta la siguiente: SIN_SENAL (hueco > TOLERANCIA_HUECO_MIN), ENCENDIDO (corriente > CORRIENTE_CERO_MAX; sin
---   corriente, seg_marcha > 0) o APAGADO. Encima, por fecha exacta: MANTENIMIENTO (intervencion no anulada con fin) > EVENTO (FALLA,
+--   base de cada lectura hasta la siguiente: 5 SIN_SENAL (hueco > TOLERANCIA_HUECO_MIN), 1 Activo (corriente > CORRIENTE_CERO_MAX; sin
+--   corriente, seg_marcha > 0) o 2 Inactivo. Encima, por fecha exacta: 4 Mantenimiento (intervencion no anulada con fin) > 3 Evento (FALLA,
 --   SOBRECARGA, ALARMA, mientras dura; sin fin, 5 minutos). ciclo = 1 + intervenciones con reinicia_ciclo ya cortadas.
 -- MES CERRADO: @piso = primer dia del mes siguiente al ultimo retencion.ArchivosMensuales tipo COMPILACION de la planta (sin ninguno: primera lectura).
 -- DESDE DONDE (@t0): sin tramos, @piso; si no, el fin del ultimo tramo; con cambio atrasado, el inicio del tramo de la lectura anterior a el.
@@ -131,7 +132,7 @@ BEGIN
     END
 
     -- Tramo previo a @t0: numeracion de bloque y union
-    DECLARE @p_ini DATETIME2(3), @p_fin DATETIME2(3), @p_bloque INT, @p_ciclo INT, @p_seg VARCHAR(15), @p_regla VARCHAR(60);
+    DECLARE @p_ini DATETIME2(3), @p_fin DATETIME2(3), @p_bloque INT, @p_ciclo INT, @p_seg TINYINT, @p_regla VARCHAR(60);
     SELECT TOP (1) @p_ini = b.inicio, @p_fin = b.fin, @p_bloque = b.bloque, @p_ciclo = b.ciclo, @p_seg = b.segmento, @p_regla = b.regla
     FROM planta.BloquesEstado b
     WHERE b.equipo_num = @equipo_num AND b.clase = 'T' AND b.inicio < @t0
@@ -175,14 +176,14 @@ BEGIN
         t       DATETIME2(3) NOT NULL PRIMARY KEY,
         fin     DATETIME2(3) NULL,
         propio  BIT NOT NULL,
-        segmento VARCHAR(15) COLLATE DATABASE_DEFAULT NOT NULL,
+        segmento TINYINT NOT NULL,
         regla    VARCHAR(60) COLLATE DATABASE_DEFAULT NOT NULL
     );
     INSERT INTO #r (t, fin, propio, segmento, regla)
     SELECT l.t, l.fin, 1,
-           CASE WHEN DATEDIFF_BIG(SECOND, l.t, l.fin) > p.tol_seg THEN 'SIN_SENAL'
-                WHEN l.corriente > p.cz OR (l.corriente IS NULL AND l.marcha = 1) THEN 'ENCENDIDO'
-                ELSE 'APAGADO' END,
+           CASE WHEN DATEDIFF_BIG(SECOND, l.t, l.fin) > p.tol_seg THEN 5
+                WHEN l.corriente > p.cz OR (l.corriente IS NULL AND l.marcha = 1) THEN 1
+                ELSE 2 END,
            CASE WHEN DATEDIFF_BIG(SECOND, l.t, l.fin) > p.tol_seg THEN '1 sin senal'
                 WHEN l.corriente > p.cz OR (l.corriente IS NULL AND l.marcha = 1) THEN '4a corriente > 0'
                 ELSE '4c corriente 0' END
@@ -191,7 +192,7 @@ BEGIN
     OPTION (MAXDOP 1, RECOMPILE);
 
     -- Rotulo de los huecos con un corte de energia registrado
-    IF EXISTS (SELECT 1 FROM #r WHERE segmento = 'SIN_SENAL')
+    IF EXISTS (SELECT 1 FROM #r WHERE segmento = 5)
     BEGIN
         CREATE TABLE #ub (caja_num SMALLINT NULL, sistema_id SMALLINT NULL);
         INSERT INTO #ub (caja_num, sistema_id)
@@ -209,7 +210,7 @@ BEGIN
                        AND ((i.alcance = 'PLANTA' AND i.planta_num = @planta_num)
                             OR EXISTS (SELECT 1 FROM #ub u WHERE i.caja_num = u.caja_num OR (i.alcance = 'SISTEMA' AND i.sistema_id = u.sistema_id)))
                      ORDER BY i.inicio) q
-        WHERE r.segmento = 'SIN_SENAL';
+        WHERE r.segmento = 5;
     END
 
     -- Lectura anterior purgada: de @t0 a la primera lectura sigue el tramo previo
@@ -276,7 +277,7 @@ BEGIN
         fin        DATETIME2(3) NOT NULL,
         bloque     INT NOT NULL,
         ciclo      INT NOT NULL,
-        segmento   VARCHAR(15) COLLATE DATABASE_DEFAULT NOT NULL,
+        segmento   TINYINT NOT NULL,
         regla      VARCHAR(60) COLLATE DATABASE_DEFAULT NOT NULL,
         registros  INT NOT NULL,
         marcas     INT NOT NULL
@@ -286,7 +287,7 @@ BEGIN
         SELECT p.t AS lo, LEAD(p.t, 1, @ultimo) OVER (ORDER BY p.t) AS hi,
                CAST(DATEFROMPARTS(YEAR(p.t), MONTH(p.t), 1) AS DATETIME2(3)) AS mes,
                1 + ISNULL(c.n, 0) AS ciclo,
-               CASE WHEN m.fin > p.t THEN 'MANTENIMIENTO' WHEN e.fin > p.t THEN 'EVENTO' ELSE r.segmento END AS segmento,
+               CASE WHEN m.fin > p.t THEN 4 WHEN e.fin > p.t THEN 3 ELSE r.segmento END AS segmento,
                CASE WHEN m.fin > p.t THEN '1a mantenimiento registrado' WHEN e.fin > p.t THEN '2 evento' ELSE r.regla END AS regla,
                CASE WHEN r.t = p.t AND r.propio = 1 THEN 1 ELSE 0 END AS registro
         FROM #p p
@@ -311,7 +312,7 @@ BEGIN
     )
     INSERT INTO #t (tramo, inicio, fin, bloque, ciclo, segmento, regla, registros, marcas)
     SELECT tramo, MIN(lo), MAX(hi), MIN(bloque), MIN(ciclo), MIN(segmento), MIN(regla),
-           SUM(registro), CASE WHEN MIN(segmento) = 'EVENTO' THEN SUM(registro) ELSE 0 END
+           SUM(registro), CASE WHEN MIN(segmento) = 3 THEN SUM(registro) ELSE 0 END
     FROM k
     GROUP BY tramo
     OPTION (MAXDOP 1, RECOMPILE);

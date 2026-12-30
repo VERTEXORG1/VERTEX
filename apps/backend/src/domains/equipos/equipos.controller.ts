@@ -135,7 +135,7 @@ export async function getBloques(req: Request<{ codigo: string }>, res: Response
 /**
  * GET /api/equipos/:codigo/resumen?dias=N | ?desde=&hasta= →
  * { fecha_referencia, desde, primer_registro, ultimo_registro,
- *   horas: { ENCENDIDO, APAGADO, EVENTO, MANTENIMIENTO }, estado_actual, ciclos, mantenimientos }
+ *   horas: { ACTIVO, INACTIVO, EVENTO, MANTENIMIENTO }, estado_actual, ciclos, mantenimientos }
  * (planta.resumen_estados). A period is required.
  */
 export async function getResumen(req: Request<{ codigo: string }>, res: Response) {

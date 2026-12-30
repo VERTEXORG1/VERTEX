@@ -140,7 +140,11 @@ function conPeriodo(request: sql.Request, periodo: Periodo): sql.Request {
     .input('hasta', sql.DateTime2(3), rango ? periodo.hasta : null);
 }
 
-export type EstadoMotor = 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO';
+export type EstadoMotor = 'ACTIVO' | 'INACTIVO' | 'EVENTO' | 'MANTENIMIENTO';
+/** Lo que devuelve la base: los cuatro estados o «sin señal» (hueco de lecturas) */
+export type EstadoLeido = EstadoMotor | 'SIN_SENAL';
+/** Número del estado en la base (catálogo ESTADO_EQUIPO); único lugar donde se traduce */
+const ESTADO_POR_NUMERO: Record<number, EstadoLeido> = { 1: 'ACTIVO', 2: 'INACTIVO', 3: 'EVENTO', 4: 'MANTENIMIENTO', 5: 'SIN_SENAL' };
 
 export interface CicloResumen {
   inicio: Date;
@@ -170,7 +174,7 @@ export interface ResumenEquipo {
   ultimo_registro: Date | null;
   horas: Record<EstadoMotor, number>;
   /** Segment of the latest record in the period (null: no records) */
-  estado_actual: EstadoMotor | null;
+  estado_actual: EstadoLeido | null;
   /** Maintenance cycles touching the period, with their event counters */
   ciclos: CicloResumen[];
   mantenimientos: MantenimientoDetectado[];
@@ -248,12 +252,12 @@ function cabeceraResumen(r: Fila) {
     primer_registro: (r.primer_registro as Date | null) ?? null,
     ultimo_registro: (r.ultimo_registro as Date | null) ?? null,
     horas: {
-      ENCENDIDO: horasDeMinutos(r.min_encendido),
-      APAGADO: horasDeMinutos(r.min_apagado),
+      ACTIVO: horasDeMinutos(r.min_encendido),
+      INACTIVO: horasDeMinutos(r.min_apagado),
       EVENTO: horasDeMinutos(r.min_evento),
       MANTENIMIENTO: horasDeMinutos(r.min_mantenimiento),
     } satisfies Record<EstadoMotor, number>,
-    estado_actual: (r.estado_actual as EstadoMotor | null) ?? null,
+    estado_actual: r.estado_actual == null ? null : ESTADO_POR_NUMERO[Number(r.estado_actual)],
   };
 }
 
@@ -261,7 +265,7 @@ export interface BloqueEstado {
   inicio: Date;
   fin: Date;
   duracion_min: number;
-  segmento: EstadoMotor;
+  segmento: EstadoLeido;
   /** Rule that decided the block, e.g. "4b corriente 0 con marca previa" */
   regla: string;
   /** Records of the block with an event mark */
@@ -272,7 +276,7 @@ export interface BloqueEstado {
 export interface TramoCiclo {
   inicio: Date;
   fin: Date;
-  segmento: EstadoMotor;
+  segmento: EstadoLeido;
   /** Rule that decided the block, as in BloqueEstado */
   regla: string;
   /** Records of the block with an event mark */
@@ -303,7 +307,7 @@ export interface BloquesEquipo {
   ultimo_registro: Date | null;
   /** Hours per state of the period: the donut, from the same call as the blocks */
   horas: Record<EstadoMotor, number>;
-  estado_actual: EstadoMotor | null;
+  estado_actual: EstadoLeido | null;
   /** Newest first */
   bloques: BloqueEstado[];
   /** Whole cycles touching the period, oldest first */
@@ -329,7 +333,7 @@ export async function findBloques(codigo: string, periodo: Periodo): Promise<Blo
     lista.push({
       inicio: t.inicio as Date,
       fin: t.fin as Date,
-      segmento: t.segmento as EstadoMotor,
+      segmento: ESTADO_POR_NUMERO[Number(t.segmento)],
       regla: t.regla as string,
       marcas: Number(t.marcas),
     });
@@ -340,8 +344,8 @@ export async function findBloques(codigo: string, periodo: Periodo): Promise<Blo
     fin: c.fin as Date,
     completo: Boolean(c.completo),
     horas: {
-      ENCENDIDO: horasDeMinutos(c.min_encendido),
-      APAGADO: horasDeMinutos(c.min_apagado),
+      ACTIVO: horasDeMinutos(c.min_encendido),
+      INACTIVO: horasDeMinutos(c.min_apagado),
       EVENTO: horasDeMinutos(c.min_evento),
       MANTENIMIENTO: horasDeMinutos(c.min_mantenimiento),
     },
@@ -352,7 +356,7 @@ export async function findBloques(codigo: string, periodo: Periodo): Promise<Blo
       inicio: b.inicio as Date,
       fin: b.fin as Date,
       duracion_min: Number(b.minutos),
-      segmento: b.segmento as EstadoMotor,
+      segmento: ESTADO_POR_NUMERO[Number(b.segmento)],
       regla: b.regla as string,
       marcas: Number(b.marcas),
     }))

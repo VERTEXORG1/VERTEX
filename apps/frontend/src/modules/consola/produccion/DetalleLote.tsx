@@ -181,7 +181,7 @@ function TramoCard({ t, linea, abierto }: { t: Tramo; linea: number; abierto: bo
                     <th>m²</th>
                     <th>Pérdida</th>
                     <th>Obstruido (s/pieza)</th>
-                    <th>Horas encendido</th>
+                    <th>Horas activo</th>
                     <th>Corriente (A·h)</th>
                   </tr>
                 </thead>

@@ -97,18 +97,18 @@ describe('GET /api/dashboard/resumen', () => {
     const res = await request(app).get(url).set('Authorization', token);
     expect(res.status).toBe(200);
     // 24 h: marcha 10 h con una falla de 5 min dentro
-    expect(res.body.horas.ENCENDIDO).toBeCloseTo(9.92, 2);
+    expect(res.body.horas.ACTIVO).toBeCloseTo(9.92, 2);
     expect(res.body.horas.EVENTO).toBeCloseTo(0.08, 2);
-    expect(res.body.horas.APAGADO).toBe(14);
+    expect(res.body.horas.INACTIVO).toBe(14);
     // Sin cortes dentro del rango no hay ciclo con número: todo es el tramo previo
     expect(res.body.ciclos).toHaveLength(0);
     expect(res.body.previo).toMatchObject({ horas: res.body.horas });
-    expect(res.body.bloques[0]).toMatchObject({ estado: 'APAGADO', inicio: '2026-07-10T10:00:00.000Z' }); // el más reciente primero
+    expect(res.body.bloques[0]).toMatchObject({ estado: 'INACTIVO', inicio: '2026-07-10T10:00:00.000Z' }); // el más reciente primero
     expect(res.body.bloques_total).toBe(4);
     expect(res.body.linea_tiempo).toHaveLength(4);
     expect(res.body.linea_tiempo[0][1]).toBe(0);
     expect(res.body.linea_tiempo[3][2]).toBe(1440);
-    expect(res.body.info).toMatchObject({ estado: 'APAGADO', producto: 'Mármol', lote: 'L1-2607-05', linea: 1, caja_codigo: 'L1-C07', doble: false });
+    expect(res.body.info).toMatchObject({ estado: 'INACTIVO', producto: 'Mármol', lote: 'L1-2607-05', linea: 1, caja_codigo: 'L1-C07', doble: false });
     expect(res.body.ubicacion).toMatchObject({ ubicacion_codigo: 'LINEA_1', caja_posicion: 7 });
   });
   it('bateria: el administrador la ve si el nodo la envía', async () => {
@@ -140,14 +140,14 @@ describe('estados y ciclos', () => {
       [{ inicio: d('2026-07-10T00:00:00Z'), fin: d('2026-07-10T06:00:00Z') }, { inicio: d('2026-07-10T06:00:00Z'), fin: d('2026-07-10T08:00:00Z') }],
       [{ inicio: d('2026-07-10T04:00:00Z'), fin: d('2026-07-10T05:00:00Z') }],
       [{ instante: d('2026-07-10T04:30:00Z'), fin: null, tipo: 'FALLA', codigo_falla_id: null }]);
-    expect(bl.map((b) => b.estado)).toEqual(['ENCENDIDO', 'MANTENIMIENTO', 'ENCENDIDO', 'APAGADO']);
-    expect(horasPorEstado(bl)).toEqual({ ENCENDIDO: 7, APAGADO: 4, EVENTO: 0, MANTENIMIENTO: 1 });
+    expect(bl.map((b) => b.estado)).toEqual(['ACTIVO', 'MANTENIMIENTO', 'ACTIVO', 'INACTIVO']);
+    expect(horasPorEstado(bl)).toEqual({ ACTIVO: 7, INACTIVO: 4, EVENTO: 0, MANTENIMIENTO: 1 });
   });
   it('ALARMA cuenta como EVENTO y REARME no', () => {
     const bl = construirBloques(d('2026-07-10T00:00:00Z'), d('2026-07-10T01:00:00Z'), [], [],
       [{ instante: d('2026-07-10T00:10:00Z'), fin: null, tipo: 'ALARMA', codigo_falla_id: null },
        { instante: d('2026-07-10T00:30:00Z'), fin: null, tipo: 'REARME', codigo_falla_id: null }]);
-    expect(bl.map((b) => b.estado)).toEqual(['APAGADO', 'EVENTO', 'APAGADO']);
+    expect(bl.map((b) => b.estado)).toEqual(['INACTIVO', 'EVENTO', 'INACTIVO']);
     expect(horasPorEstado(bl).EVENTO).toBeCloseTo(5 / 60, 2);
   });
   it('linea_tiempo cubre 0..duración total sin tope de 500', () => {

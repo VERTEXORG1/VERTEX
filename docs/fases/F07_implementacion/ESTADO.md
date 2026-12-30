@@ -5,7 +5,24 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 45.ª) · mejora de la estructura, etapa 2: estados en número
+## Siguiente conversación (30/12/2026, 46.ª) · mejora de la estructura, etapa 3: equipos sin mirar su tipo
+
+**Situación:** etapas 1 y 2 hechas en `VERTEX_V2` (V106, V107 y sus procedimientos), con commit local y sin push. El servidor sigue en V105.
+**Etapa 2 (V107):** catálogo `ESTADO_EQUIPO`; `BloquesEstado.segmento` en tinyint; `planta.EstadosEquipo` creada y vacía. 70 tablas. Cambiaron 5 procedimientos; el servidor traduce el número solo en `equipos.service.ts`; claves `ACTIVO` / `INACTIVO` en servidor y pantallas.
+**Comprobado:** minutos por estado de 155 equipos, resumen diario, gráficas y resumen de 190 equipos iguales antes y después; restauración de noviembre con 0 diferencias; tsc limpio; 752 pruebas del servidor y 558 de pantallas.
+**Decidido, no volver a preguntar:**
+- 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin señal. El 5 solo lo escribe el cálculo; `EstadosEquipo` admite 1 a 4.
+- En los CEROS el evento tapa a Activo o Inactivo; las dos capas son solo de `EstadosEquipo`.
+- `min_encendido`, `min_apagado`, «línea apagada», «baliza encendida» y el motivo «Apagado» de Cambios de estado no se renombran.
+- No recalcular el histórico: 145 tramos vienen de reglas anteriores y cambiarían.
+- Una sola palabra: **punto**. Los cambios de nombre en bloque, con un solo comando y sin agentes.
+**Pendiente de `EstadosEquipo` (tarea de gas):** el procedimiento que escriba debe validar que `tipo_evento` sea de gas y que no haya evento durante un mantenimiento.
+**Noviembre local:** los 5 archivos se regeneraron el 30/12 porque su huella no coincidía con la registrada; ya coincide.
+**Tarea:** etapa 3: revisar los archivos que usan `planta.Equipos` sin mirar tipo ni grupo; un tanque o una prensa no puede contar como CERO. Sin cambiar nada antes del «sí». Detalle: `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, «Mejora de la estructura de Vertex».
+**Para el servidor (con «sí»):** respaldo; V106 y V107, enseguida `aplicar_funciones_vistas_y_procedimientos.ps1` y el código, todo junto.
+**ESP32:** el lote lleva las lecturas en `puntos` y solo acepta `inversor_num`. Sigue pendiente `@registros` por `@lecturas`.
+
+## (anterior) Siguiente conversación (30/12/2026, 45.ª) · mejora de la estructura, etapa 2: estados en número
 
 **Situación:** etapa 1 hecha en `VERTEX_V2` (V106 y sus procedimientos). tsc limpio y 1.310 pruebas pasan; consultas del servidor comprobadas contra la base. Sin commit; el servidor sigue en V105.
 **Etapa 1:** `planta.Empresas` (Cerámica Italia, NIT vacío) y `Plantas.empresa_id`; retiradas EMPACADO y SEMIELABORADOS (en el árbol «Semielaborados» es solo un título); «toma» pasó a «punto» en base, datos, servidor y pantallas (T1 → P1). 69 tablas.

@@ -528,7 +528,7 @@ describe('Consumo total = CEROS + tramos + otros, promedios por hora y fecha fin
     expect(t).toContain('Línea 1sin consumo');
     expect(t).toContain('Línea 3');
     expect(container.querySelector('[data-fila="2"]')!.textContent).toContain('promedio de la línea');
-    expect(container.querySelector('.ene-tr title')!.textContent).toContain('5,0 kWh por hora encendido');
+    expect(container.querySelector('.ene-tr title')!.textContent).toContain('5,0 kWh por hora activo');
   });
 
   it('respuesta sin campos nuevos ni equipos no falla', () => {

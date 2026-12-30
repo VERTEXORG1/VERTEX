@@ -154,7 +154,7 @@ export function crearEnergia(R: RespuestaEnergia, E: EstadoEnergia) {
     s += `<rect x="15" y="${my - 58}" width="190" height="116" class="hb"/><text x="110" y="${my - 32}" text-anchor="middle" font-size="17" fill="#DCE6E2">Consumo total</text><text x="110" y="${my - 2}" text-anchor="middle" style="${MONO}" font-size="${fit(fk(tot) + ' kWh', 23, 170, true)}" fill="#F2C94C">${fk(tot)} kWh</text><text x="110" y="${my + 23}" text-anchor="middle" font-size="${fit(l3, 13.5, 172)}" fill="${G}">${esc(l3)}</text><text x="110" y="${my + 43}" text-anchor="middle" font-size="${fit(l4, 13.5, 172)}" fill="${G}">${esc(l4)}</text>`;
     s += `<rect x="245" y="${my - 84}" width="250" height="168" class="hb" style="stroke:#F2C94C"/><text x="370" y="${my - 56}" text-anchor="middle" font-size="18" fill="#DCE6E2">Consumo de equipos</text>`;
     if (linSel) {
-      /* Por tipo con equipos marcados en la línea: cuántos consumieron y su total; debajo, kWh por hora encendido */
+      /* Por tipo con equipos marcados en la línea: cuántos consumieron y su total; debajo, kWh por hora activo */
       const filas = TIPOS_EQ.map(([k, , sg, pl2]) => ({ k, sg, pl2, its: (ITEMS.get(k) ?? []).filter((x) => enLin(x, linSel) && enOn(k, x.id)) })).filter((f) => f.its.length > 0);
       const tres = filas.length >= 3, sp = tres ? 44 : 54, y0 = my - (tres ? 28 : 17);
       filas.forEach((f, q) => {
@@ -196,13 +196,13 @@ export function crearEnergia(R: RespuestaEnergia, E: EstadoEnergia) {
       if (enOn('TRAMO') && (conCero.has(n) || cerosDeLinea(R, n).length > 0)) {
         (ITEMS.get('TRAMO') ?? []).filter((x) => enLin(x, n)).sort((u, v) => u.id.localeCompare(v.id)).slice(0, TR_MAX).forEach((x, t) => {
           const on = enOn('TRAMO', x.id);
-          const kt = ap(x, n), xt = xh(kt, hr(x, n)), tip = (kt == null ? `${x.id} · tramo · sin lecturas (su inversor aún no se captura)` : `${x.id} · tramo · ${fk(kt)} kWh`) + (xt === '—' ? '' : `\n${xt} kWh por hora encendido`);
+          const kt = ap(x, n), xt = xh(kt, hr(x, n)), tip = (kt == null ? `${x.id} · tramo · sin lecturas (su inversor aún no se captura)` : `${x.id} · tramo · ${fk(kt)} kWh`) + (xt === '—' ? '' : `\n${xt} kWh por hora activo`);
           s += `<g class="ene-tr" data-tramo="${esc(x.id)}" style="cursor:help"><title>${esc(tip)}</title><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 17}" width="${tw.toFixed(1)}" height="26" fill="transparent"/><rect x="${trX(t + 1).toFixed(1)}" y="${cy + 23}" width="${tw.toFixed(1)}" height="14" rx="3" fill="${on ? 'rgba(242,201,76,.18)' : 'none'}" stroke="${on ? '#F2C94C' : '#3D4E54'}" stroke-width="1"/></g>`;
         });
       }
       cerosDeLinea(R, n).forEach((c: EnergiaCero, j: number) => {
         const x = 970 + j * 55, y = cy - 8, kc = c.kwh, gira = L.activa && c.enMarcha, fc = kc != null && kc > 0 ? '#F2C94C' : '#35505A', marcado = enOn('CERO', c.cero);
-        const tip = `${c.cero}${conM(c.cero)} · ${fk(kc)} kWh${xh(kc, c.horas) === '—' ? '' : '\n' + xh(kc, c.horas) + ' kWh por hora encendido'}\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
+        const tip = `${c.cero}${conM(c.cero)} · ${fk(kc)} kWh${xh(kc, c.horas) === '—' ? '' : '\n' + xh(kc, c.horas) + ' kWh por hora activo'}\ndesde ${P.desde} hasta ${hasta}${gira ? '\nahora: en marcha' : '\nahora: detenido'}`;
         s += `<g class="ene-ven" data-cero="${esc(c.cero)}" data-linea="${n}" role="button" tabindex="0" aria-label="${esc(c.cero)}" style="cursor:pointer" opacity="${marcado ? 1 : 0.25}"><title>${esc(tip)}</title>${enFan(x, y, gira && marcado, fc, 17 / 11)}${conM(c.cero) ? `<text x="${x}" y="${y + 30}" text-anchor="middle" font-size="9" fill="#2BE0F0">${conM(c.cero).trim()}</text>` : ''}${c0 && c0 === c.cero ? `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#2BE0F0" stroke-width="2.5"/>` : ''}</g>`;
       });
       s += '</g>';

@@ -38,8 +38,8 @@ export const GV: VarGraf[] = [
   { id: 'tnodo', g: 'nodo', n: 'Temperatura del nodo', u: '°C', col: 'LecturasNodo5min.t_nodo_c', a: 'avg', amb: 'CKLP' },
   { id: 'bat', g: 'nodo', n: 'Batería del nodo PILOTO', u: '%', col: 'LecturasNodo5min.bateria_pct', a: 'avg', amb: 'K', ref: [[30, 'BATERIA_AVISO_PCT']] },
   { id: 'vel', g: 'inv', n: 'Velocidad de la correa', u: 'm/min', col: 'frec_prom_chz × TramosLinea.m_min_por_hz', a: 'avg', amb: 'T' },
-  { id: 'enc', g: 'est', n: 'Minutos ENCENDIDO', u: 'min', col: 'EstadoTramos.segmento = ENCENDIDO', a: 'sum', amb: 'CKLP' },
-  { id: 'evt', g: 'est', n: 'Minutos en EVENTO', u: 'min', col: 'EstadoTramos.segmento = EVENTO', a: 'sum', amb: 'CKLP' },
+  { id: 'enc', g: 'est', n: 'Minutos Activo', u: 'min', col: 'EstadoTramos.segmento = 1 (Activo)', a: 'sum', amb: 'CKLP' },
+  { id: 'evt', g: 'est', n: 'Minutos en EVENTO', u: 'min', col: 'EstadoTramos.segmento = 3 (Evento)', a: 'sum', amb: 'CKLP' },
   { id: 'cambios', g: 'est', n: 'Cambios de estado', u: 'n', col: 'CambiosEstado (conteo)', a: 'sum', amb: 'CKLP' },
   { id: 'm2', g: 'prod', n: 'm² de primera', u: 'm²', col: 'ProduccionTramoM2.m2_primera', a: 'sum', amb: 'LP' },
   { id: 'kwhtr', g: 'prod', n: 'Energía de los CEROS del tramo', u: 'kWh', col: 'ProduccionTramos.kwh', a: 'sum', amb: 'LP' },
@@ -73,7 +73,7 @@ export const GC: Cruce[] = [
   ['cost', 'Energía vs costo de la energía', ['kwh', 'cop'], 'P', 'Planta Cúcuta', 'd', 'kWh medidos × tarifa vigente (650 COP/kWh, estimada). Comparar con el contador para la cobertura.'],
   ['calor', 'Disipador vs temperatura del nodo', ['tdis', 'tnodo'], 'K', 'L1-C01', 'h', 'Calor dentro de la caja: si ambos suben a mediodía es el ambiente; si solo el disipador, es la carga del inversor.'],
   ['bat', 'Batería del PILOTO vs RSSI', ['bat', 'rssi'], 'K', 'L1-C01', 'h', 'Nodo PILOTO con batería: aviso al 30 % (BATERIA_AVISO_PCT); con señal débil el radio gasta más.'],
-  ['arr', 'Arranques vs ENCENDIDO y EVENTO', ['arr', 'enc', 'evt'], 'C', 'CERO-011', 'h', 'Arranques repetidos y tiempo en EVENTO (EstadoTramos) antes de un paro.'],
+  ['arr', 'Arranques vs Activo y Evento', ['arr', 'enc', 'evt'], 'C', 'CERO-011', 'h', 'Arranques repetidos y tiempo en EVENTO (EstadoTramos) antes de un paro.'],
 ];
 
 /** Aviso del boceto, con el mes real con datos (dd/mm → dd/mm) */

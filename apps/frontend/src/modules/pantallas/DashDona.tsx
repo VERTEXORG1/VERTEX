@@ -18,13 +18,13 @@ export function DashDona({ cero, r, d }: { cero: string | null; r: ResumenRespue
   // Lo del período elegido (GET /api/periodo/momento) sustituye al producto y al encendido de la consulta de resumen
   const { momento, seleccion } = useSeleccion();
   const mc = cero && momento ? momento.ceros.find((m) => m.codigo === cero) ?? null : null;
-  const estado = mc ? (mc.activoEnPeriodo ? 'ENCENDIDO' : 'APAGADO') : info?.estado ?? null;
+  const estado = mc ? (mc.activoEnPeriodo ? 'ACTIVO' : 'INACTIVO') : info?.estado ?? null;
   const sondas = info?.sondas ?? [];
   const sonda = sondas[0];
   const tituloSonda = sondas.length
     ? sondas.map((x) => `Sonda ${x.alias ?? '—'}${x.funcion ? ` · ${x.funcion}` : ''}${x.estado ? ` · ${x.estado}` : ''}`).join('\n')
     : 'Sin sonda asignada';
-  const colSonda = !estado ? 'var(--mute)' : estado === 'ENCENDIDO' ? DEST.ENCENDIDO[1] : estado === 'APAGADO' ? DEST.APAGADO[1] : DEST.EVENTO[1];
+  const colSonda = !estado ? 'var(--mute)' : estado === 'ACTIVO' ? DEST.ACTIVO[1] : estado === 'INACTIVO' ? DEST.INACTIVO[1] : DEST.EVENTO[1];
   // Solo la línea (la elegida en el árbol), sin caja ni puntos
   const numLinea = seleccion.linea ?? info?.linea ?? r?.ubicacion.linea ?? null;
   const linea = numLinea != null ? `Línea ${numLinea}` : r?.ubicacion.ubicacion_nombre ?? null;

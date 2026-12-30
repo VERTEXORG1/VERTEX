@@ -43,8 +43,8 @@ export type Operacion = 'avg' | 'max' | 'min' | 'sum' | 'last';
  *  mberr   LN5.modbus_errores n sum CKLP           tnodo  LN5.t_nodo_c °C avg CKLP
  *  bat     LN5.bateria_pct % avg K
  *  vel     LI5.frec_prom_chz/100 × TramosLinea.m_min_por_hz m/min avg T
- *  enc     minutos de EstadoTramos con segmento ENCENDIDO solapados al intervalo, sum CKLP
- *  evt     ídem segmento EVENTO, sum CKLP          cambios conteo de CambiosEstado.detectado_en, sum CKLP
+ *  enc     minutos de EstadoTramos con segmento 1 (Activo) solapados al intervalo, sum CKLP
+ *  evt     ídem segmento 3 (Evento), sum CKLP          cambios conteo de CambiosEstado.detectado_en, sum CKLP
  *  m2      ProduccionTramoM2.m2_primera repartido por ProduccionTramos (inicio_real–fin_real) proporcional al tiempo, sum LP
  *  kwhtr   ProduccionTramos.kwh, mismo reparto, sum LP
  *  kwhm2   kwhtr ÷ (m2_primera+m2_segunda+m2_rotura) del intervalo, avg LP

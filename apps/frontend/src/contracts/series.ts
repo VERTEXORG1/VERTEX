@@ -24,7 +24,7 @@ export interface SeriesRespuesta {
   eventos: { instante: string; fin: string | null; tipo: 'FALLA' | 'SOBRECARGA' | 'ALARMA' | 'REARME'; codigo_falla_id: number | null }[];
 }
 
-export type Estado = 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO';
+export type Estado = 'ACTIVO' | 'INACTIVO' | 'EVENTO' | 'MANTENIMIENTO';
 
 export interface ResumenRespuesta {
   cero: string;

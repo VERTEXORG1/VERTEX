@@ -4,6 +4,7 @@ GO
 
 -- ============================================================
 -- R__planta.calcular_resumen_diario_equipo.sql   (F07, resumen diario)
+-- ESTADOS (numero, V107): 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin senal.
 -- ESCRITA, SIN APLICAR. Requiere V075 no (solo lee); lee red.LecturasInversor5Min, bandeja.EventosInversor (FALLA/ALARMA), planta.BloquesEstado (clase 'T')
 -- y mantenimiento.Intervenciones (todo por equipo_num; sin MapaLlaves).
 -- Calculo del resumen diario por equipo para los dias UTC [@desde, @hasta] (@desde <= @hasta; maximo ~4000 dias).
@@ -57,9 +58,9 @@ ev AS (
 ),
 bl AS (
     SELECT d.fecha, t.equipo_num,
-           SUM(CASE WHEN t.segmento = 'ENCENDIDO' THEN s.seg ELSE 0 END) AS seg_enc,
-           SUM(CASE WHEN t.segmento = 'APAGADO'   THEN s.seg ELSE 0 END) AS seg_apa,
-           SUM(CASE WHEN t.segmento = 'EVENTO'    THEN s.seg ELSE 0 END) AS seg_eve
+           SUM(CASE WHEN t.segmento = 1 THEN s.seg ELSE 0 END) AS seg_enc,
+           SUM(CASE WHEN t.segmento = 2   THEN s.seg ELSE 0 END) AS seg_apa,
+           SUM(CASE WHEN t.segmento = 3    THEN s.seg ELSE 0 END) AS seg_eve
     FROM dias d
     JOIN planta.BloquesEstado t ON t.clase = 'T' AND t.inicio < DATEADD(DAY, 1, d.fecha) AND ISNULL(t.fin, SYSUTCDATETIME()) > d.fecha
     CROSS APPLY (SELECT DATEDIFF(SECOND,

@@ -20,9 +20,9 @@ const ARBOL: ArbolData = {
     { numero: 2, nombre: 'Línea 2', ceros: [cero(21, 'L2-C01')], tramos: tramos(10, {}) },
   ],
   fuera: [
-    { clave: 'BANCO_1', nombre: 'Banco 1', ceros: [cero(50, null, 'APAGADO')] },
+    { clave: 'BANCO_1', nombre: 'Banco 1', ceros: [cero(50, null, 'INACTIVO')] },
     { clave: 'BANCO_2', nombre: 'Banco 2', ceros: [] },
-    { clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(60, null, 'APAGADO')] },
+    { clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cero(60, null, 'INACTIVO')] },
   ],
 };
 

@@ -15,14 +15,14 @@ import type { TipoEquipo } from './seleccion';
 import { publicarMotores } from './motores';
 import { DEST } from './dashComun';
 
-const H = { ENCENDIDO: 100, APAGADO: 50, EVENTO: 10, MANTENIMIENTO: 4 };
+const H = { ACTIVO: 100, INACTIVO: 50, EVENTO: 10, MANTENIMIENTO: 4 };
 const RESUMEN: ResumenRespuesta = {
   cero: 'CERO-011', desde: '2026-07-01T05:00:00Z', hasta: '2026-08-01T05:00:00Z', primer_dato: '2026-07-02T10:00:00Z', horas: H,
   ciclos: [{ numero: 1, romano: 'I', inicio: '2026-07-02T10:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H }],
-  info: { estado: 'ENCENDIDO', producto: 'Esmalte blanco', lote: 'L-1', linea: 1, caja_codigo: 'L1-C01', doble: true, inversores: [], caja_num: 1, sondas: [{ alias: 'S1', estado: 'OK', funcion: 'MOTOR', desde: '2026-07-01T00:00:00Z' }] },
+  info: { estado: 'ACTIVO', producto: 'Esmalte blanco', lote: 'L-1', linea: 1, caja_codigo: 'L1-C01', doble: true, inversores: [], caja_num: 1, sondas: [{ alias: 'S1', estado: 'OK', funcion: 'MOTOR', desde: '2026-07-01T00:00:00Z' }] },
   bloques: [
-    { n: 1, estado: 'APAGADO', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-02T12:30:00Z', minutos: 150 },
-    { n: 2, estado: 'ENCENDIDO', inicio: '2026-07-02T12:30:00Z', fin: '2026-07-02T20:30:00Z', minutos: 480 },
+    { n: 1, estado: 'INACTIVO', inicio: '2026-07-02T10:00:00Z', fin: '2026-07-02T12:30:00Z', minutos: 150 },
+    { n: 2, estado: 'ACTIVO', inicio: '2026-07-02T12:30:00Z', fin: '2026-07-02T20:30:00Z', minutos: 480 },
   ],
   bloques_total: 2,
   ubicacion: { ubicacion_codigo: null, ubicacion_nombre: null, linea: 1, caja_codigo: 'L1-C01', caja_posicion: 1 },
@@ -122,7 +122,7 @@ function Montaje({ inicial, arbol = ARBOL, linea = null, banco = null, equipo, p
 let llamadas: string[];
 let conLinea = false;
 let custom: ResumenRespuesta | null = null;
-const LINEA: NonNullable<ResumenRespuesta['linea_tiempo']> = [['APAGADO', 0, 5000], ['EVENTO', 5000, 5005], ['ENCENDIDO', 5005, 20000], ['APAGADO', 20000, 20001], ['ENCENDIDO', 20001, 43000], ['MANTENIMIENTO', 43000, 44640]];
+const LINEA: NonNullable<ResumenRespuesta['linea_tiempo']> = [['INACTIVO', 0, 5000], ['EVENTO', 5000, 5005], ['ACTIVO', 5005, 20000], ['INACTIVO', 20000, 20001], ['ACTIVO', 20001, 43000], ['MANTENIMIENTO', 43000, 44640]];
 beforeEach(() => {
   llamadas = [];
   conLinea = false;
@@ -168,15 +168,15 @@ describe('pestaña Dashboard', () => {
     mantenimientos: [{ inicio: '2026-07-04T05:00:00Z', fin: '2026-07-05T05:00:00Z' }],
     previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-07-05T05:00:00Z', horas: { ...H, MANTENIMIENTO: 24 } },
     ciclos: [{ ...RESUMEN.ciclos[0], numero: 1, romano: 'I', inicio: '2026-07-05T05:00:00Z', fin: '2026-07-31T05:00:00Z', completo: false }],
-    linea_tiempo: [['ENCENDIDO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ENCENDIDO', 5760, 20000], ['EVENTO', 20000, 20300], ['APAGADO', 20300, 43200]],
+    linea_tiempo: [['ACTIVO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ACTIVO', 5760, 20000], ['EVENTO', 20000, 20300], ['INACTIVO', 20300, 43200]],
   } as typeof RESUMEN;
 
   it('un solo aro cortado por mes: julio y agosto, estados agrupados y nombres por fuera', async () => {
-    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-08-11T05:00:00Z', ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-11T05:00:00Z', horas: H }, linea_tiempo: [['ENCENDIDO', 0, 30000], ['EVENTO', 30000, 30005], ['ENCENDIDO', 30005, 59040]] });
+    await montarCon({ ...RESUMEN, desde: '2026-07-01T05:00:00Z', hasta: '2026-08-11T05:00:00Z', ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-11T05:00:00Z', horas: H }, linea_tiempo: [['ACTIVO', 0, 30000], ['EVENTO', 30000, 30005], ['ACTIVO', 30005, 59040]] });
     const meses = Array.from(document.querySelectorAll('[data-pieza="mes"]'));
     expect(meses.map((m) => m.getAttribute('data-mes'))).toEqual(['2026-07', '2026-08']);
     expect(meses[0].querySelectorAll('path')).toHaveLength(2);
-    expect(meses[0].querySelector('title')!.textContent).toMatch(/^Julio 2026 · Encendido .* h, Apagado 0 h, Evento 0,1 h$/);
+    expect(meses[0].querySelector('title')!.textContent).toMatch(/^Julio 2026 · Activo .* h, Inactivo 0 h, Evento 0,1 h$/);
     expect(document.querySelectorAll('[data-corte]')).toHaveLength(1);
     expect(document.querySelector('[data-inicio] title')!.textContent).toMatch(/^Inicio: 0?1\/0?7\/2026$/);
     expect(Array.from(document.querySelectorAll('svg[role="img"] text[class*="dbmes"]')).map((x) => x.textContent)).toEqual(['Julio', 'Agosto']);
@@ -185,7 +185,7 @@ describe('pestaña Dashboard', () => {
   });
 
   it('con solo julio no hay cortes, solo la línea de inicio, y se escribe «Julio»', async () => {
-    await montarCon({ ...RESUMEN, ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-01T05:00:00Z', horas: H }, linea_tiempo: [['ENCENDIDO', 0, 44640]] });
+    await montarCon({ ...RESUMEN, ciclos: [], previo: { inicio: '2026-07-01T05:00:00Z', fin: '2026-08-01T05:00:00Z', horas: H }, linea_tiempo: [['ACTIVO', 0, 44640]] });
     expect(document.querySelectorAll('[data-corte]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-inicio]')).toHaveLength(1);
     expect(Array.from(document.querySelectorAll('text[class*="dbmes"]')).map((x) => x.textContent)).toEqual(['Julio']);
@@ -193,7 +193,7 @@ describe('pestaña Dashboard', () => {
 
   it('«Todo»: el inicio cae en 270°, el mantenimiento es una pieza naranja con su raya y las fechas a los lados', async () => {
     await montarCon(CON_MTTO);
-    const [[a]] = porciones(DEST.ENCENDIDO[1]);
+    const [[a]] = porciones(DEST.ACTIVO[1]);
     expect(Math.abs(a - 270 - 0.8)).toBeLessThan(0.1);
     const mt = porciones(DEST.MANTENIMIENTO[1]);
     expect(mt).toHaveLength(1);
@@ -210,7 +210,7 @@ describe('pestaña Dashboard', () => {
     await montarCon({ ...CON_MTTO,
       mantenimientos: [...CON_MTTO.mantenimientos!, { inicio: '2026-07-18T05:00:00Z', fin: '2026-07-19T05:00:00Z' }],
       ciclos: [{ ...CON_MTTO.ciclos[0], fin: '2026-07-19T05:00:00Z', completo: true }, { ...CON_MTTO.ciclos[0], numero: 2, romano: 'II', inicio: '2026-07-19T05:00:00Z' }],
-      linea_tiempo: [['ENCENDIDO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ENCENDIDO', 5760, 24480], ['MANTENIMIENTO', 24480, 25920], ['APAGADO', 25920, 43200]] } as typeof RESUMEN);
+      linea_tiempo: [['ACTIVO', 0, 4320], ['MANTENIMIENTO', 4320, 5760], ['ACTIVO', 5760, 24480], ['MANTENIMIENTO', 24480, 25920], ['INACTIVO', 25920, 43200]] } as typeof RESUMEN);
     const dona = screen.getByRole('img', { name: /Ciclos entre mantenimientos/ });
     const rom = Array.from(dona.querySelectorAll('text[class*="dbrom"]'));
     expect(rom.map((x) => x.textContent)).toEqual(['I', 'II']);
@@ -224,7 +224,7 @@ describe('pestaña Dashboard', () => {
     expect(Math.abs(Math.sin(((giro(rom[0]) - (f[0] + f[2]) / 2) * Math.PI) / 90))).toBeLessThan(0.01);
     fireEvent.click(screen.getByRole('button', { name: 'I' }));
     await waitFor(() => expect(dona.querySelector('[data-pieza][data-ciclo]')).toBeNull());
-    expect(Math.abs(porciones(DEST.ENCENDIDO[1])[0][0] - 270)).toBeLessThan(0.1);
+    expect(Math.abs(porciones(DEST.ACTIVO[1])[0][0] - 270)).toBeLessThan(0.1);
     const [[a, b]] = porciones(DEST.MANTENIMIENTO[1]);
     expect(a).toBeLessThan(270);
     expect(Math.abs(b - 270)).toBeLessThan(0.1);
@@ -273,7 +273,7 @@ describe('pestaña Dashboard', () => {
     await waitFor(() => expect(screen.getByText('Barniz mate')).toBeTruthy());
     expect(screen.queryByText('Esmalte blanco')).toBeNull();
     const estado = screen.getAllByText('Estado')[0].parentElement?.textContent ?? '';
-    expect(estado).toContain('Encendido');
+    expect(estado).toContain('Activo');
     expect(estado).not.toContain('h en marcha');
   });
 
@@ -473,7 +473,7 @@ describe('pestaña Dashboard', () => {
       { numero: 1, romano: 'I', inicio: '2026-07-15T05:00:00Z', fin: '2026-07-20T05:00:00Z', completo: true, horas: H },
       { numero: 2, romano: 'II', inicio: '2026-07-20T05:00:00Z', fin: '2026-08-01T05:00:00Z', completo: false, horas: H },
     ], mantenimientos: [{ inicio: '2026-07-13T15:00:00Z', fin: '2026-07-15T05:00:00Z' }],
-    linea_tiempo: [['APAGADO', 0, 1500], ['ENCENDIDO', 1500, 18000], ['MANTENIMIENTO', 18000, 20000], ['ENCENDIDO', 20000, 44640]] };
+    linea_tiempo: [['INACTIVO', 0, 1500], ['ACTIVO', 1500, 18000], ['MANTENIMIENTO', 18000, 20000], ['ACTIVO', 20000, 44640]] };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/series') ? SERIE : dos) }) as Response));
     render(<Montaje inicial="CERO-011" />);
     await screen.findByText('Esmalte blanco');

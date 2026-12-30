@@ -4,6 +4,7 @@ GO
 
 -- ============================================================
 -- R__graficas.obtener_series_grafica.sql  (F07, esquema v2; version v2 de dbo.sp_vx_graficas_series, contrato apps/frontend/src/contracts/graficas.ts)
+-- ESTADOS (numero, V107): 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin senal.
 -- Misma firma y mismo resultado largo (t, var_id, valor) que la vieja. @ambito C,K,L,P,T; @objeto = codigo como lo lista sp_vx_graficas_objetos;
 --   @variables = ids separados por coma; @desde / @hasta UTC (hasta exclusivo); @agr '5','h','d' (dia Colombia = UTC-5). Errores 50400 / 50404 igual.
 -- CAMBIOS v2 (guid -> numero; ningun parametro cambia de tipo):
@@ -293,10 +294,10 @@ BEGIN
         OPTION (RECOMPILE);
     END
 
-    -- ---------- estados (BloquesEstado clase 'T'): minutos ENCENDIDO / EVENTO ----------
+    -- ---------- estados (BloquesEstado clase 'T'): minutos en estado 1 (Activo) / 3 (Evento) ----------
     IF EXISTS (SELECT 1 FROM @vars WHERE var_id IN ('enc', 'evt'))
     BEGIN
-        DECLARE @seg TABLE (equipo_num SMALLINT NOT NULL, ini DATETIME2(3) NOT NULL, fin DATETIME2(3) NOT NULL, segmento VARCHAR(20) NOT NULL);
+        DECLARE @seg TABLE (equipo_num SMALLINT NOT NULL, ini DATETIME2(3) NOT NULL, fin DATETIME2(3) NOT NULL, segmento TINYINT NOT NULL);
         INSERT @seg (equipo_num, ini, fin, segmento)
         SELECT s.equipo_num, s.inicio, ISNULL(s.fin, @hasta), s.segmento
         FROM planta.BloquesEstado s
@@ -311,7 +312,7 @@ BEGIN
 
         INSERT @res (t, var_id, valor)
         SELECT i.t0, v.var_id,
-               CASE WHEN SUM(m.minutos) > 0 THEN SUM(CASE WHEN m.segmento = CASE v.var_id WHEN 'enc' THEN 'ENCENDIDO' ELSE 'EVENTO' END THEN m.minutos ELSE 0 END) END
+               CASE WHEN SUM(m.minutos) > 0 THEN SUM(CASE WHEN m.segmento = CASE v.var_id WHEN 'enc' THEN 1 ELSE 3 END THEN m.minutos ELSE 0 END) END
         FROM @int i
         JOIN (SELECT s.segmento, s.ini, s.fin FROM @seg s) sg ON sg.ini < i.t1 AND sg.fin > i.t0
         CROSS APPLY (SELECT DATEDIFF(SECOND,

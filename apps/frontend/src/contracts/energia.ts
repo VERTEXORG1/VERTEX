@@ -29,7 +29,7 @@ export interface EquipoEnergia {
   linea: number | null;
   /** Σ LecturasInversor5min.energia_wh / 1000 del equipo en el período (energia.energia_equipos_sistema); null si no hay corriente minada */
   kwh: number | null;
-  /** Horas encendido en el período (Σ seg_marcha / 3600); null sin dato. Opcional: el backend lo añade */
+  /** Horas activo en el período (Σ seg_marcha / 3600); null sin dato. Opcional: el backend lo añade */
   horas?: number | null;
   /** Aporte por línea (un tramo/CERO puede haber pasado por varias); vacío o ausente → se usa `linea`/`kwh` */
   porLinea?: { linea: number; kwh: number | null; horas: number | null }[];

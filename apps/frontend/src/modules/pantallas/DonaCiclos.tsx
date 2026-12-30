@@ -8,7 +8,7 @@ type Ciclo = ResumenRespuesta['ciclos'][number];
 const f2 = (n: number) => Math.round(n * 100) / 100;
 const INI = 270, CX = 100, RO = 97, RI = 77, HUECO = 76, GAP = 0.8, BOG = 5 * 3600000, AZUL = '#2BE0F0';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const SIN_HORAS: Horas = { ENCENDIDO: 0, APAGADO: 0, EVENTO: 0, MANTENIMIENTO: 0 };
+const SIN_HORAS: Horas = { ACTIVO: 0, INACTIVO: 0, EVENTO: 0, MANTENIMIENTO: 0 };
 const f1 = (x: number) => x.toLocaleString('es-CO', { maximumFractionDigits: 1 });
 const pt = (r: number, a: number): [number, number] => { const q = (a * Math.PI) / 180; return [CX + r * Math.sin(q), CX - r * Math.cos(q)]; };
 const sec = (r1: number, r2: number, a0: number, a1: number) => {
@@ -19,7 +19,7 @@ const sec = (r1: number, r2: number, a0: number, a1: number) => {
 /** Nombre del mes que cabe en `grados` por fuera del aro (letra de 11): entero, tres letras o nada */
 const nombreMes = (mo: number, grados: number) => [MESES[mo], MESES[mo].slice(0, 3)].find((t) => t.length * 3.6 + 2 <= grados) ?? null;
 /** Horas reales de cada estado para el globo (el mantenimiento solo si lo hay) */
-const textoHoras = (h: Horas) => (['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'] as Estado[]).filter((e) => e !== 'MANTENIMIENTO' || h[e] > 0).map((e) => `${DEST[e][0]} ${f1(h[e])} h`).join(', ');
+const textoHoras = (h: Horas) => (['ACTIVO', 'INACTIVO', 'EVENTO', 'MANTENIMIENTO'] as Estado[]).filter((e) => e !== 'MANTENIMIENTO' || h[e] > 0).map((e) => `${DEST[e][0]} ${f1(h[e])} h`).join(', ');
 
 /**
  * Dona del Dashboard (SVG puro): un solo aro cortado por mes (meses de Colombia), con los estados agrupados dentro de cada mes.

@@ -107,7 +107,7 @@ function Trazo({ s, rango, det, w, h, bloques }: { s: SeriesRespuesta; rango: { 
                 </g>
               );
             }
-            if (x.estado === 'APAGADO' && !nodo) return <path key={i} d={`M${f1(x0)} ${bot - 2}h${f1(wd)}`} className={styles.dbapg} />;
+            if (x.estado === 'INACTIVO' && !nodo) return <path key={i} d={`M${f1(x0)} ${bot - 2}h${f1(wd)}`} className={styles.dbapg} />;
             return null;
           })}
           {dias.map((q, k) => <path key={`l${k}`} d={`M${f1(q.x)} ${top}V${bot + 4}`} className={styles.dbgl} />)}
@@ -188,7 +188,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
       <div className={styles.dbtley}>
         {s ? (
           <>
-            <span title={`${intTxt} por punto${nodo ? '' : ', solo con el motor encendido'}`}><i className={styles.ln} style={{ background: 'var(--dat)' }} />{s.agregacion === 'min' ? 'Mínimo' : 'Máximo'}</span>
+            <span title={`${intTxt} por punto${nodo ? '' : ', solo con el motor activo'}`}><i className={styles.ln} style={{ background: 'var(--dat)' }} />{s.agregacion === 'min' ? 'Mínimo' : 'Máximo'}</span>
             <span title={nodo ? 'Señal débil (Red y nodos)' : 'UmbralesInversor'}><i className={`${styles.ln} ${styles.dash}`} />{nodo ? 'Señal débil' : 'Nominal'} {fx(ref, rdec)}{ref !== null ? ` ${def.u}` : ''}</span>
             {nEp > 0 && <span><i className={styles.pt} />{nEp} episodio{nEp > 1 ? 's' : ''}</span>}
           </>

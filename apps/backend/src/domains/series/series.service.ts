@@ -159,8 +159,8 @@ export async function leerSerie(q: Record<string, unknown>) {
 
 /* ---------- linea de tiempo de estados ---------- */
 
-export type EstadoCero = 'ENCENDIDO' | 'APAGADO' | 'EVENTO' | 'MANTENIMIENTO';
-export const ORDEN_ESTADOS: EstadoCero[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'];
+export type EstadoCero = 'ACTIVO' | 'INACTIVO' | 'EVENTO' | 'MANTENIMIENTO';
+export const ORDEN_ESTADOS: EstadoCero[] = ['ACTIVO', 'INACTIVO', 'EVENTO', 'MANTENIMIENTO'];
 /** `variables`: solo en EVENTO, las que lo causaron */
 export interface Bloque { estado: EstadoCero; inicio: Date; fin: Date; variables?: string[] }
 
@@ -178,7 +178,7 @@ const recorta = (xs: { inicio: Date; fin: Date | null }[], a: number, b: number,
 
 /**
  * Estado de cada instante de [desde, hasta): MANTENIMIENTO (retiro→regreso) pesa mas que EVENTO
- * (falla/sobrecarga con su fin, o 5 min), este mas que ENCENDIDO (sesion de marcha) y el resto es APAGADO.
+ * (falla/sobrecarga con su fin, o 5 min), este mas que ACTIVO (sesion de marcha) y el resto es INACTIVO.
  * Bloques contiguos del mismo estado se funden.
  */
 export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIntervalo[], mtto: repo.FilaIntervalo[], eventos: repo.FilaEvento[]): Bloque[] {
@@ -198,7 +198,7 @@ export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIn
   const out: Bloque[] = [];
   for (let i = 0; i < puntos.length - 1; i++) {
     const t = puntos[i];
-    const estado: EstadoCero = dentro(mtIv, t) ? 'MANTENIMIENTO' : dentro(evIv, t) ? 'EVENTO' : dentro(sesIv, t) ? 'ENCENDIDO' : 'APAGADO';
+    const estado: EstadoCero = dentro(mtIv, t) ? 'MANTENIMIENTO' : dentro(evIv, t) ? 'EVENTO' : dentro(sesIv, t) ? 'ACTIVO' : 'INACTIVO';
     const ult = out[out.length - 1];
     if (ult && ult.estado === estado) ult.fin = new Date(puntos[i + 1]);
     else out.push({ estado, inicio: new Date(t), fin: new Date(puntos[i + 1]) });
@@ -210,7 +210,7 @@ export function construirBloques(desde: Date, hasta: Date, sesiones: repo.FilaIn
 }
 
 export function horasPorEstado(bloques: Bloque[]) {
-  const h: Record<EstadoCero, number> = { ENCENDIDO: 0, APAGADO: 0, EVENTO: 0, MANTENIMIENTO: 0 };
+  const h: Record<EstadoCero, number> = { ACTIVO: 0, INACTIVO: 0, EVENTO: 0, MANTENIMIENTO: 0 };
   for (const x of bloques) h[x.estado] += (x.fin.getTime() - x.inicio.getTime()) / 3_600_000;
   for (const k of ORDEN_ESTADOS) h[k] = Math.round(h[k] * 100) / 100;
   return h;
@@ -226,7 +226,7 @@ export function construirLineaTiempo(desde: Date, bloques: Bloque[]): [EstadoCer
     const a = Math.round((x.inicio.getTime() - d0) / MIN);
     let b = Math.round((x.fin.getTime() - d0) / MIN);
     if (a === b) {
-      if (x.estado === 'ENCENDIDO' || x.estado === 'APAGADO') continue;
+      if (x.estado === 'ACTIVO' || x.estado === 'INACTIVO') continue;
       b = a + 1;
     }
     out.push(x.variables ? [x.estado, a, b, x.variables] : [x.estado, a, b]);
@@ -243,7 +243,7 @@ const romano = (n: number) => {
 /**
  * Ciclos que marcan los mantenimientos: solo lleva número el ciclo que abre un corte (fin de mantenimiento) dentro del rango
  * (>= desde y < hasta), I, II… desde el primero del rango. El tramo anterior al primer corte (o todo el rango si no hay cortes) es `previo`:
- * arranca siempre en `desde`, aunque el CERO aún no tuviera datos (ese tiempo cuenta como APAGADO).
+ * arranca siempre en `desde`, aunque el CERO aún no tuviera datos (ese tiempo cuenta como INACTIVO).
  */
 export function construirCiclos(desde: Date, hasta: Date, cortes: Date[]) {
   const marcas = [...new Set(cortes.map((c) => c.getTime()))].sort((x, y) => x - y);

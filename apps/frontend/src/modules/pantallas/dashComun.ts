@@ -1,13 +1,13 @@
 import type { Estado, VariableSerie } from '../../contracts/series';
 
 export const DEST: Record<Estado, [string, string]> = {
-  ENCENDIDO: ['Encendido', '#5FE29A'],
-  APAGADO: ['Apagado', '#7D959B'],
+  ACTIVO: ['Activo', '#5FE29A'],
+  INACTIVO: ['Inactivo', '#7D959B'],
   EVENTO: ['Evento', '#FF1236'],
   MANTENIMIENTO: ['Mantenimiento', '#FF8A4C'],
 };
-export const DORD: Estado[] = ['ENCENDIDO', 'APAGADO', 'EVENTO', 'MANTENIMIENTO'];
-export const DCORTO: Record<Estado, string> = { ENCENDIDO: 'Encend.', APAGADO: 'Apagado', EVENTO: 'Evento', MANTENIMIENTO: 'Mtto.' };
+export const DORD: Estado[] = ['ACTIVO', 'INACTIVO', 'EVENTO', 'MANTENIMIENTO'];
+export const DCORTO: Record<Estado, string> = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', EVENTO: 'Evento', MANTENIMIENTO: 'Mtto.' };
 export const DUNI: Record<'h' | 'd' | 's' | 'm', [string, string, number]> = {
   h: ['Horas', 'h', 1],
   d: ['Días', 'd', 24],

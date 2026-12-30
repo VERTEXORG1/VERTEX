@@ -3,6 +3,7 @@ SET ANSI_NULLS ON;
 GO
 -- ============================================================
 -- R__planta.resumen_estados.sql  (F07, esquema v2; version de R__sp_vx_resumen_estados.sql; alimenta el Dashboard)
+-- ESTADOS (numero, V107): 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin senal.
 -- ESCRITA, SIN APLICAR. Minutos por estado (ENCENDIDO / APAGADO / EVENTO / SIN_SENAL / MANTENIMIENTO) de un equipo en un periodo, calculados desde las lecturas.
 -- MISMA LOGICA (registro = instante; el tiempo hasta el siguiente registro se asigna al primero; hueco > TOLERANCIA_HUECO_MIN = SIN_SENAL sin reiniciar el ciclo;
 -- MANTENIMIENTO solo donde una intervencion cubre el tramo y el ciclo se reinicia con reinicia_ciclo = 1; corriente 0 = CORRIENTE_MOTOR <= CORRIENTE_CERO_MAX o, sin
@@ -107,7 +108,7 @@ BEGIN
                CAST(NULL AS DATETIME2(3)) AS historia_desde,
                CAST(NULL AS DATETIME2(3)) AS primer_registro, CAST(NULL AS DATETIME2(3)) AS ultimo_registro,
                0.0 AS min_encendido, 0.0 AS min_apagado, 0.0 AS min_evento, 0.0 AS min_mantenimiento,
-               CAST(NULL AS VARCHAR(15)) AS estado_actual, 0 AS registros_sin_corriente_ni_estado, 0.0 AS min_sin_senal;
+               CAST(NULL AS TINYINT) AS estado_actual, 0 AS registros_sin_corriente_ni_estado, 0.0 AS min_sin_senal;
         RETURN;
     END
 
@@ -203,7 +204,7 @@ BEGIN
         reg_enc_marca   INT NOT NULL,
         marcas_ciclo    INT NOT NULL,
         en_evento       BIT NOT NULL,
-        segmento        VARCHAR(15) NULL,
+        segmento        TINYINT NULL,
         regla           VARCHAR(60) NULL
     );
 
@@ -244,12 +245,12 @@ BEGIN
     )
     INSERT INTO #c (event_time, fin, ciclo, encendido, sin_dato, marca, hueco, reg_enc, reg_enc_marca, marcas_ciclo, en_evento, segmento, regla)
     SELECT event_time, fin, ciclo, encendido, sin_dato, marca, hueco, reg_enc, reg_enc_marca, marcas_ciclo, en_evento,
-           CASE WHEN mant = 1         THEN 'MANTENIMIENTO'
-                WHEN hueco = 1        THEN 'SIN_SENAL'
-                WHEN en_evento = 1    THEN 'EVENTO'
-                WHEN encendido = 1    THEN 'ENCENDIDO'
-                WHEN marcas_ciclo > 0 THEN 'EVENTO'
-                ELSE 'APAGADO' END,
+           CASE WHEN mant = 1         THEN 4
+                WHEN hueco = 1        THEN 5
+                WHEN en_evento = 1    THEN 3
+                WHEN encendido = 1    THEN 1
+                WHEN marcas_ciclo > 0 THEN 3
+                ELSE 2 END,
            CASE WHEN mant = 1         THEN '1a mantenimiento registrado'
                 WHEN hueco = 1        THEN '1 sin senal'
                 WHEN en_evento = 1    THEN '3 ciclo en estado de evento'
@@ -267,7 +268,7 @@ BEGIN
                    AND ((i.alcance = 'PLANTA' AND i.planta_num = @planta_num)
                         OR EXISTS (SELECT 1 FROM #ub u WHERE i.caja_num = u.caja_num OR (i.alcance = 'SISTEMA' AND i.sistema_id = u.sistema_id)))
                  ORDER BY i.inicio) q
-    WHERE c.segmento = 'SIN_SENAL' AND c.regla = '1 sin senal';
+    WHERE c.segmento = 5 AND c.regla = '1 sin senal';
 
     CREATE TABLE #t (
         bloque     INT NOT NULL,
@@ -276,7 +277,7 @@ BEGIN
         a          DATETIME2(3) NOT NULL,
         b          DATETIME2(3) NOT NULL,
         en_periodo BIT NOT NULL,
-        segmento   VARCHAR(15) NOT NULL,
+        segmento   TINYINT NOT NULL,
         regla      VARCHAR(60) NOT NULL,
         ciclo      INT NOT NULL,
         marca      BIT NOT NULL,
@@ -308,13 +309,13 @@ BEGIN
         @historia      AS historia_desde,
         @primero       AS primer_registro,
         @ultimo        AS ultimo_registro,
-        ISNULL(SUM(CASE WHEN segmento = 'ENCENDIDO'     THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_encendido,
-        ISNULL(SUM(CASE WHEN segmento = 'APAGADO'       THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_apagado,
-        ISNULL(SUM(CASE WHEN segmento = 'EVENTO'        THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_evento,
-        ISNULL(SUM(CASE WHEN segmento = 'MANTENIMIENTO' THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_mantenimiento,
+        ISNULL(SUM(CASE WHEN segmento = 1     THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_encendido,
+        ISNULL(SUM(CASE WHEN segmento = 2       THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_apagado,
+        ISNULL(SUM(CASE WHEN segmento = 3        THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_evento,
+        ISNULL(SUM(CASE WHEN segmento = 4 THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_mantenimiento,
         (SELECT TOP 1 segmento FROM #c WHERE event_time <= @hasta ORDER BY event_time DESC) AS estado_actual,
         (SELECT COUNT(*) FROM #c WHERE sin_dato = 1 AND event_time >= @desde AND event_time <= @hasta) AS registros_sin_corriente_ni_estado,
-        ISNULL(SUM(CASE WHEN segmento = 'SIN_SENAL'     THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_sin_senal
+        ISNULL(SUM(CASE WHEN segmento = 5     THEN DATEDIFF_BIG(SECOND, a, b) END), 0) / 60.0 AS min_sin_senal
     FROM #t
     WHERE en_periodo = 1;
 
@@ -340,7 +341,7 @@ BEGIN
     SELECT event_time AS inicio, fin,
            DATEDIFF_BIG(SECOND, event_time, fin) / 60.0 AS duracion_min
     FROM #c
-    WHERE segmento = 'MANTENIMIENTO' AND fin > @desde AND event_time < @hasta
+    WHERE segmento = 4 AND fin > @desde AND event_time < @hasta
     ORDER BY event_time;
 
     -- ---------------- 4) Bloques (opcional) ----------------
@@ -369,11 +370,11 @@ BEGIN
                MIN(event_time)                        AS inicio,
                MAX(fin)                               AS fin,
                CAST(CASE WHEN EXISTS (SELECT 1 FROM #c x WHERE x.ciclo > #t.ciclo) THEN 1 ELSE 0 END AS BIT) AS completo,
-               ISNULL(SUM(CASE WHEN segmento = 'ENCENDIDO'     THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_encendido,
-               ISNULL(SUM(CASE WHEN segmento = 'APAGADO'       THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_apagado,
-               ISNULL(SUM(CASE WHEN segmento = 'EVENTO'        THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_evento,
-               ISNULL(SUM(CASE WHEN segmento = 'MANTENIMIENTO' THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_mantenimiento,
-               ISNULL(SUM(CASE WHEN segmento = 'SIN_SENAL'     THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_sin_senal
+               ISNULL(SUM(CASE WHEN segmento = 1     THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_encendido,
+               ISNULL(SUM(CASE WHEN segmento = 2       THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_apagado,
+               ISNULL(SUM(CASE WHEN segmento = 3        THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_evento,
+               ISNULL(SUM(CASE WHEN segmento = 4 THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_mantenimiento,
+               ISNULL(SUM(CASE WHEN segmento = 5     THEN DATEDIFF_BIG(SECOND, event_time, fin) END), 0) / 60.0 AS min_sin_senal
         FROM #t
         WHERE ciclo BETWEEN @ciclo_min AND @ciclo_max
         GROUP BY ciclo

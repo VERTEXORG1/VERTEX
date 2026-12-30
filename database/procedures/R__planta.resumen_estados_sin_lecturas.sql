@@ -4,6 +4,7 @@ GO
 
 -- ============================================================
 -- R__planta.resumen_estados_sin_lecturas.sql   (F07, esquema v2; version v2 de dbo.sp_vx_resumen_estados_sin_lecturas, V044)
+-- ESTADOS (numero, V107): 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin senal.
 -- Auxiliar de sp_vx_resumen_estados(_cache): el equipo NO tiene lecturas de CORRIENTE_MOTOR / ESTADO_MOTOR pero se pidio [@desde, @hasta].
 -- Misma logica y MISMOS conjuntos y columnas que la version vieja (1 resumen, 2 ciclos, 3 mantenimientos, 4 bloques si @detalle, 5 y 6 si @ciclos).
 -- CAMBIO DE FIRMA: @equipo_id UNIQUEIDENTIFIER -> @equipo_num SMALLINT (planta.Equipos.equipo_num). @equipo_codigo se conserva (solo rotula).
@@ -52,17 +53,17 @@ BEGIN
       AND ISNULL(i.fecha_fin, i.fecha_inicio) > @desde
       AND ISNULL(i.fecha_fin, i.fecha_inicio) <= @hasta;
 
-    -- Tramos: mantenimiento y los huecos entre ellos (APAGADO)
-    DECLARE @b TABLE (inicio DATETIME2(3) NOT NULL PRIMARY KEY, fin DATETIME2(3) NOT NULL, segmento VARCHAR(15) NOT NULL, regla VARCHAR(60) NOT NULL, ciclo INT NOT NULL);
+    -- Tramos: mantenimiento y los huecos entre ellos (2 Inactivo)
+    DECLARE @b TABLE (inicio DATETIME2(3) NOT NULL PRIMARY KEY, fin DATETIME2(3) NOT NULL, segmento TINYINT NOT NULL, regla VARCHAR(60) NOT NULL, ciclo INT NOT NULL);
     INSERT INTO @b (inicio, fin, segmento, regla, ciclo)
     SELECT t.inicio, t.fin, t.segmento, t.regla,
            1 + (SELECT COUNT(*) FROM @k k WHERE k.corte <= t.inicio)
     FROM (
-        SELECT ini AS inicio, fin, CAST('MANTENIMIENTO' AS VARCHAR(15)) AS segmento, CAST('1a mantenimiento registrado' AS VARCHAR(60)) AS regla FROM @mm
+        SELECT ini AS inicio, fin, CAST(4 AS TINYINT) AS segmento, CAST('1a mantenimiento registrado' AS VARCHAR(60)) AS regla FROM @mm
         UNION ALL
-        SELECT ISNULL(LAG(fin) OVER (ORDER BY ini), @desde), ini, 'APAGADO', '4d sin lecturas: apagado' FROM @mm
+        SELECT ISNULL(LAG(fin) OVER (ORDER BY ini), @desde), ini, 2, '4d sin lecturas: apagado' FROM @mm
         UNION ALL
-        SELECT ISNULL((SELECT MAX(fin) FROM @mm), @desde), @hasta, 'APAGADO', '4d sin lecturas: apagado'
+        SELECT ISNULL((SELECT MAX(fin) FROM @mm), @desde), @hasta, 2, '4d sin lecturas: apagado'
     ) t
     WHERE t.fin > t.inicio;
 
@@ -70,9 +71,9 @@ BEGIN
     SELECT @equipo_codigo AS equipo_codigo, @desde AS desde, @hasta AS hasta, @desde AS historia_desde,
            CAST(NULL AS DATETIME2(3)) AS primer_registro, CAST(NULL AS DATETIME2(3)) AS ultimo_registro,
            0.0 AS min_encendido,
-           ISNULL(SUM(CASE WHEN segmento = 'APAGADO'       THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_apagado,
+           ISNULL(SUM(CASE WHEN segmento = 2       THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_apagado,
            0.0 AS min_evento,
-           ISNULL(SUM(CASE WHEN segmento = 'MANTENIMIENTO' THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_mantenimiento,
+           ISNULL(SUM(CASE WHEN segmento = 4 THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_mantenimiento,
            (SELECT TOP (1) segmento FROM @b ORDER BY inicio DESC) AS estado_actual,
            0 AS registros_sin_corriente_ni_estado, 0.0 AS min_sin_senal
     FROM @b;
@@ -85,7 +86,7 @@ BEGIN
 
     -- 3) Mantenimientos del periodo
     SELECT inicio, fin, DATEDIFF_BIG(SECOND, inicio, fin) / 60.0 AS duracion_min
-    FROM @b WHERE segmento = 'MANTENIMIENTO' ORDER BY inicio;
+    FROM @b WHERE segmento = 4 ORDER BY inicio;
 
     -- 4) Bloques
     IF @detalle = 1
@@ -98,9 +99,9 @@ BEGIN
         SELECT ciclo, MIN(inicio) AS inicio, MAX(fin) AS fin,
                CAST(CASE WHEN ciclo < (SELECT MAX(ciclo) FROM @b) THEN 1 ELSE 0 END AS BIT) AS completo,
                0.0 AS min_encendido,
-               ISNULL(SUM(CASE WHEN segmento = 'APAGADO'       THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_apagado,
+               ISNULL(SUM(CASE WHEN segmento = 2       THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_apagado,
                0.0 AS min_evento,
-               ISNULL(SUM(CASE WHEN segmento = 'MANTENIMIENTO' THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_mantenimiento,
+               ISNULL(SUM(CASE WHEN segmento = 4 THEN DATEDIFF_BIG(SECOND, inicio, fin) END), 0) / 60.0 AS min_mantenimiento,
                0.0 AS min_sin_senal
         FROM @b GROUP BY ciclo ORDER BY ciclo;
 
