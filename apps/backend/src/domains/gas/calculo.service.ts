@@ -25,9 +25,11 @@ export interface Situacion {
   actual: Salida['actual'];
   avisos: Salida['avisos'];
   proyeccion: Salida['proyeccion'];
+  /** Solo se entrega si se pide (vista=1) */
+  vista: Salida['vista'];
 }
 
-let situacion: Situacion = { calculadoEn: null, motorVersion: null, fallo: null, actual: null, avisos: [], proyeccion: [] };
+let situacion: Situacion = { calculadoEn: null, motorVersion: null, fallo: null, actual: null, avisos: [], proyeccion: [], vista: null };
 export const leerSituacion = () => situacion;
 
 /** De a uno; lo que se pida mientras tanto se junta en una vuelta más */
@@ -121,6 +123,7 @@ export async function calcularUnaVez(d: Dependencias = { repo, motor: motorDispo
     situacion = {
       calculadoEn: m.ahora.toISOString(), motorVersion: motor.motorVersion, fallo: null,
       actual: salida.actual, avisos: salida.avisos, proyeccion: salida.proyeccion,
+      vista: salida.vista ?? null,
     };
   } catch (err) {
     console.error('Cálculo de GLP:', err instanceof Error ? err.message : err);

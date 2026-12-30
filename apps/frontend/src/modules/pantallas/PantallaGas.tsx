@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cabeceraAuth } from '../auth/auth.service';
+import { cabeceraAuth, leerSesion } from '../auth/auth.service';
 import { BotonReintentar } from '../dashboard/BotonReintentar';
 import { API_URL, errorDeRespuesta } from '../../shared/api';
+import { ponerConexionGas } from './gasConexion';
 import { TANQUES, bloquearAnotaciones, crearPuente, inspeccionar } from './gasPuente';
 import type { AccionGas, BotonGas, EstadoGas, Modo, PuenteGas } from './gasPuente';
 import styles from './pantallas.module.css';
@@ -35,6 +36,13 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
   const usada = useRef(false);
   const hayNueva = useRef(false);
   const ultimo = useRef('');
+
+  // La conexión con la que la estación anota: puesta antes del iframe (que espera su pase) y quitada al salir
+  const usuarioId = Number(leerSesion()?.userId) || 0;
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    return ponerConexionGas(usuarioId, !soloMirar);
+  }, [abierto, usuarioId, soloMirar]);
 
   const limpiarCarga = useCallback(() => {
     setFase('carga');

@@ -131,3 +131,13 @@ describe('puente con la maqueta: guías y botones de tanque', () => {
   });
 });
 
+
+describe('conexión de la estación', () => {
+  it('está puesta mientras gas está abierto, con el permiso, y se quita al salir', async () => {
+    const vista = montar('VER');
+    await pasar(100);
+    expect(window.VERTEX_GLP).toMatchObject({ puedeEditar: false });
+    vista.unmount();
+    expect(window.VERTEX_GLP).toBeUndefined();
+  });
+});

@@ -44,6 +44,8 @@ export interface Salida {
   actual: Record<string, unknown> | null;
   avisos: unknown[];
   proyeccion: Record<string, unknown>[];
+  /** Para que la página dibuje con su motor desde el mismo punto; no se guarda */
+  vista?: Record<string, unknown> | null;
 }
 
 const SEG = 1000;
@@ -61,7 +63,7 @@ const copia = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const NADA: tr.Estado = { consumen: [], recirculan: [], deT5: [], deCisterna: [], t5DeCisterna: false, equipos: {} };
 
 export function calcular(motor: Motor, e: Entrada): Salida {
-  const salida: Salida = { ajustes: [], calculos: [], actual: null, avisos: [], proyeccion: [] };
+  const salida: Salida = { ajustes: [], calculos: [], actual: null, avisos: [], proyeccion: [], vista: null };
   const fabrica = motor.inicial();
   const equipos: any[] = fabrica.operacion[0].equipos;
   const m3: Record<string, number> = Object.fromEntries(equipos.map((q) => [q.nombre, q.m3]));
@@ -316,17 +318,37 @@ export function calcular(motor: Motor, e: Entrada): Salida {
     for (const x of tr.eventos(antes, estado, t, m3)) if (x.tipo === 'equipo') dato.programados.push({ cuando: t, equipo: x.equipo, estado: x.estado });
     antes = estado;
   }
-  situacion(motor, op(e.ahora), e.ahora, salida);
+  situacion(motor, op(e.ahora), dato, e, salida);
   return salida;
 }
 
+/** Desde la última lectura: con esto la página repite el cálculo del servidor */
+function vista(o: any, dato: Dato, e: Entrada, g: unknown, l: any): Record<string, unknown> {
+  const vigente: number = dato.operacion.findLast((x: any) => x.cuando <= l.cuando)?.cuando ?? l.cuando;
+  const d = e.filas.descargues.find((x) => x.fin == null);
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  return copia({
+    instante: e.ahora, g, lectura: l, ultimo: o.ultimo(),
+    lecturas: dato.lecturas.filter((x: any) => x.cuando >= l.cuando),
+    operacion: dato.operacion.filter((x: any) => x.cuando >= vigente),
+    programados: dato.programados,
+    descargues: dato.descargues.filter((x: any) => x.fin === null),
+    marcas: o.marcas(),
+    descargue: d
+      ? { descargueId: num(d.descargue_id), inicio: new Date(d.inicio as Date).toISOString(), galones: num(d.galones), propanoPct: num(d.propano_pct) }
+      : null,
+  });
+}
+
 /** Estado de ahora, avisos y proyección, como en la página. No se guardan. */
-function situacion(motor: Motor, o: any, ahora: number, salida: Salida) {
+function situacion(motor: Motor, o: any, dato: Dato, e: Entrada, salida: Salida) {
+  const { ahora } = e;
   const l = o.lectura();
   const motivo: string | null = o.frena(ahora);
   salida.actual = { instante: iso(ahora), lectura: iso(l.cuando), motivo, tanques: [] };
-  if (motivo) return;
   const g = o.actual();
+  salida.vista = vista(o, dato, e, g, l);
+  if (motivo) return;
   const a = Math.max(ahora, g.cuando);
   const b = Math.max(a, Math.min(a + VENTANA, o.util()));
   const H = [a];
@@ -348,6 +370,11 @@ function situacion(motor: Motor, o: any, ahora: number, salida: Salida) {
     };
   });
   salida.actual.tanques = tanques(hoy);
-  salida.avisos = motor.avisos(g, F, (t: number) => motor.reloj(t, ahora));
+  const reloj = (t: number) => motor.reloj(t, ahora);
+  // Presión y nivel bajos, como en la página: no cuenta el tanque que se está llenando
+  const c = g.tramos.findLast((x: any) => x.cuando <= F[0].cuando + 500) ?? g.tramos[0];
+  const llenando = Object.keys(c.pasa ?? {}).filter((id) => c.pasa[id] > 0);
+  if (g.cisterna && !g.cisterna.fin) llenando.push('T5');
+  salida.avisos = [...(motor.bajas?.(c, F, reloj, llenando) ?? []), ...motor.avisos(g, F, reloj)];
   salida.proyeccion = F.filter((f: any) => !f.sinCalculo).map((f: any) => ({ instante: iso(f.cuando), tanques: tanques(f) }));
 }

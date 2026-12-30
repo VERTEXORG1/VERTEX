@@ -26,8 +26,14 @@ const fila = (f: Record<string, unknown>) =>
       ]),
   );
 
-export const getSituacion = (_req: Request, res: Response) => {
-  res.json(leerSituacion());
+/** `vista=1` agrega la vista del motor; con `conocido` igual al último cálculo no se repite */
+export const getSituacion = (req: Request, res: Response) => {
+  const { vista, ...s } = leerSituacion();
+  if (req.query.vista !== '1') return void res.json(s);
+  if (s.calculadoEn && req.query.conocido === s.calculadoEn) {
+    return void res.json({ calculadoEn: s.calculadoEn, motorVersion: s.motorVersion, fallo: s.fallo, sinCambios: true });
+  }
+  res.json({ ...s, vista });
 };
 
 export const getHistorial = async (req: Request, res: Response) => {

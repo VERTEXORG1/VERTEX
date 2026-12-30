@@ -126,7 +126,7 @@ const ICONO_NUEVA = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" 
  */
 export const SELECTORES_ANOTAR = [
   '.c-anota', '.c-lee', '.c-form', '#t-form', '#t-cambio', '#t-llego', '#t-volver', '#t-nada', '[data-cierra]',
-  '.c-mas', '#b-registro', '#descargue',
+  '.c-mas', '#b-registro', '#descargue', '.c-corrige', '.c-anula', '.c-cola',
 ];
 const ID_CONSULTA = 'vx-consulta';
 

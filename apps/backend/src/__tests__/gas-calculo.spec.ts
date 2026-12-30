@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { calcular, type Entrada, type Motor, type Salida } from '../domains/gas/calculo.motor';
 import { calcularUnaVez, deAUno, enHilo, leerSituacion, type Dependencias } from '../domains/gas/calculo.service';
 import { cisternas, estadoEn, eventos, lecturas, type Fila, type Filas } from '../domains/gas/calculo.traductor';
+import { getSituacion } from '../domains/gas/situacion.controller';
 
 /* Cálculo de GLP. Datos inventados: no son lecturas de la planta. Lo que necesita el motor real se salta si no está en GLP_DIR. */
 
@@ -155,5 +156,69 @@ describe('servicio', () => {
     await calcularUnaVez({ ...d, calcular: async () => { throw new Error('se rompió'); } });
     expect(leerSituacion()).toMatchObject({ calculadoEn: t(1).toISOString(), actual: { bien: true } });
     expect(leerSituacion().fallo?.mensaje).not.toContain('rompió');
+  });
+});
+
+describe.skipIf(!existsSync(RUTA))('vista y avisos para la página', () => {
+  let motor: Motor;
+  const base: Entrada = { filas: FILAS, clima: null, ahora: +t(22), desde: T0, partida: { puntos: [], ajusteId: null }, motorVersion: 'prueba' };
+  beforeAll(async () => {
+    motor = await import(/* @vite-ignore */ pathToFileURL(RUTA).href);
+  });
+
+  it('la vista parte de la última lectura y sobrevive a JSON', () => {
+    const v = calcular(motor, base).vista as any;
+    expect(v).toMatchObject({ instante: +t(22), descargue: null, descargues: [], lectura: { cuando: +t(20) } });
+    expect(v.lecturas[0].cuando).toBe(+t(20));
+    expect(v.operacion[0].cuando).toBeLessThanOrEqual(+t(20));
+    expect(v.g.cuando).toBe(+t(20));
+    expect(Array.isArray(v.marcas)).toBe(true);
+    expect(JSON.parse(JSON.stringify(v))).toEqual(v);
+  });
+  it('con un descargue en curso hay motivo y también vista', () => {
+    const descargues = [{ descargue_id: 7, inicio: t(21), fin: null, galones: 9000, propano_pct: null }];
+    const s = calcular(motor, { ...base, filas: { ...FILAS, descargues } });
+    expect(s.actual?.motivo).toBeTruthy();
+    expect((s.vista as any).descargue).toEqual({ descargueId: 7, inicio: t(21).toISOString(), galones: 9000, propanoPct: null });
+    expect((s.vista as any).descargues).toHaveLength(1);
+  });
+  it('sin lectura base no hay vista', () => {
+    expect(calcular(motor, { ...base, filas: { lecturas: [], estados: [], descargues: [] } }).vista).toBeNull();
+  });
+  it('los avisos de presión y nivel bajos van primero, y un motor sin ellos no falla', () => {
+    const bajas = vi.fn(() => [{ corto: 'Nivel bajo' }]);
+    const sin = calcular({ ...motor, bajas: undefined }, base).avisos;
+    expect(calcular({ ...motor, bajas }, base).avisos).toEqual([{ corto: 'Nivel bajo' }, ...sin]);
+    expect((bajas.mock.calls[0] as unknown[])[3]).toEqual([]);
+  });
+});
+
+describe('situación con vista', () => {
+  const pedir = (query: Record<string, string>) => {
+    const res = { json: vi.fn() };
+    getSituacion({ query } as never, res as never);
+    return res.json.mock.calls[0][0];
+  };
+
+  it('sin vista=1 responde como antes; con conocido igual avisa que no cambió; tras un fallo la conserva', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const d: Dependencias = {
+      repo: {
+        leerMarcas: async () => ({ ahora: t(2), ultimoCalculo: null, guardadoHasta: null }),
+        primerCambio: async () => null,
+        leerPartida: async () => ({ puntos: [], ajusteId: null }),
+        leerDatos: async () => ({ filas: FILAS, clima: [] }),
+        guardarCalculo: async () => {},
+      },
+      motor: async () => ({ ruta: 'x', version: 1, motorVersion: '1-x' }),
+      calcular: async () => ({ ajustes: [], calculos: [], actual: null, avisos: [], proyeccion: [], vista: { instante: 1 } }),
+    };
+    await calcularUnaVez(d);
+    const calculadoEn = t(2).toISOString();
+    expect(Object.keys(pedir({})).sort()).toEqual(['actual', 'avisos', 'calculadoEn', 'fallo', 'motorVersion', 'proyeccion']);
+    expect(pedir({ vista: '1', conocido: calculadoEn })).toEqual({ calculadoEn, motorVersion: '1-x', fallo: null, sinCambios: true });
+    expect(pedir({ vista: '1', conocido: t(1).toISOString() })).toMatchObject({ calculadoEn, vista: { instante: 1 }, proyeccion: [] });
+    await calcularUnaVez({ ...d, calcular: async () => { throw new Error('se rompió'); } });
+    expect(pedir({ vista: '1' })).toMatchObject({ vista: { instante: 1 }, fallo: { desde: expect.any(String) } });
   });
 });

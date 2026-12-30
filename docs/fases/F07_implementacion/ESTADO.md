@@ -5,7 +5,21 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 50.ª) · GLP: conectar la página (paso 5)
+## Siguiente conversación (30/12/2026, 51.ª) · GLP: pasar lo anotado a la base (paso 6)
+
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Pasos», «Resultado de los pasos 3 y 4» y «Resultado del paso 5»).
+**Hecho con commit local en los dos repositorios, sin push ni servidor:** paso 5, página conectada (versión 87).
+- VERTEX: `gasConexion.ts` (pone la sesión; la página nunca la recibe), `PantallaGas.tsx`, `gasPuente.ts`; `/situacion?vista=1&conocido=` entrega el estado del motor, y salen los avisos «Presión baja» y «Nivel bajo».
+- Página: `conexion.js`, `cola.js`, `anotaciones.js` y `tablero.js`. Contrato entre las dos: `TEMPORAL/glp_paso_5/CONTRATO.md`.
+**Comprobado:** `tsc` limpio en los dos; frontend 565 de 565; página 148 de 148; backend 930 de 931: falló una de `correo.cierre.spec.ts`, ajena a GLP, que sola pasa 12 de 12. Vista igual al servidor salvo redondeo en 9 momentos.
+**Sin comprobar:** nada visto en navegador ni enviado de verdad a `VERTEX_V2`.
+**Tarea:** paso 6, cargar los 79 eventos y lo anotado a mano. El guion lo revisa Opus y correrlo pide su «sí».
+**Rescate:** `TEMPORAL/glp_paso_5/rescate/glp_navegador.json` (no borrar hasta cargarlo). Dos lecturas vigentes que no están en los 79 eventos: 29/12 a las 20:25 y a las 20:59. En copias viejas hay una lectura del 28/12 a las 09:40 y cambios del 26/12 01:01 y 28/12 12:30 y 15:05: preguntar antes de cargarlos.
+**Tener en cuenta:** `VERTEX_V2` no tiene datos de GLP: hasta el paso 6 la estación local sale sin lecturas.
+**Pendiente aparte:** `graficas.guardar_grafica_mensual` sigue escrito en dos archivos (el suyo y `R__retencion.listar_compilaciones.sql`).
+**Temporal:** `TEMPORAL/glp_pasos_3_4` y `TEMPORAL/glp_paso_5`. **Respaldo del PC:** `VERTEX_V2-V109-20261230.bak`, sin subir a Drive.
+
+## (anterior) Siguiente conversación (30/12/2026, 50.ª) · GLP: conectar la página (paso 5)
 
 **Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Servidor», «Página», «Pasos» y «Resultado de los pasos 3 y 4»; va allá porque este repositorio es público).
 **Hecho con commit local en los dos repositorios, sin push ni servidor:** pasos 3 y 4.
@@ -22,7 +36,7 @@
 - La situación vive en memoria: tras reiniciar sale vacía hasta el primer cálculo.
 - `ESTACION_MOTOR.mjs` no exporta los avisos «Presión baja» y «Nivel bajo»: faltan en `/situacion`.
 - `graficas.guardar_grafica_mensual` sigue escrito en dos archivos (el suyo y `R__retencion.listar_compilaciones.sql`); falta quitar el repetido.
-**Pendiente de Islender, antes del paso 5:** en qué aparatos se anotaron lecturas a mano; no borrar los datos de esos navegadores.
+**Aparatos con lecturas a mano (Islender, 30/12):** solo este PC. Antes del paso 5, rescatar lo guardado en su navegador; hasta entonces, no borrar sus datos.
 **Temporal:** `TEMPORAL/glp_pasos_3_4` (guiones de comparación; sirven para el paso 6). Se borra con el trabajo desplegado y su «sí».
 **Respaldo del PC:** `VERTEX_V2-V109-20261230.bak`, verificado, sin subir a Drive.
 
