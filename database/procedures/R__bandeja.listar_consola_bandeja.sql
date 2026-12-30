@@ -11,9 +11,9 @@ GO
 --   3) historial: clasificados y cerrados (los @limite mas recientes)
 --   4) cortes de energia de planta (energia.CortesEnergiaPlanta, los @limite mas recientes)
 --   5) interrupciones de energia y red: red.EventosRed tipo ENERGIA (los @limite mas recientes)
--- CAMBIOS EN LAS COLUMNAS DE RESULTADO (no de parametros): cambio_id -> cambio_num; toma -> inversor_num (+ inversor2_num, desde, hasta, ventanas,
+-- CAMBIOS EN LAS COLUMNAS DE RESULTADO (no de parametros): cambio_id -> cambio_num; punto -> inversor_num (+ inversor2_num, desde, hasta, ventanas,
 --   resuelto_en, modo_detectado, que son de LECT_SIN_IDENT); interrupcion_id -> evento_red_id; linea -> sistema; nodo_num -> caja_num;
---   nodos_afectados -> cajas_afectadas; tomas_en_marcha -> inversores_en_marcha. cero = planta.Equipos.codigo (NULL si el aviso no tiene equipo).
+--   nodos_afectados -> cajas_afectadas; puntos_en_marcha -> inversores_en_marcha. cero = planta.Equipos.codigo (NULL si el aviso no tiene equipo).
 -- ============================================================
 CREATE OR ALTER PROCEDURE bandeja.listar_consola_bandeja
     @limite INT = 200

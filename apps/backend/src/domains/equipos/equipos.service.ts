@@ -65,7 +65,7 @@ export async function findEquipo(codigo: string): Promise<Equipo | null> {
         OUTER APPLY (SELECT TOP (1) COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) AS seccion_id
                      FROM (SELECT 1 AS x) d
                      LEFT JOIN planta.Sistemas sy ON sy.sistema_id = e.sistema_id
-                     OUTER APPLY red.conexiones_en_rango(CAST(SYSUTCDATETIME() AS DATETIME2(3)), CAST(SYSUTCDATETIME() AS DATETIME2(3)), e.equipo_num) mv
+                     OUTER APPLY red.puntos_en_rango(CAST(SYSUTCDATETIME() AS DATETIME2(3)), CAST(SYSUTCDATETIME() AS DATETIME2(3)), e.equipo_num) mv
                      LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = mv.ubicacion_id
                      LEFT JOIN red.Inversores iv ON iv.inversor_num = mv.inversor_num
                      LEFT JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
@@ -91,7 +91,7 @@ export interface EquipoArbol {
   /** Inverter box code, e.g. L1-C01 (null: not connected) */
   caja: string | null;
   /** Position of the inverter in the box (null: not connected) */
-  toma: number | null;
+  punto: number | null;
   /** true: in no inverter (the mechanics' bench), listed even without readings */
   disponible?: boolean;
   equipo_num: number;

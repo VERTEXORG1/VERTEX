@@ -4,10 +4,10 @@ GO
 
 -- ============================================================
 -- R__planta.obtener_arbol.sql  (F07, esquema v2; version de R__sp_vx_arbol_obtener.sql)
--- ESCRITA, SIN APLICAR. Arbol de planta: sistema -> caja -> inversor (toma) -> CERO. Solo lectura. UN resultado plano (una fila por inversor activo; caja sin inversores con toma NULL),
--- mismas columnas y orden que el viejo: linea, posicion, caja, estado, nodo_mac, nodo_nombre, toma, inversor_serie, inversor_modelo, cero, linea_codigo, planta_codigo, tramo, motor, motor_funcion, inversor_marca.
--- CAMBIOS: @linea TINYINT = Sistemas.numero (igual). Nodos/AsignacionNodoCaja/Tomas/TomaInversorHistorial ya no existen: el ESP32 es la caja (nodo_mac = Cajas.mac; nodo_nombre = NULL, ya no hay nombre de nodo);
---   toma = Inversores.posicion_en_caja; el CERO y el motor vigentes salen de planta.MovimientosEquipo (hasta IS NULL). estado: APAGADA o ACTIVA_CON_NODO (toda caja trae mac; ACTIVA_SIN_NODO ya no ocurre).
+-- ESCRITA, SIN APLICAR. Arbol de planta: sistema -> caja -> inversor (punto) -> CERO. Solo lectura. UN resultado plano (una fila por inversor activo; caja sin inversores con punto NULL),
+-- mismas columnas y orden que el viejo: linea, posicion, caja, estado, nodo_mac, nodo_nombre, punto, inversor_serie, inversor_modelo, cero, linea_codigo, planta_codigo, tramo, motor, motor_funcion, inversor_marca.
+-- CAMBIOS: @linea TINYINT = Sistemas.numero (igual). Nodos/AsignacionNodoCaja/Puntos/PuntoInversorHistorial ya no existen: el ESP32 es la caja (nodo_mac = Cajas.mac; nodo_nombre = NULL, ya no hay nombre de nodo);
+--   punto = Inversores.posicion_en_caja; el CERO y el motor vigentes salen de planta.MovimientosEquipo (hasta IS NULL). estado: APAGADA o ACTIVA_CON_NODO (toda caja trae mac; ACTIVA_SIN_NODO ya no ocurre).
 --   NUEVO @usuario_id (ultimo, opcional): con valor, solo las secciones que puede ver (seguridad.listar_secciones_permitidas: sin area no ve nada; ADMINISTRADOR ve todo). NULL = sin filtro (como antes).
 --   El filtro usa INSERT ... EXEC: no llamar este procedimiento desde otro INSERT ... EXEC.
 -- REVERSA: DROP PROCEDURE planta.obtener_arbol;
@@ -27,7 +27,7 @@ BEGIN
     SELECT l.numero AS linea, c.posicion, c.codigo AS caja,
            CAST(CASE WHEN c.activa = 0 THEN 'APAGADA' ELSE 'ACTIVA_CON_NODO' END AS VARCHAR(20)) AS estado,
            c.mac AS nodo_mac, CAST(NULL AS NVARCHAR(100)) AS nodo_nombre,
-           i.posicion_en_caja AS toma, i.serie AS inversor_serie, mi.modelo AS inversor_modelo, e.codigo AS cero,
+           i.posicion_en_caja AS punto, i.serie AS inversor_serie, mi.modelo AS inversor_modelo, e.codigo AS cero,
            l.codigo AS linea_codigo, p.codigo AS planta_codigo, tr.codigo AS tramo,
            mo.codigo AS motor, fm.codigo AS motor_funcion, mi.marca AS inversor_marca
     FROM red.Cajas c

@@ -1,14 +1,14 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { pendientesToma } from '../pendientes';
-import type { Caja, Toma } from '../planta.types';
+import { pendientesPunto } from '../pendientes';
+import type { Caja, Punto } from '../planta.types';
 import styles from '../d4.module.css';
 
 /** Pedido de abrir el globo de pendientes de un punto (el elemento sirve para colocarlo) */
-export type AlPendientes = (caja: Caja, toma: Toma, el: Element) => void;
+export type AlPendientes = (caja: Caja, punto: Punto, el: Element) => void;
 
-interface MarcaTomaProps {
+interface MarcaPuntoProps {
   caja: Caja;
-  toma: Toma;
+  punto: Punto;
   x: number;
   y: number;
   onPendientes: AlPendientes;
@@ -18,8 +18,8 @@ interface MarcaTomaProps {
  * Marca de cada punto. Con pendientes: "Pendiente", gris que late hacia un rojo suave, y es un botón que abre el globo con la lista.
  * Sin pendientes: "Sin eventos", gris y quieta.
  */
-export function MarcaToma({ caja, toma, x, y, onPendientes }: MarcaTomaProps) {
-  const pendientes = pendientesToma(toma);
+export function MarcaPunto({ caja, punto, x, y, onPendientes }: MarcaPuntoProps) {
+  const pendientes = pendientesPunto(punto);
   if (pendientes.length === 0) {
     return (
       <g transform={`translate(${x},${y})`}>
@@ -33,7 +33,7 @@ export function MarcaToma({ caja, toma, x, y, onPendientes }: MarcaTomaProps) {
   }
   const abrir = (e: MouseEvent | KeyboardEvent) => {
     e.stopPropagation();
-    onPendientes(caja, toma, e.currentTarget);
+    onPendientes(caja, punto, e.currentTarget);
   };
   return (
     <g
@@ -43,7 +43,7 @@ export function MarcaToma({ caja, toma, x, y, onPendientes }: MarcaTomaProps) {
       role="button"
       tabIndex={0}
       aria-haspopup="dialog"
-      aria-label={`Pendientes de T${toma.toma} en ${caja.caja}: ${pendientes.length}`}
+      aria-label={`Pendientes de T${punto.punto} en ${caja.caja}: ${pendientes.length}`}
       onClick={abrir}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

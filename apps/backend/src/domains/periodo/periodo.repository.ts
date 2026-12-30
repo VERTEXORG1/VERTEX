@@ -7,7 +7,7 @@ import { errorDeBase } from '../equipos/equipos.service';
  * - Lecturas: red.LecturasInversor5Min (PK instante, inversor_num). Se filtra por rango de `instante` (sin funciones sobre la
  *   columna) con un colchon hacia atras (margenAtrasoMin) y luego se afina por llegada = instante + atraso_min.
  * - El equipo de cada lectura es el que la sonda identifico (equipo_num; NULL = huerfana, no cuenta).
- * - Conexion CERO <-> caja <-> sistema (linea): red.conexiones_en_rango(@hasta, @hasta), la vigente al cierre del periodo (decision 122: fuente unica = movimientos).
+ * - Conexion CERO <-> caja <-> sistema (linea): red.puntos_en_rango(@hasta, @hasta), la vigente al cierre del periodo (decision 122: fuente unica = movimientos).
  */
 
 export interface FilaLinea {
@@ -79,7 +79,7 @@ SET NOCOUNT ON;
 SELECT x.equipo_num, x.equipo_codigo, x.caja_num, x.caja_codigo, x.caja_posicion INTO #cx
 FROM (SELECT r.equipo_num, r.equipo_codigo, r.caja_num, r.caja_codigo, cj.posicion AS caja_posicion,
              ROW_NUMBER() OVER (PARTITION BY r.equipo_num ORDER BY r.inversor_num) AS orden
-      FROM red.conexiones_en_rango(@hasta, @hasta, NULL) r
+      FROM red.puntos_en_rango(@hasta, @hasta, NULL) r
       JOIN planta.Equipos eq ON eq.equipo_num = r.equipo_num AND eq.activo = 1
       JOIN planta.TiposEquipo te ON te.tipo_equipo_num = eq.tipo_equipo_num AND te.grupo = 'CERO'
       JOIN red.Cajas cj ON cj.caja_num = r.caja_num
@@ -216,16 +216,16 @@ JOIN planta.Sistemas s ON s.sistema_id = cj.sistema_id AND s.tipo = 'transporte'
 WHERE li.equipo_num = @equipo_num AND li.seg_marcha > 0 AND li.instante > @desde AND li.instante <= @hasta
 GROUP BY s.numero`;
 
-// Lugar del CERO en un instante (el cierre del periodo, o ahora): red.conexiones_en_rango(@en, @en) = movimientos vigentes (decision 122).
+// Lugar del CERO en un instante (el cierre del periodo, o ahora): red.puntos_en_rango(@en, @en) = movimientos vigentes (decision 122).
 // Si estuvo conectado en una linea, su ubicacion LINEA; si no, la ubicacion manual/baliza vigente; si no, DISPONIBLES.
 const SQL_LUGAR_EN = `
 SELECT COALESCE(
-  (SELECT TOP 1 u.codigo FROM (SELECT TOP 1 r.sistema_id FROM red.conexiones_en_rango(@en, @en, @equipo_num) r
+  (SELECT TOP 1 u.codigo FROM (SELECT TOP 1 r.sistema_id FROM red.puntos_en_rango(@en, @en, @equipo_num) r
                                WHERE r.inversor_num IS NOT NULL AND r.sistema_id IS NOT NULL
                                ORDER BY r.movimiento_num DESC, r.inversor_num) tm
    JOIN planta.Ubicaciones u ON u.sistema_id = tm.sistema_id AND u.activa = 1
    ORDER BY CASE WHEN u.tipo = 'LINEA' THEN 0 ELSE 1 END, u.ubicacion_id),
-  (SELECT TOP 1 r.ubicacion_codigo FROM red.conexiones_en_rango(@en, @en, @equipo_num) r
+  (SELECT TOP 1 r.ubicacion_codigo FROM red.puntos_en_rango(@en, @en, @equipo_num) r
    WHERE r.ubicacion_id IS NOT NULL AND r.fuente IN ('MANUAL', 'BALIZA') ORDER BY r.movimiento_num DESC),
   (SELECT TOP 1 d.codigo FROM planta.Ubicaciones d WHERE d.tipo = 'DISPONIBLES' AND d.activa = 1 ORDER BY d.ubicacion_id)) AS lugar`;
 

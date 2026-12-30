@@ -7,7 +7,7 @@ import type { Area, NivelPestana, Pestana, PermisosUsuario } from '../shared/per
  * `estado.areas` y CONSULTA_GLP. `estado.falla`: base caída; `estado.inactivos`: suspendidos o retirados.
  */
 
-const AREAS: Area[] = ['ESMALTE', 'HORNOS', 'LINEAS', 'PASTA', 'PRENSAS', 'SELECCION_EMPAQUE', 'MANTENIMIENTO', 'SEMIELABORADOS', 'INSUMOS_GAS'];
+const AREAS: Area[] = ['ESMALTE', 'HORNOS', 'LINEAS', 'PASTA', 'PRENSAS', 'SELECCION_EMPAQUE', 'MANTENIMIENTO', 'INSUMOS_GAS'];
 const MENOR = (a: NivelPestana, b: NivelPestana): NivelPestana => (a === 'NO' || b === 'NO' ? 'NO' : a === 'VER' || b === 'VER' ? 'VER' : 'EDITAR');
 
 const P: Pestana[] = ['DASHBOARD', 'PLANTA', 'EQUIPOS', 'BANDEJA', 'MANTENIMIENTO', 'PRODUCCION', 'ENERGIA', 'RED', 'GRAFICAS', 'ADMINISTRACION'];

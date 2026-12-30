@@ -5,7 +5,7 @@ GO
 -- R__seguridad.listar_auditoria.sql  (F07, esquema v2; version de R__sp_vx_auditoria_listar.sql). ESCRITA, SIN APLICAR.
 -- Lista del "Registro de cambios": seguridad.Auditoria + bandeja.AvisosBandeja clasificados por el SISTEMA. Solo lectura. Misma firma, mismos 3 conjuntos y columnas
 -- (id sigue siendo texto: auditoria_num / cambio_num). Fechas UTC: @desde inclusivo, @hasta exclusivo.
--- CAMBIOS: #reg -> variable de tabla @reg (sin tempdb: evita choque de collation); Auditoria.auditoria_id -> auditoria_num; EquiposCero/Tomas/CajasInversores ->
+-- CAMBIOS: #reg -> variable de tabla @reg (sin tempdb: evita choque de collation); Auditoria.auditoria_id -> auditoria_num; EquiposCero/Puntos/CajasInversores ->
 --   planta.Equipos (codigo) y red.Cajas (CambiosEstado.caja_num directo); entidad 'Cajas' (y la vieja 'CajasInversores' en filas historicas) da la columna caja.
 -- Filtro por seccion: el backend lo aplica con seguridad.listar_secciones_permitidas (la auditoria se filtra por @area SEG/PLA/AJU/PRO/MAN, que no es la seccion de planta).
 -- RENDIMIENTO (26/12/2026): se pagina primero por llaves (@llaves, @pag); JSON, valor_*, detalle, motivo y nombres solo para la pagina; cero solo con @cero.

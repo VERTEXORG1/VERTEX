@@ -5,7 +5,7 @@ import { createApp } from '../../../app';
 import { construirBloques, construirLineaTiempo, construirCiclos, horasPorEstado, pasoParaRango } from '../series.service';
 
 const r = vi.hoisted(() => ({
-  buscarCero: vi.fn(), tomasDelCero: vi.fn(), puntosInversor: vi.fn(), puntosNodo: vi.fn(), eventosDelCero: vi.fn(),
+  buscarCero: vi.fn(), puntosCajaDelCero: vi.fn(), puntosInversor: vi.fn(), puntosNodo: vi.fn(), eventosDelCero: vi.fn(),
   umbralesDe: vi.fn(), rssiDebil: vi.fn(), sesionesDelCero: vi.fn(), mantenimientosDelCero: vi.fn(), primerDato: vi.fn(),
   sondasDelCero: vi.fn(), loteDe: vi.fn(), bateriaNodo: vi.fn(),
 }));
@@ -15,7 +15,7 @@ const app = createApp();
 const token = `Bearer ${jwt.sign({ userId: '1', username: 'u', email: null, rol: ['GERENTE'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
 const tokenAdmin = `Bearer ${jwt.sign({ userId: '2', username: 'a', email: null, rol: ['ADMINISTRADOR'] }, process.env.JWT_SECRET as string, { expiresIn: '1h' })}`;
 const d = (s: string) => new Date(s);
-const toma = {
+const puntoCaja = {
   inversor_num: 13, posicion_en_caja: 1, caja_num: 45, caja_codigo: 'L1-C07', caja_posicion: 7, sistema_codigo: 'L1', sistema_numero: 1,
   inversor_serie: 'GA500-L1C07T1', funcion_motor_id: 1, funcion_codigo: 'BOMBA',
   corriente_programada_ca: 270, potencia_kw: null, modelo_inversor_id: 1,
@@ -24,7 +24,7 @@ const toma = {
 beforeEach(() => {
   Object.values(r).forEach((f) => f.mockReset());
   r.buscarCero.mockResolvedValue({ equipo_num: 163, codigo: 'CERO-011', nombre: 'x', ubicacion_codigo: 'LINEA_1', ubicacion_nombre: 'Línea 1' });
-  r.tomasDelCero.mockResolvedValue([toma]);
+  r.puntosCajaDelCero.mockResolvedValue([puntoCaja]);
   r.puntosInversor.mockResolvedValue([{ t: d('2026-07-10T00:00:00Z'), v: 186 }, { t: d('2026-07-10T00:05:00Z'), v: 189 }]);
   r.puntosNodo.mockResolvedValue([{ t: d('2026-07-10T00:00:00Z'), v: -81 }]);
   r.eventosDelCero.mockResolvedValue([{ instante: d('2026-07-10T01:00:00Z'), fin: null, tipo: 'FALLA', codigo_falla_id: 3 }]);
@@ -63,7 +63,7 @@ describe('GET /api/series', () => {
     expect(pasoParaRango(d('2026-07-01T00:00:00Z'), d('2026-07-05T00:00:00Z'))).toBe(15);
   });
   it('avisa si el CERO no tiene punto', async () => {
-    r.tomasDelCero.mockResolvedValue([]);
+    r.puntosCajaDelCero.mockResolvedValue([]);
     const res = await request(app).get(url).set('Authorization', token);
     expect(res.body.puntos).toEqual([]);
     expect(res.body.aviso).toMatch(/no está conectado/);

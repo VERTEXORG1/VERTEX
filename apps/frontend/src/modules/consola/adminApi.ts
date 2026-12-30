@@ -2,7 +2,7 @@ import { API_URL } from '../../shared/api';
 import { getStoredToken } from '../auth/auth.service';
 
 /** Errores 409 que piden confirmar el cambio con la contraseña */
-export const CODIGOS_CONFIRMACION = ['TRASLADO_REQUIERE_CONFIRMACION', 'REEMPLAZO_REQUIERE_CONFIRMACION', 'CERO_EN_OTRA_TOMA'];
+export const CODIGOS_CONFIRMACION = ['TRASLADO_REQUIERE_CONFIRMACION', 'REEMPLAZO_REQUIERE_CONFIRMACION', 'CERO_EN_OTRO_PUNTO'];
 
 /** Error de la API de administración, con el estado HTTP y el código del backend */
 export class ErrorAdmin extends Error {

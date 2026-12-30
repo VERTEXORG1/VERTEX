@@ -159,7 +159,7 @@ export const postAsignarNodo = manejar('asignación de nodo', async (req, res) =
 
 // ---------- Puntos e inversores ----------
 
-export const postToma = manejar('configuración de punto', async (req, res) => {
+export const postPunto = manejar('configuración de punto', async (req, res) => {
   const d = cajaYMotivo(req, res);
   if (!d) return;
   const accion = texto(req.body?.accion).toUpperCase();
@@ -170,7 +170,7 @@ export const postToma = manejar('configuración de punto', async (req, res) => {
     if (numero === null) return rechazar(res, 'El número de punto debe estar entre 1 y 8.');
   }
   if (numero === null) return rechazar(res, 'Indica el número del punto (inversor) que se agrega o quita.');
-  res.json(await svc.configurarToma(actor(req), d.caja, accion, numero, d.motivo, ipDe(req)));
+  res.json(await svc.configurarPunto(actor(req), d.caja, accion, numero, d.motivo, ipDe(req)));
 });
 
 export const postInversor = manejar('registro de inversor', async (req, res) => {
@@ -233,13 +233,13 @@ export const postInversor = manejar('registro de inversor', async (req, res) => 
 export const postAsignarInversor = manejar('asignación de inversor', async (req, res) => {
   const d = cajaYMotivo(req, res);
   if (!d) return;
-  const toma = entero(req.params.numero, 1, 8);
+  const punto = entero(req.params.numero, 1, 8);
   const serie = texto(req.body?.serie).toUpperCase();
   const cero = texto(req.body?.cero_codigo) || null;
-  if (toma === null) return rechazar(res, 'El número de punto debe estar entre 1 y 8.');
+  if (punto === null) return rechazar(res, 'El número de punto debe estar entre 1 y 8.');
   if (!serie || serie.length > 50) return rechazar(res, 'La serie del inversor es obligatoria (hasta 50 caracteres).');
   if (cero && cero.length > 30) return rechazar(res, 'El código del CERO admite hasta 30 caracteres.');
   const motor = texto(req.body?.motor_codigo) || null;
   if (motor && motor.length > 30) return rechazar(res, 'El código del motor admite hasta 30 caracteres.');
-  res.json(await svc.asignarInversor(actor(req), serie, d.caja, toma, cero, d.motivo, confirma(req.body), ipDe(req), motor));
+  res.json(await svc.asignarInversor(actor(req), serie, d.caja, punto, cero, d.motivo, confirma(req.body), ipDe(req), motor));
 });

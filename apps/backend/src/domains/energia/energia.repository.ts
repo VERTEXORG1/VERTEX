@@ -203,7 +203,7 @@ CROSS APPLY (SELECT TOP 1 li.seg_marcha FROM red.LecturasInversor5Min li
 
 const SQL_CONECTADOS = `
 SELECT c.equipo_num, c.equipo_codigo AS codigo, ln.numero AS linea, c.caja_codigo AS caja
-FROM red.conexion_en_instante(@hasta) c
+FROM red.punto_en_instante(@hasta) c
 JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
 WHERE c.es_cero = 1 AND (@linea IS NULL OR ln.numero = @linea)`;
 
@@ -264,7 +264,7 @@ GROUP BY ln.numero, v.sistema_id`;
 const SQL_HORAS_TECNICO = `
 SELECT ln.numero AS linea, SUM(CAST(im.trabajo_min AS FLOAT)) / 60.0 AS horas
 FROM mantenimiento.Intervenciones im
-JOIN red.conexion_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
+JOIN red.punto_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
 JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
 WHERE im.fecha_inicio >= @desde AND im.fecha_inicio < @hasta AND im.trabajo_min IS NOT NULL AND (@linea IS NULL OR ln.numero = @linea)
 GROUP BY ln.numero`;
@@ -273,7 +273,7 @@ const SQL_REPUESTOS = `
 SELECT ln.numero AS linea, SUM(ir.cantidad_usada) AS und, SUM(ir.cantidad_usada * pr.cop_unidad) AS cop
 FROM mantenimiento.Intervenciones im
 JOIN mantenimiento.RepuestosIntervencion ir ON ir.intervencion_num = im.intervencion_num
-JOIN red.conexion_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
+JOIN red.punto_en_instante(@hasta) c ON c.equipo_num = im.equipo_num AND c.sistema_id IS NOT NULL
 JOIN planta.Sistemas ln ON ln.sistema_id = c.sistema_id
 OUTER APPLY (SELECT TOP 1 p.cop_unidad FROM mantenimiento.PreciosRepuesto p
              WHERE p.repuesto_id = ir.repuesto_id AND p.desde <= CAST(im.fecha_inicio AS DATE) AND (p.hasta IS NULL OR p.hasta >= CAST(im.fecha_inicio AS DATE))

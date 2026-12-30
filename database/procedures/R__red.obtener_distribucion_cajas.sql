@@ -4,8 +4,8 @@ GO
 -- ============================================================
 -- R__red.obtener_distribucion_cajas.sql  (F07, esquema v2; version de R__sp_vx_distribucion_obtener.sql)
 -- ESCRITA, SIN APLICAR. Solo lectura. @linea NULL = todos los sistemas (Sistemas.numero); @planta_codigo NULL = todas las plantas. DOS resultados:
---  1) cajas: linea, posicion, caja, estado ('ACTIVA_CON_NODO' | 'APAGADA'; toda caja trae ESP32), activa, observaciones, nodo_mac, nodo_nombre, nodo_desde (instalada_en), firmware_version, intervalo_envio_min, tomas_activas (inversores activos), linea_codigo, linea_nombre, lado, planta_codigo, tramo, guardamotor_riel (= Cajas.riel), nodo_ultimo_contacto + caja_num. Se QUITA la columna ubicacion (la caja no tiene ubicacion propia).
---  2) tomas (un inversor activo por fila): caja, toma (= posicion_en_caja), conectada, inversor_serie, inversor_modelo, perfil (= modelo, V050), cero, sonda_rom (huella_64 en hexadecimal), sonda_alias, inversor_desde, motor, motor_funcion, inversor_marca, rol + inversor_num. El CERO, motor y desde salen del movimiento vigente en MovimientosEquipo; la sonda es la vigente del CERO para la funcion del motor (AsignacionesEquipo); el rol, el vigente de AsignacionesEquipo.
+--  1) cajas: linea, posicion, caja, estado ('ACTIVA_CON_NODO' | 'APAGADA'; toda caja trae ESP32), activa, observaciones, nodo_mac, nodo_nombre, nodo_desde (instalada_en), firmware_version, intervalo_envio_min, puntos_activos (inversores activos), linea_codigo, linea_nombre, lado, planta_codigo, tramo, guardamotor_riel (= Cajas.riel), nodo_ultimo_contacto + caja_num. Se QUITA la columna ubicacion (la caja no tiene ubicacion propia).
+--  2) puntos (un inversor activo por fila): caja, punto (= posicion_en_caja), conectada, inversor_serie, inversor_modelo, perfil (= modelo, V050), cero, sonda_rom (huella_64 en hexadecimal), sonda_alias, inversor_desde, motor, motor_funcion, inversor_marca, rol + inversor_num. El CERO, motor y desde salen del movimiento vigente en MovimientosEquipo; la sonda es la vigente del CERO para la funcion del motor (AsignacionesEquipo); el rol, el vigente de AsignacionesEquipo.
 -- Sin parametro de actor (como el viejo): el filtro «cada usuario ve su area» lo aplica el backend con seguridad.listar_secciones_permitidas. REVERSA: DROP PROCEDURE red.obtener_distribucion_cajas;
 -- ============================================================
 CREATE OR ALTER PROCEDURE red.obtener_distribucion_cajas
@@ -18,7 +18,7 @@ BEGIN
            CAST(CASE WHEN c.activa = 0 THEN 'APAGADA' ELSE 'ACTIVA_CON_NODO' END AS VARCHAR(20)) AS estado,
            c.activa, c.observaciones, c.mac AS nodo_mac, CAST(CONCAT('NODO-', c.mac) AS VARCHAR(50)) AS nodo_nombre, c.instalada_en AS nodo_desde,
            c.firmware AS firmware_version, c.intervalo_envio_min,
-           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS tomas_activas,
+           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS puntos_activos,
            s.codigo AS linea_codigo, s.nombre AS linea_nombre, s.lado, p.codigo AS planta_codigo, tr.codigo AS tramo,
            c.riel AS guardamotor_riel, (SELECT MAX(l.recibido_en) FROM red.LecturasNodo5Min l WHERE l.caja_num = c.caja_num) AS nodo_ultimo_contacto, c.caja_num
     FROM red.Cajas c
@@ -28,7 +28,7 @@ BEGIN
     LEFT JOIN planta.Tramos tr ON tr.tramo_id = c.tramo_id
     WHERE (@linea IS NULL OR s.numero = @linea) AND (@planta_codigo IS NULL OR p.codigo = @planta_codigo)
     ORDER BY p.codigo, s.numero, c.posicion;
-    SELECT c.codigo AS caja, i.posicion_en_caja AS toma, i.conectado AS conectada,
+    SELECT c.codigo AS caja, i.posicion_en_caja AS punto, i.conectado AS conectada,
            i.serie AS inversor_serie, mi.modelo AS inversor_modelo, mi.modelo AS perfil,
            e.codigo AS cero, CONVERT(VARCHAR(16), CONVERT(BINARY(8), sd.huella_64), 2) AS sonda_rom, sd.alias AS sonda_alias, mv.desde AS inversor_desde,
            mo.codigo AS motor, fm.codigo AS motor_funcion, mi.marca AS inversor_marca, rl.rol, i.inversor_num

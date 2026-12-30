@@ -7,10 +7,10 @@ GO
 -- ESCRITA, SIN APLICAR. Detalle de una caja. Solo lectura. Caja inexistente 50404; codigo repetido en varios sistemas 50409. CUATRO resultados, mismas columnas y orden que el viejo:
 --   1) caja: linea, posicion, caja, estado, activa, ubicacion, observaciones, creada_en, activada_en, actualizada_en, linea_codigo, planta_codigo, tramo, guardamotor_riel (+ al final caja_num, sistema_id, instalada_en)
 --   2) nodo vigente (1 fila: el ESP32 de la caja): mac, nombre, fecha_instalacion, intervalo_envio_min, firmware_version, dispositivo, desde, tipo, ultimo_contacto
---   3) tomas activas (un inversor por toma): toma, conectada, inversor_serie, inversor_modelo, perfil, cero, sonda_rom, sonda_alias, inversor_desde, motor, motor_funcion, inversor_marca, rol
+--   3) puntos activos (un inversor por punto): punto, conectada, inversor_serie, inversor_modelo, perfil, cero, sonda_rom, sonda_alias, inversor_desde, motor, motor_funcion, inversor_marca, rol
 --   4) historial de ESP32 de la caja, del mas reciente al mas antiguo: mac, nombre, desde, hasta (NULL = vigente), motivo, usuario
 -- CAMBIOS: red.Cajas NO guarda ubicacion (fundida en observaciones), creada_en, activada_en ni actualizada_en: salen NULL (columnas conservadas por compatibilidad). nodo.nombre NULL (el nodo ya no tiene nombre); dispositivo = 'NODO-' + MAC;
---   desde / fecha_instalacion = instalada_en; ultimo_contacto = ultima fila de red.LecturasNodo5Min (recibido_en). Resultado 3: Tomas/TomaPresencia/TomaInversorHistorial -> red.Inversores (conectada = conectado) y MovimientosEquipo vigente;
+--   desde / fecha_instalacion = instalada_en; ultimo_contacto = ultima fila de red.LecturasNodo5Min (recibido_en). Resultado 3: Puntos/PuntoPresencia/PuntoInversorHistorial -> red.Inversores (conectada = conectado) y MovimientosEquipo vigente;
 --   sonda de planta.AsignacionesEquipo (objeto sonda) -> red.Sondas (rom = huella_64 en hex de 16); rol de AsignacionesEquipo (objeto rol) vigente; perfil = modelo en mayusculas con _ (v2 no tiene PerfilesRegistros).
 --   Resultado 4: el historial de ESP32 vive en seguridad.Auditoria (accion CAJA_NODO_ASIGNAR, entidad Cajas, entidad_id = codigo de la caja, valor_anterior/valor_nuevo JSON {mac, firmware, instalada_en}); la fila vigente es la de Cajas.
 --   NUEVO @usuario_id (opcional, ultimo): con valor, 50403 si la seccion de la caja no la puede ver (seguridad.listar_secciones_permitidas). NULL = sin filtro. Usa INSERT ... EXEC: no llamar desde otro INSERT ... EXEC.
@@ -57,8 +57,8 @@ BEGIN
     FROM red.Cajas c
     WHERE c.caja_num = @caja_num;
 
-    -- 3) tomas activas (un inversor por toma)
-    SELECT i.posicion_en_caja AS toma, i.conectado AS conectada,
+    -- 3) puntos activos (un inversor por punto)
+    SELECT i.posicion_en_caja AS punto, i.conectado AS conectada,
            i.serie AS inversor_serie, mi.modelo AS inversor_modelo, CAST(UPPER(REPLACE(mi.modelo, N' ', N'_')) AS VARCHAR(30)) AS perfil,
            e.codigo AS cero, s.rom AS sonda_rom, s.alias AS sonda_alias, h.desde AS inversor_desde,
            mo.codigo AS motor, fm.codigo AS motor_funcion, mi.marca AS inversor_marca, rl.rol

@@ -64,8 +64,8 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
     onFocus: () => setHover(k),
     onBlur: () => setHover(null),
   });
-  const tomas = caja.tomas;
-  const n = tomas.length;
+  const puntos = caja.puntos;
+  const n = puntos.length;
   const N = Math.max(1, n);
   const boxW = 300 * N + 20;
   const cx = 20 + boxW / 2;
@@ -81,7 +81,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
   const nodoSel = sel.tipo === 'nodo';
 
   // Cables de la cinta: uno por punto y uno del ESP32 (se corre a la derecha si choca con el de un punto)
-  const cables: { x: number; etiqueta: string; ancho: number }[] = tomas.map((t, i) => ({ x: 40 + 300 * i + 140, etiqueta: `T${t.toma}`, ancho: 19.2 }));
+  const cables: { x: number; etiqueta: string; ancho: number }[] = puntos.map((t, i) => ({ x: 40 + 300 * i + 140, etiqueta: `P${t.punto}`, ancho: 19.2 }));
   let xEsp = cx;
   if (cables.some((c) => Math.abs(c.x - xEsp) < 12)) xEsp += 70;
   cables.push({ x: xEsp, etiqueta: 'ESP32', ancho: 39 });
@@ -155,7 +155,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       <text x="38" y="104" style={{ font: '700 24px var(--mono)', fill: '#F2FAFC' }}>
         {caja.caja}
       </text>
-      <text x={derecha - 18} y="100" textAnchor="end" fontSize="11.5" fill="#D7EBF1">{`${caja.tomas_activas} de ${n} puntos · clic en un punto para elegir`}</text>
+      <text x={derecha - 18} y="100" textAnchor="end" fontSize="11.5" fill="#D7EBF1">{`${caja.puntos_activos} de ${n} puntos · clic en un punto para elegir`}</text>
 
       {/* nodo ESP32 */}
       <g className={`${styles.h} ${styles.pt}`} tabIndex={0} role="button" aria-label="Elegir el nodo ESP32" onClick={eligeNodo} onKeyDown={tecla(eligeNodo)} {...hv('esp')}>
@@ -177,10 +177,10 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       {/* barra de datos del nodo hacia los puntos */}
       {n > 0 && (
         <>
-          <path d={`M${cx} 186V200M${40 + 140} 200H${40 + 300 * (n - 1) + 140}${tomas.map((_, i) => `M${180 + 300 * i} 200V206`).join('')}`} stroke="#12DCEE" strokeWidth="2" strokeDasharray="6 5" fill="none" />
+          <path d={`M${cx} 186V200M${40 + 140} 200H${40 + 300 * (n - 1) + 140}${puntos.map((_, i) => `M${180 + 300 * i} 200V206`).join('')}`} stroke="#12DCEE" strokeWidth="2" strokeDasharray="6 5" fill="none" />
           <circle cx={cx} cy="200" r="4.5" fill="#12DCEE" />
-          {tomas.map((t, i) => (
-            <polygon key={t.toma} points={`${173 + 300 * i},205 ${187 + 300 * i},205 ${180 + 300 * i},214`} fill="#12DCEE" />
+          {puntos.map((t, i) => (
+            <polygon key={t.punto} points={`${173 + 300 * i},205 ${187 + 300 * i},205 ${180 + 300 * i},214`} fill="#12DCEE" />
           ))}
         </>
       )}
@@ -191,15 +191,15 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       )}
 
       {/* puntos */}
-      {tomas.map((t, i) => {
+      {puntos.map((t, i) => {
         const x0 = 40 + 300 * i;
-        const ts = t.toma;
-        const selInv = mismaSeleccion(sel, { tipo: 'inversor', toma: ts });
-        const selCero = mismaSeleccion(sel, { tipo: 'cero', toma: ts });
-        const selSon = mismaSeleccion(sel, { tipo: 'sonda', toma: ts });
-        const eligeInv = () => onSel({ tipo: 'inversor', toma: ts });
-        const eligeCero = () => onSel({ tipo: 'cero', toma: ts });
-        const eligeSon = () => onSel({ tipo: 'sonda', toma: ts });
+        const ts = t.punto;
+        const selInv = mismaSeleccion(sel, { tipo: 'inversor', punto: ts });
+        const selCero = mismaSeleccion(sel, { tipo: 'cero', punto: ts });
+        const selSon = mismaSeleccion(sel, { tipo: 'sonda', punto: ts });
+        const eligeInv = () => onSel({ tipo: 'inversor', punto: ts });
+        const eligeCero = () => onSel({ tipo: 'cero', punto: ts });
+        const eligeSon = () => onSel({ tipo: 'sonda', punto: ts });
         return (
           <g key={ts}>
             <rect x={x0} y="214" width="280" height="206" fill="#0B3F4F" stroke="#072A35" strokeWidth="1.5" />
@@ -272,7 +272,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
 
       {/* señales animadas */}
       <g>
-        {tomas.map((t, i) => {
+        {puntos.map((t, i) => {
           const x0 = 40 + 300 * i;
           const izq = i < n / 2;
           const grupo = izq ? mL : n - mL;
@@ -290,7 +290,7 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
           const eMot = `mot${i}`;
           const eSon = `son${i}`;
           return (
-            <g key={t.toma}>
+            <g key={t.punto}>
               {t.cero && t.inversor && (
                 <Senal clase="cMot" e={[eMot, eInv]} hover={hover}>
                   <path className={styles.ln} d={`M${x0 + 168} 304H${x0 + 126}`} markerEnd={`url(#mk-mot-${uid})`} />
@@ -346,18 +346,18 @@ export function Figura({ caja, sel, onSel }: FiguraProps) {
       </g>
 
       {/* puntos de consulta del ESP32 a cada sonda */}
-      {tomas.map((t, i) => {
+      {puntos.map((t, i) => {
         const x0 = 40 + 300 * i;
         const izq = i < n / 2;
         return (
           <Punto
-            key={t.toma}
+            key={t.punto}
             cx={izq ? x0 + 166 : x0 + 246}
             cy={377}
-            lleno={mismaSeleccion(sel, { tipo: 'sonda', toma: t.toma })}
+            lleno={mismaSeleccion(sel, { tipo: 'sonda', punto: t.punto })}
             trazo="#F0B24A"
-            etiqueta={`Elegir conexión de consulta del ESP32 a la sonda del punto ${t.toma}`}
-            onElegir={() => onSel({ tipo: 'sonda', toma: t.toma })}
+            etiqueta={`Elegir conexión de consulta del ESP32 a la sonda del punto ${t.punto}`}
+            onElegir={() => onSel({ tipo: 'sonda', punto: t.punto })}
           />
         );
       })}

@@ -84,7 +84,7 @@ async function responder(res: Response, que: string, consulta: () => Promise<unk
 }
 
 /**
- * GET /api/equipos → { equipos: [{ codigo, nombre, sistema, caja, toma, disponible, equipo_num, perfil, rol,
+ * GET /api/equipos → { equipos: [{ codigo, nombre, sistema, caja, punto, disponible, equipo_num, perfil, rol,
  * lugar, tiene_postdata, inversor_num, sistema_id }] }: CEROS with readings and where they are connected today
  * (dashboard tree), only those of the sections the user can see.
  */

@@ -28,10 +28,10 @@ R__produccion.LoteMes.sql
 R__planta.EquipoUbicacionVigente.sql
 R__red.MedicionesPorVariable.sql
 R__planta.ResumenMensualEquipo.sql
-R__red.conexion_en_instante.sql
+R__red.punto_en_instante.sql
 R__produccion.calcular_corrida_por_cero.sql
-R__red.conexiones_en_rango.sql
-R__red.conexion_en_instante_de_equipo.sql
+R__red.puntos_en_rango.sql
+R__red.punto_en_instante_de_equipo.sql
 R__bandeja.actualizar_sesiones_marcha.sql
 R__bandeja.clasificar_cambio_estado.sql
 R__bandeja.clasificar_paro.sql
@@ -98,11 +98,11 @@ R__produccion.obtener_detalle_lote.sql
 R__produccion.vencer_lotes.sql
 R__red.activar_caja.sql
 R__red.asignar_baliza.sql
-R__red.asignar_inversor_toma.sql
+R__red.asignar_inversor_punto.sql
 R__red.asignar_nodo_caja.sql
 R__red.asignar_sonda.sql
 R__red.cambiar_opcion_captura.sql
-R__red.configurar_toma.sql
+R__red.configurar_punto.sql
 R__red.dar_de_baja_sonda.sql
 R__red.desactivar_caja.sql
 R__red.desasignar_sonda.sql

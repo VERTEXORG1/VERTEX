@@ -8,13 +8,13 @@ GO
 -- avisos LECT_SIN_IDENT pendientes en bandeja.AvisosBandeja (los avisos AvisosLecturasSinIdentificar viejos son ahora esos avisos).
 -- Cambios frente a la vieja:
 --   * ya no hay nodo_id: el nodo ES la caja (Cajas.mac); se filtra por caja_num.
---   * la toma es el inversor: toma_en_caja = inversor_en_caja = Inversores.posicion_en_caja (el numero de entrada del ESP32
+--   * el punto es el inversor: punto_en_caja = inversor_en_caja = Inversores.posicion_en_caja (el numero de entrada del ESP32
 --     ya no se distingue del "programado por el admin": la posicion del inversor en la caja es la sola fuente).
 --   * un CERO doble sin sonda trae el segundo inversor del par (inversor2_num, inversor2_en_caja) y modo_detectado
 --     (OPERACION = bomba y agitador, DESOCUPANDO = solo bomba, AUXILIAR = solo agitador).
 --   * pendiente = estado PENDIENTE y sin resuelto_en; CLASIFICADO y CERRADO no suenan.
 -- Las filas desaparecen solas cuando el aviso se cierra (la sonda volvio y las lecturas huerfanas se re-atribuyeron).
--- Columnas leidas por red.recibir_lote_ventanas_5min (@con_alarma = 1): caja_num, caja_codigo, inversor_num, toma_en_caja, desde,
+-- Columnas leidas por red.recibir_lote_ventanas_5min (@con_alarma = 1): caja_num, caja_codigo, inversor_num, punto_en_caja, desde,
 -- ventanas, inversor_en_caja (mismo orden que antes) y al final las nuevas.
 -- Re-ejecutable (CREATE OR ALTER). Solo se crea en VERTEX_V2.
 -- ============================================================
@@ -23,7 +23,7 @@ AS
 SELECT c.caja_num,
        cj.codigo                 AS caja_codigo,
        c.inversor_num,
-       i.posicion_en_caja        AS toma_en_caja,
+       i.posicion_en_caja        AS punto_en_caja,
        c.desde,
        c.ventanas,
        i.posicion_en_caja        AS inversor_en_caja,

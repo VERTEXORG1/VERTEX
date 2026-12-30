@@ -49,7 +49,7 @@ export interface AlarmaCaja {
   caja_codigo?: string;
   inversor_num?: number | null;
   inversor_en_caja: number | null;
-  toma_en_caja: number | null;
+  punto_en_caja: number | null;
   desde: Date | string;
   ventanas: number;
 }
@@ -89,7 +89,7 @@ export function recibirLote(dispositivo: string, registros: RegistroLote[]): Pro
       caja_codigo: f.caja_codigo,
       inversor_num: f.inversor_num,
       inversor_en_caja: f.inversor_en_caja,
-      toma_en_caja: f.toma_en_caja,
+      punto_en_caja: f.punto_en_caja,
       desde: f.desde,
       ventanas: f.ventanas,
     }));

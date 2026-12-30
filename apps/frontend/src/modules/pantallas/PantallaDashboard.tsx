@@ -27,8 +27,8 @@ export function PantallaDashboard({ d, arbol }: { d: DashEstado; arbol: ArbolDat
     return { desde: ini > d.desde ? ini : d.desde, hasta: d.hasta };
   }, [d.modo, d.desde, d.hasta]);
   const series = useBackend(
-    cero ? `ser|${cero}|${ventana.desde}|${ventana.hasta}|${d.variable}|${d.toma ?? ''}` : null,
-    (s) => fetchSeries({ cero: cero!, desde: ventana.desde, hasta: ventana.hasta, variable: d.variable, toma: d.toma }, s),
+    cero ? `ser|${cero}|${ventana.desde}|${ventana.hasta}|${d.variable}|${d.punto ?? ''}` : null,
+    (s) => fetchSeries({ cero: cero!, desde: ventana.desde, hasta: ventana.hasta, variable: d.variable, punto: d.punto }, s),
     refresco,
   );
   const [actualizado, setActualizado] = useState(() => horaColombia(new Date()));

@@ -233,7 +233,7 @@ describe('exportar y restaurar (con base simulada)', () => {
     const original = consultar.getMockImplementation()!;
     consultar.mockImplementation(async (texto: string, ...resto: unknown[]) =>
       texto.includes('retencion.comparar_restauracion')
-        ? { recordset: [{ concepto: 'KWH_TOMA', clave: '1', esperado: 1, obtenido: 0.9, diferencia: -0.1 }], columnas: [] }
+        ? { recordset: [{ concepto: 'KWH_PUNTO', clave: '1', esperado: 1, obtenido: 0.9, diferencia: -0.1 }], columnas: [] }
         : original(texto, ...resto),
     );
     expect((await comparar()).r.diferencias).toHaveLength(1);

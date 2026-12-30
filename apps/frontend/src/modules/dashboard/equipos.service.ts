@@ -42,7 +42,7 @@ export interface EquipoArbol {
   /** v2: código del sistema (antes `linea` número); null = sin conectar */
   sistema: string | null;
   caja: string | null;
-  toma: number | null;
+  punto: number | null;
   /** true: in no outlet ("Disponibles", the mechanics' bench) */
   disponible?: boolean;
   /**

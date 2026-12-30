@@ -4,18 +4,18 @@ GO
 
 -- ============================================================
 -- R__planta.EquipoUbicacionVigente.sql  (F07, esquema v2; version de dbo.vw_EquipoLugarVigente)
--- ESCRITA, SIN APLICAR. Donde esta cada CERO (grupo CERO de planta.TiposEquipo) ahora: la toma (inversor) si esta en una, si no la ultima senal manual o de baliza,
+-- ESCRITA, SIN APLICAR. Donde esta cada CERO (grupo CERO de planta.TiposEquipo) ahora: el punto (inversor) si esta en una, si no la ultima senal manual o de baliza,
 -- si no la ubicacion tipo DISPONIBLES de su planta. Misma logica; nombre con _v2.
 -- CAMBIOS: equipo_id (guid) -> sale solo equipo_num; planta_id -> planta_num; lugar_id/lugar_codigo/lugar_nombre -> ubicacion_id/ubicacion_codigo/ubicacion_nombre;
---   Lugares -> planta.Ubicaciones; TomaInversorHistorial/UbicacionesActivo -> planta.MovimientosEquipo (destino inversor / ubicacion). planta.Ubicaciones NO tiene caja_id: la ubicacion
---   de una toma es la de su sistema (planta.Ubicaciones.sistema_id, tipo LINEA primero), como la fila de linea del viejo. Planta: la del sistema del equipo/toma; sin sistema, la unica planta activa.
+--   Lugares -> planta.Ubicaciones; PuntoInversorHistorial/UbicacionesActivo -> planta.MovimientosEquipo (destino inversor / ubicacion). planta.Ubicaciones NO tiene caja_id: la ubicacion
+--   de un punto es la de su sistema (planta.Ubicaciones.sistema_id, tipo LINEA primero), como la fila de linea del viejo. Planta: la del sistema del equipo/punto; sin sistema, la unica planta activa.
 -- REVERSA: DROP VIEW planta.EquipoUbicacionVigente;
 -- ============================================================
 CREATE OR ALTER VIEW planta.EquipoUbicacionVigente
 AS
 SELECT e.equipo_num, e.codigo AS equipo_codigo, pl.planta_num,
        u.ubicacion_id, u.codigo AS ubicacion_codigo, u.nombre AS ubicacion_nombre,
-       CAST(CASE WHEN tm.inversor_num IS NOT NULL THEN 'TOMA'
+       CAST(CASE WHEN tm.inversor_num IS NOT NULL THEN 'PUNTO'
                  WHEN ub.movimiento_num IS NOT NULL THEN ub.fuente
                  ELSE 'MANUAL' END AS VARCHAR(7))                     AS fuente,
        CASE WHEN tm.inversor_num IS NOT NULL THEN tm.desde

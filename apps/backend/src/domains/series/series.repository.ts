@@ -4,7 +4,7 @@ import { errorDeBase } from '../equipos/equipos.service';
 /*
  * Contrato de series (boceto C3): solo SELECT, parametrizado. Las lecturas de inversor (red.LecturasInversor5Min) ya traen
  * equipo_num (el CERO atribuido por sonda en ese instante), asi que se filtra por (equipo_num, instante).
- * El «punto» (antes «toma») es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): red.LecturasNodo5Min por
+ * El «punto» es el inversor v2 (inversor_num). El RSSI es de la caja (su ESP32): red.LecturasNodo5Min por
  * (instante, caja_num) acotado con recibido_en.
  */
 
@@ -16,7 +16,7 @@ export interface FilaCero {
   ubicacion_nombre: string | null;
 }
 /** Un inversor (el «punto» viejo) donde esta montado el CERO */
-export interface FilaToma {
+export interface FilaPuntoCaja {
   inversor_num: number;
   posicion_en_caja: number;
   caja_num: number;
@@ -77,21 +77,21 @@ export async function buscarCero(codigo: string) {
 }
 
 /**
- * Tramos de conexion del CERO a un inversor dentro de [desde, hasta) (fuente unica: red.conexiones_en_rango, decision 122).
+ * Tramos de conexion del CERO a un inversor dentro de [desde, hasta) (fuente unica: red.puntos_en_rango, decision 122).
  * Sin rango = lo vigente ahora. Un CERO doble da dos tramos simultaneos; uno que cambio de lugar, tramos sucesivos.
  * desde_efectivo/hasta_efectivo vienen recortados al rango.
  */
-export async function tomasDelCero(equipoNum: number, desde?: Date, hasta?: Date) {
+export async function puntosCajaDelCero(equipoNum: number, desde?: Date, hasta?: Date) {
   const ahora = new Date();
   const d = desde ?? ahora;
   const h = hasta ?? ahora;
-  return consulta<FilaToma>(
+  return consulta<FilaPuntoCaja>(
     `SELECT i.inversor_num, i.posicion_en_caja, cj.caja_num, cj.codigo AS caja_codigo, cj.posicion AS caja_posicion,
             sx.codigo AS sistema_codigo, sx.numero AS sistema_numero, i.serie AS inversor_serie,
             mo.funcion_motor_id, fm.codigo AS funcion_codigo,
             i.corriente_programada_ca, i.kw AS potencia_kw, i.modelo_inversor_id,
             c.desde_efectivo, c.hasta_efectivo
-     FROM red.conexiones_en_rango(@d, @h, @e) c
+     FROM red.puntos_en_rango(@d, @h, @e) c
      JOIN planta.Equipos eq ON eq.equipo_num = c.equipo_num
      JOIN red.Inversores i ON i.inversor_num = c.inversor_num
      JOIN red.Cajas cj ON cj.caja_num = i.caja_num

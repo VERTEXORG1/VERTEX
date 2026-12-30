@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pill, PillPendiente } from '../comun';
-import { pendientesToma } from '../pendientes';
+import { pendientesPunto } from '../pendientes';
 import { fechaColombia, fechaHoraColombia } from '../fechaColombia';
-import { CHIP_CAJA, romCorto, tomasDe } from '../formato';
+import { CHIP_CAJA, romCorto, puntosDe } from '../formato';
 import { Ico } from '../Iconos';
 import type { NombreIcono } from '../Iconos';
 import { propsEscritura } from '../lectura';
@@ -106,8 +106,8 @@ function HistorialSonda({ rom, version }: { rom: string; version: number }) {
 
 /** Ficha técnica (columna derecha) del elemento elegido: caja, nodo, inversor, motor (CERO) o sonda */
 export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCambio, onAbrir }: FichaProps) {
-  const toma = sel.toma !== undefined ? caja.tomas.find((t) => t.toma === sel.toma) : undefined;
-  const ubic = toma ? `${caja.caja} · Punto ${toma.toma}` : caja.caja;
+  const punto = sel.punto !== undefined ? caja.puntos.find((t) => t.punto === sel.punto) : undefined;
+  const ubic = punto ? `${caja.caja} · Punto ${punto.punto}` : caja.caja;
   const btn = `${styles.btn} ${styles.s}`;
   const aviso = errorDetalle && (
     <p className={styles.error} role="alert">
@@ -175,7 +175,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
   }
 
   if (sel.tipo === 'inversor') {
-    const inv = toma?.inversor;
+    const inv = punto?.inversor;
     return (
       <aside className={styles.ficha2} aria-label="Ficha técnica">
         <Cabecera icono="inv" rotulo="FICHA TÉCNICA · INVERSOR" titulo={inv?.serie ?? 'Sin inversor'} />
@@ -184,7 +184,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
           <Dato etiqueta="Modelo">{inv?.modelo}</Dato>
           <Dato etiqueta="Perfil">{inv?.perfil}</Dato>
           <Dato etiqueta="Caja · punto">{ubic}</Dato>
-          <Dato etiqueta="CERO que mueve">{toma?.cero}</Dato>
+          <Dato etiqueta="CERO que mueve">{punto?.cero}</Dato>
           <Dato etiqueta="Desde">{inv ? fechaColombia(inv.desde) : null}</Dato>
           <Dato etiqueta="Marca">
             <PillPendiente />
@@ -192,7 +192,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
         </dl>
         <Vivo />
         <div className={styles.fb}>
-          <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'inversor', toma: toma?.toma })} {...propsEscritura()}>
+          <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'inversor', punto: punto?.punto })} {...propsEscritura()}>
             {inv ? 'Editar inversor' : 'Asignar inversor'}
           </button>
         </div>
@@ -201,11 +201,11 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
   }
 
   if (sel.tipo === 'cero' || sel.tipo === 'sonda') {
-    const rom = toma?.sonda?.rom ?? null;
-    const cero = toma?.cero ?? null;
-    const ceros = tomasDe(planta.lineas, null).flatMap((t) => (t.toma.cero ? [t.toma.cero] : []));
+    const rom = punto?.sonda?.rom ?? null;
+    const cero = punto?.cero ?? null;
+    const ceros = puntosDe(planta.lineas, null).flatMap((t) => (t.punto.cero ? [t.punto.cero] : []));
     const editar = (
-      <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'inversor', toma: toma?.toma })} {...propsEscritura()}>
+      <button type="button" className={btn} onClick={() => onAbrir({ tipo: 'inversor', punto: punto?.punto })} {...propsEscritura()}>
         Editar motor
       </button>
     );
@@ -219,21 +219,21 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
             <Dato etiqueta="Código">{cero ? <span className={styles.mono}>{cero}</span> : null}</Dato>
             <Dato etiqueta="Caja · punto">{ubic}</Dato>
             <Dato etiqueta="Inversor">
-              {toma?.inversor ? (
+              {punto?.inversor ? (
                 <>
-                  {toma.inversor.modelo} · <span className={styles.mono}>{toma.inversor.serie}</span>
+                  {punto.inversor.modelo} · <span className={styles.mono}>{punto.inversor.serie}</span>
                 </>
               ) : null}
             </Dato>
             <Dato etiqueta="Sonda">{rom ? <span className={styles.mono} title={rom}>{romCorto(rom)}</span> : null}</Dato>
-            <Dato etiqueta="Desde">{toma?.inversor ? fechaColombia(toma.inversor.desde) : null}</Dato>
+            <Dato etiqueta="Desde">{punto?.inversor ? fechaColombia(punto.inversor.desde) : null}</Dato>
             <Dato etiqueta="Marca">
-              {toma && pendientesToma(toma).length === 0 ? (
+              {punto && pendientesPunto(punto).length === 0 ? (
                 <Pill fondo="#9FB2BF" tinta="#0E2530" icono="sin">
                   Sin eventos
                 </Pill>
               ) : (
-                <span title={toma ? pendientesToma(toma).join(' · ') : undefined}>
+                <span title={punto ? pendientesPunto(punto).join(' · ') : undefined}>
                   <PillPendiente />
                 </span>
               )}
@@ -252,7 +252,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
         <Cabecera icono="sonda" rotulo="FICHA TÉCNICA · SONDA" titulo={rom ? romCorto(rom) : 'Sin sonda'} />
         <dl>
           <Dato etiqueta="ROM">{rom ? <span className={styles.mono}>{rom}</span> : null}</Dato>
-          <Dato etiqueta="Alias">{toma?.sonda?.alias}</Dato>
+          <Dato etiqueta="Alias">{punto?.sonda?.alias}</Dato>
           <Dato etiqueta="CERO">{cero}</Dato>
           <Dato etiqueta="Caja · punto">{ubic}</Dato>
           <Dato etiqueta="Desde">{desde ? fechaColombia(desde) : null}</Dato>
@@ -281,7 +281,7 @@ export function Ficha({ caja, planta, sel, detalle, errorDetalle, version, onCam
         <Dato etiqueta="Línea">{`Línea L${caja.linea} · posición ${caja.posicion}`}</Dato>
         <Dato etiqueta="Estado">{e.texto}</Dato>
         <Dato etiqueta="Observaciones">{detalle?.caja.observaciones ?? caja.observaciones}</Dato>
-        <Dato etiqueta="Puntos">{`${caja.tomas_activas} activas de ${caja.tomas.length}`}</Dato>
+        <Dato etiqueta="Puntos">{`${caja.puntos_activos} activas de ${caja.puntos.length}`}</Dato>
         <Dato etiqueta="Activada">{detalle?.caja.activada_en ? fechaHoraColombia(detalle.caja.activada_en) : null}</Dato>
         <Dato etiqueta="Actualizada">{detalle?.caja.actualizada_en ? fechaHoraColombia(detalle.caja.actualizada_en) : null}</Dato>
       </dl>

@@ -1,7 +1,7 @@
 import type { Caja } from '../planta.types';
 
 /** Ancho de una caja en el escritorio: 224 con dos puntos; cada punto suma 108 */
-export const anchoCaja = (tomas: number) => Math.max(224, 8 + 108 * tomas);
+export const anchoCaja = (puntos: number) => Math.max(224, 8 + 108 * puntos);
 
 /** Separación entre cajas del escritorio (224 de caja + 16 de aire) */
 export const PASO = 16;
@@ -21,7 +21,7 @@ export function huecosDeLinea(cajas: Caja[]): Caja[] {
 export function colocarEscritorio(huecos: Caja[]): Hueco[] {
   let x = 10;
   return huecos.map((caja) => {
-    const w = caja.activa ? anchoCaja(caja.tomas.length) : 224;
+    const w = caja.activa ? anchoCaja(caja.puntos.length) : 224;
     const h = { caja, x, w };
     x += w + PASO;
     return h;
@@ -29,7 +29,7 @@ export function colocarEscritorio(huecos: Caja[]): Hueco[] {
 }
 
 /** Alto de la caja del celular según sus puntos (dos por fila) */
-export const altoMovil = (tomas: number) => 48 + 70 * Math.max(1, Math.ceil(tomas / 2));
+export const altoMovil = (puntos: number) => 48 + 70 * Math.max(1, Math.ceil(puntos / 2));
 
 export interface HuecoMovil {
   caja: Caja;
@@ -41,7 +41,7 @@ export interface HuecoMovil {
 export function colocarMovil(huecos: Caja[]): HuecoMovil[] {
   let y = 52;
   return huecos.map((caja) => {
-    const h = caja.activa ? altoMovil(caja.tomas.length) : 80;
+    const h = caja.activa ? altoMovil(caja.puntos.length) : 80;
     const r = { caja, y, h };
     y += h + 14;
     return r;

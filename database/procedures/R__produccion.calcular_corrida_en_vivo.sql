@@ -8,7 +8,7 @@ GO
 -- CAMBIOS DE FIRMA / SALIDA (guid -> numero): caja_id -> caja_num SMALLINT; equipo_id UNIQUEIDENTIFIER -> equipo_num SMALLINT (la salida
 --   ya no trae equipo_id). Entrada igual (@tramo_id INT). Resto de columnas igual: caja_codigo, posicion, cero_codigo, piezas, obs_suma_ms, horas, ah, kwh, seg_marcha, arranques, rol_cero.
 -- Tablas: ProduccionTramos -> produccion.CorridasLote; ProduccionLotes -> produccion.Lotes (sistema_id); CajasInversores -> red.Cajas (sistema_id; es_sensor_piezas -> sensor_piezas);
---   Tomas -> red.Inversores (toma_num -> inversor_num; caja_id -> caja_num); LecturasInversor5min igual (toma_num -> inversor_num);
+--   Puntos -> red.Inversores (punto_num -> inversor_num; caja_id -> caja_num); LecturasInversor5min igual (punto_num -> inversor_num);
 --   LecturasPiezasNodo -> red.LecturasNodo5Min (piezas, obs_suma_ms por caja_num e instante); Equipos/TiposEquipo/SesionesMarcha -> v2.*.
 -- CAMBIOS 14/12 rendimiento: ver comentario en el CTE p (una sola pasada, sin e0 repetido).
 -- Requiere V051 y V075-V079 (lecturas). REVERSA: DROP FUNCTION produccion.calcular_corrida_en_vivo;

@@ -5,7 +5,7 @@ GO
 -- ============================================================
 -- R__retencion.compilar_mes.sql  (F07, esquema v2; requiere V052, V059, V075-V077)
 -- Version _v2 de sp_vx_compilacion_mensual: compila un mes cerrado ANTES de archivar y purgar su detalle de 5 min. Misma intencion, otra mecanica:
---   * ResumenMensualEquipo/Toma/Nodo/Linea NO se escriben: ahora son consultas (planta.ResumenMensualEquipo / _Caja_v2 sobre los resumenes DIARIOS). Aqui solo se asegura que cada dia
+--   * ResumenMensualEquipo/Punto/Nodo/Linea NO se escriben: ahora son consultas (planta.ResumenMensualEquipo / _Caja_v2 sobre los resumenes DIARIOS). Aqui solo se asegura que cada dia
 --     del mes tenga su resumen diario (EXEC planta.recalcular_resumen_diario: solo toca dias que aun tienen detalle; el dia ya purgado conserva el suyo).
 --   * ResumenMedicionHora desaparece (no hay Mediciones): la grafica/CSV leen el detalle (retencion.obtener_datos_compilacion) y el svg queda en graficas.GraficasGuardadas tipo MENSUAL.
 --   * La fila del mes (antes CompilacionesMensuales) es la fila tipo COMPILACION de retencion.ArchivosMensuales: estado, filas (= detalle total), filas_resumen (= filas diarias equipo + caja del mes),

@@ -2,22 +2,22 @@ SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO
 -- ============================================================
--- R__red.asignar_inversor_toma.sql  (F07, esquema v2; version de R__sp_vx_inversor_asignar_toma.sql)
--- ESCRITA, SIN APLICAR. Pone un inversor en una posicion (toma) de una caja ACTIVA, con el equipo (CERO) y el motor que mueve. Solo ADMINISTRADOR (50403). @motivo obligatorio. Inversor/caja/equipo/motor inexistente 50404; caja apagada 50400 'CAJA_APAGADA'.
--- MODELO v2: la posicion fisica es Inversores.caja_num/posicion_en_caja (no hay tabla de tomas); el CERO y el motor que mueve son la fila vigente (hasta NULL) de MovimientosEquipo (fuente TOMA, confianza 100, motor_id). Equipo sin @cero_codigo = sin fila vigente.
+-- R__red.asignar_inversor_punto.sql  (F07, esquema v2; version de R__sp_vx_inversor_asignar_punto.sql)
+-- ESCRITA, SIN APLICAR. Pone un inversor en una posicion (punto) de una caja ACTIVA, con el equipo (CERO) y el motor que mueve. Solo ADMINISTRADOR (50403). @motivo obligatorio. Inversor/caja/equipo/motor inexistente 50404; caja apagada 50400 'CAJA_APAGADA'.
+-- MODELO v2: la posicion fisica es Inversores.caja_num/posicion_en_caja (no hay tabla de puntos); el CERO y el motor que mueve son la fila vigente (hasta NULL) de MovimientosEquipo (fuente PUNTO, confianza 100, motor_id). Equipo sin @cero_codigo = sin fila vigente.
 --   - Motor: @motor_codigo debe estar montado en el equipo (AsignacionesEquipo vigente con motor; 50400/50404). Sin @motor_codigo: el unico motor; si hay varios, el que no tiene inversor; si no se decide, 50400 'MOTOR_REQUERIDO'. Equipo sin motores: motor_id NULL.
 --   - Mover el inversor a otra caja/posicion y @confirmar_traslado = 0: 50409 'TRASLADO_REQUIERE_CONFIRMACION'. Si la posicion destino la ocupa otro inversor, INTERCAMBIAN posiciones (un inversor no puede quedar sin posicion: Inversores.caja_num es NOT NULL); el desplazado pierde su CERO vigente (como el «retiro» del viejo) y sale como inversor_reemplazado. Direcciones Modbus repetidas en la caja: 50409.
---   - Si ese CERO + motor ya lo mueve otro inversor y @confirmar_traslado = 0: 50409 'CERO_EN_OTRA_TOMA'; confirmado, se cierra esa fila. Mismo lugar, CERO y motor: cambio = 0. Marca el inversor conectado (tiene_toma = 1).
+--   - Si ese CERO + motor ya lo mueve otro inversor y @confirmar_traslado = 0: 50409 'CERO_EN_OTRO_PUNTO'; confirmado, se cierra esa fila. Mismo lugar, CERO y motor: cambio = 0. Marca el inversor conectado (tiene_punto = 1).
 --   - @desde (NULL = ahora UTC): no futuro (50400) ni solapado con movimientos del inversor, del desplazado o del equipo (50400). @silencioso = 1 no devuelve resultado.
--- CAMBIOS DE FIRMA: se QUITA @numero_en_caja (en v2 el numero en la caja ES posicion_en_caja = @toma_numero). @toma_numero = posicion_en_caja. Audita INVERSOR_ASIGNAR_TOMA (entidad Inversores).
---   Salida: serie, caja, toma, cero, desde, cambio, trasladado, inversor_reemplazado, motor (+ inversor_num).
--- REVERSA: DROP PROCEDURE red.asignar_inversor_toma;
+-- CAMBIOS DE FIRMA: se QUITA @numero_en_caja (en v2 el numero en la caja ES posicion_en_caja = @punto_numero). @punto_numero = posicion_en_caja. Audita INVERSOR_ASIGNAR_PUNTO (entidad Inversores).
+--   Salida: serie, caja, punto, cero, desde, cambio, trasladado, inversor_reemplazado, motor (+ inversor_num).
+-- REVERSA: DROP PROCEDURE red.asignar_inversor_punto;
 -- ============================================================
-CREATE OR ALTER PROCEDURE red.asignar_inversor_toma
+CREATE OR ALTER PROCEDURE red.asignar_inversor_punto
     @actor_id           UNIQUEIDENTIFIER,
     @serie              VARCHAR(50),
     @caja_codigo        VARCHAR(8),
-    @toma_numero        TINYINT,
+    @punto_numero        TINYINT,
     @cero_codigo        VARCHAR(30) = NULL,
     @motivo             NVARCHAR(300),
     @confirmar_traslado BIT = 0,
@@ -35,9 +35,9 @@ BEGIN
     SET @motor_codigo = UPPER(NULLIF(LTRIM(RTRIM(@motor_codigo)), ''));
     SET @motivo      = NULLIF(LTRIM(RTRIM(@motivo)), N'');
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20);
-    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR', 'INVERSOR_ASIGNAR_TOMA', 'Inversores', @serie, @ip_origen, @username OUTPUT, @contexto OUTPUT;
+    EXEC seguridad.verificar_actor @actor_id, 'ADMINISTRADOR', 'INVERSOR_ASIGNAR_PUNTO', 'Inversores', @serie, @ip_origen, @username OUTPUT, @contexto OUTPUT;
     IF @motivo IS NULL THROW 50400, N'El motivo es obligatorio.', 1;
-    IF @toma_numero IS NULL OR @toma_numero < 1 THROW 50400, N'La toma debe ser 1 o mas.', 1;
+    IF @punto_numero IS NULL OR @punto_numero < 1 THROW 50400, N'El punto debe ser 1 o mas.', 1;
     DECLARE @inv SMALLINT, @inv_caja SMALLINT, @inv_pos TINYINT, @inv_mb TINYINT;
     SELECT @inv = inversor_num, @inv_caja = caja_num, @inv_pos = posicion_en_caja, @inv_mb = direccion_modbus FROM red.Inversores WHERE serie = @serie;
     IF @inv IS NULL THROW 50404, N'El inversor no esta registrado.', 1;
@@ -90,22 +90,22 @@ BEGIN
             ELSE THROW 50400, N'MOTOR_REQUERIDO: el CERO tiene varios motores; indique @motor_codigo.', 1;
         END
     END
-    DECLARE @mueve BIT = CASE WHEN @inv_caja <> @caja_num OR @inv_pos <> @toma_numero THEN 1 ELSE 0 END;
+    DECLARE @mueve BIT = CASE WHEN @inv_caja <> @caja_num OR @inv_pos <> @punto_numero THEN 1 ELSE 0 END;
     DECLARE @igual_cero BIT = CASE WHEN ISNULL(@mv_equipo, 0) = ISNULL(@equipo_num, 0) AND ISNULL(@mv_motor, 0) = ISNULL(@motor_id, 0) THEN 1 ELSE 0 END;
     DECLARE @motor_cod VARCHAR(30) = (SELECT codigo FROM mantenimiento.Motores WHERE motor_id = @motor_id);
     IF @mueve = 0 AND @igual_cero = 1
     BEGIN
         COMMIT TRANSACTION;
         IF @silencioso = 0
-            SELECT @serie AS serie, @caja_codigo AS caja, @toma_numero AS toma, @cero_codigo AS cero, @mv_desde AS desde, CAST(0 AS BIT) AS cambio, CAST(0 AS BIT) AS trasladado,
+            SELECT @serie AS serie, @caja_codigo AS caja, @punto_numero AS punto, @cero_codigo AS cero, @mv_desde AS desde, CAST(0 AS BIT) AS cambio, CAST(0 AS BIT) AS trasladado,
                    CAST(NULL AS VARCHAR(50)) AS inversor_reemplazado, @motor_cod AS motor, @inv AS inversor_num;
         RETURN;
     END
     IF @mueve = 1 AND @confirmar_traslado = 0
     BEGIN
         DECLARE @inv_caja_cod VARCHAR(8) = (SELECT codigo FROM red.Cajas WHERE caja_num = @inv_caja);
-        DECLARE @m2 NVARCHAR(400) = N'TRASLADO_REQUIERE_CONFIRMACION: el inversor ' + @serie + N' esta en la toma ' + CAST(@inv_pos AS NVARCHAR(3)) + N' de ' + @inv_caja_cod
-            + N'. Confirme el traslado a la toma ' + CAST(@toma_numero AS NVARCHAR(3)) + N' de ' + @caja_codigo + N'.';
+        DECLARE @m2 NVARCHAR(400) = N'TRASLADO_REQUIERE_CONFIRMACION: el inversor ' + @serie + N' esta en el punto ' + CAST(@inv_pos AS NVARCHAR(3)) + N' de ' + @inv_caja_cod
+            + N'. Confirme el traslado al punto ' + CAST(@punto_numero AS NVARCHAR(3)) + N' de ' + @caja_codigo + N'.';
         THROW 50409, @m2, 1;
     END
     DECLARE @c_inv SMALLINT = NULL, @c_serie VARCHAR(50), @c_mv INT;
@@ -116,13 +116,13 @@ BEGIN
         WHERE x.equipo_num = @equipo_num AND x.hasta IS NULL AND ISNULL(x.motor_id, -1) = ISNULL(@motor_id, -1) AND x.inversor_num <> @inv;
         IF @c_inv IS NOT NULL AND @confirmar_traslado = 0
         BEGIN
-            DECLARE @m3 NVARCHAR(400) = N'CERO_EN_OTRA_TOMA: ' + @cero_codigo + N' ya lo mueve el inversor ' + @c_serie + N'. Confirme el cambio.';
+            DECLARE @m3 NVARCHAR(400) = N'CERO_EN_OTRO_PUNTO: ' + @cero_codigo + N' ya lo mueve el inversor ' + @c_serie + N'. Confirme el cambio.';
             THROW 50409, @m3, 1;
         END
     END
     DECLARE @occ SMALLINT = NULL, @occ_serie VARCHAR(50), @occ_mb TINYINT;
     SELECT @occ = inversor_num, @occ_serie = serie, @occ_mb = direccion_modbus FROM red.Inversores WITH (UPDLOCK, HOLDLOCK)
-    WHERE caja_num = @caja_num AND posicion_en_caja = @toma_numero AND inversor_num <> @inv;
+    WHERE caja_num = @caja_num AND posicion_en_caja = @punto_numero AND inversor_num <> @inv;
     IF EXISTS (SELECT 1 FROM planta.MovimientosEquipo WHERE (inversor_num = @inv OR inversor_num = @occ OR (@equipo_num IS NOT NULL AND equipo_num = @equipo_num))
                AND ((hasta IS NULL AND desde >= @ahora) OR hasta > @ahora))
         THROW 50400, N'@desde se solapa con una vigencia del inversor, del inversor desplazado o del CERO.', 1;
@@ -133,14 +133,14 @@ BEGIN
         IF @occ IS NOT NULL AND @inv_caja <> @caja_num AND (@occ_mb = @inv_mb OR EXISTS (SELECT 1 FROM red.Inversores WHERE caja_num = @inv_caja AND direccion_modbus = @occ_mb AND inversor_num <> @inv))
             THROW 50409, N'La direccion Modbus del inversor desplazado ya la usa otro inversor de la caja de origen.', 1;
         IF @occ IS NULL
-            UPDATE red.Inversores SET caja_num = @caja_num, posicion_en_caja = @toma_numero WHERE inversor_num = @inv;
+            UPDATE red.Inversores SET caja_num = @caja_num, posicion_en_caja = @punto_numero WHERE inversor_num = @inv;
         ELSE
         BEGIN
             DECLARE @tmp INT = (SELECT ISNULL(MAX(posicion_en_caja), 0) + 1 FROM red.Inversores WHERE caja_num = @inv_caja);
             IF @tmp > 255 THROW 50400, N'La caja de origen no tiene una posicion libre para el intercambio.', 1;
             UPDATE red.Inversores SET posicion_en_caja = @tmp WHERE inversor_num = @inv;
             UPDATE red.Inversores SET caja_num = @inv_caja, posicion_en_caja = @inv_pos WHERE inversor_num = @occ;
-            UPDATE red.Inversores SET caja_num = @caja_num, posicion_en_caja = @toma_numero WHERE inversor_num = @inv;
+            UPDATE red.Inversores SET caja_num = @caja_num, posicion_en_caja = @punto_numero WHERE inversor_num = @inv;
         END
     END
     IF @occ IS NOT NULL UPDATE planta.MovimientosEquipo SET hasta = @ahora WHERE inversor_num = @occ AND hasta IS NULL;
@@ -150,18 +150,18 @@ BEGIN
         IF @mv_num IS NOT NULL UPDATE planta.MovimientosEquipo SET hasta = @ahora WHERE movimiento_num = @mv_num;
         IF @equipo_num IS NOT NULL
             INSERT INTO planta.MovimientosEquipo (equipo_num, inversor_num, desde, fuente, confianza, quien, nota, motor_id)
-            VALUES (@equipo_num, @inv, @ahora, 'TOMA', 100, @actor_id, @motivo, @motor_id);
+            VALUES (@equipo_num, @inv, @ahora, 'PUNTO', 100, @actor_id, @motivo, @motor_id);
     END
-    UPDATE red.Inversores SET conectado = 1, tiene_toma = 1 WHERE inversor_num = @inv;
+    UPDATE red.Inversores SET conectado = 1 WHERE inversor_num = @inv;
     DECLARE @inv_caja_c VARCHAR(8) = (SELECT codigo FROM red.Cajas WHERE caja_num = @inv_caja), @mv_equipo_c VARCHAR(30) = (SELECT codigo FROM planta.Equipos WHERE equipo_num = @mv_equipo);
-    DECLARE @antes NVARCHAR(MAX) = (SELECT @inv_caja_c AS caja_del_inversor, @inv_pos AS toma_del_inversor, @mv_equipo_c AS cero_del_inversor,
-                                           @occ_serie AS inversor_de_la_toma_destino, @c_serie AS inversor_que_tenia_el_cero FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
-    DECLARE @despues NVARCHAR(MAX) = (SELECT @serie AS serie, @caja_codigo AS caja, @toma_numero AS toma, @cero_codigo AS cero, @motor_cod AS motor, @ahora AS desde
+    DECLARE @antes NVARCHAR(MAX) = (SELECT @inv_caja_c AS caja_del_inversor, @inv_pos AS punto_del_inversor, @mv_equipo_c AS cero_del_inversor,
+                                           @occ_serie AS inversor_del_punto_destino, @c_serie AS inversor_que_tenia_el_cero FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
+    DECLARE @despues NVARCHAR(MAX) = (SELECT @serie AS serie, @caja_codigo AS caja, @punto_numero AS punto, @cero_codigo AS cero, @motor_cod AS motor, @ahora AS desde
                                       FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
-    EXEC seguridad.auditar @actor_id, @username, @contexto, 'INVERSOR_ASIGNAR_TOMA', 'Inversores', @serie, @antes, @despues, @motivo, @ip_origen;
+    EXEC seguridad.auditar @actor_id, @username, @contexto, 'INVERSOR_ASIGNAR_PUNTO', 'Inversores', @serie, @antes, @despues, @motivo, @ip_origen;
     COMMIT TRANSACTION;
     IF @silencioso = 0
-        SELECT @serie AS serie, @caja_codigo AS caja, @toma_numero AS toma, @cero_codigo AS cero, @ahora AS desde, CAST(1 AS BIT) AS cambio, @mueve AS trasladado,
+        SELECT @serie AS serie, @caja_codigo AS caja, @punto_numero AS punto, @cero_codigo AS cero, @ahora AS desde, CAST(1 AS BIT) AS cambio, @mueve AS trasladado,
                @occ_serie AS inversor_reemplazado, @motor_cod AS motor, @inv AS inversor_num;
 END
 GO

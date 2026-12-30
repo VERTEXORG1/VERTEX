@@ -252,7 +252,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
       const c = o.c; x1 = 1250;
       parts.push(ceroG({ c, v: c.v, est: est(c), mir: false, num: pad(c.num), temp: c.temp, lupa: o.lupa, fail: o.fail, warn: o.warn, aviso: o.aviso }));
     } else {
-      const t1 = cj.tomas[0], t2 = cj.tomas[1], c1 = t1 && CEROS[t1.cero], c2 = t2 && CEROS[t2.cero];
+      const t1 = cj.puntos[0], t2 = cj.puntos[1], c1 = t1 && CEROS[t1.cero], c2 = t2 && CEROS[t2.cero];
       const solo = o.c ? o.c.code : null;
       if (c1 && c1.doble) {
         parts.push(ceroG({ c: c1, v: 'A', est: est(c1), mir: false, num: pad(c1.num), temp: c1.temp, lupa: false, fail: o.fail, warn: o.warn, aviso: o.aviso }));
@@ -334,13 +334,13 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   function cajaLineaSVG(cj, x, act, i) {
     /* caja en el estilo oficial de la consola (ref. caja_oficial_consola.png) */
     const nd = cj.nodo, sin = nd.estado === 'sin';
-    const conCero = cj.tomas.some((t) => t.cero && CEROS[t.cero]);
+    const conCero = cj.puntos.some((t) => t.cero && CEROS[t.cero]);
     let s = `<g class="cj${conCero ? '' : ' sinCero'}${marcaSel(cj.code)}"${conCero ? ` data-caja="${cj.code}" tabindex="0" role="button"` : ''} aria-label="Caja ${cj.code}">
       <rect class="cjbox" x="${x}" y="8" width="136" height="108" rx="7" fill="#0e1b27" stroke="${sin ? '#FF5468' : '#2c4a60'}" stroke-width="1.6"/>
       <text x="${x + 8}" y="25" font-size="13" font-weight="700" fill="#e8f0f6">${cj.code}</text>
       <rect x="${x + 88}" y="13" width="40" height="15" rx="4" fill="#06222b" stroke="${sin ? '#FF5468' : '#22d3ee'}" class="${sin ? 'blink' : ''}"/><text x="${x + 108}" y="24" text-anchor="middle" font-size="8.5" fill="${sin ? '#FF5468' : '#67e8f9'}" font-family="Consolas,monospace">ESP32</text>`;
     if (!sin && cj.enviando) s += `<path d="M${x + 124} 12a6 6 0 0 1 6 -6M${x + 122} 9a11 11 0 0 1 11 -6" stroke="#A98BFF" stroke-width="1.3" fill="none" class="wifi" style="animation-delay:${(i * .37).toFixed(2)}s"/>`;
-    cj.tomas.forEach((tm, j) => {
+    cj.puntos.forEach((tm, j) => {
       const tx = x + 6 + j * 64, c = CEROS[tm.cero], cx = tx + 30;
       if (c) {
         const st = c.estado, rr = run(c), col = colEstado(st);
@@ -366,7 +366,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     L.cajasArr.forEach((cj, i) => {
       const x = 96 + i * 150;
       if (!cj.activa) { s += `<rect x="${x}" y="8" width="136" height="108" rx="7" class="libre"/><text x="${x + 68}" y="66" text-anchor="middle" class="lbl">C${pad(cj.pos, 2)} · posición libre</text>`; return; }
-      cj.tomas.forEach((tm, j) => {
+      cj.puntos.forEach((tm, j) => {
         const c = CEROS[tm.cero], cx = x + 36 + j * 64;
         if (!c && !tm.huerf) return;
         const rr = c ? run(c) : true;
@@ -406,14 +406,14 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
 
   /* ---------- Planta ---------- */
   function stripPlanta() {
-    const enToma = ALLC.filter((c) => c.linea).length;
-    const fuera = ALLC.length - enToma;
+    const enPunto = ALLC.filter((c) => c.linea).length;
+    const fuera = ALLC.length - enPunto;
     const apag = LINEAS.filter((l) => !l.activa).map((l) => 'L' + l.n);
     const apagLista = apag.length > 1 ? apag.slice(0, -1).join(', ') + ' y ' + apag[apag.length - 1] : apag.join('');
     const apagTxt = apag.length ? ` · ${apagLista} ${apag.length > 1 ? 'apagadas' : 'apagada'}` : '';
     return `<div class="strip"><div><small>Líneas activas</small><b>${LINEAS.filter((l) => l.activa).length}</b><i>de ${LINEAS.length}${apagTxt}</i></div>
     <div><small>Cajas con nodo</small><b>${NODOS.length}</b><i>de ${LINEAS.length * 10} posiciones</i></div>
-    <div><small>CEROS en punto</small><b>${enToma}</b><i>+ ${fuera} fuera de línea</i></div>
+    <div><small>CEROS en punto</small><b>${enPunto}</b><i>+ ${fuera} fuera de línea</i></div>
     <div><small>En marcha ahora</small><b class="live">${ALLC.filter(run).length}</b></div>
     <div><small>Paquetes recibidos hoy</small><b class="live">—</b></div></div>`;
   }
@@ -430,7 +430,7 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
     return h;
   }
   function vistaLinea(L) {
-    const filas = L.cajasArr.filter((k) => k.activa).flatMap((cj) => cj.tomas.map((tm) => ({ cj, tm, c: CEROS[tm.cero] })));
+    const filas = L.cajasArr.filter((k) => k.activa).flatMap((cj) => cj.puntos.map((tm) => ({ cj, tm, c: CEROS[tm.cero] })));
     let h = `<div class="plin"><div class="marco" style="padding:6px">${lineaSVG(L)}</div>`;
     h += `<div class="sec">Desglose de la línea ${L.n} · punto, inversor, sonda y caja de cada CERO</div><div class="lista" style="padding:4px 8px"><table class="tabla tlin"><thead><tr><th>Caja</th><th>Punto</th><th>CERO</th><th>Función</th><th>Inversor (modelo · serie)</th><th>Sonda (ID)</th><th>Estado</th><th class="r">Nodo · RSSI</th></tr></thead><tbody>` +
       filas.map(({ cj, tm, c }) => `<tr ${c ? `class="ck" data-ficha="cero:${c.code}"` : ''}><td>${cj.code}</td><td>T${tm.t}</td><td>${c ? c.code + conM(c.code) : tm.huerf ? '¿? huérfana' : '— disponible'}</td><td class="f">${c ? tm.funcion.toLowerCase() : '—'}</td><td>${tm.inv.modelo} · ${tm.inv.serie}</td><td>${c && !(c.doble && tm.t === 2) ? c.sonda : '—'}</td><td style="color:${c ? colEstado(c.estado) : '#86999A'}">${c ? txtEstado(c.estado) : '—'}</td><td class="r" style="color:${cj.nodo.estado === 'sin' ? 'var(--err)' : cj.nodo.rssi < -75 ? 'var(--warn)' : 'inherit'}">${cj.nodo.estado === 'sin' ? 'sin señal' : fx(cj.nodo.rssi) + ' dBm'}</td></tr>`).join('') + `</tbody></table></div></div>`;
@@ -487,8 +487,8 @@ export function crearPlanta(D: DatosPlanta, S: EstadoPlanta) {
   function fichaCero(c) {
     return `<div class="fh"><small>Ficha · equipo ${c.tipo}${c.perfil === '—' ? '' : ' · variante ' + c.v}</small><h2>${c.code}${conM(c.code)}</h2><button class="fx" data-cerrar="1" aria-label="Cerrar">×</button></div><div class="fb">
       <div class="row"><span class="chip" style="color:${colEstado(c.estado)};border-color:${colEstado(c.estado)}">${txtEstado(c.estado)}</span><span class="chip">${c.rol}</span>${c.perfil === '—' ? '' : c.doble ? '<span class="chip c">doble motorización</span>' : '<span class="chip">motor único + 2K</span>'}${c.revisar ? '<span class="chip w">revisar antes de usar</span>' : ''}</div>
-      <dl class="kv" style="margin-top:12px"><dt>Lugar</dt><dd>${c.linea ? 'Línea ' + c.linea : c.lugar} <span class="chip ${c.fuente === 'TOMA' ? 'c' : 'v'}">${c.fuente}</span></dd><dt>Caja · punto</dt><dd>${c.caja ? c.caja + ' · T' + c.tomas.join(', T') : '—'}</dd>
-      <dt>Inversor</dt><dd>${c.caja ? c.tomas.map(t => CAJA[c.caja].tomas[t - 1].inv.serie).join(' · ') : '—'}</dd><dt>Sonda</dt><dd>${c.sonda}</dd><dt>Temperatura</dt><dd class="live" data-live="t-${c.code}">${fx(c.temp, 1)} °C</dd><dt>Frecuencia · corriente</dt><dd class="live" data-live="hz-${c.code}">${fx(c.hz, 1)} Hz · ${fx(c.amp, 1)} A</dd>
+      <dl class="kv" style="margin-top:12px"><dt>Lugar</dt><dd>${c.linea ? 'Línea ' + c.linea : c.lugar} <span class="chip ${c.fuente === 'PUNTO' ? 'c' : 'v'}">${c.fuente}</span></dd><dt>Caja · punto</dt><dd>${c.caja ? c.caja + ' · T' + c.puntos.join(', T') : '—'}</dd>
+      <dt>Inversor</dt><dd>${c.caja ? c.puntos.map(t => CAJA[c.caja].puntos[t - 1].inv.serie).join(' · ') : '—'}</dd><dt>Sonda</dt><dd>${c.sonda}</dd><dt>Temperatura</dt><dd class="live" data-live="t-${c.code}">${fx(c.temp, 1)} °C</dd><dt>Frecuencia · corriente</dt><dd class="live" data-live="hz-${c.code}">${fx(c.hz, 1)} Hz · ${fx(c.amp, 1)} A</dd>
       <dt>SAP</dt><dd>día ${fx(c.dC)} de ${fx(c.planD)}</dd><dt>Horas desde mant.</dt><dd>${fx(c.hC)} / ${fx(c.planH)} h</dd><dt>Energía del mes</dt><dd>${fx(c.kwhMes)} kWh</dd></dl>
       <div class="row" style="margin-top:12px"><button class="btn pri" data-eq="${c.code}">Ficha completa y vida →</button>${c.caja ? `<button class="btn" data-caja="${c.caja}">Ver su caja</button>` : ''}</div></div>`;
   }

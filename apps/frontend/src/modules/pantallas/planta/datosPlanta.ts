@@ -24,9 +24,9 @@ export interface CeroP {
   estado: EstadoCeroP;
   linea: number | null;
   caja: string | null;
-  tomas: number[];
+  puntos: number[];
   lugar: string;
-  fuente: 'TOMA' | 'UBICACION';
+  fuente: 'PUNTO' | 'UBICACION';
   temp: number;
   hz: number;
   amp: number;
@@ -42,7 +42,7 @@ export interface CeroP {
   banco?: ClaveBanco;
 }
 
-export interface TomaP {
+export interface PuntoP {
   t: number;
   inv: { modelo: string; serie: string };
   cero: string | null;
@@ -75,7 +75,7 @@ export interface CajaP {
   activa: boolean;
   /** La caja envió datos en el período: al menos un CERO activo (anima el Wi-Fi, los pulsos y el motor) */
   enviando: boolean;
-  tomas: TomaP[];
+  puntos: PuntoP[];
   nodo: NodoP | null;
   /** Caja con sensor de piezas (es_sensor_piezas); false mientras el backend no lo entregue */
   sensor: boolean;
@@ -124,7 +124,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
   const CAJAS: CajaP[] = [];
   const CAJA: Record<string, CajaP> = {};
   const BANCO = { 1: [] as string[], 2: [] as string[], disp: [] as string[] };
-  const tomaDe = (cod: string) => equipos?.find((e) => e.codigo === cod)?.toma ?? null;
+  const puntoDe = (cod: string) => equipos?.find((e) => e.codigo === cod)?.punto ?? null;
 
   const LINEAS: LineaP[] = [];
   for (let n = 1; n <= 6; n++) {
@@ -153,14 +153,14 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     for (const c of adm) {
       const pos = c.posicion;
       const cj: CajaP = {
-        code: c.caja, linea: n, pos, activa: c.activa, enviando: enviaDe.get(c.caja) === true, tomas: [],
+        code: c.caja, linea: n, pos, activa: c.activa, enviando: enviaDe.get(c.caja) === true, puntos: [],
         nodo: c.activa ? nodoDeCaja(c.caja, c.nodo?.mac ?? null, c.nodo?.nombre ?? null, c.nodo?.firmware_version ?? null) : null,
         sensor: (c as CajaConSensor).es_sensor_piezas === true || (c as CajaConSensor).es_sensor_piezas === 1,
       };
-      const porToma = new Map(c.tomas.map((t) => [t.toma, t]));
+      const porPunto = new Map(c.puntos.map((t) => [t.punto, t]));
       for (let t = 1; t <= 2; t++) {
-        const tm = porToma.get(t);
-        cj.tomas.push({ t, inv: { modelo: tm?.inversor?.modelo ?? '—', serie: tm?.inversor?.serie ?? '—' }, cero: tm?.cero ?? null, funcion: 'BOMBA', huerf: false });
+        const tm = porPunto.get(t);
+        cj.puntos.push({ t, inv: { modelo: tm?.inversor?.modelo ?? '—', serie: tm?.inversor?.serie ?? '—' }, cero: tm?.cero ?? null, funcion: 'BOMBA', huerf: false });
       }
       porPos.set(pos, cj);
     }
@@ -173,21 +173,21 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
         if (!(pos >= 1 && pos <= POSICIONES)) continue;
         const delC = ceros.find((c) => c.caja_codigo === cod && c.nodo_mac);
         const mac = delC?.nodo_mac ?? la?.tramos.find((t) => t.caja_codigo === cod)?.nodo_mac ?? null;
-        const cj: CajaP = { code: cod, linea: n, pos, activa: true, enviando: enviaDe.get(cod) === true, tomas: [], nodo: nodoDeCaja(cod, mac, null, null), sensor: false };
+        const cj: CajaP = { code: cod, linea: n, pos, activa: true, enviando: enviaDe.get(cod) === true, puntos: [], nodo: nodoDeCaja(cod, mac, null, null), sensor: false };
         const suyos = ceros.filter((c) => c.caja_codigo === cod);
-        const libres = [1, 2].filter((t) => !suyos.some((c) => tomaDe(c.codigo) === t));
+        const libres = [1, 2].filter((t) => !suyos.some((c) => puntoDe(c.codigo) === t));
         const asig = new Map<number, string>();
         suyos.forEach((c) => {
-          const t = tomaDe(c.codigo);
+          const t = puntoDe(c.codigo);
           const u = t === 1 || t === 2 ? t : (libres.shift() ?? 2);
           asig.set(u, c.codigo);
         });
-        for (let t = 1; t <= 2; t++) cj.tomas.push({ t, inv: { modelo: '—', serie: '—' }, cero: asig.get(t) ?? null, funcion: 'BOMBA', huerf: false });
+        for (let t = 1; t <= 2; t++) cj.puntos.push({ t, inv: { modelo: '—', serie: '—' }, cero: asig.get(t) ?? null, funcion: 'BOMBA', huerf: false });
         porPos.set(pos, cj);
       }
     }
     for (let k = 1; k <= POSICIONES; k++) {
-      const cj = porPos.get(k) ?? { code: `L${n}-C${String(k).padStart(2, '0')}`, linea: n, pos: k, activa: false, enviando: false, tomas: [], nodo: null, sensor: false };
+      const cj = porPos.get(k) ?? { code: `L${n}-C${String(k).padStart(2, '0')}`, linea: n, pos: k, activa: false, enviando: false, puntos: [], nodo: null, sensor: false };
       // Caja activa sin nodo: el dibujo la muestra «sin señal»
       if (cj.activa && !cj.nodo) cj.nodo = { code: '—', rssi: NaN, rmin: NaN, fw: null, cola: NaN, estado: 'sin', reinicios: NaN, causa: null, mbErr: NaN, vRec: NaN, vEsp: NaN, paquetes: NaN };
       L.cajasArr.push(cj);
@@ -197,7 +197,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     L.cajas = L.cajasArr.filter((c) => c.activa).length;
     for (const h of la?.cajas_historial ?? []) {
       for (const p of h.puntos) {
-        const tm = CAJA[h.caja_codigo]?.tomas.find((t) => t.t === p.posicion_en_caja);
+        const tm = CAJA[h.caja_codigo]?.puntos.find((t) => t.t === p.posicion_en_caja);
         if (tm && p.historial.length > 1) tm.historial = [...p.historial].sort((a, b) => a.desde.localeCompare(b.desde));
       }
     }
@@ -205,16 +205,16 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     // CEROS de la línea
     for (const c of ceros) {
       const cj = c.caja_codigo ? CAJA[c.caja_codigo] : null;
-      const tomas = cj ? cj.tomas.filter((t) => t.cero === c.codigo).map((t) => t.t) : [];
-      const doble = c.motores != null ? c.motores === 2 : tomas.length === 2;
-      const sondaTm = planta?.find((p) => p.linea === n)?.cajas.flatMap((x) => x.tomas).find((t) => t.cero === c.codigo && t.sonda)?.sonda;
+      const puntos = cj ? cj.puntos.filter((t) => t.cero === c.codigo).map((t) => t.t) : [];
+      const doble = c.motores != null ? c.motores === 2 : puntos.length === 2;
+      const sondaTm = planta?.find((p) => p.linea === n)?.cajas.flatMap((x) => x.puntos).find((t) => t.cero === c.codigo && t.sonda)?.sonda;
       CEROS[c.codigo] = {
         code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble, v: doble ? 'A' : 'B', perfil: doble ? 'A · doble' : 'B · simple', rol: '—',
-        estado: activoDe.get(c.codigo) === true ? 'marcha' : !activa ? 'off' : 'parado', linea: n, caja: c.caja_codigo, tomas, lugar: `Línea ${n}`, fuente: 'TOMA',
+        estado: activoDe.get(c.codigo) === true ? 'marcha' : !activa ? 'off' : 'parado', linea: n, caja: c.caja_codigo, puntos, lugar: `Línea ${n}`, fuente: 'PUNTO',
         temp: NaN, hz: NaN, amp: NaN, kwhMes: NaN, hMes: NaN, dC: NaN, planD: NaN, planH: NaN, hC: NaN,
         sonda: sondaTm ? sondaTm.alias || sondaTm.rom : '—', revisar: false,
       };
-      if (cj && tomas.length === 2) { cj.tomas[0].funcion = 'IMPELLER'; cj.tomas[1].funcion = 'ASPAS'; }
+      if (cj && puntos.length === 2) { cj.puntos[0].funcion = 'IMPELLER'; cj.puntos[1].funcion = 'ASPAS'; }
     }
     LINEAS.push(L);
   }
@@ -224,7 +224,7 @@ export function construirDatos(arbol: ArbolData, planta: LineaPlanta[] | null, e
     const k = BANCO_DE[f.clave];
     for (const c of f.ceros) {
       CEROS[c.codigo] = {
-        code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble: c.motores === 2, v: c.motores === 2 ? 'A' : 'B', perfil: '—', rol: '—', estado: 'banco', linea: null, caja: null, tomas: [],
+        code: c.codigo, num: numDe(c.codigo), tipo: 'CERO', doble: c.motores === 2, v: c.motores === 2 ? 'A' : 'B', perfil: '—', rol: '—', estado: 'banco', linea: null, caja: null, puntos: [],
         lugar: f.nombre, fuente: 'UBICACION', temp: NaN, hz: NaN, amp: NaN, kwhMes: NaN, hMes: NaN, dC: NaN, planD: NaN, planH: NaN, hC: NaN,
         sonda: '—', revisar: false, bancoEstado: k === 'disp' ? 'Reparado' : 'En mantenimiento', banco: f.clave,
       };

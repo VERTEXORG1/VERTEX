@@ -5,7 +5,31 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (29/12/2026, 43.ª) · elegir el siguiente trabajo
+## Siguiente conversación (30/12/2026, 45.ª) · mejora de la estructura, etapa 2: estados en número
+
+**Situación:** etapa 1 hecha en `VERTEX_V2` (V106 y sus procedimientos). tsc limpio y 1.310 pruebas pasan; consultas del servidor comprobadas contra la base. Sin commit; el servidor sigue en V105.
+**Etapa 1:** `planta.Empresas` (Cerámica Italia, NIT vacío) y `Plantas.empresa_id`; retiradas EMPACADO y SEMIELABORADOS (en el árbol «Semielaborados» es solo un título); «toma» pasó a «punto» en base, datos, servidor y pantallas (T1 → P1). 69 tablas.
+**Decidido, no volver a preguntar:**
+- Una sola palabra: **punto**. Ni «toma» ni «conexión». Quedan con el nombre viejo solo los registros viejos de auditoría, sus 5 acciones inactivas, `sistema.EquivalenciasLlaves` y las migraciones viejas; en pantalla se leen «punto».
+- Los cambios de nombre en bloque se hacen con un solo comando, nunca con agentes.
+- Estados: 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento; un evento puede coincidir con Activo o Inactivo.
+**Tarea:** etapa 2 (V107): catálogo `ESTADO_EQUIPO` en `sistema.Catalogos`, `BloquesEstado.segmento` (1.555.992 filas) a tinyint, tabla `planta.EstadosEquipo`; 7 procedimientos y 39 archivos por revisar. Los minutos por estado de cada equipo deben dar igual antes y después. Detalle: `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, «Mejora de la estructura de Vertex».
+**Para el servidor (con «sí»):** V106, enseguida `aplicar_funciones_vistas_y_procedimientos.ps1` y el código, todo junto; respaldo antes.
+**ESP32:** el lote lleva las lecturas en `puntos` y solo acepta `inversor_num`. Sigue pendiente `@registros` por `@lecturas`.
+
+## (anterior) Siguiente conversación (30/12/2026, 44.ª) · mejora de la estructura, etapa 1
+
+**Situación:** plan aprobado por el usuario el 30/12; nada ejecutado y la base sin tocar. Está fuera de este repositorio, que es público: `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, secciones «Áreas y sistemas acordados» y «Mejora de la estructura de Vertex».
+**Tarea:** etapa 1: tabla `planta.Empresas`, retirar dos áreas repetidas y cambiar «toma» por «punto». Primero mostrar qué pasa con los permisos y el árbol al quitar `SEMIELABORADOS`; escribir la migración (V106, comprobar que V105 sea la última), revisarla y esperar el «sí» antes de correrla en `VERTEX_V2`, con respaldo.
+**Decidido, no volver a preguntar:**
+- El esquema `planta` se queda como está.
+- Niveles: empresa, planta, área, sistema, equipo, componente. Prensas y molinos son sistemas; se cargan como filas, sin tabla por máquina.
+- Estados numéricos 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento; un evento puede coincidir con Activo o Inactivo.
+- De 68 a 71 tablas. No se quitan índices.
+**Después:** etapas 2 a 4 del plan; recepción del ESP32 (`@registros` por `@lecturas`); los pendientes de la 43.ª.
+**Sin commit:** esta sección, y en el repositorio de la estación de GLP su `ESTADO.md` y el plan.
+
+## (anterior) Siguiente conversación (29/12/2026, 43.ª) · elegir el siguiente trabajo
 
 **Situación:** la estación de GLP en VERTEX (`4ae0eaa`) y la maqueta v78 (`05fe659`, en `Desktop\Proyecto_tanques_glp`) están subidas y desplegadas. Detalle en la última línea de `apps/frontend/CAMBIOS.md` y en `docs/OPERACION.md`.
 **Subido y desplegado (29/12, `4ae0eaa`):** `gasPuente.ts` (T2 a T5 y las cuatro vistas al pie de la dona), el Tanque 1 del árbol y la maqueta v76 (`cd8232b`).

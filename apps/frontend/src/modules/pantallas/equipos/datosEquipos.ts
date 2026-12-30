@@ -101,7 +101,7 @@ export function lugaresDe(ficha: FichaEquipo | null, hastaIso: string): { vigent
   const corte = ms(hastaIso, Infinity);
   const lista: LugarCero[] = [];
   const vistos = new Set<string>();
-  for (const x of ficha.tomaHistorial) {
+  for (const x of ficha.puntoHistorial) {
     const k = `${x.cajaCodigo}|${x.desde}|${x.hasta}`;
     if (vistos.has(k)) continue;
     vistos.add(k);

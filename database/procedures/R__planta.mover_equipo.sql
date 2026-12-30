@@ -4,12 +4,12 @@ GO
 
 -- ============================================================
 -- R__planta.mover_equipo.sql  (F07, esquema v2; version de R__sp_vx_equipo_mover.sql)
--- ESCRITA, SIN APLICAR. «Mover equipo...»: pone un CERO en una ubicacion (senal manual / baliza / sonda) y/o en un inversor (toma). Cierra el movimiento vigente (hasta = @desde) y abre otro en planta.MovimientosEquipo,
+-- ESCRITA, SIN APLICAR. «Mover equipo...»: pone un CERO en una ubicacion (senal manual / baliza / sonda) y/o en un inversor (punto). Cierra el movimiento vigente (hasta = @desde) y abre otro en planta.MovimientosEquipo,
 -- en la misma transaccion que la auditoria EQUIPO_MOVER. Solo ADMINISTRADOR (50403).
--- CAMBIOS DE FIRMA: @lugar_id INT -> @ubicacion_id SMALLINT (planta.Ubicaciones; ahora opcional si se da @inversor_num); @inversor_serie + @toma_numero -> @inversor_num SMALLINT (la toma vieja es el inversor);
+-- CAMBIOS DE FIRMA: @lugar_id INT -> @ubicacion_id SMALLINT (planta.Ubicaciones; ahora opcional si se da @inversor_num); @inversor_serie + @punto_numero -> @inversor_num SMALLINT (el punto viejo es el inversor);
 --   NUEVO @motor_id SMALLINT (motor conectado a ese inversor; NULL = el unico motor montado del equipo, y si hay mas de uno, NULL). @activo_id: codigo del equipo o su equipo_num.
---   @tipo_activo: solo EQUIPO (NODO y CAJA son uno solo y fijos; COMPONENTE se asigna con mantenimiento.guardar_componente: 50400). Delegar en sp_vx_inversor_asignar_toma desaparece: con @inversor_num se escribe
---   directo un movimiento fuente TOMA (confianza 100, rol vigente del equipo); un equipo de 1 inversor esperado cierra su inversor anterior, uno de 2 (CERO_DOBLE) conserva el otro.
+--   @tipo_activo: solo EQUIPO (NODO y CAJA son uno solo y fijos; COMPONENTE se asigna con mantenimiento.guardar_componente: 50400). Delegar en sp_vx_inversor_asignar_punto desaparece: con @inversor_num se escribe
+--   directo un movimiento fuente PUNTO (confianza 100, rol vigente del equipo); un equipo de 1 inversor esperado cierra su inversor anterior, uno de 2 (CERO_DOBLE) conserva el otro.
 -- Fuente de la ubicacion: MANUAL (defecto), BALIZA o SONDA (confianza 0-100 obligatoria si no es MANUAL). Misma ubicacion y fuente vigentes: sin escribir.
 -- Devuelve: tipo_activo, equipo_num, activo_id (codigo), ubicacion_id, ubicacion, inversor_num, fuente, desde, cambio. movimiento_num = MAX + 1.
 -- Requiere R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE planta.mover_equipo;
@@ -82,7 +82,7 @@ BEGIN
             INSERT INTO planta.MovimientosEquipo (movimiento_num, equipo_num, inversor_num, ubicacion_id, rol, desde, hasta, fuente, confianza, quien, nota, motor_id)
             VALUES (@n, @equipo_num, @inversor_num, NULL,
                     (SELECT TOP (1) rol FROM planta.AsignacionesEquipo WHERE equipo_num = @equipo_num AND sistema_id IS NOT NULL AND hasta IS NULL),
-                    @ahora, NULL, 'TOMA', 100, @actor_id, @nota, @motor_id);
+                    @ahora, NULL, 'PUNTO', 100, @actor_id, @nota, @motor_id);
             SET @cambio_inv = 1;
         END
     END
@@ -114,7 +114,7 @@ BEGIN
     COMMIT TRANSACTION;
 
     SELECT @tipo_activo AS tipo_activo, @equipo_num AS equipo_num, @etiqueta AS activo_id, @ubicacion_id AS ubicacion_id, @ub_codigo AS ubicacion, @inversor_num AS inversor_num,
-           CAST(CASE WHEN @ubicacion_id IS NOT NULL THEN @fuente ELSE 'TOMA' END AS VARCHAR(7)) AS fuente, @ahora AS desde,
+           CAST(CASE WHEN @ubicacion_id IS NOT NULL THEN @fuente ELSE 'PUNTO' END AS VARCHAR(7)) AS fuente, @ahora AS desde,
            CAST(CASE WHEN @cambio_inv = 1 OR @cambio_ub = 1 THEN 1 ELSE 0 END AS BIT) AS cambio;
 END
 GO

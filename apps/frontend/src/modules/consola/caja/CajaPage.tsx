@@ -6,7 +6,7 @@ import { DialogoMotivo } from '../dialogos/DialogoMotivo';
 import { FormularioActivar } from '../dialogos/FormularioActivar';
 import { Ico } from '../Iconos';
 import { propsEscritura } from '../lectura';
-import { accionToma, desactivarCaja } from '../planta.service';
+import { accionPunto, desactivarCaja } from '../planta.service';
 import type { Caja } from '../planta.types';
 import type { Planta } from '../usePlanta';
 import { Arbol } from './Arbol';
@@ -30,8 +30,8 @@ interface CajaPageProps {
 }
 
 const seleccionInicial = (c: Caja): Seleccion => {
-  const t = c.tomas.find((x) => x.cero) ?? c.tomas[0];
-  if (t) return { tipo: t.cero ? 'cero' : 'inversor', toma: t.toma };
+  const t = c.puntos.find((x) => x.cero) ?? c.puntos[0];
+  if (t) return { tipo: t.cero ? 'cero' : 'inversor', punto: t.punto };
   return { tipo: c.activa ? 'nodo' : 'caja' };
 };
 
@@ -42,11 +42,11 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
   const { detalle, error } = useDetalleCaja(caja.caja, version);
 
   // Si el punto elegido ya no existe (se quitó), la ficha vuelve a la caja
-  const sel: Seleccion = elegida.toma !== undefined && !caja.tomas.some((t) => t.toma === elegida.toma) ? { tipo: 'caja' } : elegida;
-  const n = caja.tomas.length;
-  const ultimaToma = n ? Math.max(...caja.tomas.map((t) => t.toma)) : null;
+  const sel: Seleccion = elegida.punto !== undefined && !caja.puntos.some((t) => t.punto === elegida.punto) ? { tipo: 'caja' } : elegida;
+  const n = caja.puntos.length;
+  const ultimaPunto = n ? Math.max(...caja.puntos.map((t) => t.punto)) : null;
   // v2: no hay «primer punto libre»; se agrega la posición siguiente a la última (1-8)
-  const proximaToma = (ultimaToma ?? 0) + 1;
+  const proximaPunto = (ultimaPunto ?? 0) + 1;
 
   const cerrar = () => setDialogo(null);
   const hecho = () => {
@@ -72,11 +72,11 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
         <Ico n="edit" />
         Editar
       </button>
-      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'agregarToma' })} aria-label="+ Punto" {...propsEscritura()}>
+      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'agregarPunto' })} aria-label="+ Punto" {...propsEscritura()}>
         <Ico n="mas" />
         Punto
       </button>
-      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'quitarToma' })} aria-label="− Punto" {...propsEscritura({ disabled: ultimaToma === null })}>
+      <button type="button" className={btn} onClick={() => setDialogo({ tipo: 'quitarPunto' })} aria-label="− Punto" {...propsEscritura({ disabled: ultimaPunto === null })}>
         <Ico n="menos" />
         Punto
       </button>
@@ -91,7 +91,7 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
     <>
       {(dialogo.tipo === 'activar' || dialogo.tipo === 'anexar' || dialogo.tipo === 'cambiar') && <FormularioActivar caja={caja} cambiar={dialogo.tipo === 'cambiar'} onHecho={hecho} onCancelar={cerrar} />}
       {dialogo.tipo === 'editar' && <DialogoEditarCaja caja={caja} onHecho={hecho} onCancelar={cerrar} />}
-      {dialogo.tipo === 'inversor' && <DialogoInversor caja={caja} toma={dialogo.toma} onHecho={hecho} onCancelar={cerrar} />}
+      {dialogo.tipo === 'inversor' && <DialogoInversor caja={caja} punto={dialogo.punto} onHecho={hecho} onCancelar={cerrar} />}
       {dialogo.tipo === 'apagar' && (
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
@@ -105,29 +105,29 @@ export function CajaPage({ caja, planta, version, onCambio, onDistribucion, celu
           onCancelar={cerrar}
         />
       )}
-      {dialogo.tipo === 'agregarToma' && (
+      {dialogo.tipo === 'agregarPunto' && (
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
           titulo={`Agregar un punto a ${caja.caja}`}
           confirmar="Agregar punto"
           onConfirmar={async (motivo) => {
-            await accionToma(caja.caja, 'AGREGAR', motivo, proximaToma);
+            await accionPunto(caja.caja, 'AGREGAR', motivo, proximaPunto);
             hecho();
           }}
           onCancelar={cerrar}
         />
       )}
-      {dialogo.tipo === 'quitarToma' && ultimaToma !== null && (
+      {dialogo.tipo === 'quitarPunto' && ultimaPunto !== null && (
         <DialogoMotivo
           rotulo={`${caja.caja} · CAJA ${caja.posicion} DE LA LÍNEA L${caja.linea}`}
-          titulo={`Quitar el punto ${ultimaToma} de ${caja.caja}`}
+          titulo={`Quitar el punto ${ultimaPunto} de ${caja.caja}`}
           texto="Solo se puede quitar un punto sin CERO asignado."
           confirmar="Quitar punto"
           onConfirmar={async (motivo) => {
             try {
-              await accionToma(caja.caja, 'QUITAR', motivo, ultimaToma);
+              await accionPunto(caja.caja, 'QUITAR', motivo, ultimaPunto);
             } catch (err) {
-              if (err instanceof ErrorAdmin && err.codigo === 'TOMA_CON_CERO') throw new Error('El punto tiene un CERO asignado.');
+              if (err instanceof ErrorAdmin && err.codigo === 'PUNTO_CON_CERO') throw new Error('El punto tiene un CERO asignado.');
               throw err;
             }
             hecho();

@@ -12,7 +12,7 @@ export const PESTANAS = [
 ] as const;
 export type Pestana = (typeof PESTANAS)[number];
 export const AREAS = [
-  'ESMALTE', 'HORNOS', 'LINEAS', 'PASTA', 'PRENSAS', 'SELECCION_EMPAQUE', 'MANTENIMIENTO', 'SEMIELABORADOS', 'INSUMOS_GAS',
+  'ESMALTE', 'HORNOS', 'LINEAS', 'PASTA', 'PRENSAS', 'SELECCION_EMPAQUE', 'MANTENIMIENTO', 'INSUMOS_GAS',
 ] as const;
 export type Area = (typeof AREAS)[number];
 export type NivelPestana = 'NO' | 'VER' | 'EDITAR';

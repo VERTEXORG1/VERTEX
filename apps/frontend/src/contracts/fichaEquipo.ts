@@ -9,7 +9,7 @@ export interface FichaMotor {
   placaVerificada: boolean | null;
   desde: string | null;
   sonda: { codigo: string; desde: string | null } | null;
-  toma: { cajaCodigo: string; toma: number | string; inversorNum: number | null; inversor: { modelo: string | null; serie: string | null } | null; desde: string | null } | null;
+  punto: { cajaCodigo: string; punto: number | string; inversorNum: number | null; inversor: { modelo: string | null; serie: string | null } | null; desde: string | null } | null;
 }
 
 export interface FichaEquipo {
@@ -22,7 +22,7 @@ export interface FichaEquipo {
   };
   /** Sondas que ha tenido el CERO hasta el fin del período: por motor, la más reciente primero (opcional: respuestas viejas no la traen) */
   sondaHistorial?: { motor: string | null; numero: string; desde: string | null; hasta: string | null }[];
-  tomaHistorial: { cajaCodigo: string; toma: number | string; inversorNum: number | null; desde: string | null; hasta: string | null }[];
+  puntoHistorial: { cajaCodigo: string; punto: number | string; inversorNum: number | null; desde: string | null; hasta: string | null }[];
   senales: {
     frecuenciaHz: number | null;
     corrienteA: number | null;

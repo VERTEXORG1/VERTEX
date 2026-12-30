@@ -7,8 +7,8 @@ GO
 -- Aplicada en VERTEX_V2 local el 14/12/2026. Abre, actualiza, cierra y asigna las sesiones de marcha (bandeja.SesionesMarcha) desde red.LecturasInversor5Min. Misma logica
 -- (rachas con seg_marcha > 0, corte por ventana sin marcha, hueco > TOLERANCIA_HUECO_MIN o cambio de CERO; cierres PARADA/FALLA/SIN_SENAL/CORTE/DESCONEXION;
 -- dueno = equipo_num de las ventanas, que viene de la sonda; cerrada con equipo = ASIGNADA, sin equipo = HUERFANA). Incremental e idempotente.
--- CAMBIOS: llave toma_num -> inversor_num (el inversor_num FISICO viejo ya no existe; red.LecturasInversor5Min y bandeja.SesionesMarcha usan inversor_num);
---   FIRMA: @toma_num -> @inversor_num SMALLINT. Parametro TOLERANCIA_HUECO_MIN (GLOBAL) y su historia salen de sistema.Parametros (vigente_desde / vigente_hasta).
+-- CAMBIOS: llave punto_num -> inversor_num (el inversor_num FISICO viejo ya no existe; red.LecturasInversor5Min y bandeja.SesionesMarcha usan inversor_num);
+--   FIRMA: @punto_num -> @inversor_num SMALLINT. Parametro TOLERANCIA_HUECO_MIN (GLOBAL) y su historia salen de sistema.Parametros (vigente_desde / vigente_hasta).
 --   CORTE: dbo.InterrupcionesEnergiaRed -> red.EventosRed (tipo ENERGIA, clase ENERGIA_PLANTA / ENERGIA_CAJA; alcance PLANTA, o caja_num / sistema_id de la caja).
 --   REGLA DEL USUARIO (V055): motor_id = el del movimiento vigente del inversor al inicio (planta.MovimientosEquipo.motor_id; sirve tambien en CERO doble);
 --   rol_cero = codigo de la funcion de ese motor (BOMBA / AGITADOR, mantenimiento.Motores -> mantenimiento.FuncionesMotor); sonda_id = sonda del MISMO equipo y de ESA funcion en
@@ -162,7 +162,7 @@ BEGIN
     FROM #conf c JOIN #agg a ON a.inversor_num = c.inversor_num
     WHERE c.purgado = 1;
 
-    -- Mayor hueco entre ventanas del tramo (solo la columna instante, por el indice de la toma; el unico LAG que queda)
+    -- Mayor hueco entre ventanas del tramo (solo la columna instante, por el indice del punto; el unico LAG que queda)
     CREATE TABLE #gap (inversor_num SMALLINT NOT NULL PRIMARY KEY, maxgap INT NULL);
     INSERT INTO #gap (inversor_num, maxgap)
     SELECT q.inversor_num, MAX(DATEDIFF(SECOND, q.prev_i, q.instante))

@@ -39,12 +39,12 @@ const SQL_LINEAS = `SELECT numero, nombre FROM planta.Sistemas WHERE tipo = 'tra
 // Un motor de tramo de correa (equipo MT-xxx) cuelga de un inversor de una caja; la caja lleva su ESP32 (Cajas.mac).
 // La vista se lee UNA vez (#v) y sin `conectado_desde`, que recorre todo el historial de cada equipo (~1,5 s). Esa fecha solo sirve para
 // desempatar si un tramo tuviera mas de un motor conectado: se calcula unicamente en ese caso.
-// Con periodo pasado (pasado = true) los tramos salen de red.conexiones_en_rango(@desde, @en): la conexion abierta al cierre (hasta_efectivo >= @en), la de desde mas reciente.
+// Con periodo pasado (pasado = true) los tramos salen de red.puntos_en_rango(@desde, @en): la conexion abierta al cierre (hasta_efectivo >= @en), la de desde mas reciente.
 const sqlTramos = (pasado: boolean) => `
 SET NOCOUNT ON;
 ${pasado ? `SELECT e.tramo_id, c.equipo_num, c.caja_num, c.caja_codigo, c.desde_efectivo AS conectado_desde INTO #v
 FROM (SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.equipo_num ORDER BY x.desde_efectivo DESC, x.inversor_num) AS rn
-      FROM red.conexiones_en_rango(@desde, @en, NULL) x
+      FROM red.puntos_en_rango(@desde, @en, NULL) x
       WHERE x.inversor_num IS NOT NULL AND x.hasta_efectivo >= @en) c
 JOIN planta.Equipos e ON e.equipo_num = c.equipo_num
 JOIN planta.TiposEquipo te ON te.tipo_equipo_num = e.tipo_equipo_num AND te.grupo = 'MOTOR_TRAMO_CORREA'
@@ -52,7 +52,7 @@ WHERE c.rn = 1;` : `SELECT x.tramo_id, x.equipo_num, x.caja_num, x.caja_codigo, 
 FROM red.NodoEquiposVigente x WHERE x.tipo_equipo = 'MOTOR_TRAMO_CORREA';`}
 ${pasado ? '' : `IF EXISTS (SELECT 1 FROM #v WHERE tramo_id IS NOT NULL GROUP BY tramo_id HAVING COUNT(*) > 1)
   UPDATE v SET conectado_desde = c.conectado_desde
-  FROM #v v CROSS APPLY red.conexion_en_instante_de_equipo(CAST(SYSUTCDATETIME() AS DATETIME2(3)), v.equipo_num) c
+  FROM #v v CROSS APPLY red.punto_en_instante_de_equipo(CAST(SYSUTCDATETIME() AS DATETIME2(3)), v.equipo_num) c
   WHERE v.tramo_id IN (SELECT tramo_id FROM #v GROUP BY tramo_id HAVING COUNT(*) > 1);`}
 SELECT l.numero AS linea, t.orden AS numero, t.activo,
        v.caja_codigo, cj.mac AS nodo_mac, eq.codigo AS equipo_codigo
@@ -95,7 +95,7 @@ OUTER APPLY (SELECT u.codigo AS ubicacion_codigo FROM planta.Ubicaciones u WHERE
 // Igual que en los tramos: las conexiones se leen una sola vez (#nv, una fila por equipo) y cada CERO busca la suya ahí.
 const sqlCeros = (pasado: boolean) => `
 SET NOCOUNT ON;
-${pasado ? `SELECT * INTO #cr FROM red.conexiones_en_rango(@desde, @en, NULL);
+${pasado ? `SELECT * INTO #cr FROM red.puntos_en_rango(@desde, @en, NULL);
 SELECT x.equipo_num, x.caja_num, x.caja_codigo INTO #nv
 FROM (SELECT c.equipo_num, c.caja_num, c.caja_codigo,
              ROW_NUMBER() OVER (PARTITION BY c.equipo_num ORDER BY c.desde_efectivo DESC, c.inversor_num) AS rn
@@ -205,10 +205,10 @@ export interface FilaHistorialPunto {
 }
 
 // Modo periodo: TODOS los CEROS conectados en cada punto (caja + posicion_en_caja) dentro de [@desde, @hasta], recortados al periodo
-// (red.conexiones_en_rango: la conexion abierta usa @hasta como fin). Solo SELECT.
+// (red.puntos_en_rango: la conexion abierta usa @hasta como fin). Solo SELECT.
 const SQL_HISTORIAL_PUNTOS = `
 SELECT s.numero AS linea, c.caja_codigo, c.posicion_en_caja, c.equipo_codigo AS codigo, c.desde_efectivo AS desde, c.hasta_efectivo AS hasta
-FROM red.conexiones_en_rango(@desde, @hasta, NULL) c
+FROM red.puntos_en_rango(@desde, @hasta, NULL) c
 JOIN planta.Equipos q ON q.equipo_num = c.equipo_num
 JOIN planta.TiposEquipo tq ON tq.tipo_equipo_num = q.tipo_equipo_num AND tq.grupo = 'CERO'
 JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id AND s.tipo = 'transporte'

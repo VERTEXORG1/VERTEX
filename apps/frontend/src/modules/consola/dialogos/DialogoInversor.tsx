@@ -11,16 +11,16 @@ import styles from '../d4.module.css';
 interface DialogoInversorProps {
   caja: Caja;
   /** Punto que se abre elegido */
-  toma?: number;
+  punto?: number;
   onHecho: () => void;
   onCancelar: () => void;
 }
 
 /** Asigna un inversor (y el CERO que mueve) a un punto de la caja; un reemplazo pide la contraseña */
-export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }: DialogoInversorProps) {
+export function DialogoInversor({ caja, punto: puntoInicial, onHecho, onCancelar }: DialogoInversorProps) {
   const id = useId();
-  const inicial = caja.tomas.find((t) => t.toma === tomaInicial) ?? caja.tomas[0];
-  const [toma, setToma] = useState(String(inicial?.toma ?? 1));
+  const inicial = caja.puntos.find((t) => t.punto === puntoInicial) ?? caja.puntos[0];
+  const [punto, setPunto] = useState(String(inicial?.punto ?? 1));
   const [modelo, setModelo] = useState(inicial?.inversor?.modelo ?? 'GA500');
   const [modbus, setModbus] = useState('');
   const [serie, setSerie] = useState(inicial?.inversor?.serie ?? '');
@@ -39,8 +39,8 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
     setError('');
     const m = motivo.trim();
     try {
-      await registrarInversor(caja.caja, Number(toma), Number(modbus), modelo.trim(), serie.trim(), m);
-      await ejecutar((c) => asignarInversor(caja.caja, Number(toma), serie.trim(), cero.trim() || null, m, c, motor.trim() || null));
+      await registrarInversor(caja.caja, Number(punto), Number(modbus), modelo.trim(), serie.trim(), m);
+      await ejecutar((c) => asignarInversor(caja.caja, Number(punto), serie.trim(), cero.trim() || null, m, c, motor.trim() || null));
       onHecho();
     } catch (err) {
       if (!(err instanceof OperacionCancelada)) setError(err instanceof ErrorAdmin && err.status === 400 && err.codigo === 'MOTOR_REQUERIDO' ? 'Ese CERO tiene varios motores: indica el código del motor' : err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -69,10 +69,10 @@ export function DialogoInversor({ caja, toma: tomaInicial, onHecho, onCancelar }
         <label htmlFor={`${id}-to`} className={styles.etiqueta}>
           Punto
         </label>
-        <select id={`${id}-to`} className={styles.campo} value={toma} onChange={(e) => setToma(e.target.value)}>
-          {caja.tomas.map((t) => (
-            <option key={t.toma} value={t.toma}>
-              Toma {t.toma}
+        <select id={`${id}-to`} className={styles.campo} value={punto} onChange={(e) => setPunto(e.target.value)}>
+          {caja.puntos.map((t) => (
+            <option key={t.punto} value={t.punto}>
+              Punto {t.punto}
             </option>
           ))}
         </select>

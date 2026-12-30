@@ -20,8 +20,8 @@ adminPlantaRouter.patch('/cajas/:codigo', ...admin, c.patchCaja);
 adminPlantaRouter.post('/cajas/:codigo/activar', ...admin, c.postActivarCaja);
 adminPlantaRouter.post('/cajas/:codigo/desactivar', ...admin, c.postDesactivarCaja);
 adminPlantaRouter.post('/cajas/:codigo/nodo', ...confirmable, c.postAsignarNodo);
-adminPlantaRouter.post('/cajas/:codigo/tomas', ...admin, c.postToma);
-adminPlantaRouter.post('/cajas/:codigo/tomas/:numero/inversor', ...confirmable, c.postAsignarInversor);
+adminPlantaRouter.post('/cajas/:codigo/puntos', ...admin, c.postPunto);
+adminPlantaRouter.post('/cajas/:codigo/puntos/:numero/inversor', ...confirmable, c.postAsignarInversor);
 
 adminPlantaRouter.get('/nodos', ...admin, c.getNodos);
 adminPlantaRouter.post('/nodos', ...admin, c.postNodo);

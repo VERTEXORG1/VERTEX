@@ -2,8 +2,8 @@ import { useId } from 'react';
 import { romCorto } from '../formato';
 import type { Caja, LineaPlanta } from '../planta.types';
 import { enFuncionamiento, tieneCero } from '../pendientes';
-import { MarcaToma } from './MarcaToma';
-import type { AlPendientes } from './MarcaToma';
+import { MarcaPunto } from './MarcaPunto';
+import type { AlPendientes } from './MarcaPunto';
 import { abrirConTeclado, GRIS_PUNTO, PALETA, ROJO, VERDE } from './paleta';
 import { activas, colocarMovil, huecosDeLinea } from './geometria';
 import styles from '../d4.module.css';
@@ -119,11 +119,11 @@ export function LineaMovil({ linea, onAbrir, onPendientes }: LineaMovilProps) {
               <text x="26" y="39" fontSize="11.5" fontWeight="600" fill="#1F4556">
                 {caja.nodo ? `Nodo ${caja.caja}` : 'Sin nodo asignado'}
               </text>
-              {caja.tomas.map((t, i) => {
+              {caja.puntos.map((t, i) => {
                 const cx = 6 + 136 * (i % 2);
                 const cy = 48 + 70 * Math.floor(i / 2);
                 return (
-                  <g key={t.toma}>
+                  <g key={t.punto}>
                     <rect x={cx} y={cy} width="132" height="64" fill={p.celda} stroke="#072A35" />
                     {!caja.nodo && <rect x={cx} y={cy} width="132" height="64" fill="url(#vx-hat)" />}
                     <text x={cx + 7} y={cy + 14} className={styles.mono12b} fill="#fff">
@@ -134,7 +134,7 @@ export function LineaMovil({ linea, onAbrir, onPendientes }: LineaMovilProps) {
                       {t.sonda ? 'sonda' : 'sin sonda'}
                       {t.sonda && <title>{romCorto(t.sonda.rom)}</title>}
                     </text>
-                    <MarcaToma caja={caja} toma={t} x={cx + 6} y={cy + 38} onPendientes={onPendientes} />
+                    <MarcaPunto caja={caja} punto={t} x={cx + 6} y={cy + 38} onPendientes={onPendientes} />
                   </g>
                 );
               })}

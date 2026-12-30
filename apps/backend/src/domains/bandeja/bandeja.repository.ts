@@ -6,7 +6,7 @@ import type { OrigenCaso } from './bandeja.types';
  * Bandeja de casos: solo SELECT, todo parametrizado.
  * Cuatro fuentes con la misma forma de fila: bandeja.AvisosBandeja (tipo distinto de LECT_SIN_IDENT), bandeja.EventosInversor (inversor, sin POSTURA),
  * bandeja.AvisosBandeja tipo LECT_SIN_IDENT (los avisos de lecturas sin identificar, antes AvisosLecturasSinIdentificar) y bandeja.Paros.
- * CERO / caja / sistema (linea) / inversor: red.conexion_en_instante(<instante del caso>) (vigente en ese instante).
+ * CERO / caja / sistema (linea) / inversor: red.punto_en_instante(<instante del caso>) (vigente en ese instante).
  * Lote: produccion.Lotes con inicio_real <= instante y fin_real NULL o >= instante (el mas reciente).
  * Costo: piezas_prom y area_m2 de la corrida (produccion.CorridasLote) del lote; precio PRIMERA de produccion.PreciosProducto vigente ese dia.
  */
@@ -39,7 +39,7 @@ export interface FilaCaso {
   caja: string | null;
   /** Sistemas.numero del sistema (linea) */
   linea: number | null;
-  /** Inversores.posicion_en_caja (lo que antes era la toma) */
+  /** Inversores.posicion_en_caja (el punto) */
   posicion_en_caja: number | null;
   rol: string | null;
   lote_codigo: string | null;
@@ -140,9 +140,9 @@ OUTER APPLY (SELECT TOP 1 pr.cop_m2 FROM ${precargado ? '#pc' : PRECIOS} pr
 
 /**
  * Conexion (caja, linea, posicion) de cada fila de una fuente, resuelta ANTES de la consulta principal en #f (una fila por clave `k`).
- * Con equipo se usa red.conexion_en_instante_de_equipo (~1 ms). Si la fila se ubica por inversor, basta saber que habia un equipo conectado a ese
+ * Con equipo se usa red.punto_en_instante_de_equipo (~1 ms). Si la fila se ubica por inversor, basta saber que habia un equipo conectado a ese
  * inversor (la caja, la linea y la posicion son del inversor): se prueba el ultimo que leyo ahi y, si ya no estaba, los equipos cuya ultima lectura a esa hora era de ese inversor.
- * Antes se armaba la foto de toda la planta (red.conexion_en_instante) por cada fila: ~40 ms por paro.
+ * Antes se armaba la foto de toda la planta (red.punto_en_instante) por cada fila: ~40 ms por paro.
  */
 interface BaseConexion { tabla: string; alias: string; clave: string; x: string; modo: 'equipo' | 'inversor' }
 const COLS_F = 'c.caja_num, c.caja_codigo, c.sistema_id, c.posicion_en_caja';
@@ -156,12 +156,12 @@ SELECT ${b.alias}.${b.clave} AS k, CAST(${b.x} AS DATETIME2(3)) AS t, ${b.alias}
 FROM ${b.tabla} ${b.alias} LEFT JOIN planta.Equipos eq ON eq.equipo_num = ${b.alias}.equipo_num
 WHERE ${donde};
 SELECT k.k, ${COLS_F} INTO #f
-FROM #k k CROSS APPLY red.conexion_en_instante_de_equipo(k.t, k.e) c WHERE k.e IS NOT NULL AND ${coincide};
+FROM #k k CROSS APPLY red.punto_en_instante_de_equipo(k.t, k.e) c WHERE k.e IS NOT NULL AND ${coincide};
 INSERT #f SELECT k.k, ${COLS_F}
 FROM #k k
 CROSS APPLY (SELECT TOP 1 li.equipo_num FROM red.LecturasInversor5Min li
              WHERE li.inversor_num = k.i AND li.instante <= k.t AND li.equipo_num IS NOT NULL ORDER BY li.instante DESC) u
-CROSS APPLY red.conexion_en_instante_de_equipo(k.t, u.equipo_num) c
+CROSS APPLY red.punto_en_instante_de_equipo(k.t, u.equipo_num) c
 WHERE ${porInversor} AND c.inversor_num = k.i AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
 IF EXISTS (SELECT 1 FROM #k k WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k))
 BEGIN
@@ -173,7 +173,7 @@ BEGIN
   WHERE eq.activo = 1;
   INSERT #f SELECT k.k, ${COLS_F}
   FROM #k k
-  CROSS APPLY (SELECT TOP 1 x.* FROM #c q CROSS APPLY red.conexion_en_instante_de_equipo(k.t, q.e) x WHERE q.t = k.t AND q.i = k.i AND x.inversor_num = k.i) c
+  CROSS APPLY (SELECT TOP 1 x.* FROM #c q CROSS APPLY red.punto_en_instante_de_equipo(k.t, q.e) x WHERE q.t = k.t AND q.i = k.i AND x.inversor_num = k.i) c
   WHERE ${porInversor} AND NOT EXISTS (SELECT 1 FROM #f f WHERE f.k = k.k);
 END;
 `;

@@ -4,7 +4,7 @@ GO
 
 -- ============================================================
 -- R__planta.ResumenMensualEquipo.sql  (F07, esquema v2; V075/V076)
--- ResumenMensualToma/Equipo -> planta.ResumenMensualEquipo (sobre planta.ResumenDiarioEquipo).
+-- ResumenMensualPunto/Equipo -> planta.ResumenMensualEquipo (sobre planta.ResumenDiarioEquipo).
 -- No hay tabla mensual: la granularidad guardada es diaria y el mes se agrega al consultar (dias UTC, mes = dia 1 del mes de la fecha). Paros, ordenes, horas-hombre y repuestos
 -- ya no se guardan por mes (se consultan en bandeja.Paros / mantenimiento.Intervenciones, que no se purgan). Re-ejecutable.
 -- ============================================================

@@ -9,9 +9,9 @@ GO
 -- energia y red y los bajones de tension, ahora filas de red.EventosRed (tipo ENERGIA y tipo TENSION). Incremental e idempotente.
 -- FIRMA: igual (@desde, @hasta, @planta_nuevas OUTPUT, @silencioso). Devuelve: interrupciones_nuevas, interrupciones_cerradas, planta_nuevas, bajones_nuevos.
 -- Misma logica (huecos de nodo, lecturas recuperadas, caida de planta por islas, CAJA/NODO, GUARDAMOTOR_RIEL, bajones agrupados). Cambios de esquema:
---   nodo = caja (nodo_num -> caja_num; AsignacionNodoCaja y Nodos ya no existen); Lineas -> Sistemas; Tomas -> Inversores (inversor_num);
+--   nodo = caja (nodo_num -> caja_num; AsignacionNodoCaja y Nodos ya no existen); Lineas -> Sistemas; Puntos -> Inversores (inversor_num);
 --   InterrupcionesEnergiaRed -> red.EventosRed tipo ENERGIA (alcance PLANTA / SISTEMA / CAJA / NODO; el CHECK exige caja_num en CAJA y NODO);
---   EventosTension -> red.EventosRed tipo TENSION (alcance INVERSOR / CAJA / SISTEMA / PLANTA; antes TOMA / CAJA / LINEA / PLANTA);
+--   EventosTension -> red.EventosRed tipo TENSION (alcance INVERSOR / CAJA / SISTEMA / PLANTA; antes PUNTO / CAJA / LINEA / PLANTA);
 --   guardamotor_riel -> red.Cajas.riel (SUPUESTO por el nombre; comprobar); CodigosFallaInversor -> red.CodigosFallaInversor;
 --   planta por defecto = la de menor planta_num (planta.Plantas no tiene creado_en); duracion_min NO es calculada en v2: se escribe aqui (y al cerrar).
 --   Parametros: sistema.Parametros con la misma precedencia (NODO > GLOBAL) y en el instante de cada ventana; si no hay fila vigente se usa la mas reciente.

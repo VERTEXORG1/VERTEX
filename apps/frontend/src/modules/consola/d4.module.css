@@ -1091,7 +1091,7 @@ textarea.campo {
   min-width: 0;
 }
 
-/* ---------- marca "Pendiente" de cada toma, globo de pendientes, "Activar" y "← Volver" ---------- */
+/* ---------- marca "Pendiente" de cada punto, globo de pendientes, "Activar" y "← Volver" ---------- */
 .marcaPend {
   cursor: pointer;
   outline: none;
@@ -1351,7 +1351,7 @@ textarea.campo {
   min-height: 32px;
 }
 
-/* ---------- cuadro A: CEROS disponibles (sin toma), con la cabecera de una línea ---------- */
+/* ---------- cuadro A: CEROS disponibles (sin punto), con la cabecera de una línea ---------- */
 .disponibles {
   margin: 0 20px 20px;
   background: #fff;

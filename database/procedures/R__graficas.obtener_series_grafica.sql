@@ -8,7 +8,7 @@ GO
 --   @variables = ids separados por coma; @desde / @hasta UTC (hasta exclusivo); @agr '5','h','d' (dia Colombia = UTC-5). Errores 50400 / 50404 igual.
 -- CAMBIOS v2 (guid -> numero; ningun parametro cambia de tipo):
 --   Equipos por equipo_num; CajasInversores -> red.Cajas (caja_num); Lineas -> planta.Sistemas (sistema_id, tipo 'transporte'); TramosLinea -> planta.Tramos;
---   Plantas -> planta.Plantas (planta_num; la planta de un sistema sale de planta.Secciones). Toma -> inversor: LI5.inversor_num -> red.Inversores.caja_num.
+--   Plantas -> planta.Plantas (planta_num; la planta de un sistema sale de planta.Secciones). Punto -> inversor: LI5.inversor_num -> red.Inversores.caja_num.
 --   Nodos / AsignacionNodoCaja ya no existen: el nodo ESP32 ES la caja, red.LecturasNodo5Min trae caja_num. Ventanas perdidas ('perd'): una esperada
 --     por caja activa (red.Cajas.activa = 1, instalada_en <= ventana); se pierde la foto historica de reasignaciones nodo<->caja (no existe en v2).
 --   EstadoTramos -> planta.BloquesEstado clase 'T'. CambiosEstado: cambio_id -> cambio_num; la caja sale de ce.caja_num (si es NULL, del inversor).

@@ -9,7 +9,7 @@ import { FILA_EXACTA, sqlDiasCalculados } from '../../shared/resumenDiario';
  * - Horas: red.LecturasInversor5Min.seg_marcha atribuidas por sonda (equipo_num); llegada = instante + atraso_min.
  *   Se filtra por `instante` con un colchon hacia atras (MARGEN_ATRASO_MIN) y luego se afina por llegada.
  *   Los dias UTC enteros ya calculados salen de planta.ResumenDiarioEquipo (ver sqlPartir).
- * - Ubicacion al corte: planta.MovimientosEquipo con ubicacion_id (ubicacion) y red.conexion_en_instante(@corte) (sistema/caja).
+ * - Ubicacion al corte: planta.MovimientosEquipo con ubicacion_id (ubicacion) y red.punto_en_instante(@corte) (sistema/caja).
  * - Plan: mantenimiento.PlanesMantenimiento tiene una fila por base; los dias salen del plan CALENDARIO y las horas del plan HORAS (equipo manda sobre tipo).
  */
 
@@ -303,7 +303,7 @@ OUTER APPLY (SELECT TOP 1 u.ubicacion_id FROM planta.MovimientosEquipo u
              ORDER BY u.desde DESC) u
 LEFT JOIN planta.Ubicaciones lg ON lg.ubicacion_id = u.ubicacion_id
 LEFT JOIN planta.Sistemas sx ON sx.sistema_id = lg.sistema_id
-LEFT JOIN red.conexion_en_instante(@corte) c ON c.equipo_num = e.equipo_num AND c.es_cero = 1
+LEFT JOIN red.punto_en_instante(@corte) c ON c.equipo_num = e.equipo_num AND c.es_cero = 1
 OUTER APPLY (SELECT TOP 1 r.rol FROM planta.AsignacionesEquipo r
              WHERE r.equipo_num = e.equipo_num AND r.rol IS NOT NULL AND r.desde <= @corte AND (r.hasta IS NULL OR r.hasta > @corte)
              ORDER BY r.desde DESC) rl`;
@@ -454,7 +454,7 @@ FROM (SELECT @u0 AS v
       WHERE l.atraso_min <> 0 AND l.instante >= @ini AND l.instante < @mes_hasta
         AND DATEADD(MINUTE, l.atraso_min, l.instante) >= @mes_desde AND DATEADD(MINUTE, l.atraso_min, l.instante) < @mes_hasta) t`;
 
-// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que red.conexion_en_instante);
+// linea: la de la ultima lectura del CERO hasta el inicio del paro (misma regla que red.punto_en_instante);
 // paro sin equipo (para la linea completa): la linea del propio paro.
 const SQL_FALLAS = `
 SELECT p.equipo_num, COALESCE(z.numero, sp.numero) AS linea, COUNT(*) AS fallas

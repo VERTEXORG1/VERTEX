@@ -7,7 +7,7 @@ GO
 -- Version _v2 de sp_vx_graficas_objetos. Sin parametros, solo lectura. Resultset 1: desde/hasta (AAAA-MM-DD) del mes Colombia (UTC-5) de MAX(red.LecturasInversor5Min.instante).
 -- Resultset 2 (ambito, codigo, linea): C = CEROS (planta.Equipos CERO-%; primero los con lecturas en el mes; linea = numero del sistema de su ultima lectura); K = cajas (red.Cajas.codigo; linea = numero del sistema);
 --   L = 'Linea N' de planta.Sistemas activos; T = tramos activos (Sistemas.codigo + '-' + Tramos.codigo); P = planta.Plantas.nombre activas (linea NULL).
--- CAMBIOS: Lineas -> Sistemas, CajasInversores -> Cajas, Tomas -> Inversores (toma_num -> inversor_num), TramosLinea -> Tramos. Sin cambio de firma ni de columnas. Re-ejecutable.
+-- CAMBIOS: Lineas -> Sistemas, CajasInversores -> Cajas, Puntos -> Inversores (punto_num -> inversor_num), TramosLinea -> Tramos. Sin cambio de firma ni de columnas. Re-ejecutable.
 -- ============================================================
 CREATE OR ALTER PROCEDURE graficas.listar_objetos_grafica
 AS

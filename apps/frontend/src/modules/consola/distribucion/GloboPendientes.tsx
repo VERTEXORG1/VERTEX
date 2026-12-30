@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { pendientesToma } from '../pendientes';
-import type { Caja, Toma } from '../planta.types';
+import { pendientesPunto } from '../pendientes';
+import type { Caja, Punto } from '../planta.types';
 import { Ico } from '../Iconos';
 import styles from '../d4.module.css';
 
 export interface GloboAbierto {
   caja: Caja;
-  toma: Toma;
+  punto: Punto;
   el: Element;
 }
 
@@ -18,8 +18,8 @@ interface GloboPendientesProps {
 /** Globo con los pendientes de UN punto. Se cierra con la X, con un clic fuera, con Esc y al desplazarse la página */
 export function GloboPendientes({ abierto, onCerrar }: GloboPendientesProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { caja, toma, el } = abierto;
-  const lista = pendientesToma(toma);
+  const { caja, punto, el } = abierto;
+  const lista = pendientesPunto(punto);
   const r = el.getBoundingClientRect();
   const arriba = r.top > 190;
   const izq = Math.max(8, Math.min(r.left, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 268));
@@ -58,11 +58,11 @@ export function GloboPendientes({ abierto, onCerrar }: GloboPendientesProps) {
       className={`${styles.globo} ${arriba ? styles.globoArriba : styles.globoAbajo}`}
       style={{ left: izq, top: arriba ? r.top - 8 : r.bottom + 8 }}
       role="dialog"
-      aria-label={`Pendientes del punto ${toma.toma} de ${caja.caja}`}
+      aria-label={`Pendientes del punto ${punto.punto} de ${caja.caja}`}
       tabIndex={-1}
     >
       <div className={styles.globoCab}>
-        <b>{`${caja.caja} · T${toma.toma}`}</b>
+        <b>{`${caja.caja} · T${punto.punto}`}</b>
         <button type="button" onClick={onCerrar} aria-label="Cerrar pendientes">
           <Ico n="x" size={12} />
         </button>

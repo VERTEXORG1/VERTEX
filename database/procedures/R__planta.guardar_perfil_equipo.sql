@@ -9,7 +9,7 @@ GO
 --   50404) y @nombre obligatorios; es_movil, usa_roles y prefijo se copian de otro perfil del grupo; el grupo de un perfil existente no cambia (50400). tipo_equipo_num = MAX + 1.
 -- @funciones = lista de codigos separados por coma: REEMPLAZA las del perfil (las listadas quedan activas, agregandolas si faltan con el mismo funcion_motor_id del grupo; las demas se desactivan: activo = 0,
 --   no se borran por las FK de asignaciones). Cada codigo debe existir como funcion en el grupo (50404). NULL conserva. @motivo obligatorio. Audita PERFIL_EQUIPO_GUARDAR.
--- CAMBIOS DE FIRMA: @tomas_esperadas -> @inversores_esperados (columna inversores_esperados; la toma vieja es el inversor); mismo lugar en la lista. Resultado: perfil_codigo, tipo_equipo_codigo (grupo),
+-- CAMBIOS DE FIRMA: @puntos_esperadas -> @inversores_esperados (columna inversores_esperados; el punto viejo es el inversor); mismo lugar en la lista. Resultado: perfil_codigo, tipo_equipo_codigo (grupo),
 --   tipo_equipo_num (NUEVA), nombre, motores_esperados, sondas_esperadas, inversores_esperados, funciones, activo, creado, cambio.
 -- Requiere R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE planta.guardar_perfil_equipo;
 -- ============================================================

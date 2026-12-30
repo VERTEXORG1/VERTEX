@@ -9,7 +9,7 @@ import type { Caja, LineaPlanta } from '../planta.types';
 export interface Baliza {
   caja: Caja;
   /** Números de los puntos con la baliza encendida (1 = T1, 2 = T2) */
-  tomas: number[];
+  puntos: number[];
 }
 
 export function balizasDe(lineas: LineaPlanta[]): Baliza[] {
@@ -17,15 +17,15 @@ export function balizasDe(lineas: LineaPlanta[]): Baliza[] {
   for (const l of lineas) {
     for (const c of l.cajas) {
       if (!c.activa || !c.nodo) continue;
-      const tomas = c.tomas.filter((t) => !!t.inversor && !t.sonda).map((t) => t.toma);
-      if (tomas.length) lista.push({ caja: c, tomas: tomas.sort((a, b) => a - b) });
+      const puntos = c.puntos.filter((t) => !!t.inversor && !t.sonda).map((t) => t.punto);
+      if (puntos.length) lista.push({ caja: c, puntos: puntos.sort((a, b) => a - b) });
     }
   }
   return lista;
 }
 
 /** Puntos con baliza (lo que cuenta el aviso) */
-export const totalBalizas = (b: Baliza[]) => b.reduce((n, x) => n + x.tomas.length, 0);
+export const totalBalizas = (b: Baliza[]) => b.reduce((n, x) => n + x.puntos.length, 0);
 
 /** Nodo completo: todos los puntos de la caja tienen la baliza encendida */
-export const nodoCompleto = (b: Baliza) => b.tomas.length > 1 && b.tomas.length === b.caja.tomas.length;
+export const nodoCompleto = (b: Baliza) => b.puntos.length > 1 && b.puntos.length === b.caja.puntos.length;

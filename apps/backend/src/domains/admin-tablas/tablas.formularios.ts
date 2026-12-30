@@ -251,11 +251,11 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       bool('activa', 'Activa'),
     ],
   },
-  // UbicacionesActivo + TomaInversorHistorial → MovimientosEquipo (accion MOVER = planta.mover_equipo; ASIGNAR_TOMA = red.asignar_inversor_toma)
+  // UbicacionesActivo + PuntoInversorHistorial → MovimientosEquipo (accion MOVER = planta.mover_equipo; ASIGNAR_PUNTO = red.asignar_inversor_punto)
   MovimientosEquipo: {
     tabla: 'MovimientosEquipo', edicion: 'H', sp: 'planta.mover_equipo',
     campos: [
-      { nombre: 'accion', etiqueta: 'Acción', tipo: 'lista', obligatorio: true, sql: 'varchar:12', opciones: LISTA_FIJA(['MOVER', 'ASIGNAR_TOMA']), porDefecto: 'MOVER', ayuda: 'MOVER: poner un equipo en una ubicación o inversor · ASIGNAR_TOMA: poner un inversor en la posición de una caja' },
+      { nombre: 'accion', etiqueta: 'Acción', tipo: 'lista', obligatorio: true, sql: 'varchar:20', opciones: LISTA_FIJA(['MOVER', 'ASIGNAR_PUNTO']), porDefecto: 'MOVER', ayuda: 'MOVER: poner un equipo en una ubicación o inversor · ASIGNAR_PUNTO: poner un inversor en la posición de una caja' },
       { nombre: 'tipo_activo', etiqueta: 'Tipo de activo', tipo: 'lista', obligatorio: false, sql: 'varchar:10', opciones: LISTA_FIJA(['EQUIPO']), porDefecto: 'EQUIPO', ayuda: 'MOVER: solo EQUIPO' },
       lista('activo_id', 'Equipo', false, 'varchar:40', 'equipos', { ayuda: 'MOVER: código del equipo' }),
       lista('ubicacion_id', 'Ubicación', false, 'smallint', 'ubicaciones_id', { ayuda: 'MOVER: opcional si se da el inversor' }),
@@ -264,18 +264,18 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       ent('confianza_pct', 'Confianza (%)', false, 'tinyint', { ayuda: 'MOVER: obligatoria si la fuente es BALIZA o SONDA (0–100)' }),
       lista('inversor_num', 'Inversor', false, 'smallint', 'inversores_num', { ayuda: 'MOVER: inversor donde queda el equipo' }),
       lista('motor_id', 'Motor', false, 'smallint', 'motores_id', { ayuda: 'MOVER: motor conectado al inversor en el tramo' }),
-      lista('serie', 'Inversor (serie)', false, 'varchar:50', 'inversores', { ayuda: 'ASIGNAR_TOMA' }),
-      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { ayuda: 'ASIGNAR_TOMA' }),
-      ent('toma_numero', 'Posición en la caja', false, 'tinyint', { ayuda: 'ASIGNAR_TOMA: posición (punto) de la caja' }),
-      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'ASIGNAR_TOMA: vacío = punto sin CERO' }),
-      lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores', { ayuda: 'ASIGNAR_TOMA' }),
-      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'ASIGNAR_TOMA' },
+      lista('serie', 'Inversor (serie)', false, 'varchar:50', 'inversores', { ayuda: 'ASIGNAR_PUNTO' }),
+      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { ayuda: 'ASIGNAR_PUNTO' }),
+      ent('punto_numero', 'Posición en la caja', false, 'tinyint', { ayuda: 'ASIGNAR_PUNTO: posición (punto) de la caja' }),
+      lista('cero_codigo', 'Equipo (CERO)', false, 'varchar:30', 'equipos_cero', { ayuda: 'ASIGNAR_PUNTO: vacío = punto sin CERO' }),
+      lista('motor_codigo', 'Motor', false, 'varchar:30', 'motores', { ayuda: 'ASIGNAR_PUNTO' }),
+      { nombre: 'confirmar_traslado', etiqueta: 'Confirmar traslado', tipo: 'booleano', obligatorio: false, sql: 'bit', porDefecto: 'false', ayuda: 'ASIGNAR_PUNTO' },
     ],
     spSegun: (params) => {
       const accion = valorDe(params, 'accion');
-      if (accion === 'ASIGNAR_TOMA') {
-        for (const [n, e] of [['serie', 'Inversor (serie)'], ['caja_codigo', 'Caja'], ['toma_numero', 'Posición en la caja']] as const) exigir(params, n, e);
-        return { sp: 'red.asignar_inversor_toma', params: pick(params, ['serie', 'caja_codigo', 'toma_numero', 'cero_codigo', 'motor_codigo', 'confirmar_traslado']) };
+      if (accion === 'ASIGNAR_PUNTO') {
+        for (const [n, e] of [['serie', 'Inversor (serie)'], ['caja_codigo', 'Caja'], ['punto_numero', 'Posición en la caja']] as const) exigir(params, n, e);
+        return { sp: 'red.asignar_inversor_punto', params: pick(params, ['serie', 'caja_codigo', 'punto_numero', 'cero_codigo', 'motor_codigo', 'confirmar_traslado']) };
       }
       exigir(params, 'activo_id', 'Equipo');
       if (!hay(valorDe(params, 'ubicacion_id')) && !hay(valorDe(params, 'inversor_num'))) throw new ReglaError(400, 'Indica la ubicación o el inversor.');
@@ -432,7 +432,7 @@ export const FORMULARIOS: Record<string, FormularioDef> = {
       ent('direccion_modbus', 'Dirección Modbus', false, 'tinyint', { min: 1, max: 247, ayuda: 'obligatoria al crear' }),
       num('potencia_kw', 'Potencia (kW)', false, 6, 2),
       txt('firmware', 'Firmware', false, 'varchar:20'),
-      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { soloAlAgregar: true, ayuda: 'obligatoria al crear; después se cambia en MovimientosEquipo (ASIGNAR_TOMA)' }),
+      lista('caja_codigo', 'Caja', false, 'varchar:8', 'cajas_activas', { soloAlAgregar: true, ayuda: 'obligatoria al crear; después se cambia en MovimientosEquipo (ASIGNAR_PUNTO)' }),
       ent('posicion_en_caja', 'Posición en la caja', false, 'tinyint', { soloAlAgregar: true, ayuda: 'obligatoria al crear (única por caja)' }),
     ],
   },

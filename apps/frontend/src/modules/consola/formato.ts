@@ -1,17 +1,17 @@
-import type { Caja, EstadoCaja, LineaPlanta, Toma } from './planta.types';
+import type { Caja, EstadoCaja, LineaPlanta, Punto } from './planta.types';
 
 /** ROM corto como en el boceto: 28-A1F4…10 (el completo va en el title) */
 export const romCorto = (rom: string) => (rom.length > 8 ? `${rom.slice(0, 2)}-${rom.slice(2, 6)}…${rom.slice(-2)}` : rom);
 
-export interface FilaToma {
+export interface FilaPunto {
   caja: Caja;
-  toma: Toma;
+  punto: Punto;
 }
 
-export const tomasDe = (lineas: LineaPlanta[], linea: number | null): FilaToma[] =>
+export const puntosDe = (lineas: LineaPlanta[], linea: number | null): FilaPunto[] =>
   lineas
     .filter((l) => linea === null || l.linea === linea)
-    .flatMap((l) => l.cajas.filter((c) => c.activa).flatMap((c) => c.tomas.map((t) => ({ caja: c, toma: t }))));
+    .flatMap((l) => l.cajas.filter((c) => c.activa).flatMap((c) => c.puntos.map((t) => ({ caja: c, punto: t }))));
 
 export const CHIP_CAJA: Record<EstadoCaja, { clase: 'ok' | 'y' | 'g'; texto: string }> = {
   ACTIVA_CON_NODO: { clase: 'ok', texto: '● Activa con nodo' },

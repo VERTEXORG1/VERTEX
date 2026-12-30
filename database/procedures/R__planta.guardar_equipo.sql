@@ -12,7 +12,7 @@ GO
 --   @linea_codigo -> @sistema_codigo (planta.Sistemas; planta/seccion/sistema); @num_serie -> @serie; @descripcion ELIMINADO (planta.Equipos no lo tiene); @area_codigo se conserva solo para validar que exista (50404): planta.Equipos no guarda area, sale
 --     de sistema_id -> seccion_id.
 --   Sin cambio: @actor_id, @codigo, @planta_codigo, @nombre, @tramo_codigo, @fabricante, @modelo, @anio_fabricacion, @tiene_postdata, @activo, @rol, @principal_codigo, @motivo, @ip_origen.
---   equipo_num SMALLINT lo asigna este procedimiento (MAX + 1, bajo bloqueo). Baja con el equipo en un inversor: 50409 EQUIPO_EN_INVERSOR (antes EQUIPO_EN_TOMA).
+--   equipo_num SMALLINT lo asigna este procedimiento (MAX + 1, bajo bloqueo). Baja con el equipo en un inversor: 50409 EQUIPO_EN_INVERSOR (antes EQUIPO_EN_PUNTO).
 -- Salida: codigo, tipo (= grupo), perfil (= codigo del tipo v2), nombre, area (seccion), linea (sistema), tramo, tiene_postdata, activo, creado, cambio (mismos nombres que antes).
 -- Depende de planta.cambiar_rol_equipo (otro encargo; se llama con la MISMA lista posicional de la vieja: @actor_id, @codigo, @rol, @principal_codigo, NULL, NULL, NULL, 'MANUAL', @motivo, @ip_origen, 1).
 -- Re-ejecutable. REVERSA: DROP PROCEDURE planta.guardar_equipo;

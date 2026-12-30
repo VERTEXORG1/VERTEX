@@ -60,13 +60,13 @@ export function Arbol({ caja, sel, onSel, celular = false }: ArbolProps) {
           {caja.activa && (
             <div className={styles.tg}>
               <Fila icono="chip" texto="Nodo ESP32" vacio={!caja.nodo} activa={mismaSeleccion(sel, { tipo: 'nodo' })} onElegir={() => onSel({ tipo: 'nodo' })} />
-              {caja.tomas.map((t) => {
-                const abierta = !cerradas.has(t.toma);
+              {caja.puntos.map((t) => {
+                const abierta = !cerradas.has(t.punto);
                 return (
-                  <div key={t.toma}>
-                    <button type="button" className={`${styles.tn} ${styles.rt2}`} aria-expanded={abierta} onClick={() => alternar(t.toma)}>
+                  <div key={t.punto}>
+                    <button type="button" className={`${styles.tn} ${styles.rt2}`} aria-expanded={abierta} onClick={() => alternar(t.punto)}>
                       <Ico n="chev" size={12} className={`${styles.cv} ${abierta ? styles.o : ''}`} />
-                      {`Punto ${t.toma}`}
+                      {`Punto ${t.punto}`}
                     </button>
                     {abierta && (
                       <div className={styles.tg}>
@@ -74,22 +74,22 @@ export function Arbol({ caja, sel, onSel, celular = false }: ArbolProps) {
                           icono="inv"
                           texto={t.inversor ? `Inversor ${t.inversor.modelo}` : 'Sin inversor'}
                           vacio={!t.inversor}
-                          activa={mismaSeleccion(sel, { tipo: 'inversor', toma: t.toma })}
-                          onElegir={() => onSel({ tipo: 'inversor', toma: t.toma })}
+                          activa={mismaSeleccion(sel, { tipo: 'inversor', punto: t.punto })}
+                          onElegir={() => onSel({ tipo: 'inversor', punto: t.punto })}
                         />
                         <Fila
                           icono="motor"
                           texto={t.cero ? `${t.cero} (motor)` : 'Sin CERO'}
                           vacio={!t.cero}
-                          activa={mismaSeleccion(sel, { tipo: 'cero', toma: t.toma })}
-                          onElegir={() => onSel({ tipo: 'cero', toma: t.toma })}
+                          activa={mismaSeleccion(sel, { tipo: 'cero', punto: t.punto })}
+                          onElegir={() => onSel({ tipo: 'cero', punto: t.punto })}
                         />
                         <Fila
                           icono="sonda"
                           texto={t.sonda ? 'Sonda' : 'Sin sonda'}
                           vacio={!t.sonda}
-                          activa={mismaSeleccion(sel, { tipo: 'sonda', toma: t.toma })}
-                          onElegir={() => onSel({ tipo: 'sonda', toma: t.toma })}
+                          activa={mismaSeleccion(sel, { tipo: 'sonda', punto: t.punto })}
+                          onElegir={() => onSel({ tipo: 'sonda', punto: t.punto })}
                         />
                       </div>
                     )}

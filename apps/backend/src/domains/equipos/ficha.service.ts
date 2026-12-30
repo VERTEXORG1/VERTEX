@@ -1,7 +1,7 @@
 import { ErrorPeriodo, resolverPeriodo } from '../periodo/periodo.service';
 import * as repo from './ficha.repository';
 import { cicloDeCero } from '../mantenimiento/mantenimiento.service';
-import type { FilaMotor, FilaSonda, FilaToma } from './ficha.repository';
+import type { FilaMotor, FilaSonda, FilaPunto } from './ficha.repository';
 
 /** Sin periodo: ultimas 24 h (el tope de dias y desde/hasta juntos los valida resolverPeriodo). */
 export const VENTANA_FICHA_H = 24;
@@ -36,11 +36,11 @@ export function textoPlaca(m: FilaMotor): string | null {
 }
 
 /** Punto (inversor) del motor: por motor_id; si no, por funcion; si la fila no nombra motor y hay un solo motor, esa. */
-function tomaDe(m: FilaMotor, tomas: FilaToma[], totalMotores: number): FilaToma | null {
+function puntoDe(m: FilaMotor, puntos: FilaPunto[], totalMotores: number): FilaPunto | null {
   return (
-    tomas.find((t) => t.motor_id !== null && t.motor_id === m.motor_id) ??
-    tomas.find((t) => !t.motor_id && t.funcion_motor_id === m.funcion_motor_id) ??
-    (totalMotores === 1 ? (tomas.find((t) => !t.motor_id) ?? null) : null)
+    puntos.find((t) => t.motor_id !== null && t.motor_id === m.motor_id) ??
+    puntos.find((t) => !t.motor_id && t.funcion_motor_id === m.funcion_motor_id) ??
+    (totalMotores === 1 ? (puntos.find((t) => !t.motor_id) ?? null) : null)
   );
 }
 
@@ -61,7 +61,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
 
   const motores = d.motores.map((m) => {
     const sonda = sondaDe(m, d.sondas, d.motores.length);
-    const toma = tomaDe(m, d.tomas, d.motores.length);
+    const punto = puntoDe(m, d.puntos, d.motores.length);
     return {
       funcion: m.funcion,
       motorId: m.motor_id,
@@ -72,19 +72,19 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
       placaVerificada: bool(m.placa_verificada),
       desde: iso(m.desde),
       sonda: sonda ? { codigo: sonda.alias ?? sonda.rom, desde: iso(sonda.desde) } : null,
-      toma: toma
+      punto: punto
         ? {
-            cajaCodigo: toma.caja_codigo,
-            inversorNum: toma.inversor_num,
-            toma: toma.toma,
-            inversor: toma.inversor_modelo || toma.inversor_serie ? { modelo: toma.inversor_modelo, serie: toma.inversor_serie } : null,
-            desde: iso(toma.desde),
+            cajaCodigo: punto.caja_codigo,
+            inversorNum: punto.inversor_num,
+            punto: punto.punto,
+            inversor: punto.inversor_modelo || punto.inversor_serie ? { modelo: punto.inversor_modelo, serie: punto.inversor_serie } : null,
+            desde: iso(punto.desde),
           }
         : null,
     };
   });
 
-  const conexion = d.tomas.find((t) => t.caja_codigo) ?? null;
+  const conexion = d.puntos.find((t) => t.caja_codigo) ?? null;
   const lugarVigente =
     d.lugarVigente?.lugar || conexion
       ? {
@@ -110,7 +110,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
 
   // Nombre del motor: la funcion de su punto vigente (si el CERO ya cambió de caja, «Motor n» por orden de inversor)
   const nombreMotor = (inversorNum: number, i: number, total: number) =>
-    motores.find((m) => m.toma?.inversorNum === inversorNum)?.funcion ?? (total > 1 ? `Motor ${i + 1}` : 'Motor');
+    motores.find((m) => m.punto?.inversorNum === inversorNum)?.funcion ?? (total > 1 ? `Motor ${i + 1}` : 'Motor');
 
   // Última lectura por motor
   const ultimas = (d.ultimas ?? []).map((u, i, todas) => ({
@@ -176,7 +176,7 @@ export async function leerFicha(ref: string, entrada: { desde?: unknown; hasta?:
       historial: d.lugarHistorial.map((l) => ({ lugar: l.lugar, desde: iso(l.desde), hasta: iso(l.hasta) })),
     },
     sondaHistorial: (d.sondaHistorial ?? []).map((s) => ({ motor: s.funcion, numero: s.rom, desde: iso(s.desde), hasta: iso(s.hasta) })),
-    tomaHistorial: d.tomaHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, inversorNum: t.inversor_num, toma: t.toma, desde: iso(t.desde), hasta: iso(t.hasta) })),
+    puntoHistorial: d.puntoHistorial.map((t) => ({ cajaCodigo: t.caja_codigo, inversorNum: t.inversor_num, punto: t.punto, desde: iso(t.desde), hasta: iso(t.hasta) })),
     senales,
     ultimas,
     serie,

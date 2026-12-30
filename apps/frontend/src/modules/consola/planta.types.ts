@@ -9,8 +9,8 @@ export interface NodoCaja {
   intervalo_envio_min: number;
 }
 
-export interface Toma {
-  toma: number;
+export interface Punto {
+  punto: number;
   /** v2: id numérico del inversor del punto */
   inversor_num?: number | null;
   conectada: boolean;
@@ -30,8 +30,8 @@ export interface Caja {
   caja_num?: number;
   observaciones: string | null;
   nodo: NodoCaja | null;
-  tomas_activas: number;
-  tomas: Toma[];
+  puntos_activos: number;
+  puntos: Punto[];
 }
 
 export interface LineaPlanta {
@@ -73,6 +73,6 @@ export interface DetalleCaja {
     firmware_version: string | null;
     desde: string;
   } | null;
-  tomas: Toma[];
+  puntos: Punto[];
   historial: { mac: string; caja: string; desde: string; hasta: string | null; motivo: string; usuario: string }[];
 }

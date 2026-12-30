@@ -33,8 +33,8 @@ const ACCIONES: Record<string, string> = {
   NODO_RETIRAR_CAJA: 'Quitó un nodo de una caja',
   INVERSOR_REGISTRAR: 'Registró un inversor',
   INVERSOR_EDITAR: 'Cambió datos de un inversor',
-  INVERSOR_ASIGNAR_TOMA: 'Movió un CERO de punto',
-  TOMA_CONFIGURAR: 'Configuró un punto',
+  INVERSOR_ASIGNAR_PUNTO: 'Movió un CERO de punto',
+  PUNTO_CONFIGURAR: 'Configuró un punto',
   OPCION_CAPTURA_CAMBIAR: 'Cambió la forma de captura',
   CAMBIO_ESTADO_CLASIFICAR: 'Explicó un cambio de estado',
   CAMBIO_ESTADO_SISTEMA: 'Explicó un cambio de estado',
@@ -54,8 +54,8 @@ const ACCIONES: Record<string, string> = {
   PROD_M2_GUARDAR: 'Guardó m² de primera, segunda y rotura',
   PROD_HORA_CONFIRMAR: 'Confirmó la hora real de un tramo',
   PROD_UMBRAL_CAMBIAR: 'Cambió un ajuste de producción',
-  TOMA_AGREGAR: 'Agregó un punto',
-  TOMA_QUITAR: 'Quitó un punto',
+  PUNTO_AGREGAR: 'Agregó un punto',
+  PUNTO_QUITAR: 'Quitó un punto',
   RETENCION_UMBRAL_CAMBIAR: 'Cambió el umbral de espacio en disco',
   COMPILACION_MENSUAL: 'Compiló un mes de mediciones',
   PURGA_MEDICIONES: 'Purgó mediciones antiguas',
@@ -68,13 +68,19 @@ export interface AccionArbol {
   codigos: string[];
 }
 
-const una = (codigo: string): AccionArbol => ({ id: codigo, texto: ACCIONES[codigo] ?? codigo, codigos: [codigo] });
+/** Registros anteriores a V106: código y claves con el nombre viejo de «punto» */
+const VIEJO: Record<string, string> = {
+  INVERSOR_ASIGNAR_PUNTO: 'INVERSOR_ASIGNAR_TOMA', PUNTO_CONFIGURAR: 'TOMA_CONFIGURAR', PUNTO_AGREGAR: 'TOMA_AGREGAR', PUNTO_QUITAR: 'TOMA_QUITAR',
+};
+const alDia = (t: string) => t.replace(/TOMA(?=_|$)/, 'PUNTO').replace(/(^|_)toma(?=s?(_|$))/, '$1punto');
+
+const una = (codigo: string): AccionArbol => ({ id: codigo, texto: ACCIONES[codigo] ?? codigo, codigos: VIEJO[codigo] ? [codigo, VIEJO[codigo]] : [codigo] });
 
 /** Acciones de cada área (del catálogo AuditoriaAcciones, migraciones V014, V015 y V016) */
 export const ACCIONES_POR_AREA: Record<AreaRegistro, AccionArbol[]> = {
   SEG: [{ id: 'LOGIN', texto: 'Ingresos al sistema', codigos: ['LOGIN'] }, ...['REAUTENTICAR', 'CAMBIAR_PASSWORD', 'RESTABLECER_PASSWORD', 'CREAR_USUARIO'].map(una)],
   PLA: [
-    ...['SONDA_REGISTRAR', 'SONDA_ASIGNAR', 'SONDA_DESASIGNAR', 'SONDA_BAJA', 'CAJA_ACTIVAR', 'CAJA_DESACTIVAR', 'CAJA_EDITAR', 'NODO_REGISTRAR', 'NODO_EDITAR', 'NODO_ASIGNAR_CAJA', 'NODO_RETIRAR_CAJA', 'INVERSOR_REGISTRAR', 'INVERSOR_EDITAR', 'INVERSOR_ASIGNAR_TOMA', 'TOMA_CONFIGURAR', 'TOMA_AGREGAR', 'TOMA_QUITAR', 'OPCION_CAPTURA_CAMBIAR'].map(una),
+    ...['SONDA_REGISTRAR', 'SONDA_ASIGNAR', 'SONDA_DESASIGNAR', 'SONDA_BAJA', 'CAJA_ACTIVAR', 'CAJA_DESACTIVAR', 'CAJA_EDITAR', 'NODO_REGISTRAR', 'NODO_EDITAR', 'NODO_ASIGNAR_CAJA', 'NODO_RETIRAR_CAJA', 'INVERSOR_REGISTRAR', 'INVERSOR_EDITAR', 'INVERSOR_ASIGNAR_PUNTO', 'PUNTO_CONFIGURAR', 'PUNTO_AGREGAR', 'PUNTO_QUITAR', 'OPCION_CAPTURA_CAMBIAR'].map(una),
     { id: 'DATOS_DEMO', texto: 'Datos de prueba (demo)', codigos: ['DEMO_MODIFICAR_MEDICION', 'DEMO_RESTABLECER', 'MODIFICAR_MEDICION_DEMO', 'RESTABLECER_DEMO', 'SEED_MEDICIONES', 'PREPARAR_SEED_MEDICIONES', 'SEEDS_DEMO_CARGADOS', 'CORRECCION_DATOS_VARIABLES'] },
   ],
   AJU: ['RETENCION_UMBRAL_CAMBIAR', 'COMPILACION_MENSUAL', 'PURGA_MEDICIONES'].map(una),
@@ -97,7 +103,8 @@ export function coincideAccion(accion: string, a: AccionArbol): boolean {
 }
 
 /** Qué pasó, en palabras simples; las acciones nuevas o desconocidas salen con un texto legible */
-export function textoAccion(accion: string, resultado?: ResultadoRegistro): string {
+export function textoAccion(codigo: string, resultado?: ResultadoRegistro): string {
+  const accion = alDia(codigo);
   if (accion === 'LOGIN') {
     if (resultado === 'FALLO') return 'Contraseña incorrecta';
     if (resultado === 'DENEGADO') return 'Ingreso bloqueado';
@@ -112,7 +119,7 @@ export function textoAccion(accion: string, resultado?: ResultadoRegistro): stri
 const CLAVES: Record<string, string> = {
   cero: 'CERO',
   caja: 'Caja',
-  toma: 'Punto',
+  punto: 'Punto',
   rom: 'Sonda',
   serie: 'Serie',
   mac: 'Nodo (MAC)',
@@ -129,7 +136,8 @@ const CLAVES: Record<string, string> = {
   rol: 'Rol',
 };
 
-export function etiquetaClave(clave: string): string {
+export function etiquetaClave(original: string): string {
+  const clave = alDia(original);
   if (CLAVES[clave]) return CLAVES[clave];
   const t = clave.replace(/_/g, ' ');
   return t.charAt(0).toUpperCase() + t.slice(1);

@@ -7,7 +7,7 @@ GO
 -- Version _v2 de sp_vx_captura_lote_recibir: camino de ingreso del ESP32. Guarda un lote de ventanas de 5 minutos de la CAJA del
 -- dispositivo (el nodo y la caja son una sola fila: red.Cajas). Misma firma de entrada que la vieja. La logica es la misma salvo lo que cambia el modelo:
 --   Dispositivos / Nodos / AsignacionNodoCaja -> red.Cajas (la caja se halla por sistema.EquivalenciasLlaves 'Dispositivo' (codigo) o por 'NODO-' + mac)
---   Tomas / TomaInversorHistorial             -> red.Inversores (inversor_num; la toma vieja es el inversor nuevo)
+--   Puntos / PuntoInversorHistorial             -> red.Inversores (inversor_num; el punto viejo es el inversor nuevo)
 --   RegistrosOriginales + PaquetesAdquisicion -> red.PaquetesRecibidos (lote entero COMPRESS; idempotente por caja + numero_paquete_esp32 = 'N<caja>-<huella SHA-256>')
 --   Sondas.rom -> red.Sondas.huella_64 (ROM de 16 hex); AsignacionSondaCero -> planta.AsignacionesEquipo (objeto sonda)
 --   EventosInversor -> bandeja.EventosInversor; CodigosFallaInversor -> red.CodigosFallaInversor; fn_vx_parametro -> sistema.Parametros; fn_vx_umbral -> red.Umbrales
@@ -15,18 +15,17 @@ GO
 --
 -- ENTRADAS (cambios de firma):
 --   @dispositivo_codigo VARCHAR(50)  igual (codigo del dispositivo, p. ej. 'NODO-A4CF12000001'; el backend no cambia).
---   @lecturas  JSON  igual, con un cambio: cada toma puede traer "inversor_num" (numero nuevo, preferido) o el "toma_num" de siempre; si trae
---              solo toma_num se traduce por sistema.EquivalenciasLlaves ('Toma', codigo 'toma_num=<n>'). Las tomas posteriores a la migracion deben mandar inversor_num.
+--   @lecturas  JSON  las lecturas van en "puntos" y cada una trae "inversor_num" (V106: ya no se acepta la numeracion vieja).
 --   @registros (formato del piloto): RETIRADO. Mediciones, Sensores y RegistrosOriginales estan eliminadas; con @registros el procedimiento
 --              responde 50400 'formato piloto retirado en v2: usar @lecturas'.
 --   @nodo_mac, @provenance, @con_alarma  igual.
 -- Salida: recibidas, nuevas, duplicadas, mediciones (siempre 0), ventanas_nodo, eventos, omitidas; con @con_alarma = 1 un segundo conjunto
---   (bandeja.AlarmaLecturasSinIdentificar de la caja): caja_num, caja_codigo, inversor_num, toma_en_caja, desde, ventanas, inversor_en_caja,
+--   (bandeja.AlarmaLecturasSinIdentificar de la caja): caja_num, caja_codigo, inversor_num, punto_en_caja, desde, ventanas, inversor_en_caja,
 --   inversor2_num, inversor2_en_caja, modo_detectado, cambio_num.
--- Errores: 50404 dispositivo no registrado; 50400 lote invalido / MAC distinta / ventana fuera de multiplo de 5 min / toma o inversor inexistente o de otra caja / seg_marcha fuera de 0-300.
+-- Errores: 50404 dispositivo no registrado; 50400 lote invalido / MAC distinta / ventana fuera de multiplo de 5 min / punto o inversor inexistente o de otra caja / seg_marcha fuera de 0-300.
 --
 -- REGLA DE SONDA (usuario, cerrada):
---   * El equipo medido es el motor. La sonda de cada lectura es la que manda el ESP32 (sonda_rom) en esa toma: red.Sondas.huella_64 -> sonda_id y
+--   * El equipo medido es el motor. La sonda de cada lectura es la que manda el ESP32 (sonda_rom) en ese punto: red.Sondas.huella_64 -> sonda_id y
 --     planta.AsignacionesEquipo (sonda vigente en el instante) -> equipo_num. NUNCA por la conexion del inversor. Sin sonda que identifique el equipo la
 --     ventana queda huerfana (equipo_num y sonda_id NULL).
 --   * CERO doble: bomba (funcion_motor_id 1) y agitador (2), cada uno con su inversor y su sonda. Cuando una lectura huerfana se re-atribuye, su sonda es
@@ -84,16 +83,16 @@ BEGIN
     DECLARE @usa_recibido BIT = CASE WHEN @provenance = 'REAL' THEN 0 ELSE 1 END;
 
     -- ---------- 2. Ventanas del lote (una por instante) ----------
-    DECLARE @v TABLE (instante DATETIME2(0) NOT NULL PRIMARY KEY, recibido DATETIME2(0) NOT NULL, nodo NVARCHAR(MAX) NULL, tomas NVARCHAR(MAX) NULL);
-    INSERT INTO @v (instante, recibido, nodo, tomas)
-    SELECT instante, CASE WHEN @usa_recibido = 1 AND recibido_en IS NOT NULL THEN recibido_en ELSE CAST(@ahora AS DATETIME2(0)) END, nodo, tomas
-    FROM (SELECT j.instante, j.recibido_en, j.nodo, j.tomas,
+    DECLARE @v TABLE (instante DATETIME2(0) NOT NULL PRIMARY KEY, recibido DATETIME2(0) NOT NULL, nodo NVARCHAR(MAX) NULL, puntos NVARCHAR(MAX) NULL);
+    INSERT INTO @v (instante, recibido, nodo, puntos)
+    SELECT instante, CASE WHEN @usa_recibido = 1 AND recibido_en IS NOT NULL THEN recibido_en ELSE CAST(@ahora AS DATETIME2(0)) END, nodo, puntos
+    FROM (SELECT j.instante, j.recibido_en, j.nodo, j.puntos,
                  ROW_NUMBER() OVER (PARTITION BY j.instante ORDER BY (SELECT NULL)) AS n
           FROM OPENJSON(@lecturas) WITH (
               instante    DATETIME2(0)  '$.instante',
               recibido_en DATETIME2(0)  '$.recibido_en',
               nodo        NVARCHAR(MAX) '$.nodo'  AS JSON,
-              tomas       NVARCHAR(MAX) '$.tomas' AS JSON) j
+              puntos       NVARCHAR(MAX) '$.puntos' AS JSON) j
           WHERE j.instante IS NOT NULL) x
     WHERE x.n = 1;
     IF EXISTS (SELECT 1 FROM @v WHERE DATEPART(SECOND, instante) <> 0 OR DATEPART(MINUTE, instante) % 5 <> 0)
@@ -112,7 +111,7 @@ BEGIN
         temp_motor_prom_dc SMALLINT NULL, temp_motor_max_dc SMALLINT NULL, anomalia_idx_m SMALLINT NULL, calidad TINYINT NULL,
         PRIMARY KEY (instante, inversor_num));
     INSERT INTO @lt
-    SELECT v.instante, v.recibido, ISNULL(j.inversor_num, mt.num_nuevo), j.sonda_rom,
+    SELECT v.instante, v.recibido, j.inversor_num, j.sonda_rom,
            j.seg_marcha, j.arranques, j.muestras, j.estado_bits, j.falla_bits,
            j.frec_ref_chz, j.frec_prom_chz, j.frec_min_chz, j.frec_max_chz, j.frec_cambios,
            j.corr_prom_ca, j.corr_min_ca, j.corr_max_ca, j.corr_desv_ca,
@@ -121,9 +120,9 @@ BEGIN
            j.energia_wh, j.kwh_contador_dkwh, j.horas_oper_contador, j.horas_vent_contador,
            j.arranques_contador, j.t_disipador_max_c, j.falla_codigo, j.alarma_codigo,
            j.temp_motor_prom_dc, j.temp_motor_max_dc, j.anomalia_idx_m, j.calidad
-    FROM (SELECT instante, recibido, tomas FROM @v WHERE tomas IS NOT NULL) v
-    CROSS APPLY OPENJSON(v.tomas) WITH (
-        inversor_num SMALLINT '$.inversor_num', toma_num SMALLINT '$.toma_num', sonda_rom VARCHAR(16) '$.sonda_rom',
+    FROM (SELECT instante, recibido, puntos FROM @v WHERE puntos IS NOT NULL) v
+    CROSS APPLY OPENJSON(v.puntos) WITH (
+        inversor_num SMALLINT '$.inversor_num', sonda_rom VARCHAR(16) '$.sonda_rom',
         seg_marcha SMALLINT '$.seg_marcha', arranques TINYINT '$.arranques', muestras SMALLINT '$.muestras',
         estado_bits TINYINT '$.estado_bits', falla_bits SMALLINT '$.falla_bits',
         frec_ref_chz SMALLINT '$.frec_ref_chz', frec_prom_chz SMALLINT '$.frec_prom_chz', frec_min_chz SMALLINT '$.frec_min_chz',
@@ -138,16 +137,15 @@ BEGIN
         t_disipador_max_c TINYINT '$.t_disipador_max_c', falla_codigo SMALLINT '$.falla_codigo', alarma_codigo SMALLINT '$.alarma_codigo',
         temp_motor_prom_dc SMALLINT '$.temp_motor_prom_dc', temp_motor_max_dc SMALLINT '$.temp_motor_max_dc',
         anomalia_idx_m SMALLINT '$.anomalia_idx_m', calidad TINYINT '$.calidad') j
-    LEFT JOIN sistema.EquivalenciasLlaves mt ON mt.entidad = 'Toma' AND mt.codigo = CONCAT(N'toma_num=', j.toma_num)
-    WHERE j.inversor_num IS NOT NULL OR j.toma_num IS NOT NULL;
+    WHERE j.inversor_num IS NOT NULL;
     SET @recibidas = (SELECT COUNT(*) FROM @lt);
 
     IF EXISTS (SELECT 1 FROM @lt WHERE seg_marcha IS NULL OR seg_marcha NOT BETWEEN 0 AND 300)
-        THROW 50400, N'seg_marcha es obligatorio y va de 0 a 300 en cada toma.', 1;
+        THROW 50400, N'seg_marcha es obligatorio y va de 0 a 300 en cada punto.', 1;
     IF EXISTS (SELECT 1 FROM @lt l WHERE NOT EXISTS (SELECT 1 FROM red.Inversores i WHERE i.inversor_num = l.inversor_num))
-        THROW 50400, N'El lote trae una toma que no existe.', 1;
+        THROW 50400, N'El lote trae un punto que no existe.', 1;
     IF EXISTS (SELECT 1 FROM @lt l JOIN red.Inversores i ON i.inversor_num = l.inversor_num WHERE i.caja_num <> @caja_num)
-        THROW 50400, N'El lote trae una toma que no es de la caja del nodo.', 1;
+        THROW 50400, N'El lote trae un punto que no es de la caja del nodo.', 1;
 
     -- ---------- 4. Sonda y equipo de cada lectura: SOLO por la sonda ----------
     DECLARE @rs TABLE (instante DATETIME2(0) NOT NULL, inversor_num SMALLINT NOT NULL, modelo_inversor_id SMALLINT NULL, activo BIT NOT NULL,
@@ -163,7 +161,7 @@ BEGIN
                  WHERE q.sonda_id = s.sonda_id AND q.desde <= l.instante AND (q.hasta IS NULL OR q.hasta > l.instante)
                  ORDER BY q.desde DESC) a;
 
-    -- Inversor inactivo: se omite (equivale a la toma sin inversor vigente de la version vieja)
+    -- Inversor inactivo: se omite (equivale al punto sin inversor vigente de la version vieja)
     SET @omitidas = (SELECT COUNT(*) FROM @rs WHERE activo = 0);
 
     -- Solo las ventanas que aun no estan (el reenvio de un lote no duplica)
@@ -477,7 +475,7 @@ BEGIN
     -- Con @con_alarma = 1, segundo conjunto de resultados para la baliza/alarma de la caja: una fila por caja e inversor con lecturas sin identificar.
     -- Sin filas = alarma apagada. El primero queda igual (INSERT ... EXEC).
     IF @con_alarma = 1
-        SELECT caja_num, caja_codigo, inversor_num, toma_en_caja, desde, ventanas, inversor_en_caja, inversor2_num, inversor2_en_caja, modo_detectado, cambio_num
+        SELECT caja_num, caja_codigo, inversor_num, punto_en_caja, desde, ventanas, inversor_en_caja, inversor2_num, inversor2_en_caja, modo_detectado, cambio_num
         FROM bandeja.AlarmaLecturasSinIdentificar WHERE caja_num = @caja_num
         ORDER BY caja_num, inversor_num;
 END

@@ -82,14 +82,14 @@ describe('lecturas anidadas', () => {
         [
           {
             linea: 1, posicion: 1, caja: 'L1-C01', estado: 'ACTIVA_CON_NODO', activa: true, caja_num: 1, observaciones: null,
-            nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'Nodo 1', nodo_desde: hoy, firmware_version: '1.0', intervalo_envio_min: 5, tomas_activas: 2,
+            nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'Nodo 1', nodo_desde: hoy, firmware_version: '1.0', intervalo_envio_min: 5, puntos_activos: 2,
           },
-          { linea: 1, posicion: 2, caja: 'L1-C02', estado: 'APAGADA', activa: false, observaciones: null, nodo_mac: null, tomas_activas: 2 },
-          { linea: 2, posicion: 1, caja: 'L2-C01', estado: 'APAGADA', activa: false, nodo_mac: null, tomas_activas: 2 },
+          { linea: 1, posicion: 2, caja: 'L1-C02', estado: 'APAGADA', activa: false, observaciones: null, nodo_mac: null, puntos_activos: 2 },
+          { linea: 2, posicion: 1, caja: 'L2-C01', estado: 'APAGADA', activa: false, nodo_mac: null, puntos_activos: 2 },
         ],
         [
-          { caja: 'L1-C01', toma: 1, conectada: true, inversor_serie: 'S1', inversor_modelo: 'GA500', perfil: 'GA500', cero: 'CERO-010', sonda_rom: '28FF000000000001', sonda_alias: null, inversor_desde: hoy },
-          { caja: 'L1-C01', toma: 2, conectada: false, inversor_serie: null, cero: null, sonda_rom: null },
+          { caja: 'L1-C01', punto: 1, conectada: true, inversor_serie: 'S1', inversor_modelo: 'GA500', perfil: 'GA500', cero: 'CERO-010', sonda_rom: '28FF000000000001', sonda_alias: null, inversor_desde: hoy },
+          { caja: 'L1-C01', punto: 2, conectada: false, inversor_serie: null, cero: null, sonda_rom: null },
         ],
       );
     const r = await request(app).get('/api/admin/distribucion?linea=1').set(admin);
@@ -99,24 +99,24 @@ describe('lecturas anidadas', () => {
     expect(r.body.lineas[0].cajas).toHaveLength(2);
     const caja = r.body.lineas[0].cajas[0];
     expect(caja).toMatchObject({
-      caja: 'L1-C01', estado: 'ACTIVA_CON_NODO', caja_num: 1, tomas_activas: 2,
+      caja: 'L1-C01', estado: 'ACTIVA_CON_NODO', caja_num: 1, puntos_activos: 2,
       nodo: { mac: 'AABBCCDDEEFF', nombre: 'Nodo 1', firmware_version: '1.0', intervalo_envio_min: 5 },
     });
-    expect(caja.tomas[0]).toEqual({
-      toma: 1, inversor_num: null, conectada: true,
+    expect(caja.puntos[0]).toEqual({
+      punto: 1, inversor_num: null, conectada: true,
       inversor: { serie: 'S1', modelo: 'GA500', perfil: 'GA500', desde: hoy },
       cero: 'CERO-010', sonda: { rom: '28FF000000000001', alias: null },
     });
-    expect(caja.tomas[1]).toMatchObject({ toma: 2, inversor: null, cero: null, sonda: null });
-    expect(r.body.lineas[0].cajas[1]).toMatchObject({ nodo: null, tomas: [] });
+    expect(caja.puntos[1]).toMatchObject({ punto: 2, inversor: null, cero: null, sonda: null });
+    expect(r.body.lineas[0].cajas[1]).toMatchObject({ nodo: null, puntos: [] });
   });
 
   it('árbol: línea → caja → nodo → puntos, con solo_activas', async () => {
     impl = async () =>
       res([
-        { linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'N', toma: 1, inversor_serie: 'S1', inversor_modelo: 'GA500', cero: 'CERO-010' },
-        { linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'N', toma: 2, inversor_serie: null, cero: null },
-        { linea: 3, posicion: 2, caja: 'L3-C02', estado: 'ACTIVA_SIN_NODO', nodo_mac: null, toma: null },
+        { linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'N', punto: 1, inversor_serie: 'S1', inversor_modelo: 'GA500', cero: 'CERO-010' },
+        { linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo_mac: 'AABBCCDDEEFF', nodo_nombre: 'N', punto: 2, inversor_serie: null, cero: null },
+        { linea: 3, posicion: 2, caja: 'L3-C02', estado: 'ACTIVA_SIN_NODO', nodo_mac: null, punto: null },
       ]);
     const r = await request(app).get('/api/admin/arbol?linea=3&solo_activas=true').set(admin);
     expect(r.status).toBe(200);
@@ -128,12 +128,12 @@ describe('lecturas anidadas', () => {
           cajas: [
             {
               linea: 3, posicion: 1, caja: 'L3-C01', estado: 'ACTIVA_CON_NODO', nodo: { mac: 'AABBCCDDEEFF', nombre: 'N' },
-              tomas: [
-                { toma: 1, inversor: { serie: 'S1', modelo: 'GA500' }, cero: 'CERO-010' },
-                { toma: 2, inversor: null, cero: null },
+              puntos: [
+                { punto: 1, inversor: { serie: 'S1', modelo: 'GA500' }, cero: 'CERO-010' },
+                { punto: 2, inversor: null, cero: null },
               ],
             },
-            { linea: 3, posicion: 2, caja: 'L3-C02', estado: 'ACTIVA_SIN_NODO', nodo: null, tomas: [] },
+            { linea: 3, posicion: 2, caja: 'L3-C02', estado: 'ACTIVA_SIN_NODO', nodo: null, puntos: [] },
           ],
         },
       ],
@@ -145,13 +145,13 @@ describe('lecturas anidadas', () => {
       res(
         [{ linea: 2, posicion: 4, caja: 'L2-C04', estado: 'ACTIVA_CON_NODO' }],
         [{ mac: 'AABBCCDDEEFF', nombre: 'N' }],
-        [{ toma: 1, conectada: true, inversor_serie: 'S1', inversor_modelo: 'GA500', cero: null }],
+        [{ punto: 1, conectada: true, inversor_serie: 'S1', inversor_modelo: 'GA500', cero: null }],
         [{ mac: 'AABBCCDDEEFF', desde: hoy, hasta: null }],
       );
     const r = await request(app).get('/api/admin/cajas/l2-c04').set(admin);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ caja: { caja: 'L2-C04' }, nodo: { mac: 'AABBCCDDEEFF' }, historial: [{ hasta: null }] });
-    expect(r.body.tomas[0].inversor).toMatchObject({ serie: 'S1' });
+    expect(r.body.puntos[0].inversor).toMatchObject({ serie: 'S1' });
   });
 
   it('400 con línea o código de caja inválidos', async () => {
@@ -187,9 +187,9 @@ describe('escrituras: validación (400)', () => {
       ['patch', '/api/admin/cajas/L1-C01', { observaciones: 'x' }],
       ['post', '/api/admin/nodos', { mac: MAC }],
       ['post', '/api/admin/cajas/L1-C01/nodo', { mac: MAC }],
-      ['post', '/api/admin/cajas/L1-C01/tomas', { accion: 'AGREGAR' }],
+      ['post', '/api/admin/cajas/L1-C01/puntos', { accion: 'AGREGAR' }],
       ['post', '/api/admin/inversores', { modelo: 'GA500', serie: 'S1' }],
-      ['post', '/api/admin/cajas/L1-C01/tomas/1/inversor', { serie: 'S1' }],
+      ['post', '/api/admin/cajas/L1-C01/puntos/1/inversor', { serie: 'S1' }],
     ];
     for (const [m, ruta, body] of casos) {
       const r = await (request(app) as never as Record<string, (r: string) => request.Test>)[m](ruta).set(admin).send(body);
@@ -205,10 +205,10 @@ describe('escrituras: validación (400)', () => {
     expect((await post('/api/admin/nodos', { mac: '123' })).status).toBe(400);
     expect((await post('/api/admin/nodos', { mac: MAC, intervalo_envio_min: 0 })).status).toBe(400);
     expect((await post('/api/admin/nodos', { mac: MAC, fecha_instalacion: '29/11/2026' })).status).toBe(400);
-    expect((await post('/api/admin/cajas/L1-C01/tomas', { accion: 'BORRAR' })).status).toBe(400);
-    expect((await post('/api/admin/cajas/L1-C01/tomas', { accion: 'QUITAR' })).status).toBe(400);
-    expect((await post('/api/admin/cajas/L1-C01/tomas', { accion: 'AGREGAR', numero: 9 })).status).toBe(400);
-    expect((await post('/api/admin/cajas/L1-C01/tomas/9/inversor', { serie: 'S1' })).status).toBe(400);
+    expect((await post('/api/admin/cajas/L1-C01/puntos', { accion: 'BORRAR' })).status).toBe(400);
+    expect((await post('/api/admin/cajas/L1-C01/puntos', { accion: 'QUITAR' })).status).toBe(400);
+    expect((await post('/api/admin/cajas/L1-C01/puntos', { accion: 'AGREGAR', numero: 9 })).status).toBe(400);
+    expect((await post('/api/admin/cajas/L1-C01/puntos/9/inversor', { serie: 'S1' })).status).toBe(400);
     expect((await post('/api/admin/cajas/L1-C01/nodo', {})).status).toBe(400);
     expect((await post('/api/admin/inversores', { modelo: 'GA500' })).status).toBe(400);
     expect((await request(app).patch('/api/admin/cajas/L1-C01').set(admin).send(m)).status).toBe(400);
@@ -220,12 +220,12 @@ describe('escrituras: llamada al procedimiento y errores', () => {
   it('asignar inversor: motor_codigo opcional, recortado; vacío = null', async () => {
     const llamar = async (extra: object) => {
       ejecutarSp.mockClear();
-      const r = await request(app).post('/api/admin/cajas/L1-C01/tomas/1/inversor').set(admin).send({ serie: 's1', motivo: 'm', ...extra });
+      const r = await request(app).post('/api/admin/cajas/L1-C01/puntos/1/inversor').set(admin).send({ serie: 's1', motivo: 'm', ...extra });
       return [r.status, Object.fromEntries(ejecutarSp.mock.calls[0]?.[1].map(([n, , v]: [string, unknown, unknown]) => [n, v]) ?? [])] as const;
     };
     const [s1, p1] = await llamar({ motor_codigo: '  M-01 ' });
     expect(s1).toBe(200);
-    expect(ejecutarSp.mock.calls[0][0]).toBe('red.asignar_inversor_toma');
+    expect(ejecutarSp.mock.calls[0][0]).toBe('red.asignar_inversor_punto');
     expect(p1.motor_codigo).toBe('M-01');
     expect((await llamar({ motor_codigo: '   ' }))[1].motor_codigo).toBeNull();
     expect((await llamar({}))[1].motor_codigo).toBeNull();
@@ -272,19 +272,19 @@ describe('escrituras: llamada al procedimiento y errores', () => {
     }
   });
 
-  it('409 TOMA_CON_INVERSOR y CERO_EN_OTRA_TOMA', async () => {
+  it('409 PUNTO_CON_INVERSOR y CERO_EN_OTRO_PUNTO', async () => {
     impl = async () => {
-      throw conflicto('TOMA_CON_INVERSOR', 'el punto 1 tiene el inversor S1.');
+      throw conflicto('PUNTO_CON_INVERSOR', 'el punto 1 tiene el inversor S1.');
     };
-    const a = await request(app).post('/api/admin/cajas/L1-C01/tomas').set(admin).send({ accion: 'QUITAR', numero: 1, motivo: 'm' });
+    const a = await request(app).post('/api/admin/cajas/L1-C01/puntos').set(admin).send({ accion: 'QUITAR', numero: 1, motivo: 'm' });
     expect(a.status).toBe(409);
-    expect(a.body.codigo).toBe('TOMA_CON_INVERSOR');
+    expect(a.body.codigo).toBe('PUNTO_CON_INVERSOR');
     impl = async () => {
-      throw conflicto('CERO_EN_OTRA_TOMA', 'CERO-010 ya lo mueve S2.');
+      throw conflicto('CERO_EN_OTRO_PUNTO', 'CERO-010 ya lo mueve S2.');
     };
-    const b = await request(app).post('/api/admin/cajas/L1-C01/tomas/1/inversor').set(admin).send({ serie: 's1', cero_codigo: 'CERO-010', motivo: 'm' });
+    const b = await request(app).post('/api/admin/cajas/L1-C01/puntos/1/inversor').set(admin).send({ serie: 's1', cero_codigo: 'CERO-010', motivo: 'm' });
     expect(b.status).toBe(409);
-    expect(b.body.codigo).toBe('CERO_EN_OTRA_TOMA');
+    expect(b.body.codigo).toBe('CERO_EN_OTRO_PUNTO');
   });
 
   it('editar nodo (v2): siempre 200; normaliza la MAC y la fecha', async () => {
@@ -326,7 +326,7 @@ describe('escrituras: llamada al procedimiento y errores', () => {
 describe('reautenticación al confirmar un traslado', () => {
   const rutas: [string, object][] = [
     ['/api/admin/cajas/L1-C01/nodo', { mac: MAC }],
-    ['/api/admin/cajas/L1-C01/tomas/1/inversor', { serie: 'S1' }],
+    ['/api/admin/cajas/L1-C01/puntos/1/inversor', { serie: 'S1' }],
   ];
 
   it('sin password_actual responde 400 y no llama al procedimiento', async () => {

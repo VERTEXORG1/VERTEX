@@ -14,8 +14,8 @@ GO
 --   (JSON UMBRAL_MIN / UMBRAL_MAX / HABILITADO) y, si hay fila vigente en red.Umbrales para el inversor (o su modelo) en el instante de la lectura, esa manda (dbo.fn_vx_umbral ya no existe;
 --   misma regla que planta.resumen_estados). El resultado 1 muestra el umbral de la variable (ajustes); las marcas usan el umbral de cada lectura.
 --   La corriente y el estado se emparejan con la variable por instante E INVERSOR (el viejo solo por instante: un CERO doble duplicaba filas).
--- V095 (decision 122): la visibilidad usa red.conexiones_en_rango del periodo pedido (antes solo la conexion de hoy, hasta IS NULL). Firma y resultados iguales.
--- Requiere R__red.MedicionesPorVariable.sql, R__sistema.valor_parametro.sql, R__red.conexiones_en_rango.sql. REVERSA: DROP PROCEDURE graficas.obtener_tendencia_variable;
+-- V095 (decision 122): la visibilidad usa red.puntos_en_rango del periodo pedido (antes solo la conexion de hoy, hasta IS NULL). Firma y resultados iguales.
+-- Requiere R__red.MedicionesPorVariable.sql, R__sistema.valor_parametro.sql, R__red.puntos_en_rango.sql. REVERSA: DROP PROCEDURE graficas.obtener_tendencia_variable;
 -- ============================================================
 CREATE OR ALTER PROCEDURE graficas.obtener_tendencia_variable
     @actor_id        UNIQUEIDENTIFIER,
@@ -66,7 +66,7 @@ BEGIN
     DECLARE @origen DATETIME2(3) = '2000-01-01';
 
     -- Visibilidad: ADMINISTRADOR todos; si no, el equipo debe estar en una seccion del usuario por su sistema propio o, si no tiene, por donde estuvo conectado
-    -- durante el periodo pedido (red.conexiones_en_rango; decision 122, antes solo la conexion de hoy). Sin area: no devuelve nada, como equipo inexistente.
+    -- durante el periodo pedido (red.puntos_en_rango; decision 122, antes solo la conexion de hoy). Sin area: no devuelve nada, como equipo inexistente.
     DECLARE @ver TABLE (seccion_id TINYINT PRIMARY KEY, codigo VARCHAR(60) NULL, nombre NVARCHAR(400) NULL, puede_ver BIT NOT NULL, motivo VARCHAR(20) NOT NULL);
     INSERT INTO @ver (seccion_id, codigo, nombre, puede_ver, motivo) EXEC seguridad.listar_secciones_permitidas @actor_id;
     DECLARE @r_hasta DATETIME2(3) = ISNULL(@fin, SYSUTCDATETIME());
@@ -79,7 +79,7 @@ BEGIN
                        WHERE e.equipo_num = @equipo_num
                          AND (v.seccion_id = sy.seccion_id
                               OR (sy.seccion_id IS NULL
-                                  AND EXISTS (SELECT 1 FROM red.conexiones_en_rango(@r_desde, @r_hasta, e.equipo_num) c
+                                  AND EXISTS (SELECT 1 FROM red.puntos_en_rango(@r_desde, @r_hasta, e.equipo_num) c
                                               LEFT JOIN planta.Ubicaciones ub ON ub.ubicacion_id = c.ubicacion_id
                                               LEFT JOIN planta.Sistemas sc ON sc.sistema_id = c.sistema_id
                                               WHERE v.seccion_id IN (ub.seccion_id, sc.seccion_id)))))

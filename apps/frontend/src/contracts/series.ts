@@ -13,7 +13,7 @@ export interface SeriesRespuesta {
   paso_min: 5 | 15 | 60 | 240;
   agregacion: 'max' | 'min';
   fuente: 'inversor' | 'nodo';
-  /** Inversores.inversor_num elegido (antes `toma`) */
+  /** Inversores.inversor_num elegido */
   inversor_num: number | null;
   inversores: Inversores;
   aviso: string | null;

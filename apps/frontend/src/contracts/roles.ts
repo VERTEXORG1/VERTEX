@@ -39,7 +39,7 @@ export interface FilaPermisos {
 
 /** Área del árbol (planta.Secciones activas) */
 export interface AreaCatalogo {
-  codigo: string;   // PASTA, ESMALTE, PRENSAS, LINEAS, HORNOS, SELECCION_EMPAQUE, SEMIELABORADOS, INSUMOS_GAS, MANTENIMIENTO
+  codigo: string;   // PASTA, ESMALTE, PRENSAS, LINEAS, HORNOS, SELECCION_EMPAQUE, INSUMOS_GAS, MANTENIMIENTO
   nombre: string;
   orden: number;
 }

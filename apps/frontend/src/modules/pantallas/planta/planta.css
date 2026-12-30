@@ -165,7 +165,7 @@
 .vxPlanta svg.sheet text{font-family:var(--f)}
 @media (prefers-reduced-motion:reduce){.vxPlanta *,.vxPlanta *::before,.vxPlanta *::after{animation:none!important;transition:none!important}}
 
-/* toma sin CERO: sin cursor de mano ni resalte de la caja al pasar por encima */
+/* punto sin CERO: sin cursor de mano ni resalte de la caja al pasar por encima */
 .vxPlanta .tmLibre{cursor:default}
 .vxPlanta .cj:has(.tmLibre:hover) .cjbox{stroke:#2c4a60;filter:none}
 .vxPlanta .cj:has(.tmLibre:hover) .cjbox[stroke="#FF5468"]{stroke:#FF5468}

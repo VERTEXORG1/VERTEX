@@ -388,7 +388,7 @@ ${conVentana ? `
 SELECT 0 AS k, @desde AS a, @hasta AS b INTO #w;
 SELECT 0 AS k, equipo_num INTO #c FROM #f;
 ${SQL_MARCHA_VENTANAS}
-SELECT x.equipo_num, x.caja_codigo INTO #cx FROM red.conexion_en_instante(@hasta) x;
+SELECT x.equipo_num, x.caja_codigo INTO #cx FROM red.punto_en_instante(@hasta) x;
 SELECT c.equipo_codigo AS cero, cx.caja_codigo AS caja, SUM(l.wh) AS energia_wh, SUM(l.seg) AS seg_marcha, SUM(l.arr) AS arranques
 FROM #f c
 LEFT JOIN #v l ON l.equipo_num = c.equipo_num

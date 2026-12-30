@@ -3,10 +3,10 @@ SET ANSI_NULLS ON;
 GO
 
 -- ============================================================
--- R__red.conexion_en_instante.sql   (F07, esquema v2; requiere V050-V053)
+-- R__red.punto_en_instante.sql   (F07, esquema v2; requiere V050-V053)
 -- Foto de la conexion en un instante: cada equipo activo (CERO, motor de tramo o tipo nuevo) en el INVERSOR donde se leyo su sonda por
 -- ultima vez (red.LecturasInversor5Min.equipo_num, lectura mas reciente <= @instante). Misma logica que dbo.fn_vx_conexion_en.
--- CAMBIOS DE COLUMNAS (guid -> numero): toma_id/toma_num/toma_numero -> inversor_num / posicion_en_caja (la toma vieja ES el inversor v2);
+-- CAMBIOS DE COLUMNAS (guid -> numero): punto_id/punto_num/punto_numero -> inversor_num / posicion_en_caja (el punto viejo ES el inversor v2);
 --   inversor_id e inversor_num fisico viejo desaparecen; caja_id -> caja_num; linea_id/linea_codigo -> sistema_id/sistema_codigo;
 --   equipo_id desaparece (equipo_num); nodo_id/nodo_num/nodo_nombre -> desaparecen: el nodo ESP32 es la caja (red.Cajas.mac); la
 --   asignacion nodo<->caja ya no existe (la caja lleva su ESP32), asi que nodo = caja_num. historial_id -> movimiento_num.
@@ -18,7 +18,7 @@ GO
 --   equipo_num y conectado). Hasta que exista, la funcion compila (resolucion diferida de funciones: falla al ejecutar, no al crear).
 -- Re-ejecutable (CREATE OR ALTER). Solo se crea en VERTEX_V2.
 -- ============================================================
-CREATE OR ALTER FUNCTION red.conexion_en_instante (@instante DATETIME2(3))
+CREATE OR ALTER FUNCTION red.punto_en_instante (@instante DATETIME2(3))
 RETURNS TABLE
 AS
 RETURN
@@ -73,5 +73,5 @@ GO
 
 CREATE OR ALTER VIEW red.NodoEquiposVigente AS
 SELECT c.*
-FROM red.conexion_en_instante(CAST(SYSUTCDATETIME() AS DATETIME2(3))) c;
+FROM red.punto_en_instante(CAST(SYSUTCDATETIME() AS DATETIME2(3))) c;
 GO

@@ -3,20 +3,20 @@ SET ANSI_NULLS ON;
 GO
 
 -- ============================================================
--- R__red.conexiones_en_rango.sql   (F07, V095; decision 122)   ESCRITA, SIN APLICAR.
+-- R__red.puntos_en_rango.sql   (F07, V095; decision 122)   ESCRITA, SIN APLICAR.
 -- FUENTE UNICA de "donde estuvo conectado un equipo": los movimientos (planta.MovimientosEquipo). Una fila por movimiento que toca el rango y por inversor/punto
 -- (un CERO doble trae dos movimientos de inversor = dos filas). Tambien salen los movimientos de ubicacion (inversor_num NULL, ubicacion_id con valor: banco/fuera de linea);
--- quien solo quiera tomas filtra inversor_num IS NOT NULL. Misma semantica que LUGAR_EN de arbol.repository.ts y que red.tomas_de_equipo_en_instante.
+-- quien solo quiera puntos filtra inversor_num IS NOT NULL. Misma semantica que LUGAR_EN de arbol.repository.ts y que red.puntos_de_equipo_en_instante.
 -- Solape: mv.desde < @hasta AND (mv.hasta IS NULL OR mv.hasta > @desde). INSTANTE (@desde >= @hasta): mv.desde <= @hasta AND (mv.hasta IS NULL OR mv.hasta > @hasta)
---   (igual que red.conexion_en_instante: el movimiento que empieza justo en @hasta ya esta vigente, el que termina justo ahi no).
+--   (igual que red.punto_en_instante: el movimiento que empieza justo en @hasta ya esta vigente, el que termina justo ahi no).
 -- Columnas recortadas al rango: desde_efectivo = max(mv.desde, @desde); hasta_efectivo = min(ISNULL(mv.hasta, @hasta), @hasta).
 -- RESPALDO: si el equipo no tiene NINGUN movimiento en el rango, una fila (origen = 'RESPALDO') con el inversor de su ultima lectura DENTRO del rango
---   (red.LecturasInversor5Min, como red.conexion_en_instante pero acotada al rango); desde_efectivo/hasta_efectivo = el rango completo; sin movimiento, motor ni ubicacion.
+--   (red.LecturasInversor5Min, como red.punto_en_instante pero acotada al rango); desde_efectivo/hasta_efectivo = el rango completo; sin movimiento, motor ni ubicacion.
 -- @equipo_num NULL = todos los equipos. Columnas: origen, movimiento_num, equipo_num, equipo_codigo, desde_efectivo, hasta_efectivo, inversor_num, posicion_en_caja (punto),
 --   caja_num, caja_codigo, sistema_id, sistema_codigo (linea), ubicacion_id, ubicacion_codigo, ubicacion_tipo (banco...), fuente, motor_id.
--- Indice de apoyo: IX_v2_Mov_equipo_desde (V095). Re-ejecutable (CREATE OR ALTER). REVERSA: DROP FUNCTION red.conexiones_en_rango;
+-- Indice de apoyo: IX_v2_Mov_equipo_desde (V095). Re-ejecutable (CREATE OR ALTER). REVERSA: DROP FUNCTION red.puntos_en_rango;
 -- ============================================================
-CREATE OR ALTER FUNCTION red.conexiones_en_rango (@desde DATETIME2(3), @hasta DATETIME2(3), @equipo_num SMALLINT)
+CREATE OR ALTER FUNCTION red.puntos_en_rango (@desde DATETIME2(3), @hasta DATETIME2(3), @equipo_num SMALLINT)
 RETURNS TABLE
 AS
 RETURN

@@ -4,12 +4,12 @@ GO
 
 -- ============================================================
 -- R__planta.listar_ceros.sql  (F07, esquema v2; version de R__sp_vx_equipos_listar.sql)
--- ESCRITA, SIN APLICAR. CEROS activos (grupo CERO) con al menos una lectura y el sistema, caja y toma donde estan conectados hoy (planta.MovimientosEquipo vigente con inversor ->
--- red.Inversores -> red.Cajas). Alimenta el arbol del dashboard (GET /api/equipos). Solo lectura. Los disponibles (sin toma vigente) se incluyen aunque no tengan lecturas.
+-- ESCRITA, SIN APLICAR. CEROS activos (grupo CERO) con al menos una lectura y el sistema, caja y punto donde estan conectados hoy (planta.MovimientosEquipo vigente con inversor ->
+-- red.Inversores -> red.Cajas). Alimenta el arbol del dashboard (GET /api/equipos). Solo lectura. Los disponibles (sin punto vigente) se incluyen aunque no tengan lecturas.
 -- Una fila por CERO: un CERO DOBLE ocupa dos inversores y muestra la de menor sistema/caja/posicion.
 -- CAMBIOS DE FIRMA: NUEVO primer parametro @actor_id UNIQUEIDENTIFIER (regla 12/12: solo los equipos de las secciones que el usuario puede ver; ADMINISTRADOR todos;
 --   sin area ninguno; por seguridad.listar_secciones_permitidas).
--- Resultado: columna linea -> sistema (codigo del sistema); toma = posicion del inversor en su caja; columnas al final: equipo_num, perfil (planta.TiposEquipo.codigo), rol
+-- Resultado: columna linea -> sistema (codigo del sistema); punto = posicion del inversor en su caja; columnas al final: equipo_num, perfil (planta.TiposEquipo.codigo), rol
 --   (vigente), lugar (codigo de ubicacion, planta.EquipoUbicacionVigente), tiene_postdata, y NUEVAS inversor_num, sistema_id. El EXISTS de lecturas usa red.LecturasInversor5Min (la tabla Mediciones ya no existe).
 -- Requiere R__planta.EquipoUbicacionVigente.sql y R__seguridad.listar_secciones_permitidas.sql. REVERSA: DROP PROCEDURE planta.listar_ceros;
 -- ============================================================
@@ -38,7 +38,7 @@ BEGIN
                  ORDER BY CASE WHEN COALESCE(sy.seccion_id, ub.seccion_id, sc2.seccion_id) IS NULL THEN 1 ELSE 0 END) sec
     WHERE @admin = 1 OR EXISTS (SELECT 1 FROM @ver v WHERE v.puede_ver = 1 AND v.seccion_id = sec.seccion_id);
 
-    SELECT e.codigo, e.nombre, t.sistema_codigo AS sistema, t.caja_codigo AS caja, t.posicion_en_caja AS toma,
+    SELECT e.codigo, e.nombre, t.sistema_codigo AS sistema, t.caja_codigo AS caja, t.posicion_en_caja AS punto,
            CAST(CASE WHEN t.inversor_num IS NULL THEN 1 ELSE 0 END AS bit) AS disponible,
            e.equipo_num, p.codigo AS perfil, rl.rol, lv.ubicacion_codigo AS lugar, e.tiene_postdata,
            t.inversor_num, t.sistema_id

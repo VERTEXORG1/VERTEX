@@ -1,8 +1,8 @@
 import { romCorto } from '../formato';
 import { enFuncionamiento } from '../pendientes';
 import type { Caja } from '../planta.types';
-import { MarcaToma } from './MarcaToma';
-import type { AlPendientes } from './MarcaToma';
+import { MarcaPunto } from './MarcaPunto';
+import type { AlPendientes } from './MarcaPunto';
 import { abrirConTeclado, GRIS_PUNTO, PALETA, ROJO, VERDE } from './paleta';
 import styles from '../d4.module.css';
 
@@ -59,19 +59,19 @@ export function CajaDesk({ caja, x, w, onAbrir, onPendientes }: CajaDeskProps) {
         {caja.nodo ? `Nodo ${caja.caja}` : 'Sin nodo asignado'}
         <title>{caja.nodo ? (marcha ? 'En funcionamiento' : 'Nodo sin ningún CERO conectado') : 'La caja no tiene nodo'}</title>
       </text>
-      {caja.tomas.length === 0 && (
+      {caja.puntos.length === 0 && (
         <text x="16" y="85" fontSize="11" fill="#37576A">
           Sin puntos
         </text>
       )}
-      {caja.tomas.map((t, i) => {
+      {caja.puntos.map((t, i) => {
         const cx = 8 + 108 * i;
         return (
-          <g key={t.toma}>
+          <g key={t.punto}>
             <rect x={cx} y="54" width="100" height="80" fill={p.celda} stroke="#072A35" />
             {!caja.nodo && <rect x={cx} y="54" width="100" height="80" fill="url(#vx-hat)" />}
             <text x={cx + 8} y="68" fontSize="11" fill="#A9C9D3">
-              {`T${t.toma} · ${t.inversor?.modelo ?? 'sin inversor'}`}
+              {`P${t.punto} · ${t.inversor?.modelo ?? 'sin inversor'}`}
             </text>
             <text x={cx + 8} y="85" className={styles.mono13} fill="#fff">
               {t.cero ?? '—'}
@@ -81,7 +81,7 @@ export function CajaDesk({ caja, x, w, onAbrir, onPendientes }: CajaDeskProps) {
               {t.sonda ? 'sonda' : 'sin sonda'}
               {t.sonda && <title>{romCorto(t.sonda.rom)}</title>}
             </text>
-            <MarcaToma caja={caja} toma={t} x={cx + 6} y={108} onPendientes={onPendientes} />
+            <MarcaPunto caja={caja} punto={t} x={cx + 6} y={108} onPendientes={onPendientes} />
           </g>
         );
       })}

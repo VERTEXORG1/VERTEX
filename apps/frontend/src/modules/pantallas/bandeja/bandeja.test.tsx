@@ -17,7 +17,7 @@ const ARBOL: ArbolData = {
   lineas: [{ numero: 2, nombre: 'Línea 2', ceros: [cz(15, 'L2-C01'), cz(17, 'L2-C02', 'PARO')], tramos: [{ numero: 1, activo: true, caja_codigo: 'L2-C01', nodo_mac: 'mac-L2-C01' }] }],
   fuera: [{ clave: 'DISPONIBLES', nombre: 'Disponibles', ceros: [cz(60, null, null)] }],
 };
-const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
+const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', punto: 1 }];
 
 const caso = (o: Partial<CasoBandeja>): CasoBandeja => ({
   id: 'PA:1', origen: 'PARO', tipo: 'paro', grupo: 'paro', grafica: 'arranque', instante: '2026-07-10T15:05:00Z', fin: null,

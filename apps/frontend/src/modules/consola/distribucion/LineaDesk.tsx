@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { Caja, LineaPlanta } from '../planta.types';
 import { tieneCero } from '../pendientes';
 import { CajaDesk } from './CajaDesk';
-import type { AlPendientes } from './MarcaToma';
+import type { AlPendientes } from './MarcaPunto';
 import { activas, colocarEscritorio, huecosDeLinea } from './geometria';
 import styles from '../d4.module.css';
 
@@ -94,7 +94,7 @@ export function LineaDesk({ linea, indice, total, onAbrir, onPendientes }: Linea
           const hayCero = tieneCero(caja);
           const cables: Cable[] = [
             { x: x + 112, etiqueta: 'ESP32', ancho: 39, activo: !!caja.nodo && hayCero },
-            ...caja.tomas.map((t, i) => ({ x: x + 58 + 108 * i, etiqueta: `T${t.toma}`, ancho: 19.2, activo: !!t.cero })),
+            ...caja.puntos.map((t, i) => ({ x: x + 58 + 108 * i, etiqueta: `P${t.punto}`, ancho: 19.2, activo: !!t.cero })),
           ];
           return (
             <g key={`cab-${caja.caja}`}>

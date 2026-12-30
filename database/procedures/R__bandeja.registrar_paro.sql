@@ -6,10 +6,10 @@ GO
 -- R__bandeja.registrar_paro.sql  (F07, esquema v2; version de R__sp_vx_paro_registrar.sql)
 -- ESCRITA, SIN APLICAR. Registra a mano un paro que el sistema no propuso (y el minado, origen MINADO). Misma logica y errores (50400/50403/50404).
 -- CAMBIOS DE FIRMA (guid -> numero, V053):
---   @equipo_id -> @equipo_num SMALLINT        @toma_id -> @inversor_num SMALLINT       @caja_id -> @caja_num SMALLINT
+--   @equipo_id -> @equipo_num SMALLINT        @punto_id -> @inversor_num SMALLINT       @caja_id -> @caja_num SMALLINT
 --   @linea_id  -> @sistema_id SMALLINT        @planta_id -> @planta_num TINYINT        @tramo_id INT -> SMALLINT
 --   @intervencion_id -> @intervencion_num INT (mantenimiento.Intervenciones, tabla del dia 3)     @cambio_id -> @cambio_num INT (bandeja.AvisosBandeja)
---   @detiene_linea -> @detiene_sistema.  @alcance: EQUIPO | INVERSOR | CAJA | TRAMO | SISTEMA | PLANTA (se aceptan los viejos TOMA -> INVERSOR y LINEA -> SISTEMA).
+--   @detiene_linea -> @detiene_sistema.  @alcance: EQUIPO | INVERSOR | CAJA | TRAMO | SISTEMA | PLANTA (se aceptan los viejos PUNTO -> INVERSOR y LINEA -> SISTEMA).
 -- La planta, el sistema y la caja se completan desde el objeto: equipo -> sistema, inversor -> caja, caja -> sistema, tramo -> sistema,
 --   sistema -> seccion -> planta. Sin planta y con una sola planta activa, esa. Roles: como paro_clasificar. Audita PARO_REGISTRAR. Devuelve la fila de bandeja.Paros.
 -- Requiere R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE bandeja.registrar_paro;
@@ -46,7 +46,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     SET @alcance = UPPER(LTRIM(RTRIM(@alcance)));
-    SET @alcance = CASE @alcance WHEN 'TOMA' THEN 'INVERSOR' WHEN 'LINEA' THEN 'SISTEMA' ELSE @alcance END;
+    SET @alcance = CASE @alcance WHEN 'PUNTO' THEN 'INVERSOR' WHEN 'LINEA' THEN 'SISTEMA' ELSE @alcance END;
     SET @origen = UPPER(ISNULL(@origen, 'MANUAL'));
     SET @nota = NULLIF(LTRIM(RTRIM(@nota)), N'');
     DECLARE @username NVARCHAR(200), @contexto VARCHAR(20);

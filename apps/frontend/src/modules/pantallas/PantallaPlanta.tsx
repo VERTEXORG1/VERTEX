@@ -155,7 +155,7 @@ export function PlantaVista({ arbol, planta, equipos = null, momentos = null, on
     if (d.guia != null) return setGuia(d.guia === 'fin' ? -1 : Number(d.guia));
     if (d.caja) {
       const cj = datos.CAJA[d.caja];
-      if (!cj || !cj.tomas.some((t) => t.cero && datos.CEROS[t.cero])) return;
+      if (!cj || !cj.puntos.some((t) => t.cero && datos.CEROS[t.cero])) return;
       setCaja(d.caja);
       setGuia(-1);
       return setFicha(null);

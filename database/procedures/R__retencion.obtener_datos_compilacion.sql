@@ -8,7 +8,7 @@ GO
 --   minimo, promedio, maximo, ceros, muestras); 2) tramos de produccion que tocan el mes (tramo_id, lote, producto, formato, desde, hasta, cierre); 3) detalle por CERO y hora; 4) puntos anomalos (cero, instante, indice).
 -- CAMBIOS: @linea sigue siendo el NUMERO (Sistemas.numero), @planta_id -> @planta_num. v2 NO tiene ResumenMedicionHora ni Mediciones: las horas se calculan al vuelo sobre red.LecturasInversor5Min
 --   (SQL dinamico por Variables.columna_lectura, igual que antes al compilar); mes PURGADO = detalle vacio (igual que el viejo, que purgaba ResumenMedicionHora). Un CERO cuenta en la linea por SONDA
---   (lecturas con equipo_num en un inversor de una caja del sistema). toma_num -> inversor_num; ProduccionTramos -> CorridasLote (depende de V058). Mes sin compilar: 50404; linea inexistente: 50400.
+--   (lecturas con equipo_num en un inversor de una caja del sistema). punto_num -> inversor_num; ProduccionTramos -> CorridasLote (depende de V058). Mes sin compilar: 50404; linea inexistente: 50400.
 -- ============================================================
 CREATE OR ALTER PROCEDURE retencion.obtener_datos_compilacion
     @mes   DATE,

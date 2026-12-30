@@ -204,15 +204,15 @@ describe('Distribución', () => {
     expect(screen.getAllByText('Sin eventos').length).toBeGreaterThan(0);
   });
 
-  it('pendientesToma solo devuelve lo calculable; lo irregular existe solo si la demo lo marca', async () => {
-    const { pendientesToma } = await import('./pendientes');
-    const completa = { toma: 1, conectada: true, inversor: { serie: 'S', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-001', sonda: { rom: 'R', alias: null } };
-    expect(pendientesToma(completa)).toEqual([]);
-    expect(pendientesToma({ ...completa, sonda: null })).toEqual(['Sonda sin conectar']);
-    expect(pendientesToma({ ...completa, cero: null, inversor: null })).toEqual(['CERO desconectado', 'Inversor sin asignar']);
-    expect(pendientesToma({ ...completa, sonda_irregular: true })).toEqual(['La sonda envía datos de forma irregular']);
+  it('pendientesPunto solo devuelve lo calculable; lo irregular existe solo si la demo lo marca', async () => {
+    const { pendientesPunto } = await import('./pendientes');
+    const completa = { punto: 1, conectada: true, inversor: { serie: 'S', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-001', sonda: { rom: 'R', alias: null } };
+    expect(pendientesPunto(completa)).toEqual([]);
+    expect(pendientesPunto({ ...completa, sonda: null })).toEqual(['Sonda sin conectar']);
+    expect(pendientesPunto({ ...completa, cero: null, inversor: null })).toEqual(['CERO desconectado', 'Inversor sin asignar']);
+    expect(pendientesPunto({ ...completa, sonda_irregular: true })).toEqual(['La sonda envía datos de forma irregular']);
     const { CAJAS_DEMO } = await import('./plantaDemo');
-    const irregulares = CAJAS_DEMO.flatMap((c) => c.tomas).filter((t) => t.sonda_irregular);
+    const irregulares = CAJAS_DEMO.flatMap((c) => c.puntos).filter((t) => t.sonda_irregular);
     expect(irregulares.length).toBeGreaterThanOrEqual(1);
     expect(irregulares.length).toBeLessThanOrEqual(2);
   });
@@ -253,7 +253,7 @@ describe('Distribución', () => {
 
   it('una caja sin ningún CERO conectado no muestra pulso y sus cables quedan grises', async () => {
     const planta = await datos();
-    planta.lineas[0].cajas[0].tomas.forEach((t) => (t.cero = null));
+    planta.lineas[0].cajas[0].puntos.forEach((t) => (t.cero = null));
     const { DistribucionPage } = await import('./distribucion/DistribucionPage');
     const { container } = render(<DistribucionPage lineas={planta.lineas} onAbrir={vi.fn()} />);
     const linea = container.querySelector('#vx-linea-1')!;
@@ -473,7 +473,7 @@ describe('Navegación de la consola', () => {
   it('un punto sin inversor, CERO ni sonda se ve vacía con "—"', async () => {
     const planta = await datos();
     const caja = planta.lineas[0].cajas[0];
-    caja.tomas = [...caja.tomas, { toma: 3, conectada: true, inversor: null, cero: null, sonda: null }];
+    caja.puntos = [...caja.puntos, { punto: 3, conectada: true, inversor: null, cero: null, sonda: null }];
     const { CajaPage } = await import('./caja/CajaPage');
     render(<CajaPage caja={caja} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
     const arbol = screen.getByRole('complementary', { name: 'Árbol de la caja L1-C01' });
@@ -512,7 +512,7 @@ describe('Navegación de la consola', () => {
     // consulta (rombo ámbar) y respuesta (punto cian) de los dos puntos
     expect(r1.container.querySelectorAll('svg[role="img"] animateMotion').length).toBeGreaterThanOrEqual(4);
     r1.unmount();
-    const sinSonda = { ...completa, tomas: completa.tomas.map((t) => ({ ...t, sonda: null })) };
+    const sinSonda = { ...completa, puntos: completa.puntos.map((t) => ({ ...t, sonda: null })) };
     const r2 = render(<CajaPage caja={sinSonda} planta={planta} version={0} onCambio={vi.fn()} onDistribucion={vi.fn()} />);
     expect(r2.container.querySelectorAll('svg[role="img"] animateMotion')).toHaveLength(0);
   });

@@ -33,7 +33,7 @@ describe('usuario que solo puede ver la estación de GLP', () => {
     const nodos = [...arbol.querySelectorAll('button[aria-pressed]')].map((b) => b.textContent!.replace('▶', ''));
     expect(nodos).toEqual(['Insumos de gas', 'Tanque 1', 'Tanque 2', 'Tanque 3', 'Tanque 4', 'Tanque 5', 'Bombas', 'Regulación', 'Descargue', 'Cámaras']);
     const grises = [...arbol.querySelectorAll('button[aria-disabled="true"]')] as HTMLButtonElement[];
-    expect(grises.map((b) => b.textContent)).toEqual(['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Líneas de esmaltado', 'Hornos', 'Selección y empaque', 'Semielaborados', 'Mantenimiento']);
+    expect(grises.map((b) => b.textContent)).toEqual(['Preparación de pasta', 'Preparación de esmalte', 'Prensas', 'Líneas de esmaltado', 'Hornos', 'Selección y empaque', 'Mantenimiento']);
     expect(grises.every((b) => b.title === SIN_PERMISO)).toBe(true);
     expect(container.querySelector('button[title^="Volver a"]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cisterna y consumo' })).toBeNull();

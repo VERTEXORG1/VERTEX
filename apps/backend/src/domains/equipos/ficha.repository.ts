@@ -6,7 +6,7 @@ import { errorDeBase } from './equipos.service';
  * - Vigencias: desde <= @hasta y (hasta IS NULL OR hasta > @hasta); fin NULL = vigente. Se mira al cierre del periodo.
  * - Lecturas: red.LecturasInversor5Min (PK instante, inversor_num). Filtro sargable por `instante` con colchon hacia atras
  *   (MARGEN_ATRASO_MIN) y equipo_num (regla de sonda); luego se afina por llegada = instante + atraso_min.
- * - Inversor/caja/sistema vigentes: red.conexiones_en_rango(@hasta, @hasta, equipo).
+ * - Inversor/caja/sistema vigentes: red.puntos_en_rango(@hasta, @hasta, equipo).
  * - Unidades del esquema V020: frec *_chz = centi-Hz, corr *_ca = centi-A, temp_motor *_dc = deci-°C,
  *   pot *_w = W, energia_wh = Wh (el servicio convierte).
  */
@@ -41,14 +41,14 @@ export interface FilaSonda {
   alias: string | null;
   desde: Date;
 }
-export interface FilaToma {
+export interface FilaPunto {
   motor_id: number | null;
   funcion_motor_id: number | null;
   caja_codigo: string | null;
   sistema_codigo: string | null;
   inversor_num: number | null;
   /** Posicion del inversor en su caja (el «punto» de la pantalla) */
-  toma: number | null;
+  punto: number | null;
   inversor_modelo: string | null;
   inversor_serie: string | null;
   desde: Date;
@@ -70,10 +70,10 @@ export interface FilaSondaHist {
   desde: Date;
   hasta: Date | null;
 }
-export interface FilaTomaHist {
+export interface FilaPuntoHist {
   caja_codigo: string;
   inversor_num: number;
-  toma: number;
+  punto: number;
   desde: Date;
   hasta: Date | null;
 }
@@ -126,11 +126,11 @@ export interface DatosFicha {
   rol: string | null;
   motores: FilaMotor[];
   sondas: FilaSonda[];
-  tomas: FilaToma[];
+  puntos: FilaPunto[];
   baliza: FilaBaliza | null;
   lugarVigente: { lugar: string | null; desde: Date | null } | null;
   lugarHistorial: FilaLugar[];
-  tomaHistorial: FilaTomaHist[];
+  puntoHistorial: FilaPuntoHist[];
   sondaHistorial?: FilaSondaHist[];
   senales: FilaSenales | null;
   ultimas?: FilaUltima[];
@@ -193,10 +193,10 @@ LEFT JOIN mantenimiento.FuncionesMotor fm ON fm.tipo_equipo_num = e.tipo_equipo_
 WHERE a.equipo_num = @equipo_num AND a.sonda_id IS NOT NULL AND a.desde <= @hasta
 ORDER BY a.funcion_motor_id, a.desde DESC`;
 
-const SQL_TOMAS = `
-SELECT c.motor_id, mo.funcion_motor_id, c.caja_codigo, c.sistema_codigo, c.inversor_num, c.posicion_en_caja AS toma,
+const SQL_PUNTOS = `
+SELECT c.motor_id, mo.funcion_motor_id, c.caja_codigo, c.sistema_codigo, c.inversor_num, c.posicion_en_caja AS punto,
        mi.modelo AS inversor_modelo, iv.serie AS inversor_serie, COALESCE(mv.desde, c.desde_efectivo) AS desde
-FROM red.conexiones_en_rango(@hasta, @hasta, @equipo_num) c
+FROM red.puntos_en_rango(@hasta, @hasta, @equipo_num) c
 JOIN red.Inversores iv ON iv.inversor_num = c.inversor_num
 LEFT JOIN planta.MovimientosEquipo mv ON mv.movimiento_num = c.movimiento_num
 LEFT JOIN mantenimiento.Motores mo ON mo.motor_id = c.motor_id
@@ -211,10 +211,10 @@ JOIN red.Balizas b ON b.baliza_id = a.baliza_id
 WHERE a.equipo_num = @equipo_num AND a.baliza_id IS NOT NULL AND a.desde <= @hasta AND (a.hasta IS NULL OR a.hasta > @hasta)
 ORDER BY a.desde DESC`;
 
-// Lugar al cierre del periodo (@hasta), por red.conexiones_en_rango: en un inversor, la ubicacion LINEA de su sistema; si no, la ubicacion del movimiento (banco, disponibles).
+// Lugar al cierre del periodo (@hasta), por red.puntos_en_rango: en un inversor, la ubicacion LINEA de su sistema; si no, la ubicacion del movimiento (banco, disponibles).
 const SQL_LUGAR_VIGENTE = `
 SELECT TOP 1 COALESCE(ul.nombre, uu.nombre) AS lugar, mv.desde
-FROM red.conexiones_en_rango(@hasta, @hasta, @equipo_num) c
+FROM red.puntos_en_rango(@hasta, @hasta, @equipo_num) c
 LEFT JOIN planta.MovimientosEquipo mv ON mv.movimiento_num = c.movimiento_num
 LEFT JOIN planta.Ubicaciones uu ON uu.ubicacion_id = c.ubicacion_id
 OUTER APPLY (SELECT TOP 1 x.nombre FROM planta.Ubicaciones x
@@ -229,8 +229,8 @@ JOIN planta.Ubicaciones l ON l.ubicacion_id = u.ubicacion_id
 WHERE u.equipo_num = @equipo_num AND u.ubicacion_id IS NOT NULL
 ORDER BY u.desde DESC`;
 
-const SQL_TOMA_HIST = `
-SELECT TOP (50) cj.codigo AS caja_codigo, iv.inversor_num, iv.posicion_en_caja AS toma, h.desde, h.hasta
+const SQL_PUNTO_HIST = `
+SELECT TOP (50) cj.codigo AS caja_codigo, iv.inversor_num, iv.posicion_en_caja AS punto, h.desde, h.hasta
 FROM planta.MovimientosEquipo h
 JOIN red.Inversores iv ON iv.inversor_num = h.inversor_num
 JOIN red.Cajas cj ON cj.caja_num = iv.caja_num
@@ -372,15 +372,15 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       rq.input('instante_min', sql.DateTime2(3), new Date(desde.getTime() - MARGEN_ATRASO_MIN * 60_000));
       return (await rq.query(sqlLecturas(porHora))).recordsets as unknown as [FilaSenales[], FilaSerie[], FilaSerieMotor[], FilaUltima[]];
     };
-    const [rol, motores, sondas, tomas, baliza, lugarV, lugarH, tomaH, lecturas, mant, orden, comps, sondaH, marcha] = await Promise.all([
+    const [rol, motores, sondas, puntos, baliza, lugarV, lugarH, puntoH, lecturas, mant, orden, comps, sondaH, marcha] = await Promise.all([
       consulta<{ rol: string }>(SQL_ROL),
       consulta<FilaMotor>(SQL_MOTORES),
       consulta<FilaSonda>(SQL_SONDAS),
-      consulta<FilaToma>(SQL_TOMAS),
+      consulta<FilaPunto>(SQL_PUNTOS),
       consulta<FilaBaliza>(SQL_BALIZA),
       consulta<{ lugar: string | null; desde: Date | null }>(SQL_LUGAR_VIGENTE),
       consulta<FilaLugar>(SQL_LUGAR_HIST),
-      consulta<FilaTomaHist>(SQL_TOMA_HIST),
+      consulta<FilaPuntoHist>(SQL_PUNTO_HIST),
       consultaLecturas(),
       consulta<FilaMantenimiento>(SQL_MANT),
       consulta<FilaOrden>(SQL_ORDEN),
@@ -393,11 +393,11 @@ export async function leerFicha(cero: FilaCeroFicha, desde: Date, hasta: Date, p
       rol: rol[0]?.rol ?? null,
       motores,
       sondas,
-      tomas,
+      puntos,
       baliza: baliza[0] ?? null,
       lugarVigente: lugarV[0] ?? null,
       lugarHistorial: lugarH,
-      tomaHistorial: tomaH,
+      puntoHistorial: puntoH,
       sondaHistorial: sondaH,
       senales: senales[0] ?? null,
       ultimas,

@@ -146,7 +146,7 @@ export interface NuevaVigencia {
  *   TiposEquipo (:id = tipo_equipo_id GUID) planta.guardar_tipo_equipo: codigo (clave), nombre, descripcion, es_movil, usa_roles,
  *     prefijo_codigo, activo.
  *   PerfilesEquipo (:id = perfil_id GUID) planta.guardar_perfil_equipo: codigo (clave), tipo_equipo_codigo (clave: no cambia
- *     después de crearse), nombre, descripcion, motores_esperados, sondas_esperadas, tomas_esperadas, funciones (texto: códigos
+ *     después de crearse), nombre, descripcion, motores_esperados, sondas_esperadas, puntos_esperadas, funciones (texto: códigos
  *     de FuncionesMotor separados por coma; si se envía REEMPLAZA las del perfil), activo.
  *
  * 2c-5 = sector Eléctrico (11/12/2026). Las 11 tablas con editor. «modelo de inversor» en listas = valor 'marca|modelo' (el backend
@@ -171,7 +171,7 @@ export interface NuevaVigencia {
  *     modelo_inversor_id o inversor_id según el ámbito, umbral_min, umbral_max, habilitado, umbral_paro, histeresis.
  *   Sondas (VAE, :id = sonda_id, clave rom) Agregar = red.registrar_sonda (rom 16 hex, alias; ese SP no recibe motivo: el motivo
  *     se pide igual y no viaja); Editar = solo «Dar de baja» → red.dar_de_baja_sonda (la fila nunca se borra).
- *   TomaInversorHistorial (H) red.asignar_inversor_toma: serie, caja_codigo, toma_numero, cero_codigo (vacío = punto sin CERO),
+ *   PuntoInversorHistorial (H) red.asignar_inversor_punto: serie, caja_codigo, punto_numero, cero_codigo (vacío = punto sin CERO),
  *     motor_codigo, numero_en_caja, confirmar_traslado.
  *   AsignacionSondaCero (H): rom, equipo_codigo, funcion_codigo, confirmar_traslado. Equipo indicado → red.asignar_sonda;
  *     vacío → red.desasignar_sonda.

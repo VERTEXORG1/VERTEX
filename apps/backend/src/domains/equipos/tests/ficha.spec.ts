@@ -11,7 +11,7 @@ const AHORA = new Date('2026-12-10T15:00:00Z');
 const D = (s: string) => new Date(s);
 const CERO = { codigo: 'CERO-011', equipo_num: 11, tiene_postdata: 1 };
 const vacio = () => ({
-  rol: null, motores: [], sondas: [], tomas: [], baliza: null, lugarVigente: null, lugarHistorial: [], tomaHistorial: [],
+  rol: null, motores: [], sondas: [], puntos: [], baliza: null, lugarVigente: null, lugarHistorial: [], puntoHistorial: [],
   senales: { ventanas: 0, frec_hz: null, corr_a: null, pot_kw: null, temp_c: null, bus_v: null, energia_wh: null, seg_marcha: null, ultima_llegada: null },
   serie: [], mantenimiento: null, ultimaOrden: null, componentes: [],
 });
@@ -62,16 +62,16 @@ describe('leerFicha', () => {
       rol: 'PRINCIPAL',
       motores: [motor(1, 1, 'GIRO'), motor(2, 2, 'ELEVACION')],
       sondas: [{ funcion_motor_id: 1, rom: 'AABB', alias: 'S-01', desde: D('2026-11-02T00:00:00Z') }],
-      tomas: [{ motor_id: 1, funcion_motor_id: 1, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: 5, toma: 3, inversor_modelo: 'V1000', inversor_serie: 'SN1', desde: D('2026-11-03T00:00:00Z') }],
+      puntos: [{ motor_id: 1, funcion_motor_id: 1, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: 5, punto: 3, inversor_modelo: 'V1000', inversor_serie: 'SN1', desde: D('2026-11-03T00:00:00Z') }],
       lugarVigente: { lugar: 'Linea 1', desde: D('2026-11-03T00:00:00Z') },
     });
     const r = await leerFicha('11', {}, AHORA);
     expect(r.cero.rol).toBe('PRINCIPAL');
     expect(r.motores[0]).toMatchObject({ funcion: 'GIRO', marca: 'WEG', placa: '5.5 kW', placaVerificada: false });
     expect(r.motores[0]!.sonda).toEqual({ codigo: 'S-01', desde: '2026-11-02T00:00:00.000Z' });
-    expect(r.motores[0]!.toma).toMatchObject({ cajaCodigo: 'L1-C01', inversorNum: 5, toma: 3, inversor: { modelo: 'V1000', serie: 'SN1' } });
+    expect(r.motores[0]!.punto).toMatchObject({ cajaCodigo: 'L1-C01', inversorNum: 5, punto: 3, inversor: { modelo: 'V1000', serie: 'SN1' } });
     expect(r.motores[1]!.sonda).toBeNull();
-    expect(r.motores[1]!.toma).toBeNull();
+    expect(r.motores[1]!.punto).toBeNull();
     expect(r.lugar.vigente).toEqual({ lugar: 'Linea 1', sistema: 'L1', cajaCodigo: 'L1-C01', desde: '2026-11-03T00:00:00.000Z' });
   });
 
@@ -96,13 +96,13 @@ describe('leerFicha', () => {
       motor_id: id, funcion_motor_id: fn, funcion: nombre, codigo: `M-${id}`, modelo: null, marca: null, fabricante: null,
       potencia_kw: null, corriente_nominal_a: null, voltaje_nominal_v: null, frecuencia_nominal_hz: null, rpm_nominal: null, placa_verificada: 1, desde: D('2026-11-01T00:00:00Z'),
     });
-    const toma = (inv: number, motorId: number, fn: number) => ({ motor_id: motorId, funcion_motor_id: fn, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: inv, toma: inv, inversor_modelo: null, inversor_serie: null, desde: D('2026-11-03T00:00:00Z') });
+    const punto = (inv: number, motorId: number, fn: number) => ({ motor_id: motorId, funcion_motor_id: fn, caja_codigo: 'L1-C01', sistema_codigo: 'L1', inversor_num: inv, punto: inv, inversor_modelo: null, inversor_serie: null, desde: D('2026-11-03T00:00:00Z') });
     const u = (inv: number) => ({ inversor_num: inv, instante: D('2026-12-10T14:55:00Z'), seg_marcha: 300, frec_hz: 50, corr_a: 1, pot_kw: 1, temp_c: 40 });
     const pt = (t: string, inv: number, f: number, seg: number) => ({ inversor_num: inv, t: D(t), frec_hz: f, corr_a: 2.345, pot_kw: 1.2345, temp_c: 50.04, seg_marcha: seg });
     leerFichaRepo.mockResolvedValue({
       ...vacio(),
       motores: [motor(1, 1, 'GIRO'), motor(2, 2, 'ELEVACION')],
-      tomas: [toma(5, 1, 1), toma(4, 2, 2)],
+      puntos: [punto(5, 1, 1), punto(4, 2, 2)],
       ultimas: [u(4), u(5)],
       serie: [{ t: D('2026-12-10T14:00:00Z'), frec_hz: 50, corr_a: 2, pot_kw: 1, temp_c: 50, seg_marcha: 300 }],
       serieMotor: [pt('2026-12-10T14:00:00Z', 4, 49.999, 300), pt('2026-12-10T14:05:00Z', 4, 50, 0), pt('2026-12-10T14:00:00Z', 5, 51, 280)],

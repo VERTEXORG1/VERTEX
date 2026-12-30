@@ -6,7 +6,7 @@ import { fetchRoles, guardarAccionRol, guardarRoles, guardarRolesRol } from './p
 import a from './admin.module.css';
 
 /** Mismo orden que el árbol; un área nueva sale al final */
-const ORDEN_ARBOL = ['PASTA', 'ESMALTE', 'PRENSAS', 'LINEAS', 'HORNOS', 'SELECCION_EMPAQUE', 'SEMIELABORADOS', 'INSUMOS_GAS', 'MANTENIMIENTO'];
+const ORDEN_ARBOL = ['PASTA', 'ESMALTE', 'PRENSAS', 'LINEAS', 'HORNOS', 'SELECCION_EMPAQUE', 'INSUMOS_GAS', 'MANTENIMIENTO'];
 const lugar = (codigo: string) => (ORDEN_ARBOL.indexOf(codigo) + 1 || 99);
 
 const TEXTO: Record<NivelPestana, string> = { NO: '—', VER: 'Ver', EDITAR: 'Editar' };

@@ -5,7 +5,7 @@ GO
 -- ============================================================
 -- R__graficas.obtener_bandas_grafica.sql  (F07, esquema v2; contrato graficas.ts, interfaz Banda)
 -- Version _v2 de sp_vx_graficas_bandas. Mismos parametros (@ambito C|K|L|P|T, @objeto, @desde, @hasta UTC, hasta exclusivo) y mismo resultset (tipo 'lote'|'paro'|'corte', inicio, fin, texto).
--- Errores: 50400 ambito o rango invalido; 50404 objeto inexistente. CAMBIOS: Lineas -> Sistemas, CajasInversores -> Cajas, TramosLinea -> Tramos, Tomas -> Inversores, guid -> numeros
+-- Errores: 50400 ambito o rango invalido; 50404 objeto inexistente. CAMBIOS: Lineas -> Sistemas, CajasInversores -> Cajas, TramosLinea -> Tramos, Puntos -> Inversores, guid -> numeros
 --   (caja_num, sistema_id, equipo_num, tramo_id); Paros.detiene... no se usa; InterrupcionesEnergiaRed + EventosTension -> red.EventosRed (tipo ENERGIA = corte de energia; TENSION = evento de tension; WIFI se excluye: el viejo no mostraba la red del nodo);
 --   ProduccionLotes (V058) por sistema_id (lotes solo en ambitos L y P). Pertenencia como antes: conjunto de cajas del ambito; sin caja pero con sistema, si el sistema es el de alguna caja; sin ninguno, siempre.
 -- Re-ejecutable.

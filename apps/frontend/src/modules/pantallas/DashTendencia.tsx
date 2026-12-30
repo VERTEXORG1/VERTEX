@@ -135,9 +135,9 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
   const det = d.modo === 'detalle';
   const def = DVAR.find((x) => x.id === d.variable)!;
   const s = estado.status === 'data' ? estado.data : null;
-  const tomaAct = s ? s.inversor_num ?? s.inversores[0]?.inversor_num ?? null : null;
+  const puntoAct = s ? s.inversor_num ?? s.inversores[0]?.inversor_num ?? null : null;
   const nodoNum = s?.inversores.find((t) => t.caja_num !== null)?.caja_num ?? null;
-  const tl = !s ? '' : d.variable === 'rssi' ? (nodoNum !== null ? `nodo ${nodoNum}` : 'sin nodo') : tomaAct === null ? 'sin punto' : `T${s.inversores.find((t) => t.inversor_num === tomaAct)?.posicion_en_caja ?? tomaAct} · GA500 ${s.inversores.find((t) => t.inversor_num === tomaAct)?.inversor_serie ?? ''}`;
+  const tl = !s ? '' : d.variable === 'rssi' ? (nodoNum !== null ? `nodo ${nodoNum}` : 'sin nodo') : puntoAct === null ? 'sin punto' : `P${s.inversores.find((t) => t.inversor_num === puntoAct)?.posicion_en_caja ?? puntoAct} · GA500 ${s.inversores.find((t) => t.inversor_num === puntoAct)?.inversor_serie ?? ''}`;
   const nota = !cero ? '' : s ? s.aviso ?? (s.puntos.length ? '' : `Sin lecturas de ${def.n.toLowerCase()} para ${s.cero} en el período.`) : '';
   const calc = useMemo(() => (s ? calcular(s) : null), [s]);
   const ref = calc?.ref ?? null;
@@ -156,7 +156,7 @@ export function DashTendencia({ cero, estado, d, rango, bloques = [] }: { cero: 
         {s && s.inversores.length > 1 && d.variable !== 'rssi' && (
           <div className={styles.seg} role="group" aria-label="Punto">
             {s.inversores.map((t) => (
-              <button key={t.inversor_num} type="button" className={tomaAct === t.inversor_num ? styles.on : ''} title={`Inversor ${t.inversor_serie}`} onClick={() => d.setToma(t.inversor_num)}>
+              <button key={t.inversor_num} type="button" className={puntoAct === t.inversor_num ? styles.on : ''} title={`Inversor ${t.inversor_serie}`} onClick={() => d.setPunto(t.inversor_num)}>
                 T{t.posicion_en_caja}{t.funcion ? ` · ${t.funcion.toLowerCase()}` : ''}
               </button>
             ))}

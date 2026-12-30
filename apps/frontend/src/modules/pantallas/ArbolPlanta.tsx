@@ -117,7 +117,6 @@ const AREAS = [
   { codigo: 'LINEAS', texto: 'Líneas de esmaltado' },
   { codigo: 'HORNOS', texto: 'Hornos' },
   { codigo: 'SELECCION_EMPAQUE', texto: 'Selección y empaque' },
-  { codigo: 'SEMIELABORADOS', texto: 'Semielaborados' },
   { codigo: 'INSUMOS_GAS', texto: 'Insumos de gas' },
   { codigo: 'MANTENIMIENTO', texto: 'Mantenimiento' },
 ];
@@ -289,7 +288,9 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
           <span>Planta</span>
         </div>
         <div className={styles.tree}>
-          {['PASTA', 'ESMALTE', 'PRENSAS'].map((c) => nodoArea(c))}
+          <div className={styles.grupoTit}>Semielaborados</div>
+          <div className={styles.grupoHijos}>{['PASTA', 'ESMALTE'].map((c) => nodoArea(c))}</div>
+          {nodoArea('PRENSAS')}
           {nodoArea('LINEAS', { cuenta: `${enLineas} CEROS`, abierto: linAb, onClick: () => alternar(linAb, setLinAb) })}
         </div>
         {conLineas && linAb && <>
@@ -312,7 +313,7 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
         </div>
         </>}
         <div className={styles.tree}>
-          {['HORNOS', 'SELECCION_EMPAQUE', 'SEMIELABORADOS'].map((c) => nodoArea(c))}
+          {['HORNOS', 'SELECCION_EMPAQUE'].map((c) => nodoArea(c))}
           {nodoArea('INSUMOS_GAS', { abierto: gas.rama, onClick: abrirGas })}
           {area('INSUMOS_GAS') !== 'NO' && gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
           {nodoArea('MANTENIMIENTO', { cuenta: totalFuera, abierto: mantAb, onClick: () => alternar(mantAb, setMantAb) })}

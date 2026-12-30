@@ -94,6 +94,8 @@
 .tree { padding: 1px 0 4px; }
 .tr { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 23px; padding: 2px 10px 2px calc(8px + 4 / 3 * 15px); border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); font-size: 12px; position: relative; }
 .tr:hover { background: var(--pan2); }
+.grupoTit { padding: 4px 10px 2px calc(8px + 4 / 3 * 15px + 20px); color: var(--mute); font-size: 12px; }
+.grupoHijos .tr { padding-left: calc(8px + 4 / 3 * 15px + 14px); }
 .tr.on { background: #123039; box-shadow: inset 2px 0 0 var(--dat); }
 .tw { width: 14px; flex: none; color: var(--mute); font-size: 9px; display: inline-grid; place-items: center; height: 14px; }
 .op > .tw { transform: rotate(90deg); }

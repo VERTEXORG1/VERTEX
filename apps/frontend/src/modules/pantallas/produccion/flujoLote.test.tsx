@@ -289,7 +289,7 @@ describe('PantallaProduccion (servicio simulado)', () => {
 });
 
 describe('respuestaProvisional', () => {
-  it('toma de lotesMes lo conocido, deja ppm/CEROS vacíos y no toca otras líneas ni totales', () => {
+  it('punto de lotesMes lo conocido, deja ppm/CEROS vacíos y no toca otras líneas ni totales', () => {
     const p = respuestaProvisional(D(), 8)!;
     const f = p.flujo.filas[1];
     expect([f.m2Total, f.kwh, f.kwhPorM2, f.formato, f.loteElegidoId, f.ppm]).toEqual([222, 800, 3.6, '45×90', 8, null]);

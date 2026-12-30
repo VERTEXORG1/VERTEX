@@ -7,11 +7,11 @@ export function exportarDistribucion(lineas: LineaPlanta[]) {
     l.cajas
       .filter((c) => c.activa)
       .flatMap((c) =>
-        (c.tomas.length ? c.tomas : [null]).map((t) => [
+        (c.puntos.length ? c.puntos : [null]).map((t) => [
           `L${l.linea}`,
           c.caja,
           c.nodo ? (c.nodo.nombre ?? `NODO ${c.caja}`) : 'Sin nodo',
-          t ? `T${t.toma}` : '',
+          t ? `P${t.punto}` : '',
           t?.inversor ? `${t.inversor.modelo} ${t.inversor.serie}` : '',
           t?.cero ?? '',
           t?.sonda ? t.sonda.rom : '',

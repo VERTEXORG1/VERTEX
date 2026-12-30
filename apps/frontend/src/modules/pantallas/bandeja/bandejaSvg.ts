@@ -124,9 +124,9 @@ export function crearBandeja(D, R, E) {
     // La distribución es la de hoy: si el CERO del caso ya no está en esa caja (rotó después), se dibuja la caja
     // con el CERO en el punto que dice el caso (it.punto; sin él, el 1)
     let cajaObj = null;
-    if (cj && c && !huerf && !D.CAJA[cj].tomas.some((t) => t.cero === c.code)) {
+    if (cj && c && !huerf && !D.CAJA[cj].puntos.some((t) => t.cero === c.code)) {
       const n = Number(it.punto ?? 1);
-      cajaObj = { ...D.CAJA[cj], tomas: D.CAJA[cj].tomas.map((t) => (t.t === n ? { ...t, cero: c.code, huerf: false } : t)) };
+      cajaObj = { ...D.CAJA[cj], puntos: D.CAJA[cj].puntos.map((t) => (t.t === n ? { ...t, cero: c.code, huerf: false } : t)) };
     }
     if (cj || (c && !huerf)) { try { esc1 = escena({ cj, cajaObj, c: huerf ? null : c, huerf, ...marcasEscena(it), maxh: 'calc(100vh - 250px)' }); } catch { esc1 = ''; } }
     let graf = '';

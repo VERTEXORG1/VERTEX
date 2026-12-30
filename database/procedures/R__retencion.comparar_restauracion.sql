@@ -6,7 +6,7 @@ GO
 -- R__retencion.comparar_restauracion.sql  (F07, esquema v2)
 -- ESCRITA, SIN APLICAR. Version v2 de dbo.sp_vx_restauracion_comparar (la vieja no se toca). Solo lectura.
 -- Guion de restauracion: compara los totales que se recalculan desde el detalle de 5 min con lo guardado en el resumen diario
--- (planta.ResumenDiarioEquipo / planta.ResumenDiarioCaja, que absorbieron a ResumenMensualToma / ResumenMensualNodo) y con la cuenta de filas del archivo.
+-- (planta.ResumenDiarioEquipo / planta.ResumenDiarioCaja, que absorbieron a ResumenMensualPunto / ResumenMensualNodo) y con la cuenta de filas del archivo.
 --   @mes
 --   @base_temporal NULL = el detalle que hay en ESTA base (antes de purgar). Si no, el nombre de la base temporal donde el backend reimporto
 --     el archivo descomprimido (mismas tablas en su esquema v2: LecturasInversor5min, LecturasNodo5min, BloquesEstado); debe existir y llamarse
@@ -16,7 +16,7 @@ GO
 --   'VENTANAS_CAJA'), clave (texto: inversor_num o caja_num; vacio en FILAS_DATOS), esperado (lo guardado), obtenido (lo recalculado desde el detalle),
 --   diferencia = obtenido - esperado. Restauracion correcta = ninguna diferencia (@diferencias = 0).
 -- CAMBIOS RESPECTO DEL VIEJO (nada mas):
---   * toma_num -> inversor_num y nodo_num -> caja_num (los conceptos *_TOMA y VENTANAS_NODO pasan a *_INVERSOR y VENTANAS_CAJA).
+--   * punto_num -> inversor_num y nodo_num -> caja_num (los conceptos *_PUNTO y VENTANAS_NODO pasan a *_INVERSOR y VENTANAS_CAJA).
 --   * LecturasInversorExtra y Mediciones fueron ELIMINADAS: salen de FILAS_DATOS (son 3 tablas de detalle: inversor 5 min, caja 5 min y BloquesEstado).
 --   * EstadoRegistros -> planta.BloquesEstado clase 'R' (columna de tiempo: inicio, antes event_time).
 --   * Lo «esperado» sale del resumen DIARIO del mes (suma de dias UTC: planta.ResumenDiarioEquipo por inversor_num: seg_marcha, arranques, kwh; planta.ResumenDiarioCaja:

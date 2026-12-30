@@ -7,7 +7,7 @@ GO
 -- ESCRITA, SIN APLICAR. Confirma las horas reales pendientes de las corridas y sella las cerradas. Misma logica, parametro (@instante) y resultado (confirmadas, sellados, ocupado).
 -- Hora real: primera lectura de 5 min EN MARCHA de un CERO (por sonda, equipo_num) de los inversores de las cajas del sistema, llegada (instante + atraso_min) >= clic; respaldo: hora del clic
 -- (CLIC) tras PROD_ESPERA_PAQUETE_MIN o si ningun CERO envio datos en CAMBIO_ESTADO_SIN_DATOS_MIN antes. Una sola ejecucion (sp_getapplock). Audita PROD_HORA_CONFIRMAR (AUTOMATICO).
--- CAMBIOS: ProduccionTramos -> produccion.CorridasLote; linea_id -> sistema_id; CajasInversores/Tomas/LecturasInversor5min(toma_num) -> red.Cajas/red.Inversores/red.LecturasInversor5Min(inversor_num);
+-- CAMBIOS: ProduccionTramos -> produccion.CorridasLote; linea_id -> sistema_id; CajasInversores/Puntos/LecturasInversor5min(punto_num) -> red.Cajas/red.Inversores/red.LecturasInversor5Min(inversor_num);
 --   fn_vx_parametro / ConfiguracionSistema -> sistema.Parametros (fila GLOBAL vigente en @ahora); fn_vx_modo_demo -> sistema.modo_demo_activo(); auditoria a seguridad.Auditoria.
 --   SELLO: ya no existe ProduccionTramoCajas (sin tabla): se sellan los totales y el hash en la misma fila de CorridasLote. El hash cubre los datos de la corrida y el desglose por caja de
 --   produccion.calcular_corrida_por_caja (granularidad diaria): el texto hasheado NO es igual al de la vieja. Al final llama produccion.vencer_lotes (Produccion, otro agente).

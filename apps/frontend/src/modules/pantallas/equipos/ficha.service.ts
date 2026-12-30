@@ -30,7 +30,7 @@ export async function fetchFicha(cero: string, periodo: PeriodoUtc | null, signa
     motores: body.motores ?? [],
     baliza: body.baliza ?? null,
     lugar: { vigente: body.lugar?.vigente ?? null, historial: body.lugar?.historial ?? [] },
-    tomaHistorial: body.tomaHistorial ?? [],
+    puntoHistorial: body.puntoHistorial ?? [],
     senales: { ...vacia, ...(body.senales ?? {}) },
     ...(body.sondaHistorial ? { sondaHistorial: body.sondaHistorial } : {}),
     ...(body.ultimas ? { ultimas: body.ultimas } : {}),

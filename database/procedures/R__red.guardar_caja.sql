@@ -6,11 +6,11 @@ GO
 -- R__red.guardar_caja.sql  (F07, esquema v2; version de R__sp_vx_caja_guardar.sql)
 -- ESCRITA, SIN APLICAR. Alta o edicion de una caja. Solo ADMINISTRADOR (50403). Clave (@planta_codigo, @sistema_codigo, @posicion). El codigo de la caja (L<n>-C<pp>) lo calcula este procedimiento (red.Cajas.codigo es columna normal).
 --   @tramo_codigo liga la caja a un tramo del mismo sistema ('' la desliga); @activa 1 enciende, 0 apaga. NULL conserva el valor actual. @motivo obligatorio (50400). Sin cambios: cambio = 0 y no audita. Audita CAJA_GUARDAR (entidad Cajas).
--- CAMBIOS DE FIRMA: @linea_codigo -> @sistema_codigo; se QUITAN @tomas (en v2 una toma ES un inversor: se crea con red.registrar_inversor, ya no hay tomas vacias) y @ubicacion (fundida en observaciones, V050);
+-- CAMBIOS DE FIRMA: @linea_codigo -> @sistema_codigo; se QUITAN @puntos (en v2 un punto ES un inversor: se crea con red.registrar_inversor, ya no hay puntos vacios) y @ubicacion (fundida en observaciones, V050);
 --   @guardamotor_riel pasa a Cajas.riel (NVARCHAR(40), igual nombre de parametro). NUEVOS (todos opcionales, al final): @mac CHAR(12), @firmware VARCHAR(40), @intervalo_envio_min SMALLINT. Una caja NUEVA exige @mac (50400; 50409 si ya la usa otra caja):
 --   red.Cajas.mac es NOT NULL porque el ESP32 es parte de la caja. En una caja existente @mac solo puede repetir la actual: para cambiar de ESP32 usar red.asignar_nodo_caja (audita CAJA_NODO_ASIGNAR). Intervalo por omision: parametro INTERVALO_ENVIO_MIN
 --   (sistema.Parametros, GLOBAL) y, si no existe, 5 minutos. Se quita el bloqueo CAJA_CON_NODO al apagar (toda caja trae ESP32). instalada_en = ahora al crear. activada_en / actualizada_en ya no existen.
---   Salida: caja, linea (= Sistemas.numero), posicion, activa, tomas_activas (= inversores activos de la caja), tramo, creado, cambio (+ caja_num).
+--   Salida: caja, linea (= Sistemas.numero), posicion, activa, puntos_activos (= inversores activos de la caja), tramo, creado, cambio (+ caja_num).
 -- Requiere R__planta.planta_por_codigo.sql, R__planta.linea_por_codigo.sql, R__sistema.valor_parametro.sql y R__seguridad.verificar_actor.sql. REVERSA: DROP PROCEDURE red.guardar_caja;
 -- ============================================================
 CREATE OR ALTER PROCEDURE red.guardar_caja
@@ -77,7 +77,7 @@ BEGIN
         IF @mac IS NOT NULL AND @mac <> @mac_actual
             THROW 50400, N'Para cambiar el ESP32 de una caja use la asignacion de nodo (red.asignar_nodo_caja).', 1;
         SET @antes = (SELECT activa, observaciones, riel, tramo_id, firmware, intervalo_envio_min,
-                             (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS tomas
+                             (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS puntos
                       FROM red.Cajas c WHERE caja_num = @caja_num FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     END
 
@@ -89,7 +89,7 @@ BEGIN
     WHERE caja_num = @caja_num;
 
     SET @despues = (SELECT activa, observaciones, riel, tramo_id, firmware, intervalo_envio_min,
-                           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS tomas
+                           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS puntos
                     FROM red.Cajas c WHERE caja_num = @caja_num FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @cambio BIT = CASE WHEN @creado = 1 OR @antes <> @despues THEN 1 ELSE 0 END;
     IF @cambio = 1
@@ -100,7 +100,7 @@ BEGIN
     COMMIT TRANSACTION;
 
     SELECT c.codigo AS caja, s.numero AS linea, c.posicion, c.activa,
-           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS tomas_activas,
+           (SELECT COUNT(*) FROM red.Inversores i WHERE i.caja_num = c.caja_num AND i.activo = 1) AS puntos_activos,
            tr.codigo AS tramo, @creado AS creado, @cambio AS cambio, c.caja_num
     FROM red.Cajas c
     JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id

@@ -13,7 +13,7 @@ export interface CambioEstado {
   cambio_num: number;
   cero: string;
   caja: string | null;
-  /** v2: número del inversor (antes `toma`) */
+  /** v2: número del inversor */
   inversor_num: number | null;
   inversor2_num?: number | null;
   desde?: string | null;

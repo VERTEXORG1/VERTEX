@@ -11,7 +11,7 @@ import { crearPlanta } from '../planta/plantaSvg';
 import type { ExtraEquipo } from './datosEquipos';
 import { diasDesde, fechaCorta, fechaHoraCorta, lugaresDe, modeloMotor, motorDe, num, rolDe, textoFechas } from './datosEquipos';
 
-export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['toma', 'Baliza, rol y lugar']];
+export const SUBS_EQ = [['resumen', 'Resumen'], ['componentes', 'Componentes'], ['punto', 'Baliza, rol y lugar']];
 const HILO_EQ = ['Tablero 220 V', 'Inversor', 'Motor', 'Reductor', 'Bomba', 'Sonda → ESP32'];
 
 export interface EstadoEq {
@@ -90,13 +90,13 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
       <div class="row" style="margin-top:10px"><button class="btn" data-pzcerrar="1">← Volver a la subpestaña</button></div>`;
     }
     if (sub === 'componentes') return componentesEq(c);
-    if (sub === 'toma') {
+    if (sub === 'punto') {
       const L = lugaresDe(F, X.hasta), v = L.vigente;
       const lineaDe = (n) => { const k = /^L(\d+)-/i.exec(n || ''); return k ? 'Línea ' + Number(k[1]) : null; };
       const cajaV = v?.tipo === 'caja' ? v.nombre : null;
       const estaEn = v ? `${(cajaV ? lineaDe(cajaV) : null) || v.nombre}, desde ${fechaCorta(v.desde)}` : '—';
       const cap = (t) => { const x = String(t || ''); return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); };
-      const invs = cajaV ? (F?.motores || []).filter((m) => m.toma?.inversor?.serie).map((m) => `${esc(cap(m.funcion))}: ${esc(m.toma.inversor.serie)}`) : [];
+      const invs = cajaV ? (F?.motores || []).filter((m) => m.punto?.inversor?.serie).map((m) => `${esc(cap(m.funcion))}: ${esc(m.punto.inversor.serie)}`) : [];
       const antes = L.anteriores.slice(0, 5).map((x) => { const d = fechaCorta(x.desde), h = fechaCorta(x.hasta); return esc(x.nombre + ' · ' + (!x.hasta || d === h ? d : d + ' al ' + h)); });
       const rol = rolDe(F, c.doble, X.horas);
       const linea = (cajaV ? lineaDe(cajaV) : null) || (c.linea ? 'Línea ' + c.linea : '—');
@@ -119,12 +119,12 @@ export function crearEquipos(D: DatosPlanta, S: EstadoEq, X: ExtraEquipo) {
     const placaH = (t) => { const q = String(t || '').split(' · ').filter(Boolean); return q.length > 3 ? q.slice(0, 3).map(esc).join(' · ') + '<br>' + q.slice(3).map(esc).join(' · ') : o(t); };
     const hist = F?.sondaHistorial ?? (F?.motores || []).filter((m) => m.sonda).map((m) => ({ motor: m.funcion, numero: m.sonda.codigo, desde: m.sonda.desde, hasta: null }));
     const motor = (n, rol) => {
-      const m = motorDe(F, rol), t = m?.toma, inv = t?.inversor, suyas = m ? hist.filter((x) => x.motor === m.funcion || (!doble && !x.motor)) : doble ? [] : hist;
+      const m = motorDe(F, rol), t = m?.punto, inv = t?.inversor, suyas = m ? hist.filter((x) => x.motor === m.funcion || (!doble && !x.motor)) : doble ? [] : hist;
       const mod = modeloMotor(m);
       return (m ? fila(n, mod === '—' ? sin : esc(mod), o(m.serie), m.desde) : de(n))
         + fila('Placa del motor', placaH(m?.placa), m?.placaVerificada === true ? '<span class="chip ok">verificada</span>' : '—')
         + (rol === 'aspa' ? de('Reductor', 'Caja del aspa') : doble ? '' : de('Reductor 2K', F ? 'Sí · 2K' : '—'))
-        + fila('Caja', t?.cajaCodigo ? `Punto ${esc(t.toma ?? '—')}` : F ? 'sin caja' : '—', t?.cajaCodigo ? esc(t.cajaCodigo) : '—', t?.desde)
+        + fila('Caja', t?.cajaCodigo ? `Punto ${esc(t.punto ?? '—')}` : F ? 'sin caja' : '—', t?.cajaCodigo ? esc(t.cajaCodigo) : '—', t?.desde)
         + fila('Inversor', inv?.modelo ? esc(inv.modelo) : t ? sin : '—', inv ? o(inv.serie) : '—', inv ? t.desde : null)
         + (suyas.length ? suyas.map((x) => fila(x.hasta ? 'Sonda anterior' : 'Sonda', x.hasta ? 'hasta ' + fechaCorta(x.hasta) : 'actual', esc(x.numero), x.desde)).join('') : fila('Sonda', sin, sin));
     };

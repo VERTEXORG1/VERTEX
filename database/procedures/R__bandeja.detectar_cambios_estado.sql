@@ -17,7 +17,7 @@ GO
 --   los crea la captura y los resuelve bandeja.reatribuir_lecturas_huerfanas (al volver la sonda). Aqui el cierre masivo por reemplazo los excluye (CHECK de resuelto_en).
 -- INCREMENTAL (V040): marca de agua DETECTOR_RELEVOS_HASTA y margen DETECTOR_RELEVOS_MARGEN_MIN (60) en sistema.Parametros; @completo = 1 la ignora.
 -- Modo demo (parametro MODO_DEMO_SIN_SELLO = 1): cada sistema se evalua solo hasta su corte (ultima lectura de sus inversores o cajas); modo 0: sin recorte.
--- Cambios de esquema: toma -> inversor_num; caja_id -> caja_num (Inversores.caja_num); EquiposCero -> planta.Equipos + planta.TiposEquipo.grupo = 'CERO'; historial_id -> movimiento_num (NULL).
+-- Cambios de esquema: punto -> inversor_num; caja_id -> caja_num (Inversores.caja_num); EquiposCero -> planta.Equipos + planta.TiposEquipo.grupo = 'CERO'; historial_id -> movimiento_num (NULL).
 -- Al terminar llama a red.detectar_interrupciones (escribe red.EventosRed).
 -- DUDA DE DISENO: las marcas CORTES_REVISADO_HASTA y DETECTOR_RELEVOS_HASTA se escriben con UPDATE directo del valor de la fila abierta de sistema.Parametros
 --   (como antes ConfiguracionSistema, sin historial). El trigger TR_v2_Parametros_no_alterar lo permite SOLO en modo demo (dbo.fn_vx_modo_demo() = 1).

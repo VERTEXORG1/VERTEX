@@ -6,7 +6,7 @@ GO
 -- R__energia.energia_equipos_sistema.sql  (F07, esquema v2; requiere V051, V052)
 -- Version _v2 de fn_vx_energia_linea: energia y marcha de TODO equipo con inversor de un sistema (linea) en [@desde, @hasta): una fila por equipo, por SONDA (regla V032):
 -- lectura (red.LecturasInversor5Min con equipo_num) -> inversor -> caja del sistema. Lecturas huerfanas (equipo_num NULL) no cuentan.
--- CAMBIOS: @linea_id guid -> @sistema_id smallint; CajasInversores/Tomas -> Cajas/Inversores (toma_num -> inversor_num); sin equipo_id (se usa equipo_num); columna linea_id -> sistema_id.
+-- CAMBIOS: @linea_id guid -> @sistema_id smallint; CajasInversores/Puntos -> Cajas/Inversores (punto_num -> inversor_num); sin equipo_id (se usa equipo_num); columna linea_id -> sistema_id.
 -- Columnas: equipo_num, equipo_codigo, tipo_equipo, es_cero, sistema_id, kwh, seg_marcha, arranques, ventanas. Re-ejecutable.
 -- ============================================================
 CREATE OR ALTER FUNCTION energia.energia_equipos_sistema (@sistema_id SMALLINT, @desde DATETIME2(3), @hasta DATETIME2(3))

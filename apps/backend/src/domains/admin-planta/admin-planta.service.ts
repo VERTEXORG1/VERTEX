@@ -18,9 +18,9 @@ function porLinea<T extends { linea: unknown }>(cajas: T[]) {
   return [...lineas].map(([linea, cs]) => ({ linea, cajas: cs }));
 }
 
-function tomaDe(t: Fila) {
+function puntoDe(t: Fila) {
   return {
-    toma: t.toma,
+    punto: t.punto,
     inversor_num: t.inversor_num ?? null,
     conectada: t.conectada,
     inversor: t.inversor_serie
@@ -32,8 +32,8 @@ function tomaDe(t: Fila) {
 }
 
 /** Une los dos resultados del procedimiento: linea → cajas → puntos */
-export function armarDistribucion(cajas: Fila[], tomas: Fila[]) {
-  const cajasConTomas = cajas.map((c) => ({
+export function armarDistribucion(cajas: Fila[], puntos: Fila[]) {
+  const cajasConPuntos = cajas.map((c) => ({
     linea: c.linea,
     posicion: c.posicion,
     caja: c.caja,
@@ -50,15 +50,15 @@ export function armarDistribucion(cajas: Fila[], tomas: Fila[]) {
           intervalo_envio_min: c.intervalo_envio_min,
         }
       : null,
-    tomas_activas: c.tomas_activas,
-    tomas: tomas.filter((t) => t.caja === c.caja).map(tomaDe),
+    puntos_activos: c.puntos_activos,
+    puntos: puntos.filter((t) => t.caja === c.caja).map(puntoDe),
   }));
-  return { lineas: porLinea(cajasConTomas) };
+  return { lineas: porLinea(cajasConPuntos) };
 }
 
 /** Une el resultado plano del procedimiento: linea → caja → nodo + puntos */
 export function armarArbol(filas: Fila[]) {
-  const cajas = new Map<unknown, { linea: unknown; tomas: Fila[] } & Fila>();
+  const cajas = new Map<unknown, { linea: unknown; puntos: Fila[] } & Fila>();
   for (const f of filas) {
     let c = cajas.get(f.caja);
     if (!c) {
@@ -68,13 +68,13 @@ export function armarArbol(filas: Fila[]) {
         caja: f.caja,
         estado: f.estado,
         nodo: f.nodo_mac ? { mac: f.nodo_mac, nombre: f.nodo_nombre } : null,
-        tomas: [],
+        puntos: [],
       };
       cajas.set(f.caja, c);
     }
-    if (f.toma != null) {
-      c.tomas.push({
-        toma: f.toma,
+    if (f.punto != null) {
+      c.puntos.push({
+        punto: f.punto,
         inversor: f.inversor_serie ? { serie: f.inversor_serie, modelo: f.inversor_modelo } : null,
         cero: f.cero ?? null,
       });
@@ -98,8 +98,8 @@ export async function leerArbol(linea: number | null, soloActivas: boolean) {
 
 export async function leerCaja(codigo: string) {
   const r = await ejecutarSp('red.obtener_detalle_caja', [['caja_codigo', sql.VarChar(8), codigo]]);
-  const [caja, nodo, tomas, historial] = r.recordsets;
-  return { caja: caja?.[0] ?? null, nodo: nodo?.[0] ?? null, tomas: (tomas ?? []).map(tomaDe), historial: historial ?? [] };
+  const [caja, nodo, puntos, historial] = r.recordsets;
+  return { caja: caja?.[0] ?? null, nodo: nodo?.[0] ?? null, puntos: (puntos ?? []).map(puntoDe), historial: historial ?? [] };
 }
 
 export async function listarNodos() {
@@ -164,7 +164,7 @@ export const asignarNodo = (a: string, mac: string, c: string, m: string, confir
     ['confirmar_traslado', sql.Bit, confirmar],
   ]);
 
-export const configurarToma = (
+export const configurarPunto = (
   a: string,
   c: string,
   accion: 'AGREGAR' | 'QUITAR',
@@ -172,7 +172,7 @@ export const configurarToma = (
   m: string,
   ip: string | null,
 ) =>
-  escribir('red.configurar_toma', a, ip, [
+  escribir('red.configurar_punto', a, ip, [
     caja(c),
     ['accion', sql.VarChar(10), accion],
     ['numero', sql.TinyInt, numero],
@@ -214,17 +214,17 @@ export const asignarInversor = (
   a: string,
   serie: string,
   c: string,
-  toma: number,
+  punto: number,
   cero: string | null,
   m: string,
   confirmar: boolean,
   ip: string | null,
   motor: string | null = null,
 ) =>
-  escribir('red.asignar_inversor_toma', a, ip, [
+  escribir('red.asignar_inversor_punto', a, ip, [
     ['serie', sql.VarChar(50), serie],
     caja(c),
-    ['toma_numero', sql.TinyInt, toma],
+    ['punto_numero', sql.TinyInt, punto],
     ['cero_codigo', sql.VarChar(30), cero],
     ['motor_codigo', sql.VarChar(30), motor],
     motivo(m),

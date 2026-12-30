@@ -2,12 +2,12 @@
 export interface Seleccion {
   tipo: 'caja' | 'nodo' | 'inversor' | 'cero' | 'sonda';
   /** Número de punto (inversor, CERO y sonda) */
-  toma?: number;
+  punto?: number;
 }
 
-export const mismaSeleccion = (a: Seleccion, b: Seleccion) => a.tipo === b.tipo && a.toma === b.toma;
+export const mismaSeleccion = (a: Seleccion, b: Seleccion) => a.tipo === b.tipo && a.punto === b.punto;
 
 /** Diálogo abierto desde las acciones de la caja o desde la ficha */
 export type DialogoCaja =
-  | { tipo: 'activar' | 'anexar' | 'cambiar' | 'editar' | 'apagar' | 'agregarToma' | 'quitarToma' }
-  | { tipo: 'inversor'; toma?: number };
+  | { tipo: 'activar' | 'anexar' | 'cambiar' | 'editar' | 'apagar' | 'agregarPunto' | 'quitarPunto' }
+  | { tipo: 'inversor'; punto?: number };

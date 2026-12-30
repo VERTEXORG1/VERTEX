@@ -23,7 +23,7 @@ const ARBOL: ArbolData = {
 };
 
 describe('Equipos (reproducción del boceto con datos reales)', () => {
-  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', punto: 1 }];
   const mom: Momento = {
     periodo: { desde: '2026-07-01T05:00:00Z', hasta: '2026-07-02T05:00:00Z', esAhora: false },
     linea: { sistema_id: 2, codigo: 'L2', activaPorCalendario: true }, lote: null, lotes: [],
@@ -55,11 +55,11 @@ describe('Equipos (reproducción del boceto con datos reales)', () => {
 });
 
 describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
-  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', punto: 1 }];
   const ficha = (ver: boolean | null, comps: FichaEquipo['componentes'] = []): FichaEquipo => ({
     cero: { equipoNum: 15, codigo: 'CERO-015', tienePostdata: false, rol: 'PRODUCCION' },
-    motores: [{ funcion: 'BOMBA', motorId: 1, serie: 'S1', modelo: 'ZX-90', marca: 'MARCAX', placa: 'P-480', placaVerificada: ver, desde: null, sonda: { codigo: 'SONDA-77', desde: null }, toma: { cajaCodigo: 'L2-C01', toma: 1, inversorNum: 11, inversor: { modelo: 'GA500', serie: 'GA5-1' }, desde: null } }],
-    baliza: null, lugar: { vigente: { lugar: 'Cúcuta', sistema: '2', cajaCodigo: 'L2-C01', desde: null }, historial: [] }, tomaHistorial: [],
+    motores: [{ funcion: 'BOMBA', motorId: 1, serie: 'S1', modelo: 'ZX-90', marca: 'MARCAX', placa: 'P-480', placaVerificada: ver, desde: null, sonda: { codigo: 'SONDA-77', desde: null }, punto: { cajaCodigo: 'L2-C01', punto: 1, inversorNum: 11, inversor: { modelo: 'GA500', serie: 'GA5-1' }, desde: null } }],
+    baliza: null, lugar: { vigente: { lugar: 'Cúcuta', sistema: '2', cajaCodigo: 'L2-C01', desde: null }, historial: [] }, puntoHistorial: [],
     senales: { frecuenciaHz: 41.5, corrienteA: 2.3, potenciaKw: 0.9, temperaturaC: 55, busDcV: null, energiaKwh: null, horasMarcha: null, ultimaLectura: null },
     serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: comps,
   });
@@ -98,13 +98,13 @@ describe('Equipos con la ficha del CERO (GET /api/equipos/:cero/ficha)', () => {
 });
 
 describe('Equipos · mini-gráficas por motor (Resumen)', () => {
-  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }];
+  const eqs = [{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', punto: 1 }];
   type Pt = FichaEquipo['serie'][number];
   const pt = (t: string, f: number | null): Pt => ({ t, frecuenciaHz: f, corrienteA: null, potenciaKw: null, temperaturaC: null, segMarcha: null });
   const T = ['2026-07-01T10:00:00Z', '2026-07-01T11:00:00Z', '2026-07-01T12:00:00Z'];
   const base = (extra: Partial<FichaEquipo>): FichaEquipo => ({
     cero: { equipoNum: 15, codigo: 'CERO-015', tienePostdata: false, rol: 'PRODUCCION' }, motores: [], baliza: null,
-    lugar: { vigente: null, historial: [] }, tomaHistorial: [],
+    lugar: { vigente: null, historial: [] }, puntoHistorial: [],
     senales: { frecuenciaHz: 41.5, corrienteA: null, potenciaKw: null, temperaturaC: null, busDcV: null, energiaKwh: null, horasMarcha: null, ultimaLectura: null },
     serie: [], mantenimiento: { plan: null, ultimaOrden: null, horasDesdeMant: null }, componentes: [], ...extra,
   } as FichaEquipo);
@@ -178,10 +178,10 @@ describe('Planta (reproducción del boceto con datos reales)', () => {
     linea: 2,
     cajas: [{
       linea: 2, posicion: 1, caja: 'L2-C01', estado: 'ACTIVA_CON_NODO', activa: true, observaciones: null,
-      nodo: { mac: 'm', nombre: 'L2-C01', desde: '', firmware_version: '1.4.2', intervalo_envio_min: 5 }, tomas_activas: 2,
-      tomas: [
-        { toma: 1, conectada: true, inversor: { serie: 'GA5-2007', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-015', sonda: { rom: 'r', alias: 'S1' } },
-        { toma: 2, conectada: true, inversor: { serie: 'GA5-2014', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-017', sonda: null },
+      nodo: { mac: 'm', nombre: 'L2-C01', desde: '', firmware_version: '1.4.2', intervalo_envio_min: 5 }, puntos_activos: 2,
+      puntos: [
+        { punto: 1, conectada: true, inversor: { serie: 'GA5-2007', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-015', sonda: { rom: 'r', alias: 'S1' } },
+        { punto: 2, conectada: true, inversor: { serie: 'GA5-2014', modelo: 'GA500', perfil: null, desde: '' }, cero: 'CERO-017', sonda: null },
       ],
       ...({ es_sensor_piezas: true } as object),
     }],
@@ -367,12 +367,12 @@ describe('Equipos: aviso de un CERO sin caja que no trabajó en el período', ()
   });
 
   const arbol: ArbolData = { ...ARBOL, lineas: [{ ...ARBOL.lineas[0], ceros: [...ARBOL.lineas[0].ceros, c(18, null)] }] };
-  const montarC = (inicial: typeof SIN_SELECCION, tomaHistorial: object[] = []) => {
+  const montarC = (inicial: typeof SIN_SELECCION, puntoHistorial: object[] = []) => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       urls.push(String(url));
       if (String(url).includes('/api/periodo/cero')) return { ok: true, status: 200, json: async () => ({ cero: 'CERO-018', ultimo: null, enPeriodo: { ...sin, lugarLinea: 2 } }) } as Response;
-      if (String(url).includes('/ficha')) return { ok: true, status: 200, json: async () => ({ cero: { codigo: 'CERO-018' }, tomaHistorial }) } as Response;
+      if (String(url).includes('/ficha')) return { ok: true, status: 200, json: async () => ({ cero: { codigo: 'CERO-018' }, puntoHistorial }) } as Response;
       return { ok: false, status: 404, json: async () => ({}) } as Response;
     }));
     render(
@@ -400,7 +400,7 @@ describe('Equipos: aviso de un CERO sin caja que no trabajó en el período', ()
   });
 
   it('si el historial dice que está conectado, el aviso nombra la caja y no dice «sin caja»', async () => {
-    montarC({ linea: 2, banco: null, cero: 'CERO-018', tramo: null }, [{ cajaCodigo: 'L2-C08', toma: 1, inversorNum: 1, desde: '2026-07-01T00:00:00Z', hasta: null }]);
+    montarC({ linea: 2, banco: null, cero: 'CERO-018', tramo: null }, [{ cajaCodigo: 'L2-C08', punto: 1, inversorNum: 1, desde: '2026-07-01T00:00:00Z', hasta: null }]);
     await screen.findByText('El CERO 18 no trabajó del 1 al 31 de julio.');
     expect(screen.getByText(/Está conectado en la caja L2-C08/)).toBeTruthy();
     expect(screen.queryByText(/no tiene caja asignada/)).toBeNull();

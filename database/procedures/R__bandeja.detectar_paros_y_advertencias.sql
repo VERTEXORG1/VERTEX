@@ -9,7 +9,7 @@ GO
 --   SOSPECHA_DEFECTO 65, STANDBY_PRODUCCION 60, FALLA_ELECTRICA 55; el sistema nunca confirma); 3) paros de CAJA o PLANTA desde las interrupciones de energia;
 --   4) advertencias en la Bandeja (bandeja.AvisosBandeja tipo ADVERTENCIA): POSIBLE_SEDIMENTACION (+ refuerzos y marca revisar_antes_uso), RECALENTAMIENTO,
 --   SOBRECORRIENTE, PICO_VOLTAJE. Una corrida a la vez (sp_getapplock). Idempotente. Modo demo: cada sistema se evalua solo hasta su corte.
--- CAMBIOS v2 (V053): ids guid -> numeros (equipo_num, inversor_num, caja_num, sistema_id, planta_num); dbo.Paros -> bandeja.Paros (alcance TOMA -> INVERSOR, LINEA -> SISTEMA,
+-- CAMBIOS v2 (V053): ids guid -> numeros (equipo_num, inversor_num, caja_num, sistema_id, planta_num); dbo.Paros -> bandeja.Paros (alcance PUNTO -> INVERSOR, LINEA -> SISTEMA,
 --   detiene_linea -> detiene_sistema, intervencion_id -> intervencion_num); InterrupcionesEnergiaRed -> red.EventosRed (tipo ENERGIA; PK evento_red_id, que sigue
 --   siendo Paros.interrupcion_id); EventosInversor/EventosPostura -> bandeja.EventosInversor (tipo ARRANQUE / SOBRECARGA / POSTURA); CatalogosValores -> sistema.Catalogos (catalogo_id);
 --   parametros -> sistema.Parametros (GLOBAL por clave; SEDIM_PICO_FACTOR por EQUIPO, INVERSOR, MODELO_INVERSOR y GLOBAL con ambito_id = el numero en texto);

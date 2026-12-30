@@ -19,8 +19,8 @@ interface FormularioActivarProps {
   cambiar?: boolean;
 }
 
-interface TomaForm {
-  toma: number;
+interface PuntoForm {
+  punto: number;
   modelo: string;
   serie: string;
   cero: string;
@@ -37,17 +37,17 @@ const limpiarMac = (v: string) => v.replace(/[:-]/g, '').toUpperCase();
 /**
  * Activa una caja apagada, o anexa un nodo a una caja activa sin nodo. Llama a la API en este orden:
  * activar (si estaba apagada), PATCH caja, POST cajas/:c/nodo (reemplaza el ESP32 de la caja), POST nodos (fecha e
- * intervalo del ESP32 ya asignado) y, por cada punto con serie, POST inversores y POST tomas/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
+ * intervalo del ESP32 ya asignado) y, por cada punto con serie, POST inversores y POST puntos/:n/inversor. Un traslado o reemplazo pide la contraseña (ConfirmarTraslado).
  */
 export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }: FormularioActivarProps) {
   const id = useId();
-  const numeros = caja.tomas.length ? caja.tomas.map((t) => t.toma) : [1, 2];
+  const numeros = caja.puntos.length ? caja.puntos.map((t) => t.punto) : [1, 2];
   const [motivo, setMotivo] = useState('');
   const [observaciones, setObservaciones] = useState(caja.observaciones ?? '');
   const [mac, setMac] = useState('');
   const [fecha, setFecha] = useState('');
   const [intervalo, setIntervalo] = useState('5');
-  const [tomas, setTomas] = useState<TomaForm[]>(() => numeros.map((n) => ({ toma: n, modelo: 'GA500', serie: '', cero: '', motor: '', modbus: '' })));
+  const [puntos, setPuntos] = useState<PuntoForm[]>(() => numeros.map((n) => ({ punto: n, modelo: 'GA500', serie: '', cero: '', motor: '', modbus: '' })));
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const yaActivada = useRef(caja.activa);
@@ -56,10 +56,10 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
   const macValida = MAC.test(limpiarMac(mac));
   const intervaloNum = Number(intervalo);
   const intervaloValido = Number.isInteger(intervaloNum) && intervaloNum >= 1 && intervaloNum <= 1440;
-  const listo = !!motivo.trim() && macValida && intervaloValido && tomas.every((t) => !t.serie.trim() || (!!t.modelo.trim() && modbusValido(t.modbus)));
+  const listo = !!motivo.trim() && macValida && intervaloValido && puntos.every((t) => !t.serie.trim() || (!!t.modelo.trim() && modbusValido(t.modbus)));
 
-  const cambiarToma = (n: number, campo: keyof TomaForm, valor: string) =>
-    setTomas((actual) => actual.map((t) => (t.toma === n ? { ...t, [campo]: valor } : t)));
+  const cambiarPunto = (n: number, campo: keyof PuntoForm, valor: string) =>
+    setPuntos((actual) => actual.map((t) => (t.punto === n ? { ...t, [campo]: valor } : t)));
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -81,11 +81,11 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
         intervalo_envio_min: intervaloNum,
         motivo: m,
       });
-      for (const t of cambiar ? [] : tomas) {
+      for (const t of cambiar ? [] : puntos) {
         const serie = t.serie.trim();
         if (!serie) continue;
-        await registrarInversor(caja.caja, t.toma, Number(t.modbus), t.modelo.trim(), serie, m);
-        await ejecutar((c) => asignarInversor(caja.caja, t.toma, serie, t.cero.trim() || null, m, c, t.motor.trim() || null));
+        await registrarInversor(caja.caja, t.punto, Number(t.modbus), t.modelo.trim(), serie, m);
+        await ejecutar((c) => asignarInversor(caja.caja, t.punto, serie, t.cero.trim() || null, m, c, t.motor.trim() || null));
       }
       onHecho();
     } catch (err) {
@@ -165,39 +165,39 @@ export function FormularioActivar({ caja, onHecho, onCancelar, cambiar = false }
           </div>
         </fieldset>
 
-        {!cambiar && tomas.map((t) => (
-          <fieldset key={t.toma} className={styles.grupo}>
-            <legend>{`PUNTO ${t.toma}`}</legend>
+        {!cambiar && puntos.map((t) => (
+          <fieldset key={t.punto} className={styles.grupo}>
+            <legend>{`PUNTO ${t.punto}`}</legend>
             <div className={styles.rejilla}>
               <div>
-                <label htmlFor={`${id}-mod${t.toma}`} className={styles.etiqueta}>
+                <label htmlFor={`${id}-mod${t.punto}`} className={styles.etiqueta}>
                   Modelo del inversor
                 </label>
-                <input id={`${id}-mod${t.toma}`} className={styles.campo} value={t.modelo} onChange={(e) => cambiarToma(t.toma, 'modelo', e.target.value)} />
+                <input id={`${id}-mod${t.punto}`} className={styles.campo} value={t.modelo} onChange={(e) => cambiarPunto(t.punto, 'modelo', e.target.value)} />
               </div>
               <div>
-                <label htmlFor={`${id}-ser${t.toma}`} className={styles.etiqueta}>
+                <label htmlFor={`${id}-ser${t.punto}`} className={styles.etiqueta}>
                   Serie del inversor
                 </label>
-                <input id={`${id}-ser${t.toma}`} className={styles.campo} value={t.serie} onChange={(e) => cambiarToma(t.toma, 'serie', e.target.value)} />
+                <input id={`${id}-ser${t.punto}`} className={styles.campo} value={t.serie} onChange={(e) => cambiarPunto(t.punto, 'serie', e.target.value)} />
               </div>
               <div>
-                <label htmlFor={`${id}-mb${t.toma}`} className={styles.etiqueta}>
+                <label htmlFor={`${id}-mb${t.punto}`} className={styles.etiqueta}>
                   Dirección Modbus (1-247)
                 </label>
-                <input id={`${id}-mb${t.toma}`} required={!!t.serie.trim()} type="number" min={1} max={247} className={styles.campo} value={t.modbus} onChange={(e) => cambiarToma(t.toma, 'modbus', e.target.value)} />
+                <input id={`${id}-mb${t.punto}`} required={!!t.serie.trim()} type="number" min={1} max={247} className={styles.campo} value={t.modbus} onChange={(e) => cambiarPunto(t.punto, 'modbus', e.target.value)} />
               </div>
               <div>
-                <label htmlFor={`${id}-mot${t.toma}`} className={styles.etiqueta}>
+                <label htmlFor={`${id}-mot${t.punto}`} className={styles.etiqueta}>
                   Código del motor (opcional)
                 </label>
-                <input id={`${id}-mot${t.toma}`} className={styles.campo} value={t.motor} onChange={(e) => cambiarToma(t.toma, 'motor', e.target.value)} />
+                <input id={`${id}-mot${t.punto}`} className={styles.campo} value={t.motor} onChange={(e) => cambiarPunto(t.punto, 'motor', e.target.value)} />
               </div>
               <div>
-                <label htmlFor={`${id}-cer${t.toma}`} className={styles.etiqueta}>
+                <label htmlFor={`${id}-cer${t.punto}`} className={styles.etiqueta}>
                   CERO que mueve
                 </label>
-                <input id={`${id}-cer${t.toma}`} className={styles.campo} value={t.cero} onChange={(e) => cambiarToma(t.toma, 'cero', e.target.value)} placeholder="CERO-010" />
+                <input id={`${id}-cer${t.punto}`} className={styles.campo} value={t.cero} onChange={(e) => cambiarPunto(t.punto, 'cero', e.target.value)} placeholder="CERO-010" />
               </div>
             </div>
           </fieldset>

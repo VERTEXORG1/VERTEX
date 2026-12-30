@@ -17,9 +17,9 @@
 
 ## Alarma de lecturas sin identificar (F07 · S3)
 
-- El nodo recibe `alarma` en la respuesta del envío de lotes (`POST /api/captura/lotes`): lista de `{ inversor_en_caja, toma_en_caja, desde, ventanas }`.
+- El nodo recibe `alarma` en la respuesta del envío de lotes (`POST /api/captura/lotes`): lista de `{ inversor_en_caja, punto_en_caja, desde, ventanas }`.
 - Si trae filas, enciende la baliza/sirena de la caja indicando `inversor_en_caja` (el número que programó el administrador; si no lo programó, el de la entrada del ESP32). Vacía, la apaga.
-- Cada entrada del ESP32 es una toma de la caja (`Tomas.numero` 1–4). Solo se anota el contrato: el firmware aún no lo implementa.
+- Cada entrada del ESP32 es un punto de la caja (`Inversores.posicion_en_caja` 1–4). Solo se anota el contrato: el firmware aún no lo implementa.
 
 ## Cambios por fase
 

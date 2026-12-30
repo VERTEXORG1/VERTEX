@@ -3,15 +3,15 @@ SET ANSI_NULLS ON;
 GO
 
 -- ============================================================
--- R__red.conexion_en_instante_de_equipo.sql   (F07, esquema v2; version de R__fn_vx_conexion_en_equipo.sql)  ESCRITA, SIN APLICAR.
--- Misma foto y columnas que red.conexion_en_instante(@instante) pero solo la fila del equipo @equipo_num (la Bandeja la llama por caso; con un equipo cuesta ~1 ms).
--- CAMBIO DE FIRMA: @equipo_id UNIQUEIDENTIFIER -> @equipo_num SMALLINT. Columnas: las de red.conexion_en_instante (caja_num, sistema_id, inversor_num, posicion_en_caja, movimiento_num, equipo_num ...; sin nodo).
+-- R__red.punto_en_instante_de_equipo.sql   (F07, esquema v2; version de R__fn_vx_punto_en_equipo.sql)  ESCRITA, SIN APLICAR.
+-- Misma foto y columnas que red.punto_en_instante(@instante) pero solo la fila del equipo @equipo_num (la Bandeja la llama por caso; con un equipo cuesta ~1 ms).
+-- CAMBIO DE FIRMA: @equipo_id UNIQUEIDENTIFIER -> @equipo_num SMALLINT. Columnas: las de red.punto_en_instante (caja_num, sistema_id, inversor_num, posicion_en_caja, movimiento_num, equipo_num ...; sin nodo).
 -- Regla del motor/sonda (usuario): motor = MovimientosEquipo.motor_id del inversor donde esta el equipo -> su funcion -> sonda_id = sonda del MISMO equipo y de ESA funcion (AsignacionesEquipo vigente).
 --   Solo si el movimiento no trae motor se cae a la funcion de la sonda de la ultima lectura.
 -- Un CERO solo sale si esta conectado: se inlina la regla de planta.ubicacion_cero_vigente_en (la sonda es la senal mas reciente) = no hay movimiento de UBICACION del equipo con desde en (ultima lectura, @instante].
---   Si esa regla cambia en planta.ubicacion_cero_vigente_en, cambiarla aqui. Sin sonda leida o equipo inactivo: sin fila. Re-ejecutable. REVERSA: DROP FUNCTION red.conexion_en_instante_de_equipo;
+--   Si esa regla cambia en planta.ubicacion_cero_vigente_en, cambiarla aqui. Sin sonda leida o equipo inactivo: sin fila. Re-ejecutable. REVERSA: DROP FUNCTION red.punto_en_instante_de_equipo;
 -- ============================================================
-CREATE OR ALTER FUNCTION red.conexion_en_instante_de_equipo (@instante DATETIME2(3), @equipo_num SMALLINT)
+CREATE OR ALTER FUNCTION red.punto_en_instante_de_equipo (@instante DATETIME2(3), @equipo_num SMALLINT)
 RETURNS TABLE
 AS
 RETURN

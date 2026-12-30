@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Ico } from '../Iconos';
 import { LeyendaMarcas, Pill, RielAvisos } from '../comun';
 import { MARCAS } from '../marcas';
-import type { Caja, LineaPlanta, Toma } from '../planta.types';
+import type { Caja, LineaPlanta, Punto } from '../planta.types';
 import { GloboPendientes } from './GloboPendientes';
 import type { GloboAbierto } from './GloboPendientes';
 import { LineaDesk } from './LineaDesk';
@@ -37,10 +37,10 @@ export function DistribucionPage({ lineas, onAbrir, foco, celular = false, dispo
   useIrALinea(foco);
   const [globo, setGlobo] = useState<GloboAbierto | null>(null);
   const cerrarGlobo = useCallback(() => setGlobo(null), []);
-  const abrirGlobo = useCallback((caja: Caja, toma: Toma, el: Element) => {
-    setGlobo((g) => (g && g.caja.caja === caja.caja && g.toma.toma === toma.toma ? null : { caja, toma, el }));
+  const abrirGlobo = useCallback((caja: Caja, punto: Punto, el: Element) => {
+    setGlobo((g) => (g && g.caja.caja === caja.caja && g.punto.punto === punto.punto ? null : { caja, punto, el }));
   }, []);
-  const globoVista = globo && <GloboPendientes key={`${globo.caja.caja}-${globo.toma.toma}`} abierto={globo} onCerrar={cerrarGlobo} />;
+  const globoVista = globo && <GloboPendientes key={`${globo.caja.caja}-${globo.punto.punto}`} abierto={globo} onCerrar={cerrarGlobo} />;
 
   if (celular) {
     return (

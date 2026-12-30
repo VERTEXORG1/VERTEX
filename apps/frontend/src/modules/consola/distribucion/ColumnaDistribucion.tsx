@@ -21,7 +21,7 @@ export function resumenLinea(l: LineaPlanta) {
   return {
     activas: l.cajas.filter((c) => c.activa).length,
     cajas: l.cajas.length,
-    ceros: l.cajas.reduce((n, c) => n + c.tomas.filter((t) => !!t.cero).length, 0),
+    ceros: l.cajas.reduce((n, c) => n + c.puntos.filter((t) => !!t.cero).length, 0),
   };
 }
 
@@ -72,13 +72,13 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
         const completo = nodoCompleto(b);
         const abrir = () => onAbrir(b.caja);
         if (!completo) {
-          return b.tomas.map((t) => (
+          return b.puntos.map((t) => (
             <li key={`${b.caja.caja}-${t}`}>
               <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: el punto T${t} recibe señal del inversor sin sonda`}>
                 <span className={styles.balizaPunto} aria-hidden="true" />
                 <Ico n="chip" size={13} />
                 <span className={styles.balizaNodo}>{b.caja.caja}</span>
-                <span className={styles.balizaToma}>T{t}</span>
+                <span className={styles.balizaNumero}>P{t}</span>
               </button>
             </li>
           ));
@@ -92,11 +92,11 @@ function ListaBalizas({ balizas, onAbrir }: { balizas: Baliza[]; onAbrir: (caja:
               <small>nodo completo</small>
             </button>
             <ul className={styles.balizaHijos}>
-              {b.tomas.map((t) => (
+              {b.puntos.map((t) => (
                 <li key={t}>
                   <button type="button" className={styles.balizaFila} onClick={abrir} title={`Abrir la vista de ${b.caja.caja}: el punto T${t} recibe señal del inversor sin sonda`}>
                     <Ico n="inv" size={12} />
-                    <span className={styles.balizaToma}>T{t}</span>
+                    <span className={styles.balizaNumero}>P{t}</span>
                     <small>sin sonda</small>
                   </button>
                 </li>

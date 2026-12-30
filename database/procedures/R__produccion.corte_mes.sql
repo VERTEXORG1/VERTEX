@@ -12,7 +12,7 @@ GO
 --   * No se borra ni se rehace ProduccionLoteMes. El resultado por lote x mes (horas, m2, piezas, kwh, costo, desde, hasta, tramos, equipos, ceros...) se calcula en una tabla temporal
 --     interna; si quien llama creo antes #corte_mes (lote_id INT, mes DATE, horas DECIMAL(10,2), kwh DECIMAL(12,3), piezas DECIMAL(14,2), m2 DECIMAL(14,4), costo_energia DECIMAL(14,2),
 --     desde DATETIME2(3), hasta DATETIME2(3), tramos INT), el procedimiento inserta ahi sus filas (lo usa produccion.cerrar_lote). Con @devolver = 1 las devuelve (linea = Sistemas.codigo).
---   * Tablas: ProduccionTramos -> produccion.CorridasLote; linea -> sistema_id; CajasInversores/Tomas/Equipos -> red.Cajas/red.Inversores/planta.Equipos (llave equipo_num); LecturasPiezasNodo -> red.LecturasNodo5Min;
+--   * Tablas: ProduccionTramos -> produccion.CorridasLote; linea -> sistema_id; CajasInversores/Puntos/Equipos -> red.Cajas/red.Inversores/planta.Equipos (llave equipo_num); LecturasPiezasNodo -> red.LecturasNodo5Min;
 --     TarifasEnergia + CatalogosValores -> energia.CostosUnitarios (franja UNICA) + sistema.Catalogos. ProduccionLoteEquipo: sin equipo_id guid, hash sobre equipo_num.
 --   * Se quita #cm_e0 (se calculaba y no se usaba). Interruptor: sistema.modo_demo_activo() (1 = rehace las filas CORTE_MES del mes; 0 = no toca las ya selladas).
 --   * Requiere produccion.lote_equipo_mes(@lote_id, @mes_desde, @mes_hasta, @ahora) (grupo Energia) con columnas mes, equipo_num, equipo_codigo, tipo_equipo, es_cero, sistema_id, kwh,

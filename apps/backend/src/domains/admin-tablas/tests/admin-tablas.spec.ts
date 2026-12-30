@@ -336,7 +336,7 @@ describe('esquema v2: Planta y Red', () => {
     const todas = r.body.sectores.flatMap((s: { tablas: { tabla: string; conEditor: boolean }[] }) => s.tablas);
     const con = todas.filter((t: { conEditor: boolean }) => t.conEditor).map((t: { tabla: string }) => t.tabla);
     expect(con).toHaveLength(36);
-    for (const retirada of ['MedidoresEnergia', 'Nodos', 'Dispositivos', 'AsignacionNodoCaja', 'TiposComponente', 'PerfilesEquipo', 'Personal', 'Tomas', 'Lineas', 'Areas']) {
+    for (const retirada of ['MedidoresEnergia', 'Nodos', 'Dispositivos', 'AsignacionNodoCaja', 'TiposComponente', 'PerfilesEquipo', 'Personal', 'Puntos', 'Lineas', 'Areas']) {
       expect(todas.map((t: { tabla: string }) => t.tabla)).not.toContain(retirada);
     }
   });
@@ -426,7 +426,7 @@ describe('esquema v2: Planta y Red', () => {
     expect(nombres(t)).not.toContain('confirmar_traslado');
   });
 
-  it('MovimientosEquipo: MOVER manda @nota y inversor_num; ASIGNAR_TOMA manda @motivo; faltantes = 400', async () => {
+  it('MovimientosEquipo: MOVER manda @nota y inversor_num; ASIGNAR_PUNTO manda @motivo; faltantes = 400', async () => {
     let t = tx();
     expect((await post('MovimientosEquipo', { accion: 'MOVER', activo_id: 'CERO-001', inversor_num: '12', motor_id: '3' })).status).toBe(200);
     expect(sp(t)).toBe('planta.mover_equipo');
@@ -438,15 +438,15 @@ describe('esquema v2: Planta y Red', () => {
     expect(par(t, 'fuente')).toBe('MANUAL');
     expect(nombres(t)).not.toContain('inversor_serie');
     t = tx();
-    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_TOMA', serie: 'INV-9', caja_codigo: 'L1-C01', toma_numero: 2, cero_codigo: 'CERO-005', confirmar_traslado: true })).status).toBe(200);
-    expect(sp(t)).toBe('red.asignar_inversor_toma');
+    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_PUNTO', serie: 'INV-9', caja_codigo: 'L1-C01', punto_numero: 2, cero_codigo: 'CERO-005', confirmar_traslado: true })).status).toBe(200);
+    expect(sp(t)).toBe('red.asignar_inversor_punto');
     expect(par(t, 'motivo')).toBe(motivo);
-    expect(par(t, 'toma_numero')).toBe(2);
+    expect(par(t, 'punto_numero')).toBe(2);
     expect(par(t, 'confirmar_traslado')).toBe(true);
     expect(nombres(t)).not.toContain('numero_en_caja');
     t = tx();
     expect((await post('MovimientosEquipo', { accion: 'MOVER', activo_id: 'CERO-001' })).status).toBe(400);
-    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_TOMA', serie: 'INV-9' })).status).toBe(400);
+    expect((await post('MovimientosEquipo', { accion: 'ASIGNAR_PUNTO', serie: 'INV-9' })).status).toBe(400);
     expect(t.ejecutar).not.toHaveBeenCalled();
   });
 
@@ -469,7 +469,7 @@ describe('esquema v2: Planta y Red', () => {
     expect((await post('TiposEquipo', { codigo: 'CERO_TRIPLE', tipo_equipo_codigo: 'CERO', nombre: 'Cero triple', inversores_esperados: 3, funciones: 'BOMBA,AGITADOR' })).status).toBe(200);
     expect(sp(t)).toBe('planta.guardar_perfil_equipo');
     expect(par(t, 'inversores_esperados')).toBe(3);
-    expect(nombres(t)).not.toContain('tomas_esperadas');
+    expect(nombres(t)).not.toContain('puntos_esperadas');
     expect(nombres(t)).not.toContain('es_movil');
     t = tx();
     expect((await post('TiposEquipo', { codigo: 'BANDA_NUEVA', nombre: 'Banda', es_movil: false })).status).toBe(200);
@@ -513,7 +513,7 @@ describe('esquema v2: Eléctrico', () => {
     expect(t.ejecutar).toHaveBeenCalledTimes(1);
   });
 
-  it('CodigosFalla: PUT toma modelo y sigla de la fila', async () => {
+  it('CodigosFalla: PUT punto modelo y sigla de la fila', async () => {
     const t = tx();
     leerFilasEditables.mockResolvedValue([{ id: 4, modelo_inversor: 'Yaskawa|GA500', sigla: 'oC' }]);
     expect((await put('CodigosFalla', 4, { descripcion: 'Sobrecorriente', grupo: 'SOBRECORRIENTE', es_alarma: false })).status).toBe(200);

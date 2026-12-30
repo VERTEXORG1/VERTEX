@@ -27,7 +27,7 @@ describe('Marca 1M / 2M junto al código del CERO (Planta, Equipos, Mantenimient
   });
   it('Equipos: el letrero de la pieza va arriba, sin el de despiece', () => {
     publicarMotores(ARBOL);
-    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={[{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', toma: 1 }]} /></FranjaProvider>);
+    const { container } = render(<FranjaProvider><RanuraFranja /><EquiposVista arbol={ARBOL} cero="CERO-015" equipos={[{ codigo: 'CERO-015', nombre: 'x', sistema: '2', caja: 'L2-C01', punto: 1 }]} /></FranjaProvider>);
     expect(container.querySelector('.eqizq .marco')!.firstElementChild!.textContent).toBe('Clic en una pieza para ver su serie y su historial');
     expect(container.textContent).not.toContain('Despiece');
     expect(container.querySelector('.eqgrid.fit')).not.toBeNull();
