@@ -5,19 +5,18 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 48.ª) · lecturas de GLP: rutas del servidor
+## Siguiente conversación (30/12/2026, 48.ª) · lecturas de GLP: conectar la página
 
-**Situación:** V109 aplicada en `VERTEX_V2` local el 30/12, con commit local y sin push. Tabla `gas.LecturasTanque` (vacía) y procedimientos `gas.registrar_`, `corregir_`, `anular_` y `listar_lecturas_tanque`; añadidos a `orden_aplicacion.txt`. El servidor sigue en V105.
+**Situación:** V106 a V109 y las rutas de lecturas están en PC, GitHub y servidor (`62d3b13`). `gas.LecturasTanque` está vacía: la página todavía no guarda en la base.
+**Rutas:** `GET /api/gas/lecturas?desde&hasta&equipo&anuladas=1` (Ver); `POST /api/gas/lecturas`, `POST …/corregir` y `POST …/anular` (Editar). Campos: `clave` (UUID que genera la página), `equipo`, `instante` ISO con zona, `nivelIzq`, `nivelDer`, `magnatel`, `presionPsi`, `temperaturaC`, `estimado`; corregir y anular llevan `lecturaId`. 201 nueva, 200 reintento; 400, 403, 404 y 409 con `{error}`.
 **Decidido, no volver a preguntar:**
-- Quién anota: el permiso «Insumos de gas» del rol (`seguridad.nivel_area`). Editar anota, corrige y anula; Ver consulta.
+- Quién anota: el permiso «Insumos de gas» del rol. Editar anota, corrige y anula; Ver consulta.
 - Todo sigue en la demo, también las lecturas reales de tanques. El paso a la base real será uno solo, cuando la base esté cuadrada; nunca las dos a la vez. No proponer borrar la demo.
 - Corregir reemplaza y conserva la anterior. Corregir y anular **no piden motivo**. Quién y cuándo, siempre en la auditoría.
 - Un solo decimal; temperatura de −10 a 60 °C.
-**Contrato:** horas en UTC; `clave` la genera la página y al repetirla devuelve la misma fila con `repetida = 1`. Errores: 50400 dato, 50403 permiso, 50404 no existe, 50409 conflicto.
-**Comprobado:** ciclo completo en T1 a T5 y cisterna, y 24 casos más; todo deshecho. Sin probar: dos envíos simultáneos de verdad (lo cubre la clave única). Guion en `TEMPORAL/V109_lecturas_glp`.
-**Tarea:** paso 3 de `PLAN_LECTURAS_EN_BASE.md`: rutas y pruebas del servidor en `apps/backend/src/domains/gas`.
-**Respaldo:** el único local es `VERTEX_V2-V108-20261230.bak` (antes de V109); sin subir a Drive.
-**Para el servidor (con «sí»):** respaldo; V106 a V109, `aplicar_funciones_vistas_y_procedimientos.ps1` y el código, todo junto.
+**Comprobado:** 836 pruebas del servidor y 558 de la página; rutas reales contra `VERTEX_V2`, con tres envíos simultáneos que dejan una lectura. En el servidor, guardar se probó y se deshizo.
+**Tarea:** paso 4 de `PLAN_LECTURAS_EN_BASE.md`: puente en `PantallaGas.tsx` y `gasPuente.ts`, y envío, cola y rehacer en la maqueta. Después, paso 5: pasar los eventos ya anotados y comparar niveles.
+**Respaldos:** PC, `VERTEX_V2-V108-20261230.bak` (antes de V109), sin subir a Drive. Servidor, `VERTEX_DEMO-antes-V106-20261230.bak`; siguen allí los de V102 y V103, por borrar con su «sí».
 **Siguen de la 47.ª:** lo «Decidido», la escritura de `EstadosEquipo`, prensas y molinos, y ESP32.
 
 ## (anterior) Siguiente conversación (30/12/2026, 47.ª) · lecturas de los tanques de GLP en la base
