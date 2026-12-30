@@ -24,7 +24,7 @@ BEGIN
     DECLARE @sistema_id SMALLINT;
     SELECT TOP (1) @sistema_id = s.sistema_id
     FROM planta.Sistemas s JOIN planta.Secciones sc ON sc.seccion_id = s.seccion_id
-    WHERE s.numero = @linea AND (@planta_num IS NULL OR sc.planta_num = @planta_num)
+    WHERE s.numero = @linea AND s.tipo = 'transporte' AND (@planta_num IS NULL OR sc.planta_num = @planta_num)
     ORDER BY sc.planta_num, s.sistema_id;
     IF @sistema_id IS NULL
         THROW 50400, N'La linea no existe.', 1;

@@ -24,7 +24,7 @@ BEGIN
 
     SELECT l.lectura_id, e.codigo AS equipo_codigo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c, l.estimado, l.origen,
            l.registrado_por, r.nombre AS registrado_por_nombre, l.registrado_en, l.reemplaza_a,
-           l.anulada_en, l.anulada_por, a.nombre AS anulada_por_nombre
+           l.anulada_en, l.anulada_por, a.nombre AS anulada_por_nombre, l.solo_compara, l.del_operario
     FROM gas.LecturasTanque l
     JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
     JOIN seguridad.Usuarios r ON r.usuario_id = l.registrado_por

@@ -152,7 +152,7 @@ BEGIN
             BEGIN
                 SELECT @sistema_id = s.sistema_id
                 FROM planta.Sistemas s JOIN planta.Secciones sc ON sc.seccion_id = s.seccion_id AND sc.planta_num = @planta_num
-                WHERE UPPER(s.codigo) = UPPER(@linea) OR CAST(s.numero AS NVARCHAR(10)) = @linea;
+                WHERE UPPER(s.codigo) = UPPER(@linea) OR (s.tipo = 'transporte' AND CAST(s.numero AS NVARCHAR(10)) = @linea);
                 IF @sistema_id IS NULL
                     THROW 50404, N'La linea de un cambio no existe en la planta.', 1;
                 IF @estado_lote = 'EN_PROCESO' AND @sistema_id <> (SELECT sistema_id FROM produccion.Lotes WHERE lote_id = @lote_id)
@@ -268,7 +268,7 @@ BEGIN
             UPDATE v SET producto_id = @npid, formato_id = @nfid, sistema_id = s.sistema_id, linea_num = s.numero
             FROM #nv v
             OUTER APPLY (SELECT TOP (1) s1.sistema_id, s1.numero FROM planta.Sistemas s1 JOIN planta.Secciones sc ON sc.seccion_id = s1.seccion_id AND sc.planta_num = @planta_num
-                         WHERE UPPER(s1.codigo) = UPPER(@nl) OR CAST(s1.numero AS NVARCHAR(10)) = @nl) s
+                         WHERE UPPER(s1.codigo) = UPPER(@nl) OR (s1.tipo = 'transporte' AND CAST(s1.numero AS NVARCHAR(10)) = @nl)) s
             WHERE v.n = @k;
             SET @k += 1;
         END

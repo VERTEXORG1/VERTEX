@@ -5,7 +5,24 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 48.ª) · lecturas de GLP: conectar la página
+## Siguiente conversación (30/12/2026, 49.ª) · GLP: todo en la base y un solo cálculo en el servidor
+
+**Decisión de Islender (30/12):** todo lo que se anota y el resultado del cálculo van a la base; el servidor calcula una vez y las pantallas solo muestran. Reemplaza el paso 4 de la 48.ª.
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Servidor», «Pasos» y «Por comprobar»; plan aprobado; va allá porque este repositorio es público).
+**Hecho, con commit local en los dos repositorios, sin push ni servidor:**
+- Paso 1, en `Proyecto_tanques_glp`: `src/operacion.js` y `src/hora.js` separan el cálculo de la pantalla; `build.mjs` genera también `ESTACION_MOTOR.mjs`. Falta mirarla en el navegador.
+- Paso 2, en `VERTEX_V2`: V110, V111 y 20 procedimientos aplicados; 173 archivos iguales a la base. `VERTEX_DEMO` sigue en V109.
+**Comprobado:** cálculo idéntico antes y después con los 79 eventos; 121 pruebas de la estación en tres zonas horarias; 33 casos de `gas.*` y dos guardados a la vez, todo deshecho; líneas 1 a 6 y gráficas iguales; 833 pruebas del servidor (la 48.ª anotó 836; el código no cambió y no se halló la causa).
+**Tarea:** pasos 3 y 4: rutas de estados, descargues, situación e historial, clima por hora, y cálculo en el servidor con `ESTACION_MOTOR.mjs`. Partir de `apps/backend/src/domains/gas/lecturas.*.ts` y de la cabecera de cada `database/procedures/R__gas.*.sql`.
+**Tener en cuenta:**
+- Las horas dentro de JSON van con segundos (`…T08:00:00.000Z`); sin ellos SQL Server las rechaza.
+- `guardar_calculo` exige `punto_partida` en cada ajuste. `horario` y `fijo` no tienen columna: van ahí.
+- Al corregir un descargue, `@destinos` NULL conserva los tanques y `'[]'` los quita; galones y propano NULL sí se borran.
+- `graficas.guardar_grafica_mensual` está escrito en dos archivos (el suyo y `R__retencion.listar_compilaciones.sql`). En la base está el suyo; falta quitar el repetido.
+**Pendiente de Islender, antes del paso 5:** en qué aparatos se anotaron lecturas a mano; no borrar los datos de esos navegadores.
+**Respaldo del PC:** `VERTEX_V2-V109-20261230.bak`, verificado, sin subir a Drive.
+
+## (anterior) Siguiente conversación (30/12/2026, 48.ª) · lecturas de GLP: conectar la página
 
 **Situación:** V106 a V109 y las rutas de lecturas están en PC, GitHub y servidor (`62d3b13`). `gas.LecturasTanque` está vacía: la página todavía no guarda en la base.
 **Rutas:** `GET /api/gas/lecturas?desde&hasta&equipo&anuladas=1` (Ver); `POST /api/gas/lecturas`, `POST …/corregir` y `POST …/anular` (Editar). Campos: `clave` (UUID que genera la página), `equipo`, `instante` ISO con zona, `nivelIzq`, `nivelDer`, `magnatel`, `presionPsi`, `temperaturaC`, `estimado`; corregir y anular llevan `lecturaId`. 201 nueva, 200 reintento; 400, 403, 404 y 409 con `{error}`.

@@ -35,19 +35,19 @@ BEGIN
     IF @anulada IS NOT NULL THROW 50409, N'La lectura ya esta anulada o reemplazada.', 1;
 
     DECLARE @antes NVARCHAR(MAX) = (SELECT l.lectura_id, e.codigo AS equipo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-            l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
+            l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
         FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
         WHERE l.lectura_id = @lectura_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     UPDATE gas.LecturasTanque SET anulada_en = SYSUTCDATETIME(), anulada_por = @actor_id WHERE lectura_id = @lectura_id;
     DECLARE @nuevo NVARCHAR(MAX) = (SELECT l.lectura_id, e.codigo AS equipo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-            l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
+            l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
         FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
         WHERE l.lectura_id = @lectura_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     SET @id_texto = CONCAT((SELECT codigo FROM planta.Equipos WHERE equipo_num = @equipo_num), N' ', @lectura_id);
     EXEC seguridad.auditar @actor_id, @username, @contexto, 'GAS_LECTURA_ANULAR', 'LecturasTanque', @id_texto, @antes, @nuevo, NULL, @ip_origen;
     COMMIT TRANSACTION;
     SELECT l.lectura_id, e.codigo AS equipo_codigo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-           l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(0 AS BIT) AS repetida
+           l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(0 AS BIT) AS repetida
     FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
     WHERE l.lectura_id = @lectura_id;
 END

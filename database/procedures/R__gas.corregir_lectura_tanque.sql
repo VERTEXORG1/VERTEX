@@ -20,7 +20,9 @@ CREATE OR ALTER PROCEDURE gas.corregir_lectura_tanque
     @presion_psi   DECIMAL(9, 3)    = NULL,
     @temperatura_c DECIMAL(9, 3)    = NULL,
     @estimado      BIT              = 0,
-    @ip_origen     VARCHAR(45)      = NULL
+    @ip_origen     VARCHAR(45)      = NULL,
+    @solo_compara  BIT              = NULL,
+    @del_operario  BIT              = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -28,6 +30,9 @@ BEGIN
     SET @origen = UPPER(LTRIM(RTRIM(@origen)));
     SET @estimado = ISNULL(@estimado, 0);
     DECLARE @id_texto NVARCHAR(400) = CONVERT(NVARCHAR(20), @lectura_id);
+    -- @solo_compara o @del_operario NULL (quien no los envia) conservan los de la lectura que se corrige
+    IF @solo_compara IS NULL SET @solo_compara = ISNULL((SELECT solo_compara FROM gas.LecturasTanque WHERE lectura_id = @lectura_id), 0);
+    IF @del_operario IS NULL SET @del_operario = ISNULL((SELECT del_operario FROM gas.LecturasTanque WHERE lectura_id = @lectura_id), 0);
     -- Permiso del area (V105). verificar_actor solo mira roles o pestanas: aqui se deja el mismo rastro DENEGADO.
     DECLARE @contexto VARCHAR(20) = CASE WHEN DB_NAME() LIKE N'%DEMO' THEN 'DEMO' ELSE 'REAL' END;
     DECLARE @username NVARCHAR(200) = (SELECT username FROM seguridad.Usuarios WHERE usuario_id = @actor_id AND activo = 1);
@@ -62,15 +67,15 @@ BEGIN
     IF @previa IS NOT NULL
     BEGIN
         IF ISNULL(@previa_reemplaza, 0) <> @lectura_id
-           OR NOT EXISTS (SELECT l.equipo_num, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c, l.estimado, l.origen, l.registrado_por
+           OR NOT EXISTS (SELECT l.equipo_num, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c, l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por
                           FROM gas.LecturasTanque l WHERE l.lectura_id = @previa
                           INTERSECT
                           SELECT @equipo_num, @instante, CAST(@nivel_izq AS DECIMAL(4, 1)), CAST(@nivel_der AS DECIMAL(4, 1)), CAST(@magnatel AS DECIMAL(4, 1)),
-                                 CAST(@presion_psi AS DECIMAL(5, 1)), CAST(@temperatura_c AS DECIMAL(4, 1)), @estimado, CAST(@origen AS VARCHAR(10)), @actor_id)
+                                 CAST(@presion_psi AS DECIMAL(5, 1)), CAST(@temperatura_c AS DECIMAL(4, 1)), @estimado, @solo_compara, @del_operario, CAST(@origen AS VARCHAR(10)), @actor_id)
             THROW 50409, N'Ese envio ya se guardo con otros datos.', 1;
         COMMIT TRANSACTION;
         SELECT l.lectura_id, e.codigo AS equipo_codigo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-               l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(1 AS BIT) AS repetida
+               l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(1 AS BIT) AS repetida
         FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
         WHERE l.lectura_id = @previa;
         RETURN;
@@ -83,22 +88,22 @@ BEGIN
     IF @anulada IS NOT NULL THROW 50409, N'La lectura ya esta anulada o reemplazada.', 1;
 
     DECLARE @antes NVARCHAR(MAX) = (SELECT l.lectura_id, e.codigo AS equipo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-            l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
+            l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
         FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
         WHERE l.lectura_id = @lectura_id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     UPDATE gas.LecturasTanque SET anulada_en = SYSUTCDATETIME(), anulada_por = @actor_id WHERE lectura_id = @lectura_id;
-    INSERT INTO gas.LecturasTanque (equipo_num, instante, nivel_izq, nivel_der, magnatel, presion_psi, temperatura_c, estimado, origen, registrado_por, clave, reemplaza_a)
-    VALUES (@equipo_num, @instante, @nivel_izq, @nivel_der, @magnatel, @presion_psi, @temperatura_c, @estimado, @origen, @actor_id, @clave, @lectura_id);
+    INSERT INTO gas.LecturasTanque (equipo_num, instante, nivel_izq, nivel_der, magnatel, presion_psi, temperatura_c, estimado, solo_compara, del_operario, origen, registrado_por, clave, reemplaza_a)
+    VALUES (@equipo_num, @instante, @nivel_izq, @nivel_der, @magnatel, @presion_psi, @temperatura_c, @estimado, @solo_compara, @del_operario, @origen, @actor_id, @clave, @lectura_id);
     DECLARE @id BIGINT = SCOPE_IDENTITY();
     DECLARE @nuevo NVARCHAR(MAX) = (SELECT l.lectura_id, e.codigo AS equipo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-            l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
+            l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por
         FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
         WHERE l.lectura_id = @id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     SET @id_texto = CONCAT((SELECT codigo FROM planta.Equipos WHERE equipo_num = @equipo_num), N' ', @lectura_id);
     EXEC seguridad.auditar @actor_id, @username, @contexto, 'GAS_LECTURA_CORREGIR', 'LecturasTanque', @id_texto, @antes, @nuevo, NULL, @ip_origen;
     COMMIT TRANSACTION;
     SELECT l.lectura_id, e.codigo AS equipo_codigo, l.instante, l.nivel_izq, l.nivel_der, l.magnatel, l.presion_psi, l.temperatura_c,
-           l.estimado, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(0 AS BIT) AS repetida
+           l.estimado, l.solo_compara, l.del_operario, l.origen, l.registrado_por, l.registrado_en, l.reemplaza_a, l.anulada_en, l.anulada_por, CAST(0 AS BIT) AS repetida
     FROM gas.LecturasTanque l JOIN planta.Equipos e ON e.equipo_num = l.equipo_num
     WHERE l.lectura_id = @id;
 END

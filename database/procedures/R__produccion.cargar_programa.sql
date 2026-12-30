@@ -151,7 +151,7 @@ BEGIN
     FROM #f f
     JOIN planta.Secciones sc ON sc.planta_num = @planta_num
     JOIN planta.Sistemas s   ON s.seccion_id = sc.seccion_id
-                        AND (UPPER(s.codigo) = UPPER(f.linea_txt) OR CAST(s.numero AS NVARCHAR(10)) = f.linea_txt);
+                        AND (UPPER(s.codigo) = UPPER(f.linea_txt) OR (s.tipo = 'transporte' AND CAST(s.numero AS NVARCHAR(10)) = f.linea_txt));
 
     -- Rechazos
     UPDATE #f
