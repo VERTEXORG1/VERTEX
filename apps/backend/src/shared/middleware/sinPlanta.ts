@@ -4,7 +4,7 @@ import type { PermisosUsuario } from '../permisos';
 
 /*
  * Usuario sin las áreas LINEAS ni MANTENIMIENTO (p. ej. CONSULTA_GLP): lista blanca. Todo lo que no esté aquí se niega,
- * también las rutas que se agreguen después. Las de gas (estación y lecturas de tanques) exigen además el área
+ * también las rutas que se agreguen después. Las de gas (estación y sus datos) exigen además el área
  * INSUMOS_GAS con su nivel: VER para consultar, EDITAR para anotar, corregir o anular (gas.routes.ts).
  */
 const PERMITIDAS = new Set([
@@ -14,6 +14,15 @@ const PERMITIDAS = new Set([
   'POST /api/gas/lecturas',
   'POST /api/gas/lecturas/corregir',
   'POST /api/gas/lecturas/anular',
+  'GET /api/gas/situacion',
+  'GET /api/gas/historial',
+  'GET /api/gas/estados',
+  'POST /api/gas/estados',
+  'POST /api/gas/estados/corregir',
+  'POST /api/gas/estados/anular',
+  'POST /api/gas/descargues',
+  'POST /api/gas/descargues/corregir',
+  'POST /api/gas/descargues/anular',
   'GET /api/identity/permisos',
 ]);
 /** Solo con clave temporal pendiente: es la forma de dejarla */

@@ -5,7 +5,28 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 49.ª) · GLP: todo en la base y un solo cálculo en el servidor
+## Siguiente conversación (30/12/2026, 50.ª) · GLP: conectar la página (paso 5)
+
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Servidor», «Página», «Pasos» y «Resultado de los pasos 3 y 4»; va allá porque este repositorio es público).
+**Hecho con commit local en los dos repositorios, sin push ni servidor:** pasos 3 y 4.
+- Rutas en `apps/backend/src/domains/gas`: `estados.*`, `descargues.*`, `situacion.controller.ts` (`/situacion`, `/historial`), `entrada.ts` (validadores comunes); `/lecturas` acepta `soloCompara` y `delOperario`.
+- Cálculo: `calculo.service.ts` (cuándo; al anotar y cada 5 min, de a uno), `calculo.hilo.ts`, `calculo.motor.ts`, `calculo.traductor.ts`, `calculo.repository.ts`; `clima.service.ts` cada hora. Arranca en `main.ts`; sin `GLP_DIR` o sin `ESTACION_MOTOR.mjs` no hace nada.
+- Base: `gas.listar_calculos` nuevo, aplicado en `VERTEX_V2`; sin migración. `VERTEX_DEMO` sigue en V109.
+- En `Proyecto_tanques_glp`: `ESTACION_GLP.html` y `ESTACION_MOTOR.mjs` regenerados (versión 86).
+**Comprobado:** igual a la página salvo redondeo, con los 79 eventos; dato tardío, fallo y guardado contra `VERTEX_V2`, todo deshecho (quedó sin datos de GLP); hilo compilado; `tsc` limpio. Suite: 933 de 935; las dos que fallaban eran por el redondeo, se ajustó el caso y su archivo pasa completo (la suite entera no se repitió).
+**Tarea:** paso 5, página conectada: envío, cola «Por enviar», situación e iconos.
+**Tener en cuenta:**
+- A la misma hora el servidor aplica cierre, lectura y después lo demás. Si el cierre se anotó después de la lectura, la página debe enviarlo un segundo más tarde.
+- La base no admite nivel 0 de cisterna: el fin del descargue la da por vacía.
+- Al corregir van todos los datos (null si no aplica); en descargues, sin `destinos` se conservan los tanques y `[]` los quita.
+- La situación vive en memoria: tras reiniciar sale vacía hasta el primer cálculo.
+- `ESTACION_MOTOR.mjs` no exporta los avisos «Presión baja» y «Nivel bajo»: faltan en `/situacion`.
+- `graficas.guardar_grafica_mensual` sigue escrito en dos archivos (el suyo y `R__retencion.listar_compilaciones.sql`); falta quitar el repetido.
+**Pendiente de Islender, antes del paso 5:** en qué aparatos se anotaron lecturas a mano; no borrar los datos de esos navegadores.
+**Temporal:** `TEMPORAL/glp_pasos_3_4` (guiones de comparación; sirven para el paso 6). Se borra con el trabajo desplegado y su «sí».
+**Respaldo del PC:** `VERTEX_V2-V109-20261230.bak`, verificado, sin subir a Drive.
+
+## (anterior) Siguiente conversación (30/12/2026, 49.ª) · GLP: todo en la base y un solo cálculo en el servidor
 
 **Decisión de Islender (30/12):** todo lo que se anota y el resultado del cálculo van a la base; el servidor calcula una vez y las pantallas solo muestran. Reemplaza el paso 4 de la 48.ª.
 **Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Servidor», «Pasos» y «Por comprobar»; plan aprobado; va allá porque este repositorio es público).

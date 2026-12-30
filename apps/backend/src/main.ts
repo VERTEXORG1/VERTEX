@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { iniciarTareaDiaria } from './domains/admin-espacio/admin-espacio.service';
 import { iniciarDetector } from './domains/cambios-estado/cambios-estado.service';
+import { iniciarCalculoGas } from './domains/gas/calculo.service';
 import { iniciarConfirmadorHoras, iniciarRecalculoFinTentativo } from './domains/produccion/produccion.service';
 import { iniciarResumenDiario } from './domains/retencion/resumenDiario.tarea';
 import { conectarConReintentos } from './shared/db';
@@ -61,6 +62,9 @@ async function main() {
 
   // Resumen diario (V098): cada 5 min los últimos días; de noche lo compara con las lecturas
   iniciarResumenDiario();
+
+  // Cálculo de GLP (V111): al arrancar, cada 5 min y al anotar; trae el clima cada hora
+  iniciarCalculoGas();
 
   // Retención (V016): al arrancar y cada 24 h compila el mes anterior y purga
   iniciarTareaDiaria();

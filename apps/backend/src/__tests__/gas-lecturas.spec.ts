@@ -32,6 +32,10 @@ vi.mock('mssql', async (orig) => {
   return { ...real, default: { ...real.default, Request } };
 });
 
+const calculo = vi.hoisted(() => ({ pedirCalculo: vi.fn() }));
+vi.mock('../domains/gas/calculo.service', () => calculo);
+vi.mock('../domains/gas/situacion.controller', () => ({ getSituacion: vi.fn(), getHistorial: vi.fn() }));
+
 const app = createApp();
 const ACTOR = '11111111-1111-1111-1111-111111111111';
 const OTRO = '22222222-2222-2222-2222-222222222222';
@@ -47,12 +51,13 @@ const CORRECCION = { clave: CLAVE, lecturaId: 7, instante: '2026-12-01T10:00:00Z
 const FILA = {
   lectura_id: '7', equipo_codigo: 'TANQUE-1', instante: new Date('2026-12-01T10:00:00Z'),
   nivel_izq: 55.5, nivel_der: null, magnatel: null, presion_psi: 100.2, temperatura_c: -3.5, estimado: false, origen: 'PAGINA',
+  solo_compara: false, del_operario: false,
   registrado_por: OTRO, registrado_en: new Date('2026-12-01T10:01:00Z'), reemplaza_a: null, anulada_en: null, anulada_por: null,
 };
 const LECTURA = {
   lecturaId: 7, equipo: 'TANQUE-1', instante: '2026-12-01T10:00:00.000Z', nivelIzq: 55.5, nivelDer: null, magnatel: null,
   presionPsi: 100.2, temperaturaC: -3.5, estimado: false, origen: 'PAGINA', registradoEn: '2026-12-01T10:01:00.000Z',
-  reemplazaA: null, anuladaEn: null,
+  reemplazaA: null, anuladaEn: null, soloCompara: false, delOperario: false,
 };
 
 const ver = (q: object = {}, rol = ['CONSULTA']) => request(app).get(RUTA).query({ ...RANGO_OK, ...q }).set('Authorization', token(rol));
@@ -82,6 +87,7 @@ beforeEach(() => {
   base.llamadas.length = 0;
   base.filas = [{ ...FILA, repetida: false }];
   base.error = null;
+  calculo.pedirCalculo.mockClear();
 });
 
 describe('respuestas', () => {
@@ -140,6 +146,34 @@ describe('respuestas', () => {
   });
 });
 
+describe('marcas y cálculo', () => {
+  const marcas = () => [base.llamadas[0].datos.solo_compara, base.llamadas[0].datos.del_operario];
+
+  it.each([['', NUEVA], ['/corregir', CORRECCION]])('POST %s: sin marcas envía NULL (al corregir se conservan)', async (ruta, cuerpo) => {
+    await enviar(ruta, cuerpo);
+    expect(marcas()).toEqual([null, null]);
+  });
+
+  it.each([['', NUEVA], ['/corregir', CORRECCION]])('POST %s: las marcas enviadas llegan', async (ruta, cuerpo) => {
+    base.filas = [{ ...FILA, solo_compara: true, del_operario: false, repetida: false }];
+    const r = await enviar(ruta, { ...cuerpo, soloCompara: true, delOperario: false });
+    expect(marcas()).toEqual([true, false]);
+    expect(r.body.lectura).toMatchObject({ soloCompara: true, delOperario: false });
+  });
+
+  it.each(ESCRITURAS)('%s: pide el cálculo tras guardar, también en un reintento', async (_n, pedir) => {
+    base.filas = [{ ...FILA, repetida: true }];
+    await pedir();
+    expect(calculo.pedirCalculo).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(ESCRITURAS)('%s: si la base falla no pide el cálculo', async (_n, pedir) => {
+    base.error = Object.assign(new sql.RequestError('x', 'EREQUEST'), { number: 50409 });
+    await pedir();
+    expect(calculo.pedirCalculo).not.toHaveBeenCalled();
+  });
+});
+
 const MEDIDAS = ['nivelIzq', 'nivelDer', 'magnatel', 'presionPsi', 'temperaturaC'];
 const MALOS: [string, unknown][] = [
   ...['abc', '', 123, undefined].map((v): [string, unknown] => ['clave', v]),
@@ -148,6 +182,8 @@ const MALOS: [string, unknown][] = [
   ...MEDIDAS.flatMap((campo) => ['50', true, 50.55, 10000, -10000].map((v): [string, unknown] => [campo, v])),
   ['estimado', 'true'],
   ['estimado', 1],
+  ['soloCompara', 'true'],
+  ['delOperario', null],
   ['origen', 'OTRO'],
 ];
 const IDS_MALOS = [0, -1, 1.5, '7', 'x', true, null, undefined];

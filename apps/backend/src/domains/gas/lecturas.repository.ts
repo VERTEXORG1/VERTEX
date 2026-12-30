@@ -16,6 +16,8 @@ export interface Medidas {
   presionPsi: number | null;
   temperaturaC: number | null;
   estimado: boolean;
+  soloCompara: boolean | null;
+  delOperario: boolean | null;
 }
 
 type Fila = Record<string, unknown>;
@@ -35,6 +37,8 @@ function lecturaDeFila(f: Fila) {
     presionPsi: numero(f.presion_psi),
     temperaturaC: numero(f.temperatura_c),
     estimado: Boolean(f.estimado),
+    soloCompara: Boolean(f.solo_compara),
+    delOperario: Boolean(f.del_operario),
     origen: String(f.origen),
     registradoEn: iso(f.registrado_en),
     reemplazaA: numero(f.reemplaza_a),
@@ -54,6 +58,8 @@ const parametrosDeMedidas = (m: Medidas): Parametro[] => [
   ['presion_psi', medicion, m.presionPsi],
   ['temperatura_c', medicion, m.temperaturaC],
   ['estimado', sql.Bit, m.estimado],
+  ['solo_compara', sql.Bit, m.soloCompara],
+  ['del_operario', sql.Bit, m.delOperario],
 ];
 
 /** Escritura que devuelve la fila guardada y si era un reintento */
