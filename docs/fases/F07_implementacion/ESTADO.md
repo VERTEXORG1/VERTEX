@@ -5,7 +5,28 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 46.ª) · mejora de la estructura, etapa 4: cargar sistemas y equipos
+## Siguiente conversación (30/12/2026, 47.ª) · lecturas de los tanques de GLP en la base
+
+**Situación:** etapas 1 a 4 hechas en `VERTEX_V2` (V106, V107 y V108), con commit local y sin push. El servidor sigue en V105.
+**Etapa 4 (V108):** sistema `EST_GLP`, «Estación de GLP», en `INSUMOS_GAS`; número 7, porque varias consultas buscan la línea solo por número y 1 a 6 son las líneas. Tipos 4 `TANQUE_GLP`, 5 `BOMBA_GLP` y 6 `CISTERNA_GLP`. Equipos 343 a 347 `GLP-T1` a `GLP-T5`, 348 y 349 `GLP-B1` y `GLP-B2`, 350 `GLP-CIS` (una sola fila para todas las cisternas). Son 198 equipos.
+**Detalles de la carga:** T1 está vigente como equipo; su fuera de servicio se anotará como Inactivo. `Equipos` no tiene columna de capacidad: sigue en la página (T1 a T4, 10.000 gal; T5, 34.000). El B3 no se cargó: falta saber si es bomba o compresor. `planta.guardar_equipo` exige tramo a todo equipo fijo; por eso V108 va directo a las tablas.
+**Comprobado:** filas anteriores sin cambios; árbol, cajas, CEROS, objetos de Gráficas y resumen de 190 equipos (1 y 2/12) iguales con y sin la carga; tsc limpio; pruebas del servidor bien. `gas.spec.ts` y `permisos-rutas.spec.ts` se cayeron al arrancar (0xC0000409, falla ya conocida) y pasaron al correr cada uno por separado.
+**Decidido, no volver a preguntar:**
+- 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin señal. El 5 solo lo escribe el cálculo; `EstadosEquipo` admite 1 a 4.
+- En los CEROS el evento tapa a Activo o Inactivo; las dos capas son solo de `EstadosEquipo`.
+- No recalcular el histórico: 145 tramos vienen de reglas anteriores y cambiarían.
+- Tablas, procedimientos y funciones en uso llevan un nombre que diga la operación que realizan. Migraciones, guiones de una vez y pruebas no se renombran.
+- Lo temporal va a `TEMPORAL/` del marco, una subcarpeta por tarea; se borra con su «sí» cuando el trabajo esté desplegado y conforme.
+- Revisar respaldos o capturas: solo los del proyecto en curso.
+**Tarea:** `gas.LecturasTanque` y sus procedimientos (paso 2 del plan). Antes, Islender decide: quién puede anotar, en qué base se guarda y si una lectura se puede corregir.
+**Al escribir `EstadosEquipo`:** validar que `tipo_evento` sea de gas y que no haya evento durante un mantenimiento.
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, «Tablas», «Decisiones de Islender» y «Pasos».
+**Pendiente:** prensas y molinos, cuando Islender dé la lista de máquinas.
+**Respaldo:** el único local es el de V106; no incluye V107 ni V108. Drive no se pudo revisar: `rclone` no encontró su configuración en el PC.
+**Para el servidor (con «sí»):** respaldo; V106, V107 y V108, enseguida `aplicar_funciones_vistas_y_procedimientos.ps1` y el código, todo junto.
+**ESP32:** el lote lleva las lecturas en `puntos` y solo acepta `inversor_num`. Sigue pendiente `@registros` por `@lecturas`.
+
+## (anterior) Siguiente conversación (30/12/2026, 46.ª) · mejora de la estructura, etapa 4: cargar sistemas y equipos
 
 **Situación:** etapas 1, 2 y 3 hechas en `VERTEX_V2` (V106, V107 y sus procedimientos), con commit local y sin push. El servidor sigue en V105.
 **Etapa 2 (V107):** catálogo `ESTADO_EQUIPO`; `BloquesEstado.segmento` en tinyint; `planta.EstadosEquipo` creada y vacía. 70 tablas. Cambiaron 5 procedimientos; el servidor traduce el número solo en `equipos.service.ts`; claves `ACTIVO` / `INACTIVO` en servidor y pantallas.

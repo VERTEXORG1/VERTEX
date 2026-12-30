@@ -134,7 +134,7 @@ const SQL_OPCIONES: Record<string, string> = {
   plantas_cod: `SELECT codigo AS valor, nombre AS etiqueta FROM planta.Plantas ORDER BY planta_num`,
   plantas_cod_activas: `SELECT codigo AS valor, nombre AS etiqueta FROM planta.Plantas WHERE activa = 1 ORDER BY planta_num`,
   secciones_cod: `SELECT codigo AS valor, nombre AS etiqueta FROM planta.Secciones ORDER BY orden, codigo`,
-  sistemas_cod: `SELECT codigo AS valor, 'L' + CAST(numero AS VARCHAR(10)) + N' · ' + nombre AS etiqueta FROM planta.Sistemas ORDER BY numero, codigo`,
+  sistemas_cod: `SELECT codigo AS valor, CASE WHEN tipo = 'transporte' THEN 'L' + CAST(numero AS VARCHAR(10)) + N' · ' ELSE N'' END + nombre AS etiqueta FROM planta.Sistemas ORDER BY numero, codigo`,
   tramos_cod: `SELECT t.codigo AS valor, s.codigo + N' · ' + t.codigo AS etiqueta
     FROM planta.Tramos t JOIN planta.Sistemas s ON s.sistema_id = t.sistema_id ORDER BY s.numero, t.orden`,
   ubicaciones_cod: `SELECT codigo AS valor, codigo + N' · ' + nombre AS etiqueta FROM planta.Ubicaciones ORDER BY codigo`,

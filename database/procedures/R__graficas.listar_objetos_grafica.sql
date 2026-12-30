@@ -6,7 +6,7 @@ GO
 -- R__graficas.listar_objetos_grafica.sql  (F07, esquema v2; contrato apps/frontend/src/contracts/graficas.ts)
 -- Version _v2 de sp_vx_graficas_objetos. Sin parametros, solo lectura. Resultset 1: desde/hasta (AAAA-MM-DD) del mes Colombia (UTC-5) de MAX(red.LecturasInversor5Min.instante).
 -- Resultset 2 (ambito, codigo, linea): C = CEROS (planta.Equipos CERO-%; primero los con lecturas en el mes; linea = numero del sistema de su ultima lectura); K = cajas (red.Cajas.codigo; linea = numero del sistema);
---   L = 'Linea N' de planta.Sistemas activos; T = tramos activos (Sistemas.codigo + '-' + Tramos.codigo); P = planta.Plantas.nombre activas (linea NULL).
+--   L = 'Linea N' de planta.Sistemas activos de tipo transporte; T = tramos activos (Sistemas.codigo + '-' + Tramos.codigo); P = planta.Plantas.nombre activas (linea NULL).
 -- CAMBIOS: Lineas -> Sistemas, CajasInversores -> Cajas, Puntos -> Inversores (punto_num -> inversor_num), TramosLinea -> Tramos. Sin cambio de firma ni de columnas. Re-ejecutable.
 -- ============================================================
 CREATE OR ALTER PROCEDURE graficas.listar_objetos_grafica
@@ -40,7 +40,7 @@ BEGIN
         FROM red.Cajas c JOIN planta.Sistemas s ON s.sistema_id = c.sistema_id
         UNION ALL
         SELECT 'L', CAST(N'L' + NCHAR(237) + N'nea ' + CAST(s.numero AS NVARCHAR(3)) AS NVARCHAR(60)), s.numero, 0
-        FROM planta.Sistemas s WHERE s.activo = 1
+        FROM planta.Sistemas s WHERE s.activo = 1 AND s.tipo = 'transporte'
         UNION ALL
         SELECT 'T', CAST(s.codigo + N'-' + t.codigo AS NVARCHAR(60)), s.numero, 0
         FROM planta.Tramos t JOIN planta.Sistemas s ON s.sistema_id = t.sistema_id WHERE t.activo = 1
