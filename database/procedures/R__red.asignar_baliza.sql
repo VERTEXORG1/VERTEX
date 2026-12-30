@@ -41,7 +41,10 @@ BEGIN
         IF @estado = 'BAJA' THROW 50400, N'La baliza esta de baja y no se puede asignar.', 1;
         IF @ref = 1 THROW 50400, N'Una baliza de referencia es fija: no se asigna a un CERO.', 1;
         SELECT @equipo_num = equipo_num FROM planta.Equipos WHERE codigo = @equipo_codigo;
-        IF @equipo_num IS NULL THROW 50404, N'El CERO no existe.', 1;
+        IF @equipo_num IS NULL THROW 50404, N'El equipo no existe.', 1;
+        IF NOT EXISTS (SELECT 1 FROM planta.Equipos e JOIN planta.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num
+                       WHERE e.equipo_num = @equipo_num AND t.es_movil = 1)
+            THROW 50400, N'La baliza solo se asigna a un equipo movil.', 1;
     END
 
     BEGIN TRANSACTION;
@@ -91,7 +94,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM planta.AsignacionesEquipo WHERE hasta IS NULL AND baliza_id IS NOT NULL AND (baliza_id = @baliza_id OR equipo_num = @equipo_num) AND desde >= @ahora)
         THROW 50400, N'La fecha de asignacion debe ser posterior al inicio de las asignaciones vigentes que se cierran.', 1;
     UPDATE planta.AsignacionesEquipo SET hasta = @ahora WHERE hasta IS NULL AND baliza_id IS NOT NULL AND (baliza_id = @baliza_id OR equipo_num = @equipo_num);
-    INSERT INTO planta.AsignacionesEquipo (equipo_num, baliza_id, desde, motivo, quien) VALUES (@equipo_num, @baliza_id, @ahora, @motivo, @actor_id);
+    DECLARE @num INT = (SELECT ISNULL(MAX(asignacion_num), 0) + 1 FROM planta.AsignacionesEquipo WITH (UPDLOCK, HOLDLOCK));
+    INSERT INTO planta.AsignacionesEquipo (asignacion_num, equipo_num, baliza_id, desde, motivo, quien) VALUES (@num, @equipo_num, @baliza_id, @ahora, @motivo, @actor_id);
 
     DECLARE @antes NVARCHAR(MAX) = (SELECT @cod_ant AS cero_de_la_baliza, @otra_mac AS baliza_del_cero FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
     DECLARE @despues NVARCHAR(MAX) = (SELECT @mac AS mac, @equipo_codigo AS cero, @ahora AS desde FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);

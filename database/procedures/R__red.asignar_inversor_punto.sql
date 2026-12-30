@@ -56,6 +56,9 @@ BEGIN
     BEGIN
         SELECT @equipo_num = equipo_num FROM planta.Equipos WHERE codigo = @cero_codigo;
         IF @equipo_num IS NULL THROW 50404, N'El equipo no existe.', 1;
+        IF NOT EXISTS (SELECT 1 FROM planta.Equipos e JOIN planta.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num
+                       WHERE e.equipo_num = @equipo_num AND t.inversores_esperados > 0)
+            THROW 50400, N'Este tipo de equipo no lleva inversor.', 1;
     END
     IF @cero_codigo IS NULL AND @motor_codigo IS NOT NULL THROW 50400, N'Para indicar un motor hay que indicar el CERO.', 1;
     BEGIN TRANSACTION;
@@ -149,8 +152,9 @@ BEGIN
     BEGIN
         IF @mv_num IS NOT NULL UPDATE planta.MovimientosEquipo SET hasta = @ahora WHERE movimiento_num = @mv_num;
         IF @equipo_num IS NOT NULL
-            INSERT INTO planta.MovimientosEquipo (equipo_num, inversor_num, desde, fuente, confianza, quien, nota, motor_id)
-            VALUES (@equipo_num, @inv, @ahora, 'PUNTO', 100, @actor_id, @motivo, @motor_id);
+            INSERT INTO planta.MovimientosEquipo (movimiento_num, equipo_num, inversor_num, desde, fuente, confianza, quien, nota, motor_id)
+            SELECT ISNULL(MAX(movimiento_num), 0) + 1, @equipo_num, @inv, @ahora, 'PUNTO', 100, @actor_id, @motivo, @motor_id
+            FROM planta.MovimientosEquipo WITH (UPDLOCK, HOLDLOCK);
     END
     UPDATE red.Inversores SET conectado = 1 WHERE inversor_num = @inv;
     DECLARE @inv_caja_c VARCHAR(8) = (SELECT codigo FROM red.Cajas WHERE caja_num = @inv_caja), @mv_equipo_c VARCHAR(30) = (SELECT codigo FROM planta.Equipos WHERE equipo_num = @mv_equipo);

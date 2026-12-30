@@ -99,7 +99,10 @@ BEGIN
     IF @primero IS NULL
     BEGIN
         IF @desde IS NULL AND @dias IS NOT NULL AND @hasta IS NOT NULL SET @desde = DATEADD(DAY, -@dias, @hasta);
+        -- Un tipo sin inversor (tanque) no tiene estado de motor: queda sin datos, no Inactivo
         IF @desde IS NOT NULL AND @hasta IS NOT NULL AND @hasta > @desde
+           AND EXISTS (SELECT 1 FROM planta.Equipos e JOIN planta.TiposEquipo t ON t.tipo_equipo_num = e.tipo_equipo_num
+                       WHERE e.equipo_num = @equipo_num AND t.inversores_esperados > 0)
         BEGIN
             EXEC planta.resumen_estados_sin_lecturas @equipo_num, @equipo_codigo, @desde, @hasta, @detalle, @ciclos;
             RETURN;

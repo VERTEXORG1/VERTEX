@@ -5,11 +5,13 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 46.ª) · mejora de la estructura, etapa 3: equipos sin mirar su tipo
+## Siguiente conversación (30/12/2026, 46.ª) · mejora de la estructura, etapa 4: cargar sistemas y equipos
 
-**Situación:** etapas 1 y 2 hechas en `VERTEX_V2` (V106, V107 y sus procedimientos), con commit local y sin push. El servidor sigue en V105.
+**Situación:** etapas 1, 2 y 3 hechas en `VERTEX_V2` (V106, V107 y sus procedimientos), con commit local y sin push. El servidor sigue en V105.
 **Etapa 2 (V107):** catálogo `ESTADO_EQUIPO`; `BloquesEstado.segmento` en tinyint; `planta.EstadosEquipo` creada y vacía. 70 tablas. Cambiaron 5 procedimientos; el servidor traduce el número solo en `equipos.service.ts`; claves `ACTIVO` / `INACTIVO` en servidor y pantallas.
-**Comprobado:** minutos por estado de 155 equipos, resumen diario, gráficas y resumen de 190 equipos iguales antes y después; restauración de noviembre con 0 diferencias; tsc limpio; 752 pruebas del servidor y 558 de pantallas.
+**Etapa 3:** de 24 archivos se corrigieron 3; los otros 21 no necesitan cambio. `resumen_estados` da «sin datos» a un tipo sin inversor; `asignar_inversor_punto` rechaza los tipos sin inversor; `asignar_baliza` solo acepta equipos móviles. La regla sale de `planta.TiposEquipo` (`inversores_esperados`, `es_movil`), sin nombres fijos.
+**Error corregido:** `asignar_inversor_punto` y `asignar_baliza` no ponían el número de la fila y fallaban al guardar una conexión nueva. El servidor probablemente aún lo tiene.
+**Comprobado:** 10 casos de inversor, baliza y resumen sin guardar nada; 190 equipos iguales. En la etapa 2, minutos por estado de 155 equipos, resumen diario, gráficas y resumen de 190 equipos iguales antes y después; restauración de noviembre con 0 diferencias; tsc limpio; 752 pruebas del servidor y 558 de pantallas.
 **Decidido, no volver a preguntar:**
 - 1 Activo, 2 Inactivo, 3 Evento, 4 Mantenimiento, 5 Sin señal. El 5 solo lo escribe el cálculo; `EstadosEquipo` admite 1 a 4.
 - En los CEROS el evento tapa a Activo o Inactivo; las dos capas son solo de `EstadosEquipo`.
@@ -18,7 +20,8 @@
 - Una sola palabra: **punto**. Los cambios de nombre en bloque, con un solo comando y sin agentes.
 **Pendiente de `EstadosEquipo` (tarea de gas):** el procedimiento que escriba debe validar que `tipo_evento` sea de gas y que no haya evento durante un mantenimiento.
 **Noviembre local:** los 5 archivos se regeneraron el 30/12 porque su huella no coincidía con la registrada; ya coincide.
-**Tarea:** etapa 3: revisar los archivos que usan `planta.Equipos` sin mirar tipo ni grupo; un tanque o una prensa no puede contar como CERO. Sin cambiar nada antes del «sí». Detalle: `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, «Mejora de la estructura de Vertex».
+**Tarea:** etapa 4: cargar la estación de GLP y sus tanques en `planta.Sistemas`, `TiposEquipo` y `Equipos`; prensas y molinos, cuando Islender dé la lista de máquinas. Primero la lista de lo que se carga y su «sí». Un tanque lleva `inversores_esperados` 0 y `es_movil` 0. `equipo_num` y `tipo_equipo_num` no son automáticos: se ponen a mano.
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_LECTURAS_EN_BASE.md`, «Mejora de la estructura de Vertex».
 **Para el servidor (con «sí»):** respaldo; V106 y V107, enseguida `aplicar_funciones_vistas_y_procedimientos.ps1` y el código, todo junto.
 **ESP32:** el lote lleva las lecturas en `puntos` y solo acepta `inversor_num`. Sigue pendiente `@registros` por `@lecturas`.
 
