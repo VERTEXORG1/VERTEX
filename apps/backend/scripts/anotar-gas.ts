@@ -1,6 +1,7 @@
 /* Guarda en VERTEX_DEMO lo dicho por el chat. Corre en el servidor: lo llama por SSH anotar.mjs de la página de GLP (eventos en JSON por stdin). Todo o nada; con --ensayo hace todo y lo deshace. */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import sql from 'mssql';
 import * as calculo from '../src/domains/gas/calculo.repository';
 import * as des from '../src/domains/gas/descargues.repository';
@@ -51,8 +52,11 @@ const estadoEn = (v: Vigente, equipo: string, t: number) => v.estados.find((x) =
 const eventoEn = (v: Vigente, equipo: string, tipo: string, t: number) => v.estados.filter((x) => x.equipo === equipo && x.tipoEvento === tipo && cubre(x, t));
 const CAMPOS = ['nivelIzq', 'nivelDer', 'magnatel', 'presionPsi', 'temperaturaC', 'estimado', 'soloCompara', 'delOperario'] as const;
 
+/** La del motor de la página: gal/h de cada entrada de T5 según la apertura y cuántas quedan abiertas */
+export type GalApertura = (apertura: 'normal' | 'minima', abiertas: number) => number;
+
 /** Convierte un evento en llamadas, según lo vigente en la base. No escribe nada. */
-export function llamadas(e: Evento, v: Vigente): Llamada[] {
+export function llamadas(e: Evento, v: Vigente, galApertura?: GalApertura): Llamada[] {
   const L: Llamada[] = [];
   const base = horaColombia(e.cuando);
   const hayLectura = (t: number) => !!v.porLeer?.some((l) => l.instante === t) || v.lecturas.some((l) => l.instante === t);
@@ -130,8 +134,36 @@ export function llamadas(e: Evento, v: Vigente): Llamada[] {
     case 'pase': {
       for (const id of TANQUES) termina(`GLP-${id}`, 'RECIRCULA');
       const contraparte = e.desde === 'cisterna' ? CISTERNA : `GLP-${e.desde ?? 'T5'}`;
-      const faltan: string[] = e.a.map((id: string) => `GLP-${id}`).filter((q: string) => !eventoEn(v, q, 'RECIBE_LIQUIDO', t).some((x) => x.contraparte === contraparte));
-      if (contraparte !== CISTERNA) for (const q of faltan) nuevo(q, 3, t, { tipoEvento: 'RECIBE_LIQUIDO', contraparte });
+      const suyo = (q: string) => eventoEn(v, q, 'RECIBE_LIQUIDO', t).find((x) => x.contraparte === contraparte);
+      if (e.apertura !== undefined && (e.desde || !['normal', 'minima'].includes(e.apertura))) throw new Error(`Apertura mala: es 'normal' o 'minima' y solo va en el paso desde T5.`);
+      const faltan: string[] = e.a.map((id: string) => `GLP-${id}`).filter((q: string) => !suyo(q));
+      if (contraparte !== CISTERNA) {
+        let minima: (abiertas: number) => number = () => 0;
+        if (e.apertura === 'minima') {
+          if (!galApertura) throw new Error('Falta el motor de GLP para calcular la apertura mínima.');
+          minima = (n) => r1(galApertura('minima', n));
+        }
+        // la apertura mínima depende de cuántas entradas quedan abiertas desde T5
+        const abiertas = new Set<string>([...TANQUES.map((id) => `GLP-${id}`).filter((q) => suyo(q)), ...e.a.map((id: string) => `GLP-${id}`)]).size;
+        for (const id of e.a) {
+          const q = `GLP-${id}`;
+          const x = suyo(q);
+          const gal: number | null = e.apertura === 'minima' ? minima(abiertas) : e.gal?.[id] != null ? r1(e.gal[id]) : null;
+          const mas = { tipoEvento: 'RECIBE_LIQUIDO', contraparte, caudalGalH: gal };
+          if (!x) {
+            nuevo(q, 3, t, mas);
+            continue;
+          }
+          // sin `gal` ni `apertura` se deja como está; la mínima de otro número de entradas sigue siendo mínima
+          const igual = e.apertura === 'minima' ? TANQUES.some((_, i) => minima(i + 1) === x.caudalGalH)
+            : e.apertura === 'normal' || gal !== null ? x.caudalGalH === gal : true;
+          if (igual) continue;
+          if (x.inicio < t) {
+            corregir(x, { fin: new Date(t) });
+            nuevo(q, 3, t, { ...mas, fin: x.fin === null ? null : new Date(x.fin) });
+          } else corregir(x, { caudalGalH: gal });
+        }
+      }
       else if (faltan.length) {
         // los tanques de la cisterna son destinos del descargue: va la lista completa
         const d = v.descargues.find((x) => cubre(x, t));
@@ -222,8 +254,12 @@ async function principal() {
     (sql as any).Request = function () { return new Real(tx); };
     try {
       const porLeer = eventos.filter((e) => e.tipo === 'lectura').flatMap((e) => Object.keys(e.real).map((id) => ({ instante: horaColombia(e.cuando), equipo: `GLP-${id}` })));
+      // el motor solo hace falta para convertir la apertura mínima en gal/h
+      const galApertura: GalApertura | undefined = eventos.some((e) => e.apertura === 'minima')
+        ? (await import(pathToFileURL(path.join(p.GLP_DIR ?? '', 'ESTACION_MOTOR.mjs')).href)).galApertura
+        : undefined;
       let n = 0;
-      for (const e of eventos) for (const c of llamadas(e, { ...(await leerVigente()), porLeer })) { await enviar(actor.usuario_id, c); n++; }
+      for (const e of eventos) for (const c of llamadas(e, { ...(await leerVigente()), porLeer }, galApertura)) { await enviar(actor.usuario_id, c); n++; }
       if (ensayo) await tx.rollback(); else await tx.commit();
       console.log(`${ensayo ? 'ENSAYO, deshecho' : 'VERTEX_DEMO'}: ${eventos.length} eventos, ${n} escrituras.`);
     } catch (err) {

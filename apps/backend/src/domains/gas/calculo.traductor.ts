@@ -49,12 +49,22 @@ export interface Gasto {
   consumo: number | null;
 }
 
+export interface Bomba {
+  de: string;
+  a: string;
+  gal: number | null;
+}
+
 /** Lo anotado que está vigente en un instante */
 export interface Estado {
   consumen: string[];
   recirculan: string[];
   /** tanques que reciben líquido de T5 */
   deT5: string[];
+  /** gal/h anotados de esas entradas; la que no está, Normal */
+  galT5: Record<string, number>;
+  /** bombas entre tanques; sin `gal`, el caudal de fábrica del motor */
+  bombas: Bomba[];
   /** T2 a T4 que reciben de la cisterna */
   deCisterna: string[];
   t5DeCisterna: boolean;
@@ -85,6 +95,8 @@ export function estadoEn(estados: Fila[], t: number): Estado {
   const deT5 = new Set<string>();
   const deCisterna = new Set<string>();
   const equipos: Record<string, Gasto> = {};
+  const galT5: Record<string, number> = {};
+  const bombas: Bomba[] = [];
   for (const f of vigentes) {
     const tanque = tanqueDe(f.equipo_codigo);
     const equipo = equipoDe(f.equipo_codigo);
@@ -95,7 +107,12 @@ export function estadoEn(estados: Fila[], t: number): Estado {
     if (estado !== 3) continue;
     if (f.tipo_evento === 'RECIRCULA') recirculan.add(tanque);
     if (f.tipo_evento === 'RECIBE_LIQUIDO') {
-      if (f.contraparte_codigo === 'GLP-T5') deT5.add(tanque);
+      const gal = num(f.caudal_gal_h);
+      const origen = tanqueDe(f.contraparte_codigo);
+      if (origen === 'T5') {
+        deT5.add(tanque);
+        if (gal !== null) galT5[tanque] = gal;
+      } else if (origen && origen !== tanque && tanque !== 'T5') bombas.push({ de: origen, a: tanque, gal });
       if (f.contraparte_codigo === CISTERNA) deCisterna.add(tanque);
     }
   }
@@ -106,6 +123,8 @@ export function estadoEn(estados: Fila[], t: number): Estado {
     deT5: orden(deT5),
     deCisterna: orden(deCisterna).filter((id) => id !== 'T5'),
     t5DeCisterna: deCisterna.has('T5'),
+    galT5,
+    bombas,
     equipos,
   };
 }
@@ -136,13 +155,31 @@ export function eventos(antes: Estado, ahora: Estado, t: number, m3: Record<stri
   if (distinto(antes.consumen, ahora.consumen)) L.push({ tipo: 'vapor', cuando, a: ahora.consumen });
   // Lo que llega de la cisterna también es un pase; si T5 no recibe, su lectura lleva además `otros`
   const pase = (e: Estado) => [...e.deT5, ...e.deCisterna.filter((id) => !e.deT5.includes(id))];
-  const cierra = pase(antes).filter((id) => !pase(ahora).includes(id));
+  // Lo guardado de un cálculo anterior puede no traer `bombas` ni `galT5`
+  const bombasAntes = antes.bombas ?? [];
+  const galAntes = antes.galT5 ?? {};
+  const misma = (L: Bomba[], b: Bomba) => L.find((x) => x.de === b.de && x.a === b.a);
+  const aNormal = (id: string) => galAntes[id] !== undefined && ahora.deT5.includes(id) && ahora.galT5[id] === undefined;
+  // El `cierre` del motor cierra todas las entradas del tanque: lo que siga abierto se emite otra vez
+  const cierra = [...new Set([
+    ...pase(antes).filter((id) => !pase(ahora).includes(id) || aNormal(id)),
+    ...bombasAntes.filter((b) => !misma(ahora.bombas, b)).map((b) => b.a),
+  ])];
   if (cierra.length) L.push({ tipo: 'cierre', cuando, a: cierra });
-  const abre = pase(ahora).filter((id) => !pase(antes).includes(id));
+  const abre = pase(ahora).filter((id) => !pase(antes).includes(id) || cierra.includes(id) || (ahora.galT5[id] !== undefined && ahora.galT5[id] !== galAntes[id]));
   const deCis = abre.filter((id) => !ahora.deT5.includes(id));
   const deT5 = abre.filter((id) => ahora.deT5.includes(id));
-  if (deT5.length) L.push({ tipo: 'pase', cuando, a: deT5 });
+  const galDe = (pares: [string, number | null | undefined][]) => {
+    const con = pares.filter(([, v]) => v != null);
+    return con.length ? { gal: Object.fromEntries(con) } : {};
+  };
+  if (deT5.length) L.push({ tipo: 'pase', cuando, a: deT5, ...galDe(deT5.map((id) => [id, ahora.galT5[id]])) });
   if (deCis.length) L.push({ tipo: 'pase', cuando, a: deCis, desde: 'cisterna' });
+  const bombea = ahora.bombas.filter((b) => cierra.includes(b.a) || misma(bombasAntes, b)?.gal !== b.gal);
+  for (const de of new Set(bombea.map((b) => b.de))) {
+    const suyas = bombea.filter((b) => b.de === de);
+    L.push({ tipo: 'pase', cuando, a: suyas.map((b) => b.a), desde: de, ...galDe(suyas.map((b) => [b.a, b.gal])) });
+  }
   // Al final: con un pase abierto el motor no recircula y olvidaría lo indicado antes de cerrarlo
   if (distinto(antes.recirculan, ahora.recirculan)) L.push({ tipo: 'recircula', cuando, a: ahora.recirculan });
   return L;

@@ -12,6 +12,8 @@ const CADA_VERSION_MS = 10_000;
 const PASO_MS = 200;
 /** Pasos con la estación ya cargada y sin algún control antes de dejarla con sus botones originales (3 s) */
 const PASOS_INCOMPLETA = 15;
+/** Toque dentro de la estación, que es otra página: PantallasPage lo usa para la pantalla completa */
+export const TOQUE_GAS = 'vertex:toque-gas';
 
 type Fase = 'carga' | 'lista' | 'original' | 'fallo';
 interface Pase { url: string; version: string | number }
@@ -130,6 +132,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
           alUsar: () => { usada.current = true; },
           // Cierra los menús de VERTEX: el clic dentro del 3D no llega a la página
           alPulsar: () => document.dispatchEvent(new MouseEvent('mousedown')),
+          alSoltar: () => window.dispatchEvent(new Event(TOQUE_GAS)),
           alNueva: recargar,
           alCambiar: leer,
         });
@@ -150,6 +153,16 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
         if (r === 'error') setFase('fallo');
         else if (r === 'completa') conectar(true);
         else if (r === 'incompleta' && ++incompletas >= PASOS_INCOMPLETA) conectar(false);
+        return;
+      }
+      // Un teléfono lento tarda en dibujar los rótulos: cuando ya están, la barra pasa a VERTEX
+      if (!p.completo && inspeccionar(marco) === 'completa') {
+        try {
+          p.soltar();
+        } catch {
+          // nada que devolver
+        }
+        conectar(true);
         return;
       }
       if (++paso % 2 === 0) leer();

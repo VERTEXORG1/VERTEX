@@ -5,7 +5,31 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 52.ª) · GLP desplegado desde la base; revisión de Islender en la web
+## Siguiente conversación (31/12/2026, 54.ª) · GLP: revisión de la v89 y del celular acostado
+
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_APERTURA_Y_LIMITES.md`, sección «Resultado» (los datos de planta no se escriben aquí: este repositorio es público).
+**Hecho y desplegado el 30/12 (noche), sin tocar la base:** página v89 y su motor; el cálculo usa la apertura de cada paso y la bomba entre tanques, se corrige con las lecturas, avisa de pases sin anotar y da el límite de presión y el equilibrio.
+- Backend: `calculo.traductor.ts` y `calculo.motor.ts` pasan apertura y bomba al motor; `anotar-gas.ts` acepta `apertura` y `gal` (se copia al servidor con el resto de `apps/backend`).
+- Celular acostado: botones en la fila de «Dashboard», control de movimientos en pequeño con sus vistas, y pantalla completa también al tocar la estación. Si la estación tarda en dibujar, VERTEX se conecta cuando ya está lista (antes se rendía y dejaba los botones originales).
+**Tarea:** lo que Islender encuentre al mirar la v89 en el computador y en el celular.
+**Pendiente:** la lectura de un tanque ya cerrado mientras otro se llena no corrige el cálculo; galones de la cisterna del 29/12.
+**Sin comprobar con sesión:** la barra de botones en el celular real y la pantalla completa de Chrome; sin señal; usuario de solo Ver.
+**Temporal:** `TEMPORAL/anotar_demo` y `TEMPORAL/apertura_glp`; se borran con su «sí».
+
+## (anterior) Siguiente conversación (30/12/2026, 53.ª) · GLP: apertura de válvulas, bomba, 12 psi y equilibrio
+
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_APERTURA_Y_LIMITES.md` (los datos de planta no se escriben aquí: este repositorio es público). El código, solo por rangos, según la lista de ese plan.
+**Tarea:** que el cálculo de GLP use la apertura de cada paso y la bomba entre tanques, se corrija con las lecturas, avise de pases sin anotar y dé el límite de presión hacia la planta y el punto de equilibrio.
+**Hecho** en la 53.ª (ver la 54.ª).
+**Hecho y desplegado el 30/12:** GLP desde la base, `anotar.mjs` en `VERTEX_DEMO`, página v88 y el turno del 30/12 cargado (VERTEX `c551df1`, página `d99f4d8`).
+- `anotar.mjs` entra por SSH y corre `apps/backend/scripts/anotar-gas.ts` en el servidor; destino y clave en `~/.vertex/servidor.json`, fuera de git. `--ensayo` hace todo y lo deshace. Si cambia `anotar-gas.ts`, se copia al servidor.
+- `VERTEX_V2` queda para pruebas: no recibe lo que se anota en la web ni por el chat.
+**Sin comprobar en pantalla:** la v88 con la sesión de Islender (tarjeta sin barras, estado completo, morado, °C y que se borren las 11 pendientes); sin señal; usuario de solo Ver; celular.
+**Datos que solo tiene Islender:** galones de la cisterna del 29/12.
+**Temporal:** `TEMPORAL/anotar_demo` (ensayos y listado del turno); se borra con su «sí».
+**Sin commit:** esta sección y `PLAN_APERTURA_Y_LIMITES.md`; van con el próximo commit.
+
+## (anterior) Siguiente conversación (30/12/2026, 52.ª) · GLP desplegado desde la base; revisión de Islender en la web
 
 **Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Resultado» de los pasos 6, 7 y 8).
 **Hecho y desplegado el 30/12 (pasos 6, 7 y 8):** V110, V111 y procedimientos en `VERTEX_DEMO`; página v87 con su motor; detalle en `docs/OPERACION.md`.

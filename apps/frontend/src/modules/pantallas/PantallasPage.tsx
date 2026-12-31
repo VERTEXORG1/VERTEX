@@ -11,7 +11,7 @@ import { PantallaAdmin } from './admin/PantallaAdmin';
 import { AdminProvider, tituloSub, useAdmin } from './admin/adminContext';
 import { ArbolAdmin } from './admin/ArbolAdmin';
 import { ArbolPlanta, ArbolSoloGas } from './ArbolPlanta';
-import { BarraGas, PantallaGas, useGas } from './PantallaGas';
+import { BarraGas, PantallaGas, TOQUE_GAS, useGas } from './PantallaGas';
 import { CODIGO_PESTANA, PESTANAS } from './pestanas';
 import type { ClavePestana } from './pestanas';
 import { DashCabecera } from './DashCabecera';
@@ -144,11 +144,13 @@ function usePantallaCompleta() {
     vertical.addEventListener('change', alGirar);
     document.addEventListener('fullscreenchange', alCambiar);
     window.addEventListener('click', entrar);
+    window.addEventListener(TOQUE_GAS, entrar);
     return () => {
       acostado.removeEventListener('change', entrar);
       vertical.removeEventListener('change', alGirar);
       document.removeEventListener('fullscreenchange', alCambiar);
       window.removeEventListener('click', entrar);
+      window.removeEventListener(TOQUE_GAS, entrar);
       salir();
     };
   }, []);

@@ -60,7 +60,7 @@ const medio = (v: (number | null)[]) => {
 };
 const copia = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
-const NADA: tr.Estado = { consumen: [], recirculan: [], deT5: [], deCisterna: [], t5DeCisterna: false, equipos: {} };
+const NADA: tr.Estado = { consumen: [], recirculan: [], deT5: [], deCisterna: [], t5DeCisterna: false, galT5: {}, bombas: [], equipos: {} };
 
 export function calcular(motor: Motor, e: Entrada): Salida {
   const salida: Salida = { ajustes: [], calculos: [], actual: null, avisos: [], proyeccion: [], vista: null };
@@ -177,7 +177,7 @@ export function calcular(motor: Motor, e: Entrada): Salida {
     };
     chat = cis.cisternas;
     // El pase que ya estuviera abierto entra enseguida como evento
-    visto = { ...visto, deT5: [], deCisterna: [], t5DeCisterna: false };
+    visto = { ...visto, deT5: [], deCisterna: [], t5DeCisterna: false, galT5: {}, bombas: [] };
   }
 
   const op = (ahora: number) => motor.operar({ dato, clima: e.clima, ahora, chat });
@@ -235,7 +235,7 @@ export function calcular(motor: Motor, e: Entrada): Salida {
           capa_psi: red(x.capa, 1),
           temperatura_c: red(x.T, 1),
           mezcla_propano: red(mezcla ? mezcla[id] : g.tanques[id].mezcla, 1),
-          caudal_gal_h: red(tramo?.pasa?.[id] ?? (id === 'T5' && g.cisterna && !g.cisterna.fin ? g.cisterna.ritmo : null), 1),
+          caudal_gal_h: red(entraA(tramo, id) ?? (id === 'T5' && g.cisterna && !g.cisterna.fin ? g.cisterna.ritmo : null), 1),
           ...enlace(t),
         });
       }
@@ -340,6 +340,13 @@ function vista(o: any, dato: Dato, e: Entrada, g: unknown, l: any): Record<strin
   });
 }
 
+/** gal/h que le entran a un tanque en el tramo, por el desvío y por bomba; null si no hay nada anotado */
+function entraA(tramo: any, id: string): number | null {
+  const bombas = (tramo?.bombea ?? []).filter((b: any) => b.a === id);
+  if (!bombas.length) return tramo?.pasa?.[id] ?? null;
+  return bombas.reduce((s: number, b: any) => s + b.gal, tramo.pasa?.[id] ?? 0);
+}
+
 /** Estado de ahora, avisos y proyección, como en la página. No se guardan. */
 function situacion(motor: Motor, o: any, dato: Dato, e: Entrada, salida: Salida) {
   const { ahora } = e;
@@ -373,8 +380,8 @@ function situacion(motor: Motor, o: any, dato: Dato, e: Entrada, salida: Salida)
   const reloj = (t: number) => motor.reloj(t, ahora);
   // Presión y nivel bajos, como en la página: no cuenta el tanque que se está llenando
   const c = g.tramos.findLast((x: any) => x.cuando <= F[0].cuando + 500) ?? g.tramos[0];
-  const llenando = Object.keys(c.pasa ?? {}).filter((id) => c.pasa[id] > 0);
-  if (g.cisterna && !g.cisterna.fin) llenando.push('T5');
+  const llenando = tr.TANQUES.filter((id) => (entraA(c, id) ?? 0) > 0) as string[];
+  if (g.cisterna && !g.cisterna.fin && !llenando.includes('T5')) llenando.push('T5');
   salida.avisos = [...(motor.bajas?.(c, F, reloj, llenando) ?? []), ...motor.avisos(g, F, reloj)];
   salida.proyeccion = F.filter((f: any) => !f.sinCalculo).map((f: any) => ({ instante: iso(f.cuando), tanques: tanques(f) }));
 }

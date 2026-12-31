@@ -329,6 +329,13 @@
   .menuBtn { height: 40px; }
   .root .hd, .root[data-pestana='dash'] .hd { --altoCaja: 40px; flex-wrap: nowrap; overflow-x: auto; padding: 2px 8px 4px; }
   .hd h1, .ruta { flex: none; white-space: nowrap; }
+  /* gas: los botones del computador en la fila de Dashboard, todos a la vista */
+  .gas .top { gap: 0 4px; }
+  .gas .salir { padding: 0 8px; font-size: 11px; gap: 4px; }
+  .gas .menuBtn { width: 48px; }
+  .tabs.tabsGas { display: grid; gap: 3px; overflow: hidden; }
+  .tabs.tabsGas .tab { flex-direction: row; min-width: 0; padding: 0 2px; font-size: 10px; line-height: 1.1; gap: 2px; white-space: normal; overflow: hidden; }
+  .tabs.tabsGas .cta { min-width: 14px; padding: 1px 3px; font-size: 9.5px; }
   /* se desplaza todo el panel: las señales quedan al final */
   .col { overflow-y: auto; }
   .colsc { flex: none; overflow: visible; }

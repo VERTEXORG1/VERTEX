@@ -93,11 +93,15 @@ const CSS_NUEVA = `
 #vx-nueva svg{width:16px;height:16px;flex:none}
 body>#vx-nueva{position:fixed;left:12px;bottom:12px;z-index:99}`;
 
+/** Celular acostado: el control del computador, en pequeño */
+const ACOSTADO = '(min-width:600px) and (max-height:480px)';
+const ANCHA = `(min-width:900px),${ACOSTADO}`;
+
 const CSS_MARCO = `
 [${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo,[${CAMARA}]{display:none!important}
 #senales{max-width:min(430px,calc(100% - 350px))!important}
-@media(max-width:899px){#senales{max-width:calc(100% - 116px)!important}}
-@media(min-width:900px){
+@media(max-width:899px) and (min-height:481px),(max-width:599px){#senales{max-width:calc(100% - 116px)!important}}
+@media ${ANCHA}{
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:153px!important}
 #n-mandos:has(#vistas){flex-wrap:wrap;width:var(--lado);box-sizing:border-box;justify-content:space-between}
 #n-mandos #vistas{flex:0 0 100%;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px 0 0;border-top:1px solid #d5e0ea;pointer-events:auto}
@@ -114,6 +118,12 @@ body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,120px
 @media(min-width:900px) and (min-height:481px) and (pointer:coarse){
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,152px) + 89px)!important}
 #n-mandos #vistas button{height:36px}}
+@media ${ACOSTADO}{
+body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:164px!important}
+#n-mandos #vistas{grid-template-columns:repeat(4,1fr);gap:3px;padding-top:5px}
+#n-mandos #vistas button{height:23px;font-size:11.5px;padding:0}
+#n-mandos #vistas button[${CAMARA}]{display:block!important;order:1;font-size:11px}#n-mandos #vistas button[${SIN_T1}]{display:none}
+#senales{max-width:calc(100% - 250px)!important}}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 #senales{display:flex;flex-direction:column;overflow:hidden!important}#senales>*{flex:none}#senales>#graves{flex:0 1 auto;min-height:0;overflow:auto}`;
@@ -156,6 +166,8 @@ interface Avisos {
   /** La persona tocó la estación (clic, rueda o tecla) */
   alUsar: () => void;
   alPulsar: () => void;
+  /** Se levantó el dedo o el ratón dentro de la estación: vale como toque para la pantalla completa */
+  alSoltar?: () => void;
   alNueva: () => void;
   /** El tanque se tocó dentro del iframe o se canceló el modo allí */
   alCambiar: () => void;
@@ -179,6 +191,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
 
   const pulsar = () => { avisos.alUsar(); avisos.alPulsar(); };
   const usar = () => avisos.alUsar();
+  const suelta = () => avisos.alSoltar?.();
   /** El lugar también cambia con los botones de movimiento de la maqueta */
   const mirar = (e: Event) => { const b = (e.target as Element | null)?.closest?.('#vistas button'); if (b) lugar = b.textContent || lugar; };
   let modo: Modo | '' = '';
@@ -243,13 +256,14 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   d.addEventListener('keydown', escapar, true);
   d.addEventListener('click', mirar, true);
   d.addEventListener('pointerdown', pulsar, true);
+  d.addEventListener('pointerup', suelta, true);
   d.addEventListener('wheel', usar, { capture: true, passive: true });
   d.addEventListener('keydown', usar, true);
 
   /** Ventana ancha: los tanques y las vistas van al pie del contenedor de la dona; angosta, en su sitio */
   const vistas = d.getElementById('vistas');
   const casa = vistas && { padre: vistas.parentNode!, sigue: vistas.nextSibling };
-  const ancha = d.defaultView?.matchMedia?.('(min-width:900px)');
+  const ancha = d.defaultView?.matchMedia?.(ANCHA);
   const devolver = () => {
     if (!vistas || !casa || vistas.parentNode === casa.padre) return;
     casa.padre.insertBefore(vistas, casa.sigue?.parentNode === casa.padre ? casa.sigue : null);
@@ -353,6 +367,7 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
       d.removeEventListener('pointerup', enLienzo, true);
       d.removeEventListener('keydown', escapar, true);
       d.removeEventListener('pointerdown', pulsar, true);
+      d.removeEventListener('pointerup', suelta, true);
       d.removeEventListener('wheel', usar, true);
       d.removeEventListener('click', mirar, true);
       d.removeEventListener('keydown', usar, true);
