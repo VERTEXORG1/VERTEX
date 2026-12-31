@@ -65,6 +65,10 @@ describe('anotar-gas: evento a llamadas', () => {
     expect(L.map((c) => c.que)).toEqual(['corregirEstado', 'corregirDescargue']);
     expect(L[1].datos).toMatchObject({ galones: 15000, propanoPct: 80, destinos: null, fin: new Date(t) });
   });
+  it('cisterna vacía: guarda la presión sin nivel', () => {
+    const L = x({ tipo: 'cisterna', nivel: 0, psi: 50, termina: true });
+    expect(L.find((c) => c.que === 'lectura')).toMatchObject({ equipo: 'GLP-CIS', datos: { nivelIzq: null, presionPsi: 50 } });
+  });
   it('clave estable: no depende del id ni del orden', () => {
     const k = claveDe({ id: 1, tipo: 'cierre', a: ['T2'] }, t, 'GLP-T2', 'x');
     expect(claveDe({ a: ['T2'], tipo: 'cierre', id: 9, anotado: C }, t, 'GLP-T2', 'x')).toBe(k);

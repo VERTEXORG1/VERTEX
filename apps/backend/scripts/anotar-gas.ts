@@ -163,7 +163,8 @@ export function llamadas(e: Evento, v: Vigente): Llamada[] {
       }
       // la misma hora completa la lectura anterior de la cisterna
       const previa = v.lecturas.find((l) => l.equipo === CISTERNA && l.instante === base);
-      if (e.nivel > 0) lectura(CISTERNA, { nivelIzq: e.nivel, presionPsi: e.psi ?? previa?.presionPsi ?? null }, previa);
+      // vacía: la base no admite nivel 0, pero la presión sí se guarda
+      if (e.nivel > 0 || e.psi != null) lectura(CISTERNA, { nivelIzq: e.nivel > 0 ? e.nivel : previa?.nivelIzq ?? null, presionPsi: e.psi ?? previa?.presionPsi ?? null, estimado: !!e.estimado }, previa);
       if (e.t5 != null && !v.lecturas.some((l) => l.equipo === 'GLP-T5' && l.instante === base) && !v.porLeer?.some((l) => l.instante === base && l.equipo === 'GLP-T5')) lectura('GLP-T5', { nivelIzq: e.t5, soloCompara: true });
       break;
     }
