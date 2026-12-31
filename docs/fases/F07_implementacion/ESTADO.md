@@ -5,21 +5,23 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: lo que diga Islender al verlo en su teléfono
+## Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 
-**Tarea:** lo que Islender encuentre al mirar la v90 en su celular. Debe cerrar la pestaña de VERTEX y abrirla de nuevo.
-**Hecho y desplegado el 31/12, sin tocar la base** (aprobó antes los bocetos `6_boceto_horizontal.png` y `7_boceto_vertical.png`, en `TEMPORAL/celular_glp`):
+**Verificado por Islender en su celular (31/12):** la v90 se ve bien.
+**Tarea:** la que Islender indique; lo del celular queda cerrado.
+**Reloj del Magnatel (31/12, página v91, desplegada):** «Inicio» muestra lo que se leyó en el Magnatel y la aguja parte de ahí, aunque se separe más de 5 puntos del rotogage. El cálculo y el aviso de cierre siguen tomando esa lectura como dudosa (`src/magnatel.js`, parámetro `reloj`).
+**Por revisar en T5:** los dos medidores se separan cada vez más; Islender enviará una lectura nueva con los dos lados del rotogage y su hora, y conviene revisar que las salidas de líquido estén cerradas.
+**Hecho y desplegado el 31/12, sin tocar la base** (con bocetos aprobados antes):
 - Un solo control pequeño (168 × 154) arriba a la derecha, abierto en vertical y en horizontal, con T2 a T5 y las cuatro vistas adentro. Botones de 22 puntos.
 - Los nueve botones: una fila junto a «Dashboard» en horizontal; dos filas en vertical (también a 360 de ancho). Blancos con el tema claro.
 - En vertical, la vista General aleja la cámara para que T5 salga entero, y los cuadros abren debajo del control.
 - Conexión: VERTEX ya no espera los rótulos T1 a T5, que solo existen cuando el 3D dibuja su primer cuadro. La v88 se rendía a los 3 s y no reintentaba.
 - Al girar, el control ya no cambia solo. Lo guardado con el control grande no cuenta (clave nueva `glp-control`).
-**Causa de la captura de las 00:08, sin confirmar:** lo más probable es que el celular aún tuviera el VERTEX anterior; se recarga solo tras un minuto sin tocar.
-**Comprobado en el PC** con la app real, medidas de celular y respuestas simuladas (`TEMPORAL/celular_glp/conexion/cel.mjs`): conexión en vertical, horizontal, al girar y con los rótulos retrasados.
-**Sin comprobar:** el celular real y que Chrome oculte sus barras en horizontal (pide un toque).
+**Causa de las capturas malas, confirmada por Islender:** una pestaña vieja abierta en el celular seguía con el VERTEX anterior. Si algo se ve viejo tras una actualización: cerrar todas las pestañas de VERTEX y abrir una nueva.
+**Comprobado en el PC** con la app real, medidas de celular y respuestas simuladas: conexión en vertical, horizontal, al girar y con los rótulos retrasados.
 **Si los botones de vertical se ven apretados:** Islender propuso meterlos en un menú dentro de «Dashboard».
 **Aparte, sin respuesta de Islender:** que la lectura de un tanque ya cerrado, mientras otro se llena, también corrija el cálculo (`PLAN_APERTURA_Y_LIMITES.md`); galones de la cisterna del 29/12.
-**Temporal:** `TEMPORAL/{celular_glp,apertura_glp,anotar_demo}`; se borran con su «sí».
+**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo}`; se borran con su «sí». `celular_glp` ya se borró.
 
 ## (anterior) Siguiente conversación (31/12/2026, 54.ª) · GLP: revisión de la v89 y del celular acostado
 
