@@ -5,7 +5,23 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 54.ª) · GLP: revisión de la v89 y del celular acostado
+## Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: lo que diga Islender al verlo en su teléfono
+
+**Tarea:** lo que Islender encuentre al mirar la v90 en su celular. Debe cerrar la pestaña de VERTEX y abrirla de nuevo.
+**Hecho y desplegado el 31/12, sin tocar la base** (aprobó antes los bocetos `6_boceto_horizontal.png` y `7_boceto_vertical.png`, en `TEMPORAL/celular_glp`):
+- Un solo control pequeño (168 × 154) arriba a la derecha, abierto en vertical y en horizontal, con T2 a T5 y las cuatro vistas adentro. Botones de 22 puntos.
+- Los nueve botones: una fila junto a «Dashboard» en horizontal; dos filas en vertical (también a 360 de ancho). Blancos con el tema claro.
+- En vertical, la vista General aleja la cámara para que T5 salga entero, y los cuadros abren debajo del control.
+- Conexión: VERTEX ya no espera los rótulos T1 a T5, que solo existen cuando el 3D dibuja su primer cuadro. La v88 se rendía a los 3 s y no reintentaba.
+- Al girar, el control ya no cambia solo. Lo guardado con el control grande no cuenta (clave nueva `glp-control`).
+**Causa de la captura de las 00:08, sin confirmar:** lo más probable es que el celular aún tuviera el VERTEX anterior; se recarga solo tras un minuto sin tocar.
+**Comprobado en el PC** con la app real, medidas de celular y respuestas simuladas (`TEMPORAL/celular_glp/conexion/cel.mjs`): conexión en vertical, horizontal, al girar y con los rótulos retrasados.
+**Sin comprobar:** el celular real y que Chrome oculte sus barras en horizontal (pide un toque).
+**Si los botones de vertical se ven apretados:** Islender propuso meterlos en un menú dentro de «Dashboard».
+**Aparte, sin respuesta de Islender:** que la lectura de un tanque ya cerrado, mientras otro se llena, también corrija el cálculo (`PLAN_APERTURA_Y_LIMITES.md`); galones de la cisterna del 29/12.
+**Temporal:** `TEMPORAL/{celular_glp,apertura_glp,anotar_demo}`; se borran con su «sí».
+
+## (anterior) Siguiente conversación (31/12/2026, 54.ª) · GLP: revisión de la v89 y del celular acostado
 
 **Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_APERTURA_Y_LIMITES.md`, sección «Resultado» (los datos de planta no se escriben aquí: este repositorio es público).
 **Hecho y desplegado el 30/12 (noche), sin tocar la base:** página v89 y su motor; el cálculo usa la apertura de cada paso y la bomba entre tanques, se corrige con las lecturas, avisa de pases sin anotar y da el límite de presión y el equilibrio.

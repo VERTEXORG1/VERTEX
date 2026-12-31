@@ -16,7 +16,7 @@ const IDS_OCULTOS = ['b-resumen', 'b-datos', 'b-todos', 'b-mas', 'b-interior', '
 const VISTAS: string[] = [...CAMARAS, ...TANQUES, ...LUGARES];
 const IDS_NECESARIOS = [...IDS_OCULTOS, 'b-registro', 'resumen', 'arriba', 'vistas', 'senales', 'graves', 'origen', 'cuadros', 'mas', 'panel', 'cerrar', 'descargue', 'f-cerrar', 'n-mandos', 'guias', 'g-menu'];
 const OCULTO = 'data-vertex-oculto';
-/** General, Frente, Arriba y Atrás: al pie de la dona en el computador; en el celular, solo en el árbol */
+/** General, Frente, Arriba y Atrás: al pie de la dona, después de los tanques */
 const CAMARA = 'data-vertex-camara';
 /** T1, fuera de servicio: no va en el contenedor de la dona (usuario, 29/12) */
 const SIN_T1 = 'data-vertex-t1';
@@ -80,7 +80,8 @@ export function inspeccionar(marco: HTMLIFrameElement): 'espera' | 'error' | 'in
     if (!d) return 'error';
     if (d.URL === 'about:blank' || !d.body) return 'espera';
     if (d.contentType.includes('json')) return d.readyState === 'complete' ? 'error' : 'espera';
-    if (IDS_NECESARIOS.every((id) => d.getElementById(id)) && MODOS.every((m) => botonGuia(d, m)) && VISTAS.every((n) => botonVista(d, n)) && TANQUES.every((t) => rotulo(d, t))) return 'completa';
+    // Sin exigir los rótulos: entran con el primer cuadro del 3D, que en un teléfono lento tarda demasiado; leer() los tolera
+    if (IDS_NECESARIOS.every((id) => d.getElementById(id)) && MODOS.every((m) => botonGuia(d, m)) && VISTAS.every((n) => botonVista(d, n))) return 'completa';
     return d.readyState === 'complete' && d.querySelector('button') ? 'incompleta' : 'espera';
   } catch {
     return 'error';
@@ -93,37 +94,27 @@ const CSS_NUEVA = `
 #vx-nueva svg{width:16px;height:16px;flex:none}
 body>#vx-nueva{position:fixed;left:12px;bottom:12px;z-index:99}`;
 
-/** Celular acostado: el control del computador, en pequeño */
-const ACOSTADO = '(min-width:600px) and (max-height:480px)';
-const ANCHA = `(min-width:900px),${ACOSTADO}`;
-
 const CSS_MARCO = `
-[${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo,[${CAMARA}]{display:none!important}
-#senales{max-width:min(430px,calc(100% - 350px))!important}
-@media(max-width:899px) and (min-height:481px),(max-width:599px){#senales{max-width:calc(100% - 116px)!important}}
-@media ${ANCHA}{
-body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:153px!important}
+[${OCULTO}],#guias>span:has([${OCULTO}]),#origen.vivo{display:none!important}
 #n-mandos:has(#vistas){flex-wrap:wrap;width:var(--lado);box-sizing:border-box;justify-content:space-between}
-#n-mandos #vistas{flex:0 0 100%;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px 0 0;border-top:1px solid #d5e0ea;pointer-events:auto}
-#n-mandos #vistas button{height:26px;border:0;border-radius:5px;background:#e8f0f7;color:#1f3864;font-size:12px;font-weight:600}
-#n-mandos #vistas button:hover{background:var(--celeste)}#n-mandos #vistas button.vx-va{background:#1f3864;color:#fff}}
-@media(min-width:900px) and (pointer:coarse){
-body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:197px!important}
-#n-mandos #vistas button{height:36px}}
+#n-mandos #vistas{flex:0 0 100%;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #d5e0ea;pointer-events:auto}
+#n-mandos #vistas button{border:0;background:#e8f0f7;color:#1f3864;font-weight:600}
+#n-mandos #vistas button:hover{background:var(--celeste)}#n-mandos #vistas button.vx-va{background:#1f3864;color:#fff}
+#n-mandos #vistas button[${CAMARA}]{display:block!important;order:1}#n-mandos #vistas button[${SIN_T1}]{display:none}
 @media(min-width:900px) and (min-height:481px){
+#senales{max-width:min(430px,calc(100% - 350px))!important}
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,120px) + 69px)!important}
-#n-mandos #vistas{grid-template-columns:repeat(4,1fr)}
-#n-mandos #vistas button{height:26px;font-size:13px}
-#n-mandos #vistas button[${CAMARA}]{display:block!important;order:1;font-size:12px}#n-mandos #vistas button[${SIN_T1}]{display:none}}
+#n-mandos #vistas{gap:4px;padding:6px 0 0}
+#n-mandos #vistas button{height:26px;border-radius:5px;font-size:13px}
+#n-mandos #vistas button[${CAMARA}]{font-size:12px}}
 @media(min-width:900px) and (min-height:481px) and (pointer:coarse){
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,152px) + 89px)!important}
 #n-mandos #vistas button{height:36px}}
-@media ${ACOSTADO}{
-body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:164px!important}
-#n-mandos #vistas{grid-template-columns:repeat(4,1fr);gap:3px;padding-top:5px}
-#n-mandos #vistas button{height:23px;font-size:11.5px;padding:0}
-#n-mandos #vistas button[${CAMARA}]{display:block!important;order:1;font-size:11px}#n-mandos #vistas button[${SIN_T1}]{display:none}
-#senales{max-width:calc(100% - 250px)!important}}
+@media(max-width:899px),(max-height:480px){
+#senales{max-width:calc(100% - 190px)!important}
+body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:156px!important}
+#n-mandos #vistas{position:static;gap:3px;margin:0;padding:4px 0 0;overflow:visible}
+#n-mandos #vistas button{min-width:0;height:22px;min-height:0;padding:0;border-radius:4px;font-size:9px}}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 #senales{display:flex;flex-direction:column;overflow:hidden!important}#senales>*{flex:none}#senales>#graves{flex:0 1 auto;min-height:0;overflow:auto}`;
@@ -260,22 +251,14 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   d.addEventListener('wheel', usar, { capture: true, passive: true });
   d.addEventListener('keydown', usar, true);
 
-  /** Ventana ancha: los tanques y las vistas van al pie del contenedor de la dona; angosta, en su sitio */
+  /** Los tanques y las vistas van al pie del contenedor de la dona */
   const vistas = d.getElementById('vistas');
   const casa = vistas && { padre: vistas.parentNode!, sigue: vistas.nextSibling };
-  const ancha = d.defaultView?.matchMedia?.(ANCHA);
   const devolver = () => {
     if (!vistas || !casa || vistas.parentNode === casa.padre) return;
     casa.padre.insertBefore(vistas, casa.sigue?.parentNode === casa.padre ? casa.sigue : null);
   };
-  const colocar = () => {
-    if (!ancha?.matches) return devolver();
-    if (vistas) d.getElementById('n-mandos')?.append(vistas);
-  };
-  if (completo) {
-    colocar();
-    ancha?.addEventListener('change', colocar);
-  }
+  if (completo && vistas) d.getElementById('n-mandos')?.append(vistas);
 
   /** Oculta lo conocido; un contenedor solo si no le queda ningún control visible (se repite en cada lectura) */
   function ocultar() {
@@ -360,7 +343,6 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
     botonNueva(visible) { nueva.hidden = !visible; },
     soltar() {
       modo = '';
-      ancha?.removeEventListener('change', colocar);
       devolver();
       todos(d, '.vx-va').forEach((x) => x.classList.remove('vx-va'));
       d.removeEventListener('click', elegirTanque, true);

@@ -330,11 +330,14 @@
   .root .hd, .root[data-pestana='dash'] .hd { --altoCaja: 40px; flex-wrap: nowrap; overflow-x: auto; padding: 2px 8px 4px; }
   .hd h1, .ruta { flex: none; white-space: nowrap; }
   /* gas: los botones del computador en la fila de Dashboard, todos a la vista */
-  .gas .top { gap: 0 4px; }
-  .gas .salir { padding: 0 8px; font-size: 11px; gap: 4px; }
-  .gas .menuBtn { width: 48px; }
-  .tabs.tabsGas { display: grid; gap: 3px; overflow: hidden; }
-  .tabs.tabsGas .tab { flex-direction: row; min-width: 0; padding: 0 2px; font-size: 10px; line-height: 1.1; gap: 2px; white-space: normal; overflow: hidden; }
+  .gas { --cab: 40px; }
+  .root.gas .hamb { width: 28px; height: 32px; margin: 4px 0 0 3px; }
+  .root.gas .top { gap: 0 3px; padding: 0 3px 0 34px; }
+  .root.gas .salir { height: 32px; margin: 4px 0; padding: 0 7px 0 5px; gap: 4px; font-size: 10px; }
+  .gas .menuBtn { width: 30px; height: 32px; padding: 0; }
+  .gas .menuBtn svg + svg { display: none; }
+  .tabs.tabsGas { display: flex; gap: 2px; padding: 4px 0; overflow: hidden; }
+  .tabs.tabsGas .tab { flex: 1 1 auto; height: 32px; padding: 0 3px; gap: 2px; font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
   .tabs.tabsGas .cta { min-width: 14px; padding: 1px 3px; font-size: 9.5px; }
   /* se desplaza todo el panel: las señales quedan al final */
   .col { overflow-y: auto; }
@@ -347,6 +350,19 @@
   .root:not(.gas) .hamb { position: fixed; z-index: 41; top: 0; left: 0; }
   .root.claro { --marcoFijo: #e8eef3; }
   .col { overscroll-behavior: contain; }
+}
+
+/* celular parado: los nueve botones de gas en dos filas, sin deslizar */
+@media (max-width: 767px) and (orientation: portrait), (max-width: 767px) and (min-height: 501px) {
+  .tabs.tabsGas { display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
+  .tabs.tabsGas .tab { flex: 1 1 auto; height: 32px; padding: 0 4px; gap: 3px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+}
+
+/* celular con tema claro: botones de gas blancos; el encendido y las alarmas pendientes, de color */
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) {
+  .root.claro .tabs.tabsGas .tab { background: #fff; border-color: #c3cfdf; color: #1f3864; font-weight: 600; }
+  .root.claro .tabs.tabsGas .tabOn { background: #1f3864; border-color: #1f3864; color: #fff; box-shadow: none; }
+  .root.claro .tabs.tabsGas .tabRojo { background: #c62828; border-color: #c62828; color: #fff; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

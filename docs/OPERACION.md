@@ -90,6 +90,7 @@
 - **30/12/2026 (F07, commit `d5179ec`, push `3911c42..d5179ec`):** GLP desde la base. V110, V111 y 22 archivos de procedimientos en `VERTEX_DEMO`; datos de GLP cargados en una transacción (108 lecturas, 44 estados, 3 descargues); backend y frontend, sin `npm ci`; paquete `index-CjBp2lUJ.js`; `GLP_DIR` con la v87 y `ESTACION_MOTOR.mjs`. `/health` con la base conectada.
   Respaldo previo verificado: `/var/opt/mssql/backup/VERTEX_DEMO-antes-V110-20261230.bak` (1,3 GB). 1.255 rutinas y columnas iguales en PC y servidor; 492 archivos de `apps/` iguales a GitHub. Borrados con «sí»: respaldos de antes de V102, V103 y V106 y las carpetas `glp_anterior_v*`. `VERTEX_REAL` no se tocó.
 - **30/12/2026 (F07, noche):** maqueta v88, su motor y `ESTACION_DATOS.js` (recarga las páginas v87) en `GLP_DIR`; `scripts/anotar-gas.ts` nuevo. Sin reiniciar el servicio ni cambiar la estructura de la base. `VERTEX_REAL` no se tocó.
+- **31/12/2026 (F07):** estación de GLP en el celular y maqueta v90 en `GLP_DIR`. Solo frontend, sin `npm ci`. Backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

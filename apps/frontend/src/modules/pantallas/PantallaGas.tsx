@@ -155,7 +155,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
         else if (r === 'incompleta' && ++incompletas >= PASOS_INCOMPLETA) conectar(false);
         return;
       }
-      // Un teléfono lento tarda en dibujar los rótulos: cuando ya están, la barra pasa a VERTEX
+      // Un teléfono lento tarda en armar la maqueta: cuando sus controles ya están, la barra pasa a VERTEX
       if (!p.completo && inspeccionar(marco) === 'completa') {
         try {
           p.soltar();
