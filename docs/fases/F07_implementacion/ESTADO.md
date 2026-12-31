@@ -14,10 +14,11 @@
 - `anotar.mjs` escribe solo en `VERTEX_DEMO`, la base de la página publicada: entra por SSH y corre `apps/backend/scripts/anotar-gas.ts` en el servidor. Destino y clave en `~/.vertex/servidor.json`, fuera de git. `--ensayo` hace todo y lo deshace. Ya no escribe `ESTACION_DATOS.js`.
 - `VERTEX_V2` queda para pruebas: no recibe lo que se anote en la web ni por el chat.
 - Si cambia `anotar-gas.ts`, hay que copiarlo al servidor (no va en `dist`).
-**Tarea:** que Islender vea la página publicada con su sesión; corregir lo que salga.
+- Página v88 publicada (30/12, noche): temperatura en °C, «Inicio» con la última lectura de cada tanque, rechazos en rojo, estado completo en el encabezado, sin barras al anotar. `anotar.mjs` acepta temperatura, cambio de hora de una lectura y pase por bomba de un tanque a otro.
+- Primera carga real por el chat en `VERTEX_DEMO`: 37 eventos, 42 escrituras. Detalle en el plan de la maqueta.
+**Tarea:** que Islender mire la v88 con su sesión; decidir si el cálculo usa la apertura de cada paso y la bomba de un tanque a otro.
 **Sin comprobar en pantalla:** la página publicada con sesión, sin señal, usuario de solo Ver (en la demo existe uno) y celular.
 **Resuelto:** `graficas.guardar_grafica_mensual` quedó solo en su archivo, con la versión que ya regía; `R__gas.listar_calculos.sql` está en `orden_aplicacion.txt`.
-**Sin comprobar:** una anotación real de `anotar.mjs` en `VERTEX_DEMO`; el ensayo de 12 eventos, de todos los tipos, entró y se deshizo.
 **Temporal:** `TEMPORAL/anotar_demo` (guiones y registros del ensayo); se borra con su «sí».
 **Respaldos:** `VERTEX_V2-V111-20261230.bak` en el PC y en Drive; `VERTEX_DEMO-antes-V110-20261230.bak` en el servidor. Los anteriores y todo `TEMPORAL/` se borraron con su «sí».
 

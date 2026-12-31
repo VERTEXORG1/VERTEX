@@ -22,6 +22,15 @@ describe('anotar-gas: evento a llamadas', () => {
     expect(x(e, vacio({ lecturas: [{ ...previa, nivelIzq: 50 }] }))).toEqual([]);
     expect(() => x(e)).toThrow(/corregir/);
   });
+  it('lectura con temperatura, y corrección que cambia la hora', () => {
+    expect(x({ tipo: 'lectura', real: { T2: [50, 51, 90] }, temp: { T2: 9.5 } })[0].datos.temperaturaC).toBe(9.5);
+    const previa = { id: 7, equipo: 'GLP-T2', instante: t + 24e4, nivelIzq: 50, nivelDer: 51, magnatel: null, presionPsi: 90, temperaturaC: null, estimado: false, soloCompara: false, delOperario: false };
+    const [c] = x({ tipo: 'lectura', corrige: '2026-12-28T10:04', real: { T2: [50, 51, 90] } }, vacio({ lecturas: [previa] }));
+    expect(c).toMatchObject({ que: 'corregirLectura', id: 7 });
+    expect(c.datos.instante.getTime()).toBe(t);
+  });
+  it('pase con la bomba de un tanque a otro', () =>
+    expect(x({ tipo: 'pase', a: ['T3'], desde: 'T2' })[0]).toMatchObject({ equipo: 'GLP-T3', datos: { tipoEvento: 'RECIBE_LIQUIDO', contraparte: 'GLP-T2' } }));
   it('equipo reducido y corrección', () => {
     const e = { tipo: 'equipo', equipo: 'Atomizador 65', estado: 'reducido', pct: 50, m3: 301 };
     expect(x(e)[0]).toMatchObject({ equipo: 'ATOM-65', datos: { estado: 1, consumoM3h: 150.5 } });

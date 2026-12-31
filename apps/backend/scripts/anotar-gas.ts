@@ -49,7 +49,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 const cubre = (x: { inicio: number; fin: number | null }, t: number) => x.inicio <= t && (x.fin === null || x.fin > t);
 const estadoEn = (v: Vigente, equipo: string, t: number) => v.estados.find((x) => x.equipo === equipo && x.estado !== 3 && cubre(x, t));
 const eventoEn = (v: Vigente, equipo: string, tipo: string, t: number) => v.estados.filter((x) => x.equipo === equipo && x.tipoEvento === tipo && cubre(x, t));
-const CAMPOS = ['nivelIzq', 'nivelDer', 'magnatel', 'presionPsi', 'estimado', 'soloCompara', 'delOperario'] as const;
+const CAMPOS = ['nivelIzq', 'nivelDer', 'magnatel', 'presionPsi', 'temperaturaC', 'estimado', 'soloCompara', 'delOperario'] as const;
 
 /** Convierte un evento en llamadas, según lo vigente en la base. No escribe nada. */
 export function llamadas(e: Evento, v: Vigente): Llamada[] {
@@ -82,10 +82,12 @@ export function llamadas(e: Evento, v: Vigente): Llamada[] {
     case 'lectura':
       for (const [id, [izq, der, psi]] of Object.entries<(number | null)[]>(e.real)) {
         const equipo = `GLP-${id}`;
-        const hay = v.lecturas.filter((l) => l.equipo === equipo && l.instante === base);
+        // `corrige` con una hora: la lectura estaba anotada a esa otra
+        const era = typeof e.corrige === 'string' ? horaColombia(e.corrige) : base;
+        const hay = v.lecturas.filter((l) => l.equipo === equipo && l.instante === era);
         const previa = e.corrige ? (hay.find((l) => !l.soloCompara) ?? hay[0]) : undefined;
-        if (e.corrige && !previa) throw new Error(`No hay lectura de ${id} a las ${e.cuando} para corregir.`);
-        lectura(equipo, { nivelIzq: izq, nivelDer: der, presionPsi: psi, magnatel: e.mag?.[id] ?? previa?.magnatel ?? null, temperaturaC: previa?.temperaturaC ?? null,
+        if (e.corrige && !previa) throw new Error(`No hay lectura de ${id} a las ${era === base ? e.cuando : e.corrige} para corregir.`);
+        lectura(equipo, { nivelIzq: izq, nivelDer: der, presionPsi: psi, magnatel: e.mag?.[id] ?? previa?.magnatel ?? null, temperaturaC: e.temp?.[id] ?? previa?.temperaturaC ?? null,
           estimado: !!e.estimado, delOperario: e.origen === 'operario' }, previa);
       }
       break;
@@ -127,7 +129,7 @@ export function llamadas(e: Evento, v: Vigente): Llamada[] {
       break;
     case 'pase': {
       for (const id of TANQUES) termina(`GLP-${id}`, 'RECIRCULA');
-      const contraparte = e.desde === 'cisterna' ? CISTERNA : 'GLP-T5';
+      const contraparte = e.desde === 'cisterna' ? CISTERNA : `GLP-${e.desde ?? 'T5'}`;
       const faltan: string[] = e.a.map((id: string) => `GLP-${id}`).filter((q: string) => !eventoEn(v, q, 'RECIBE_LIQUIDO', t).some((x) => x.contraparte === contraparte));
       if (contraparte !== CISTERNA) for (const q of faltan) nuevo(q, 3, t, { tipoEvento: 'RECIBE_LIQUIDO', contraparte });
       else if (faltan.length) {
