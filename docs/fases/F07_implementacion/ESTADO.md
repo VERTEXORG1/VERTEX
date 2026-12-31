@@ -5,11 +5,16 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 57.ª) · GLP: control del celular 1 cm más pequeño; análisis con expertos en pendiente
+## Siguiente conversación (31/12/2026, 59.ª) · GLP v96 y permiso de gas por usuario
 
-**Hecho y desplegado (31/12, página v92):** el control del celular (dona, tanques y vistas) pasó de 168 × 154 a 130 × 116 en vertical y en horizontal. El computador no cambia. 
-**Hecho y desplegado (31/12, página v93):** tocar por fuera cierra lo abierto y apaga su botón, en celular y computador (un arrastre no cierra; «Por dentro» no se cierra; lo escrito queda en borrador).
-**Hecho y desplegado (31/12, página v95; reemplaza la v93 y la v94), imagen aprobada `IMAGENES_APROBADAS/2026-12-31_celular_fila_arriba_y_calculadora.png`:** en el celular, los contenedores de los tanques miden lo mismo en los dos sentidos (176 × 179 puntos). **Acostado:** «Todos los tanques» los pone en fila arriba y esconde el control; «Anotar lectura» cambia los datos por las casillas y abre la calculadora debajo de ese tanque. **Parado:** dos y dos, con una calculadora común arriba, junto al control. La calculadora (`src/teclado.js` de la maqueta) tiene el ancho de un contenedor; la hora usa el reloj del celular. Con un solo tanque abierto el control sigue a la vista. El computador no cambia. Las propuestas de Arturo y Alfonso (un tanque a toda la pantalla) no se eligieron. Falta que Islender guarde una lectura real desde su celular.
+**Hecho y desplegado (31/12, commit `64e713c`, página v96):**
+- **Celular:** el control mide 176 × 154 con la dona, los botones y las vistas; mismo ancho que los tanques. Un solo tanque anotando a la vez: al abrir otro, el anterior se cierra y lo escrito queda en borrador (también en el computador).
+- **Barra de VERTEX:** fija en la estación y sin pellizco. Causa probable, sin reproducir: la página ampliada con dos dedos. La pantalla completa sigue. Con «Agregar a pantalla de inicio» se abre sin barras ni letrero de Chrome; en Chrome normal, el letrero sigue.
+- **Presión:** «Datos generales», «Resumen» y el manómetro muestran la de la línea antes de la reguladora (la del motor). Las alarmas de V-26 y de 12 psi y la salida siguen con la resta fija de 10 psi (`presion_planta.js`): el 31/12 la diferencia real fue ~5 (45, 45 y 38 en tanques; 38 en la línea) y el 30/12, 10. Falta decidir si se ajusta.
+- **Permiso de Insumos de gas por usuario** (Roles › Por usuario): manda sobre el del rol; sin valor, sigue al rol; si el rol da No, no entra.
+- **Cisterna del 31/12:** anotada de 8:13 a 13:30, 15.981 gal al 91,5 %, 115 psi, 80 % de propano. Se supuso que quedó vacía. Los pases a T2, T3 y T4 no se anotaron (faltan sus horas).
+
+**Por confirmar por Islender en su celular:** que la barra no se pierda y el icono de inicio. Una lectura suya ya se guardó desde la página el 31/12.
 **Tarea:** la que Islender indique.
 
 **PENDIENTE, sin fecha: análisis con tres expertos** (Islender lo aplazó el 31/12; no lanzarlo sin su orden). Solo cálculo e informe corto: no se toca código ni base. Tres agentes Sonnet (200 a 250 mil tokens entre todos), con sus lecturas reales:
@@ -36,9 +41,9 @@
 **Pendiente, sin programar ni aprobar: la estación no abrió en el celular (31/12, 2:23 p. m.).** El servidor respondió bien; `PantallaGas.tsx` se rinde a los 25 s (`ESPERA_ABRIR_MS`), quita el iframe y «Reintentar» empieza de cero, y la página (~1 MB, ~300 KB comprimida) va con `no-store`. Causa probable: señal lenta; no se confirmó, porque nginx no registra `/api/gas/ver/`. Propuesto: avisar a los 25 s sin botar lo descargado, «Reintentar» a los 90 y copia en el celular por versión, con sesión válida.
 
 **Anotado en `VERTEX_DEMO` el 31/12:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m. y sigue activo; el pase a T3 y T4 cerró a las 7:20. Al anotar un cierre, preguntar cómo quedó la bomba.
-**Sin anotar:** la cisterna del 31/12. Faltan hora, nivel, presión, galones y tanques; hasta entonces el cálculo no cuenta ese líquido. Tampoco los galones de la del 29/12.
+**Sin anotar:** los galones de la cisterna del 29/12.
 **Por revisar en T5:** los dos medidores se separan; falta la lectura de 57 con su hora y los dos lados del rotogage.
-**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo}`; se borran con su «sí».
+**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo,tanques_celular,anotar_celular,barra_celular,permiso_gas,cisterna_31}`; se borran con su «sí». Las imágenes aprobadas ya están en `IMAGENES_APROBADAS/`.
 
 ## (anterior) Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 

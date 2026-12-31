@@ -6,6 +6,7 @@
 3. ADMINISTRADOR: todo en EDITAR; no se edita. La pestaña ADMINISTRACION es solo suya.
 4. **Nivel efectivo de una pestaña** = el menor entre el nivel guardado del usuario y el de su área: MANTENIMIENTO (pestaña) depende del área MANTENIMIENTO; todas las demás, del área LINEAS.
 5. Estación de gas: área INSUMOS_GAS, sin pestaña. VER = solo mirar (no anota); EDITAR = como hoy.
+   Desde el 31/12/2026 puede fijarse por usuario (`PUT /api/admin/roles/area-usuario`, cuerpo `{ usuarioId, area, nivel | null }`) y manda sobre el rol; null = como el rol; si el rol da NO, no entra.
 6. Usuario sin LINEAS ni MANTENIMIENTO: el servidor solo le deja las rutas de gas (si tiene INSUMOS_GAS) y sus permisos; el resto 403 (lista blanca).
 7. Suspendido o retirado: 401 aunque tenga la sesión abierta (máx. ~30 s por caché). Cambio de rol o permisos: igual, sin volver a entrar.
 
