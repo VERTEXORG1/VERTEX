@@ -5,16 +5,20 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 52.ª) · GLP desplegado desde la base; sigue `anotar.mjs` en la web
+## Siguiente conversación (30/12/2026, 52.ª) · GLP desplegado desde la base; revisión de Islender en la web
 
 **Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Resultado» de los pasos 6, 7 y 8).
 **Hecho y desplegado el 30/12 (pasos 6, 7 y 8):** V110, V111 y procedimientos en `VERTEX_DEMO`; página v87 con su motor; detalle en `docs/OPERACION.md`.
 - GLP en `VERTEX_V2` y `VERTEX_DEMO`: 108 lecturas, 44 estados y 3 descargues, iguales. Cálculo: 5.752 valores, diferencia máxima 0,04 puntos y 0,4 psi (el clima se trajo a horas distintas).
 - Cisterna del 29/12 cerrada: 14:20 a 20:00, 50 psi, 75 % de propano; faltan los galones.
-**Atención:** desde ahora la página publicada lee `VERTEX_DEMO`, y `anotar.mjs` solo escribe en `VERTEX_V2` del PC: lo que se anote por el chat no sale en la web.
-**Tarea:** decidir con Islender cómo escribe `anotar.mjs` en `VERTEX_DEMO`, y hacerlo.
+- `anotar.mjs` escribe solo en `VERTEX_DEMO`, la base de la página publicada: entra por SSH y corre `apps/backend/scripts/anotar-gas.ts` en el servidor. Destino y clave en `~/.vertex/servidor.json`, fuera de git. `--ensayo` hace todo y lo deshace. Ya no escribe `ESTACION_DATOS.js`.
+- `VERTEX_V2` queda para pruebas: no recibe lo que se anote en la web ni por el chat.
+- Si cambia `anotar-gas.ts`, hay que copiarlo al servidor (no va en `dist`).
+**Tarea:** que Islender vea la página publicada con su sesión; corregir lo que salga.
 **Sin comprobar en pantalla:** la página publicada con sesión, sin señal, usuario de solo Ver (en la demo existe uno) y celular.
-**Pendiente aparte:** `graficas.guardar_grafica_mensual` está en dos archivos; rige el de `R__retencion.listar_compilaciones.sql`, el último en `orden_aplicacion.txt`, y así quedó en el PC y en el servidor. `R__gas.listar_calculos.sql` falta en `orden_aplicacion.txt`.
+**Resuelto:** `graficas.guardar_grafica_mensual` quedó solo en su archivo, con la versión que ya regía; `R__gas.listar_calculos.sql` está en `orden_aplicacion.txt`.
+**Sin comprobar:** una anotación real de `anotar.mjs` en `VERTEX_DEMO`; el ensayo de 12 eventos, de todos los tipos, entró y se deshizo.
+**Temporal:** `TEMPORAL/anotar_demo` (guiones y registros del ensayo); se borra con su «sí».
 **Respaldos:** `VERTEX_V2-V111-20261230.bak` en el PC y en Drive; `VERTEX_DEMO-antes-V110-20261230.bak` en el servidor. Los anteriores y todo `TEMPORAL/` se borraron con su «sí».
 
 ## (anterior) Siguiente conversación (30/12/2026, 51.ª) · GLP: pasar lo anotado a la base (paso 6)

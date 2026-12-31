@@ -168,6 +168,7 @@ R__gas.anular_descargue.sql
 R__gas.guardar_clima_horas.sql
 R__gas.guardar_calculo.sql
 R__gas.leer_datos_calculo.sql
+R__gas.listar_calculos.sql
 R__seguridad.retirar_usuario.sql
 R__sistema.guardar_catalogo_valor.sql
 R__sistema.guardar_parametro.sql

@@ -1,4 +1,4 @@
-/* Guarda en VERTEX_V2 local lo dicho por el chat (lo llama anotar.mjs de la página de GLP; eventos en JSON por stdin). Todo o nada. */
+/* Guarda en VERTEX_DEMO lo dicho por el chat. Corre en el servidor: lo llama por SSH anotar.mjs de la página de GLP (eventos en JSON por stdin). Todo o nada; con --ensayo hace todo y lo deshace. */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import sql from 'mssql';
@@ -205,8 +205,9 @@ async function principal() {
   const eventos: Evento[] = JSON.parse(texto);
   process.loadEnvFile(path.join(__dirname, '../.env'));
   const p = process.env;
-  if (p.DB_NAME !== 'VERTEX_V2') throw new Error(`DB_NAME debe ser VERTEX_V2 (es ${p.DB_NAME}).`);
-  if (!['localhost', '127.0.0.1', '::1', '.', '(local)'].includes((p.DB_SERVER ?? '').split('\\')[0].toLowerCase())) throw new Error('Solo se anota en el servidor local.');
+  const ensayo = process.argv.includes('--ensayo');
+  if (p.DB_NAME !== 'VERTEX_DEMO') throw new Error(`Solo se anota en VERTEX_DEMO, desde el servidor (aquí es ${p.DB_NAME}).`);
+  if (!['localhost', '127.0.0.1', '::1', '.', '(local)'].includes((p.DB_SERVER ?? '').split('\\')[0].toLowerCase())) throw new Error('La base debe estar en la misma máquina.');
   const pool = await sql.connect({ server: p.DB_SERVER!, port: Number(p.DB_PORT), user: p.DB_USER, password: p.DB_PASSWORD, database: p.DB_NAME,
     options: { trustServerCertificate: p.DB_TRUST_SERVER_CERTIFICATE === 'true' } });
   try {
@@ -221,8 +222,8 @@ async function principal() {
       const porLeer = eventos.filter((e) => e.tipo === 'lectura').flatMap((e) => Object.keys(e.real).map((id) => ({ instante: horaColombia(e.cuando), equipo: `GLP-${id}` })));
       let n = 0;
       for (const e of eventos) for (const c of llamadas(e, { ...(await leerVigente()), porLeer })) { await enviar(actor.usuario_id, c); n++; }
-      await tx.commit();
-      console.log(`Base: ${eventos.length} eventos, ${n} escrituras.`);
+      if (ensayo) await tx.rollback(); else await tx.commit();
+      console.log(`${ensayo ? 'ENSAYO, deshecho' : 'VERTEX_DEMO'}: ${eventos.length} eventos, ${n} escrituras.`);
     } catch (err) {
       await tx.rollback().catch(() => {}); // XACT_ABORT puede haberla deshecho ya
       throw err;
