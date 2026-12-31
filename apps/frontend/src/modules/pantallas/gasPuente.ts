@@ -114,7 +114,7 @@ body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,152px
 #senales{max-width:calc(100% - 152px)!important}
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:118px!important}
 #n-mandos #vistas{position:static;gap:3px;margin:0;padding:2px 0 0;overflow:visible}
-#n-mandos #vistas button{min-width:0;height:19px;min-height:0;padding:0;border-radius:4px;font-size:8px;letter-spacing:-.02em}}
+#n-mandos #vistas button{min-width:0;height:19px;min-height:0;padding:0;border-radius:4px;font-size:7.4px;letter-spacing:-.03em}}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 #senales{display:flex;flex-direction:column;overflow:hidden!important}#senales>*{flex:none}#senales>#graves{flex:0 1 auto;min-height:0;overflow:auto}`;
@@ -180,7 +180,8 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
   nueva.onclick = avisos.alNueva;
   (d.getElementById('senales') ?? d.body).append(nueva);
 
-  const pulsar = () => { avisos.alUsar(); avisos.alPulsar(); };
+  let toque = [0, 0];
+  const pulsar = (e: PointerEvent) => { toque = [e.clientX, e.clientY]; avisos.alUsar(); avisos.alPulsar(); };
   const usar = () => avisos.alUsar();
   const suelta = () => avisos.alSoltar?.();
   /** El lugar también cambia con los botones de movimiento de la maqueta */
@@ -219,15 +220,20 @@ export function crearPuente(marco: HTMLIFrameElement, completo: boolean, avisos:
     avisos.alCambiar();
   };
   /** El cuerpo del tanque en el 3D: se ve cuál cambió, se le deja como estaba y empieza su guía. Un arrastre no cambia ninguno */
-  const enLienzo = (e: Event) => {
+  const enLienzo = (e: PointerEvent) => {
     if (!modo || (e.target as Element | null)?.tagName !== 'CANVAS') return;
     const antes = TANQUES.map(elegido);
+    const quieto = Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) <= 10;
     setTimeout(() => {
       // con el panel abierto se tocó otra pieza
       if (!modo || !el('panel').hidden) return;
       const cambiados = TANQUES.filter((t, i) => elegido(t) !== antes[i]);
       const t = cambiados.find(elegido) ?? cambiados[0];
-      if (!t) return;
+      if (!t) {
+        // tocar por fuera, sin arrastrar, apaga «Aislar» o «Recircular»
+        if (quieto) { modo = ''; avisos.alCambiar(); }
+        return;
+      }
       propio = true;
       // si tenía alarma, el primer clic abre el cuadro y el segundo lo cierra
       for (let i = 0; i < 2 && elegido(t) !== antes[TANQUES.indexOf(t)]; i++) rotulo(d, t)?.click();

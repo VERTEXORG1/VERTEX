@@ -7,7 +7,8 @@
 
 ## Siguiente conversación (31/12/2026, 57.ª) · GLP: control del celular 1 cm más pequeño; análisis con expertos en pendiente
 
-**Hecho y desplegado (31/12, página v92):** el control del celular (dona, tanques y vistas) pasó de 168 × 154 a 130 × 116 en vertical y en horizontal. El computador no cambia. Falta que Islender lo vea en su celular.
+**Hecho y desplegado (31/12, página v92):** el control del celular (dona, tanques y vistas) pasó de 168 × 154 a 130 × 116 en vertical y en horizontal. El computador no cambia. 
+**Hecho y desplegado (31/12, página v93), boceto aprobado en `IMAGENES_APROBADAS/`:** celular acostado, los cuadros de los tanques van debajo del control, a todo el ancho y sin desplazar; «Anotar lectura» reemplaza los datos por las casillas y, mientras se escribe, los cuadros suben para que el teclado no las tape. Tocar por fuera cierra lo abierto y apaga su botón, en celular y computador (un arrastre no cierra; «Por dentro» no se cierra; lo escrito queda en borrador). Falta que Islender lo vea en su celular, sobre todo el teclado.
 **Tarea:** la que Islender indique.
 
 **PENDIENTE, sin fecha: análisis con tres expertos** (Islender lo aplazó el 31/12; no lanzarlo sin su orden). Solo cálculo e informe corto: no se toca código ni base. Tres agentes Sonnet (200 a 250 mil tokens entre todos), con sus lecturas reales:
