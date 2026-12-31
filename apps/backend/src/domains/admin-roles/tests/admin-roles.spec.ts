@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app';
 import { ReglaError } from '../../identity/identity.repository';
 
-const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion } = vi.hoisted(() => ({
+const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion, leerNivelesGas, guardarPermisoAreaUsuario } = vi.hoisted(() => ({
+  leerNivelesGas: vi.fn(),
+  guardarPermisoAreaUsuario: vi.fn(),
   guardarPermisoAccion: vi.fn(),
   leerCargaOrdenes: vi.fn(),
   leerAreas: vi.fn(),
@@ -15,7 +17,7 @@ const { leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrd
   leerRolesUsuarios: vi.fn(),
   guardarMatriz: vi.fn(),
 }));
-vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion }));
+vi.mock('../admin-roles.repository', () => ({ leerMatriz, leerPestanas, leerRolesUsuarios, guardarMatriz, leerCargaOrdenes, leerAreas, leerRoles, guardarMatrizRol, guardarPermisoAccion, leerNivelesGas, guardarPermisoAreaUsuario }));
 vi.mock('../../identity/identity.service', async (orig) => ({
   ...(await orig<object>()),
   verificarPasswordPropia: vi.fn(async (_id: string, password: string) => {
@@ -50,6 +52,12 @@ beforeEach(() => {
   guardarMatriz.mockReset().mockResolvedValue(undefined);
   guardarMatrizRol.mockReset().mockResolvedValue(undefined);
   guardarPermisoAccion.mockReset().mockResolvedValue(undefined);
+  guardarPermisoAreaUsuario.mockReset().mockResolvedValue(undefined);
+  leerNivelesGas.mockReset().mockResolvedValue([
+    { usuario_id: TEC_ID, propio: false, nivel: 'VER' },
+    { usuario_id: TEC_ID, propio: false, nivel: 'EDITAR' },
+    { usuario_id: TEC_ID, propio: true, nivel: 'VER' },
+  ]);
   leerCargaOrdenes.mockReset().mockResolvedValue([{ usuario_id: TEC_ID }]);
   leerAreas.mockReset().mockResolvedValue([
     { codigo: 'LINEAS', nombre: 'Líneas', orden: 1 },
@@ -80,8 +88,8 @@ describe('GET /api/admin/roles', () => {
       { codigo: 'PLANTA', nombre: 'Planta', orden: 2 },
     ]);
     expect(r.body.filas).toEqual([
-      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' } },
-      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'VER', PLANTA: 'NO' } },
+      { usuarioId: ADMIN_ID, username: 'adm', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PLANTA: 'EDITAR' }, gas: { propio: null, rol: 'EDITAR' } },
+      { usuarioId: TEC_ID, username: 'tec.l2', rolBase: 'AUDITOR', esAdmin: false, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'VER', PLANTA: 'NO' }, gas: { propio: 'VER', rol: 'EDITAR' } },
     ]);
     expect(r.body.roles).toEqual([
       { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, areas: { LINEAS: 'EDITAR', MANTENIMIENTO: 'EDITAR' } },
@@ -190,5 +198,30 @@ describe('PUT /api/admin/roles/accion', () => {
     const b = await put({ usuarioId: TEC_ID, accion: 'CARGAR_ORDENES_MANT', permitido: false, password_actual: 'clave-ok' });
     expect(b.status).toBe(200);
     expect(guardarPermisoAccion).toHaveBeenLastCalledWith(ADMIN_ID, null, TEC_ID, 'CARGAR_ORDENES_MANT', false, expect.anything());
+  });
+});
+
+describe('PUT /api/admin/roles/area-usuario', () => {
+  const put = (body: unknown, rol = ['ADMINISTRADOR']) => request(app).put('/api/admin/roles/area-usuario').set(auth(rol)).send(body as object);
+  const gas = { usuarioId: TEC_ID, area: 'INSUMOS_GAS', nivel: 'VER' };
+
+  it('401, 403 y 400 con usuario, área o nivel malos o ausentes (sin llamar al SP)', async () => {
+    expect((await request(app).put('/api/admin/roles/area-usuario').send(gas)).status).toBe(401);
+    expect((await put(gas, ['TECNICO'])).status).toBe(403);
+    expect((await put({ ...gas, usuarioId: 'no-uuid' })).status).toBe(400);
+    expect((await put({ ...gas, area: 'LINEAS' })).status).toBe(400);
+    expect((await put({ ...gas, nivel: 'TODO' })).status).toBe(400);
+    expect((await put({ ...gas, nivel: undefined })).status).toBe(400);
+    expect(guardarPermisoAreaUsuario).not.toHaveBeenCalled();
+  });
+
+  it('guarda sin pedir clave, admite null (seguir al rol) y devuelve el GET completo con gas', async () => {
+    const a = await put(gas);
+    expect(a.status).toBe(200);
+    expect(guardarPermisoAreaUsuario).toHaveBeenCalledWith(ADMIN_ID, TEC_ID, 'INSUMOS_GAS', 'VER', expect.anything());
+    expect(a.body.filas[1].gas).toEqual({ propio: 'VER', rol: 'EDITAR' });
+    expect((await put({ ...gas, nivel: null })).status).toBe(200);
+    expect(guardarPermisoAreaUsuario).toHaveBeenLastCalledWith(ADMIN_ID, TEC_ID, 'INSUMOS_GAS', null, expect.anything());
+    expect(guardarMatriz).not.toHaveBeenCalled();
   });
 });

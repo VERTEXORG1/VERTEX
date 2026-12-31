@@ -122,6 +122,8 @@ function usePantallaCompleta() {
   useEffect(() => {
     const raiz = document.documentElement;
     if (typeof window.matchMedia !== 'function' || !raiz.requestFullscreen) return;
+    // abierto desde el icono no hay barras de Chrome que esconder, y así no sale su aviso
+    if (window.matchMedia('(display-mode: standalone)').matches) return;
     const acostado = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
     const vertical = window.matchMedia('(orientation: portrait)');
     let salio = false;
@@ -156,6 +158,17 @@ function usePantallaCompleta() {
   }, []);
 }
 
+/** En gas el 3D se queda con los gestos: una página ampliada no se podría reducir y la barra se pierde */
+function useSinAmpliar(activo: boolean) {
+  useEffect(() => {
+    const meta = activo ? document.querySelector('meta[name="viewport"]') : null;
+    if (!meta) return;
+    const antes = meta.getAttribute('content') ?? '';
+    meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+    return () => meta.setAttribute('content', antes);
+  }, [activo]);
+}
+
 /** La pestaña activa se lleva a la vista cuando la fila se desliza */
 function useActivaALaVista(clave: string) {
   const barra = useRef<HTMLElement>(null);
@@ -169,6 +182,7 @@ function useActivaALaVista(clave: string) {
 /** Usuario que solo puede ver la estación de GLP: el mismo marco de gas, abierto al entrar y sin salida */
 function PantallaSoloGas({ onLogout, soloMirar }: { onLogout: () => void; soloMirar: boolean }) {
   const gas = useGas(true, soloMirar);
+  useSinAmpliar(true);
   const sesion = leerSesion();
   const claro = useTema() === 'claro';
   const cajon = useCajon();
@@ -374,6 +388,7 @@ function PantallasInterior({ onLogout, sinFecha }: PantallasProps & { sinFecha: 
   const enGraf = pestana === 'graf';
   const cajon = useCajon();
   const barra = useActivaALaVista(gas.abierto ? 'gas' : pestana);
+  useSinAmpliar(gas.abierto);
   const { sub: subAdmin, abrir: abrirAdmin } = useAdmin();
   useEffect(() => {
     if (enAdmin) abrirAdmin();

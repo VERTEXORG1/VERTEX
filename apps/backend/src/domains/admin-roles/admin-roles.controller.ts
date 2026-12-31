@@ -33,3 +33,11 @@ export async function putAccion(req: Request, res: Response) {
     responderError(res, err, 'guardar acción');
   }
 }
+
+export async function putAreaUsuario(req: Request, res: Response) {
+  try {
+    res.json(await svc.guardarAreaUsuario(req.usuario!.userId, req.body, ipDe(req)));
+  } catch (err) {
+    responderError(res, err, 'guardar área de usuario');
+  }
+}

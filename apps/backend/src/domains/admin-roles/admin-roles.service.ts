@@ -1,7 +1,7 @@
 import { ReglaError } from '../identity/identity.repository';
 import { vaciarCachePermisos } from '../../shared/permisos';
-import { ACCIONES_PERMITIDAS } from './admin-roles.types';
-import type { FilaPermisos, FilaRol, GuardarAccion, GuardarAreasRol, GuardarPermisos, NivelPestana, RespuestaRoles } from './admin-roles.types';
+import { ACCIONES_PERMITIDAS, AREAS_POR_USUARIO } from './admin-roles.types';
+import type { FilaPermisos, FilaRol, GuardarAccion, GuardarAreaUsuario, GuardarAreasRol, GuardarPermisos, NivelPestana, RespuestaRoles } from './admin-roles.types';
 import * as repo from './admin-roles.repository';
 
 const NIVELES: readonly string[] = ['NO', 'VER', 'EDITAR'];
@@ -13,8 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** GET /api/admin/roles → áreas, pestañas, roles (áreas) y una fila por usuario activo (niveles GUARDADOS; sin fila → 'NO'; admin todo 'EDITAR') */
 export async function listarRoles(): Promise<RespuestaRoles> {
-  const [matriz, pestanas, roles, carga, rolesCat, areas] = await Promise.all([
-    repo.leerMatriz(), repo.leerPestanas(), repo.leerRolesUsuarios(), repo.leerCargaOrdenes(), repo.leerRoles(), repo.leerAreas(),
+  const [matriz, pestanas, roles, carga, rolesCat, areas, gas] = await Promise.all([
+    repo.leerMatriz(), repo.leerPestanas(), repo.leerRolesUsuarios(), repo.leerCargaOrdenes(), repo.leerRoles(), repo.leerAreas(), repo.leerNivelesGas(),
   ]);
   const cargaDe = new Set(carga.map((c) => String(c.usuario_id).toLowerCase()));
 
@@ -24,6 +24,15 @@ export async function listarRoles(): Promise<RespuestaRoles> {
     const l = rolesDe.get(id) ?? [];
     l.push({ rol: String(r.rol), verCostos: Boolean(r.ver_costos) });
     rolesDe.set(id, l);
+  }
+
+  const gasPropio = new Map<string, NivelPestana>();
+  const gasRol = new Map<string, NivelPestana>();
+  for (const g of gas) {
+    const id = String(g.usuario_id).toLowerCase();
+    const nivel = aNivel(g.nivel);
+    if (g.propio) gasPropio.set(id, nivel);
+    else if (NIVELES.indexOf(nivel) > NIVELES.indexOf(gasRol.get(id) ?? 'NO')) gasRol.set(id, nivel);
   }
 
   const filas = new Map<string, FilaPermisos>();
@@ -42,6 +51,9 @@ export async function listarRoles(): Promise<RespuestaRoles> {
         verCostos: esAdmin || rs.some((x) => x.verCostos),
         cargarOrdenes: esAdmin || cargaDe.has(usuarioId.toLowerCase()),
         niveles: {},
+        gas: esAdmin
+          ? { propio: null, rol: 'EDITAR' }
+          : { propio: gasPropio.get(usuarioId.toLowerCase()) ?? null, rol: gasRol.get(usuarioId.toLowerCase()) ?? 'NO' },
       };
       filas.set(usuarioId, f);
     }
@@ -139,6 +151,29 @@ export async function guardarAccion(actorId: string, cuerpo: unknown, ip: string
   const a = validarAccion(cuerpo);
   try {
     await repo.guardarPermisoAccion(actorId, a.rolCodigo ?? null, a.usuarioId ?? null, a.accion, a.permitido, ip);
+  } finally {
+    vaciarCachePermisos();
+  }
+  return listarRoles();
+}
+
+/** Valida el cuerpo del PUT del área por usuario: usuario, área de la lista blanca y nivel (null = seguir al rol); lanza ReglaError 400 */
+export function validarAreaUsuario(cuerpo: unknown): GuardarAreaUsuario {
+  const c = (cuerpo ?? {}) as { usuarioId?: unknown; area?: unknown; nivel?: unknown };
+  const usuarioId = typeof c.usuarioId === 'string' ? c.usuarioId.trim() : '';
+  if (!UUID.test(usuarioId)) throw new ReglaError(400, 'El identificador del usuario no es válido.');
+  const area = typeof c.area === 'string' ? c.area.trim().toUpperCase() : '';
+  if (!(AREAS_POR_USUARIO as readonly string[]).includes(area)) throw new ReglaError(400, 'El área no es válida.');
+  const nivel = typeof c.nivel === 'string' ? c.nivel.trim().toUpperCase() : c.nivel;
+  if (nivel !== null && !(typeof nivel === 'string' && NIVELES.includes(nivel))) throw new ReglaError(400, 'El nivel debe ser NO, VER, EDITAR o seguir al rol.');
+  return { usuarioId, area: area as GuardarAreaUsuario['area'], nivel: nivel as NivelPestana | null };
+}
+
+/** PUT /api/admin/roles/area-usuario → guarda el nivel del área para un usuario y devuelve el GET completo */
+export async function guardarAreaUsuario(actorId: string, cuerpo: unknown, ip: string | null): Promise<RespuestaRoles> {
+  const a = validarAreaUsuario(cuerpo);
+  try {
+    await repo.guardarPermisoAreaUsuario(actorId, a.usuarioId, a.area, a.nivel, ip);
   } finally {
     vaciarCachePermisos();
   }

@@ -111,10 +111,11 @@ body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,120px
 body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:calc(var(--dona,152px) + 89px)!important}
 #n-mandos #vistas button{height:36px}}
 @media(max-width:899px),(max-height:480px){
-#senales{max-width:calc(100% - 152px)!important}
-body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:118px!important}
-#n-mandos #vistas{position:static;gap:3px;margin:0;padding:2px 0 0;overflow:visible}
-#n-mandos #vistas button{min-width:0;height:19px;min-height:0;padding:0;border-radius:4px;font-size:7.4px;letter-spacing:-.03em}}
+#senales{max-width:calc(100% - 198px)!important}
+body:has(#n-mandos #vistas):not(:has(#nave.cerrada)){--nav:156px!important}
+#n-mandos:has(#vistas){height:154px;align-content:space-between}
+#n-mandos #vistas{position:static;gap:4px;margin:0;padding:4px 0 0;overflow:visible}
+#n-mandos #vistas button{min-width:0;height:28px;min-height:0;padding:0;border-radius:5px;font-size:10px;letter-spacing:-.03em}}
 html.ambar #origen{background:#ffb547;color:#1b1200}
 html.ambar #b-volver{background:#fff;color:#1b1200;border:1px solid #935700}
 #senales{display:flex;flex-direction:column;overflow:hidden!important}#senales>*{flex:none}#senales>#graves{flex:0 1 auto;min-height:0;overflow:auto}`;

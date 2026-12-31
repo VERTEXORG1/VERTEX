@@ -42,8 +42,8 @@ const ROLES_RESP = {
   areas: [{ codigo: 'LINEAS', nombre: 'Líneas de esmaltado', orden: 1 }, { codigo: 'INSUMOS_GAS', nombre: 'Insumos de gas', orden: 2 }],
   pestanas: [{ codigo: 'DASHBOARD', nombre: 'Dashboard', orden: 1 }, { codigo: 'PRODUCCION', nombre: 'Producción', orden: 2 }, { codigo: 'ADMINISTRACION', nombre: 'Administración', orden: 3 }],
   filas: [
-    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' } },
-    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' } },
+    { usuarioId: 'u1', username: 'admin.demo', rolBase: 'ADMINISTRADOR', esAdmin: true, verCostos: true, cargarOrdenes: true, niveles: { DASHBOARD: 'EDITAR', PRODUCCION: 'EDITAR', ADMINISTRACION: 'EDITAR' }, gas: { propio: null, rol: 'EDITAR' } },
+    { usuarioId: 'u2', username: 'tec.l2', rolBase: 'TECNICO', esAdmin: false, verCostos: false, cargarOrdenes: false, niveles: { DASHBOARD: 'VER', PRODUCCION: 'VER', ADMINISTRACION: 'NO' }, gas: { propio: null, rol: 'VER' } },
   ],
   roles: [
     { codigo: 'ADMINISTRADOR', nombre: 'Administrador', esAdmin: true, verCostos: true, cargarOrdenes: true, areas: { LINEAS: 'EDITAR', INSUMOS_GAS: 'EDITAR' } },
@@ -344,6 +344,34 @@ describe('utilidades', () => {
       const { motivo, matriz } = puts()[0][1].body;
       expect(motivo).toBe('tec.l2: atajo «Solo Producción»');
       expect(matriz).toEqual([{ pestana: 'DASHBOARD', nivel: 'NO' }, { pestana: 'PRODUCCION', nivel: 'EDITAR' }, { pestana: 'ADMINISTRACION', nivel: 'NO' }]);
+    });
+
+    it('«Insumos de gas» por usuario: guarda «Editar» y vuelve a «Como el rol»', async () => {
+      await abrirRoles();
+      const gas = () => screen.getByLabelText('tec.l2 Insumos de gas') as HTMLSelectElement;
+      expect(gas().value).toBe('');
+      expect(gas().options[0].text).toBe('Como el rol (Ver)');
+      const conPropio = { ...ROLES_RESP, filas: ROLES_RESP.filas.map((f) => (f.usuarioId === 'u2' ? { ...f, gas: { propio: 'EDITAR', rol: 'VER' } } : f)) };
+      llamar.mockImplementationOnce(async () => conPropio);
+      fireEvent.change(gas(), { target: { value: 'EDITAR' } });
+      await waitFor(() => expect(gas().disabled).toBe(false));
+      expect(gas().value).toBe('EDITAR');
+      expect(puts()[0][0]).toBe('/api/admin/roles/area-usuario');
+      expect(puts()[0][1].body).toEqual({ usuarioId: 'u2', area: 'INSUMOS_GAS', nivel: 'EDITAR' });
+      llamar.mockImplementationOnce(async () => ROLES_RESP);
+      fireEvent.change(gas(), { target: { value: '' } });
+      await waitFor(() => expect(puts()).toHaveLength(2));
+      expect(puts()[1][1].body).toEqual({ usuarioId: 'u2', area: 'INSUMOS_GAS', nivel: null });
+    });
+
+    it('«Insumos de gas» queda deshabilitado cuando el rol da No', async () => {
+      const previa = llamar.getMockImplementation()!;
+      const sinArea = { ...ROLES_RESP, filas: ROLES_RESP.filas.map((f) => (f.esAdmin ? f : { ...f, gas: { propio: null, rol: 'NO' } })) };
+      llamar.mockImplementation(async (...x: Parameters<typeof previa>) => (x[0] === '/api/admin/roles' ? sinArea : previa(...x)));
+      await abrirRoles();
+      const gas = screen.getByLabelText('tec.l2 Insumos de gas') as HTMLSelectElement;
+      expect(gas.disabled).toBe(true);
+      expect(gas.value).toBe('NO');
     });
 
     it('si el PUT falla avisa y vuelve al estado del servidor', async () => {

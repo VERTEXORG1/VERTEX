@@ -309,6 +309,8 @@
   .hd h1 { font-size: 16px; }
   .main { grid-column: 1; grid-row: 3; }
   .gas .main { grid-row: 2 / 4; padding: 4px 6px 6px; }
+  /* gas fijo a la pantalla y sin pellizco: la barra de arriba no se puede perder */
+  .root.gas { position: fixed; inset: 0; height: auto; overflow: clip; touch-action: pan-x pan-y; }
 
   /* panel lateral: cerrado queda oculto y no recibe foco */
   .col { position: fixed; z-index: 40; top: var(--cab); bottom: 0; left: 0; width: min(300px, 86vw); visibility: hidden; transform: translateX(-100%); }

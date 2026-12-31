@@ -66,6 +66,23 @@ export const leerRoles = (): Promise<Fila[]> =>
     WHERE r.activo = 1
     ORDER BY r.nombre`);
 
+/** Nivel del área INSUMOS_GAS por usuario activo: filas propias (propio = 1) y las de sus roles activos (propio = 0) */
+export const leerNivelesGas = (): Promise<Fila[]> =>
+  ejecutarConsulta(`
+    SELECT u.usuario_id, CAST(1 AS BIT) AS propio, p.nivel
+    FROM seguridad.Usuarios u
+    JOIN seguridad.Permisos p ON p.usuario_id = u.usuario_id
+    JOIN planta.Secciones s ON s.seccion_id = p.seccion_id AND s.codigo = 'INSUMOS_GAS' AND s.activa = 1
+    WHERE u.activo = 1
+    UNION ALL
+    SELECT u.usuario_id, CAST(0 AS BIT) AS propio, p.nivel
+    FROM seguridad.Usuarios u
+    JOIN seguridad.UsuarioRoles ur ON ur.usuario_id = u.usuario_id
+    JOIN seguridad.Roles r ON r.rol_id = ur.rol_id AND r.activo = 1
+    JOIN seguridad.Permisos p ON p.rol_id = r.rol_id
+    JOIN planta.Secciones s ON s.seccion_id = p.seccion_id AND s.codigo = 'INSUMOS_GAS' AND s.activa = 1
+    WHERE u.activo = 1`);
+
 export const guardarMatrizRol = async (
   actorId: string,
   rolCodigo: string,
@@ -96,5 +113,21 @@ export const guardarPermisoAccion = async (
     ['usuario_id', sql.UniqueIdentifier, usuarioId],
     ['accion', sql.VarChar(50), accion],
     ['permitido', sql.Bit, permitido],
+  ]);
+};
+
+/** seguridad.guardar_permiso_area_usuario: nivel del área para un usuario; NULL = seguir al rol */
+export const guardarPermisoAreaUsuario = async (
+  actorId: string,
+  usuarioId: string,
+  area: string,
+  nivel: string | null,
+  ip: string | null,
+): Promise<void> => {
+  await ejecutarSp('seguridad.guardar_permiso_area_usuario', [
+    ...escritura(actorId, ip),
+    ['usuario_id', sql.UniqueIdentifier, usuarioId],
+    ['area', sql.VarChar(30), area],
+    ['nivel', sql.VarChar(6), nivel],
   ]);
 };

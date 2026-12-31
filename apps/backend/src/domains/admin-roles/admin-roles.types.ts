@@ -1,5 +1,6 @@
 /**
  * Administración › Roles (contrato V105: docs/fases/F07_implementacion/CONTRATO_PERMISOS_AREAS.md). Solo ADMINISTRADOR.
+ * PUT /roles/area-usuario (nivel de INSUMOS_GAS por usuario) → RespuestaRoles.
  * GET /api/admin/roles → RespuestaRoles. PUT /roles/rol/:codigo (áreas del rol) y PUT /roles/:usuarioId (pestañas del usuario) → RespuestaRoles.
  * El motivo (≥ 10 caracteres, lo exige el SP) lo arma el frontend.
  */
@@ -22,6 +23,8 @@ export interface FilaPermisos {
   cargarOrdenes: boolean;          // columna «Cargar órdenes»: seguridad.tiene_accion(usuario, 'CARGAR_ORDENES_MANT')
   /** Nivel GUARDADO del usuario por pestaña (no el efectivo) */
   niveles: Record<string, NivelPestana>;
+  /** Área INSUMOS_GAS: propio = nivel guardado del usuario (null = sigue al rol; manda sobre el rol); rol = el mayor de sus roles activos */
+  gas: { propio: NivelPestana | null; rol: NivelPestana };
 }
 
 /** Un rol activo con su nivel por área (sin fila = 'NO') */
@@ -62,4 +65,15 @@ export interface GuardarAccion {
   usuarioId?: string;
   accion: AccionPermiso;
   permitido: boolean;
+}
+
+/** Áreas con nivel por usuario (lista blanca de PUT /api/admin/roles/area-usuario) */
+export const AREAS_POR_USUARIO = ['INSUMOS_GAS'] as const;
+export type AreaPorUsuario = (typeof AREAS_POR_USUARIO)[number];
+
+/** Cuerpo de PUT /api/admin/roles/area-usuario; nivel null = seguir al rol */
+export interface GuardarAreaUsuario {
+  usuarioId: string;
+  area: AreaPorUsuario;
+  nivel: NivelPestana | null;
 }

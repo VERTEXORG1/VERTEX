@@ -35,6 +35,8 @@ export interface FilaPermisos {
   verCostos: boolean;              // columna «Pesos»: ● si true, 🔒 si false
   cargarOrdenes: boolean;          // columna «Cargar órdenes»: acción CARGAR_ORDENES_MANT (admin = true)
   niveles: Record<string, NivelPestana>; // clave = PestanaCatalogo.codigo; nivel GUARDADO del usuario (sin fila = 'NO')
+  /** Insumos de gas por usuario: propio null = sigue al rol; el valor del usuario manda sobre el del rol */
+  gas: { propio: NivelPestana | null; rol: NivelPestana };
 }
 
 /** Área del árbol (planta.Secciones activas) */
@@ -71,6 +73,13 @@ export interface GuardarPermisos {
 export interface GuardarAreas {
   matriz: { area: string; nivel: NivelPestana }[];
   motivo: string;
+}
+
+/** PUT /api/admin/roles/area-usuario → RespuestaRoles. nivel null = vuelve a seguir al rol. */
+export interface GuardarAreaUsuario {
+  usuarioId: string;
+  area: 'INSUMOS_GAS';
+  nivel: NivelPestana | null;
 }
 
 /** Atajos del boceto (línea 3421), en códigos de la base */

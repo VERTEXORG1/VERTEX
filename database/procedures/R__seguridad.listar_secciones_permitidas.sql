@@ -6,7 +6,7 @@ GO
 -- R__seguridad.listar_secciones_permitidas.sql  (F07, esquema nuevo v2; requiere V073 seguridad.Permisos)
 -- Dice que secciones (areas) puede ver un usuario. Solo lectura.
 --   @usuario_id obligatorio; @seccion_codigo NULL = devuelve todas las secciones activas, o una sola.
---   V105: el area la da el ROL (seguridad.nivel_area >= VER); las filas de seccion del usuario ya no cuentan.
+--   V105: el area la da el ROL (seguridad.nivel_area >= VER); las filas de seccion del usuario solo cuentan en INSUMOS_GAS (ver nivel_area).
 --   motivo: USUARIO_NO_VALIDO, ADMIN, ROL o SIN_PERMISO.
 -- Devuelve por seccion: seccion_id, codigo, nombre, puede_ver (bit), motivo.
 -- Re-ejecutable (CREATE OR ALTER). Solo se crea en VERTEX_V2.

@@ -142,6 +142,7 @@ R__retencion.registrar_copia_archivo.sql
 R__seguridad.cambiar_contrasena.sql
 R__seguridad.crear_usuario.sql
 R__seguridad.guardar_permiso_accion.sql
+R__seguridad.guardar_permiso_area_usuario.sql
 R__seguridad.guardar_permisos_pestana.sql
 R__seguridad.guardar_permisos_rol.sql
 R__seguridad.guardar_rol.sql

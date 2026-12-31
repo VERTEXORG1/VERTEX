@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ATAJOS } from '../../../contracts/roles';
-import type { AreaCatalogo, GuardarAccion, GuardarAreas, GuardarPermisos, NivelPestana, PestanaCatalogo, RespuestaRoles } from '../../../contracts/roles';
+import type { AreaCatalogo, FilaPermisos, GuardarAccion, GuardarAreas, GuardarPermisos, NivelPestana, PestanaCatalogo, RespuestaRoles } from '../../../contracts/roles';
 import { ReauthModal } from '../../auth/ReauthModal';
-import { fetchRoles, guardarAccionRol, guardarRoles, guardarRolesRol } from './pantallaAdmin.service';
+import { fetchRoles, guardarAccionRol, guardarAreaUsuario, guardarRoles, guardarRolesRol } from './pantallaAdmin.service';
 import a from './admin.module.css';
 
 /** Mismo orden que el árbol; un área nueva sale al final */
@@ -23,6 +23,7 @@ interface FilaVista {
   cargarOrdenes: boolean;
   niveles: Record<string, NivelPestana>;
   esRol: boolean;
+  gas?: FilaPermisos['gas'];
 }
 
 /** Subvista Roles (boceto rolesMatriz): áreas del árbol por rol y pestañas por usuario; cada cambio se guarda al instante */
@@ -55,6 +56,31 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     void guardar(() => guardarRoles(usuarioId, cuerpo));
   }
 
+  function cambiarGas(usuarioId: string, nivel: NivelPestana | null) {
+    void guardar(() => guardarAreaUsuario({ usuarioId, area: 'INSUMOS_GAS', nivel }));
+  }
+
+  /** Columna «Insumos de gas» (solo por usuario): '' = como el rol; el color es el del nivel que aplica */
+  function celdaGas(f: FilaVista, gas: FilaPermisos['gas']) {
+    const sinArea = !f.esAdmin && gas.rol === 'NO';
+    const valor = f.esAdmin ? 'EDITAR' : sinArea ? 'NO' : (gas.propio ?? '');
+    const aplica: NivelPestana = valor === '' ? gas.rol : valor;
+    return (
+      <td>
+        <select
+          className={`${a.selR} ${CLASE[aplica]}`}
+          aria-label={`${f.titulo} Insumos de gas`}
+          value={valor}
+          disabled={f.esAdmin || sinArea || ocupado}
+          onChange={(e) => cambiarGas(f.clave, (e.target.value || null) as NivelPestana | null)}
+        >
+          <option value="">Como el rol ({TEXTO[gas.rol]})</option>
+          {(['NO', 'VER', 'EDITAR'] as NivelPestana[]).map((v) => <option key={v} value={v}>{TEXTO[v]}</option>)}
+        </select>
+      </td>
+    );
+  }
+
   function cambiarRol(rol: string, codigo: string, nivel: NivelPestana) {
     const p = d.areas.find((x) => x.codigo === codigo);
     if (!p) return;
@@ -82,11 +108,12 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
   }
 
   function tabla(filas: FilaVista[], cabecera: string, columnas: (AreaCatalogo | PestanaCatalogo)[], onCambio: (clave: string, codigo: string, nivel: NivelPestana) => void) {
+    const conGas = filas.some((f) => f.gas);
     return (
       <div className={a.lista}>
         <table className={`${a.tabla} ${a.matriz}`}>
           <thead>
-            <tr><th>{cabecera}</th>{columnas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}<th>Pesos</th><th>Cargar órdenes</th></tr>
+            <tr><th>{cabecera}</th>{columnas.map((p) => <th key={p.codigo}>{p.nombre}</th>)}{conGas && <th>Insumos de gas</th>}<th>Pesos</th><th>Cargar órdenes</th></tr>
           </thead>
           <tbody>
             {filas.map((f) => (
@@ -108,6 +135,7 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
                     </td>
                   );
                 })}
+                {f.gas && celdaGas(f, f.gas)}
                 <td className={a.cen}>{f.verCostos ? '●' : '🔒'}</td>
                 <td className={a.cen}>
                   <input
@@ -127,7 +155,7 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
   }
 
   const filasRol: FilaVista[] = d.roles.map((r) => ({ clave: r.codigo, titulo: r.codigo, sub: r.nombre, esAdmin: r.esAdmin, verCostos: r.verCostos, cargarOrdenes: r.cargarOrdenes === true, niveles: r.areas, esRol: true }));
-  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, cargarOrdenes: f.cargarOrdenes === true, niveles: f.niveles, esRol: false }));
+  const filasUsuario: FilaVista[] = d.filas.map((f) => ({ clave: f.usuarioId, titulo: f.username, sub: f.rolBase ?? '—', esAdmin: f.esAdmin, verCostos: f.verCostos, cargarOrdenes: f.cargarOrdenes === true, niveles: f.niveles, esRol: false, gas: f.gas }));
 
   return (
     <>

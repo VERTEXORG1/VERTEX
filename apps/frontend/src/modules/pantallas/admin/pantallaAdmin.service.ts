@@ -2,7 +2,7 @@ import { ErrorAdmin, llamarAdmin } from '../../consola/adminApi';
 import { API_URL } from '../../../shared/api';
 import { getStoredToken } from '../../auth/auth.service';
 import type { Espacio } from '../../consola/espacio/espacio.service';
-import type { GuardarAccion, GuardarAreas, GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
+import type { GuardarAccion, GuardarAreas, GuardarAreaUsuario, GuardarPermisos, RespuestaRoles } from '../../../contracts/roles';
 import type { FormularioTabla, NuevaVigencia, RespuestaCatalogoTablas, RespuestaGuardado, RespuestaParametros, RespuestaTabla, ValoresFila } from '../../../contracts/tablas';
 
 /** Servicios de la pestaña Administración de las pantallas: solo ADMINISTRADOR; las fechas llegan en UTC */
@@ -120,6 +120,10 @@ export const guardarAccionRol = (cuerpo: GuardarAccion) =>
   llamarAdmin<RespuestaRoles>('/api/admin/roles/accion', { method: 'PUT', body: cuerpo });
 export const guardarRoles = (usuarioId: string, cuerpo: GuardarPermisos) =>
   llamarAdmin<RespuestaRoles>(`/api/admin/roles/${encodeURIComponent(usuarioId)}`, { method: 'PUT', body: cuerpo });
+
+/** Nivel propio del usuario en un área (manda sobre el del rol) */
+export const guardarAreaUsuario = (cuerpo: GuardarAreaUsuario) =>
+  llamarAdmin<RespuestaRoles>('/api/admin/roles/area-usuario', { method: 'PUT', body: cuerpo });
 
 /** Tablas de las pantallas (tanda 2b): catálogo, grilla de solo lectura y vigencias de ParametrosHistorial */
 export const fetchCatalogoTablas = () => llamarAdmin<RespuestaCatalogoTablas>('/api/admin/tablas').then((r) => r.sectores);
