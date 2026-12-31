@@ -9,6 +9,8 @@ import styles from './pantallas.module.css';
 
 const ESPERA_ABRIR_MS = 25_000;
 const CADA_VERSION_MS = 10_000;
+/** Con una versión nueva y sin tocar la estación este rato, se recarga sola (igual que VERTEX en `shared/version.ts`) */
+const QUIETO_MS = 60_000;
 const PASO_MS = 200;
 /** Pasos con la estación ya cargada y sin algún control antes de dejarla con sus botones originales (3 s) */
 const PASOS_INCOMPLETA = 15;
@@ -35,7 +37,8 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
   const [estado, setEstado] = useState<EstadoGas | null>(null);
   const [marco, setMarco] = useState<HTMLIFrameElement | null>(null);
   const puente = useRef<PuenteGas | null>(null);
-  const usada = useRef(false);
+  /** Hora del último uso; 0 = sin usar */
+  const usada = useRef(0);
   const hayNueva = useRef(false);
   const ultimo = useRef('');
 
@@ -51,7 +54,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
     setPase(null);
     setEstado(null);
     ultimo.current = '';
-    usada.current = false;
+    usada.current = 0;
     hayNueva.current = false;
   }, []);
   const recargar = useCallback(() => {
@@ -92,7 +95,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
   }, []);
 
   const accion = useCallback((a: AccionGas) => {
-    usada.current = true;
+    usada.current = Date.now();
     try {
       puente.current?.accion(a);
     } catch {
@@ -129,7 +132,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
     const conectar = (completo: boolean) => {
       try {
         puente.current = crearPuente(marco, completo, {
-          alUsar: () => { usada.current = true; },
+          alUsar: () => { usada.current = Date.now(); },
           // Cierra los menús de VERTEX: el clic dentro del 3D no llega a la página
           alPulsar: () => document.dispatchEvent(new MouseEvent('mousedown')),
           alSoltar: () => window.dispatchEvent(new Event(TOQUE_GAS)),
@@ -168,7 +171,7 @@ export function useGas(abiertaAlEntrar = false, soloMirar = false) {
       if (++paso % 2 === 0) leer();
       try {
         const ocupado = p.formularioAbierto();
-        if (hayNueva.current && !ocupado && !usada.current) recargar();
+        if (hayNueva.current && !ocupado && Date.now() - usada.current >= QUIETO_MS) recargar();
         else p.botonNueva(hayNueva.current && !ocupado);
       } catch {
         // se reintenta en el siguiente paso

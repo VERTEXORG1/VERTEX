@@ -97,6 +97,7 @@
 - **31/12/2026 (F07):** maqueta v94 en `GLP_DIR` (tanques en contenedores separados y teclado de números propio en el celular). Frontend, backend y bases sin tocar.
 - **31/12/2026 (F07):** maqueta v95 en `GLP_DIR` (celular acostado: tanques en fila arriba y calculadora debajo del que se anota). Frontend, backend y bases sin tocar.
 - **31/12/2026 (F07, commit `64e713c`):** tres procedimientos de `seguridad` en `VERTEX_DEMO` (`nivel_area`, `guardar_permiso_area_usuario`, `listar_secciones_permitidas`; sin cambios de tablas ni respaldo), backend y frontend sin `npm ci`, y maqueta v96 con su motor en `GLP_DIR`. `VERTEX_REAL` no se tocó.
+- **31/12/2026 (F07):** maqueta v97 en `GLP_DIR` (casillas sin desplazamiento en vertical) y frontend sin `npm ci` (la estación abierta se actualiza sola). Backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

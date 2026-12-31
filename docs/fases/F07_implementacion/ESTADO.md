@@ -5,7 +5,9 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 59.ª) · GLP v96 y permiso de gas por usuario
+## Siguiente conversación (31/12/2026, 59.ª) · GLP v97 y permiso de gas por usuario
+
+**Hecho y desplegado (31/12, página v97):** anotando en vertical, las casillas caben sin desplazamiento desde 610 px de alto de pantalla; más baja, crece el tanque que se anota y la otra fila cede. De un tanque a otro, la calculadora se queda y el anterior vuelve a sus datos (medido con toques en 360 y 390 de ancho; la falla que vio Islender es la de la v95). La estación ya abierta se actualiza sola tras 1 min sin tocarla y sin casillas abiertas (`PantallaGas.tsx`).
 
 **Hecho y desplegado (31/12, commit `64e713c`, página v96):**
 - **Celular:** el control mide 176 × 154 con la dona, los botones y las vistas; mismo ancho que los tanques. Un solo tanque anotando a la vez: al abrir otro, el anterior se cierra y lo escrito queda en borrador (también en el computador).
@@ -43,7 +45,7 @@
 **Anotado en `VERTEX_DEMO` el 31/12:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m. y sigue activo; el pase a T3 y T4 cerró a las 7:20. Al anotar un cierre, preguntar cómo quedó la bomba.
 **Sin anotar:** los galones de la cisterna del 29/12.
 **Por revisar en T5:** los dos medidores se separan; falta la lectura de 57 con su hora y los dos lados del rotogage.
-**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo,tanques_celular,anotar_celular,barra_celular,permiso_gas,cisterna_31}`; se borran con su «sí». Las imágenes aprobadas ya están en `IMAGENES_APROBADAS/`.
+**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo,tanques_celular,anotar_celular,barra_celular,permiso_gas,cisterna_31,anotar_parado}`; se borran con su «sí». Las imágenes aprobadas ya están en `IMAGENES_APROBADAS/`.
 
 ## (anterior) Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 
