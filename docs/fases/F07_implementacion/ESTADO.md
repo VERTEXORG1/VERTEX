@@ -5,7 +5,40 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
+## Siguiente conversación (31/12/2026, 57.ª) · GLP: control del celular 1 cm más pequeño; análisis con expertos en pendiente
+
+**Hecho y desplegado (31/12, página v92):** el control del celular (dona, tanques y vistas) pasó de 168 × 154 a 130 × 116 en vertical y en horizontal. El computador no cambia. Falta que Islender lo vea en su celular.
+**Tarea:** la que Islender indique.
+
+**PENDIENTE, sin fecha: análisis con tres expertos** (Islender lo aplazó el 31/12; no lanzarlo sin su orden). Solo cálculo e informe corto: no se toca código ni base. Tres agentes Sonnet (200 a 250 mil tokens entre todos), con sus lecturas reales:
+1. **Operación:** mejor orden de llenado de T2, T3 y T4 desde T5; cuánto aguanta la planta con dos tanques o uno en consumo.
+2. **Térmico:** calor que gana T2 al recircular en 1 h y en 24 h, a qué temperatura llegaría con y sin bomba, y si compensa la electricidad.
+3. **Revisor:** repite las cuentas y busca riesgos (presión y llenado máximo del tanque aislado, cavitación, manguera).
+
+**Lo que pide Islender (reemplaza la propuesta de estados combinados):** la app tiene que ser sencilla para que el personal la llene.
+- **Tres estados para T2, T3 y T4, uno a la vez:** en consumo · en reserva (aislado) · aislado y recibiendo líquido.
+- **Dos eventos separados:** pasar líquido desde T5 (solo líquido) y descargar la cisterna (líquido y presión); este lo llena el operativo.
+- **Recircular:** acción solo de T2, no un estado. Si no compensa, queda como una marca sin efecto de evento.
+- **Su idea de llenado:** aislar un tanque, pasarle líquido de T5, medir de qué volumen a cuál sube y en cuánto tiempo (de ahí los galones), y seguir con el siguiente mientras los otros dan vapor. T2, hasta 75 en el Magnatel.
+- **Lo que observó:** con dos tanques en consumo, el líquido baja ~1 °C mientras se llena el tercero; con uno solo, ~2,5 °C. Le parece que ayuda más el tiempo en reposo que el líquido caliente: comprobarlo.
+- **Quiere ver:** energía al líquido en 1 h y en un día, contra no recircular y contra el gasto de la bomba. El retorno entra a T2 por arriba.
+
+**Datos ya guardados (no volver a pedirlos), en `Proyecto_tanques_glp/docs/fases/F02_especialista_y_motor`:**
+- `ESTADO.md:260-277`: motor 5 HP (3,73 kW), 1.725 rpm; bomba de paletas, probable Blackmer LGLD de 2"; poleas 10 y 25 cm (~690 rpm, ~70 gal/min estimados). No dice si es la bomba 1 o la 2: tomarlas iguales. Se recircula con la 1, la izquierda.
+- `equipo/descargue/7_recirculacion.md`: estudio del 23/12 (tubo, bomba, mezcla, riesgos). `src/seguimiento.js:19`: `TUBO` (T2 = 15 kW con 25 °C de diferencia, ±50 %).
+- La placa Cemer que sale al buscar es de los CEROS, no de la estación.
+- **Primera cuenta, sin validar** (T2 a 17 °C, aire a 25 °C): gana ~5 kW, ~115 kWh en 24 h; la bomba gasta 1,5 a 4,3 kW, 36 a 103 kWh. A 5 °C ganaría ~12 kW. El amperaje recirculando reduciría el rango.
+
+**Después del informe:** cuatro líneas e imagen del letrero y su menú antes de programar.
+
+**Pendiente, sin programar ni aprobar: la estación no abrió en el celular (31/12, 2:23 p. m.).** El servidor respondió bien; `PantallaGas.tsx` se rinde a los 25 s (`ESPERA_ABRIR_MS`), quita el iframe y «Reintentar» empieza de cero, y la página (~1 MB, ~300 KB comprimida) va con `no-store`. Causa probable: señal lenta; no se confirmó, porque nginx no registra `/api/gas/ver/`. Propuesto: avisar a los 25 s sin botar lo descargado, «Reintentar» a los 90 y copia en el celular por versión, con sesión válida.
+
+**Anotado en `VERTEX_DEMO` el 31/12:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m. y sigue activo; el pase a T3 y T4 cerró a las 7:20. Al anotar un cierre, preguntar cómo quedó la bomba.
+**Sin anotar:** la cisterna del 31/12. Faltan hora, nivel, presión, galones y tanques; hasta entonces el cálculo no cuenta ese líquido. Tampoco los galones de la del 29/12.
+**Por revisar en T5:** los dos medidores se separan; falta la lectura de 57 con su hora y los dos lados del rotogage.
+**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo}`; se borran con su «sí».
+
+## (anterior) Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 
 **Verificado por Islender en su celular (31/12):** la v90 se ve bien.
 **Tarea:** la que Islender indique; lo del celular queda cerrado.
