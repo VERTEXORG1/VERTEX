@@ -94,6 +94,7 @@
 - **31/12/2026 (F07):** maqueta v91 y su motor en `GLP_DIR` (reloj del Magnatel). Frontend, backend y bases sin tocar.
 - **31/12/2026 (F07):** control del celular 1 cm más pequeño (130 × 116): solo frontend, sin `npm ci`, y maqueta v92 en `GLP_DIR`. Backend y bases sin tocar.
 - **31/12/2026 (F07):** cuadros de los tanques debajo del control en el celular acostado y cierre al tocar por fuera: solo frontend, sin `npm ci`, y maqueta v93 en `GLP_DIR`. Backend y bases sin tocar.
+- **31/12/2026 (F07):** maqueta v94 en `GLP_DIR` (tanques en contenedores separados y teclado de números propio en el celular). Frontend, backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).
