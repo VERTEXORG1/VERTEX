@@ -5,17 +5,19 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (30/12/2026, 52.ª) · GLP: prueba con dos aparatos (paso 7)
+## Siguiente conversación (30/12/2026, 52.ª) · GLP: actualización completa (paso 8)
 
-**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Pasos», «Resultado del paso 5» y «Resultado del paso 6»).
-**Hecho con commit local en los dos repositorios, sin push ni servidor:** paso 6.
-- `VERTEX_V2` tiene lo anotado de GLP a nombre de `admin`: 104 lecturas, 44 estados y 3 descargues. Niveles y presiones iguales desde la base y desde el archivo.
+**Leer:** `C:\Users\ISLENDER\Desktop\Proyecto_tanques_glp\docs\fases\F02_especialista_y_motor\PLAN_TODO_EN_BASE.md` («Pasos» y «Resultado» de los pasos 5, 6 y 7).
+**Hecho con commit local en los dos repositorios, sin push ni servidor:** pasos 6 y 7.
+- `VERTEX_V2` tiene lo anotado de GLP a nombre de `admin`: 107 lecturas (104 cargadas y 3 de la prueba), 44 estados y 3 descargues.
 - `anotar.mjs` guarda en la base local (`apps/backend/scripts/anotar-gas.ts`) y, si la base acepta, también en `ESTACION_DATOS.js`, que la página publicada lee hasta el paso 8.
+- Paso 7, con Chrome y Edge en el mismo PC: mismo número en ambos, una lectura pasa a la otra y dos a la vez sin duplicarse.
 **Comprobado:** backend 942 pasan y 9 omitidas; página 148 de 148; `tsc` limpio.
-**Sin comprobar:** `anotar.mjs` contra la base (primer uso real, la próxima anotación); la página en pantalla con estos datos; `gas.CalculosTanque` está vacía hasta que arranque el servidor local.
-**Tarea:** paso 7. Islender mira la página en dos aparatos y la IA comprueba los datos en la base.
-**Falta un dato de Islender:** la cisterna del 29/12 sigue abierta desde las 14:20, sin hora de salida, galones ni propano.
-**Para el paso 8:** el guion de carga (`TEMPORAL/glp_paso_6/cargar.ts`) solo admite `VERTEX_V2` local; para `VERTEX_DEMO` hay que adaptarlo, con su propio «sí».
+**Sin comprobar:** en pantalla, sin señal y usuario de solo Ver (no hay ninguno activo en `VERTEX_V2`); desde un celular; `anotar.mjs` contra la base (primer uso real, la próxima anotación).
+**Tarea:** paso 8. Listar lo que incluye y esperar el «sí». Orden: respaldo, base, servidor, motor y página.
+- El servidor tiene V109: faltan V110, V111, los procedimientos `gas.*` y los datos.
+- El guion de carga (`TEMPORAL/glp_paso_6/cargar.ts`) solo admite `VERTEX_V2` local y no trae las 3 lecturas del 30/12: para `VERTEX_DEMO` hay que adaptarlo.
+**Falta un dato de Islender, mejor antes del paso 8:** la cisterna del 29/12 sigue abierta desde las 14:20, sin hora de salida, galones ni propano.
 **Pendiente aparte:** `graficas.guardar_grafica_mensual` sigue escrito en dos archivos (el suyo y `R__retencion.listar_compilaciones.sql`).
 **Temporal, no borrar hasta desplegar:** `TEMPORAL/glp_pasos_3_4` (lo usa la carga), `TEMPORAL/glp_paso_5` (con el rescate), `TEMPORAL/glp_paso_6` y `TEMPORAL/glp_paso_6_anotar`.
 **Respaldo del PC:** `VERTEX_V2-V109-20261230.bak`, anterior a V110, V111 y a esta carga; sin subir a Drive.
