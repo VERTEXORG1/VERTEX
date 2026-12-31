@@ -13,10 +13,10 @@
 - **Celular:** el control mide 176 × 154 con la dona, los botones y las vistas; mismo ancho que los tanques. Un solo tanque anotando a la vez: al abrir otro, el anterior se cierra y lo escrito queda en borrador (también en el computador).
 - **Barra de VERTEX:** fija en la estación y sin pellizco. Causa probable, sin reproducir: la página ampliada con dos dedos. La pantalla completa sigue. Con «Agregar a pantalla de inicio» se abre sin barras ni letrero de Chrome; en Chrome normal, el letrero sigue.
 - **Presión:** «Datos generales», «Resumen» y el manómetro muestran la de la línea antes de la reguladora (la del motor). Las alarmas de V-26 y de 12 psi y la salida siguen con la resta fija de 10 psi (`presion_planta.js`): el 31/12 la diferencia real fue ~5 (45, 45 y 38 en tanques; 38 en la línea) y el 30/12, 10. Falta decidir si se ajusta.
-- **Permiso de Insumos de gas por usuario** (Roles › Por usuario): manda sobre el del rol; sin valor, sigue al rol; si el rol da No, no entra.
+- **Permiso de Insumos de gas por usuario** (Roles › Por usuario): casilla con —, Ver y Editar. Muestra lo que aplica hoy; lo que se elige queda fijo para esa persona y manda sobre el rol; si el rol da —, no entra.
 - **Cisterna del 31/12:** anotada de 8:13 a 13:30, 15.981 gal al 91,5 %, 115 psi, 80 % de propano. Se supuso que quedó vacía. Los pases a T2, T3 y T4 no se anotaron (faltan sus horas).
 
-**Por confirmar por Islender en su celular:** que la barra no se pierda y el icono de inicio. Una lectura suya ya se guardó desde la página el 31/12.
+**Confirmado por Islender (31/12):** la v97 funciona bien en su celular.
 **Tarea:** la que Islender indique.
 
 **PENDIENTE, sin fecha: análisis con tres expertos** (Islender lo aplazó el 31/12; no lanzarlo sin su orden). Solo cálculo e informe corto: no se toca código ni base. Tres agentes Sonnet (200 a 250 mil tokens entre todos), con sus lecturas reales:
@@ -45,7 +45,7 @@
 **Anotado en `VERTEX_DEMO` el 31/12:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m. y sigue activo; el pase a T3 y T4 cerró a las 7:20. Al anotar un cierre, preguntar cómo quedó la bomba.
 **Sin anotar:** los galones de la cisterna del 29/12.
 **Por revisar en T5:** los dos medidores se separan; falta la lectura de 57 con su hora y los dos lados del rotogage.
-**Temporal:** `TEMPORAL/{apertura_glp,anotar_demo,tanques_celular,anotar_celular,barra_celular,permiso_gas,cisterna_31,anotar_parado}`; se borran con su «sí». Las imágenes aprobadas ya están en `IMAGENES_APROBADAS/`.
+**Temporal:** `TEMPORAL/` vacía: sus 8 carpetas se borraron el 31/12 con su «sí». Las tres imágenes aprobadas están en `IMAGENES_APROBADAS/`.
 
 ## (anterior) Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 

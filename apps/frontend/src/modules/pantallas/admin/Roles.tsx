@@ -56,25 +56,23 @@ export function Roles({ datos }: { datos: RespuestaRoles }) {
     void guardar(() => guardarRoles(usuarioId, cuerpo));
   }
 
-  function cambiarGas(usuarioId: string, nivel: NivelPestana | null) {
+  function cambiarGas(usuarioId: string, nivel: NivelPestana) {
     void guardar(() => guardarAreaUsuario({ usuarioId, area: 'INSUMOS_GAS', nivel }));
   }
 
-  /** Columna «Insumos de gas» (solo por usuario): '' = como el rol; el color es el del nivel que aplica */
+  /** Columna «Insumos de gas» (solo por usuario): muestra lo que aplica hoy; sin valor propio, lo que da el rol */
   function celdaGas(f: FilaVista, gas: FilaPermisos['gas']) {
     const sinArea = !f.esAdmin && gas.rol === 'NO';
-    const valor = f.esAdmin ? 'EDITAR' : sinArea ? 'NO' : (gas.propio ?? '');
-    const aplica: NivelPestana = valor === '' ? gas.rol : valor;
+    const valor: NivelPestana = f.esAdmin ? 'EDITAR' : sinArea ? 'NO' : (gas.propio ?? gas.rol);
     return (
       <td>
         <select
-          className={`${a.selR} ${CLASE[aplica]}`}
+          className={`${a.selR} ${CLASE[valor]}`}
           aria-label={`${f.titulo} Insumos de gas`}
           value={valor}
           disabled={f.esAdmin || sinArea || ocupado}
-          onChange={(e) => cambiarGas(f.clave, (e.target.value || null) as NivelPestana | null)}
+          onChange={(e) => cambiarGas(f.clave, e.target.value as NivelPestana)}
         >
-          <option value="">Como el rol ({TEXTO[gas.rol]})</option>
           {(['NO', 'VER', 'EDITAR'] as NivelPestana[]).map((v) => <option key={v} value={v}>{TEXTO[v]}</option>)}
         </select>
       </td>
