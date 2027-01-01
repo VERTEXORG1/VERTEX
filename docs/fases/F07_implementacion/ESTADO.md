@@ -5,47 +5,24 @@
 > Aquí solo lo vigente. Todo lo anterior está en `ESTADO_HISTORICO.md`: buscar el título, nunca leerlo completo.
 > Al cerrar una conversación, la sección ya cumplida se mueve al historial.
 
-## Siguiente conversación (31/12/2026, 59.ª) · GLP v97 y permiso de gas por usuario
+## Siguiente conversación (01/01/2027, 61.ª) · revisar la v98 de GLP y elegir el siguiente trabajo
 
-**Hecho y desplegado (31/12, página v97):** anotando en vertical, las casillas caben sin desplazamiento desde 610 px de alto de pantalla; más baja, crece el tanque que se anota y la otra fila cede. De un tanque a otro, la calculadora se queda y el anterior vuelve a sus datos (medido con toques en 360 y 390 de ancho; la falla que vio Islender es la de la v95). La estación ya abierta se actualiza sola tras 1 min sin tocarla y sin casillas abiertas (`PantallaGas.tsx`).
+**Hecho (v98, publicada el 01/01/2027):**
+- **Resumen, solo celular acostado:** borde de arriba a la altura de los controles y sin desplazamiento; tanques 2 y 2 y encabezado como estaban. Desde 314 px de alto se ve todo; de 278 a 313, el total en un renglón («Total: … galones ≈ … kg»); con 277 o menos, además sin el vapor. Cabe desde 240 px, o 264 con varios estados por tanque; más abajo hay desplazamiento. El botón × bajó de 40 a 34 px de alto.
+- **Descartado por Islender:** los cuatro tanques en una fila y «Ronda completa» o «Falta T5» en el encabezado. No volver a proponerlo.
+- **Borde turquesa de tanque leído:** regla en `src/ronda.js`, prueba en `pruebas/ronda.test.mjs`; lo pinta `bordes()` en `src/tablero.js`. Si la consulta de 48 horas pudo cortar la ronda, se usan las lecturas del cálculo, que juntan las tomadas con menos de 15 minutos de diferencia.
 
-**Hecho y desplegado (31/12, commit `64e713c`, página v96):**
-- **Celular:** el control mide 176 × 154 con la dona, los botones y las vistas; mismo ancho que los tanques. Un solo tanque anotando a la vez: al abrir otro, el anterior se cierra y lo escrito queda en borrador (también en el computador).
-- **Barra de VERTEX:** fija en la estación y sin pellizco. Causa probable, sin reproducir: la página ampliada con dos dedos. La pantalla completa sigue. Con «Agregar a pantalla de inicio» se abre sin barras ni letrero de Chrome; en Chrome normal, el letrero sigue.
-- **Presión:** «Datos generales», «Resumen» y el manómetro muestran la de la línea antes de la reguladora (la del motor). Las alarmas de V-26 y de 12 psi y la salida siguen con la resta fija de 10 psi (`presion_planta.js`): el 31/12 la diferencia real fue ~5 (45, 45 y 38 en tanques; 38 en la línea) y el 30/12, 10. Falta decidir si se ajusta.
-- **Permiso de Insumos de gas por usuario** (Roles › Por usuario): casilla con —, Ver y Editar. Muestra lo que aplica hoy; lo que se elige queda fijo para esa persona y manda sobre el rol; si el rol da —, no entra.
-- **Cisterna del 31/12:** anotada de 8:13 a 13:30, 15.981 gal al 91,5 %, 115 psi, 80 % de propano. Se supuso que quedó vacía. Los pases a T2, T3 y T4 no se anotaron (faltan sus horas).
+**Por confirmar por Islender en su celular:** el Resumen acostado, y el borde al guardar y al anular una lectura real (solo se vio forzado, sin guardar).
 
-**Confirmado por Islender (31/12):** la v97 funciona bien en su celular.
-**Tarea:** la que Islender indique.
+**Límite conocido, aparte:** la página no acepta una hora anterior a la última lectura de cualquier tanque (`fallaHora`, `src/operacion.js:133`); cambiarlo toca el cálculo.
+**Por decidir:** las alarmas de V-26 y 12 psi restan 10 psi fijos; el 31/12 la diferencia real fue ~5.
 
-**PENDIENTE, sin fecha: análisis con tres expertos** (Islender lo aplazó el 31/12; no lanzarlo sin su orden). Solo cálculo e informe corto: no se toca código ni base. Tres agentes Sonnet (200 a 250 mil tokens entre todos), con sus lecturas reales:
-1. **Operación:** mejor orden de llenado de T2, T3 y T4 desde T5; cuánto aguanta la planta con dos tanques o uno en consumo.
-2. **Térmico:** calor que gana T2 al recircular en 1 h y en 24 h, a qué temperatura llegaría con y sin bomba, y si compensa la electricidad.
-3. **Revisor:** repite las cuentas y busca riesgos (presión y llenado máximo del tanque aislado, cavitación, manguera).
+**PENDIENTE, sin fecha (no lanzar sin su orden):** análisis con tres expertos; el encargo completo está en `ESTADO_HISTORICO.md`, título «59.ª».
+**Pendiente, sin aprobar:** la estación no abrió en el celular el 31/12 a las 2:23 p. m.; causa probable y propuesta, en el mismo título.
 
-**Lo que pide Islender (reemplaza la propuesta de estados combinados):** la app tiene que ser sencilla para que el personal la llene.
-- **Tres estados para T2, T3 y T4, uno a la vez:** en consumo · en reserva (aislado) · aislado y recibiendo líquido.
-- **Dos eventos separados:** pasar líquido desde T5 (solo líquido) y descargar la cisterna (líquido y presión); este lo llena el operativo.
-- **Recircular:** acción solo de T2, no un estado. Si no compensa, queda como una marca sin efecto de evento.
-- **Su idea de llenado:** aislar un tanque, pasarle líquido de T5, medir de qué volumen a cuál sube y en cuánto tiempo (de ahí los galones), y seguir con el siguiente mientras los otros dan vapor. T2, hasta 75 en el Magnatel.
-- **Lo que observó:** con dos tanques en consumo, el líquido baja ~1 °C mientras se llena el tercero; con uno solo, ~2,5 °C. Le parece que ayuda más el tiempo en reposo que el líquido caliente: comprobarlo.
-- **Quiere ver:** energía al líquido en 1 h y en un día, contra no recircular y contra el gasto de la bomba. El retorno entra a T2 por arriba.
-
-**Datos ya guardados (no volver a pedirlos), en `Proyecto_tanques_glp/docs/fases/F02_especialista_y_motor`:**
-- `ESTADO.md:260-277`: motor 5 HP (3,73 kW), 1.725 rpm; bomba de paletas, probable Blackmer LGLD de 2"; poleas 10 y 25 cm (~690 rpm, ~70 gal/min estimados). No dice si es la bomba 1 o la 2: tomarlas iguales. Se recircula con la 1, la izquierda.
-- `equipo/descargue/7_recirculacion.md`: estudio del 23/12 (tubo, bomba, mezcla, riesgos). `src/seguimiento.js:19`: `TUBO` (T2 = 15 kW con 25 °C de diferencia, ±50 %).
-- La placa Cemer que sale al buscar es de los CEROS, no de la estación.
-- **Primera cuenta, sin validar** (T2 a 17 °C, aire a 25 °C): gana ~5 kW, ~115 kWh en 24 h; la bomba gasta 1,5 a 4,3 kW, 36 a 103 kWh. A 5 °C ganaría ~12 kW. El amperaje recirculando reduciría el rango.
-
-**Después del informe:** cuatro líneas e imagen del letrero y su menú antes de programar.
-
-**Pendiente, sin programar ni aprobar: la estación no abrió en el celular (31/12, 2:23 p. m.).** El servidor respondió bien; `PantallaGas.tsx` se rinde a los 25 s (`ESPERA_ABRIR_MS`), quita el iframe y «Reintentar» empieza de cero, y la página (~1 MB, ~300 KB comprimida) va con `no-store`. Causa probable: señal lenta; no se confirmó, porque nginx no registra `/api/gas/ver/`. Propuesto: avisar a los 25 s sin botar lo descargado, «Reintentar» a los 90 y copia en el celular por versión, con sesión válida.
-
-**Anotado en `VERTEX_DEMO` el 31/12:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m. y sigue activo; el pase a T3 y T4 cerró a las 7:20. Al anotar un cierre, preguntar cómo quedó la bomba.
-**Sin anotar:** los galones de la cisterna del 29/12.
+**Anotado en `VERTEX_DEMO`:** T2 recircula con la bomba 1 desde el 30/12 a las 7:30 p. m.; cisterna del 31/12, sin los pases a T2, T3 y T4. **Sin anotar:** galones de la cisterna del 29/12.
 **Por revisar en T5:** los dos medidores se separan; falta la lectura de 57 con su hora y los dos lados del rotogage.
-**Temporal:** `TEMPORAL/` vacía: sus 8 carpetas se borraron el 31/12 con su «sí». Las tres imágenes aprobadas están en `IMAGENES_APROBADAS/`.
+**Temporal:** `TEMPORAL/glp_v98/` (copias, capturas y guiones de la v98): borrarla con su «sí» cuando dé la conformidad.
 
 ## (anterior) Siguiente conversación (31/12/2026, 56.ª) · GLP en el celular: verificado por Islender
 
