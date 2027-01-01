@@ -106,10 +106,10 @@ function useCajon() {
     </button>
   );
   const velo = abierto && <div className={styles.velo} onClick={cerrar} />;
-  /** Elegir (botón que no despliega nada) cierra el panel; abrir o recoger un grupo no */
+  /** Elegir (botón que no despliega nada, o que además lleva a otra pantalla) cierra el panel; abrir o recoger un grupo no */
   const alElegir = (e: React.MouseEvent) => {
     const b = (e.target as HTMLElement).closest('button');
-    if (b && !b.hasAttribute('aria-expanded') && !b.hasAttribute('aria-disabled')) cerrar();
+    if (b && (!b.hasAttribute('aria-expanded') || b.hasAttribute('data-elige')) && !b.hasAttribute('aria-disabled')) cerrar();
   };
   return { abierto, boton, velo, alElegir };
 }

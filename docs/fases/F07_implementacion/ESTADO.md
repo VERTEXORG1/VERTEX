@@ -11,6 +11,7 @@
 - **Resumen, solo celular acostado:** borde de arriba a la altura de los controles y sin desplazamiento; tanques 2 y 2 y encabezado como estaban. Desde 314 px de alto se ve todo; de 278 a 313, el total en un renglón («Total: … galones ≈ … kg»); con 277 o menos, además sin el vapor. Cabe desde 240 px, o 264 con varios estados por tanque; más abajo hay desplazamiento. El botón × bajó de 40 a 34 px de alto.
 - **Descartado por Islender:** los cuatro tanques en una fila y «Ronda completa» o «Falta T5» en el encabezado. No volver a proponerlo.
 - **Borde turquesa de tanque leído:** regla en `src/ronda.js`, prueba en `pruebas/ronda.test.mjs`; lo pinta `bordes()` en `src/tablero.js`. Si la consulta de 48 horas pudo cortar la ronda, se usan las lecturas del cálculo, que juntan las tomadas con menos de 15 minutos de diferencia.
+- **Árbol en el celular (frontend, publicado el 01/01/2027):** al entrar a «Insumos de gas» se recoge solo; Líneas, Mantenimiento, Cámaras y Gráficas siguen abiertos. Por confirmar por Islender en su celular.
 
 **Por confirmar por Islender en su celular:** el Resumen acostado, y el borde al guardar y al anular una lectura real (solo se vio forzado, sin guardar).
 

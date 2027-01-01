@@ -100,6 +100,7 @@
 - **31/12/2026 (F07):** maqueta v97 en `GLP_DIR` (casillas sin desplazamiento en vertical) y frontend sin `npm ci` (la estación abierta se actualiza sola). Backend y bases sin tocar.
 - **31/12/2026 (F07):** casilla de Insumos de gas por usuario con —, Ver y Editar: solo frontend, sin `npm ci`. Estación, backend y bases sin tocar.
 - **01/01/2027 (F07):** maqueta v98 y su motor en `GLP_DIR` (Resumen sin desplazamiento con el celular acostado y borde de tanque leído). Frontend, backend y bases sin tocar.
+- **01/01/2027 (F07):** el árbol se recoge al entrar a «Insumos de gas» en el celular: solo frontend, sin `npm ci`. Maqueta, backend y bases sin tocar.
 
 ## Base local del PC (retirada el 25/11/2026)
 - Se borraron del SQL Server del PC `VERTEX_DEMO` y `VERTEX_REAL` y sus `.bak` viejos de la carpeta `Backup`, para liberar disco y memoria. El servicio `MSSQLSERVER` sigue instalado (lo usa otra base).

@@ -25,6 +25,8 @@ interface NodoProps {
   abierto?: boolean;
   /** Muestra aria-expanded (el nodo despliega algo) */
   expande?: boolean;
+  /** Además de desplegar, lleva a otra pantalla: en el celular recoge el panel */
+  elige?: boolean;
   /** Nivel interior: más sangría */
   hijo?: boolean;
   icono?: ReactNode;
@@ -37,7 +39,7 @@ interface NodoProps {
   sangria?: number;
 }
 const TONO = { rojo: 'al', ambar: 'am', verde: 've' } as const;
-function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, hijo = false, icono, mes, onClick, desactivado, color, sangria }: NodoProps) {
+function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, elige = false, hijo = false, icono, mes, onClick, desactivado, color, sangria }: NodoProps) {
   return (
     <button
       type="button"
@@ -45,6 +47,7 @@ function Nodo({ texto, nota, cuenta, activo, abierto = false, expande = false, h
       onClick={onClick}
       aria-pressed={activo}
       aria-expanded={expande ? abierto : undefined}
+      data-elige={elige || undefined}
       data-mes={mes}
       disabled={desactivado}
       style={sangria ? { paddingLeft: sangria } : undefined}
@@ -314,7 +317,7 @@ export function ArbolPlanta({ arbol, gas = SIN_GAS }: { arbol: ArbolData; gas?: 
         </>}
         <div className={styles.tree}>
           {['HORNOS', 'SELECCION_EMPAQUE'].map((c) => nodoArea(c))}
-          {nodoArea('INSUMOS_GAS', { abierto: gas.rama, onClick: abrirGas })}
+          {nodoArea('INSUMOS_GAS', { abierto: gas.rama, elige: !gas.abierto, onClick: abrirGas })}
           {area('INSUMOS_GAS') !== 'NO' && gas.rama && <RamaGas nodos={NODOS_GAS} gas={gas} />}
           {nodoArea('MANTENIMIENTO', { cuenta: totalFuera, abierto: mantAb, onClick: () => alternar(mantAb, setMantAb) })}
         </div>
